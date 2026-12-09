@@ -1,0 +1,40 @@
+import hmac
+import os
+import secrets
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+
+class IdentityReview(BaseModel):
+    reference: str = Field(min_length=1, max_length=80)
+    actor: Literal["patient", "proxy"]
+    identity_record: str = Field(min_length=1, max_length=80)
+    consent_record: str = Field(default="", max_length=80)
+    scope: Literal["view", "reschedule"]
+
+
+def digest(patient, code):
+    return hmac.digest(os.environ["SERVICE_TOKEN"].encode(),
+                       f"caller-access:{patient}:{code}".encode(), "sha256").hex()
+
+
+def issue(db, review):
+    if not review.identity_record.strip() or (review.actor == "proxy" and not review.consent_record.strip()):
+        raise HTTPException(422, "Identity review and applicable consent record required.")
+    row = db.execute("""SELECT p.patient_no FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
+        WHERE b.ref=%s FOR UPDATE OF p""", (review.reference.strip(),)).fetchone()
+    if not row:
+        raise HTTPException(404, "Unknown appointment")
+    patient = row[0]
+    while True:
+        code = f"{secrets.randbelow(1000000):06d}"
+        grant = db.execute("""INSERT INTO caller_access(id,patient_no,actor,identity_record,consent_record,scope,digest,expires_at)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,now()+interval '10 minutes')
+            ON CONFLICT(patient_no,digest) DO NOTHING RETURNING id""",
+            (uuid4(), patient, review.actor, review.identity_record.strip(), review.consent_record.strip() or None,
+             review.scope, digest(patient, code))).fetchone()
+        if grant:
+            return {"id": grant[0], "patient": patient, "code": code}

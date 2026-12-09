@@ -1,0 +1,19 @@
+{
+  "document_id": "DEMO-OPD-001",
+  "title": "Demo Outpatient Visit Guide",
+  "version": 1,
+  "scope": "Synthetic hospital policy for the Vocura demonstration only",
+  "status": "approved_demo",
+  "sections": [
+    {
+      "heading": "What to bring",
+      "search_terms": "what should I bring carry take need documents paperwork identification ID proof check in appointment outpatient visit",
+      "passage": "Please bring your appointment confirmation and a photo ID. A printed confirmation or a copy on your phone is fine."
+    },
+    {
+      "heading": "Where to check in",
+      "search_terms": "where location desk reception check in arrive outpatient appointment visit",
+      "passage": "Check in at the outpatient reception desk in the main lobby."
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+name: vocura
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: vocura
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run Configure.ps1}
+    volumes:
+      - records:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vocura"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/rtc.yaml", "--node-ip", "${VOCURA_MEDIA_IP:?Set the Windows WSL adapter IP}"]
+    volumes:
+      - ./rtc.yaml:/rtc.yaml:ro
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "${VOCURA_MEDIA_IP}:7881:7881"
+      - "${VOCURA_MEDIA_IP}:7882:7882/udp"
+  api:
+    build: ./services/api
+    environment:
+      PGDATABASE: vocura
+      PGUSER: postgres
+      PGHOST: db
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      STAFF_PASSWORD: ${STAFF_PASSWORD}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      OLLAMA_URL: http://host.docker.internal:11434
+    depends_on:
+      db:
+        condition: service_healthy
+  voice:
+    build: ./services/voice
+    network_mode: service:livekit
+    environment:
+      LIVEKIT_URL: ws://127.0.0.1:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:?Run Configure.ps1}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
+    depends_on: [livekit, api]
+    restart: on-failure
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  web:
+    build: ./apps/web
+    ports: ["127.0.0.1:5173:5173"]
+    depends_on:
+      voice:
+        condition: service_healthy
+volumes:
+  records:
