@@ -1,0 +1,142 @@
+"""Hindi speech commands and reviewed translations of receptionist replies."""
+import re
+import unicodedata
+from pathlib import Path
+from string import Formatter
+from safety import DENIAL, DISTRESS
+
+
+def clean(text):
+    text = unicodedata.normalize("NFC", text.lower().replace("’", "'"))
+    return " ".join("".join(c if c == "'" or unicodedata.category(c)[0] in "LMN" else " "
+                            for c in text).split())
+
+
+DENIED_CUE = re.compile(r"(?:सीने|छाती) में (?:कोई )?दर्द (?:नहीं|नही) है")
+URGENT = re.compile(
+    r"(?:सीने|छाती) (?:में )?(?:ते[ज़ज] )?दर्द|(?:सांस|साँस) (?:नहीं|नही|लेने में (?:तकलीफ|दिक्कत|परेशानी))|"
+    r"(?:घबरा (?:रहा|रही|गया|गई)|घबराई हुई|घबराया हुआ|घबराहट|बहुत डर|डर लग|बेहोश|आपातकाल|इमरजेंसी|तुरंत मदद)|"
+    r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard|ghabrahat|bahut dar|dar lag")
+PERSON = re.compile(r"(?:स्टाफ|कर्मचारी|नर्स|इंसान|इन्सान|रिसेप्शन) से (?:बात|जोड़|मिल)|किसी इंसान से")
+COMMANDS = {
+    "new patient": ("मैं नया मरीज हूँ","मैं नया मरीज़ हूं","मैं नई मरीज हूं","नया मरीज","नया पंजीकरण","रजिस्ट्रेशन करना है"),
+    "existing patient": ("मैं पहले से पंजीकृत हूं","मैं पुराना मरीज हूं"),
+    "first consultation": ("पहली सलाह","पहली बार","पहला परामर्श","पहली मुलाकात","पहली मुलाक़ात"),
+    "referral": ("रेफरल","रेफ़रल","रिफरल","रेफर किया है"),
+    "yes": ("हां","हाँ","जी हां","जी हाँ","हाँ चाहिए"),
+    "no": ("नहीं","नही","जी नहीं","नहीं चाहिए"),
+    "yes confirm": ("पुष्टि करें","पुष्टी करें","पुष्टि करे","पुष्टी करे","हाँ पुष्टि करें","हाँ पुष्टी करें","जी हां पुष्टि करें",
+                    "हां कन्फर्म","हां कंफर्म","कन्फर्म करें","कंफर्म करें","haan confirm","हां confirm",
+                    "हाँ मैं पुष्टि करता हूँ","हाँ मैं पुष्टि करती हूँ"),
+    "cancel": ("रद्द करें","कैंसल करें"), "change details": ("जानकारी बदलें","बदलाव करें"),
+    "book the next available appointment": ("अगला अपॉइंटमेंट बुक करें","अगला अपॉइंटमेंट बुक कीजिए","अपॉइंटमेंट बुक करें","अगला समय बुक करें","अगला स्लॉट बुक करें"),
+    "save my intake": ("मेरा पंजीकरण सहेजें","मेरा पंजीकरण सेव करें"),
+    "resume my intake": ("मेरा पंजीकरण जारी रखें","पंजीकरण जारी रखें","अधूरा फॉर्म पूरा करें"),
+    "check my appointment": ("मेरा अपॉइंटमेंट बताएं","मेरी बुकिंग बताएं"),
+    "reschedule": ("मेरा अपॉइंटमेंट बदलें","समय बदलें","अपॉइंटमेंट बदलें"),
+    "what should i bring": ("मुझे क्या लाना है","मुझे क्या लाना चाहिए","कौन से दस्तावेज लाऊं"),
+    "where do i check in": ("मुझे कहां जाना है","चेक इन कहां है"),
+    "read my messages": ("मेरे संदेश पढ़ें","मेरे मैसेज पढ़ें","मेरा रिमाइंडर बताएं"),
+    "check me in": ("मेरा चेक इन करें","चेक इन करें","मैं पहुंच गया हूं","मैं पहुंच गई हूं"),
+    "queue status": ("कतार में मेरा नंबर क्या है","मेरे आगे कितने मरीज हैं","कतार की स्थिति"),
+    "visit status": ("मेरी विजिट की स्थिति","मेरी बारी कब है"),
+    "follow up": ("फॉलो अप","मेरी मुलाकात का फॉलो अप"),
+    "request a callback": ("मुझे वापस फोन करें","मुझे वापस फ़ोन करें","कॉलबैक चाहिए"),
+    "cancel callback": ("कॉलबैक रद्द करें",),"no follow up": ("फॉलो अप नहीं चाहिए",),
+    "bill status": ("मेरा बिल बताएं","बिल की स्थिति क्या है","मेरे बिल की स्थिति क्या है"),
+    "report status": ("मेरी रिपोर्ट कहां है","रिपोर्ट की स्थिति क्या है","मेरी रिपोर्ट कहाँ है"),
+}
+
+
+def spelling(text):
+    # Treat common ASR spelling variants alike for command matching only.
+    return unicodedata.normalize("NFD",text).replace("़","").replace("ँ","ं")
+
+
+ALIASES = {spelling(clean(phrase)): command for command, phrases in COMMANDS.items() for phrase in phrases}
+PHRASES = [
+    (re.compile(r"मैं (?:एक )?(?:नया|नई) (?:मरीज|पेशेंट) हूं"), "new patient"),
+    (re.compile(r"(?:यह|ये) (?:मेरी|मेरा) (?:पहली मुलाकात|पहला परामर्श) है"), "first consultation"),
+    (re.compile(r"(?:मुझे )?(?:डॉक्टर ने )?रेफर किया (?:गया )?है"), "referral"),
+    (re.compile(r"(?:जी )?हां (?:प्लीज )?(?:confirm|कन्फर्म|कंफर्म|पुष्टि) (?:कर दो|करें|कीजिए)"), "yes confirm"),
+    (re.compile(r"(?:कृपया )?(?:मुझे )?(?:अगला |एक )?(?:अपॉइंटमेंट|अपॉइंटमेन्ट|अपॉइंटमेंट स्लॉट|appointment) "
+                r"(?:बुक|book) (?:कर दो|करना है|करें|कीजिए|कर दीजिए)"), "book the next available appointment"),
+    (re.compile(r"(?:कृपया )?(?:मेरा )?(?:अपॉइंटमेंट|appointment) (?:रीशेड्यूल|रीशेड्यूल कर दो|बदल दीजिए|बदलना है)"), "reschedule"),
+]
+NUMBERS = dict(zip("शून्य एक दो तीन चार पांच छह सात आठ नौ".split(),"0123456789"))
+NUMBERS.update({"जीरो":"0","ज़ीरो":"0","पाँच":"5","छः":"6","छह":"6","छे":"6"})
+
+
+def normalize_turn(text):
+    words = clean(text)
+    words = re.sub(r"\b(request (?:a )?|cancel )call back\b", r"\1callback", words)
+    if URGENT.search(DENIED_CUE.sub(" ", words)) or DISTRESS.search(DENIAL.sub(" ",words)):
+        return "urgent"
+    if PERSON.search(words):
+        return "speak to staff"
+    key = spelling(words)
+    if key in ALIASES:
+        return ALIASES[key]
+    for pattern, command in PHRASES:
+        if pattern.fullmatch(key):
+            return command
+    name = re.fullmatch(r"मेरा नाम (.+?) है", words)
+    if name:
+        return "call me " + name[1]
+    words = re.sub(r"मेरा (?:मरीज|मरीज़) नंबर है", "my patient number is", words)
+    words = words.replace("और मेरा कोड है", "and my return code is").replace("मेरा कोड है","my return code is")
+    words = words.translate(str.maketrans("०१२३४५६७८९","0123456789"))
+    return " ".join(NUMBERS.get(word,word) for word in words.split())
+
+
+VALUES = {
+    "first consultation":"पहली सलाह","referral":"रेफरल","requested":"चाहिए","not requested":"नहीं चाहिए",
+    "billing":"बिल","report":"रिपोर्ट","Settled":"भुगतान हो चुका है","Payment due":"भुगतान बाकी है",
+    "Processing":"प्रक्रिया जारी है","Ready for collection":"लेने के लिए तैयार है","In progress":"चल रही है",
+    "Confirmation":"पुष्टि","Reminder":"अनुस्मारक","Time changed":"समय में बदलाव",
+    "Monday":"सोमवार","Tuesday":"मंगलवार","Wednesday":"बुधवार","Thursday":"गुरुवार","Friday":"शुक्रवार",
+    "Saturday":"शनिवार","Sunday":"रविवार","January":"जनवरी","February":"फ़रवरी","March":"मार्च",
+    "April":"अप्रैल","May":"मई","June":"जून","July":"जुलाई","August":"अगस्त","September":"सितंबर",
+    "October":"अक्टूबर","November":"नवंबर","December":"दिसंबर","AM":"पूर्वाह्न","PM":"अपराह्न",
+    "What to bring":"क्या लाएँ","Where to check in":"कहाँ जाएँ",
+}
+
+
+def compile_catalog():
+    entries = []
+    for line in Path(__file__).with_name("hindi_replies.txt").read_text(encoding="utf8").splitlines():
+        if not line.strip():
+            continue
+        source, target = line.split(" | ")
+        pattern = "".join(re.escape(literal) + (f"(?P<{field}>.+?)" if field else "")
+                          for literal,field,_,_ in Formatter().parse(source))
+        entries.append((re.compile(pattern),target))
+    return entries
+
+
+CATALOG = compile_catalog()
+
+
+def localize(reply):
+    sentences = []
+    for sentence in re.split(r"(?<=[.!?])\s+", reply.strip()):
+        if not sentence:
+            continue
+        for pattern, template in CATALOG:
+            match = pattern.fullmatch(sentence)
+            if match:
+                fields = match.groupdict()
+                for field,value in fields.items():
+                    if field in {"slot","new"}:
+                        date = re.fullmatch(r"(\w+) (\w+) (\d{2}) at (\d{2}:\d{2}) (AM|PM)",value)
+                        if date:
+                            day,month,number,time,period = date.groups()
+                            value = f"{VALUES.get(day,day)}, {int(number)} {VALUES.get(month,month)}, {VALUES[period]} {time} बजे"
+                    elif field != "name":
+                        value = VALUES.get(value,value)
+                    fields[field] = value
+                sentences.append(template.format(**fields))
+                break
+        else:
+            sentences.append("इस उत्तर की हिंदी भाषा में पुष्टि नहीं हो सकी। सहायता के लिए कहें, स्टाफ से बात कराएँ।")
+    return " ".join(sentences)

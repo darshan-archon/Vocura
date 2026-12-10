@@ -1,0 +1,103 @@
+I have requested a staff member. | मैंने कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है।
+Please stay on the call. | कृपया कॉल पर बने रहें।
+If nobody joins, contact the front desk directly. | अगर कोई नहीं जुड़ता है तो सीधे रिसेप्शन से संपर्क करें।
+I can register you for an outpatient visit. | मैं ओपीडी में आपकी मुलाकात के लिए पंजीकरण कर सकती हूँ।
+Your draft reference is {reference}. | आपके अधूरे पंजीकरण का संदर्भ है {reference}।
+For this demo, say call me followed by a synthetic preferred name. | डेमो के लिए कोई काल्पनिक नाम बताइए। उदाहरण के लिए कहें, मेरा नाम रीमा है।
+Is this a first consultation or a referral? | यह पहली सलाह है या रेफरल?
+Would you like assistance on arrival? | यहाँ पहुँचने पर क्या आपको सहायता चाहिए?
+Say yes or no. | हाँ या नहीं कहें।
+I have {name}, {visit}, arrival assistance {support}. | मैंने दर्ज किया है, नाम {name}, {visit}, पहुँचने पर सहायता {support}।
+Say yes confirm, change details, or cancel. | सही है तो कहें, पुष्टि करें। आप जानकारी बदलें या रद्द करें भी कह सकते हैं।
+Registration complete. | पंजीकरण पूरा हो गया है।
+Your demo patient number is {number}. | आपका डेमो मरीज नंबर है {number}।
+Ask for the next available general medicine appointment. | अगला समय लेने के लिए कहें, अगला अपॉइंटमेंट बुक करें।
+Your general medicine appointment is confirmed. | जनरल मेडिसिन में आपके अपॉइंटमेंट की पुष्टि हो गई है।
+Your reference is {reference}. | आपका बुकिंग संदर्भ है {reference}।
+For a return call, your demo patient number is {number} Contact the front desk for a one-time verification code. | अगली कॉल के लिए आपका मरीज नंबर है {number}। एक बार उपयोग होने वाला कोड रिसेप्शन से लें।
+General medicine has an appointment on {slot} India time. | जनरल मेडिसिन में {slot} भारतीय समय पर अपॉइंटमेंट उपलब्ध है।
+Say yes confirm to book this slot. | इसे बुक करने के लिए कहें, पुष्टि करें।
+Please confirm the offered time by saying yes confirm, or say cancel. | समय की पुष्टि के लिए कहें, हाँ पुष्टि करें। समय नहीं चाहिए तो कहें, रद्द करें।
+Your appointment is booked. | आपका अपॉइंटमेंट बुक है।
+I can help book the next available general medicine appointment. | मैं जनरल मेडिसिन में अगला उपलब्ध समय बुक कर सकती हूँ।
+Would you like a slot? | समय लेने के लिए कहें, अगला अपॉइंटमेंट बुक करें।
+There are no available slots. | अभी कोई समय उपलब्ध नहीं है।
+That offer expired or another patient has taken that slot. | इस समय का प्रस्ताव समाप्त हो गया है या यह समय किसी और ने बुक कर लिया है।
+Ask for the next available appointment. | अगला उपलब्ध समय पूछें।
+I have cleared that offer. | समय का पिछला प्रस्ताव हटा दिया गया है।
+Ask for the next available appointment to start again. | फिर से बुक करने के लिए अगला समय पूछें।
+Your progress is saved under {reference}. | आपका अधूरा पंजीकरण {reference} पर सहेजा गया है।
+Ask reception for an intake code through your verified contact channel. | पंजीकरण जारी रखने का कोड अपने सत्यापित संपर्क माध्यम से रिसेप्शन से लें।
+On a later call say resume my intake. | अगली कॉल पर कहें, मेरा पंजीकरण जारी रखें।
+Please say your demo patient number, followed by your six digit return code, one digit at a time. | अपना डेमो मरीज नंबर, फिर छह अंकों का कोड बोलें। हर अंक अलग बोलें।
+I could not verify those details. | इन जानकारियों का सत्यापन नहीं हो पाया।
+Verification is locked for this call. | इस कॉल पर सत्यापन बंद हो गया है।
+Please contact the front desk. | कृपया रिसेप्शन से संपर्क करें।
+Identity verified. | आपकी पहचान सत्यापित हो गई है।
+Proxy verified. | प्रतिनिधि की पहचान सत्यापित हो गई है।
+Let's continue your intake. | आपका अधूरा पंजीकरण जारी रखते हैं।
+Your current appointment is {slot} India time. | आपका मौजूदा अपॉइंटमेंट {slot} भारतीय समय पर है।
+I can move it to {new} India time. | इसे {new} भारतीय समय पर बदला जा सकता है।
+Say yes confirm to reschedule. | समय बदलने के लिए कहें, पुष्टि करें।
+Your appointment has been rescheduled to {new} India time. | आपका नया अपॉइंटमेंट {new} भारतीय समय पर है।
+Your authorized appointment is {slot} India time. | आपका अधिकृत अपॉइंटमेंट {slot} भारतीय समय पर है।
+You have view only access. | आपको केवल जानकारी देखने की अनुमति है।
+Your access allows appointment viewing only. | आप केवल अपॉइंटमेंट की जानकारी ले सकते हैं।
+Contact the front desk to request a change. | बदलाव के लिए रिसेप्शन से संपर्क करें।
+Your original appointment is unchanged. | आपका मूल अपॉइंटमेंट वही है।
+There is no pending change to confirm. | पुष्टि के लिए कोई बदलाव लंबित नहीं है।
+There is no upcoming appointment to reschedule. | समय बदलने के लिए कोई आगामी अपॉइंटमेंट नहीं है।
+There is no other available slot. | कोई दूसरा समय उपलब्ध नहीं है।
+That offer is no longer available. | प्रस्तावित समय अब उपलब्ध नहीं है।
+I did not change your appointment. | आपका अपॉइंटमेंट नहीं बदला गया है।
+Say reschedule to check again. | फिर से जाँचने के लिए कहें, समय बदलें।
+This visit has already checked in. | इस मुलाकात का चेक इन पहले ही हो चुका है।
+Please speak to staff about changes. | बदलाव के लिए कर्मचारी से बात करें।
+There is no saved intake available for this verification. | इस सत्यापन के लिए कोई अधूरा पंजीकरण उपलब्ध नहीं है।
+This intake is no longer available on this call. | इस कॉल पर यह पंजीकरण उपलब्ध नहीं है।
+This intake was transferred to another verified call. | यह पंजीकरण दूसरी सत्यापित कॉल पर जारी है।
+I cancelled the registration draft. | अधूरा पंजीकरण रद्द कर दिया गया है।
+Your registration is complete. | आपका पंजीकरण पूरा है।
+You already have a demo patient record for this call. | इस कॉल के लिए आपका डेमो मरीज रिकॉर्ड पहले से है।
+Say speak to staff for help. | सहायता के लिए कहें, स्टाफ से बात कराएँ।
+To recover a saved intake, start a new call and say resume my intake. | नई कॉल शुरू करें और कहें, मेरा पंजीकरण जारी रखें।
+Start a new call with an intake recovery code to continue registration. | पंजीकरण जारी रखने के लिए पंजीकरण कोड लेकर नई कॉल शुरू करें।
+This request requires current verification. | इस अनुरोध के लिए दोबारा सत्यापन आवश्यक है।
+Please bring your appointment confirmation and a photo ID. | अपने अपॉइंटमेंट की पुष्टि और फोटो पहचान पत्र साथ लाएँ।
+A printed confirmation or a copy on your phone is fine. | पुष्टि की प्रिंट प्रति या फोन पर उसकी प्रति स्वीकार है।
+Check in at the outpatient reception desk in the main lobby. | मुख्य लॉबी में ओपीडी रिसेप्शन पर चेक इन करें।
+Source: Demo Outpatient Visit Guide, version {version}, section: {section}. | स्रोत है डेमो ओपीडी मार्गदर्शिका, संस्करण {version}, अनुभाग {section}।
+I could not verify that in the approved demo hospital guide. | स्वीकृत डेमो अस्पताल मार्गदर्शिका से इसकी पुष्टि नहीं हो सकी।
+Please check with the front desk. | कृपया रिसेप्शन से पूछें।
+Your demo inbox. | आपके डेमो इनबॉक्स में ये संदेश हैं।
+{kind} for your general medicine visit on {slot} India time. | आपकी जनरल मेडिसिन की मुलाकात के लिए {kind}। समय है {slot} भारतीय समय।
+There are no current appointment messages in your demo inbox. | आपके डेमो इनबॉक्स में अभी कोई अपॉइंटमेंट संदेश नहीं है।
+Your access does not include the patient inbox. | आपको मरीज के इनबॉक्स की अनुमति नहीं है।
+Say read my messages to hear your appointment inbox, or speak to staff. | संदेश सुनने के लिए कहें, मेरे संदेश पढ़ें। सहायता के लिए कर्मचारी से बात करें।
+Ask reception for a visit code, then start a new call for check-in or queue status. | रिसेप्शन से विजिट कोड लें और चेक इन या कतार की जानकारी के लिए नई कॉल करें।
+No visit is available for this verification. | इस सत्यापन से जुड़ी कोई मुलाकात उपलब्ध नहीं है।
+Check-in opens on your appointment date in India time. | चेक इन भारतीय समय के अनुसार अपॉइंटमेंट की तारीख पर खुलता है।
+You have not checked in. | आपका चेक इन अभी नहीं हुआ है।
+Say check me in when you arrive. | पहुँचने पर कहें, मेरा चेक इन करें।
+Your general medicine appointment is today. | आपका जनरल मेडिसिन का अपॉइंटमेंट आज है।
+Say yes confirm to check in, or cancel. | चेक इन करने के लिए कहें, पुष्टि करें। इसे रोकने के लिए कहें, रद्द करें।
+You are checked in for general medicine. | जनरल मेडिसिन में आपका चेक इन हो गया है।
+Ask for your queue position at any time. | आप पूछ सकते हैं, मेरे आगे कितने मरीज हैं?
+You are checked in. | आपका चेक इन हो गया है।
+There are {count} patients ahead of you in the general medicine queue. | जनरल मेडिसिन की कतार में आपसे आगे {count} मरीज हैं।
+There is 1 patient ahead of you in the general medicine queue. | जनरल मेडिसिन की कतार में आपसे आगे एक मरीज है।
+Your visit status is {status}. | आपकी मुलाकात की स्थिति है, {status}।
+Post-visit follow-up opens when staff mark the visit completed. | कर्मचारी जब मुलाकात पूरी होने की सूचना दर्ज करेंगे, तब फॉलो अप उपलब्ध होगा।
+Your visit is Completed. | आपकी मुलाकात पूरी हो गई है।
+Say request a callback for administrative help, or no follow up. | प्रशासनिक सहायता के लिए कहें, मुझे वापस फोन करें। आवश्यकता न होने पर कहें, फॉलो अप नहीं चाहिए।
+Your administrative callback request is with reception. | आपको वापस फोन करने का अनुरोध रिसेप्शन को मिल गया है।
+Your callback has been declined. | वापस फोन करने का अनुरोध रद्द कर दिया गया है।
+Your callback request is with reception. | वापस फोन करने का आपका अनुरोध रिसेप्शन के पास है।
+Say cancel callback if you no longer need it. | ज़रूरत न हो तो कहें, कॉलबैक रद्द करें।
+Reception has marked your callback as handled. | रिसेप्शन ने आपके कॉलबैक का काम पूरा दर्ज किया है।
+You can say speak to staff for further help. | और सहायता के लिए कहें, स्टाफ से बात कराएँ।
+Start a new call with a billing and report status code for this request. | बिल और रिपोर्ट की स्थिति के लिए संबंधित कोड लेकर नई कॉल करें।
+You can ask for billing or report status, or say speak to staff. | आप बिल या रिपोर्ट की स्थिति पूछ सकते हैं या कर्मचारी से बात कर सकते हैं।
+Reception has no verified {kind} status for your visit. | आपकी मुलाकात के लिए {kind} की सत्यापित स्थिति उपलब्ध नहीं है।
+You can say speak to staff. | आप कह सकते हैं, स्टाफ से बात कराएँ।
+The latest recorded {kind} status for your visit is {status}. | आपकी मुलाकात के लिए {kind} की नवीनतम दर्ज स्थिति है, {status}।

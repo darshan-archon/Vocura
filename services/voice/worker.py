@@ -11,9 +11,11 @@ server = agents.AgentServer(num_idle_processes=1)
 
 
 class Receptionist(Agent):
-    def __init__(self, room):
+    def __init__(self, room, language, vad):
         super().__init__(instructions="Speak only the verified booking response.")
         self.room = room
+        self.pause_detector = vad
+        self.hindi = language == "hi-IN"
         self.fallback_task = None
 
     async def announce_fallback(self, delay):
@@ -22,7 +24,8 @@ class Receptionist(Agent):
         if staff and any(pub.kind == rtc.TrackKind.KIND_AUDIO and not pub.muted
                          for pub in staff.track_publications.values()):
             return
-        self.session.say("There is no staff microphone connected right now. Your request is still open. "
+        self.session.say("अभी कोई कर्मचारी नहीं जुड़ा है। आपका अनुरोध खुला है। कॉल पर बने रहें या सीधे रिसेप्शन से संपर्क करें।"
+                         if self.hindi else "There is no staff microphone connected right now. Your request is still open. "
                          "You can stay on this call or contact the front desk directly.")
 
     async def shutdown(self):
@@ -40,11 +43,14 @@ class Receptionist(Agent):
                     result.raise_for_status()
                     data = result.json()
                     reply = data["reply"]
+                    # Callers pause between their patient number and one-time code.
+                    self.pause_detector.update_options(min_silence_duration=1.6 if data.get("awaiting_digits") else 0.55)
                     if data.get("fallback_after") is not None and self.fallback_task is None:
                         self.fallback_task = asyncio.create_task(self.announce_fallback(data["fallback_after"]))
                     break
                 except httpx.HTTPError:
-                    reply = "I could not verify the booking status. Please ask the front desk to check."
+                    reply = ("बुकिंग की स्थिति सत्यापित नहीं हो सकी। कृपया रिसेप्शन से संपर्क करें।" if self.hindi else
+                             "I could not verify the booking status. Please ask the front desk to check.")
         if reply:
             self.session.say(reply, allow_interruptions=True)
         raise StopResponse()
@@ -52,18 +58,23 @@ class Receptionist(Agent):
 
 @server.rtc_session()
 async def entry(ctx: agents.JobContext):
+    await ctx.connect()
+    patient = await ctx.wait_for_participant(identity="demo-" + ctx.room.name)
+    language = "hi-IN" if patient.metadata == "hi-IN" else "en-IN"
+    vad = silero.VAD.load()
     session = AgentSession(
-        vad=silero.VAD.load(),
-        stt=sarvam.STT(language="en-IN", model="saaras:v3"),
-        tts=sarvam.TTS(target_language_code="en-IN", model="bulbul:v3"),
+        vad=vad,
+        stt=sarvam.STT(language=language, model="saaras:v3", mode="transcribe"),
+        tts=sarvam.TTS(target_language_code=language, model="bulbul:v3"),
         turn_detection="vad",
     )
-    receptionist = Receptionist(ctx.room)
+    receptionist = Receptionist(ctx.room, language, vad)
     ctx.add_shutdown_callback(receptionist.shutdown)
     await session.start(room=ctx.room, agent=receptionist)
-    await ctx.connect()
-    await ctx.wait_for_participant()
-    session.say("Welcome to Vocura. I am your AI receptionist. This is a synthetic patient session. Ask me to book the next available general medicine appointment.")
+    if language == "hi-IN":
+        session.say("नमस्ते। मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। पंजीकरण के लिए कहें, मैं नया मरीज हूँ। सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।")
+        return
+    session.say("Welcome to Vocura. I am your AI receptionist. This is a synthetic patient session. You can say speak to staff at any time. If this is your first visit, say I am a new patient to register. To continue a saved registration, say resume my intake. Or ask me to book the next available general medicine appointment.")
 
 
 if __name__ == "__main__":

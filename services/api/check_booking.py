@@ -1,10 +1,12 @@
 """Run inside the API container. Uses an isolated PostgreSQL schema and live Qwen."""
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 from unittest.mock import patch
 
 import psycopg
+import jwt
 from fastapi.testclient import TestClient
 
 from main import app
@@ -18,8 +20,8 @@ try:
         def new_call():
             response = client.post("/api/calls")
             response.raise_for_status()
-            with psycopg.connect() as db:
-                return str(db.execute("SELECT id FROM calls ORDER BY ctid DESC LIMIT 1").fetchone()[0])
+            token = jwt.decode(response.json()["token"], os.environ["LIVEKIT_API_SECRET"], algorithms=["HS256"])
+            return token["video"]["room"]
 
         def turn(call, text, turn_id=None):
             response = client.post("/internal/turn", headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
@@ -119,6 +121,33 @@ try:
         print("PASS: cross-call verification lockout and expired booking rejection.")
         assert client.get("/api/staff/session", auth=("staff", os.environ["STAFF_PASSWORD"])).status_code == 200
         print("PASS: Qwen proposal, explicit confirmation, contention, replay, single dashboard record, staff authorization.")
+        intake_call = new_call()
+        start = turn(intake_call, "I am a new patient")
+        draft = re.search(r"D-\d+", start)
+        assert draft and "synthetic preferred name" in start, start
+        assert "first consultation or a referral" in turn(intake_call, "Call me Demo")
+        assert "assistance on arrival" in turn(intake_call, "first consultation")
+        recovery = issue_code({**review, "scope":"intake", "reference":draft[0]})
+        resumed = new_call()
+        prompt = turn(resumed, "Resume my intake")
+        assert "six digit" in prompt, prompt
+        assert "assistance on arrival" in turn(resumed, f"{recovery['patient']} {recovery['code']}")
+        for phrase, expected in [
+            ("no", "arrival assistance not requested"),
+            ("yes confirm", "Registration complete"),
+            ("Please book the next available general medicine appointment", "confirm to book"),
+            ("yes confirm", "appointment is confirmed"),
+        ]:
+            reply = turn(resumed, phrase)
+            assert expected in reply, (expected, reply)
+        worried = new_call()
+        turn(worried, "Reschedule my appointment")
+        reply = turn(worried, "I feel overwhelmed and afraid and I really need someone to help me.")
+        assert "requested a staff member" in reply, reply
+        with psycopg.connect() as db:
+            assert db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (worried,)).fetchone() == ("Urgency or distress",)
+            assert db.execute("SELECT failures FROM return_sessions WHERE call_id=%s", (worried,)).fetchone() == (0,)
+        print("PASS: live Qwen routing through cross-call intake recovery, scheduling and distress during verification.")
 finally:
     with psycopg.connect() as db:
         db.execute("DROP SCHEMA " + schema + " CASCADE")

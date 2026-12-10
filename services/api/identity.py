@@ -13,7 +13,7 @@ class IdentityReview(BaseModel):
     actor: Literal["patient", "proxy"]
     identity_record: str = Field(min_length=1, max_length=80)
     consent_record: str = Field(default="", max_length=80)
-    scope: Literal["view", "reschedule"]
+    scope: Literal["view", "reschedule", "intake", "visit", "status"]
 
 
 def digest(patient, code):
@@ -24,8 +24,21 @@ def digest(patient, code):
 def issue(db, review):
     if not review.identity_record.strip() or (review.actor == "proxy" and not review.consent_record.strip()):
         raise HTTPException(422, "Identity review and applicable consent record required.")
-    row = db.execute("""SELECT p.patient_no FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
-        WHERE b.ref=%s FOR UPDATE OF p""", (review.reference.strip(),)).fetchone()
+    reference = review.reference.strip().upper()
+    if review.scope in {"visit", "status"} and review.actor != "patient":
+        raise HTTPException(422, "This scope requires patient verification.")
+    if review.scope == "intake":
+        if review.actor != "patient":
+            raise HTTPException(422, "Only the reviewed patient can resume intake.")
+        draft = db.execute("""SELECT call_id FROM intake WHERE 'D-' || draft_no=%s
+            AND stage <> 'complete' FOR UPDATE""", (reference,)).fetchone()
+        if not draft:
+            raise HTTPException(404, "Unknown or closed intake draft")
+        row = db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
+            ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""", draft).fetchone()
+    else:
+        row = db.execute("""SELECT p.patient_no FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
+            WHERE b.ref=%s FOR UPDATE OF p""", (reference,)).fetchone()
     if not row:
         raise HTTPException(404, "Unknown appointment")
     patient = row[0]
