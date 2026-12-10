@@ -31,10 +31,14 @@ services:
       PGHOST: db
       PGPASSWORD: ${POSTGRES_PASSWORD}
       SERVICE_TOKEN: ${SERVICE_TOKEN}
-      STAFF_PASSWORD: ${STAFF_PASSWORD}
+      RECEPTION_LOGIN: ${RECEPTION_LOGIN:?Configure a named receptionist}
+      RECEPTION_PASSWORD: ${RECEPTION_PASSWORD:?Set receptionist password}
+      SUPERVISOR_LOGIN: ${SUPERVISOR_LOGIN:?Configure a named supervisor}
+      SUPERVISOR_PASSWORD: ${SUPERVISOR_PASSWORD:?Set supervisor password}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
-      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      PUBLIC_LIVEKIT_URL: ${PUBLIC_LIVEKIT_URL:-}
     depends_on:
       db:
         condition: service_healthy

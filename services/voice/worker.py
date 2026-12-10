@@ -3,7 +3,7 @@ import os
 from uuid import uuid4
 
 import httpx
-from livekit import agents, rtc
+from livekit import agents, api, rtc
 from livekit.agents import Agent, AgentSession, StopResponse
 from livekit.plugins import sarvam, silero
 
@@ -11,8 +11,9 @@ server = agents.AgentServer(num_idle_processes=1)
 
 
 class Receptionist(Agent):
-    def __init__(self, room):
+    def __init__(self, room, language):
         super().__init__(instructions="Speak only the verified booking response.")
+        self.language = language
         self.room = room
         self.fallback_task = None
 
@@ -21,6 +22,9 @@ class Receptionist(Agent):
         staff = self.room.remote_participants.get("staff-" + self.room.name)
         if staff and any(pub.kind == rtc.TrackKind.KIND_AUDIO and not pub.muted
                          for pub in staff.track_publications.values()):
+            return
+        if self.language=="hi-IN":
+            self.session.say("अभी स्टाफ का माइक्रोफोन नहीं जुड़ा है। आपका अनुरोध खुला है। लाइन पर रहें या फ्रंट डेस्क से संपर्क करें।")
             return
         self.session.say("There is no staff microphone connected right now. Your request is still open. "
                          "You can stay on this call or contact the front desk directly.")
@@ -33,7 +37,7 @@ class Receptionist(Agent):
     async def on_user_turn_completed(self, turn_ctx, new_message):
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
-        async with httpx.AsyncClient(timeout=55) as client:
+        async with httpx.AsyncClient(timeout=14) as client:
             for attempt in range(2):
                 try:
                     result = await client.post("http://api:8000/internal/turn", json=body, headers=headers)
@@ -52,17 +56,33 @@ class Receptionist(Agent):
 
 @server.rtc_session()
 async def entry(ctx: agents.JobContext):
+    async with httpx.AsyncClient(timeout=5) as client:
+        result=await client.get(f"http://api:8000/internal/calls/{ctx.room.name}/language",
+                                headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]})
+        result.raise_for_status()
+        language=result.json()["language"]
     session = AgentSession(
         vad=silero.VAD.load(),
-        stt=sarvam.STT(language="en-IN", model="saaras:v3"),
-        tts=sarvam.TTS(target_language_code="en-IN", model="bulbul:v3"),
+        stt=sarvam.STT(language=language, model="saaras:v3"),
+        tts=sarvam.TTS(target_language_code=language, model="bulbul:v3"),
         turn_detection="vad",
     )
-    receptionist = Receptionist(ctx.room)
+    receptionist = Receptionist(ctx.room,language)
     ctx.add_shutdown_callback(receptionist.shutdown)
     await session.start(room=ctx.room, agent=receptionist)
     await ctx.connect()
+    async def close_at_limit():
+        await asyncio.sleep(15 * 60)
+        await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
+    deadline = asyncio.create_task(close_at_limit())
+    async def stop_timer():
+        deadline.cancel()
+        await asyncio.gather(deadline, return_exceptions=True)
+    ctx.add_shutdown_callback(stop_timer)
     await ctx.wait_for_participant()
+    if language=="hi-IN":
+        session.say("वोक्यूरा में आपका स्वागत है। मैं आपकी एआई रिसेप्शनिस्ट हूँ। यह एक डेमो कॉल है। अपॉइंटमेंट बुक करने के लिए मुझसे कहें।")
+        return
     session.say("Welcome to Vocura. I am your AI receptionist. This is a synthetic patient session. Ask me to book the next available general medicine appointment.")
 
 
