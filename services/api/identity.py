@@ -21,7 +21,7 @@ def digest(patient, code):
                        f"caller-access:{patient}:{code}".encode(), "sha256").hex()
 
 
-def issue(db, review):
+def issue(db, review, username):
     if not review.identity_record.strip() or (review.actor == "proxy" and not review.consent_record.strip()):
         raise HTTPException(422, "Identity review and applicable consent record required.")
     reference = review.reference.strip().upper()
@@ -42,12 +42,24 @@ def issue(db, review):
     if not row:
         raise HTTPException(404, "Unknown appointment")
     patient = row[0]
+    if review.actor == "patient" and not db.execute(
+            "SELECT 1 FROM patient_identity_records WHERE patient_no=%s AND identity_record=%s",
+            (patient, review.identity_record.strip())).fetchone():
+        raise HTTPException(403, "Patient identity does not match the reviewed record")
+    consent = None
+    if review.actor == "proxy":
+        consent = review.consent_record.strip()
+        match = db.execute("""SELECT scope FROM proxy_consents WHERE record=%s AND reference=%s
+            AND proxy_identity=%s AND withdrawn_at IS NULL FOR UPDATE""",
+            (consent, review.reference.strip(), review.identity_record.strip())).fetchone()
+        if not match or (review.scope == "reschedule" and match[0] != "reschedule"):
+            raise HTTPException(403, "Active matching proxy consent required")
     while True:
         code = f"{secrets.randbelow(1000000):06d}"
-        grant = db.execute("""INSERT INTO caller_access(id,patient_no,actor,identity_record,consent_record,scope,digest,expires_at)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,now()+interval '10 minutes')
+        grant = db.execute("""INSERT INTO caller_access(id,patient_no,actor,identity_record,consent_record,scope,digest,issued_by,consent_id,expires_at)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,now()+interval '10 minutes')
             ON CONFLICT(patient_no,digest) DO NOTHING RETURNING id""",
             (uuid4(), patient, review.actor, review.identity_record.strip(), review.consent_record.strip() or None,
-             review.scope, digest(patient, code))).fetchone()
+             review.scope, digest(patient, code),username,consent)).fetchone()
         if grant:
             return {"id": grant[0], "patient": patient, "code": code}

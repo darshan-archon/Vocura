@@ -16,7 +16,7 @@ def seed_knowledge(db):
             db.execute("""INSERT INTO knowledge_sections
                 (doc_id,version,heading,title,status,search_terms,passage)
                 VALUES (%s,%s,%s,%s,%s,%s,%s)
-                ON CONFLICT (doc_id,version,heading) DO UPDATE SET status=excluded.status""",
+                ON CONFLICT (doc_id,version,heading) DO NOTHING""",
                 (doc["document_id"], doc["version"], section["heading"], doc["title"],
                  doc["status"], section["search_terms"], section["passage"]))
 
@@ -26,16 +26,16 @@ def answer_question(db, turn):
     terms = re.findall(r"[a-z0-9]+", turn.text.lower())[:64]
     candidates = db.execute("""WITH query AS (SELECT websearch_to_tsquery('english', %s) q)
         SELECT doc_id,version,heading,title,passage FROM knowledge_sections s, query
-        WHERE status='approved_demo' AND indexed @@ q AND NOT EXISTS
+        WHERE status IN ('approved_demo','approved') AND indexed @@ q AND NOT EXISTS
             (SELECT 1 FROM knowledge_sections n WHERE n.doc_id=s.doc_id AND n.version>s.version
-             AND n.status IN ('approved_demo','withdrawn'))
+             AND n.status IN ('approved_demo','approved','withdrawn'))
         ORDER BY ts_rank_cd(indexed,q) DESC,doc_id,heading LIMIT 5""",
         (" OR ".join(terms),)).fetchall()
     if not candidates:
         return ABSTAIN
     options = [{"section": r[2], "passage": r[4]} for r in candidates]
     try:
-        result = httpx.post(os.environ["OLLAMA_URL"] + "/api/chat", timeout=45, json={
+        result = httpx.post(os.environ["OLLAMA_URL"] + "/api/chat", timeout=10, json={
             "model": "qwen3.5:4b", "think": False, "stream": False, "format": "json",
             "options": {"temperature": 0, "num_predict": 180},
             "messages": [

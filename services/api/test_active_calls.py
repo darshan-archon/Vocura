@@ -8,7 +8,7 @@ from test_escalation import ReceptionApiCase
 class ActiveCallTests(ReceptionApiCase):
     def setUp(self):
         super().setUp()
-        self.auth = ("staff", os.environ["STAFF_PASSWORD"])
+        self.auth = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         self.connected = self.enterContext(patch("active_calls.connected_call_ids", new_callable=AsyncMock))
         self.connected.return_value = [self.call]
 

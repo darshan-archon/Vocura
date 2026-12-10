@@ -1,0 +1,13 @@
+# Optional HTTPS endpoint for two devices on the same trusted network.
+# Set VOCURA_MEDIA_IP to the host LAN address when using this override.
+services:
+  web-lan:
+    build: ./apps/web
+    ports:
+      - "${VOCURA_MEDIA_IP}:5443:5443"
+    environment:
+      VOCURA_TLS: "1"
+    volumes:
+      - "${VOCURA_TLS_CERT:?Supply the trusted certificate chain}:/run/tls/cert.pem:ro"
+      - "${VOCURA_TLS_KEY:?Supply the matching private key}:/run/tls/key.pem:ro"
+    depends_on: [api, livekit]

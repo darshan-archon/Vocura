@@ -49,7 +49,7 @@ class FollowUpTests(VisitCase):
         self.finish_visit()
         self.turn("request callback")
         async def snapshot():
-            stream = (await events()).body_iterator
+            stream = (await events({"username": self.auth[0]})).body_iterator
             try:
                 return json.loads((await anext(stream)).removeprefix("data: "))
             finally:

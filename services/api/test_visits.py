@@ -7,7 +7,7 @@ from test_escalation import ReceptionApiCase
 class VisitCase(ReceptionApiCase):
     def setUp(self):
         super().setUp()
-        self.auth = ("staff", os.environ["STAFF_PASSWORD"])
+        self.auth = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         self.offer()
         self.turn("yes confirm")
         self.ref = self.db.execute("SELECT ref FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0]
@@ -19,7 +19,7 @@ class VisitCase(ReceptionApiCase):
 
     def verify(self, phrase, scope="visit"):
         response = self.client.post("/api/staff/access", auth=self.auth, json={"reference": self.ref,
-            "identity_record":"fixture","actor":"patient","scope":scope})
+            "identity_record":self.reviewed_identity(self.ref),"actor":"patient","scope":scope})
         response.raise_for_status()
         grant = response.json()
         self.call = uuid4()

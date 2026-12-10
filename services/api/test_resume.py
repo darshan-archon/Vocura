@@ -9,14 +9,14 @@ class ResumeTests(ReceptionApiCase):
     def setUp(self):
         super().setUp()
         self.original = self.call
-        self.auth = ("staff", os.environ["STAFF_PASSWORD"])
+        self.auth = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         self.reference = re.search(r"D-\d+", self.turn("I am a new patient"))[0]
         self.turn("Call me River")
         self.turn("referral")
 
     def issue(self):
         response = self.client.post("/api/staff/access", auth=self.auth, json={
-            "reference": self.reference, "scope": "intake", "actor": "patient", "identity_record": "reviewed-demo"})
+            "reference": self.reference, "scope": "intake", "actor": "patient", "identity_record": self.reviewed_identity(self.reference)})
         response.raise_for_status()
         return response.json()
 

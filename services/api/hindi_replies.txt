@@ -1,4 +1,4 @@
-I have requested a staff member. | मैंने कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है।
+I have requested a staff member. | मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है।
 Please stay on the call. | कृपया कॉल पर बने रहें।
 If nobody joins, contact the front desk directly. | अगर कोई नहीं जुड़ता है तो सीधे रिसेप्शन से संपर्क करें।
 I can register you for an outpatient visit. | मैं ओपीडी में आपकी मुलाकात के लिए पंजीकरण कर सकती हूँ।
@@ -101,3 +101,12 @@ You can ask for billing or report status, or say speak to staff. | आप बि
 Reception has no verified {kind} status for your visit. | आपकी मुलाकात के लिए {kind} की सत्यापित स्थिति उपलब्ध नहीं है।
 You can say speak to staff. | आप कह सकते हैं, स्टाफ से बात कराएँ।
 The latest recorded {kind} status for your visit is {status}. | आपकी मुलाकात के लिए {kind} की नवीनतम दर्ज स्थिति है, {status}।
+
+{clinic} with {doctor} has an appointment on {slot} India time. | {clinic}, {doctor} के पास {slot} भारतीय समय पर स्लॉट है।
+Your appointment has been cancelled. | आपका अपॉइंटमेंट रद्द कर दिया गया है।
+This appointment was cancelled. | यह अपॉइंटमेंट रद्द कर दिया गया था।
+There is no active visit. | कोई सक्रिय अपॉइंटमेंट नहीं है।
+Your visit is unchanged. | आपका अपॉइंटमेंट नहीं बदला है।
+Cancel your visit on {slot}? | क्या आप {slot} की मुलाकात रद्द करना चाहते हैं?
+Say yes confirm to cancel. | रद्द करने के लिए कहें, पुष्टि करें।
+Your follow-up request is recorded for staff. | फॉलो अप के लिए आपका अनुरोध दर्ज किया गया है।

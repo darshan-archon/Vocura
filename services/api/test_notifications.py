@@ -12,11 +12,16 @@ class NotificationTests(ReceptionApiCase):
         self.key = uuid4()
         self.turn("yes confirm", self.key)
         self.ref, self.slot = self.db.execute("SELECT ref,starts FROM bookings WHERE call_id=%s", (self.call,)).fetchone()
-        self.auth = ("staff", os.environ["STAFF_PASSWORD"])
+        self.auth = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
 
     def authenticate(self, action, scope="view", actor="patient"):
+        record = "proxy-" + self.ref if actor == "proxy" else self.reviewed_identity(self.ref)
+        if actor == "proxy":
+            lead = (os.environ["SUPERVISOR_LOGIN"], os.environ["SUPERVISOR_PASSWORD"])
+            self.client.post("/api/staff/consents", auth=lead, json={"reference":self.ref,
+                "proxy_identity":record, "scope":scope, "record":record}).raise_for_status()
         grant = self.client.post("/api/staff/access", auth=self.auth, json={"reference": self.ref, "actor": actor,
-            "scope": scope, "identity_record":"demo", "consent_record":"demo" if actor=="proxy" else ""})
+            "scope": scope, "identity_record":record, "consent_record":record if actor=="proxy" else ""})
         grant.raise_for_status()
         data = grant.json()
         self.call = uuid4()

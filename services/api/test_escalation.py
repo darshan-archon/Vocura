@@ -32,6 +32,13 @@ class ReceptionApiCase(unittest.TestCase):
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (self.call,))
         self.intent = self.enterContext(patch("main.booking_intent", return_value="other"))
 
+    def reviewed_identity(self, reference, record=None):
+        record = record or "fixture-" + reference
+        supervisor = (os.environ["SUPERVISOR_LOGIN"], os.environ["SUPERVISOR_PASSWORD"])
+        self.client.post("/api/staff/identities", auth=supervisor,
+                         json={"reference":reference, "identity_record":record}).raise_for_status()
+        return record
+
     def turn(self, text, key=None):
         response = self.client.post("/internal/turn", headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
                                     json={"call_id": str(self.call), "turn_id": str(key or uuid4()), "text": text})
@@ -45,7 +52,7 @@ class ReceptionApiCase(unittest.TestCase):
         self.intent.return_value = "other"
 
     def packet(self):
-        response = self.client.get("/api/staff/handoffs", auth=("staff", os.environ["STAFF_PASSWORD"]))
+        response = self.client.get("/api/staff/handoffs", auth=(os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"]))
         response.raise_for_status()
         return next(item for item in response.json() if item["call"] == str(self.call))
 
@@ -143,9 +150,9 @@ class EscalationTests(ReceptionApiCase):
         self.turn("yes confirm")
         reference, number = self.db.execute("""SELECT b.ref,p.patient_no FROM bookings b
             JOIN demo_patients p ON p.origin_call=b.call_id WHERE b.call_id=%s""", (self.call,)).fetchone()
-        auth = ("staff", os.environ["STAFF_PASSWORD"])
+        auth = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         grant = self.client.post("/api/staff/access", auth=auth, json={"reference": reference,
-            "actor": "patient", "identity_record": "fixture", "scope": "reschedule"})
+            "actor": "patient", "identity_record": self.reviewed_identity(reference), "scope": "reschedule"})
         grant.raise_for_status()
         self.call = uuid4()
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (self.call,))

@@ -11,7 +11,7 @@ from test_escalation import ReceptionApiCase
 class Replay(ReceptionApiCase):
     def journey(self, hi):
         self.intent.side_effect = booking_intent
-        auth = ("staff", os.environ["STAFF_PASSWORD"])
+        auth = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         lang = "hi-IN" if hi else "en-IN"
 
         def new_call():
@@ -26,7 +26,7 @@ class Replay(ReceptionApiCase):
         def verify(ref, scope, en, hindi):
             new_call()
             response = self.client.post("/api/staff/access", auth=auth, json=dict(
-                reference=ref, scope=scope, actor="patient", identity_record="synthetic-replay"))
+                reference=ref, scope=scope, actor="patient", identity_record=self.reviewed_identity(ref, "replay-" + draft)))
             response.raise_for_status()
             grant = response.json()
             speak(en, hindi, "one digit at a time", "अलग बोलें")

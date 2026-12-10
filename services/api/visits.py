@@ -26,12 +26,14 @@ def follow_up_turn(db, ref, state, words):
 
 
 def visit_turn(db, patient, call_id, purpose, words):
-    booking = db.execute("""SELECT b.ref,b.starts::date=(now() AT TIME ZONE 'Asia/Kolkata')::date
+    booking = db.execute("""SELECT b.ref,b.starts::date=(now() AT TIME ZONE 'Asia/Kolkata')::date,
+        c.id,lower(c.department)
         FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
-        WHERE p.patient_no=%s FOR UPDATE OF b""", (patient,)).fetchone()
+        JOIN slots s ON s.starts=b.starts JOIN clinics c ON c.id=s.clinic
+        WHERE p.patient_no=%s AND b.cancelled_at IS NULL FOR UPDATE OF b""", (patient,)).fetchone()
     if not booking:
         return "No visit is available for this verification."
-    ref, today = booking
+    ref, today, clinic, department = booking
     visit = db.execute("SELECT ticket,status,follow_up FROM visits WHERE ref=%s FOR UPDATE", (ref,)).fetchone()
     if (purpose == "followup" or FOLLOW_UP.search(words)) and (not visit or visit[1] != "Completed"):
         return "Post-visit follow-up opens when staff mark the visit completed."
@@ -41,10 +43,11 @@ def visit_turn(db, patient, call_id, purpose, words):
             return follow_up_turn(db, ref, follow_up, words)
         if status != "Waiting":
             return f"Your visit status is {status}."
-        ahead = db.execute("""SELECT count(*) FROM visits WHERE status='Waiting' AND ticket<%s
-            AND visit_day=(SELECT visit_day FROM visits WHERE ref=%s)""", (ticket, ref)).fetchone()[0]
+        ahead = db.execute("""SELECT count(*) FROM visits v JOIN bookings b USING(ref)
+            JOIN slots s ON s.starts=b.starts WHERE v.status='Waiting' AND v.ticket<%s AND s.clinic=%s
+            AND v.visit_day=(SELECT visit_day FROM visits WHERE ref=%s)""", (ticket, clinic, ref)).fetchone()[0]
         count = "There is 1 patient" if ahead == 1 else f"There are {ahead} patients"
-        return f"You are checked in. {count} ahead of you in the general medicine queue."
+        return f"You are checked in. {count} ahead of you in the {department} queue."
     if not today:
         return "Check-in opens on your appointment date in India time."
     if words in {"no", "cancel", "no thanks"} or QUEUE.search(words):
@@ -58,8 +61,8 @@ def visit_turn(db, patient, call_id, purpose, words):
     if words in CONFIRM:
         db.execute("""INSERT INTO visits(ref,visit_day) VALUES (%s,(now() AT TIME ZONE 'Asia/Kolkata')::date)""", (ref,))
         db.execute("UPDATE visit_messages SET current=false WHERE ref=%s AND kind='Reminder' AND current", (ref,))
-        return "You are checked in for general medicine. Ask for your queue position at any time."
-    return "Your general medicine appointment is today. Say yes confirm to check in, or cancel."
+        return f"You are checked in for {department}. Ask for your queue position at any time."
+    return f"Your {department} appointment is today. Say yes confirm to check in, or cancel."
 
 
 def update_visit(db, ref, target):

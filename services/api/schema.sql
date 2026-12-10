@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS return_sessions (
     failures integer NOT NULL DEFAULT 0, target_ref text REFERENCES bookings,
     old_slot timestamp, new_slot timestamp
 );
+ALTER TABLE return_sessions ADD COLUMN IF NOT EXISTS offer_valid_until timestamptz;
 CREATE TABLE IF NOT EXISTS appointment_changes (
     call_id uuid REFERENCES calls, turn_id uuid, ref text REFERENCES bookings,
     old_slot timestamp NOT NULL, new_slot timestamp NOT NULL,
@@ -98,3 +99,118 @@ CREATE TABLE IF NOT EXISTS answer_sources (
     passage text NOT NULL, PRIMARY KEY(call_id, turn_id),
     FOREIGN KEY(doc_id, version, heading) REFERENCES knowledge_sections(doc_id, version, heading)
 );
+
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS accepted_by text;
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS resolved_by text;
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS resolved_at timestamptz;
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS resolution text;
+ALTER TABLE caller_access ADD COLUMN IF NOT EXISTS issued_by text;
+ALTER TABLE caller_access ADD COLUMN IF NOT EXISTS revoked_by text;
+CREATE TABLE IF NOT EXISTS proxy_consents (
+    record text PRIMARY KEY, reference text NOT NULL REFERENCES bookings(ref),
+    proxy_identity text NOT NULL, scope text NOT NULL CHECK(scope IN ('view','reschedule')),
+    recorded_by text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now(),
+    withdrawn_by text, withdrawn_at timestamptz
+);
+ALTER TABLE caller_access ADD COLUMN IF NOT EXISTS consent_id text REFERENCES proxy_consents(record);
+UPDATE caller_access SET revoked=true WHERE actor='proxy' AND consent_id IS NULL AND NOT revoked;
+
+CREATE TABLE IF NOT EXISTS staff_accounts (
+    username text PRIMARY KEY, role text NOT NULL CHECK(role IN ('receptionist','supervisor')),
+    salt bytea NOT NULL, password_hash bytea NOT NULL, active boolean NOT NULL DEFAULT true
+);
+
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS fallback_at timestamptz;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS opened_at timestamptz;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS closed_at timestamptz;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS close_digest text;
+CREATE INDEX IF NOT EXISTS recent_voice_calls ON calls(opened_at) WHERE opened_at IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS booking_updates (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    ref text NOT NULL REFERENCES bookings(ref), starts timestamp NOT NULL
+);
+CREATE OR REPLACE FUNCTION publish_booking_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(870042);
+    INSERT INTO booking_updates(ref,starts) VALUES (NEW.ref,NEW.starts);
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER booking_changed AFTER INSERT OR UPDATE OF starts ON bookings
+FOR EACH ROW EXECUTE FUNCTION publish_booking_change();
+
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS reviewed_by text;
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
+ALTER TABLE appointment_changes ADD COLUMN IF NOT EXISTS changed_at timestamptz DEFAULT now();
+
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+ALTER TABLE return_sessions ADD COLUMN IF NOT EXISTS pending_cancel text REFERENCES bookings(ref);
+ALTER TABLE booking_updates ALTER COLUMN starts DROP NOT NULL;
+CREATE TABLE IF NOT EXISTS visit_status (
+    ref text PRIMARY KEY REFERENCES bookings(ref), queue_status text, billing_status text, report_status text,
+    updated_by text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS followups (
+    ref text PRIMARY KEY REFERENCES bookings(ref), requested_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS notice_outbox (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ref text NOT NULL REFERENCES bookings(ref),
+    kind text NOT NULL, scheduled_for timestamptz NOT NULL DEFAULT now(), status text NOT NULL DEFAULT 'pending'
+);
+CREATE OR REPLACE FUNCTION queue_visit_notice() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE change_type text;
+BEGIN
+    IF TG_OP='INSERT' THEN change_type:='confirmation';
+    ELSIF NEW.starts IS NULL THEN change_type:='cancellation';
+    ELSE change_type:='reschedule';
+    END IF;
+    UPDATE notice_outbox SET status='superseded' WHERE ref=NEW.ref AND kind='reminder' AND status='pending';
+    INSERT INTO notice_outbox(ref,kind) VALUES(NEW.ref,change_type);
+    IF NEW.starts IS NOT NULL THEN
+        INSERT INTO notice_outbox(ref,kind,scheduled_for) VALUES(NEW.ref,'reminder',(NEW.starts AT TIME ZONE 'Asia/Kolkata')-interval '1 day');
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER visit_notice AFTER INSERT OR UPDATE OF starts ON bookings
+FOR EACH ROW EXECUTE FUNCTION queue_visit_notice();
+
+CREATE TABLE IF NOT EXISTS clinics (
+    id text PRIMARY KEY, department text NOT NULL, clinician text NOT NULL, hours time[] NOT NULL
+);
+INSERT INTO clinics VALUES ('general','General medicine','Dr Rao',ARRAY['10:00','11:00','14:00']::time[]),
+    ('eye','Eye clinic','Dr Shah',ARRAY['10:30','11:30','14:30']::time[]) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS clinic_closures (
+    clinic text REFERENCES clinics, day date NOT NULL, recorded_by text NOT NULL, PRIMARY KEY(clinic,day)
+);
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS clinic text NOT NULL DEFAULT 'general' REFERENCES clinics;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS clinic text NOT NULL DEFAULT 'general' REFERENCES clinics;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS preferred_date date;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS period text NOT NULL DEFAULT 'any';
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_alias text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_reason text;
+CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
+    WHERE extract(isodow from starts)<6 AND starts::time=ANY(c.hours)
+    AND NOT EXISTS(SELECT 1 FROM clinic_closures x WHERE x.clinic=s.clinic AND x.day=starts::date);
+
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en-IN';
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS input_digest text;
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS grant_id uuid REFERENCES caller_access;
+
+CREATE TABLE IF NOT EXISTS patient_identity_records (
+    patient_no bigint PRIMARY KEY REFERENCES demo_patients, identity_record text UNIQUE NOT NULL,
+    verified_by text NOT NULL, verified_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS demo_notification_receipts (
+    notice_seq bigint PRIMARY KEY REFERENCES notice_outbox(seq),
+    delivered_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION publish_visit_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(870042);
+    INSERT INTO booking_updates(ref,starts) SELECT ref,starts FROM bookings WHERE ref=NEW.ref;
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER visit_changed AFTER INSERT OR UPDATE OF status,follow_up ON visits
+FOR EACH ROW EXECUTE FUNCTION publish_visit_change();

@@ -3,7 +3,7 @@ import os
 from uuid import uuid4
 
 import httpx
-from livekit import agents, rtc
+from livekit import agents, api, rtc
 from livekit.agents import Agent, AgentSession, StopResponse
 from livekit.plugins import sarvam, silero
 
@@ -71,6 +71,14 @@ async def entry(ctx: agents.JobContext):
     receptionist = Receptionist(ctx.room, language, vad)
     ctx.add_shutdown_callback(receptionist.shutdown)
     await session.start(room=ctx.room, agent=receptionist)
+    async def close_at_limit():
+        await asyncio.sleep(15 * 60)
+        await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
+    deadline = asyncio.create_task(close_at_limit())
+    async def stop_timer():
+        deadline.cancel()
+        await asyncio.gather(deadline, return_exceptions=True)
+    ctx.add_shutdown_callback(stop_timer)
     if language == "hi-IN":
         session.say("नमस्ते। मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। पंजीकरण के लिए कहें, मैं नया मरीज हूँ। सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।")
         return

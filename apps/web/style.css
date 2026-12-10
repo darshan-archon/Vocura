@@ -5,3 +5,9 @@ section:has(table){overflow-x:auto}td button{padding:6px 10px;font-size:.88em}
 .active-calls {list-style:none;padding:0;margin:0}
 .active-calls li {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;padding:12px 0;border-top:1px solid #d9e4df}
 .active-calls span {font-variant-numeric:tabular-nums}
+form label { display: block; margin: .6rem 0; }
+form input, form select { display: block; width: min(100%, 32rem); padding: .45rem; font: inherit; }
+summary { cursor: pointer; padding: .5rem 0; }
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #286dbe; outline-offset: 2px; }
+fieldset { border: 1px solid #bed1c9; padding: 1rem; }
+@media (max-width: 550px) { main { padding: 0 12px; } td button { padding: .5rem; } th, td { overflow-wrap: anywhere; } }

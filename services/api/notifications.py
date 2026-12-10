@@ -33,12 +33,13 @@ async def reminder_worker():
 
 
 def read_inbox(db, patient):
-    messages = db.execute("""SELECT m.kind,m.slot FROM visit_messages m JOIN bookings b USING(ref)
+    messages = db.execute("""SELECT m.kind,m.slot,lower(c.department) FROM visit_messages m JOIN bookings b USING(ref)
+        JOIN slots s ON s.starts=m.slot JOIN clinics c ON c.id=s.clinic
         JOIN demo_patients p ON p.origin_call=b.call_id WHERE p.patient_no=%s AND m.current
         AND m.delivered_at IS NOT NULL AND m.slot>now() AT TIME ZONE 'Asia/Kolkata'
         ORDER BY m.delivered_at DESC,m.id DESC""", (patient,)).fetchall()
     if not messages:
         return "There are no current appointment messages in your demo inbox."
     return "Your demo inbox. " + " ".join(
-        f"{kind} for your general medicine visit on {slot:%A %B %d at %I:%M %p} India time."
-        for kind, slot in messages)
+        f"{kind} for your {department} visit on {slot:%A %B %d at %I:%M %p} India time."
+        for kind, slot, department in messages)

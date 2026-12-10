@@ -45,7 +45,9 @@ async def active_calls():
             SELECT c.id, c.language, CASE
                 WHEN c.paused THEN 'Staff handoff'
                 WHEN r.call_id IS NOT NULL AND a.id IS NULL THEN 'Caller verification'
+                WHEN r.pending_cancel IS NOT NULL THEN 'Cancellation confirmation'
                 WHEN r.new_slot IS NOT NULL THEN 'Reschedule confirmation'
+                WHEN r.purpose = 'visitdesk' THEN 'Visit desk'
                 WHEN r.purpose IN ('billing','report') THEN 'Billing and report status'
                 WHEN r.purpose IN ('arrival','queue','followup') THEN CASE
                     WHEN v.status = 'Completed' OR r.purpose = 'followup' THEN 'Post-visit follow-up'
@@ -54,6 +56,7 @@ async def active_calls():
                 WHEN r.purpose = 'inbox' THEN 'Appointment messages'
                 WHEN r.purpose = 'appointment' THEN 'Appointment review'
                 WHEN c.offered IS NOT NULL AND c.offer_expires_at > now() THEN 'Booking confirmation'
+                WHEN b.cancelled_at IS NOT NULL THEN 'Booking cancelled'
                 WHEN b.ref IS NOT NULL THEN 'Booking confirmed'
                 WHEN i.stage = 'name' THEN 'Registration: name'
                 WHEN i.stage = 'visit' THEN 'Registration: visit type'
@@ -72,7 +75,7 @@ async def active_calls():
             LEFT JOIN demo_patients p ON p.patient_no = a.patient_no
             LEFT JOIN bookings patient_booking ON patient_booking.call_id = p.origin_call
             LEFT JOIN visits v ON v.ref = patient_booking.ref
-            WHERE c.id = ANY(%s) ORDER BY c.id
+            WHERE c.id = ANY(%s) AND c.closed_at IS NULL ORDER BY c.id
         """, (calls,))
         return [{"call": str(call), "language": language, "stage": stage}
                 for call, language, stage in await cursor.fetchall()]

@@ -1,6 +1,10 @@
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+import hmac
+import hashlib
+import secrets
+import logging
 import json
 import os
 from pathlib import Path
@@ -18,6 +22,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from livekit import api
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
+from routing import handoff_reason
+from accounts import authenticate, bootstrap
 from knowledge import answer_question, seed_knowledge
 from returning import return_turn, ensure_slots, CONFIRM, VERIFY
 from identity import IdentityReview, issue
@@ -30,17 +36,38 @@ from hindi import localize, normalize_turn
 from active_calls import active_calls
 
 
+def deliver_due_demo_notices():
+    with psycopg.connect() as db:
+        ids = db.execute("""SELECT seq FROM notice_outbox WHERE status='pending' AND scheduled_for<=now()
+            ORDER BY seq LIMIT 100 FOR UPDATE SKIP LOCKED""").fetchall()
+        for (seq,) in ids:
+            db.execute("INSERT INTO demo_notification_receipts(notice_seq) VALUES(%s) ON CONFLICT DO NOTHING",(seq,))
+            db.execute("UPDATE notice_outbox SET status='delivered to demo inbox' WHERE seq=%s",(seq,))
+
+
+async def run_demo_delivery():
+    while True:
+        try:
+            await asyncio.to_thread(deliver_due_demo_notices)
+        except psycopg.Error:
+            logging.exception("Demo notice delivery unavailable")
+        await asyncio.sleep(5)
+
+
 @asynccontextmanager
 async def lifespan(app):
     with psycopg.connect() as db:
         db.execute(Path("schema.sql").read_text())
+        bootstrap(db)
         seed_knowledge(db)
     worker = asyncio.create_task(reminder_worker())
+    delivery = asyncio.create_task(run_demo_delivery())
     try:
         yield
     finally:
         worker.cancel()
-        await asyncio.gather(worker, return_exceptions=True)
+        delivery.cancel()
+        await asyncio.gather(delivery, worker, return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -49,19 +76,81 @@ HANDOFF_TIMEOUT = timedelta(seconds=90)
 
 
 def staff(auth: HTTPBasicCredentials = Depends(basic)):
-    if auth.username != "staff" or not compare_digest(auth.password.encode(), os.environ["STAFF_PASSWORD"].encode()):
-        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+    user = authenticate(auth.username, auth.password)
+    if user:
+        return user
+    raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+
+
+def supervisor(user=Depends(staff)):
+    if user["role"] != "supervisor":
+        raise HTTPException(403, "Supervisor required")
+    return user
+
+
+class Intake(BaseModel):
+    language: Literal["en-IN","hi-IN"] = "en-IN"
+    clinic: str = Field(default="general", max_length=80)
+    preferred_date: date | None = None
+    period: Literal["any","morning","afternoon"] = "any"
+    alias: str = Field(default="",max_length=80)
+    reason: Literal["","New visit","Follow-up"] = ""
+
+
+@app.get("/api/clinics")
+def clinics():
+    with psycopg.connect() as db:
+        return [{"id":i,"label":d+" · "+c} for i,d,c in
+                db.execute("SELECT id,department,clinician FROM clinics ORDER BY id DESC")]
 
 
 @app.post("/api/calls")
-def join(language: Literal["en-IN","hi-IN"] = "en-IN"):
+def join(intake: Intake = Intake(), language: Literal["en-IN","hi-IN"] | None = None):
+    language = language or intake.language
     call = str(uuid4())
+    close_secret = secrets.token_urlsafe(32)
     with psycopg.connect() as db:
-        db.execute("INSERT INTO calls(id,language) VALUES (%s,%s)", (call,language))
+        db.execute("SELECT pg_advisory_xact_lock(870041)")
+        active, recent = db.execute("""SELECT count(*) FILTER (WHERE closed_at IS NULL),
+            count(*) FILTER (WHERE opened_at>now()-interval '1 minute') FROM calls
+            WHERE opened_at>now()-interval '15 minutes'""").fetchone()
+        if active >= int(os.getenv("MAX_ACTIVE_CALLS","12")) or recent >= int(os.getenv("MAX_CALLS_PER_MINUTE","20")):
+            raise HTTPException(429, "Reception is at capacity. Please try again shortly.", headers={"Retry-After":"60"})
+        if not db.execute("SELECT 1 FROM clinics WHERE id=%s",(intake.clinic,)).fetchone():
+            raise HTTPException(422,"Unknown clinic")
+        db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language)
+            VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s)""",
+            (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language))
     token = (api.AccessToken().with_identity("demo-" + call).with_metadata(language)
              .with_grants(api.VideoGrants(room_join=True, room=call))
              .with_ttl(timedelta(minutes=10)).to_jwt())
-    return {"token": token}
+    return {"token": token, "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL"), "call": call,"close_secret":close_secret}
+
+
+class CloseCall(BaseModel):
+    secret: str = Field(max_length=128)
+
+
+@app.post("/api/calls/{call}/end")
+def end_call(call: UUID, body: CloseCall):
+    with psycopg.connect() as db:
+        row = db.execute("""UPDATE calls SET closed_at=coalesce(closed_at,now())
+            WHERE id=%s AND close_digest=%s RETURNING id""",
+            (call,hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
+        if not row:
+            raise HTTPException(404)
+    return {"ended": True}
+
+
+@app.get("/internal/calls/{call}/language")
+def call_language(call: UUID, x_service_token: str = Header()):
+    if not compare_digest(x_service_token,os.environ["SERVICE_TOKEN"]):
+        raise HTTPException(403)
+    with psycopg.connect() as db:
+        row=db.execute("SELECT language FROM calls WHERE id=%s",(call,)).fetchone()
+    if not row:
+        raise HTTPException(404)
+    return {"language": row[0]}
 
 
 class Turn(BaseModel):
@@ -107,7 +196,7 @@ def request_handoff(db, call_id, reason):
         summary = "Caller had confirmed a general medicine appointment."
     else:
         summary = "Caller was speaking with outpatient reception."
-    if reference and (not returning or actor):
+    if reference and booked and (not returning or actor):
         context["Booking reference"] = reference
         context["Booked slot"] = booked.strftime("%d %b %Y %H:%M IST")
     if offered or (actor and proposed):
@@ -127,22 +216,27 @@ def request_handoff(db, call_id, reason):
     db.execute("""INSERT INTO handoffs(call_id,reason,summary,context) VALUES (%s,%s,%s,%s)
         ON CONFLICT DO NOTHING""", (call_id, reason, summary, Jsonb(context)))
     db.execute("UPDATE calls SET paused=true,offered=NULL WHERE id=%s", (call_id,))
-    db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
+    db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
     return "I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
 
 
 def reply_for(db, turn, offered, paused):
     words = normalize_turn(turn.text)
-    if DISTRESS.search(DENIAL.sub(" ", words)):
+    reason = handoff_reason(DENIAL.sub(" ", words))
+    if reason == "Urgency or distress" or DISTRESS.search(DENIAL.sub(" ", words)):
         if paused:
             db.execute("UPDATE handoffs SET reason='Urgency or distress' WHERE call_id=%s", (turn.call_id,))
             return ""
         return request_handoff(db, turn.call_id, "Urgency or distress")
+    if not paused and reason:
+        return request_handoff(db, turn.call_id, reason)
     if not paused and HUMAN.search(words):
         return request_handoff(db, turn.call_id, "Caller requested staff")
     intent = "other"
     text = screening_text(words)
-    if text and words not in ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind"}:
+    if re.fullmatch(r"(?:please )?book (?:the |an? )?(?:next available )?(?:general medicine )?appointment", words):
+        intent = "book"
+    elif text and words not in ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind"}:
         try:
             intent = booking_intent(text)
         except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
@@ -167,14 +261,16 @@ def reply_for(db, turn, offered, paused):
         return intake_reply
     resumed = db.execute("SELECT call_id FROM intake WHERE handling_call=%s", (turn.call_id,)).fetchone()
     owner = resumed[0] if resumed else turn.call_id
-    existing = db.execute("SELECT ref FROM bookings WHERE call_id=%s", (owner,)).fetchone()
+    existing = db.execute("SELECT ref,cancelled_at FROM bookings WHERE call_id=%s", (owner,)).fetchone()
+    if existing and existing[1]:
+        return "This appointment was cancelled."
     if existing:
         return "Your appointment is booked. Your reference is " + existing[0]
     if offered and words in CONFIRM:
         ref = "V-" + uuid4().hex[:10].upper()
         saved = db.execute("""INSERT INTO bookings(ref,call_id,starts)
             SELECT %s,%s,offered FROM calls WHERE id=%s AND offer_expires_at>now()
-                AND offered>now() AT TIME ZONE 'Asia/Kolkata'
+                AND offered IN (SELECT starts FROM schedulable_slots) AND offered>now() AT TIME ZONE 'Asia/Kolkata'
             ON CONFLICT (starts) DO NOTHING RETURNING starts""", (ref, owner, turn.call_id)).fetchone()
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         if not saved:
@@ -184,9 +280,13 @@ def reply_for(db, turn, offered, paused):
         patient = db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
             (owner,)).fetchone()[0]
-        return (f"Your general medicine appointment is confirmed. Your reference is {ref}. "
+        department = db.execute("""SELECT lower(c.department) FROM slots s JOIN clinics c ON c.id=s.clinic
+            WHERE s.starts=%s""", saved).fetchone()[0]
+        return (f"Your {department} appointment is confirmed. Your reference is {ref}. "
                 f"For a return call, your demo patient number is {' '.join(str(patient))} "
                 "Contact the front desk for a one-time verification code.")
+    if offered and words in {"repeat","repeat the offer","what time","say that again"}:
+        return "The offered time is " + offered.strftime("%A %B %d at %I:%M %p") + " India time. Say yes confirm to book."
     if offered:
         if words not in {"no","no thanks","cancel","never mind"}:
             return "Please confirm the offered time by saying yes confirm, or say cancel."
@@ -195,14 +295,15 @@ def reply_for(db, turn, offered, paused):
     if intent != "book":
         return "I can help book the next available general medicine appointment. Would you like a slot?"
     ensure_slots(db)
-    slot = db.execute("""SELECT starts FROM slots WHERE starts > now() AT TIME ZONE 'Asia/Kolkata'
-        AND extract(isodow from starts)<6
-        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.starts=slots.starts)
-        ORDER BY starts LIMIT 1""").fetchone()
+    slot = db.execute("""SELECT s.starts,c.department,c.clinician FROM schedulable_slots s JOIN clinics c ON c.id=s.clinic
+        JOIN calls call ON call.clinic=c.id WHERE call.id=%s AND s.starts>now() AT TIME ZONE 'Asia/Kolkata'
+        AND (call.preferred_date IS NULL OR call.preferred_date=s.starts::date)
+        AND (call.period='any' OR (call.period='morning')=(s.starts::time<time '12:00'))
+        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.starts=s.starts) ORDER BY s.starts LIMIT 1""",(turn.call_id,)).fetchone()
     if not slot:
         return "There are no available slots."
     db.execute("UPDATE calls SET offered=%s,offer_expires_at=now()+interval '3 minutes' WHERE id=%s", (slot[0], turn.call_id))
-    return "General medicine has an appointment on " + slot[0].strftime("%A %B %d at %I:%M %p") + " India time. Say yes confirm to book this slot."
+    return f"{slot[1]} with {slot[2]} has an appointment on " + slot[0].strftime("%A %B %d at %I:%M %p") + " India time. Say yes confirm to book this slot."
 
 
 @app.post("/internal/turn")
@@ -210,11 +311,18 @@ def handle(turn: Turn, x_service_token: str = Header()):
     if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
         raise HTTPException(403)
     with psycopg.connect() as db:
-        state = db.execute("SELECT offered,paused,language FROM calls WHERE id=%s FOR UPDATE", (turn.call_id,)).fetchone()
+        state = db.execute("""SELECT offered,paused,language FROM calls WHERE id=%s AND closed_at IS NULL
+            AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
         if not state:
             raise HTTPException(404)
-        prior = db.execute("SELECT reply FROM turns WHERE call_id=%s AND turn_id=%s", (turn.call_id, turn.turn_id)).fetchone()
+        fingerprint=hmac.digest(os.environ["SERVICE_TOKEN"].encode(), turn.text.strip().encode(), "sha256").hex()
+        prior = db.execute("SELECT reply,input_digest,grant_id FROM turns WHERE call_id=%s AND turn_id=%s", (turn.call_id, turn.turn_id)).fetchone()
         if prior:
+            if prior[1] and prior[1]!=fingerprint:
+                raise HTTPException(409,"Turn ID already used for different text")
+            if prior[2] and not db.execute("""SELECT 1 FROM caller_access WHERE id=%s AND used_by=%s
+                AND NOT revoked AND expires_at>now()""",(prior[2],turn.call_id)).fetchone():
+                return {"reply":localize("This request requires current verification.") if state[2]=="hi-IN" else "This request requires current verification.","fallback_after":None}
             reply = prior[0]
             stale = db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s)
                 OR EXISTS(SELECT 1 FROM return_sessions r WHERE r.call_id=%s
@@ -228,7 +336,8 @@ def handle(turn: Turn, x_service_token: str = Header()):
                 reply = "This request requires current verification."
         else:
             reply = reply_for(db, turn, *state[:2])
-            db.execute("INSERT INTO turns VALUES (%s,%s,%s)", (turn.call_id, turn.turn_id, reply))
+            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id) VALUES (%s,%s,%s,%s,
+                (SELECT access_id FROM return_sessions WHERE call_id=%s))""",(turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id))
         reply = reply.replace("and your return code is {return_code}.", "Contact the front desk for a one-time verification code.")
         fallback_after = None
         if reply:
@@ -239,31 +348,53 @@ def handle(turn: Turn, x_service_token: str = Header()):
             "awaiting_digits": reply.endswith(VERIFY)}
 
 
-@app.get("/api/staff/events", dependencies=[Depends(staff)])
-async def events():
+@app.get("/api/staff/events")
+async def events(user=Depends(staff)):
     async def snapshots():
-        previous = None
+        cursor_id = None
         while True:
             async with await psycopg.AsyncConnection.connect() as db:
-                cursor = await db.execute("""SELECT b.ref,b.starts,i.visit_type,i.arrival_support,v.status,v.follow_up
-                    FROM bookings b JOIN events e USING(ref)
-                    LEFT JOIN intake i ON i.call_id=b.call_id AND i.stage='complete' LEFT JOIN visits v USING(ref)
-                    ORDER BY e.seq DESC""")
-                rows = [{"reference": ref, "slot": start.strftime("%d %b %Y · %H:%M IST"),
-                         "visitType": visit, "arrivalSupport": support, "visitStatus": status,"followUp": follow_up}
-                        for ref, start, visit, support, status, follow_up in await cursor.fetchall()]
-            if rows != previous:
-                yield "data: " + json.dumps(rows) + "\n\n"
-                previous = rows
-            else:
-                yield ": live\n\n"
+                active = await db.execute("SELECT active FROM staff_accounts WHERE username=%s", (user["username"],))
+                if not (await active.fetchone())[0]:
+                    return
+                if cursor_id is None:
+                    # Capture the cursor before the snapshot. Replaying an overlapping update is harmless.
+                    cursor_id = (await (await db.execute("SELECT coalesce(max(seq),0) FROM booking_updates")).fetchone())[0]
+                    cursor = await db.execute("SELECT ref FROM events ORDER BY seq DESC LIMIT 100")
+                    refs = [ref for (ref,) in await cursor.fetchall()]
+                    event_header = ""
+                else:
+                    cursor = await db.execute("SELECT seq,ref FROM booking_updates WHERE seq>%s ORDER BY seq LIMIT 100",(cursor_id,))
+                    changes = await cursor.fetchall()
+                    refs = [ref for _,ref in changes]
+                    if changes:
+                        cursor_id = changes[-1][0]
+                    event_header = f"event: changes\nid: {cursor_id}\n"
+                payload = ": live\n\n"
+                if refs or not event_header:
+                    cursor = await db.execute("""SELECT b.ref,b.starts,i.visit_type,i.arrival_support,v.status,v.follow_up
+                        FROM bookings b LEFT JOIN intake i ON i.call_id=b.call_id AND i.stage='complete'
+                        LEFT JOIN visits v USING(ref) WHERE b.ref=ANY(%s) ORDER BY array_position(%s::text[],b.ref)""",(refs,refs))
+                    batch = [{"reference": ref, "slot": start.strftime("%d %b %Y · %H:%M IST") if start else "Cancelled",
+                              "visitType": visit, "arrivalSupport": support, "visitStatus": status, "followUp": followup}
+                             for ref,start,visit,support,status,followup in await cursor.fetchall()]
+                    payload = event_header + "data: " + json.dumps(batch) + "\n\n"
+            yield payload
             await asyncio.sleep(1)
-    return StreamingResponse(snapshots(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+    return StreamingResponse(snapshots(),media_type="text/event-stream",headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/staff/bookings/{reference}/history", dependencies=[Depends(staff)])
+def appointment_history(reference: str):
+    with psycopg.connect() as db:
+        rows = db.execute("""SELECT old_slot,new_slot FROM appointment_changes WHERE ref=%s
+            ORDER BY changed_at,turn_id""",(reference,)).fetchall()
+    return [{"previous":str(old),"current":str(new)} for old,new in rows]
 
 
 @app.get("/api/staff/session", dependencies=[Depends(staff)])
-def session():
-    return {"role": "staff"}
+def session(user=Depends(staff)):
+    return user
 
 
 @app.get("/api/staff/active-calls", dependencies=[Depends(staff)])
@@ -298,9 +429,9 @@ def set_record_status(ref: str, change: StatusUpdate):
 
 
 @app.post("/api/staff/access", dependencies=[Depends(staff)])
-def issue_access(review: IdentityReview):
+def issue_access(review: IdentityReview, user=Depends(staff)):
     with psycopg.connect() as db:
-        return issue(db, review)
+        return issue(db, review, user["username"])
 
 
 @app.get("/api/staff/access", dependencies=[Depends(staff)])
@@ -314,9 +445,9 @@ def current_access():
 
 
 @app.post("/api/staff/access/{grant}/revoke", dependencies=[Depends(staff)])
-def revoke_access(grant: UUID):
+def revoke_access(grant: UUID, user=Depends(staff)):
     with psycopg.connect() as db:
-        if not db.execute("UPDATE caller_access SET revoked=true WHERE id=%s RETURNING id",(grant,)).fetchone():
+        if not db.execute("UPDATE caller_access SET revoked=true,revoked_by=coalesce(revoked_by,%s) WHERE id=%s RETURNING id",(user["username"],grant,)).fetchone():
             raise HTTPException(404)
     return {"revoked": True}
 
@@ -325,12 +456,11 @@ def revoke_access(grant: UUID):
 async def handoffs():
     async with await psycopg.AsyncConnection.connect() as db:
         records = await (await db.execute(
-            """SELECT call_id,reason,requested_at,accepted_at,summary,context
-               FROM handoffs ORDER BY requested_at DESC LIMIT 30"""
+            "SELECT call_id,reason,requested_at,accepted_at,accepted_by,summary,context FROM handoffs WHERE resolved_by IS NULL ORDER BY requested_at DESC"
         )).fetchall()
     result = []
     async with api.LiveKitAPI(url="http://livekit:7880", timeout=ClientTimeout(total=3)) as livekit:
-        for call, reason, requested, accepted, summary, context in records:
+        for call, reason, requested, accepted, owner, summary, context in records:
             state = "Fallback open" if datetime.now(timezone.utc) - requested >= HANDOFF_TIMEOUT else "Queued"
             if accepted:
                 try:
@@ -343,21 +473,172 @@ async def handoffs():
                 except (api.TwirpError, TimeoutError):
                     if state != "Fallback open":
                         state = "Accepted"
+            if state == "Fallback open":
+                async with await psycopg.AsyncConnection.connect() as db:
+                    await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND fallback_at IS NULL AND resolved_at IS NULL", (call,))
             priority = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review",
                         "Caller requested staff": "Routine"}.get(reason, "Needs review")
             result.append({"call": str(call), "reason": reason, "state": state, "urgency": priority,
-                           "summary": summary, "context": context})
+                           "owner": owner, "summary": summary, "context": context})
     return result
 
 
 @app.post("/api/staff/handoffs/{call}/accept", dependencies=[Depends(staff)])
-def accept_handoff(call: UUID):
+def accept_handoff(call: UUID, user=Depends(staff)):
     with psycopg.connect() as db:
-        row = db.execute("""UPDATE handoffs SET accepted_at=coalesce(accepted_at,now())
-            WHERE call_id=%s RETURNING call_id""", (call,)).fetchone()
+        row = db.execute("""UPDATE handoffs SET accepted_at=coalesce(accepted_at,now()),accepted_by=%s
+            WHERE call_id=%s AND resolved_by IS NULL AND (accepted_by IS NULL OR accepted_by=%s OR %s='supervisor') RETURNING call_id""", (user["username"],call,user["username"],user["role"])).fetchone()
         if not row:
             raise HTTPException(404)
     token = (api.AccessToken().with_identity("staff-" + str(call))
              .with_grants(api.VideoGrants(room_join=True, room=str(call), can_publish_sources=["microphone"]))
              .with_ttl(timedelta(minutes=2)).to_jwt())
-    return {"token": token}
+    return {"token": token, "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL")}
+
+class Consent(BaseModel):
+    reference: str = Field(min_length=1, max_length=80)
+    proxy_identity: str = Field(min_length=1, max_length=80)
+    record: str = Field(min_length=1, max_length=80)
+    scope: Literal["view", "reschedule"]
+
+
+@app.post("/api/staff/consents")
+def record_consent(data: Consent, user=Depends(supervisor)):
+    fields = [value.strip() for value in (data.record, data.reference, data.proxy_identity)]
+    if not all(fields):
+        raise HTTPException(422, "All record identifiers are required")
+    with psycopg.connect() as db:
+        if not db.execute("SELECT 1 FROM bookings WHERE ref=%s", (fields[1],)).fetchone():
+            raise HTTPException(404, "Unknown appointment")
+        row = db.execute("""INSERT INTO proxy_consents(record,reference,proxy_identity,scope,recorded_by)
+            VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING record""",
+            (*fields,data.scope,user["username"])).fetchone()
+        if not row:
+            raise HTTPException(409, "Consent record already exists")
+    return {"record": row[0]}
+
+
+@app.post("/api/staff/consents/{record}/withdraw")
+def withdraw_consent(record: str, user=Depends(supervisor)):
+    with psycopg.connect() as db:
+        updated = db.execute("""UPDATE proxy_consents SET withdrawn_at=now(),withdrawn_by=%s
+            WHERE record=%s AND withdrawn_at IS NULL RETURNING record""",(user["username"],record)).fetchone()
+        if not updated:
+            raise HTTPException(404, "No active consent")
+        db.execute("""UPDATE caller_access SET revoked=true, revoked_by=%s
+            WHERE consent_id=%s AND NOT revoked""",(user["username"],record))
+    return {"withdrawn": True}
+
+
+class Resolution(BaseModel):
+    note: str = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/staff/handoffs/{call}/resolve")
+def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(supervisor)):
+    note = resolution.note.strip()
+    if not note:
+        raise HTTPException(422, "Enter the outcome")
+    with psycopg.connect() as db:
+        row = db.execute("""UPDATE handoffs SET resolved_by=%s,resolution=%s,resolved_at=now()
+            WHERE call_id=%s AND fallback_at IS NOT NULL AND resolved_at IS NULL RETURNING call_id""",
+            (user["username"],note,call)).fetchone()
+        if not row:
+            raise HTTPException(409, "No open overdue handoff")
+    return {"resolved_by": user["username"]}
+
+class GuideSection(BaseModel):
+    heading: str = Field(min_length=1, max_length=150)
+    search_terms: str = Field(min_length=1, max_length=500)
+    passage: str = Field(min_length=1, max_length=3000)
+
+
+class ReviewedGuide(BaseModel):
+    document_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    version: int = Field(ge=1)
+    title: str = Field(min_length=1,max_length=180)
+    sections: list[GuideSection] = Field(min_length=1,max_length=100)
+
+
+@app.post("/api/staff/guides")
+def publish_guide(guide: ReviewedGuide, user=Depends(supervisor)):
+    if len({s.heading for s in guide.sections}) != len(guide.sections):
+        raise HTTPException(422,"Section headings must be unique")
+    with psycopg.connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",(guide.document_id,))
+        latest = db.execute("SELECT max(version) FROM knowledge_sections WHERE doc_id=%s",(guide.document_id,)).fetchone()[0]
+        if latest and guide.version <= latest:
+            raise HTTPException(409,"Choose a new version")
+        for section in guide.sections:
+            db.execute("""INSERT INTO knowledge_sections(doc_id,version,heading,title,status,search_terms,passage,reviewed_by,reviewed_at)
+                VALUES (%s,%s,%s,%s,'approved',%s,%s,%s,now())""",
+                (guide.document_id,guide.version,section.heading,guide.title,section.search_terms,section.passage,user["username"]))
+    return {"version":guide.version}
+
+
+@app.post("/api/staff/guides/{document_id}/{version}/withdraw")
+def withdraw_guide(document_id: str, version: int, user=Depends(supervisor)):
+    with psycopg.connect() as db:
+        if not db.execute("""UPDATE knowledge_sections SET status='withdrawn',reviewed_by=%s,reviewed_at=now()
+            WHERE doc_id=%s AND version=%s RETURNING heading""",(user["username"],document_id,version)).fetchone():
+            raise HTTPException(404,"Unknown guide version")
+    return {"withdrawn":True}
+
+class DeskVisitUpdate(BaseModel):
+    queue_status: str = Field(min_length=1,max_length=140)
+    billing_status: str = Field(min_length=1,max_length=140)
+    report_status: str = Field(min_length=1,max_length=140)
+
+
+@app.put("/api/staff/bookings/{reference}/visit")
+def update_desk_visit(reference: str, data: DeskVisitUpdate, user=Depends(staff)):
+    with psycopg.connect() as db:
+        if not db.execute("SELECT 1 FROM bookings WHERE ref=%s AND cancelled_at IS NULL",(reference,)).fetchone():
+            raise HTTPException(404)
+        db.execute("""INSERT INTO visit_status(ref,queue_status,billing_status,report_status,updated_by)
+            VALUES (%s,%s,%s,%s,%s) ON CONFLICT(ref) DO UPDATE SET queue_status=excluded.queue_status,
+            billing_status=excluded.billing_status,report_status=excluded.report_status,updated_by=excluded.updated_by,updated_at=now()""",
+            (reference,data.queue_status,data.billing_status,data.report_status,user["username"]))
+    return {"updated": True}
+
+
+@app.get("/api/staff/followups",dependencies=[Depends(staff)])
+def followups():
+    with psycopg.connect() as db:
+        return [{"reference":ref,"requested_at":when} for ref,when in
+                db.execute("SELECT ref,requested_at FROM followups ORDER BY requested_at DESC").fetchall()]
+
+@app.put("/api/staff/clinics/{clinic}/closures/{day}")
+def close_clinic_day(clinic: str, day: date, user=Depends(supervisor)):
+    with psycopg.connect() as db:
+        if not db.execute("SELECT 1 FROM clinics WHERE id=%s",(clinic,)).fetchone():
+            raise HTTPException(404)
+        db.execute("INSERT INTO clinic_closures VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",(clinic,day,user["username"]))
+    return {"closed": True}
+
+class ReviewedIdentity(BaseModel):
+    reference: str = Field(min_length=1,max_length=80)
+    identity_record: str = Field(min_length=1,max_length=80)
+
+
+@app.post("/api/staff/identities")
+def record_identity(data: ReviewedIdentity,user=Depends(supervisor)):
+    record = data.identity_record.strip()
+    if not record:
+        raise HTTPException(422,"Patient record required")
+    with psycopg.connect() as db:
+        patient=db.execute("""SELECT p.patient_no FROM demo_patients p JOIN bookings b ON b.call_id=p.origin_call
+            WHERE b.ref=%s FOR UPDATE OF p""",(data.reference.strip(),)).fetchone()
+        if not patient:
+            draft = db.execute("""SELECT call_id FROM intake WHERE 'D-' || draft_no=%s
+                AND stage<>'complete' FOR UPDATE""",(data.reference.strip().upper(),)).fetchone()
+            if not draft:
+                raise HTTPException(404)
+            patient = db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
+                ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""", draft).fetchone()
+        db.execute("""INSERT INTO patient_identity_records(patient_no,identity_record,verified_by)
+            VALUES (%s,%s,%s) ON CONFLICT DO NOTHING""",(patient[0],record,user["username"]))
+        if not db.execute("SELECT 1 FROM patient_identity_records WHERE patient_no=%s AND identity_record=%s",
+                          (patient[0],record)).fetchone():
+            raise HTTPException(409,"This identity is already linked to another record")
+    return {"reviewed":True}

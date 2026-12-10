@@ -41,7 +41,9 @@ class Caller:
     async def connect(self):
         response = await self.client.post("/api/calls", params={"language": self.language})
         response.raise_for_status()
-        token = response.json()["token"]
+        admission = response.json()
+        self.close_secret = admission["close_secret"]
+        token = admission["token"]
         payload = token.split(".")[1]
         self.call = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["video"]["room"]
 
@@ -119,12 +121,20 @@ class Caller:
         await asyncio.gather(*self.tasks,return_exceptions=True)
         await self.room.disconnect()
         await self.source.aclose()
+        if hasattr(self, "call"):
+            response = await self.client.post(f"/api/calls/{self.call}/end", json={"secret":self.close_secret})
+            response.raise_for_status()
 
 
 async def verify_by_voice(caller, auth, reference, scope, request, expected):
     hindi = caller.language == "hi-IN"
+    record = os.getenv("TEST_IDENTITY_RECORD", "synthetic-" + reference)
+    supervisor = (os.environ["TEST_SUPERVISOR_LOGIN"], os.environ["TEST_SUPERVISOR_PASSWORD"])
+    review = await caller.client.post("/api/staff/identities", auth=supervisor,
+                                      json={"reference":reference,"identity_record":record})
+    review.raise_for_status()
     grant = await caller.client.post("/api/staff/access",auth=auth,json={"reference":reference,"scope":scope,
-        "actor":"patient","identity_record":"synthetic-voice-fixture"})
+        "actor":"patient","identity_record":record})
     grant.raise_for_status()
     data = grant.json()
     await caller.say(request,"अलग बोलें" if hindi else "one digit at a time")
@@ -146,7 +156,7 @@ async def verify_by_voice(caller, auth, reference, scope, request, expected):
 
 async def journey(language, urgent, resume=False, wait_fallback=False):
     hindi = language == "hi-IN"
-    auth = ("staff",os.environ["TEST_STAFF_PASSWORD"])
+    auth = (os.environ["TEST_STAFF_LOGIN"],os.environ["TEST_STAFF_PASSWORD"])
     async with AsyncExitStack() as stack:
         client = await stack.enter_async_context(httpx.AsyncClient(base_url="http://api:8000",timeout=60))
         caller = Caller(client,language)
@@ -210,11 +220,13 @@ async def journey(language, urgent, resume=False, wait_fallback=False):
                         break
             print("PASS confirmed appointment and intake matched staff dashboard",flush=True)
             print("Synthetic booking:",ref,flush=True)
+            if resume:
+                print("Synthetic identity record:",os.getenv("TEST_IDENTITY_RECORD", "synthetic-" + draft),flush=True)
 
 
 async def returning_journey(language, reference, stage):
     hindi = language == "hi-IN"
-    auth = ("staff",os.environ["TEST_STAFF_PASSWORD"])
+    auth = (os.environ["TEST_STAFF_LOGIN"],os.environ["TEST_STAFF_PASSWORD"])
     async with AsyncExitStack() as stack:
         client = await stack.enter_async_context(httpx.AsyncClient(base_url="http://api:8000",timeout=60))
         active_call = await stack.enter_async_context(AsyncExitStack())
