@@ -1,7 +1,9 @@
 import os
+from unittest.mock import patch
+import psycopg
 from uuid import uuid4
 
-from notifications import deliver_due
+from notifications import deliver_due, email_one
 from test_escalation import ReceptionApiCase
 
 
@@ -62,6 +64,46 @@ class NotificationTests(ReceptionApiCase):
         self.assertNotEqual(rows[0][1], self.slot)
         self.assertEqual(rows[0][1], rows[1][1])
         self.assertNotIn("Confirmation for", self.turn("Read my messages"))
+
+    def test_rescheduled_reminder_email_uses_only_current_slot(self):
+        self.db.execute("""INSERT INTO registry_profiles(patient_no,full_name,name_key,birth_date,email,source,recorded_by)
+            SELECT patient_no,'Example','example','1990-01-01','patient@example.test','fixture','fixture'
+            FROM demo_patients WHERE origin_call=%s""",(self.call,))
+        self.db.execute("UPDATE bookings SET visit_type='Follow-up' WHERE ref=%s",(self.ref,))
+        self.authenticate("Reschedule","reschedule")
+        self.turn("yes confirm")
+        new_slot = self.db.execute("SELECT starts FROM bookings WHERE ref=%s",(self.ref,)).fetchone()[0]
+        self.db.execute("UPDATE visit_messages SET due_at=now() WHERE kind='Reminder' AND ref=%s",(self.ref,))
+        with patch.dict(os.environ,REGISTRY_MAIL_FROM="reception@example.test"), patch("registry_mail.send_message") as send:
+            with psycopg.connect() as db:
+                self.assertTrue(email_one(db,False))
+                self.assertFalse(email_one(db,False))
+            message,address = send.call_args.args
+            send.assert_called_once()
+            self.assertEqual(address,"patient@example.test")
+            for phrase in (new_slot.strftime("%d %b %Y at %H:%M"),"previous visit summary",
+                           "questions from your previous visit","Main lobby"):
+                self.assertIn(phrase,message.get_content())
+            self.assertNotIn(self.slot.strftime("%d %b %Y at %H:%M"),message.get_content())
+        self.assertEqual(self.db.execute("""SELECT mailed_at FROM visit_messages WHERE ref=%s AND
+            kind='Reminder' AND slot=%s""",(self.ref,self.slot)).fetchone(),(None,))
+
+    def test_only_approved_clinic_guide_enters_due_reminder(self):
+        lead = (os.environ["SUPERVISOR_LOGIN"],os.environ["SUPERVISOR_PASSWORD"])
+        path = "/api/staff/reminder-guides"
+        template = next(g for g in self.client.get(path,auth=lead).json()
+                        if g["clinic"]=="general" and g["visit_type"]=="New visit")
+        updated = {**template,"preparation":"Fill in the new patient questionnaire"}
+        self.assertEqual(self.client.put(path,json=updated,auth=self.auth).status_code,403)
+        self.client.put(path,json=updated,auth=lead).raise_for_status()
+        self.addCleanup(lambda:self.client.put(path,json=template,auth=lead).raise_for_status())
+        self.db.execute("UPDATE bookings SET visit_type='New visit' WHERE ref=%s",(self.ref,))
+        self.db.execute("UPDATE visit_messages SET due_at=now() WHERE ref=%s AND kind='Reminder'",(self.ref,))
+        deliver_due(self.db)
+        reply = self.authenticate("Read my messages")
+        self.assertIn(updated["preparation"],reply)
+        self.assertIn(template["documents"],reply)
+        self.assertIn(template["location"],reply)
 
     def test_past_reminder_is_never_delivered(self):
         self.db.execute("""UPDATE visit_messages SET due_at=now()-interval '2 days',

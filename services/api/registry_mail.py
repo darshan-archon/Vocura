@@ -13,6 +13,15 @@ def channel():
     return "email" if os.getenv("REGISTRY_SMTP_HOST") else "demo"
 
 
+def send_message(message,address):
+    host=os.environ["REGISTRY_SMTP_HOST"]
+    with smtplib.SMTP(host,int(os.getenv("REGISTRY_SMTP_PORT","587")),timeout=5) as smtp:
+        smtp.starttls(context=ssl.create_default_context())
+        if os.getenv("REGISTRY_SMTP_USER"):
+            smtp.login(os.environ["REGISTRY_SMTP_USER"],os.environ["REGISTRY_SMTP_PASSWORD"])
+        smtp.send_message(message,to_addrs=[address])
+
+
 def dispatch():
     with psycopg.connect() as db:
         db.execute("""DELETE FROM registry_demo_mail m USING registry_requests r
@@ -32,12 +41,7 @@ def dispatch():
         message["Subject"]="Your Vocura verification code"
         message.set_content(f"Your one-time verification code is {code}. It expires in ten minutes.\n")
         try:
-            host=os.environ["REGISTRY_SMTP_HOST"]
-            with smtplib.SMTP(host,int(os.getenv("REGISTRY_SMTP_PORT","587")),timeout=5) as smtp:
-                smtp.starttls(context=ssl.create_default_context())
-                if os.getenv("REGISTRY_SMTP_USER"):
-                    smtp.login(os.environ["REGISTRY_SMTP_USER"],os.environ["REGISTRY_SMTP_PASSWORD"])
-                smtp.send_message(message,to_addrs=[address])
+            send_message(message,address)
         except (OSError,smtplib.SMTPException):
             db.execute("UPDATE registry_demo_mail SET retry_after=now()+interval '30 seconds' WHERE request_id=%s",(ref,))
             logging.warning("Registry verification email delayed; delivery will retry")

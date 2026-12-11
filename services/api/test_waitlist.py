@@ -1,4 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
+import os
+from unittest.mock import patch
+import psycopg
+from notifications import email_one
 from secrets import token_hex
 from uuid import uuid4
 
@@ -19,6 +23,36 @@ class AppointmentTests(ReceptionApiCase):
             return self.client.post(f"/api/registry/requests/{ticket}/appointments",
                 headers={"X-Registry-Token":token}, json={"action":command,**kwargs})
         return action
+
+    def test_guides_follow_visit_and_waitlist_offers_use_email(self):
+        first, follow = self.verified(), self.verified()
+        for patient,kind,expected in [(first,"referral","referral letter"),(follow,"Follow-up","previous visit summary")]:
+            slot = patient(clinic="eye").json()["slots"][0]
+            visit = patient("book",clinic="eye",slot=slot,visit_type=kind).json()["visit"]
+            self.assertIn(expected,visit["documents"])
+            self.assertIn("Eye clinic",visit["location"])
+            self.assertTrue(visit["preparation"])
+        waiting = self.verified()
+        offer = waiting("join",clinic="eye",visit_type="referral").json()["offer"]
+        self.db.execute("""INSERT INTO registry_profiles(patient_no,full_name,name_key,birth_date,email,source,recorded_by)
+            SELECT patient,'Example','example','1990-01-01','offer@example.test','fixture','fixture'
+            FROM appointment_waitlist WHERE id=%s""",(offer["id"],))
+        with patch.dict(os.environ,REGISTRY_MAIL_FROM="reception@example.test"), patch("registry_mail.send_message") as send:
+            send.side_effect = OSError("relay unavailable")
+            with psycopg.connect() as db:
+                self.assertFalse(email_one(db,True))
+                self.assertFalse(email_one(db,True))
+            send.assert_called_once()
+            self.db.execute("UPDATE appointment_waitlist SET retry_after=now() WHERE id=%s",(offer["id"],))
+            send.reset_mock(side_effect=True)
+            with psycopg.connect() as db:
+                self.assertTrue(email_one(db,True))
+                self.assertFalse(email_one(db,True))
+            msg,address = send.call_args.args
+            self.assertEqual(address,"offer@example.test")
+            self.assertIn("Accept by",msg.get_content())
+        result = waiting("accept",offer=offer["id"]).json()["visit"]
+        self.assertEqual(result["visit_type"],"referral")
 
     def test_voice_chooses_second_time(self):
         reply = self.turn("Book an appointment")

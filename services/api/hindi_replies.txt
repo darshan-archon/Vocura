@@ -126,3 +126,8 @@ Your follow-up request is recorded for staff. | फॉलो अप के ल�
 Please complete Patient identification on this page. | इस पेज पर रोगी पहचान फ़ॉर्म पूरा करें।
 Once verified, you can continue booking on this call. | सत्यापन के बाद आप इसी कॉल पर अपॉइंटमेंट बुक कर सकते हैं।
 Your patient identity is verified for this call. | इस कॉल के लिए आपकी रोगी पहचान सत्यापित है।
+
+Documents: {documents}. | दस्तावेज़: {documents}।
+Preparation: {preparation}. | तैयारी: {preparation}।
+Check-in location: {location}. | चेक-इन का स्थान: {location}।
+{kind} for your eye clinic visit on {slot} India time. | आपकी नेत्र क्लिनिक की मुलाकात के लिए {kind}। समय है {slot} भारतीय समय।

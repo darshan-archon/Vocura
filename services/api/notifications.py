@@ -1,5 +1,11 @@
 import asyncio
 import logging
+import os
+import smtplib
+from email.message import EmailMessage
+from zoneinfo import ZoneInfo
+
+import registry_mail
 
 import psycopg
 
@@ -23,23 +29,99 @@ def dispatch():
         deliver_due(db)
 
 
+def visit_details(db, reference):
+    row = db.execute("""SELECT starts,department,clinician,visit_type,documents,preparation,location,
+        EXISTS(SELECT 1 FROM visit_messages m WHERE m.ref=g.ref AND m.slot=g.starts AND m.current
+               AND m.kind='Reminder' AND m.delivered_at IS NOT NULL) AS reminder_due
+        FROM appointment_guidance g WHERE ref=%s""",(reference,)).fetchone()
+    if row:
+        return dict(zip(("slot","clinic","doctor","visit_type","documents","preparation","location","reminder_due"),row))
+
+
+def guidance_text(visit):
+    return (f"Documents: {visit['documents']}. Preparation: {visit['preparation']}. "
+            f"Check-in location: {visit['location']}.")
+
+
+def email_one(db, offers):
+    # Keep the source row locked through SMTP acceptance. A reschedule, cancellation or
+    # reassignment must either finish before this selection or wait until delivery ends.
+    if offers:
+        row = db.execute("""SELECT w.id,p.email,c.department,w.starts,w.expires
+            FROM appointment_waitlist w JOIN registry_profiles p ON p.patient_no=w.patient
+            JOIN schedulable_slots s ON s.starts=w.starts JOIN clinics c ON c.id=w.clinic
+            WHERE w.expires>clock_timestamp() AND w.mailed_at IS NULL
+            AND (w.retry_after IS NULL OR w.retry_after<=now())
+            ORDER BY w.expires LIMIT 1 FOR UPDATE OF w SKIP LOCKED""").fetchone()
+        if not row:
+            return False
+        key,address,clinic,slot,expires = row
+        subject = "Vocura waitlist opening"
+        deadline = expires.astimezone(ZoneInfo("Asia/Kolkata"))
+        body = (f"{clinic} has an opening on {slot:%d %b %Y at %H:%M} IST. "
+                f"Accept by {deadline:%d %b %Y at %H:%M} IST in Vocura, or decline the offer there.")
+        table = "appointment_waitlist"
+    else:
+        row = db.execute("""SELECT m.id,p.email,b.ref FROM visit_messages m
+            JOIN bookings b ON b.ref=m.ref AND b.starts=m.slot
+            JOIN demo_patients d ON d.origin_call=b.call_id JOIN registry_profiles p USING(patient_no)
+            WHERE m.current AND m.kind='Reminder' AND m.due_at<=now()
+            AND b.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata' AND m.mailed_at IS NULL
+            AND (m.retry_after IS NULL OR m.retry_after<=now())
+            ORDER BY m.due_at LIMIT 1 FOR UPDATE OF b,m SKIP LOCKED""").fetchone()
+        if not row:
+            return False
+        key,address,reference = row
+        visit = visit_details(db,reference)
+        if not visit:
+            raise ValueError("No approved guide for booked visit")
+        subject = "Vocura appointment reminder"
+        body = (f"{visit['clinic']} with {visit['doctor']} on {visit['slot']:%d %b %Y at %H:%M} IST. "
+                + guidance_text(visit))
+        table = "visit_messages"
+    message = EmailMessage()
+    message["From"] = os.environ["REGISTRY_MAIL_FROM"]
+    message["To"] = address
+    message["Subject"] = subject
+    message.set_content(body)
+    try:
+        registry_mail.send_message(message,address)
+    except (OSError,smtplib.SMTPException):
+        db.execute(f"UPDATE {table} SET retry_after=now()+interval '30 seconds' WHERE id=%s",(key,))
+        logging.warning("Appointment email delayed; delivery will retry")
+        return False
+    db.execute(f"UPDATE {table} SET mailed_at=clock_timestamp() WHERE id=%s",(key,))
+    return True
+
+
+def dispatch_email(offers):
+    with psycopg.connect() as db:
+        return email_one(db,offers)
+
+
 async def reminder_worker():
     while True:
         try:
             await asyncio.to_thread(dispatch)
-        except psycopg.Error:
+            if registry_mail.channel()=="email":
+                sent_offer = await asyncio.to_thread(dispatch_email,True)
+                sent_reminder = await asyncio.to_thread(dispatch_email,False)
+                if sent_offer or sent_reminder:
+                    continue
+        except (psycopg.Error,ValueError,KeyError):
             logging.getLogger(__name__).warning("Reminder delivery unavailable. Will retry.")
         await asyncio.sleep(15)
 
 
 def read_inbox(db, patient):
-    messages = db.execute("""SELECT m.kind,m.slot,lower(c.department) FROM visit_messages m JOIN bookings b USING(ref)
+    messages = db.execute("""SELECT m.kind,m.slot,lower(c.department),m.ref FROM visit_messages m JOIN bookings b USING(ref)
         JOIN slots s ON s.starts=m.slot JOIN clinics c ON c.id=s.clinic
         JOIN demo_patients p ON p.origin_call=b.call_id WHERE p.patient_no=%s AND m.current
-        AND m.delivered_at IS NOT NULL AND m.slot>now() AT TIME ZONE 'Asia/Kolkata'
+        AND b.starts=m.slot AND m.delivered_at IS NOT NULL AND m.slot>now() AT TIME ZONE 'Asia/Kolkata'
         ORDER BY m.delivered_at DESC,m.id DESC""", (patient,)).fetchall()
     if not messages:
         return "There are no current appointment messages in your demo inbox."
     return "Your demo inbox. " + " ".join(
         f"{kind} for your {department} visit on {slot:%A %B %d at %I:%M %p} India time."
-        for kind, slot, department in messages)
+        + (" " + guidance_text(visit_details(db,ref)) if kind=="Reminder" else "")
+        for kind, slot, department, ref in messages)

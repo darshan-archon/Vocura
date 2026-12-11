@@ -94,6 +94,14 @@ def normalize_turn(text):
 
 
 VALUES = {
+    "Photo ID and appointment confirmation":"फोटो पहचान पत्र और अपॉइंटमेंट की पुष्टि",
+    "Photo ID, appointment confirmation and referral letter":"फोटो पहचान पत्र, अपॉइंटमेंट की पुष्टि और रेफरल पत्र",
+    "Photo ID, appointment confirmation and previous visit summary":"फोटो पहचान पत्र, अपॉइंटमेंट की पुष्टि और पिछली मुलाकात का सारांश",
+    "Write down questions from your previous visit":"पिछली मुलाकात से जुड़े अपने प्रश्न लिख लें",
+    "Have your referral details ready for reception":"रिसेप्शन के लिए रेफरल का विवरण तैयार रखें",
+    "Have your patient number ready if you have one":"अगर आपके पास मरीज नंबर है तो उसे तैयार रखें",
+    "Main lobby, outpatient reception desk for General medicine":"मुख्य लॉबी में जनरल मेडिसिन का बाह्य रोगी रिसेप्शन डेस्क",
+    "Main lobby, outpatient reception desk for Eye clinic":"मुख्य लॉबी में नेत्र क्लिनिक का बाह्य रोगी रिसेप्शन डेस्क",
     "first consultation":"पहली सलाह","referral":"रेफरल","requested":"चाहिए","not requested":"नहीं चाहिए",
     "billing":"बिल","report":"रिपोर्ट","Settled":"भुगतान हो चुका है","Payment due":"भुगतान बाकी है",
     "Processing":"प्रक्रिया जारी है","Ready for collection":"लेने के लिए तैयार है","In progress":"चल रही है",

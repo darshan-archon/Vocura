@@ -51,21 +51,21 @@ def entry(db, patient):
         JOIN clinics c ON c.id=w.clinic WHERE patient=%s""", (patient,)).fetchone()
 
 
-def enroll(db, patient, clinic, day, period, excluded):
-    db.execute("""INSERT INTO appointment_waitlist(patient,clinic,day,period,excluded)
-        VALUES(%s,%s,%s,%s,%s) ON CONFLICT(patient) DO NOTHING""", (patient, clinic, day, period, excluded))
+def enroll(db, patient, clinic, day, period, excluded, visit_type=None):
+    db.execute("""INSERT INTO appointment_waitlist(patient,clinic,day,period,excluded,visit_type)
+        VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(patient) DO NOTHING""", (patient, clinic, day, period, excluded, visit_type))
     refresh(db)
 
 
-def book(db, owner, slot, offer_id=None):
+def book(db, owner, slot, offer_id=None, visit_type=None):
     reference = "V-" + uuid4().hex[:10].upper()
-    saved = db.execute("""INSERT INTO bookings(ref,call_id,starts)
-        SELECT %s,%s,s.starts FROM schedulable_slots s WHERE s.starts=%s
+    saved = db.execute("""INSERT INTO bookings(ref,call_id,starts,visit_type)
+        SELECT %s,%s,s.starts,coalesce((SELECT visit_type FROM appointment_waitlist WHERE id=%s),%s) FROM schedulable_slots s WHERE s.starts=%s
         AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'
         AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE starts=s.starts) AND %s::bigint IS NULL
           OR EXISTS(SELECT 1 FROM appointment_waitlist w JOIN demo_patients p ON p.patient_no=w.patient
               WHERE w.starts=s.starts AND w.id=%s AND p.origin_call=%s AND w.expires>clock_timestamp()))
-        ON CONFLICT DO NOTHING RETURNING ref""", (reference, owner, slot, offer_id, offer_id, owner)).fetchone()
+        ON CONFLICT DO NOTHING RETURNING ref""", (reference, owner, offer_id, visit_type, slot, offer_id, offer_id, owner)).fetchone()
     if saved:
         db.execute("INSERT INTO events(ref) VALUES (%s)", (reference,))
         notify_booking(db, reference, slot, "Confirmation")

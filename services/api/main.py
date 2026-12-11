@@ -35,7 +35,7 @@ from knowledge import answer_question, seed_knowledge
 from returning import return_turn, ensure_slots, CONFIRM, VERIFY
 from identity import IdentityReview, issue
 from intake import intake_turn
-from notifications import notify_booking, reminder_worker
+from notifications import visit_details, reminder_worker
 from visits import update_visit, close_callback
 from record_status import StatusUpdate, record_update
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
@@ -128,12 +128,39 @@ def clinics():
                 db.execute("SELECT id,department,clinician FROM clinics ORDER BY id DESC")]
 
 
+class ReminderGuide(BaseModel):
+    clinic: str
+    visit_type: str
+    documents: str = Field(min_length=1,max_length=800,pattern=r"\S")
+    preparation: str = Field(min_length=1,max_length=800,pattern=r"\S")
+    location: str = Field(min_length=1,max_length=800,pattern=r"\S")
+
+
+@app.get("/api/staff/reminder-guides",dependencies=[Depends(supervisor)])
+def reminder_guides():
+    with psycopg.connect(row_factory=dict_row) as db:
+        return db.execute("""SELECT g.*,c.department FROM reminder_guides g JOIN clinics c ON c.id=g.clinic
+            ORDER BY c.department,g.visit_type""").fetchall()
+
+
+@app.put("/api/staff/reminder-guides")
+def approve_reminder_guide(guide: ReminderGuide,user=Depends(supervisor)):
+    with psycopg.connect() as db:
+        changed = db.execute("""UPDATE reminder_guides SET documents=%s,preparation=%s,location=%s,approved_by=%s
+            WHERE clinic=%s AND visit_type=%s""",(guide.documents.strip(),guide.preparation.strip(),
+            guide.location.strip(),user["username"],guide.clinic,guide.visit_type)).rowcount
+        if not changed:
+            raise HTTPException(404,"Unknown clinic or visit type")
+        return {"saved":True}
+
+
 class ScheduleAction(BaseModel):
     action: Literal["view", "book", "join", "accept", "decline"] = "view"
     clinic: str = Field(default="general", max_length=80)
     day: date | None = None
     period: Literal["any","morning","afternoon"] = "any"
     slot: datetime | None = None
+    visit_type: Literal["New visit","Follow-up","referral","General visit"] = "General visit"
     offer: int | None = None
 
 
@@ -152,7 +179,8 @@ def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
         waitlist.refresh(db)
         booking = db.execute("SELECT ref,cancelled_at FROM bookings WHERE call_id=%s",(owner,)).fetchone()
         if booking:
-            return {"message":"Your appointment was cancelled." if booking[1] else "Booking confirmed · "+booking[0]}
+            return {"message":"Your appointment was cancelled." if booking[1] else "Booking confirmed · "+booking[0],
+                    "visit":visit_details(db,booking[0])}
         if not db.execute("SELECT 1 FROM clinics WHERE id=%s",(data.clinic,)).fetchone():
             raise HTTPException(422, "Unknown clinic")
         ensure_slots(db)
@@ -161,7 +189,7 @@ def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
         slots = waitlist.choices(db, *prefs)
         current = waitlist.entry(db, patient)
         if data.action == "join":
-            waitlist.enroll(db, patient, *prefs, excluded=slots)
+            waitlist.enroll(db, patient, *prefs, excluded=slots,visit_type=data.visit_type)
         elif data.action in ("accept","decline"):
             if not current or current[0] != data.offer or not current[1]:
                 raise HTTPException(409, "Offer unavailable")
@@ -169,14 +197,14 @@ def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
                 ref = waitlist.book(db, owner, current[1], current[0])
                 if not ref:
                     raise HTTPException(409, "Offer unavailable")
-                return {"message":"Booking confirmed · "+ref}
+                return {"message":"Booking confirmed · "+ref,"visit":visit_details(db,ref)}
             db.execute("DELETE FROM appointment_waitlist WHERE id=%s",(current[0],))
             waitlist.refresh(db)
         elif data.action == "book":
-            ref = waitlist.book(db, owner, data.slot) if data.slot in slots else None
+            ref = waitlist.book(db, owner, data.slot, visit_type=data.visit_type) if data.slot in slots else None
             if not ref:
                 raise HTTPException(409, "Time unavailable")
-            return {"message":"Booking confirmed · "+ref}
+            return {"message":"Booking confirmed · "+ref,"visit":visit_details(db,ref)}
         current = waitlist.entry(db, patient)
         return {"slots":waitlist.choices(db,*prefs), "waiting":bool(current),
                 "offer":{"id":current[0],"slot":current[1],"expires":current[2],"clinic":current[3],"doctor":current[4]} if current and current[1] else None}
@@ -374,15 +402,15 @@ def reply_for(db, turn, offered, paused):
     if existing:
         return "Your appointment is booked. Your reference is " + existing[0]
     waitlist.refresh(db)
-    clinic, day, period, options, valid, heard = db.execute("""SELECT clinic,preferred_date,period,
-        slot_choices,offer_expires_at>clock_timestamp(),heard_offer FROM calls WHERE id=%s""",
+    clinic, day, period, options, valid, heard, visit_type = db.execute("""SELECT clinic,preferred_date,period,
+        slot_choices,offer_expires_at>clock_timestamp(),heard_offer,nullif(intake_reason,'') FROM calls WHERE id=%s""",
         (turn.call_id,)).fetchone()
     if words in WAIT_COMMANDS:
         if not linked:
             db.execute("UPDATE calls SET registry_mode='lookup',offered=NULL WHERE id=%s",(turn.call_id,))
             return "Please complete Patient identification on this page. Once verified, you can continue booking on this call."
         if words == "join waitlist":
-            waitlist.enroll(db, linked, clinic, day, period, options if offered and valid and options else [])
+            waitlist.enroll(db, linked, clinic, day, period, options if offered and valid and options else [], visit_type)
             db.execute("UPDATE calls SET offered=NULL WHERE id=%s",(turn.call_id,))
         current = waitlist.entry(db, linked)
         if not current:
@@ -408,7 +436,7 @@ def reply_for(db, turn, offered, paused):
         db.execute("UPDATE calls SET offered=%s WHERE id=%s",(options[index],turn.call_id))
         return f"The offered time is {spoken(options[index])}. Say yes confirm to book."
     if offered and words in CONFIRM:
-        ref = waitlist.book(db, owner, offered) if valid else None
+        ref = waitlist.book(db, owner, offered, visit_type=visit_type) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         if not ref:
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."

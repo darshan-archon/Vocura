@@ -149,3 +149,17 @@ Check the verified Appointments panel or say "waitlist status" on a verified cal
 "accept waitlist offer" or "decline waitlist offer". Reception can view pending offers on its dashboard.
 Declining or letting the offer expire ends that enrollment and releases the slot to the next match.
 The demo delivers offers in Vocura. A patient returning later can verify again with the same record.
+
+### Visit reminders and waitlist delivery
+
+The verified patient Appointments panel shows the booked time, document checklist, preparation and
+check-in desk. The reminder becomes due 24 hours before the visit, or immediately for a closer booking.
+The confirmed replacement time gets a new reminder when a patient reschedules. Cancellation retires
+the pending reminder. Supervisors edit and approve the content under **Approved reminder guides**,
+by clinic and visit type. Seeded guides are synthetic demo logistics. A booking without a recorded visit
+type uses the clinic's general visit guide.
+
+Reminders and active waitlist offers also use the verification SMTP settings described above when
+a relay is configured and the patient has a registry email on file. Otherwise patients can check
+Vocura directly. Failed email deliveries retry while the appointment or offer is current.
+An email already accepted by the relay cannot be recalled.

@@ -241,3 +241,35 @@ CREATE TABLE IF NOT EXISTS appointment_waitlist (
 );
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS slot_choices timestamp[];
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS heard_offer bigint;
+
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS visit_type text;
+ALTER TABLE appointment_waitlist ADD COLUMN IF NOT EXISTS visit_type text;
+ALTER TABLE appointment_waitlist ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
+ALTER TABLE appointment_waitlist ADD COLUMN IF NOT EXISTS retry_after timestamptz;
+ALTER TABLE visit_messages ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
+ALTER TABLE visit_messages ADD COLUMN IF NOT EXISTS retry_after timestamptz;
+CREATE TABLE IF NOT EXISTS reminder_guides (
+    clinic text REFERENCES clinics, visit_type text NOT NULL, documents text NOT NULL,
+    preparation text NOT NULL, location text NOT NULL, approved_by text NOT NULL,
+    PRIMARY KEY(clinic,visit_type)
+);
+INSERT INTO reminder_guides(clinic,visit_type,documents,preparation,location,approved_by)
+SELECT c.id,t.kind,
+    CASE t.kind WHEN 'referral' THEN 'Photo ID, appointment confirmation and referral letter'
+        WHEN 'Follow-up' THEN 'Photo ID, appointment confirmation and previous visit summary'
+        ELSE 'Photo ID and appointment confirmation' END,
+    CASE t.kind WHEN 'Follow-up' THEN 'Write down questions from your previous visit'
+        WHEN 'referral' THEN 'Have your referral details ready for reception'
+        ELSE 'Have your patient number ready if you have one' END,
+    'Main lobby, outpatient reception desk for ' || c.department, 'approved_demo'
+FROM clinics c CROSS JOIN (VALUES ('New visit'),('Follow-up'),('referral'),('General visit')) t(kind)
+ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE VIEW appointment_guidance AS
+SELECT b.ref,b.starts,c.department,c.clinician,g.documents,g.preparation,g.location,g.visit_type
+FROM bookings b JOIN slots s ON s.starts=b.starts JOIN clinics c ON c.id=s.clinic
+JOIN calls origin ON origin.id=b.call_id
+LEFT JOIN intake i ON i.call_id=b.call_id AND i.stage='complete'
+JOIN reminder_guides g ON g.clinic=s.clinic AND g.visit_type=coalesce(b.visit_type,
+    CASE i.visit_type WHEN 'first consultation' THEN 'New visit' WHEN 'referral' THEN 'referral' END,
+    nullif(origin.intake_reason,''),'General visit');
