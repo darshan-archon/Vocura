@@ -214,3 +214,21 @@ BEGIN
 END $$;
 CREATE OR REPLACE TRIGGER visit_changed AFTER INSERT OR UPDATE OF status,follow_up ON visits
 FOR EACH ROW EXECUTE FUNCTION publish_visit_change();
+
+
+ALTER TABLE staff_accounts DROP CONSTRAINT IF EXISTS staff_accounts_role_check;
+ALTER TABLE staff_accounts ADD CONSTRAINT staff_accounts_role_check
+    CHECK(role IN ('receptionist','supervisor','triage_nurse'));
+ALTER TABLE staff_accounts ADD COLUMN IF NOT EXISTS on_duty boolean NOT NULL DEFAULT false
+    CHECK (NOT on_duty OR role='triage_nurse');
+CREATE UNIQUE INDEX IF NOT EXISTS single_duty_nurse ON staff_accounts(on_duty) WHERE on_duty;
+
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS assigned_nurse text REFERENCES staff_accounts(username);
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS triage_at timestamptz;
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS joined_at timestamptz;
+-- Keep outstanding legacy urgent requests visible to supervisors during the transition.
+UPDATE handoffs SET triage_at=requested_at,fallback_at=coalesce(fallback_at,now()),
+    accepted_at=NULL,accepted_by=NULL
+    WHERE reason='Urgency or distress' AND triage_at IS NULL AND resolved_at IS NULL;
+CREATE INDEX IF NOT EXISTS pending_triage ON handoffs(triage_at)
+    WHERE triage_at IS NOT NULL AND resolved_at IS NULL AND joined_at IS NULL;

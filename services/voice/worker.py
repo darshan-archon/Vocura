@@ -17,6 +17,7 @@ class Receptionist(Agent):
         self.pause_detector = vad
         self.hindi = language == "hi-IN"
         self.fallback_task = None
+        self.triage_started = False
 
     async def announce_fallback(self, delay):
         await asyncio.sleep(delay)
@@ -27,6 +28,34 @@ class Receptionist(Agent):
         self.session.say("अभी कोई कर्मचारी नहीं जुड़ा है। आपका अनुरोध खुला है। कॉल पर बने रहें या सीधे रिसेप्शन से संपर्क करें।"
                          if self.hindi else "There is no staff microphone connected right now. Your request is still open. "
                          "You can stay on this call or contact the front desk directly.")
+
+    async def announce_triage(self):
+        last = None
+        messages = {
+            "Waiting for triage nurse": ("The on-duty triage nurse has been requested.",
+                                       "ड्यूटी पर तैनात ट्रायाज नर्स को बुलाया गया है।"),
+            "Fallback open": ("Your request is still open with the supervisor. Stay on the call or contact the front desk directly.",
+                              "आपका अनुरोध खुला है और सुपरवाइज़र के पास है। कॉल पर बने रहें या सीधे रिसेप्शन से संपर्क करें।"),
+        }
+        url = f"http://api:8000/internal/calls/{self.room.name}/transfer"
+        async with httpx.AsyncClient(timeout=4) as client:
+            while True:
+                await asyncio.sleep(2)
+                try:
+                    response = await client.get(url, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
+                    response.raise_for_status()
+                    state = response.json()["status"]
+                except httpx.HTTPError:
+                    if last != "unavailable":
+                        self.session.say("ट्रांसफ़र की स्थिति उपलब्ध नहीं है। सीधे रिसेप्शन से संपर्क करें।"
+                                         if self.hindi else "Transfer status is unavailable. Please contact the front desk directly.")
+                    last = "unavailable"
+                    continue
+                if state in ("Triage nurse joined", "Supervisor joined", "Resolved"):
+                    return
+                if state != last and state in messages:
+                    self.session.say(messages[state][int(self.hindi)])
+                last = state
 
     async def shutdown(self):
         if self.fallback_task:
@@ -45,6 +74,12 @@ class Receptionist(Agent):
                     reply = data["reply"]
                     # Callers pause between their patient number and one-time code.
                     self.pause_detector.update_options(min_silence_duration=1.6 if data.get("awaiting_digits") else 0.55)
+                    if data.get("triage") and not self.triage_started:
+                        self.triage_started = True
+                        if self.fallback_task:
+                            self.fallback_task.cancel()
+                            await asyncio.gather(self.fallback_task, return_exceptions=True)
+                        self.fallback_task = asyncio.create_task(self.announce_triage())
                     if data.get("fallback_after") is not None and self.fallback_task is None:
                         self.fallback_task = asyncio.create_task(self.announce_fallback(data["fallback_after"]))
                     break

@@ -41,11 +41,11 @@ def authenticate(username, password):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("username")
-    parser.add_argument("action", choices=["receptionist", "supervisor", "disable"])
+    parser.add_argument("action", choices=["receptionist", "supervisor", "triage_nurse", "disable"])
     args = parser.parse_args()
     with psycopg.connect() as db:
         if args.action == "disable":
-            result = db.execute("UPDATE staff_accounts SET active=false WHERE username=%s RETURNING username",
+            result = db.execute("UPDATE staff_accounts SET active=false,on_duty=false WHERE username=%s RETURNING username",
                                 (args.username,)).fetchone()
         else:
             result = create(db, args.username, args.action, getpass.getpass("New staff password: "))

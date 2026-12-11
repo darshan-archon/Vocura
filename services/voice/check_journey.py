@@ -188,14 +188,19 @@ async def journey(language, urgent, resume=False, wait_fallback=False):
             response.raise_for_status()
             packet = next(r for r in response.json() if r["call"] == caller.call)
             assert packet["urgency"] == "Urgent" and "Unconfirmed offer" in packet["context"]
+            nurse_auth = (os.environ["TEST_NURSE_LOGIN"], os.environ["TEST_NURSE_PASSWORD"])
+            assert packet["assignedNurse"] == nurse_auth[0], "Set the test nurse on duty before running"
+            endpoint = "/api/staff/handoffs/"+caller.call+"/accept"
+            accepted = await client.post(endpoint, auth=nurse_auth)
+            accepted.raise_for_status()
             if wait_fallback:
                 caller.audio.clear()
                 await caller.hear("अनुरोध खुला" if hindi else "request is still open", timeout=110)
                 items = await client.get("/api/staff/handoffs",auth=auth)
                 assert next(r for r in items.json() if r["call"]==caller.call)["state"] == "Fallback open"
                 print("PASS audible fallback and open staff request",flush=True)
-            accepted = await client.post("/api/staff/handoffs/"+caller.call+"/accept",auth=auth)
-            accepted.raise_for_status()
+                accepted = await client.post(endpoint,auth=(os.environ["TEST_SUPERVISOR_LOGIN"],os.environ["TEST_SUPERVISOR_PASSWORD"]))
+                accepted.raise_for_status()
             staff = rtc.Room()
             await staff.connect(os.environ["LIVEKIT_URL"],accepted.json()["token"])
             stack.push_async_callback(staff.disconnect)
@@ -205,7 +210,7 @@ async def journey(language, urgent, resume=False, wait_fallback=False):
                 rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE))
             tone = array("h",(int(4000*math.sin(2*math.pi*440*i/16000)) for i in range(320))).tobytes()
             async with asyncio.timeout(15):
-                while not caller.audio.get("staff-"+caller.call):
+                while not caller.audio.get(("staff-supervisor-" if wait_fallback else "staff-nurse-")+caller.call):
                     await source.capture_frame(rtc.AudioFrame(tone,16000,1,320))
             print("PASS urgent packet, staff acceptance and audible staff microphone",flush=True)
         else:

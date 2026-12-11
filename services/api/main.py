@@ -1,4 +1,8 @@
 import asyncio
+import triage
+import registry
+from registry_mail import delivery_worker
+from psycopg.rows import dict_row
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 import hmac
@@ -14,7 +18,7 @@ from uuid import UUID, uuid4
 from typing import Literal
 
 import httpx
-from aiohttp import ClientTimeout
+from aiohttp import ClientError, ClientTimeout
 import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import StreamingResponse
@@ -58,28 +62,40 @@ async def run_demo_delivery():
 async def lifespan(app):
     with psycopg.connect() as db:
         db.execute(Path("schema.sql").read_text())
+        db.execute(Path("registry.sql").read_text())
         bootstrap(db)
         seed_knowledge(db)
     worker = asyncio.create_task(reminder_worker())
     delivery = asyncio.create_task(run_demo_delivery())
+    routing = asyncio.create_task(triage.monitor())
+    mail = asyncio.create_task(delivery_worker())
     try:
         yield
     finally:
         worker.cancel()
         delivery.cancel()
-        await asyncio.gather(delivery, worker, return_exceptions=True)
+        routing.cancel()
+        mail.cancel()
+        await asyncio.gather(mail, routing, delivery, worker, return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(registry.router)
 basic = HTTPBasic()
 HANDOFF_TIMEOUT = timedelta(seconds=90)
 
 
-def staff(auth: HTTPBasicCredentials = Depends(basic)):
+def operator(auth: HTTPBasicCredentials = Depends(basic)):
     user = authenticate(auth.username, auth.password)
     if user:
         return user
     raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+
+
+def staff(user=Depends(operator)):
+    if user["role"] == "triage_nurse":
+        raise HTTPException(403, "Reception access required")
+    return user
 
 
 def supervisor(user=Depends(staff)):
@@ -89,6 +105,10 @@ def supervisor(user=Depends(staff)):
 
 
 class Intake(BaseModel):
+    registry_ref: UUID | None = None
+    registry_token: str = Field(default="", max_length=128, repr=False)
+    registry_mode: Literal["lookup","register"] | None = None
+
     language: Literal["en-IN","hi-IN"] = "en-IN"
     clinic: str = Field(default="general", max_length=80)
     preferred_date: date | None = None
@@ -121,6 +141,11 @@ def join(intake: Intake = Intake(), language: Literal["en-IN","hi-IN"] | None = 
         db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language)
             VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s)""",
             (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language))
+        if intake.registry_ref:
+            with db.cursor(row_factory=dict_row) as cur:
+                registry.link_call(cur,intake.registry_ref,intake.registry_token,UUID(call),close_secret)
+        elif intake.registry_mode:
+            db.execute("UPDATE calls SET registry_mode=%s WHERE id=%s",(intake.registry_mode,call))
     token = (api.AccessToken().with_identity("demo-" + call).with_metadata(language)
              .with_grants(api.VideoGrants(room_join=True, room=call))
              .with_ttl(timedelta(minutes=10)).to_jwt())
@@ -217,6 +242,8 @@ def request_handoff(db, call_id, reason):
         ON CONFLICT DO NOTHING""", (call_id, reason, summary, Jsonb(context)))
     db.execute("UPDATE calls SET paused=true,offered=NULL WHERE id=%s", (call_id,))
     db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
+    if reason == "Urgency or distress":
+        triage.assign(db, call_id)
     return "I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
 
 
@@ -225,7 +252,7 @@ def reply_for(db, turn, offered, paused):
     reason = handoff_reason(DENIAL.sub(" ", words))
     if reason == "Urgency or distress" or DISTRESS.search(DENIAL.sub(" ", words)):
         if paused:
-            db.execute("UPDATE handoffs SET reason='Urgency or distress' WHERE call_id=%s", (turn.call_id,))
+            triage.assign(db, turn.call_id)
             return ""
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if not paused and reason:
@@ -236,18 +263,26 @@ def reply_for(db, turn, offered, paused):
     text = screening_text(words)
     if re.fullmatch(r"(?:please )?book (?:the |an? )?(?:next available )?(?:general medicine )?appointment", words):
         intent = "book"
-    elif text and words not in ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind"}:
+    elif text and words not in ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
             intent = booking_intent(text)
         except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
             return "" if paused else request_handoff(db, turn.call_id, "Safety screening unavailable")
     if intent == "staff":
         if paused:
-            db.execute("UPDATE handoffs SET reason='Urgency or distress' WHERE call_id=%s", (turn.call_id,))
+            triage.assign(db, turn.call_id)
             return ""
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return ""
+    linked, mode = db.execute("SELECT registry_patient,registry_mode FROM calls WHERE id=%s",(turn.call_id,)).fetchone()
+    asked = "lookup" if registry.LOOKUP.search(words) else None
+    if asked and not linked:
+        db.execute("UPDATE calls SET registry_mode=%s,offered=NULL WHERE id=%s",(asked,turn.call_id))
+    if not linked and (asked or mode):
+        return "Please complete Patient identification on this page. Once verified, you can continue booking on this call."
+    if linked and asked:
+        return "Your patient identity is verified for this call."
     returning = return_turn(db, turn, words)
     if returning is not None:
         return returning
@@ -256,11 +291,11 @@ def reply_for(db, turn, offered, paused):
         and not re.search(r"\b(slots?|available|book|reference)\b", words)
     ):
         return answer_question(db, turn.model_copy(update={"text":words}))
-    intake_reply = intake_turn(db, turn, words, request_handoff)
+    intake_reply = None if linked else intake_turn(db, turn, words, request_handoff)
     if intake_reply is not None:
         return intake_reply
     resumed = db.execute("SELECT call_id FROM intake WHERE handling_call=%s", (turn.call_id,)).fetchone()
-    owner = resumed[0] if resumed else turn.call_id
+    owner = db.execute("SELECT origin_call FROM demo_patients WHERE patient_no=%s FOR UPDATE",(linked,)).fetchone()[0] if linked else resumed[0] if resumed else turn.call_id
     existing = db.execute("SELECT ref,cancelled_at FROM bookings WHERE call_id=%s", (owner,)).fetchone()
     if existing and existing[1]:
         return "This appointment was cancelled."
@@ -277,7 +312,7 @@ def reply_for(db, turn, offered, paused):
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."
         db.execute("INSERT INTO events(ref) VALUES (%s)", (ref,))
         notify_booking(db, ref, saved[0], "Confirmation")
-        patient = db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
+        patient = linked or db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
             (owner,)).fetchone()[0]
         department = db.execute("""SELECT lower(c.department) FROM slots s JOIN clinics c ON c.id=s.clinic
@@ -340,12 +375,12 @@ def handle(turn: Turn, x_service_token: str = Header()):
                 (SELECT access_id FROM return_sessions WHERE call_id=%s))""",(turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id))
         reply = reply.replace("and your return code is {return_code}.", "Contact the front desk for a one-time verification code.")
         fallback_after = None
-        if reply:
-            handoff = db.execute("SELECT requested_at FROM handoffs WHERE call_id=%s", (turn.call_id,)).fetchone()
-            if handoff:
-                fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
+        handoff = db.execute("SELECT requested_at,triage_at FROM handoffs WHERE call_id=%s", (turn.call_id,)).fetchone()
+        is_triage = bool(handoff and handoff[1])
+        if reply and handoff and not is_triage:
+            fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
     return {"reply": localize(reply) if state[2] == "hi-IN" else reply, "fallback_after": fallback_after,
-            "awaiting_digits": reply.endswith(VERIFY)}
+            "triage": is_triage, "awaiting_digits": reply.endswith(VERIFY)}
 
 
 @app.get("/api/staff/events")
@@ -392,8 +427,8 @@ def appointment_history(reference: str):
     return [{"previous":str(old),"current":str(new)} for old,new in rows]
 
 
-@app.get("/api/staff/session", dependencies=[Depends(staff)])
-def session(user=Depends(staff)):
+@app.get("/api/staff/session")
+def session(user=Depends(operator)):
     return user
 
 
@@ -452,15 +487,75 @@ def revoke_access(grant: UUID, user=Depends(staff)):
     return {"revoked": True}
 
 
-@app.get("/api/staff/handoffs", dependencies=[Depends(staff)])
-async def handoffs():
+class DutyAssignment(BaseModel):
+    nurse: str | None
+
+
+@app.get("/api/staff/triage-duty")
+def duty_roster(user=Depends(supervisor)):
+    with psycopg.connect() as db:
+        rows = db.execute("""SELECT username,on_duty FROM staff_accounts WHERE active AND role='triage_nurse'
+            ORDER BY username""").fetchall()
+    return {"nurses": [name for name, _ in rows], "assigned": next((n for n, duty in rows if duty), None)}
+
+
+@app.put("/api/staff/triage-duty")
+def set_duty(change: DutyAssignment, user=Depends(supervisor)):
+    with psycopg.connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(870043)")
+        db.execute("UPDATE staff_accounts SET on_duty=false WHERE on_duty")
+        if change.nurse is not None and not db.execute("""UPDATE staff_accounts SET on_duty=true WHERE username=%s
+                AND role='triage_nurse' AND active RETURNING username""", (change.nurse,)).fetchone():
+            raise HTTPException(422, "Choose an active triage nurse")
+    return {"assigned": change.nurse}
+
+
+def call_triage_state(db, call):
+    row = db.execute("""SELECT accepted_at,joined_at,fallback_at,resolved_at FROM handoffs
+        WHERE call_id=%s AND triage_at IS NOT NULL""", (call,)).fetchone()
+    return triage.status(*row) if row else None
+
+
+@app.post("/api/calls/{call}/transfer")
+def patient_transfer(call: UUID, body: CloseCall, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    with psycopg.connect() as db:
+        row = db.execute("SELECT registry_mode FROM calls WHERE id=%s AND close_digest=%s AND closed_at IS NULL",
+                         (call, hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
+        if not row:
+            raise HTTPException(404)
+        return {"status": call_triage_state(db, call),"registry_mode": row[0]}
+
+
+@app.get("/internal/calls/{call}/transfer")
+def voice_transfer(call: UUID, x_service_token: str = Header()):
+    if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
+        raise HTTPException(403)
+    with psycopg.connect() as db:
+        return {"status": call_triage_state(db, call)}
+
+
+@app.get("/api/staff/handoffs")
+async def handoffs(user=Depends(operator)):
     async with await psycopg.AsyncConnection.connect() as db:
         records = await (await db.execute(
-            "SELECT call_id,reason,requested_at,accepted_at,accepted_by,summary,context FROM handoffs WHERE resolved_by IS NULL ORDER BY requested_at DESC"
+            """SELECT call_id,reason,requested_at,accepted_at,accepted_by,summary,context,triage_at,
+                assigned_nurse,joined_at,fallback_at FROM handoffs WHERE resolved_by IS NULL
+                AND (%s<>'triage_nurse' OR assigned_nurse=%s)
+                ORDER BY (triage_at IS NOT NULL) DESC,requested_at DESC""", (user["role"],user["username"])
         )).fetchall()
     result = []
     async with api.LiveKitAPI(url="http://livekit:7880", timeout=ClientTimeout(total=3)) as livekit:
-        for call, reason, requested, accepted, owner, summary, context in records:
+        for call, reason, requested, accepted, owner, summary, context, urgent_at, nurse, joined, fallback in records:
+            if urgent_at:
+                result.append({"call": str(call), "reason": reason, "urgency": "Urgent", "context": context,
+                               "summary": summary, "owner": owner, "assignedNurse": nurse,
+                               "destination": "Supervisor" if fallback else "Triage nurse",
+                               "state": triage.status(accepted, joined, fallback, None),
+                               "canAccept": triage.may_accept(user, nurse, fallback, owner),
+                               "canResolve": bool((fallback and user["role"] == "supervisor") or
+                                                  (joined and nurse == user["username"] and not fallback))})
+                continue
             state = "Fallback open" if datetime.now(timezone.utc) - requested >= HANDOFF_TIMEOUT else "Queued"
             if accepted:
                 try:
@@ -470,27 +565,40 @@ async def handoffs():
                         state = "Staff microphone connected"
                     elif state != "Fallback open":
                         state = "Accepted"
-                except (api.TwirpError, TimeoutError):
+                except (api.TwirpError, ClientError, TimeoutError):
                     if state != "Fallback open":
                         state = "Accepted"
             if state == "Fallback open":
                 async with await psycopg.AsyncConnection.connect() as db:
-                    await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND fallback_at IS NULL AND resolved_at IS NULL", (call,))
+                    await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND triage_at IS NULL AND fallback_at IS NULL AND resolved_at IS NULL", (call,))
             priority = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review",
                         "Caller requested staff": "Routine"}.get(reason, "Needs review")
             result.append({"call": str(call), "reason": reason, "state": state, "urgency": priority,
-                           "owner": owner, "summary": summary, "context": context})
+                           "owner": owner, "summary": summary, "context": context, "canAccept": True,
+                           "canResolve": bool(state == "Fallback open" and user["role"] == "supervisor")})
     return result
 
 
-@app.post("/api/staff/handoffs/{call}/accept", dependencies=[Depends(staff)])
-def accept_handoff(call: UUID, user=Depends(staff)):
+@app.post("/api/staff/handoffs/{call}/accept")
+def accept_handoff(call: UUID, user=Depends(operator)):
     with psycopg.connect() as db:
+        route = db.execute("""SELECT triage_at,assigned_nurse,fallback_at,accepted_by FROM handoffs
+            WHERE call_id=%s AND resolved_at IS NULL FOR UPDATE""", (call,)).fetchone()
+        if not route:
+            raise HTTPException(404)
+        urgent_at, nurse, fallback, owner = route
+        identity = "staff-" + str(call)
+        if urgent_at:
+            if not triage.may_accept(user, nurse, fallback, owner):
+                raise HTTPException(403, "This handoff belongs to a different responder")
+            identity = triage.participant_id(call, fallback)
+        elif user["role"] == "triage_nurse":
+            raise HTTPException(403, "This call is with reception")
         row = db.execute("""UPDATE handoffs SET accepted_at=coalesce(accepted_at,now()),accepted_by=%s
             WHERE call_id=%s AND resolved_by IS NULL AND (accepted_by IS NULL OR accepted_by=%s OR %s='supervisor') RETURNING call_id""", (user["username"],call,user["username"],user["role"])).fetchone()
         if not row:
             raise HTTPException(404)
-    token = (api.AccessToken().with_identity("staff-" + str(call))
+    token = (api.AccessToken().with_identity(identity)
              .with_grants(api.VideoGrants(room_join=True, room=str(call), can_publish_sources=["microphone"]))
              .with_ttl(timedelta(minutes=2)).to_jwt())
     return {"token": token, "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL")}
@@ -535,14 +643,18 @@ class Resolution(BaseModel):
 
 
 @app.post("/api/staff/handoffs/{call}/resolve")
-def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(supervisor)):
+def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(operator)):
+    if user["role"] not in ("triage_nurse", "supervisor"):
+        raise HTTPException(403)
     note = resolution.note.strip()
     if not note:
         raise HTTPException(422, "Enter the outcome")
     with psycopg.connect() as db:
         row = db.execute("""UPDATE handoffs SET resolved_by=%s,resolution=%s,resolved_at=now()
-            WHERE call_id=%s AND fallback_at IS NOT NULL AND resolved_at IS NULL RETURNING call_id""",
-            (user["username"],note,call)).fetchone()
+            WHERE call_id=%s AND resolved_at IS NULL AND
+            ((fallback_at IS NOT NULL AND %s='supervisor') OR (triage_at IS NOT NULL AND fallback_at IS NULL
+             AND joined_at IS NOT NULL AND assigned_nurse=%s AND %s='triage_nurse')) RETURNING call_id""",
+            (user["username"],note,call,user["role"],user["username"],user["role"])).fetchone()
         if not row:
             raise HTTPException(409, "No open overdue handoff")
     return {"resolved_by": user["username"]}
@@ -642,3 +754,22 @@ def record_identity(data: ReviewedIdentity,user=Depends(supervisor)):
                           (patient[0],record)).fetchone():
             raise HTTPException(409,"This identity is already linked to another record")
     return {"reviewed":True}
+@app.get("/api/staff/registry/reviews")
+def registry_reviews(user=Depends(staff)):
+    return registry.reviews()
+
+
+@app.post("/api/staff/registry/reviews/{ref}")
+def review_registry(ref: UUID, decision: registry.Decision, user=Depends(staff)):
+    return registry.decide(ref,decision,user["username"])
+
+
+@app.post("/api/staff/registry/profiles")
+def legacy_profile(data: registry.LegacyProfile, user=Depends(supervisor)):
+    return registry.enroll(data,user["username"])
+
+
+@app.get("/api/staff/registry/demo-mail/{ref}")
+def registry_demo_mail(ref: UUID, response: Response, user=Depends(supervisor)):
+    response.headers["Cache-Control"]="no-store"
+    return registry.demo_mail(ref)

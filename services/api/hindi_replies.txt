@@ -110,3 +110,6 @@ Your visit is unchanged. | आपका अपॉइंटमेंट नही
 Cancel your visit on {slot}? | क्या आप {slot} की मुलाकात रद्द करना चाहते हैं?
 Say yes confirm to cancel. | रद्द करने के लिए कहें, पुष्टि करें।
 Your follow-up request is recorded for staff. | फॉलो अप के लिए आपका अनुरोध दर्ज किया गया है।
+Please complete Patient identification on this page. | इस पेज पर रोगी पहचान फ़ॉर्म पूरा करें।
+Once verified, you can continue booking on this call. | सत्यापन के बाद आप इसी कॉल पर अपॉइंटमेंट बुक कर सकते हैं।
+Your patient identity is verified for this call. | इस कॉल के लिए आपकी रोगी पहचान सत्यापित है।
