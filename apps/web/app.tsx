@@ -4,6 +4,10 @@ import {Room, RoomEvent, Track} from 'livekit-client'
 import './style.css'
 import Access from './Access'
 import VisitDesk from './VisitDesk'
+import PatientRegistry,{admissionIdentity,markLinked,releaseRegistry} from './PatientRegistry'
+import RegistryDesk from './RegistryDesk'
+import DutyRoster from './DutyRoster'
+import MicrophoneInput from './MicrophoneInput'
 
 function Patient(){
   const intakeForm=useRef<HTMLFormElement>(null)
@@ -11,8 +15,29 @@ function Patient(){
   useEffect(()=>{fetch('/api/clinics').then(r=>r.ok?r.json():[]).then(setClinics).catch(()=>{})},[])
   const current=useRef<Room|null>(null)
   const [status,setStatus]=useState('Ready to call')
+  const [callAccess,setCallAccess]=useState<{call:string,secret:string}|null>(null)
+  const [identityMode,setIdentityMode]=useState<'lookup'|'register'|null>(null)
+  const [transfer,setTransfer]=useState('')
+  useEffect(()=>{
+    if(!callAccess)return
+    let stopped=false
+    let timer:ReturnType<typeof setTimeout>
+    async function refresh(){
+      try{
+        const response=await fetch('/api/calls/'+callAccess!.call+'/transfer',{method:'POST',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:callAccess!.secret})})
+        if(!response.ok)throw Error()
+        const data=await response.json()
+        if(!stopped){setTransfer(data.status || '');setIdentityMode(data.registry_mode||null)}
+      }catch{if(!stopped)setTransfer(previous=>previous?'Transfer status unavailable':'')}
+      finally{if(!stopped)timer=setTimeout(refresh,2000)}
+    }
+    void refresh()
+    return ()=>{stopped=true;clearTimeout(timer)}
+  },[callAccess])
   const [active,setActive]=useState(false)
   const [history,setHistory]=useState<Record<string,string>>({})
+  const [hindi,setHindi]=useState(false)
   const [caption,setCaption]=useState('')
   useEffect(()=>()=>{void current.current?.disconnect()},[])
   async function start(){
@@ -33,14 +58,14 @@ function Patient(){
       setCaption(segments.map(s=>s.text).join(' '))
       setHistory(prev=>({...prev,...Object.fromEntries(segments.filter(s=>s.final).map(s=>[s.id,s.text]))}))
     })
-    room.on(RoomEvent.Disconnected,()=>{if(current.current===room){current.current=null;setActive(false);setStatus('Call ended')}})
+    room.on(RoomEvent.Disconnected,()=>{if(current.current===room){current.current=null;setActive(false);setCallAccess(null);setIdentityMode(null);setTransfer('');setStatus('Call ended')}})
     try{
       const fields=Object.fromEntries(new FormData(intakeForm.current!))
       const res=await fetch('/api/calls',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({...fields,preferred_date:fields.preferred_date||null})})
+        body:JSON.stringify({...fields,...admissionIdentity(),preferred_date:fields.preferred_date||null})})
       if(!res.ok)throw Error(res.status===429?'Reception is at capacity. Please try again in a minute.':'Reception is unavailable')
       const {token,rtc_url,call,close_secret}=await res.json()
-      const release=()=>{void fetch('/api/calls/'+call+'/end',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:close_secret})}).catch(()=>{})}
+      const release=()=>{releaseRegistry(call);void fetch('/api/calls/'+call+'/end',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:close_secret})}).catch(()=>{})}
       if(current.current!==room){release();return}
       room.once(RoomEvent.Disconnected,release)
       if(current.current!==room)return
@@ -50,22 +75,31 @@ function Patient(){
       if(current.current!==room){await room.disconnect();return}
       await room.localParticipant.setMicrophoneEnabled(true)
       if(current.current!==room){await room.disconnect();return}
+      markLinked(call)
+      setCallAccess({call,secret:close_secret})
       setStatus('Microphone on · connected to room')
-    }catch(e){if(current.current===room){current.current=null;setActive(false);setStatus(String(e))}await room.disconnect()}
+    }catch(e){if(current.current===room){current.current=null;setActive(false);setCallAccess(null);setIdentityMode(null);setTransfer('');setStatus(String(e))}await room.disconnect()}
   }
-  async function end(){const room=current.current;current.current=null;setActive(false);setStatus('Call ended');await room?.disconnect()}
+  async function end(){const room=current.current;current.current=null;setActive(false);setCallAccess(null);setIdentityMode(null);setTransfer('');setStatus('Call ended');await room?.disconnect()}
   return <main><small>OUTPATIENT RECEPTION</small><h1>Book a visit<br/>by voice.</h1><p>Speak with Vocura’s AI receptionist to book or reschedule a synthetic general medicine appointment.</p><form ref={intakeForm} onSubmit={e=>e.preventDefault()}><details><summary>Visit preferences and synthetic intake</summary>
-    <fieldset disabled={active}><label>Call language <select name="language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी · Booking and staff handoff</option></select></label><label>Synthetic name <input name="alias" maxLength={80}/></label>
+    <fieldset disabled={active}><label>Call language <select name="language" onChange={e=>setHindi(e.target.value==="hi-IN")}><option value="en-IN">English</option><option value="hi-IN">हिन्दी · Booking and staff handoff</option></select></label><label>Synthetic name <input name="alias" maxLength={80}/></label>
     <label>Visit type <select name="reason"><option value="">Select</option><option>New visit</option><option>Follow-up</option></select></label>
     <label>Clinic and doctor <select name="clinic" defaultValue="general">{clinics.length?clinics.map(c=><option key={c.id} value={c.id}>{c.label}</option>):<option value="general">General medicine</option>}</select></label>
     <label>Preferred date <input type="date" name="preferred_date"/></label>
     <label>Time of day <select name="period"><option value="any">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option></select></label></fieldset></details></form>
-    <section><strong role="status">{status}</strong><p>Ask for the next available slot, or say “Reschedule my appointment.” Have your demo patient number and return code ready. Confirm only after hearing the proposed time.</p><button onClick={active?end:start}>{active?'End call':'Start voice call'}</button>{Object.keys(history).length>0&&<details><summary>Call transcript</summary>{Object.entries(history).map(([id,line])=><p key={id}>{line}</p>)}</details>}{caption&&<blockquote aria-live="polite">{caption}</blockquote>}</section></main>
+    <section><strong role="status">{status}</strong>
+    {active&&transfer&&<p aria-live="polite">{hindi?({
+      'Waiting for triage nurse':'ट्रायाज नर्स को बुलाया गया है।','Nurse accepted':'नर्स ने अनुरोध स्वीकार किया है। माइक्रोफ़ोन की प्रतीक्षा है।',
+      'Triage nurse joined':'ट्रायाज नर्स कॉल पर जुड़ गई हैं।','Fallback open':'अनुरोध सुपरवाइज़र के पास है। कॉल पर बने रहें।',
+      'Supervisor joined':'सुपरवाइज़र कॉल पर जुड़ गए हैं।','Resolved':'हैंडऑफ़ पूरा हुआ।','Transfer status unavailable':'ट्रांसफ़र की स्थिति उपलब्ध नहीं है।'
+    } as Record<string,string>)[transfer]:transfer==='Fallback open'?'Waiting for the supervisor to join':transfer}</p>}
+    {active && current.current && status.startsWith('Microphone on') && <MicrophoneInput room={current.current}/>}
+    <p>Ask for the next available slot, or say “Reschedule my appointment.” For identification, say “Am I already registered?” or “I am a new patient.” Have your demo patient number and return code ready. Confirm only after hearing the proposed time.</p><button onClick={active?end:start}>{active?'End call':'Start voice call'}</button>{Object.keys(history).length>0&&<details><summary>Call transcript</summary>{Object.entries(history).map(([id,line])=><p key={id}>{line}</p>)}</details>}{caption&&<blockquote aria-live="polite">{caption}</blockquote>}</section><PatientRegistry callAccess={callAccess} voiceMode={identityMode}/></main>
 }
 type Booking={reference:string,slot:string}
-type Handoff={call:string,reason:string,state:string,owner:string|null}
+type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean}
 
-function Handoffs({supervisor}:{supervisor:boolean}){
+function Handoffs({nurse=false}:{nurse?:boolean}){
   const [items,setItems]=useState<Handoff[]>([])
   const [joined,setJoined]=useState(false)
   const [error,setError]=useState('')
@@ -113,11 +147,14 @@ function Handoffs({supervisor}:{supervisor:boolean}){
       setError('Could not connect to the caller. Check microphone access and retry.')
     }
   }
-  return <section><h2>Staff handoffs</h2>{error&&<p role="alert">{error}</p>}
+  return <section><h2>{nurse?'My triage queue':'Staff handoffs'}</h2>{error&&<p role="alert">{error}</p>}
     {joined&&<button onClick={()=>void room.current?.disconnect()}>Leave staff call</button>}
     {items.length===0?<p>No handoff requests.</p>:<ul>{items.map(item=>
-      <li key={item.call}><p>{item.reason} · {item.state} {item.owner&&' · '+item.owner}</p>
-        {supervisor&&item.state==='Fallback open'&&<form onSubmit={async e=>{
+      <li key={item.call}><p><strong>{item.urgency}</strong> · {item.reason} · {item.state} {item.owner&&' · '+item.owner}</p>
+        {item.destination&&<p>Routed to {item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</p>}
+        <p>{item.summary}</p>
+        {Object.entries(item.context).map(([label,value])=><p key={label}>{label}: {value}</p>)}
+        {item.canResolve&&<form onSubmit={async e=>{
           e.preventDefault()
           const note=new FormData(e.currentTarget).get('note')
           try{
@@ -125,8 +162,8 @@ function Handoffs({supervisor}:{supervisor:boolean}){
             if(!res.ok)throw Error()
             setItems(old=>old.filter(i=>i.call!==item.call))
           }catch{setError('Resolution failed. Refresh the queue and retry.')}
-        }}><strong role="alert">Supervisor follow-up required</strong><label>Outcome <input name="note" required maxLength={500}/></label><button>Resolve fallback</button></form>}
-        <button disabled={joined} onClick={()=>void accept(item.call)}>Accept and join</button></li>)}</ul>}
+        }}><strong role="alert">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label>Outcome <input name="note" required maxLength={500}/></label><button>{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
+        {item.canAccept&&<button disabled={joined} onClick={()=>void accept(item.call)}>Accept and join</button>}</li>)}</ul>}
   </section>
 }
 
@@ -141,7 +178,9 @@ function Staff(){
       const auth=await fetch('/api/staff/session')
       if(!auth.ok)throw Error('Staff sign-in required. Reload to retry.')
       if(closed)return
-      setUser(await auth.json())
+      const operator=await auth.json()
+      setUser(operator)
+      if(operator.role==='triage_nurse')return
       stream=new EventSource('/api/staff/events')
       stream.onmessage=e=>{setRows(JSON.parse(e.data));setStatus('Live')}
       stream.addEventListener('changes',event=>{
@@ -158,14 +197,15 @@ function Staff(){
     }catch(e){if(!closed)setStatus(String(e))}})()
     return ()=>{closed=true;stream?.close()}
   },[])
-return <main><small>STAFF DASHBOARD</small><h1>Confirmed visits</h1><p>{user.username} · {user.role} · Synthetic patient bookings</p><section><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td><button onClick={async()=>{
+if(user.role==='triage_nurse')return <main><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></main>
+return <main><small>STAFF DASHBOARD</small><h1>Confirmed visits</h1><p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<DutyRoster/>}{user.username&&<><Handoffs/><RegistryDesk supervisor={user.role==='supervisor'}/></>}<section><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td><button onClick={async()=>{
       try{
         const response=await fetch('/api/staff/bookings/'+encodeURIComponent(r.reference)+'/history')
         if(!response.ok)throw Error()
         const entries:{previous:string,current:string}[]=await response.json()
         setHistory(r.reference+' · '+(entries.map(e=>e.previous+' → '+e.current+' IST').join(', ')||'No appointment changes'))
       }catch{setHistory('History unavailable')}
-    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Handoffs supervisor={user.role==='supervisor'}/><Access supervisor={user.role==='supervisor'}/><VisitDesk/></>}</main>
+    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Access supervisor={user.role==='supervisor'}/><VisitDesk/></>}</main>
 }
 function App(){return <><header><b>Vocura</b><nav><a href="/">Patient reception</a><a href="/staff">Staff dashboard</a></nav></header>{location.pathname==='/staff'?<Staff/>:location.pathname==='/'?<Patient/>:<main><h1>Page not found</h1><a href='/'>Return to reception</a></main>}</>}
 createRoot(document.getElementById('root')!).render(<App/>)
