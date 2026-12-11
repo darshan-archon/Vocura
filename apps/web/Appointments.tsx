@@ -1,8 +1,9 @@
+import PatientRecord from './PatientRecord'
 import {useEffect,useRef,useState} from 'react'
 
 type Offer={clinic:string,doctor:string,id:number,slot:string,expires:string}
 type Visit={reminder_due:boolean,slot:string,clinic:string,doctor:string,visit_type:string,documents:string,preparation:string,location:string}
-type Schedule={visit?:Visit,slots?:string[],offer?:Offer,waiting?:boolean,message?:string}
+type Schedule={callback?:string|null,visit?:Visit,slots?:string[],offer?:Offer,waiting?:boolean,message?:string}
 const slotTime=(s:string)=>s.replace('T',' ').slice(0,16)+' IST'
 const deadline=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST'
 
@@ -58,7 +59,9 @@ export function Appointments({id,token}:{id:string,token:string}){
     </fieldset></>}{state.visit&&<article><h3>{state.visit.reminder_due?'Pre-visit reminder':'Your visit details'}</h3>
       <p>{state.visit.visit_type} · {state.visit.clinic}, {state.visit.doctor} · {slotTime(state.visit.slot)}</p>
       <dl><dt>Documents</dt><dd>{state.visit.documents}</dd><dt>Preparation</dt><dd>{state.visit.preparation}</dd>
-      <dt>Check-in location</dt><dd>{state.visit.location}</dd></dl></article>}{error&&<p role="alert">{error}</p>}</section>
+      <dt>Check-in location</dt><dd>{state.visit.location}</dd></dl>
+      {state.callback&&<p>Callback · {state.callback}</p>}
+      <PatientRecord ticket={id} token={token} kind="report"/><PatientRecord ticket={id} token={token} kind="billing"/></article>}{error&&<p role="alert">{error}</p>}</section>
 }
 
 export function StaffOffers(){

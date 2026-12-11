@@ -94,6 +94,8 @@ def normalize_turn(text):
 
 
 VALUES = {
+    "Reached patient":"मरीज से बात हुई","Left message":"संदेश छोड़ा गया",
+    "Unable to reach patient":"मरीज से संपर्क नहीं हो सका","Referred to reception":"रिसेप्शन को भेजा गया",
     "Photo ID and appointment confirmation":"फोटो पहचान पत्र और अपॉइंटमेंट की पुष्टि",
     "Photo ID, appointment confirmation and referral letter":"फोटो पहचान पत्र, अपॉइंटमेंट की पुष्टि और रेफरल पत्र",
     "Photo ID, appointment confirmation and previous visit summary":"फोटो पहचान पत्र, अपॉइंटमेंट की पुष्टि और पिछली मुलाकात का सारांश",

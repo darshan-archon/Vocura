@@ -11,13 +11,50 @@ FOLLOW_UP = re.compile(r"\b(follow up|followup|callback|call me back)\b")
 VISIT_PURPOSES = {"arrival", "queue", "followup"}
 
 
+def callback_summary(db,ref):
+    row = db.execute("SELECT outcome FROM followups WHERE ref=%s",(ref,)).fetchone()
+    return (row[0] or "Requested") if row else None
+
+
+def request_callback(db, ref):
+    owner = db.execute("""SELECT a.username FROM staff_accounts a WHERE active AND role IN ('receptionist','supervisor')
+        ORDER BY (role='receptionist') DESC,
+        (SELECT count(*) FROM followups f WHERE f.owner=a.username AND f.outcome IS NULL),a.username LIMIT 1""").fetchone()
+    if not owner:
+        return False
+    db.execute("""INSERT INTO followups(ref,owner) VALUES(%s,%s) ON CONFLICT(ref) DO UPDATE SET
+        owner=excluded.owner,outcome=NULL,closed_by=NULL,closed_at=NULL,requested_at=now()
+        WHERE followups.outcome='Withdrawn by patient'""",(ref,owner[0]))
+    return True
+
+
+def migrate_callbacks(db):
+    db.execute("""INSERT INTO followups(ref,outcome) SELECT ref,CASE WHEN follow_up='Handled'
+        THEN 'Previously handled; outcome unrecorded' END FROM visits WHERE follow_up IN ('Requested','Handled')
+        ON CONFLICT DO NOTHING""")
+    db.execute("""UPDATE followups SET owner=(SELECT username FROM staff_accounts WHERE active AND
+        role IN ('receptionist','supervisor') ORDER BY (role='receptionist') DESC,username LIMIT 1)
+        WHERE owner IS NULL""")
+
+
 def follow_up_turn(db, ref, state, words):
     if state == "Handled":
+        outcome = callback_summary(db,ref)
+        if outcome:
+            return "Your callback was handled. Outcome: "+outcome+"."
         return "Reception has marked your callback as handled. You can say speak to staff for further help."
     if words in {"request callback", "request a callback", "call me back"}:
+        if not request_callback(db,ref):
+            return "No reception staff account is available. Please contact the front desk."
+        summary = callback_summary(db,ref)
+        if summary!="Requested":
+            db.execute("UPDATE visits SET follow_up='Handled' WHERE ref=%s",(ref,))
+            return "Your callback was handled. Outcome: "+summary+"."
         db.execute("UPDATE visits SET follow_up='Requested' WHERE ref=%s", (ref,))
         return "Your administrative callback request is with reception."
     if words in {"no follow up", "no followup", "decline callback", "cancel callback"}:
+        db.execute("""UPDATE followups SET outcome='Withdrawn by patient',closed_at=now()
+            WHERE ref=%s AND outcome IS NULL""",(ref,))
         db.execute("UPDATE visits SET follow_up='Declined' WHERE ref=%s", (ref,))
         return "Your callback has been declined."
     if state == "Requested":
@@ -77,8 +114,14 @@ def update_visit(db, ref, target):
         WHERE ref=%s""", (target, target, ref))
 
 
-def close_callback(db, ref):
-    done = db.execute("""UPDATE visits SET follow_up='Handled' WHERE ref=%s AND status='Completed'
-        AND follow_up IN ('Requested','Handled') RETURNING ref""", (ref,)).fetchone()
-    if not done:
-        raise HTTPException(409, "No requested callback is available to close.")
+def close_callback(db, ref, user, outcome):
+    db.execute("SELECT ref FROM visits WHERE ref=%s FOR UPDATE",(ref,))
+    item = db.execute("SELECT owner,outcome FROM followups WHERE ref=%s FOR UPDATE",(ref,)).fetchone()
+    if not item or item[1] not in (None,outcome):
+        raise HTTPException(409,"No matching callback is available to close.")
+    if user["role"]!="supervisor" and item[0]!=user["username"]:
+        raise HTTPException(403,"Only the assigned owner or a supervisor can close this callback.")
+    if item[1] is None:
+        db.execute("UPDATE followups SET outcome=%s,closed_by=%s,closed_at=now() WHERE ref=%s",
+                   (outcome,user["username"],ref))
+        db.execute("UPDATE visits SET follow_up='Handled' WHERE ref=%s AND status='Completed'",(ref,))

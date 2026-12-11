@@ -163,12 +163,12 @@ try:
         visit = new_call()
         turn(visit, "bill status")
         assert "visit access is active" in turn(visit,f"{number} {visit_grant['code']}")
-        assert "not recorded" in turn(visit,"report status")
+        assert "no verified" in turn(visit,"report status")
         client.put(f"/api/staff/bookings/{ref}/visit",auth=auth,json={
             "queue_status":"Third in queue","billing_status":"Paid","report_status":"Ready for collection"}).raise_for_status()
         assert turn(visit,"queue status")=="Third in queue"
-        assert turn(visit,"bill status")=="Paid"
-        assert turn(visit,"report status")=="Ready for collection"
+        assert "Paid" in turn(visit,"bill status")
+        assert "Ready for collection" in turn(visit,"report status")
         assert "pending" in turn(visit,"reminder status")
         assert "recorded" in turn(visit,"follow up")
         assert client.get("/api/staff/followups",auth=auth).json()[0]["reference"]==ref

@@ -1,0 +1,26 @@
+services:
+  lab:
+    image: python:3.12-slim
+    command: ["python", "/demo_source.py", "serve"]
+    environment:
+      SOURCE_KIND: lab
+    volumes:
+      - ./services/api/demo_source.py:/demo_source.py:ro
+      - lab_records:/data
+  billing:
+    image: python:3.12-slim
+    command: ["python", "/demo_source.py", "serve"]
+    environment:
+      SOURCE_KIND: billing
+    volumes:
+      - ./services/api/demo_source.py:/demo_source.py:ro
+      - billing_records:/data
+  api:
+    environment:
+      LAB_STATUS_URL: http://lab:8080/visits
+      BILLING_STATUS_URL: http://billing:8080/visits
+      LAB_STATUS_TOKEN: ""
+      BILLING_STATUS_TOKEN: ""
+volumes:
+  lab_records:
+  billing_records:

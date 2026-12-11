@@ -36,8 +36,8 @@ from returning import return_turn, ensure_slots, CONFIRM, VERIFY
 from identity import IdentityReview, issue
 from intake import intake_turn
 from notifications import visit_details, reminder_worker
-from visits import update_visit, close_callback
-from record_status import StatusUpdate, record_update
+from visits import update_visit, close_callback, migrate_callbacks, callback_summary
+from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
 from hindi import localize, normalize_turn
 from active_calls import active_calls
@@ -68,6 +68,7 @@ async def lifespan(app):
         db.execute(Path("schema.sql").read_text())
         db.execute(Path("registry.sql").read_text())
         bootstrap(db)
+        migrate_callbacks(db)
         seed_knowledge(db)
     worker = asyncio.create_task(reminder_worker())
     delivery = asyncio.create_task(run_demo_delivery())
@@ -164,6 +165,22 @@ class ScheduleAction(BaseModel):
     offer: int | None = None
 
 
+@app.get("/api/registry/requests/{ticket}/records/{kind}")
+def patient_record(ticket: UUID, kind: Literal["billing","report"],response: Response,
+                   x_registry_token: str = Header(max_length=128)):
+    response.headers["Cache-Control"]="no-store"
+    with psycopg.connect() as db:
+        with db.cursor(row_factory=dict_row) as cur:
+            identity=registry.get_request(cur,ticket,x_registry_token)
+        if identity["state"]!="verified" or identity["call_id"]:
+            raise HTTPException(403,"Patient verification required")
+        row=db.execute("""SELECT b.ref FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
+            WHERE p.patient_no=%s""",(identity["patient_no"],)).fetchone()
+        if not row:
+            raise HTTPException(404,"No appointment")
+        return status_for_visit(db,row[0],kind)
+
+
 @app.post("/api/registry/requests/{ticket}/appointments")
 def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
                          x_registry_token: str = Header(max_length=128)):
@@ -180,7 +197,7 @@ def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
         booking = db.execute("SELECT ref,cancelled_at FROM bookings WHERE call_id=%s",(owner,)).fetchone()
         if booking:
             return {"message":"Your appointment was cancelled." if booking[1] else "Booking confirmed · "+booking[0],
-                    "visit":visit_details(db,booking[0])}
+                    "visit":visit_details(db,booking[0]),"callback":callback_summary(db,booking[0])}
         if not db.execute("SELECT 1 FROM clinics WHERE id=%s",(data.clinic,)).fetchone():
             raise HTTPException(422, "Unknown clinic")
         ensure_slots(db)
@@ -578,10 +595,14 @@ def change_visit_status(ref: str, change: VisitUpdate):
     return {"status": change.status}
 
 
-@app.post("/api/staff/visits/{ref}/callback/close", dependencies=[Depends(staff)])
-def finish_callback(ref: str):
+class CallbackResult(BaseModel):
+    outcome: Literal["Reached patient","Left message","Unable to reach patient","Referred to reception"]
+
+
+@app.post("/api/staff/visits/{ref}/callback/close")
+def finish_callback(ref: str, result: CallbackResult, user=Depends(staff)):
     with psycopg.connect() as db:
-        close_callback(db, ref)
+        close_callback(db, ref, user, result.outcome)
     return {"followUp": "Handled"}
 
 
@@ -836,8 +857,11 @@ def update_desk_visit(reference: str, data: DeskVisitUpdate, user=Depends(staff)
     with psycopg.connect() as db:
         if not db.execute("SELECT 1 FROM bookings WHERE ref=%s AND cancelled_at IS NULL",(reference,)).fetchone():
             raise HTTPException(404)
-        db.execute("""INSERT INTO visit_status(ref,queue_status,billing_status,report_status,updated_by)
-            VALUES (%s,%s,%s,%s,%s) ON CONFLICT(ref) DO UPDATE SET queue_status=excluded.queue_status,
+        db.execute("""INSERT INTO visit_status(ref,queue_status,billing_status,report_status,updated_by,billing_updated_at,report_updated_at)
+            VALUES (%s,%s,%s,%s,%s,now(),now()) ON CONFLICT(ref) DO UPDATE SET
+            billing_updated_at=CASE WHEN visit_status.billing_status IS DISTINCT FROM excluded.billing_status THEN now() ELSE visit_status.billing_updated_at END,
+            report_updated_at=CASE WHEN visit_status.report_status IS DISTINCT FROM excluded.report_status THEN now() ELSE visit_status.report_updated_at END,
+            queue_status=excluded.queue_status,
             billing_status=excluded.billing_status,report_status=excluded.report_status,updated_by=excluded.updated_by,updated_at=now()""",
             (reference,data.queue_status,data.billing_status,data.report_status,user["username"]))
     return {"updated": True}
@@ -845,9 +869,9 @@ def update_desk_visit(reference: str, data: DeskVisitUpdate, user=Depends(staff)
 
 @app.get("/api/staff/followups",dependencies=[Depends(staff)])
 def followups():
-    with psycopg.connect() as db:
-        return [{"reference":ref,"requested_at":when} for ref,when in
-                db.execute("SELECT ref,requested_at FROM followups ORDER BY requested_at DESC").fetchall()]
+    with psycopg.connect(row_factory=dict_row) as db:
+        return db.execute("""SELECT ref AS reference,requested_at,owner,outcome,closed_by,closed_at
+            FROM followups ORDER BY requested_at DESC""").fetchall()
 
 @app.put("/api/staff/clinics/{clinic}/closures/{day}")
 def close_clinic_day(clinic: str, day: date, user=Depends(supervisor)):

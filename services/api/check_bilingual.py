@@ -58,7 +58,7 @@ class Replay(ReceptionApiCase):
         reply = verify(ref, "visit", "Follow up on my visit", "फॉलो अप")
         self.assertIn("प्रशासनिक सहायता" if hi else "request a callback", reply)
         speak("Request a call back", "मुझे वापस फोन करें", "with reception", "अनुरोध रिसेप्शन को मिल गया")
-        self.client.post(url + "/callback/close", auth=auth).raise_for_status()
+        self.client.post(url + "/callback/close", auth=auth,json={"outcome":"Reached patient"}).raise_for_status()
         for kind, status in (("billing","Settled"), ("report","Ready for collection")):
             self.client.post(url + "/records", auth=auth, json=dict(kind=kind,status=status)).raise_for_status()
         reply = verify(ref, "status", "What is my bill status?", "मेरे बिल की स्थिति क्या है")

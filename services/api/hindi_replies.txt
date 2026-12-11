@@ -131,3 +131,8 @@ Documents: {documents}. | दस्तावेज़: {documents}।
 Preparation: {preparation}. | तैयारी: {preparation}।
 Check-in location: {location}. | चेक-इन का स्थान: {location}।
 {kind} for your eye clinic visit on {slot} India time. | आपकी नेत्र क्लिनिक की मुलाकात के लिए {kind}। समय है {slot} भारतीय समय।
+
+Last updated {stamp} IST. | अंतिम अपडेट {stamp} भारतीय समय।
+The {kind} source is unavailable. | अभी {kind} की प्रणाली उपलब्ध नहीं है।
+Your callback was handled. | आपका कॉलबैक पूरा कर दिया गया है।
+Outcome: {outcome}. | परिणाम: {outcome}।

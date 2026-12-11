@@ -12,7 +12,7 @@ class FollowUpTests(VisitCase):
         self.update("Completed").raise_for_status()
 
     def close(self):
-        return self.client.post(f"/api/staff/visits/{self.ref}/callback/close", auth=self.auth)
+        return self.client.post(f"/api/staff/visits/{self.ref}/callback/close", auth=self.auth,json={"outcome":"Reached patient"})
 
     def test_later_call_requests_callback_and_staff_closes_it(self):
         self.finish_visit()
@@ -23,9 +23,15 @@ class FollowUpTests(VisitCase):
         self.assertIn("with reception", self.turn("request a call back"))
         self.intent.assert_not_called()
         self.assertEqual(self.client.post(f"/api/staff/visits/{self.ref}/callback/close").status_code, 401)
+        rows=self.client.get("/api/staff/followups",auth=self.auth).json()
+        item=next(r for r in rows if r["reference"]==self.ref)
+        self.assertEqual((item["owner"],item["outcome"]),(self.auth[0],None))
+        self.assertEqual(self.client.post(f"/api/staff/visits/{self.ref}/callback/close",auth=self.auth).status_code,422)
         self.close().raise_for_status()
         self.close().raise_for_status()
-        self.assertIn("handled", self.turn("follow up status"))
+        self.assertIn("Reached patient", self.turn("follow up status"))
+        self.assertEqual(self.db.execute("SELECT owner,outcome,closed_by FROM followups WHERE ref=%s",
+            (self.ref,)).fetchone(),(self.auth[0],"Reached patient",self.auth[0]))
 
     def test_patient_can_decline_or_withdraw(self):
         self.finish_visit()

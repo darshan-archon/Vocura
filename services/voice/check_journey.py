@@ -262,7 +262,7 @@ async def returning_journey(language, reference, stage):
             caller = await verified_call("visit","फॉलो अप।","Follow up on my visit.","प्रशासनिक सहायता","request a callback")
             await caller.say("मुझे वापस फोन करें।" if hindi else "Request a callback.",
                              "अनुरोध रिसेप्शन को मिल गया" if hindi else "with reception")
-            closure=await client.post(f"/api/staff/visits/{reference}/callback/close",auth=auth)
+            closure=await client.post(f"/api/staff/visits/{reference}/callback/close",auth=auth,json={"outcome":"Reached patient"})
             closure.raise_for_status()
         if stage in {"onsite", "followup", "records"}:
             for kind,status in [("billing","Settled"),("report","Ready for collection")]:

@@ -190,13 +190,6 @@ function Staff(){
       setVisitError('')
     }catch{setVisitError('Could not update the visit. Check its current status and retry.')}
   }
-  async function finishCallback(ref:string){
-    try{
-      const response=await fetch('/api/staff/visits/'+encodeURIComponent(ref)+'/callback/close',{method:'POST'})
-      if(!response.ok)throw Error()
-      setVisitError('')
-    }catch{setVisitError('Could not close the callback. Check the request and retry.')}
-  }
   const [user,setUser]=useState({username:'',role:''})
   const [history,setHistory]=useState('')
   const [rows,setRows]=useState<Booking[]>([])
@@ -231,7 +224,7 @@ return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</
   {r.visitStatus==='Waiting'&&<button onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button>}
   {r.visitStatus==='In progress'&&<button onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button>}
   </td><td>{r.followUp ?? '—'}
-  {r.followUp==='Requested'&&<button onClick={()=>void finishCallback(r.reference)}>Mark callback handled</button>}
+  {r.followUp==='Requested'&&<a href="#callback-desk">Open callback desk</a>}
   </td><td><button onClick={async()=>{
       try{
         const response=await fetch('/api/staff/bookings/'+encodeURIComponent(r.reference)+'/history')
@@ -239,7 +232,7 @@ return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</
         const entries:{previous:string,current:string}[]=await response.json()
         setHistory(r.reference+' · '+(entries.map(e=>e.previous+' → '+e.current+' IST').join(', ')||'No appointment changes'))
       }catch{setHistory('History unavailable')}
-    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Access supervisor={user.role==='supervisor'}/><VisitDesk/><RecordStatus/></>}</main>
+    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Access supervisor={user.role==='supervisor'}/><VisitDesk user={user}/><RecordStatus/></>}</main>
 }
 function App(){return <><header><b>Vocura</b><nav><a href="/">Patient reception</a><a href="/staff">Staff dashboard</a></nav></header>{location.pathname==='/staff'?<Staff/>:location.pathname==='/'?<Patient/>:<main><h1>Page not found</h1><a href='/'>Return to reception</a></main>}</>}
 createRoot(document.getElementById('root')!).render(<App/>)

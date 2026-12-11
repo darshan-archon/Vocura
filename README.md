@@ -163,3 +163,39 @@ Reminders and active waitlist offers also use the verification SMTP settings des
 a relay is configured and the patient has a registry email on file. Otherwise patients can check
 Vocura directly. Failed email deliveries retry while the appointment or offer is current.
 An email already accepted by the relay cannot be recalled.
+
+### Lab reports, billing and callbacks
+
+To run the two independent synthetic source systems with Vocura, use the normal configured
+checkout and start it with the additional Compose file:
+
+```powershell
+docker compose -f compose.yaml -f compose.sources.yaml up -d --build
+```
+
+Book a synthetic visit, then substitute its actual reference in these commands. Each source
+records its own UTC update timestamp and persists independently. Unseeded references return 404.
+
+```powershell
+docker compose -f compose.yaml -f compose.sources.yaml exec lab python /demo_source.py set V-0123456789 "Ready for collection"
+docker compose -f compose.yaml -f compose.sources.yaml exec billing python /demo_source.py set V-0123456789 "Payment due"
+```
+
+Verify patient identity and use **Check report status** or **Check billing status** under Appointments,
+or ask by voice with a status grant. To demonstrate an outage, first read the record, then stop
+`lab` or `billing` using the same Compose files. Vocura identifies an unavailable source and shows
+the last verified value and its original timestamp, or explains that no verified value is available.
+Start the source again and check the record to refresh it.
+
+For compatible external systems, omit the sources override and configure LAB_STATUS_URL and
+BILLING_STATUS_URL independently. Vocura requests GET {base URL}/{visit reference}. Each adapter
+expects JSON with a matching reference, status and timezone-qualified updated_at (ISO 8601).
+Lab accepts Processing or Ready for collection. Billing accepts Processing, Payment due or Settled.
+Use HTTPS and the corresponding LAB_STATUS_TOKEN or BILLING_STATUS_TOKEN for bearer authentication.
+An authoritative 404 clears a previously cached record. An unconfigured source uses reception's
+recorded status. Neither credentials nor raw source responses are sent to the browser.
+
+Callback requests are assigned to an active receptionist with the fewest pending requests;
+a supervisor is eligible when no receptionist is active. In **Visit desk**, open **Show follow-up
+requests** to see the owner and record a contact outcome. The owner or a supervisor can close the
+request. Vocura records who closed it and when, and patients can check the outcome on the web or by voice.

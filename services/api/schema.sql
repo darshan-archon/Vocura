@@ -273,3 +273,16 @@ LEFT JOIN intake i ON i.call_id=b.call_id AND i.stage='complete'
 JOIN reminder_guides g ON g.clinic=s.clinic AND g.visit_type=coalesce(b.visit_type,
     CASE i.visit_type WHEN 'first consultation' THEN 'New visit' WHEN 'referral' THEN 'referral' END,
     nullif(origin.intake_reason,''),'General visit');
+
+CREATE TABLE IF NOT EXISTS source_status (
+    ref text REFERENCES bookings, kind text NOT NULL, source text NOT NULL,
+    status text NOT NULL, updated_at timestamptz NOT NULL, PRIMARY KEY(ref,kind,source)
+);
+ALTER TABLE visit_status ADD COLUMN IF NOT EXISTS billing_updated_at timestamptz;
+ALTER TABLE visit_status ADD COLUMN IF NOT EXISTS report_updated_at timestamptz;
+UPDATE visit_status SET billing_updated_at=updated_at WHERE billing_updated_at IS NULL;
+UPDATE visit_status SET report_updated_at=updated_at WHERE report_updated_at IS NULL;
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS owner text REFERENCES staff_accounts(username);
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS outcome text;
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_by text REFERENCES staff_accounts(username);
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_at timestamptz;

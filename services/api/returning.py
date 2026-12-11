@@ -6,7 +6,7 @@ import psycopg
 from identity import digest
 from intake import CONFIRM, resume_intake
 from notifications import notify_booking, read_inbox
-from visits import ARRIVAL, QUEUE, FOLLOW_UP, VISIT_PURPOSES, visit_turn
+from visits import ARRIVAL, QUEUE, FOLLOW_UP, VISIT_PURPOSES, callback_summary, request_callback, visit_turn
 from record_status import read_status, requested_record
 
 
@@ -94,6 +94,8 @@ def return_turn(db, turn, words):
             return prefix + read_inbox(db, patient)
         if scope == "visit" and purpose in {"billing","report","visitdesk"}:
             db.execute("UPDATE return_sessions SET purpose='visitdesk' WHERE call_id=%s",(turn.call_id,))
+            if purpose in {"billing","report"} and actor=="patient":
+                return prefix+"Patient visit access is active. "+read_status(db,patient,purpose)
             return prefix+"Patient visit access is active. Ask about your queue, bill, report status, reminder, cancellation or follow-up."
         if scope == "visit":
             return prefix + visit_turn(db, patient, turn.call_id, purpose, "")
@@ -149,19 +151,26 @@ def return_turn(db, turn, words):
                 db.execute("UPDATE return_sessions SET pending_cancel=%s WHERE call_id=%s",(reference,turn.call_id))
                 return f"Cancel your visit on {spoken(visit_time)}? Say yes confirm to cancel."
             if "follow up" in words:
-                db.execute("INSERT INTO followups(ref) VALUES(%s) ON CONFLICT DO NOTHING",(reference,))
+                if not request_callback(db,reference):
+                    return "No reception staff account is available. Please contact the front desk."
+                summary = callback_summary(db,reference)
+                if summary!="Requested":
+                    return "Your callback was handled. Outcome: "+summary+"."
                 return "Your follow-up request is recorded for staff."
             if "reminder" in words:
                 row = db.execute("SELECT status FROM notice_outbox WHERE ref=%s AND kind='reminder' ORDER BY seq DESC LIMIT 1",(reference,)).fetchone()
                 return "Your reminder status is " + (row[0] if row else "unavailable") + "."
-            status = queue if "queue" in words else report if "report" in words else bill
-            return status or "Staff have not recorded that status yet."
+            if record:
+                return read_status(db,patient,record)
+            return queue or "Staff have not recorded that status yet."
         if scope == "intake":
             return resume_intake(db, turn.call_id, patient, False)
         if scope == "status":
             if record:
                 return read_status(db, patient, record)
             return "You can ask for billing or report status, or say speak to staff."
+        if record and scope=="visit" and actor=="patient":
+            return read_status(db,patient,record)
         if record:
             return "Start a new call with a billing and report status code for this request."
         if scope == "visit":
