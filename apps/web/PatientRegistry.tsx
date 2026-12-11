@@ -1,3 +1,4 @@
+import {Appointments} from './Appointments'
 import {FormEvent, useEffect, useState} from 'react'
 
 type Mode='lookup'|'register'
@@ -105,5 +106,6 @@ export default function PatientRegistry({callAccess,voiceMode}:{callAccess:CallA
         <label>Verification code <input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
         <button disabled={busy}>Verify identity</button></form>}
       {!ticket.bound&&<button type="button" onClick={()=>{update(null);setError('')}}>Start again</button>}</>}
+    {ticket?.state==='verified'&&!ticket.bound&&!callAccess&&<Appointments key={ticket.id} id={ticket.id} token={ticket.token}/>}
     {error&&<p role="alert">{error}</p>}</section>
 }

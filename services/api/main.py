@@ -1,9 +1,12 @@
 import asyncio
 import triage
 import registry
+import waitlist
+from returning import spoken
 from registry_mail import delivery_worker
 from psycopg.rows import dict_row
 from contextlib import asynccontextmanager
+from zoneinfo import ZoneInfo
 from datetime import date, datetime, timedelta, timezone
 import hmac
 import hashlib
@@ -42,6 +45,7 @@ from active_calls import active_calls
 
 def deliver_due_demo_notices():
     with psycopg.connect() as db:
+        waitlist.refresh(db)
         ids = db.execute("""SELECT seq FROM notice_outbox WHERE status='pending' AND scheduled_for<=now()
             ORDER BY seq LIMIT 100 FOR UPDATE SKIP LOCKED""").fetchall()
         for (seq,) in ids:
@@ -122,6 +126,69 @@ def clinics():
     with psycopg.connect() as db:
         return [{"id":i,"label":d+" · "+c} for i,d,c in
                 db.execute("SELECT id,department,clinician FROM clinics ORDER BY id DESC")]
+
+
+class ScheduleAction(BaseModel):
+    action: Literal["view", "book", "join", "accept", "decline"] = "view"
+    clinic: str = Field(default="general", max_length=80)
+    day: date | None = None
+    period: Literal["any","morning","afternoon"] = "any"
+    slot: datetime | None = None
+    offer: int | None = None
+
+
+@app.post("/api/registry/requests/{ticket}/appointments")
+def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
+                         x_registry_token: str = Header(max_length=128)):
+    response.headers["Cache-Control"] = "no-store"
+    with psycopg.connect() as db:
+        with db.cursor(row_factory=dict_row) as cur:
+            identity = registry.get_request(cur, ticket, x_registry_token)
+        if identity["state"] != "verified" or identity["call_id"]:
+            raise HTTPException(403, "Use an independent verified patient session")
+        patient = identity["patient_no"]
+        owner = db.execute("SELECT origin_call FROM demo_patients WHERE patient_no=%s FOR UPDATE",
+                           (patient,)).fetchone()[0]
+        waitlist.refresh(db)
+        booking = db.execute("SELECT ref,cancelled_at FROM bookings WHERE call_id=%s",(owner,)).fetchone()
+        if booking:
+            return {"message":"Your appointment was cancelled." if booking[1] else "Booking confirmed · "+booking[0]}
+        if not db.execute("SELECT 1 FROM clinics WHERE id=%s",(data.clinic,)).fetchone():
+            raise HTTPException(422, "Unknown clinic")
+        ensure_slots(db)
+        prefs = (data.clinic, data.day, data.period)
+        waitlist.refresh(db)
+        slots = waitlist.choices(db, *prefs)
+        current = waitlist.entry(db, patient)
+        if data.action == "join":
+            waitlist.enroll(db, patient, *prefs, excluded=slots)
+        elif data.action in ("accept","decline"):
+            if not current or current[0] != data.offer or not current[1]:
+                raise HTTPException(409, "Offer unavailable")
+            if data.action == "accept":
+                ref = waitlist.book(db, owner, current[1], current[0])
+                if not ref:
+                    raise HTTPException(409, "Offer unavailable")
+                return {"message":"Booking confirmed · "+ref}
+            db.execute("DELETE FROM appointment_waitlist WHERE id=%s",(current[0],))
+            waitlist.refresh(db)
+        elif data.action == "book":
+            ref = waitlist.book(db, owner, data.slot) if data.slot in slots else None
+            if not ref:
+                raise HTTPException(409, "Time unavailable")
+            return {"message":"Booking confirmed · "+ref}
+        current = waitlist.entry(db, patient)
+        return {"slots":waitlist.choices(db,*prefs), "waiting":bool(current),
+                "offer":{"id":current[0],"slot":current[1],"expires":current[2],"clinic":current[3],"doctor":current[4]} if current and current[1] else None}
+
+
+@app.get("/api/staff/waitlist", dependencies=[Depends(staff)])
+def staff_waitlist():
+    with psycopg.connect() as db:
+        waitlist.refresh(db)
+        rows = db.execute("""SELECT w.patient,c.department,c.clinician,w.starts,w.expires FROM appointment_waitlist w
+            JOIN clinics c ON c.id=w.clinic WHERE w.starts IS NOT NULL ORDER BY w.expires""").fetchall()
+        return [dict(patient=p,clinic=c,doctor=d,slot=s,expires=e) for p,c,d,s,e in rows]
 
 
 @app.post("/api/calls")
@@ -247,6 +314,11 @@ def request_handoff(db, call_id, reason):
     return "I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
 
 
+OPTIONS = {"option one":0, "option two":1, "option three":2,
+           "option 1":0, "option 2":1, "option 3":2}
+WAIT_COMMANDS = {"join waitlist", "waitlist status", "accept waitlist offer", "decline waitlist offer"}
+
+
 def reply_for(db, turn, offered, paused):
     words = normalize_turn(turn.text)
     reason = handoff_reason(DENIAL.sub(" ", words))
@@ -263,7 +335,7 @@ def reply_for(db, turn, offered, paused):
     text = screening_text(words)
     if re.fullmatch(r"(?:please )?book (?:the |an? )?(?:next available )?(?:general medicine )?appointment", words):
         intent = "book"
-    elif text and words not in ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
+    elif text and words not in WAIT_COMMANDS | OPTIONS.keys() | ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
             intent = booking_intent(text)
         except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
@@ -301,22 +373,50 @@ def reply_for(db, turn, offered, paused):
         return "This appointment was cancelled."
     if existing:
         return "Your appointment is booked. Your reference is " + existing[0]
+    waitlist.refresh(db)
+    clinic, day, period, options, valid, heard = db.execute("""SELECT clinic,preferred_date,period,
+        slot_choices,offer_expires_at>clock_timestamp(),heard_offer FROM calls WHERE id=%s""",
+        (turn.call_id,)).fetchone()
+    if words in WAIT_COMMANDS:
+        if not linked:
+            db.execute("UPDATE calls SET registry_mode='lookup',offered=NULL WHERE id=%s",(turn.call_id,))
+            return "Please complete Patient identification on this page. Once verified, you can continue booking on this call."
+        if words == "join waitlist":
+            waitlist.enroll(db, linked, clinic, day, period, options if offered and valid and options else [])
+            db.execute("UPDATE calls SET offered=NULL WHERE id=%s",(turn.call_id,))
+        current = waitlist.entry(db, linked)
+        if not current:
+            return "There is no active waitlist request."
+        offer_id, slot, expires, department, doctor = current
+        if slot is None:
+            return "You are on the waitlist. Say waitlist status to check for an offer."
+        if heard == offer_id and words == "decline waitlist offer":
+            db.execute("DELETE FROM appointment_waitlist WHERE id=%s",(offer_id,))
+            waitlist.refresh(db)
+            return "Your waitlist offer was declined."
+        if heard == offer_id and words == "accept waitlist offer":
+            ref = waitlist.book(db, owner, slot, offer_id)
+            return "Your appointment is booked. Your reference is " + ref if ref else "That offer expired."
+        db.execute("UPDATE calls SET heard_offer=%s WHERE id=%s",(offer_id,turn.call_id))
+        return (f"Waitlist offer from {department} with {doctor} for {spoken(slot)}. "
+                f"Accept by {expires.astimezone(ZoneInfo('Asia/Kolkata')):%I:%M %p} India time. "
+                "Say accept waitlist offer or decline waitlist offer.")
+    if offered and words in OPTIONS:
+        index = OPTIONS[words]
+        if not valid or not options or index >= len(options):
+            return "That choice is unavailable. Ask for the next available appointment."
+        db.execute("UPDATE calls SET offered=%s WHERE id=%s",(options[index],turn.call_id))
+        return f"The offered time is {spoken(options[index])}. Say yes confirm to book."
     if offered and words in CONFIRM:
-        ref = "V-" + uuid4().hex[:10].upper()
-        saved = db.execute("""INSERT INTO bookings(ref,call_id,starts)
-            SELECT %s,%s,offered FROM calls WHERE id=%s AND offer_expires_at>now()
-                AND offered IN (SELECT starts FROM schedulable_slots) AND offered>now() AT TIME ZONE 'Asia/Kolkata'
-            ON CONFLICT (starts) DO NOTHING RETURNING starts""", (ref, owner, turn.call_id)).fetchone()
+        ref = waitlist.book(db, owner, offered) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
-        if not saved:
+        if not ref:
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."
-        db.execute("INSERT INTO events(ref) VALUES (%s)", (ref,))
-        notify_booking(db, ref, saved[0], "Confirmation")
         patient = linked or db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
             (owner,)).fetchone()[0]
         department = db.execute("""SELECT lower(c.department) FROM slots s JOIN clinics c ON c.id=s.clinic
-            WHERE s.starts=%s""", saved).fetchone()[0]
+            WHERE s.starts=%s""", (offered,)).fetchone()[0]
         return (f"Your {department} appointment is confirmed. Your reference is {ref}. "
                 f"For a return call, your demo patient number is {' '.join(str(patient))} "
                 "Contact the front desk for a one-time verification code.")
@@ -330,15 +430,16 @@ def reply_for(db, turn, offered, paused):
     if intent != "book":
         return "I can help book the next available general medicine appointment. Would you like a slot?"
     ensure_slots(db)
-    slot = db.execute("""SELECT s.starts,c.department,c.clinician FROM schedulable_slots s JOIN clinics c ON c.id=s.clinic
-        JOIN calls call ON call.clinic=c.id WHERE call.id=%s AND s.starts>now() AT TIME ZONE 'Asia/Kolkata'
-        AND (call.preferred_date IS NULL OR call.preferred_date=s.starts::date)
-        AND (call.period='any' OR (call.period='morning')=(s.starts::time<time '12:00'))
-        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.starts=s.starts) ORDER BY s.starts LIMIT 1""",(turn.call_id,)).fetchone()
-    if not slot:
-        return "There are no available slots."
-    db.execute("UPDATE calls SET offered=%s,offer_expires_at=now()+interval '3 minutes' WHERE id=%s", (slot[0], turn.call_id))
-    return f"{slot[1]} with {slot[2]} has an appointment on " + slot[0].strftime("%A %B %d at %I:%M %p") + " India time. Say yes confirm to book this slot."
+    slots = waitlist.choices(db, clinic, day, period)
+    if not slots:
+        return "There are no available slots. Say join waitlist to save your preferences."
+    department, doctor = db.execute("SELECT department,clinician FROM clinics WHERE id=%s",(clinic,)).fetchone()
+    db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes'
+        WHERE id=%s""", (slots[0], slots, turn.call_id))
+    reply = f"{department} with {doctor} has an appointment on {spoken(slots[0])}. Say yes confirm to book this slot."
+    for label, slot in zip(("two","three"),slots[1:]):
+        reply += f" Say option {label} for {spoken(slot)}."
+    return reply + " Say join waitlist to save your preferences."
 
 
 @app.post("/internal/turn")

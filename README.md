@@ -136,3 +136,16 @@ In **Patient registry desk**, reception compares possible matches and records th
 On the local demo, a supervisor opens **Demo verification mailbox** using the request reference. For delivery to patients' real inboxes, configure an authorized STARTTLS relay with REGISTRY_SMTP_HOST, REGISTRY_SMTP_PORT and REGISTRY_MAIL_FROM. Set REGISTRY_SMTP_USER and REGISTRY_SMTP_PASSWORD if the relay requires authentication, then recreate the API service. Relay delivery retries until code expiry and keeps email-mode codes out of the demo mailbox.
 
 Run `docker compose exec -T api python check_registry.py` for isolated database checks. With the local demo mailbox enabled, `node tests/browser/check_registry.mjs` exercises verified patient registration, lookup, staff review and spoken booking continuity through Chrome using synthetic contacts.
+
+### Appointment choices and waitlist
+
+After verifying under Patient identification, use Appointments to choose a doctor, date and time of day.
+Book one of the three matching times or join the waitlist for another opening. On a call, ask to book an
+appointment, say "option two" or "option three" to change the proposed time, then "yes confirm".
+Say "join waitlist" to enroll with the call's preferences. Waitlist access requires verified registry identity.
+
+Offers go to eligible patients in enrollment order. A slot is held for up to 15 minutes.
+Check the verified Appointments panel or say "waitlist status" on a verified call, then
+"accept waitlist offer" or "decline waitlist offer". Reception can view pending offers on its dashboard.
+Declining or letting the offer expire ends that enrollment and releases the slot to the next match.
+The demo delivers offers in Vocura. A patient returning later can verify again with the same record.

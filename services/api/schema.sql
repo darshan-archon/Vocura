@@ -232,3 +232,12 @@ UPDATE handoffs SET triage_at=requested_at,fallback_at=coalesce(fallback_at,now(
     WHERE reason='Urgency or distress' AND triage_at IS NULL AND resolved_at IS NULL;
 CREATE INDEX IF NOT EXISTS pending_triage ON handoffs(triage_at)
     WHERE triage_at IS NOT NULL AND resolved_at IS NULL AND joined_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS appointment_waitlist (
+    id bigserial PRIMARY KEY, patient bigint UNIQUE NOT NULL REFERENCES demo_patients,
+    clinic text NOT NULL REFERENCES clinics, day date, period text NOT NULL,
+    excluded timestamp[] NOT NULL DEFAULT '{}',
+    starts timestamp UNIQUE REFERENCES slots, expires timestamptz
+);
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS slot_choices timestamp[];
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS heard_offer bigint;

@@ -1,3 +1,4 @@
+import {StaffOffers} from './Appointments'
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Room, RoomEvent, Track} from 'livekit-client'
@@ -225,7 +226,7 @@ function Staff(){
     return ()=>{closed=true;stream?.close()}
   },[])
 if(user.role==='triage_nurse')return <main><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></main>
-return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<DutyRoster/>}{user.username&&<><Handoffs/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.username&&<ActiveCalls/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
+return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<DutyRoster/>}{user.username&&<><Handoffs/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.username&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
   {r.visitStatus==='Waiting'&&<button onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button>}
   {r.visitStatus==='In progress'&&<button onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button>}
   </td><td>{r.followUp ?? '—'}

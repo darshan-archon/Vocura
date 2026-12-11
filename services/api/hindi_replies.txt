@@ -22,6 +22,19 @@ Your appointment is booked. | आपका अपॉइंटमेंट बु
 I can help book the next available general medicine appointment. | मैं जनरल मेडिसिन में अगला उपलब्ध समय बुक कर सकती हूँ।
 Would you like a slot? | समय लेने के लिए कहें, अगला अपॉइंटमेंट बुक करें।
 There are no available slots. | अभी कोई समय उपलब्ध नहीं है।
+Say option two for {slot} India time. | {slot} भारतीय समय चुनने के लिए कहें, दूसरा विकल्प।
+Say option three for {slot} India time. | {slot} भारतीय समय चुनने के लिए कहें, तीसरा विकल्प।
+Say join waitlist to save your preferences. | अपनी पसंद दर्ज करने के लिए कहें, प्रतीक्षा सूची में जोड़ें।
+There is no active waitlist request. | प्रतीक्षा सूची में आपका कोई सक्रिय अनुरोध नहीं है।
+You are on the waitlist. | आप प्रतीक्षा सूची में हैं।
+Say waitlist status to check for an offer. | उपलब्ध समय जानने के लिए कहें, प्रतीक्षा सूची की स्थिति।
+Your waitlist offer was declined. | आपका प्रस्ताव अस्वीकार कर दिया गया है।
+Waitlist offer from {clinic} with {doctor} for {slot} India time. | प्रतीक्षा सूची से {clinic} में {doctor} के साथ {slot} भारतीय समय उपलब्ध है।
+Accept by {deadline} India time. | {deadline} भारतीय समय तक स्वीकार करें।
+Say accept waitlist offer or decline waitlist offer. | कहें, प्रतीक्षा सूची का प्रस्ताव स्वीकार करें या प्रतीक्षा सूची का प्रस्ताव अस्वीकार करें।
+That offer expired. | उस प्रस्ताव का समय समाप्त हो गया।
+That choice is unavailable. | वह समय उपलब्ध नहीं है।
+Ask for the next available appointment. | अगला उपलब्ध समय पूछें।
 That offer expired or another patient has taken that slot. | इस समय का प्रस्ताव समाप्त हो गया है या यह समय किसी और ने बुक कर लिया है।
 Ask for the next available appointment. | अगला उपलब्ध समय पूछें।
 I have cleared that offer. | समय का पिछला प्रस्ताव हटा दिया गया है।

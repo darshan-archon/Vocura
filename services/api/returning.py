@@ -1,5 +1,7 @@
 import re
 
+import waitlist
+from waitlist import ensure_slots
 import psycopg
 from identity import digest
 from intake import CONFIRM, resume_intake
@@ -18,13 +20,6 @@ DIGITS = dict(zip("zero one two three four five six seven eight nine".split(), "
 
 def spoken(slot):
     return slot.strftime("%A %B %d at %I:%M %p") + " India time"
-
-
-def ensure_slots(db):
-    db.execute("""INSERT INTO slots(starts,clinic) SELECT day+hour,c.id FROM clinics c
-        CROSS JOIN generate_series(1,30) n CROSS JOIN unnest(c.hours) hour
-        CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date+n AS day) d
-        WHERE extract(isodow from day)<6 ORDER BY 1 ON CONFLICT DO NOTHING""")
 
 
 def return_turn(db, turn, words):
@@ -131,6 +126,7 @@ def return_turn(db, turn, words):
         if pending:
             db.execute("UPDATE return_sessions SET pending_cancel=NULL WHERE call_id=%s",(turn.call_id,))
             if words in CONFIRM and scope=="visit" and actor=="patient":
+                waitlist.refresh(db)
                 saved = db.execute("""UPDATE bookings b SET cancelled_at=now(),starts=NULL FROM demo_patients p
                     WHERE b.ref=%s AND b.call_id=p.origin_call AND p.patient_no=%s AND b.starts>now() AT TIME ZONE 'Asia/Kolkata' AND NOT EXISTS(SELECT 1 FROM visits WHERE ref=b.ref)
                     RETURNING b.ref""",(pending,patient)).fetchone()
@@ -183,6 +179,7 @@ def return_turn(db, turn, words):
         if scope=="view" and (re.search(r"\b(reschedule|re schedule|move|change)\b",words) or words in CONFIRM):
             return "Your access allows appointment viewing only. Contact the front desk to request a change."
         if ref and words in CONFIRM:
+            waitlist.refresh(db)
             db.execute("SELECT ref FROM bookings WHERE ref=%s FOR UPDATE", (ref,))
             if db.execute("SELECT 1 FROM visits WHERE ref=%s", (ref,)).fetchone():
                 db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (turn.call_id,))
@@ -192,7 +189,7 @@ def return_turn(db, turn, words):
                     updated = db.execute("""UPDATE bookings b SET starts=%s FROM demo_patients p
                         WHERE b.ref=%s AND b.starts=%s AND b.call_id=p.origin_call AND p.patient_no=%s
                         AND %s > now() AT TIME ZONE 'Asia/Kolkata'
-                        AND %s IN (SELECT starts FROM schedulable_slots)
+                        AND %s IN (SELECT starts FROM schedulable_slots EXCEPT SELECT starts FROM appointment_waitlist)
                         AND EXISTS (SELECT 1 FROM return_sessions WHERE call_id=%s AND offer_valid_until>now())
                         RETURNING b.ref""",
                         (new,ref,old,patient,new,new,turn.call_id)).fetchone()
@@ -228,9 +225,11 @@ def return_turn(db, turn, words):
         return prefix + f"Your authorized appointment is {spoken(old)}. You have view only access."
     if db.execute("SELECT 1 FROM visits WHERE ref=%s", (ref,)).fetchone():
         return prefix + "This visit has already checked in. Please speak to staff about changes."
+    waitlist.refresh(db)
     ensure_slots(db)
     slot = db.execute("""SELECT starts FROM schedulable_slots s WHERE clinic=(SELECT clinic FROM slots WHERE starts=%s) AND starts > now() AT TIME ZONE 'Asia/Kolkata'
         AND extract(isodow from starts)<6
+        AND NOT EXISTS (SELECT 1 FROM appointment_waitlist w WHERE w.starts=s.starts)
         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.starts=s.starts)
         ORDER BY (starts > %s) DESC, starts LIMIT 1""", (old,old)).fetchone()
     if not slot:
