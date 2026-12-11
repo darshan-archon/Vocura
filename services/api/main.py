@@ -110,6 +110,7 @@ def supervisor(user=Depends(staff)):
 
 
 class Intake(BaseModel):
+    channel: Literal["web","phone"] = "web"
     registry_ref: UUID | None = None
     registry_token: str = Field(default="", max_length=128, repr=False)
     registry_mode: Literal["lookup","register"] | None = None
@@ -250,15 +251,15 @@ def join(intake: Intake = Intake(), language: Literal["en-IN","hi-IN"] | None = 
             raise HTTPException(429, "Reception is at capacity. Please try again shortly.", headers={"Retry-After":"60"})
         if not db.execute("SELECT 1 FROM clinics WHERE id=%s",(intake.clinic,)).fetchone():
             raise HTTPException(422,"Unknown clinic")
-        db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language)
-            VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s)""",
-            (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language))
+        db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language,channel)
+            VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language,intake.channel))
         if intake.registry_ref:
             with db.cursor(row_factory=dict_row) as cur:
                 registry.link_call(cur,intake.registry_ref,intake.registry_token,UUID(call),close_secret)
         elif intake.registry_mode:
             db.execute("UPDATE calls SET registry_mode=%s WHERE id=%s",(intake.registry_mode,call))
-    token = (api.AccessToken().with_identity("demo-" + call).with_metadata(language)
+    token = (api.AccessToken().with_identity("demo-" + call).with_metadata("phone:"+language if intake.channel=="phone" else language)
              .with_grants(api.VideoGrants(room_join=True, room=call))
              .with_ttl(timedelta(minutes=10)).to_jwt())
     return {"token": token, "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL"), "call": call,"close_secret":close_secret}
@@ -392,8 +393,10 @@ def reply_for(db, turn, offered, paused):
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return ""
-    linked, mode = db.execute("SELECT registry_patient,registry_mode FROM calls WHERE id=%s",(turn.call_id,)).fetchone()
+    linked, mode, channel = db.execute("SELECT registry_patient,registry_mode,channel FROM calls WHERE id=%s",(turn.call_id,)).fetchone()
     asked = "lookup" if registry.LOOKUP.search(words) else None
+    if channel=="phone" and not linked and (asked or mode):
+        return request_handoff(db, turn.call_id, "Existing patient record lookup requested")
     if asked and not linked:
         db.execute("UPDATE calls SET registry_mode=%s,offered=NULL WHERE id=%s",(asked,turn.call_id))
     if not linked and (asked or mode):
@@ -424,6 +427,8 @@ def reply_for(db, turn, offered, paused):
         (turn.call_id,)).fetchone()
     if words in WAIT_COMMANDS:
         if not linked:
+            if channel=="phone":
+                return request_handoff(db,turn.call_id,"Patient verification requested")
             db.execute("UPDATE calls SET registry_mode='lookup',offered=NULL WHERE id=%s",(turn.call_id,))
             return "Please complete Patient identification on this page. Once verified, you can continue booking on this call."
         if words == "join waitlist":

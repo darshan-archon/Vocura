@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import httpx
 from livekit import agents, api, rtc
-from livekit.agents import Agent, AgentSession, StopResponse
+from livekit.agents import Agent, AgentSession, StopResponse, room_io
 from livekit.plugins import sarvam, silero
 
 server = agents.AgentServer(num_idle_processes=1)
@@ -95,17 +95,26 @@ class Receptionist(Agent):
 async def entry(ctx: agents.JobContext):
     await ctx.connect()
     patient = await ctx.wait_for_participant(identity="demo-" + ctx.room.name)
-    language = "hi-IN" if patient.metadata == "hi-IN" else "en-IN"
+    phone = patient.metadata.startswith("phone:")
+    language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
     vad = silero.VAD.load()
     session = AgentSession(
         vad=vad,
         stt=sarvam.STT(language=language, model="saaras:v3", mode="transcribe"),
         tts=sarvam.TTS(target_language_code=language, model="bulbul:v3"),
         turn_detection="vad",
+        **({"aec_warmup_duration":0.0} if phone else {}),
     )
     receptionist = Receptionist(ctx.room, language, vad)
     ctx.add_shutdown_callback(receptionist.shutdown)
-    await session.start(room=ctx.room, agent=receptionist)
+    if phone:
+        @session.on("conversation_item_added")
+        def clear_interrupted_playback(event):
+            if event.item.role=="assistant" and event.item.interrupted:
+                asyncio.create_task(ctx.room.local_participant.publish_data(
+                    b"clear",topic="vocura.phone.playback",reliable=True,destination_identities=[patient.identity]))
+    await session.start(room=ctx.room, agent=receptionist,
+                        room_options=room_io.RoomOptions(participant_identity=patient.identity))
     async def close_at_limit():
         await asyncio.sleep(15 * 60)
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
@@ -114,6 +123,15 @@ async def entry(ctx: agents.JobContext):
         deadline.cancel()
         await asyncio.gather(deadline, return_exceptions=True)
     ctx.add_shutdown_callback(stop_timer)
+    if phone:
+        greeting = ("नमस्ते। मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। "
+                    "आप मुझे बीच में रोककर स्टाफ से बात करने के लिए कह सकते हैं। "
+                    "अपने रिकॉर्ड के लिए मरीज नंबर और एक बार का कोड तैयार रखें।" if language=="hi-IN" else
+                    "Welcome to Vocura. I am your AI receptionist on this demo phone line. "
+                    "You can interrupt me and say speak to staff at any time. "
+                    "To check an existing appointment or record, have your patient number and one-time code ready.")
+        session.say(greeting,allow_interruptions=True)
+        return
     if language == "hi-IN":
         session.say("नमस्ते। मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। पंजीकरण के लिए कहें, मैं नया मरीज हूँ। सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।")
         return

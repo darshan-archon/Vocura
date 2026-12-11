@@ -1,0 +1,19 @@
+services:
+  livekit:
+    ports:
+      - "127.0.0.1:8090:8090"
+  phone:
+    build: ./services/voice
+    command: ["python","phone.py"]
+    network_mode: service:livekit
+    environment:
+      LIVEKIT_URL: ws://127.0.0.1:7880
+      PHONE_PUBLIC_ORIGIN: ${PHONE_PUBLIC_ORIGIN:?Set the HTTPS origin for phone webhooks}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:?Set the Twilio webhook signing secret}
+      PHONE_LANGUAGE: ${PHONE_LANGUAGE:-en-IN}
+    depends_on:
+      api:
+        condition: service_started
+      voice:
+        condition: service_healthy
+    restart: on-failure

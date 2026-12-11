@@ -199,3 +199,40 @@ Callback requests are assigned to an active receptionist with the fewest pending
 a supervisor is eligible when no receptionist is active. In **Visit desk**, open **Show follow-up
 requests** to see the owner and record a contact outcome. The owner or a supervisor can close the
 request. Vocura records who closed it and when, and patients can check the outcome on the web or by voice.
+
+### Inbound phone calls
+
+A Twilio Voice number can connect an inbound caller to the same receptionist and staff dashboard as a
+browser call. On the configured host, set `TWILIO_AUTH_TOKEN` to the account's webhook signing token
+and `PHONE_PUBLIC_ORIGIN` to the public HTTPS origin, for example `https://phone.example.org`.
+Use a single gateway instance. Set `PHONE_LANGUAGE` to `en-IN` (default) or `hi-IN` for that number.
+
+```powershell
+docker compose -f compose.yaml -f compose.phone.yaml up -d --build
+```
+
+Route HTTPS POST `/phone/incoming` and the WebSocket upgrade at `/phone/media` from the public TLS
+reverse proxy to `127.0.0.1:8090`. Configure the number's **A call comes in** webhook to POST to
+`https://phone.example.org/phone/incoming`, substituting your origin. The gateway authenticates
+the webhook and stream handshake and binds the stream to a short-lived, single-use call ticket.
+It bridges 8 kHz mono μ-law audio into a private LiveKit room. The assistant clears queued phone
+audio when interrupted. Staff accept in Vocura and speak to the caller on the same line.
+
+Returning callers ask for a report, billing status, or another permitted task and speak their patient
+number and reception-issued one-time code. Caller ID grants no record access. For a registry lookup
+that normally uses the web form, reception joins the call to assist. The existing capacity limits,
+15-minute call limit and urgent nurse routing apply to phone calls.
+
+**Local phone-audio test.** On a disposable stack with the speech service configured, pass a test
+receptionist login to the voice container and supply the repository's prerecorded request.
+This test starts a local simulated carrier and uses the actual worker, transcription service,
+staff acceptance endpoint and two LiveKit audio connections. It needs no public number or browser.
+
+```powershell
+docker compose cp tests/browser/handoff.wav voice:/tmp/phone-handoff.wav
+docker compose exec -T -e TEST_STAFF_LOGIN -e TEST_STAFF_PASSWORD voice python check_phone.py /tmp/phone-handoff.wav
+```
+
+The carrier protocol and webhook authentication are described in the
+[Twilio Media Streams reference](https://www.twilio.com/docs/voice/media-streams/websocket-messages)
+and [request validation guide](https://www.twilio.com/docs/usage/security).

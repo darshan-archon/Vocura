@@ -286,3 +286,5 @@ ALTER TABLE followups ADD COLUMN IF NOT EXISTS owner text REFERENCES staff_accou
 ALTER TABLE followups ADD COLUMN IF NOT EXISTS outcome text;
 ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_by text REFERENCES staff_accounts(username);
 ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_at timestamptz;
+
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'web' CHECK(channel IN ('web','phone'));
