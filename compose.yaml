@@ -58,8 +58,12 @@ services:
       LIVEKIT_URL: ws://127.0.0.1:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
-      SARVAM_API_KEY: ${SARVAM_API_KEY:?Run Configure.ps1}
+      STT_PROVIDER: ${STT_PROVIDER:-sarvam}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SPEECH_MODELS: /models
       SERVICE_TOKEN: ${SERVICE_TOKEN}
+    volumes:
+      - ${SPEECH_MODELS_DIR:-./.runtime/speech-models}:/models:ro
     depends_on: [livekit, api]
     restart: on-failure
     healthcheck:

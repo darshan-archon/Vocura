@@ -9,12 +9,23 @@ if (Test-Path .env) {
     Write-Host 'Named-account settings are ready in the local .env file.'
     return
 }
-$secret = Read-Host 'Enter your Sarvam API key (input hidden)' -AsSecureString
-$key = [Net.NetworkCredential]::new('', $secret).Password.Trim()
-if ($key -notmatch '^[A-Za-z0-9._=-]+$') { throw 'Empty key or unsupported characters.' }
+$provider = (Read-Host 'Speech provider: sarvam (cloud, default) or local (offline models from prepare_models.py)').Trim().ToLower()
+if (!$provider) { $provider = 'sarvam' }
+if ($provider -notin 'sarvam', 'local') { throw 'Choose sarvam or local.' }
+$speech = @("STT_PROVIDER=$provider")
+if ($provider -eq 'sarvam') {
+    $secret = Read-Host 'Enter your Sarvam API key (input hidden)' -AsSecureString
+    $key = [Net.NetworkCredential]::new('', $secret).Password.Trim()
+    if ($key -notmatch '^[A-Za-z0-9._=-]+$') { throw 'Empty key or unsupported characters.' }
+    $speech += "SARVAM_API_KEY=$key"
+} else {
+    $models = Read-Host 'Folder holding the prepared speech models (see services/voice/prepare_models.py --output)'
+    if (!$models.Trim()) { throw 'Give the models folder, or choose sarvam.' }
+    $speech += "SPEECH_MODELS_DIR=$($models.Trim())"
+}
 function New-Token { [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N') }
 $staff = New-Token
-$lines = @("SARVAM_API_KEY=$key", "RECEPTION_LOGIN=mira.demo", "RECEPTION_PASSWORD=$staff", "SUPERVISOR_LOGIN=arun.demo", "SUPERVISOR_PASSWORD=$(New-Token)", "SERVICE_TOKEN=$(New-Token)", "POSTGRES_PASSWORD=$(New-Token)", "LIVEKIT_API_KEY=$(New-Token)", "LIVEKIT_API_SECRET=$(New-Token)")
+$lines = $speech + @("RECEPTION_LOGIN=mira.demo", "RECEPTION_PASSWORD=$staff", "SUPERVISOR_LOGIN=arun.demo", "SUPERVISOR_PASSWORD=$(New-Token)", "SERVICE_TOKEN=$(New-Token)", "POSTGRES_PASSWORD=$(New-Token)", "LIVEKIT_API_KEY=$(New-Token)", "LIVEKIT_API_SECRET=$(New-Token)")
 $media = Get-NetIPAddress -AddressFamily IPv4 | Where-Object InterfaceAlias -like '*WSL*' | Select-Object -First 1 -ExpandProperty IPAddress
 if (!$media) { throw 'Start Docker Desktop with its WSL backend, then rerun configuration.' }
 $lines += "VOCURA_MEDIA_IP=$media"

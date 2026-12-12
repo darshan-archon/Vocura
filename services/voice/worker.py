@@ -1,5 +1,6 @@
 import asyncio
 import os
+import sys
 from uuid import uuid4
 
 import httpx
@@ -8,8 +9,18 @@ from livekit.agents import Agent, AgentSession, StopResponse, room_io
 from livekit.plugins import sarvam, silero
 
 from outcome import recovered_reply
+from providers import ProviderError, check_startup
 
 server = agents.AgentServer(num_idle_processes=1)
+
+
+async def speech_providers(provider, language):
+    # sarvam (default): cloud, streaming STT that can emit interim transcripts. local: offline, final-only (providers.CAPABILITIES).
+    if provider == "local":
+        from local_speech import LocalRecognizer, LocalSpeech
+        return await asyncio.gather(asyncio.to_thread(LocalRecognizer, language), asyncio.to_thread(LocalSpeech, language))
+    return (sarvam.STT(language=language, model="saaras:v3", mode="transcribe"),
+            sarvam.TTS(target_language_code=language, model="bulbul:v3"))
 
 
 class Receptionist(Agent):
@@ -100,10 +111,11 @@ async def entry(ctx: agents.JobContext):
     phone = patient.metadata.startswith("phone:")
     language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
     vad = silero.VAD.load()
+    recognizer, speech = await speech_providers(check_startup(), language)
     session = AgentSession(
         vad=vad,
-        stt=sarvam.STT(language=language, model="saaras:v3", mode="transcribe"),
-        tts=sarvam.TTS(target_language_code=language, model="bulbul:v3"),
+        stt=recognizer,
+        tts=speech,
         turn_detection="vad",
         **({"aec_warmup_duration":0.0} if phone else {}),
     )
@@ -141,4 +153,9 @@ async def entry(ctx: agents.JobContext):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] != ["download-files"]:  # the image build runs download-files without credentials or models
+        try:
+            check_startup()
+        except ProviderError as error:
+            raise SystemExit(str(error)) from error
     agents.cli.run_app(server)

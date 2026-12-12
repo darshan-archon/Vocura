@@ -18,6 +18,18 @@ The patient and staff pages bind to localhost. LiveKit media binds to the Window
 
 For an independent provider check, run `docker compose exec -T voice python check_speech.py`. It synthesizes one booking phrase with streaming Bulbul and sends that audio to streaming Saaras. A pass requires a matching final transcript.
 
+## Optional offline speech (local provider)
+
+`STT_PROVIDER=sarvam` (default) uses Sarvam Saaras and Bulbul and needs `SARVAM_API_KEY`. `STT_PROVIDER=local` runs faster-whisper (small, int8, CPU) for recognition and Piper for speech on the worker, with no cloud call and no Sarvam key. Interim recognition: only the Sarvam configuration can emit interim transcripts. The local recognizer is final-only (`interim_results=False`), and the worker acts on final turns only either way. Hindi recognition with Whisper small is weak. The Hindi Piper voice (pratham) is noncommercial licence. Piper synthesis is not streamed, so the first audio waits for the whole reply.
+
+Models are never downloaded by the build or by compose. Fetch them once, on purpose, to a folder with room to spare (about 0.6 GB):
+
+1. `python services/voice/prepare_models.py --output <models folder>` (pinned revisions, sha256 checked), for example `G:\work\speech-models`.
+2. Set `STT_PROVIDER=local` and `SPEECH_MODELS_DIR=<models folder>` in .env (Configure.ps1 asks for both when you choose local). Compose mounts that folder read-only at `/models`.
+3. `docker compose up --build -d`, then `docker compose exec -T voice python check_local_speech.py` to run Piper to Whisper for one English and one Hindi phrase and print transcripts, timings and capabilities.
+
+If the folder or files are missing, or the key is missing for sarvam, the worker exits at start with a message naming the fix.
+
 Choose English or हिन्दी on the patient page before starting the call. The choice controls recognition, spoken replies and captions for the call. In Hindi, say “मैं नया मरीज हूँ” to register, “पुष्टि करें” to confirm a proposed action, or “स्टाफ से बात कराएँ” for staff. On a later call, “मेरा अपॉइंटमेंट बदलें” starts verified rescheduling. For same-day arrival, say “मेरा चेक इन करें”. After a completed visit, say “फॉलो अप”. A new booking receipt includes a synthetic patient number and appointment reference. For a return call, a staff member opens **Caller verification** on the dashboard, enters the appointment reference and reviewed identity record ID, and chooses the permitted scope. Proxy access also requires a reviewed consent record ID. Staff deliver the displayed six-digit code through the verified contact channel. Record review and code delivery are manual in this demo.
 
 On a new call, say “Reschedule my appointment” or “Check my appointment,” then speak the patient number and code one digit at a time. A code can be redeemed on one call and expires ten minutes after issuance. Staff can revoke it during the call. Three unsuccessful attempts with a recognized patient number lock verification for that number across calls for the remainder of its ten-minute attempt window. Three failed attempts on a single call also lock that call. A view-only proxy can hear the authorized slot. With rescheduling permission, the receptionist offers a replacement and changes the booking after “Yes, confirm.” Staff see the new time under the original reference.
