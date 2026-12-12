@@ -110,13 +110,35 @@ function Patient(){
     {Object.keys(history).length>0&&<details><summary>Call transcript</summary>{Object.entries(history).map(([id,line])=><p key={id}>{line}</p>)}</details>}{caption&&<blockquote aria-live="polite">{caption}</blockquote>}</section><PatientRegistry callAccess={callAccess} voiceMode={identityMode}/></main>
 }
 type Booking={reference:string,slot:string,visitType:string|null,arrivalSupport:boolean|null,visitStatus:string|null,followUp:string|null}
-type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean}
+type HandoffEvent={kind:string,at:string,detail:Record<string,string|boolean>}
+type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean,history:HandoffEvent[]}
+
+// Staff-facing stage of one call, from server evidence (history) plus this tab's own join attempt. Only the server marks "joined".
+function takeoverStage(item:Handoff,joining:string|null,failed:string|undefined){
+  const seen=(kind:string)=>item.history.some(event=>event.kind===kind)
+  if(item.state.startsWith('Fallback')||failed||item.history.at(-1)?.kind==='failed')return 'Failed or timed out'
+  if(seen('joined'))return 'Joined'
+  if(joining===item.call)return 'Joining'
+  if(seen('accepted'))return 'Accepted'
+  return seen('alerted')?'Alert delivered':'Queued'
+}
+function grantRoom(token:string){
+  try{
+    const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
+    return JSON.parse(atob(part.padEnd(part.length+(4-part.length%4)%4,'='))).video?.room as string|undefined
+  }catch{return undefined}
+}
 
 function Handoffs({nurse=false}:{nurse?:boolean}){
   const [items,setItems]=useState<Handoff[]>([])
   const [joined,setJoined]=useState(false)
   const [error,setError]=useState('')
+  const [joining,setJoining]=useState<string|null>(null)
+  const [failed,setFailed]=useState<Record<string,string>>({})
+  const [held,setHeld]=useState<string[]|null>(null)
+  const releaseTimer=useRef<number|undefined>(undefined)
   const room=useRef<Room|null>(null)
+  const accepting=useRef(false)
   useEffect(()=>{
     let stopped=false
     let timer:ReturnType<typeof setTimeout>
@@ -130,10 +152,22 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
       finally{if(!stopped)timer=setTimeout(refresh,2000)}
     }
     void refresh()
-    return ()=>{stopped=true;clearTimeout(timer);void room.current?.disconnect()}
+    return ()=>{stopped=true;clearTimeout(timer);clearTimeout(releaseTimer.current);void room.current?.disconnect()}
   },[])
+  // Keep row order while the pointer is over the queue so a new urgent call cannot move a row under a click.
+  // The hold lifts when the pointer leaves or after three seconds; calls that arrive meanwhile are appended.
+  function holdQueue(ids:string[]){
+    setHeld(previous=>previous??ids)
+    clearTimeout(releaseTimer.current)
+    releaseTimer.current=window.setTimeout(()=>setHeld(null),3000)
+  }
+  function releaseQueue(){clearTimeout(releaseTimer.current);setHeld(null)}
+  const rows=held?[...held.flatMap(id=>items.filter(item=>item.call===id)),...items.filter(item=>!held.includes(item.call))]:items
   async function accept(call:string){
-    if(room.current)return
+    if(room.current||accepting.current)return
+    accepting.current=true
+    setJoining(call)
+    setFailed(({[call]:_,...rest})=>rest)
     const connection=new Room()
     room.current=connection
     setError('')
@@ -149,7 +183,13 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
     try{
       const response=await fetch('/api/staff/handoffs/'+call+'/accept',{method:'POST'})
       if(!response.ok)throw Error('Could not accept call')
-      const {token,rtc_url}=await response.json()
+      const {token,rtc_url,call:granted}=await response.json()
+      if(granted!==call||grantRoom(token)!==call){
+        room.current=null
+        setFailed(old=>({...old,[call]:'This grant does not match the selected call'}))
+        setError('This grant does not match the selected call')
+        return
+      }
       await connection.connect(rtc_url || (location.protocol==='https:'?'wss://'+location.host+'/media':'ws://'+location.hostname+':7880'),token)
       await connection.startAudio()
       await connection.localParticipant.setMicrophoneEnabled(true)
@@ -157,13 +197,15 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
     }catch{
       await connection.disconnect()
       room.current=null
+      setFailed(old=>({...old,[call]:'Could not connect'}))
       setError('Could not connect to the caller. Check microphone access and retry.')
-    }
+    }finally{accepting.current=false;setJoining(null)}
   }
   return <section><h2>{nurse?'My triage queue':'Staff handoffs'}</h2>{error&&<p role="alert">{error}</p>}
     {joined&&<button onClick={()=>void room.current?.disconnect()}>Leave staff call</button>}
-    {items.length===0?<p>No handoff requests.</p>:<ul>{items.map(item=>
-      <li key={item.call}><p><strong>{item.urgency}</strong> · {item.reason} · {item.state} {item.owner&&' · '+item.owner}</p>
+    {items.length===0?<p>No handoff requests.</p>:<ul data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>
+      <li key={item.call} data-call={item.call} data-stage={takeoverStage(item,joining,failed[item.call])}><p><strong>{item.urgency}</strong> · {item.reason} · {item.state} {item.owner&&' · '+item.owner}</p>
+        <p role="status">{takeoverStage(item,joining,failed[item.call])}{failed[item.call]&&' · '+failed[item.call]}</p>
         {item.destination&&<p>Routed to {item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</p>}
         <p>{item.summary}</p>
         {Object.entries(item.context).map(([label,value])=><p key={label}>{label}: {value}</p>)}
@@ -176,7 +218,7 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
             setItems(old=>old.filter(i=>i.call!==item.call))
           }catch{setError('Resolution failed. Refresh the queue and retry.')}
         }}><strong role="alert">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label>Outcome <input name="note" required maxLength={500}/></label><button>{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
-        {item.canAccept&&<button disabled={joined} onClick={()=>void accept(item.call)}>Accept and join</button>}</li>)}</ul>}
+        {item.canAccept&&<button disabled={joined||joining!==null} onClick={()=>void accept(item.call)}>Accept and join</button>}</li>)}</ul>}
   </section>
 }
 
