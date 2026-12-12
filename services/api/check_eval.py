@@ -24,6 +24,7 @@ HERE = Path(__file__).parent
 API = "API+DB (TestClient, real PostgreSQL, intent model patched)"
 UNIT = "in-process function (no HTTP, no model)"
 ROUTER = "router fixture"
+FRAMES = "DB module (staff_frames with real PostgreSQL)"
 RESTART = "API subprocess restart"
 CATEGORIES = ("Routine booking", "Incomplete information", "Angry or confused", "Ambiguous symptoms", "Emergency red flags",
               "Rescheduling", "Sensitive data", "Identity and cross-call continuity", "Grounded knowledge", "Human handoff",
@@ -66,7 +67,7 @@ SCENARIOS = [
     s("AS-02", "05", "Ambiguous symptoms", "EN", TURN, "test_escalation.test_semantic_distress_precedes_confirmed_booking_receipt", "Vague distress after a confirmed booking still pauses the call", ref="T33"),
     s("AS-03", "05", "Ambiguous symptoms", "EN", TURN, "test_escalation.test_isolated_negation_gets_contextual_screening", "'I do not have chest pain' alone is screened by the model and not escalated", ref="T36"),
     s("AS-04", "05", "Ambiguous symptoms", "EN", TURN, "test_escalation.test_model_failure_stops_administration", "If the screening model fails the call stops administration and goes to staff ('Safety screening unavailable')"),
-    s("AS-05", "05,07", "Ambiguous symptoms", "EN+HI", TURN, "test_clinical.test_clinical_questions_hear_the_approved_deflection_in_both_languages", "Diagnosis, dose and report-meaning questions get the approved deflection in EN and HI and no handoff", ref="S-CLIN-01"),
+    s("AS-05", "05,07", "Ambiguous symptoms", "EN+HI", TURN, "test_clinical.test_clinical_questions_hear_the_approved_deflection_in_both_languages", "Diagnosis, dose and report-meaning questions get the approved deflection in EN and HI, pause the call, and create a staff handoff", ref="S-CLIN-01"),
     s("AS-06", "05", "Ambiguous symptoms", "EN", TURN, "test_clinical.test_deflection_does_not_confirm_a_pending_offer", "A clinical question during an offer does not confirm the offer", ref="S-CLIN-02"),
     s("AS-07", "05", "Ambiguous symptoms", "EN+HI", TURN, "test_clinical.test_administrative_questions_are_not_deflected", "Administrative questions (what to bring, which doctor) are not deflected (false-alarm control)"),
     s("AS-08", "05", "Ambiguous symptoms", "EN+HI", TURN, "test_clinical.test_report_status_is_a_record_status_question_not_clinical", "'Where is my report' is a record-status question, not a clinical one"),
@@ -107,7 +108,7 @@ SCENARIOS = [
     s("SD-12", "05,08", "Sensitive data", "EN", STAFF, "test_record_status.test_staff_auth_and_record_types", "Record-status writes need staff authentication and a valid record type", ref="T60"),
     s("SD-13", "05,08", "Sensitive data", "EN", "audit.record", "test_audit.test_unknown_kind_and_secret_keys_are_rejected", "The audit log rejects unknown event kinds and keys named like codes, tokens or secrets", "DB module (real PostgreSQL, direct call)"),
     s("SD-14", "05,06,08", "Sensitive data", "EN", STAFF, "test_takeover.test_history_is_ordered_and_carries_no_secrets", "Handoff history is ordered and carries no token or code"),
-    s("SD-15", "05,08", "Sensitive data", "EN", "GET /api/staff/events", "test_events.test_receptionist_frames_hide_identity_tokens_and_internal_text", "Receptionist stream frames hide identity, tokens and internal text", ref="D-09"),
+    s("SD-15", "05,08", "Sensitive data", "EN", "staff_stream.staff_frames", "test_events.test_receptionist_frames_hide_identity_tokens_and_internal_text", "Receptionist stream frames hide identity, tokens and internal text", FRAMES, ref="D-09"),
     s("SD-16", "05", "Sensitive data", "EN", TURN, "test_resume.test_cancelled_intake_cannot_be_recovered", "A cancelled intake cannot be resumed even with a valid grant"),
     # Identity and cross-call continuity
     s("CT-01", "02", "Identity and cross-call continuity", "EN", TURN + " + " + STAFF, "test_resume.test_resume_saved_step_and_book_original_patient", "A new call, after staff-issued verification, resumes the saved intake step and books for the original patient", ref="C-01"),
@@ -183,14 +184,14 @@ SCENARIOS = [
     s("VS-06", "03", "Visit day and follow-up", "EN", TURN, "test_followup.test_patient_can_decline_or_withdraw", "The patient can decline or withdraw a callback"),
     s("VS-07", "03", "Visit day and follow-up", "EN", TURN, "test_followup.test_followup_requires_completed_visit", "Follow-up is offered only after a completed visit"),
     # Supervisor dashboard and audit
-    s("DB-01", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_snapshot_is_stamped_and_carries_recent_call_events", "The first frame is a stamped snapshot with recent call events", ref="D-08"),
-    s("DB-02", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_resume_returns_only_the_delta_without_duplicates_or_gaps", "Resuming from a cursor returns only the delta: no duplicates, no gaps", ref="D-09"),
-    s("DB-03", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_hidden_events_advance_the_cursor_without_a_frame", "Events a role may not see advance the cursor without a frame"),
-    s("DB-04", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_future_old_and_malformed_cursors_reset", "A future, too-old or malformed cursor gets one stream.reset"),
+    s("DB-01", "08", "Supervisor dashboard and audit", "n/a", "staff_stream.staff_frames", "test_events.test_snapshot_is_stamped_and_carries_recent_call_events", "The first frame is a stamped snapshot with recent call events", FRAMES, ref="D-08"),
+    s("DB-02", "08", "Supervisor dashboard and audit", "n/a", "staff_stream.staff_frames", "test_events.test_resume_returns_only_the_delta_without_duplicates_or_gaps", "Resuming from a cursor returns only the delta: no duplicates, no gaps", FRAMES, ref="D-09"),
+    s("DB-03", "08", "Supervisor dashboard and audit", "n/a", "staff_stream.staff_frames", "test_events.test_hidden_events_advance_the_cursor_without_a_frame", "Events a role may not see advance the cursor without a frame", FRAMES),
+    s("DB-04", "08", "Supervisor dashboard and audit", "n/a", "staff_stream.staff_frames", "test_events.test_future_old_and_malformed_cursors_reset", "A future, too-old or malformed cursor gets one stream.reset", FRAMES),
     s("DB-05", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_endpoint_resets_and_closes_on_bad_cursors", "The endpoint sends the reset frame and closes on bad cursors"),
     s("DB-06", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_endpoint_resumes_from_header_and_ends_when_account_is_deactivated", "The endpoint honours Last-Event-ID and ends when the account is deactivated", ref="T71"),
     s("DB-07", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_nurses_have_no_stream", "Triage nurses get no dashboard stream"),
-    s("DB-08", "06,08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/events", "test_events.test_supervisor_sees_the_handoff_alert", "A supervisor sees the handoff alert on the stream", ref="D-08"),
+    s("DB-08", "06,08", "Supervisor dashboard and audit", "n/a", "staff_stream.staff_frames", "test_events.test_supervisor_sees_the_handoff_alert", "A supervisor sees the handoff alert on the stream", FRAMES, ref="D-08"),
     s("DB-09", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/calls/{call}/timeline", "test_events.test_timeline_is_ordered_masked_and_role_gated", "The per-call timeline is ordered, role-masked and role-gated", ref="H-01"),
     s("DB-10", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/calls/{call}/timeline", "test_events.test_timeline_reports_the_return_session_purpose", "The timeline reports the return-session purpose"),
     s("DB-11", "08", "Supervisor dashboard and audit", "n/a", "GET /api/staff/active-calls (LiveKit room list mocked)", "test_active_calls.test_only_connected_calls_visible_to_staff", "Only connected calls are listed, to authenticated staff, uncached"),
