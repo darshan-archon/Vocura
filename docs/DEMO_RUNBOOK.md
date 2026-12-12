@@ -14,6 +14,17 @@ Requirements for the live demos (not for the automated checks):
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
 
+## Quick reception replay
+
+1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer with its source, or say that it could not verify one.
+2. Say “Is Dr Shah available?” Listen for a time from the Eye clinic inventory. Checking availability alone should leave the booking list empty. Say “Book an appointment with Dr Shah”, then “option two instead”. Listen for the revised time before saying “yes confirm”. Repeat confirmation and check that staff see one booking.
+3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the handoff in the staff console. Have the assigned nurse accept, join and speak. Ask each person to repeat a different word spoken by the other. Repeat with no nurse on duty to exercise supervisor fallback.
+4. For browser lookup, use a previously registered synthetic patient. Under **Patient identification**, enter their registered name and birth date, leave **Patient number** blank, and choose **Find my record**. Retrieve the code through the registered contact or supervised demo mailbox. Enter it and check that the page displays **Identity verified**.
+
+### Proposed phone verification
+
+When a delivery service is available, ask for identifying details, then send a short-lived, single-use code to the matching record’s registered contact. Give the same initial reply for matched and unmatched records. Bind successful proof to the call, patient and requested action, limit attempts and resends, and keep codes out of transcripts and audit events. Caller ID alone grants no access. Retain the existing staff-assisted path for ambiguous matches or unavailable delivery. This flow is a proposal.
+
 ## Demo 1: new patient, voice booking with a correction
 
 *Requirements shown: 01 live voice, 02 journey state, 03 tools, 07 language (English; repeat in Hindi), 08 dashboard.*

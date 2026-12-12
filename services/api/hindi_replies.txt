@@ -144,3 +144,10 @@ I could not confirm the outcome of that request. | उस अनुरोध क
 Your request is still being processed. | आपका अनुरोध अभी प्रक्रिया में है।
 I will not make another booking on my own. | अपने आप कोई दूसरी बुकिंग नहीं की जाएगी।
 Say speak to staff, or ask the front desk to check. | कहें, स्टाफ से बात कराएँ, या रिसेप्शन से जाँच करवाएँ।
+How can I help you today? | आज मैं आपकी क्या मदद कर सकती हूँ?
+Please choose General medicine with Dr Rao or Eye clinic with Dr Shah. | कृपया डॉ राव के साथ जनरल मेडिसिन या डॉ शाह के साथ नेत्र क्लिनिक चुनें।
+There are no available slots for those preferences. | आपकी पसंद के अनुसार कोई समय उपलब्ध नहीं है।
+The next available time for Eye clinic with Dr Shah is {slot} India time. | डॉ शाह के साथ नेत्र क्लिनिक में अगला उपलब्ध समय {slot} भारतीय समय है।
+The next available time for General medicine with Dr Rao is {slot} India time. | डॉ राव के साथ जनरल मेडिसिन में अगला उपलब्ध समय {slot} भारतीय समय है।
+I hear that you need urgent help. | मैं समझ रही हूँ कि आपको तुरंत मदद चाहिए।
+Your eye clinic appointment is confirmed. | नेत्र क्लिनिक में आपके अपॉइंटमेंट की पुष्टि हो गई है।

@@ -19,6 +19,11 @@ URGENT = re.compile(
     r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard|ghabrahat|bahut dar|dar lag")
 PERSON = re.compile(r"(?:स्टाफ|कर्मचारी|नर्स|इंसान|इन्सान|रिसेप्शन) से (?:बात|जोड़|मिल)|किसी इंसान से")
 COMMANDS = {
+    "is dr shah available": ("क्या डॉक्टर शाह उपलब्ध हैं", "क्या डॉ शाह खाली हैं"),
+    "is dr rao available": ("क्या डॉक्टर राव उपलब्ध हैं", "क्या डॉ राव खाली हैं"),
+    "which slots are available": ("कौन से स्लॉट खाली हैं",),
+    "book an appointment with dr shah": ("डॉक्टर शाह के साथ अपॉइंटमेंट बुक करें", "नेत्र क्लिनिक में अपॉइंटमेंट बुक करें"),
+    "book an appointment with dr rao": ("डॉक्टर राव के साथ अपॉइंटमेंट बुक करें", "जनरल मेडिसिन में अपॉइंटमेंट बुक करें"),
     "option one": ("पहला विकल्प",), "option two": ("दूसरा विकल्प",), "option three": ("तीसरा विकल्प",),
     "speak to staff": ("स्टाफ","कर्मचारी"),
     "what time": ("कितने बजे","समय क्या है"), "repeat": ("फिर से बताइए","फिर से बताएं"),
@@ -96,6 +101,8 @@ def normalize_turn(text):
 
 
 VALUES = {
+    "Eye clinic":"नेत्र क्लिनिक", "Dr Shah":"डॉ शाह",
+    "General medicine":"जनरल मेडिसिन", "Dr Rao":"डॉ राव",
     "Reached patient":"मरीज से बात हुई","Left message":"संदेश छोड़ा गया",
     "Unable to reach patient":"मरीज से संपर्क नहीं हो सका","Referred to reception":"रिसेप्शन को भेजा गया",
     "Photo ID and appointment confirmation":"फोटो पहचान पत्र और अपॉइंटमेंट की पुष्टि",

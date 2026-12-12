@@ -336,9 +336,9 @@ def request_handoff(db, call_id, reason):
         summary = "Verified caller was discussing an existing appointment."
         context.update({"Caller role": actor, "Authorized access": scope})
     elif offered:
-        summary = "Caller was considering a general medicine appointment."
+        summary = "Caller was considering an appointment."
     elif reference:
-        summary = "Caller had confirmed a general medicine appointment."
+        summary = "Caller had confirmed an appointment."
     else:
         summary = "Caller was speaking with outpatient reception."
     if reference and booked and (not returning or actor):
@@ -365,6 +365,7 @@ def request_handoff(db, call_id, reason):
     db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
     if reason == "Urgency or distress":
         triage.assign(db, call_id)
+        return "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
     if reason == "Clinical question for staff":
         return "I can't assess symptoms, interpret reports or give medical advice. I have asked staff to help you."
     return "I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
@@ -376,6 +377,20 @@ REPEAT = {"repeat","repeat the offer","what time","say that again","when is it",
 WAIT_COMMANDS = {"join waitlist", "waitlist status", "accept waitlist offer", "decline waitlist offer"}
 
 
+# Only complete administrative commands may bypass semantic safety screening.
+CLINIC_NAME = r"(?:general medicine|eye clinic|dr (?:rao|shah))"
+BOOK_COMMAND = re.compile(rf"(?:please )?book (?:the |an? )?(?:next available )?(?:({CLINIC_NAME}) )?appointment(?: (?:with|at|in) ({CLINIC_NAME}))?")
+AVAILABILITY = re.compile(
+    rf"(?:is {CLINIC_NAME} (?:available|free)|(?:what|which) slots are available(?: (?:with|at|in) {CLINIC_NAME})?"
+    rf"|does {CLINIC_NAME} have any openings|when can i see {CLINIC_NAME}|is there an appointment)"
+    r"(?: (?P<day>today|tomorrow))?"
+)
+
+
+PUBLIC_DIRECTIONS = re.compile(
+    r"(?:where is (?:the )?(?:parking|eye clinic|general medicine department|reception desk)"
+    r"|where can i park|what (?:should|do) i (?:need to )?bring|पार्किंग (?:कहाँ|कहां) है|मुझे क्या लाना (?:है|चाहिए))"
+)
 GUIDE_WORDS = re.compile(r"\b(bring|carry|paperwork|documents|check in|checkin)\b")
 GUIDE_QUESTION = re.compile(r"^(what|where|which|when|how|who|can i|can someone|do i need|is there|are there|is the|does|do you)\b")
 GUIDE_HINDI = frozenset("क्या कहाँ कहां कब कैसे कौन किस कितना कितने लाना लाने लाऊं लाऊँ दस्तावेज दस्तावेज़ समय डॉक्टर डॉ विभाग क्लिनिक पार्किंग नीति".split())
@@ -402,7 +417,12 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, "Caller requested staff")
     intent = "other"
     text = screening_text(words)
-    if re.fullmatch(r"(?:please )?book (?:the |an? )?(?:next available )?(?:general medicine )?appointment", words):
+    scheduling_words = re.sub(r"\bdoctor\b", "dr", words)
+    availability = AVAILABILITY.fullmatch(scheduling_words)
+    booking = BOOK_COMMAND.fullmatch(scheduling_words)
+    if availability:
+        intent = "availability"
+    elif booking:
         intent = "book"
     elif text and words not in WAIT_COMMANDS | OPTIONS.keys() | ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
@@ -416,6 +436,8 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return ""
+    if PUBLIC_DIRECTIONS.fullmatch(words):
+        return answer_question(db, turn, language)
     linked, mode, channel = db.execute("SELECT registry_patient,registry_mode,channel FROM calls WHERE id=%s",(turn.call_id,)).fetchone()
     asked = "lookup" if registry.LOOKUP.search(words) else None
     if channel=="phone" and not linked and (asked or mode):
@@ -430,7 +452,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
     if returning is not None:
         return returning
     heard = set(clean(turn.text).split())
-    if not LIVE_QUESTION.search(words) and not heard & LIVE_HINDI and not any(p in clean(turn.text) for p in LIVE_HINDI_PHRASE) and (GUIDE_WORDS.search(words) or (
+    if not availability and not LIVE_QUESTION.search(words) and not heard & LIVE_HINDI and not any(p in clean(turn.text) for p in LIVE_HINDI_PHRASE) and (GUIDE_WORDS.search(words) or (
         (GUIDE_QUESTION.match(words) or heard & GUIDE_HINDI) and not (offered and words in REPEAT)
         and not BOOKING_QUESTION.search(words) and not heard & BOOKING_HINDI)):
         # Hindi rows are searched with the caller's own Devanagari, not the English command it normalised to.
@@ -475,6 +497,30 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return (f"Waitlist offer from {department} with {doctor} for {spoken(slot)}. "
                 f"Accept by {expires.astimezone(ZoneInfo('Asia/Kolkata')):%I:%M %p} India time. "
                 "Say accept waitlist offer or decline waitlist offer.")
+    if intent in {"availability", "book"}:
+        matches = [row for row in db.execute("SELECT id,department,clinician FROM clinics")
+                   if any(re.search(rf"\b{re.escape(name.lower())}\b", scheduling_words) for name in row[1:])]
+        unknown_doctor = any(not any(name == row[2].lower() for row in matches)
+                             for name in re.findall(r"\bdr \w+", scheduling_words))
+        named_request = re.search(r"\bappointment (?:with|at|in)\b|\bbook (?:a |an |the )?\w+ appointment\b", scheduling_words)
+        if len(matches) > 1 or unknown_doctor or (named_request and not matches and not booking):
+            db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
+            return "Please choose General medicine with Dr Rao or Eye clinic with Dr Shah."
+        if matches and matches[0][0] != clinic:
+            clinic = matches[0][0]
+            db.execute("UPDATE calls SET clinic=%s,offered=NULL WHERE id=%s", (clinic,turn.call_id))
+            offered = None
+        if availability:
+            ensure_slots(db)
+            if availability["day"]:
+                day = datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=int(availability["day"] == "tomorrow"))
+            slots = waitlist.choices(db, clinic, day, period)
+            if not slots:
+                return "There are no available slots for those preferences."
+            department, doctor = db.execute("SELECT department,clinician FROM clinics WHERE id=%s",(clinic,)).fetchone()
+            return f"The next available time for {department} with {doctor} is {spoken(slots[0])}."
+    if offered and words.endswith(" instead") and words.removesuffix(" instead") in OPTIONS:
+        words = words.removesuffix(" instead")
     if offered and words in OPTIONS:
         index = OPTIONS[words]
         if not valid or not options or index >= len(options):
@@ -505,7 +551,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         return "I have cleared that offer. Ask for the next available appointment to start again."
     if intent != "book":
-        return "I can help book the next available general medicine appointment. Would you like a slot?"
+        return "How can I help you today?"
     ensure_slots(db)
     slots = waitlist.choices(db, clinic, day, period)
     if not slots:

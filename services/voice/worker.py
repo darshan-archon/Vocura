@@ -58,6 +58,8 @@ class Receptionist(Agent):
         messages = {
             "Waiting for triage nurse": ("The on-duty triage nurse has been requested.",
                                        "ड्यूटी पर तैनात ट्रायाज नर्स को बुलाया गया है।"),
+            "Nurse accepted": ("The triage nurse has accepted your request. Please stay on the call while they connect.",
+                               "ट्रायाज नर्स ने आपका अनुरोध स्वीकार कर लिया है। उनके जुड़ने तक कॉल पर बने रहें।"),
             "Fallback open": ("Your request is still open with the supervisor. Stay on the call or contact the front desk directly.",
                               "आपका अनुरोध खुला है और सुपरवाइज़र के पास है। कॉल पर बने रहें या सीधे रिसेप्शन से संपर्क करें।"),
         }
@@ -148,19 +150,11 @@ async def entry(ctx: agents.JobContext):
         deadline.cancel()
         await asyncio.gather(deadline, return_exceptions=True)
     ctx.add_shutdown_callback(stop_timer)
-    if phone:
-        greeting = ("नमस्ते। मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। "
-                    "आप मुझे बीच में रोककर स्टाफ से बात करने के लिए कह सकते हैं। "
-                    "अपने रिकॉर्ड के लिए मरीज नंबर और एक बार का कोड तैयार रखें।" if language=="hi-IN" else
-                    "Welcome to Vocura. I am your AI receptionist on this demo phone line. "
-                    "You can interrupt me and say speak to staff at any time. "
-                    "To check an existing appointment or record, have your patient number and one-time code ready.")
-        session.say(greeting,allow_interruptions=True)
-        return
-    if language == "hi-IN":
-        session.say("नमस्ते। मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। पंजीकरण के लिए कहें, मैं नया मरीज हूँ। सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।")
-        return
-    session.say("Welcome to Vocura. I am your AI receptionist. This is a synthetic patient session. You can say speak to staff at any time. If this is your first visit, say I am a new patient to register. To continue a saved registration, say resume my intake. Or ask me to book the next available general medicine appointment.")
+    greeting = ("आज मैं आपकी क्या मदद कर सकती हूँ? मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। "
+                "सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।" if language == "hi-IN" else
+                "How can I help you today? I am Vocura's AI receptionist on this demo call. "
+                "You can say speak to staff at any time.")
+    session.say(greeting, allow_interruptions=True)
 
 
 if __name__ == "__main__":
