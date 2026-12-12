@@ -12,6 +12,7 @@ import RegistryDesk from './RegistryDesk'
 import MicrophoneInput from './MicrophoneInput'
 import DutyRoster from './DutyRoster'
 import VisitDesk from './VisitDesk'
+import CallTimeline,{CallEvent} from './CallTimeline'
 
 function Patient(){
   const intakeForm=useRef<HTMLFormElement>(null)
@@ -245,19 +246,22 @@ function Staff(){
   const [history,setHistory]=useState('')
   const [rows,setRows]=useState<Booking[]>([])
   const [status,setStatus]=useState('Connecting…')
+  const [callEvents,setCallEvents]=useState<CallEvent[]>([])
+  const [revision,setRevision]=useState(0)
+  const lastId=useRef('')
   useEffect(()=>{
-    let stream:EventSource|undefined,closed=false
-    void (async()=>{try{
-      const auth=await fetch('/api/staff/session')
-      if(!auth.ok)throw Error('Staff sign-in required. Reload to retry.')
-      if(closed)return
-      const operator=await auth.json()
-      setUser(operator)
-      if(operator.role==='triage_nurse')return
-      stream=new EventSource('/api/staff/events')
-      stream.onmessage=e=>{setRows(JSON.parse(e.data));setStatus('Live')}
-      stream.addEventListener('changes',event=>{
-        const updates:Booking[]=JSON.parse(event.data)
+    let stream:EventSource|undefined,closed=false,retry:ReturnType<typeof setTimeout>|undefined
+    // The browser resends Last-Event-ID on its own reconnects. After it gives up (stream CLOSED) a new EventSource is
+    // opened with ?after=<last id seen>; stream.reset drops the cursor so the next stream starts from a fresh snapshot.
+    function open(after:string){
+      stream=new EventSource('/api/staff/events'+(after?'?after='+encodeURIComponent(after):''))
+      const source=stream
+      const remember=(e:MessageEvent)=>{if(e.lastEventId)lastId.current=e.lastEventId}
+      source.onopen=()=>setStatus('Live')
+      source.onmessage=e=>{remember(e);setRows(JSON.parse(e.data));setStatus('Live')}
+      source.addEventListener('changes',event=>{
+        remember(event as MessageEvent)
+        const updates:Booking[]=JSON.parse((event as MessageEvent).data)
         setRows(old=>{
           const updated=new Map(old.map(row=>[row.reference,row]))
           for(const row of updates)updated.set(row.reference,row)
@@ -266,12 +270,42 @@ function Staff(){
             .slice(0,100).map(ref=>updated.get(ref)!)
         })
       })
-      stream.onerror=()=>setStatus('Reconnecting…')
+      source.addEventListener('call',event=>{
+        remember(event as MessageEvent)
+        const item:CallEvent=JSON.parse((event as MessageEvent).data)
+        setCallEvents(old=>old.some(previous=>previous.seq===item.seq)?old:[...old,item].sort((a,b)=>a.seq-b.seq).slice(-50))
+      })
+      source.addEventListener('stream.reset',()=>{
+        source.close()
+        lastId.current=''
+        setStatus('Refreshing…')
+        if(!closed)setRevision(previous=>previous+1)
+      })
+      source.onerror=()=>{
+        if(closed)return
+        setStatus('Reconnecting…')
+        if(source.readyState!==EventSource.CLOSED)return  // the browser is retrying with Last-Event-ID
+        void fetch('/api/staff/session').then(response=>{
+          if(closed)return
+          if(response.status===401)setStatus('Sign-in required')
+          else retry=setTimeout(()=>{if(!closed)open(lastId.current)},3000)
+        }).catch(()=>{if(!closed)retry=setTimeout(()=>{if(!closed)open(lastId.current)},3000)})
+      }
+    }
+    void (async()=>{try{
+      const auth=await fetch('/api/staff/session')
+      if(auth.status===401){if(!closed)setStatus('Sign-in required');return}
+      if(!auth.ok)throw Error('Staff session unavailable. Reload to retry.')
+      if(closed)return
+      const operator=await auth.json()
+      setUser(operator)
+      if(operator.role==='triage_nurse')return
+      open('')
     }catch(e){if(!closed)setStatus(String(e))}})()
-    return ()=>{closed=true;stream?.close()}
-  },[])
+    return ()=>{closed=true;clearTimeout(retry);stream?.close()}
+  },[revision])
 if(user.role==='triage_nurse')return <main><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></main>
-return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.username&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
+return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.username&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents}/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
   {r.visitStatus==='Waiting'&&<button onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button>}
   {r.visitStatus==='In progress'&&<button onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button>}
   </td><td>{r.followUp ?? '—'}
