@@ -5,7 +5,7 @@ from waitlist import ensure_slots
 import psycopg
 from identity import digest
 from intake import CONFIRM, resume_intake
-from notifications import notify_booking, read_inbox
+from notifications import read_inbox
 from visits import ARRIVAL, QUEUE, FOLLOW_UP, VISIT_PURPOSES, callback_summary, request_callback, visit_turn
 from record_status import read_status, requested_record
 
@@ -193,22 +193,25 @@ def return_turn(db, turn, words):
             if db.execute("SELECT 1 FROM visits WHERE ref=%s", (ref,)).fetchone():
                 db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (turn.call_id,))
                 return "This visit has already checked in. Please speak to staff about changes."
-            try:
-                with db.transaction():
-                    updated = db.execute("""UPDATE bookings b SET starts=%s FROM demo_patients p
-                        WHERE b.ref=%s AND b.starts=%s AND b.call_id=p.origin_call AND p.patient_no=%s
-                        AND %s > now() AT TIME ZONE 'Asia/Kolkata'
-                        AND %s IN (SELECT starts FROM schedulable_slots EXCEPT SELECT starts FROM appointment_waitlist)
-                        AND EXISTS (SELECT 1 FROM return_sessions WHERE call_id=%s AND offer_valid_until>now())
-                        RETURNING b.ref""",
-                        (new,ref,old,patient,new,new,turn.call_id)).fetchone()
-            except psycopg.errors.UniqueViolation:
-                updated = None
+            def write():
+                try:
+                    with db.transaction():
+                        row = db.execute("""UPDATE bookings b SET starts=%s FROM demo_patients p
+                            WHERE b.ref=%s AND b.starts=%s AND b.call_id=p.origin_call AND p.patient_no=%s
+                            AND %s > now() AT TIME ZONE 'Asia/Kolkata'
+                            AND %s IN (SELECT starts FROM schedulable_slots EXCEPT SELECT starts FROM appointment_waitlist)
+                            AND EXISTS (SELECT 1 FROM return_sessions WHERE call_id=%s AND offer_valid_until>now())
+                            RETURNING b.ref""",
+                            (new,ref,old,patient,new,new,turn.call_id)).fetchone()
+                except psycopg.errors.UniqueViolation:
+                    return None
+                return row and row[0]
+            updated = waitlist.attempt(db, turn.turn_id, turn.call_id, "reschedule", new, write, "offer unavailable")
             db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (turn.call_id,))
             if not updated:
                 return "That offer is no longer available. I did not change your appointment. Say reschedule to check again."
             db.execute("INSERT INTO appointment_changes(call_id,turn_id,ref,old_slot,new_slot) VALUES (%s,%s,%s,%s,%s)", (turn.call_id,turn.turn_id,ref,old,new))
-            notify_booking(db, ref, new, "Time changed")
+            waitlist.notify(db, turn.call_id, ref, new, "Time changed")
             return f"Your appointment has been rescheduled to {spoken(new)}. Your reference is {ref}."
         if ref and words in {"no","no thanks","cancel","never mind"}:
             db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (turn.call_id,))
@@ -219,6 +222,11 @@ def return_turn(db, turn, words):
                     return f"I offered {spoken(new)}. Say yes confirm to reschedule."
                 db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s",(turn.call_id,))
             if words in CONFIRM:
+                # A repeated confirmation after a lost response repeats the committed change, never a second one.
+                done = db.execute("""SELECT c.ref,c.new_slot FROM appointment_changes c JOIN bookings b ON b.ref=c.ref AND b.starts=c.new_slot
+                    WHERE c.call_id=%s ORDER BY c.changed_at DESC LIMIT 1""", (turn.call_id,)).fetchone()
+                if done:
+                    return f"Your appointment has been rescheduled to {spoken(done[1])}. Your reference is {done[0]}."
                 return "There is no pending change to confirm."
             if scope=="view" and not re.search(r"\b(bring|carry|paperwork|documents|check in)\b",words):
                 return "Your access allows appointment viewing only."

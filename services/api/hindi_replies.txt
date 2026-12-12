@@ -140,3 +140,7 @@ Your callback was handled. | आपका कॉलबैक पूरा कर
 Outcome: {outcome}. | परिणाम: {outcome}।
 I can't assess symptoms, interpret reports or give medical advice. | मैं लक्षणों का आकलन, रिपोर्ट की व्याख्या या चिकित्सकीय सलाह नहीं दे सकती।
 I have asked staff to help you. | मैंने स्टाफ से आपकी मदद करने को कहा है।
+I could not confirm the outcome of that request. | उस अनुरोध के परिणाम की पुष्टि नहीं हो सकी।
+Your request is still being processed. | आपका अनुरोध अभी प्रक्रिया में है।
+I will not make another booking on my own. | अपने आप कोई दूसरी बुकिंग नहीं की जाएगी।
+Say speak to staff, or ask the front desk to check. | कहें, स्टाफ से बात कराएँ, या रिसेप्शन से जाँच करवाएँ।

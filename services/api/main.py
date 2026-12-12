@@ -213,7 +213,7 @@ def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
             if not current or current[0] != data.offer or not current[1]:
                 raise HTTPException(409, "Offer unavailable")
             if data.action == "accept":
-                ref = waitlist.book(db, owner, current[1], current[0])
+                ref = waitlist.book(db, owner, current[1], current[0], kind="waitlist")
                 if not ref:
                     raise HTTPException(409, "Offer unavailable")
                 return {"message":"Booking confirmed · "+ref,"visit":visit_details(db,ref)}
@@ -438,7 +438,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
     if existing and existing[1]:
         return "This appointment was cancelled."
     if existing:
-        return "Your appointment is booked. Your reference is " + existing[0]
+        return "Your appointment is booked. Your reference is " + existing[0] + "."
     waitlist.refresh(db)
     clinic, day, period, options, valid, heard, visit_type = db.execute("""SELECT clinic,preferred_date,period,
         slot_choices,offer_expires_at>clock_timestamp(),heard_offer,nullif(intake_reason,'') FROM calls WHERE id=%s""",
@@ -463,8 +463,8 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
             waitlist.refresh(db)
             return "Your waitlist offer was declined."
         if heard == offer_id and words == "accept waitlist offer":
-            ref = waitlist.book(db, owner, slot, offer_id)
-            return "Your appointment is booked. Your reference is " + ref if ref else "That offer expired."
+            ref = waitlist.book(db, owner, slot, offer_id, op=turn.turn_id, call=turn.call_id, kind="waitlist")
+            return "Your appointment is booked. Your reference is " + ref + "." if ref else "That offer expired."
         db.execute("UPDATE calls SET heard_offer=%s WHERE id=%s",(offer_id,turn.call_id))
         return (f"Waitlist offer from {department} with {doctor} for {spoken(slot)}. "
                 f"Accept by {expires.astimezone(ZoneInfo('Asia/Kolkata')):%I:%M %p} India time. "
@@ -476,7 +476,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         db.execute("UPDATE calls SET offered=%s WHERE id=%s",(options[index],turn.call_id))
         return f"The offered time is {spoken(options[index])}. Say yes confirm to book."
     if offered and words in CONFIRM:
-        ref = waitlist.book(db, owner, offered, visit_type=visit_type) if valid else None
+        ref = waitlist.book(db, owner, offered, visit_type=visit_type, op=turn.turn_id, call=turn.call_id) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         if not ref:
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."
@@ -513,10 +513,33 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
     return reply + " Say join waitlist to save your preferences."
 
 
+def stale_session(db, call):
+    """True when the call's verified session no longer matches a live grant or its intake handler."""
+    return db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s)
+        OR EXISTS(SELECT 1 FROM return_sessions r WHERE r.call_id=%s
+            AND r.access_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM caller_access a JOIN demo_patients p USING(patient_no)
+                LEFT JOIN intake i ON i.call_id=p.origin_call WHERE a.id=r.access_id AND a.used_by=r.call_id
+                AND NOT a.revoked AND a.expires_at>clock_timestamp()
+                AND (r.purpose<>'intake' OR i.handling_call=r.call_id)))""",
+        (call, call, call)).fetchone()[0]
+
+
 @app.post("/internal/turn")
 def handle(turn: Turn, x_service_token: str = Header()):
     if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
         raise HTTPException(403)
+    try:
+        return run_turn(turn)
+    except waitlist.BookingUnknown as exc:
+        # The turn rolled back with its write, so nothing is committed. Leave a durable trace for staff and
+        # the outcome endpoint, from a fresh connection (the failed one has released its locks by now).
+        with psycopg.connect() as db:
+            audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=str(exc.__cause__ or "")[:80])
+        raise HTTPException(503, "Booking outcome not confirmed") from exc
+
+
+def run_turn(turn):
     with psycopg.connect() as db:
         state = db.execute("""SELECT offered,paused,language FROM calls WHERE id=%s AND closed_at IS NULL
             AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
@@ -531,14 +554,7 @@ def handle(turn: Turn, x_service_token: str = Header()):
                 AND NOT revoked AND expires_at>now()""",(prior[2],turn.call_id)).fetchone():
                 return {"reply":localize("This request requires current verification.") if state[2]=="hi-IN" else "This request requires current verification.","fallback_after":None}
             reply = prior[0]
-            stale = db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s)
-                OR EXISTS(SELECT 1 FROM return_sessions r WHERE r.call_id=%s
-                    AND r.access_id IS NOT NULL AND NOT EXISTS (
-                        SELECT 1 FROM caller_access a JOIN demo_patients p USING(patient_no)
-                        LEFT JOIN intake i ON i.call_id=p.origin_call WHERE a.id=r.access_id AND a.used_by=r.call_id
-                        AND NOT a.revoked AND a.expires_at>clock_timestamp()
-                        AND (r.purpose<>'intake' OR i.handling_call=r.call_id)))""",
-                (turn.call_id, turn.call_id, turn.call_id)).fetchone()[0]
+            stale = stale_session(db, turn.call_id)
             if stale:
                 reply = "This request requires current verification."
         else:
@@ -553,6 +569,48 @@ def handle(turn: Turn, x_service_token: str = Header()):
             fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
     return {"reply": localize(reply) if state[2] == "hi-IN" else reply, "fallback_after": fallback_after,
             "triage": is_triage, "awaiting_digits": reply.endswith(VERIFY)}
+
+
+NOT_CONFIRMED = ("I could not confirm the outcome of that request. I will not make another booking on my own. "
+                 "Say speak to staff, or ask the front desk to check.")
+STILL_PROCESSING = "Your request is still being processed. " + NOT_CONFIRMED.split(". ", 1)[1]
+
+
+@app.get("/internal/calls/{call}/outcome")
+def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
+    """What became of a turn whose HTTP response the voice worker never received.
+
+    succeeded/failed: a booking attempt committed with the turn, so its stored reply is the answer.
+    none: the turn committed without any booking. pending: the call's turn is still running (its row lock is held).
+    unknown: nothing committed, so no write happened; the caller is told it is unconfirmed and nothing is retried."""
+    if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
+        raise HTTPException(403)
+    with psycopg.connect() as db:
+        row = db.execute("SELECT language FROM calls WHERE id=%s", (call,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        say = localize if row[0] == "hi-IN" else str
+        try:
+            db.execute("SET LOCAL lock_timeout='1s'")
+            db.execute("SELECT 1 FROM calls WHERE id=%s FOR SHARE", (call,))  # waits for a turn still in flight
+        except psycopg.errors.LockNotAvailable:
+            return {"status": "pending", "reply": say(STILL_PROCESSING)}
+        turn = db.execute("SELECT reply,grant_id FROM turns WHERE call_id=%s AND turn_id=%s", (call, turn_id)).fetchone()
+        attempt = db.execute("SELECT status FROM booking_attempts WHERE op_id=%s AND call_id=%s", (turn_id, call)).fetchone()
+        status = attempt[0] if attempt else "none" if turn else "unknown"
+        if turn:
+            reply = turn[0]
+            if (turn[1] and not db.execute("""SELECT 1 FROM caller_access WHERE id=%s AND used_by=%s
+                    AND NOT revoked AND expires_at>now()""", (turn[1], call)).fetchone()) or stale_session(db, call):
+                reply = "This request requires current verification."
+            reply = reply.replace("and your return code is {return_code}.", "Contact the front desk for a one-time verification code.")
+        else:
+            reply = NOT_CONFIRMED
+        kind = "booking.unknown" if status == "unknown" else "booking.reconciled" if attempt else None
+        if kind and not db.execute("SELECT 1 FROM call_events WHERE call_id=%s AND kind=%s AND data->>'op'=%s",
+                                   (call, kind, str(turn_id))).fetchone():
+            audit.record(db, call, kind, op=str(turn_id), **({"status": status} if attempt else {}))
+        return {"status": status, "reply": say(reply)}
 
 
 @app.get("/api/staff/events")

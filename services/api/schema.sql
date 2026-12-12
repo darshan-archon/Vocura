@@ -307,3 +307,14 @@ ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS fact_key text;
 ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS indexed_simple tsvector GENERATED ALWAYS AS
     (to_tsvector('simple', normalize(heading || ' ' || search_terms || ' ' || passage, NFC))) STORED;
 CREATE INDEX IF NOT EXISTS knowledge_search_simple ON knowledge_sections USING gin(indexed_simple);
+
+-- One row per booking write. op_id is the turn_id of the turn that performed it (a generated uuid for the
+-- registry API, which has no turn). Written in the same transaction as the write, so a rollback leaves no row.
+CREATE TABLE IF NOT EXISTS booking_attempts (
+    op_id uuid PRIMARY KEY, call_id uuid NOT NULL,
+    kind text NOT NULL CHECK(kind IN ('book','reschedule','waitlist')), slot timestamptz,
+    status text NOT NULL CHECK(status IN ('pending','succeeded','failed','unknown')),
+    ref text, error text,
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(), updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS booking_attempts_by_call ON booking_attempts(call_id, created_at);

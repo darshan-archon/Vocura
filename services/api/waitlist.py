@@ -1,7 +1,16 @@
 """Appointment inventory shared by the web, voice and offer delivery worker."""
 from uuid import uuid4
 
+import audit
 from notifications import notify_booking
+
+
+class BookingUnknown(Exception):
+    """A booking write raised, so its outcome is unknown; the caller's transaction rolls back."""
+
+    def __init__(self, op, call_id, kind):
+        super().__init__(f"{kind} {op}")
+        self.op, self.call_id, self.kind = op, call_id, kind
 
 MATCH = """s.clinic=%s AND (%s::date IS NULL OR s.starts::date=%s)
     AND (%s='any' OR (%s='morning')=(s.starts::time<time '12:00'))
@@ -57,18 +66,66 @@ def enroll(db, patient, clinic, day, period, excluded, visit_type=None):
     refresh(db)
 
 
-def book(db, owner, slot, offer_id=None, visit_type=None):
+def perform(db, write):
+    """The single booking-write boundary: confirm, waitlist accept, reschedule and the registry API all run
+    their SQL through here. Tests patch it to raise before the write, or to run it and then raise (a
+    timeout before commit); nothing is committed in either case."""
+    return write()
+
+
+def attempt(db, op, call_id, kind, slot, write, error="slot unavailable"):
+    """Run one booking write as a recorded attempt inside the caller's transaction.
+
+    The pending row goes in first and is settled to succeeded/failed with the write, so it commits or rolls
+    back together with the booking and the stored turn reply. Audit events come after the write (late) so the
+    booking-feed lock is not taken before the write's own trigger. Returns the booking reference or None."""
+    op = op or uuid4()
+    db.execute("""INSERT INTO booking_attempts(op_id,call_id,kind,slot,status)
+        VALUES (%s,%s,%s,%s::timestamp AT TIME ZONE 'Asia/Kolkata','pending') ON CONFLICT(op_id) DO UPDATE SET
+        kind=excluded.kind,slot=excluded.slot,status='pending',ref=NULL,error=NULL,updated_at=clock_timestamp()""",
+        (op, call_id, kind, slot))
+    try:
+        ref = perform(db, write)
+    except Exception as exc:
+        raise BookingUnknown(op, call_id, kind) from exc
+    status = "succeeded" if ref else "failed"
+    db.execute("UPDATE booking_attempts SET status=%s,ref=%s,error=%s,updated_at=clock_timestamp() WHERE op_id=%s",
+               (status, ref, None if ref else error, op))
+    data = dict(op=str(op), operation=kind, slot=str(slot))
+    audit.record(db, call_id, "booking.pending", **data)
+    audit.record(db, call_id, "booking." + status, **data, **({"ref": ref} if ref else {"reason": error}))
+    return ref
+
+
+def notify(db, call_id, ref, slot, kind):
+    """Queue the confirmation and reminder. They share the booking's transaction, so they exist only if the
+    booking commits; a failure here is recorded and never undoes the booking."""
+    try:
+        with db.transaction():
+            notify_booking(db, ref, slot, kind)
+    except Exception as exc:
+        audit.record(db, call_id, "notification.failed", ref=ref, error=type(exc).__name__)
+    else:
+        audit.record(db, call_id, "notification.queued", ref=ref, message=kind)
+
+
+def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, kind="book"):
     reference = "V-" + uuid4().hex[:10].upper()
-    saved = db.execute("""INSERT INTO bookings(ref,call_id,starts,visit_type)
-        SELECT %s,%s,s.starts,coalesce((SELECT visit_type FROM appointment_waitlist WHERE id=%s),%s) FROM schedulable_slots s WHERE s.starts=%s
-        AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'
-        AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE starts=s.starts) AND %s::bigint IS NULL
-          OR EXISTS(SELECT 1 FROM appointment_waitlist w JOIN demo_patients p ON p.patient_no=w.patient
-              WHERE w.starts=s.starts AND w.id=%s AND p.origin_call=%s AND w.expires>clock_timestamp()))
-        ON CONFLICT DO NOTHING RETURNING ref""", (reference, owner, offer_id, visit_type, slot, offer_id, offer_id, owner)).fetchone()
+
+    def write():
+        row = db.execute("""INSERT INTO bookings(ref,call_id,starts,visit_type)
+            SELECT %s,%s,s.starts,coalesce((SELECT visit_type FROM appointment_waitlist WHERE id=%s),%s) FROM schedulable_slots s WHERE s.starts=%s
+            AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'
+            AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE starts=s.starts) AND %s::bigint IS NULL
+              OR EXISTS(SELECT 1 FROM appointment_waitlist w JOIN demo_patients p ON p.patient_no=w.patient
+                  WHERE w.starts=s.starts AND w.id=%s AND p.origin_call=%s AND w.expires>clock_timestamp()))
+            ON CONFLICT DO NOTHING RETURNING ref""", (reference, owner, offer_id, visit_type, slot, offer_id, offer_id, owner)).fetchone()
+        return row and row[0]
+
+    saved = attempt(db, op, call or owner, kind, slot, write)
     if saved:
         db.execute("INSERT INTO events(ref) VALUES (%s)", (reference,))
-        notify_booking(db, reference, slot, "Confirmation")
+        notify(db, call or owner, reference, slot, "Confirmation")
         db.execute("""DELETE FROM appointment_waitlist w USING demo_patients p
             WHERE w.patient=p.patient_no AND p.origin_call=%s""", (owner,))
         return reference
