@@ -227,6 +227,15 @@ class EventStreamTests(VisitCase):
         create(self.db, nurse[0], "triage_nurse", nurse[1])
         self.assertEqual(self.client.get(url, auth=nurse).status_code, 403)
 
+    def test_timeline_keeps_latest_500_visible_events_in_order(self):
+        last = self.db.execute("""INSERT INTO call_events(call_id,kind,data)
+            SELECT %s,'handoff.requested','{}'::jsonb FROM generate_series(1,501) RETURNING seq""",
+            (self.call,)).fetchall()
+        audit.record(self.db, self.call, "notification.queued")
+        response = self.client.get(f"/api/staff/calls/{self.call}/timeline", auth=self.lead)
+        response.raise_for_status()
+        self.assertEqual([event["seq"] for event in response.json()["events"]], [seq for seq, in last[-500:]])
+
     def test_timeline_reports_the_return_session_purpose(self):
         self.db.execute("INSERT INTO return_sessions(call_id,purpose) VALUES (%s,'queue')", (self.call,))
         body = self.client.get(f"/api/staff/calls/{self.call}/timeline", auth=self.auth).json()

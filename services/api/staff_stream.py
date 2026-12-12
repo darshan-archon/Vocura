@@ -137,11 +137,11 @@ def timeline(db, call, role):
     if not db.execute("SELECT 1 FROM calls WHERE id=%s", (call,)).fetchone():
         return None
     rows = db.execute("""SELECT seq,call_id,kind,at,data FROM call_events WHERE call_id=%s AND kind=ANY(%s)
-        ORDER BY seq LIMIT 500""", (call, list(SHOWN))).fetchall()
+        ORDER BY seq DESC LIMIT 500""", (call, list(SHOWN))).fetchall()
     intake = db.execute("""SELECT stage,preferred_name,visit_type FROM intake
         WHERE (call_id=%s AND handling_call IS NULL) OR handling_call=%s""", (call, call)).fetchone()
     purpose = db.execute("SELECT purpose FROM return_sessions WHERE call_id=%s", (call,)).fetchone()
-    return {"call": str(call), "events": [visible(row, role) for row in rows],
+    return {"call": str(call), "events": [visible(row, role) for row in reversed(rows)],
             "fields": {"intake": intake and {"stage": intake[0], "visitType": intake[2],
                                              **({"name": intake[1]} if role == "supervisor" else {})},  # names: supervisor only
                        "returnPurpose": purpose and purpose[0]}}
