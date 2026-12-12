@@ -13,6 +13,8 @@ import re
 
 import psycopg
 
+from audit import BOOKING_TRANSACTION_FAILED
+
 WINDOW = 2000
 BATCH = 100
 BACKLOG = 20
@@ -29,13 +31,15 @@ SHOWN = {
     "booking.succeeded": ("operation", "slot", "ref"), "booking.failed": ("operation", "slot", "reason"),
     "booking.unknown": ("operation",), "booking.reconciled": ("operation", "ref"),
 }
-SUPERVISOR_ONLY = {"booking.unknown": ("reason",)}  # raw failure text from the booking write
 
 
 def visible(row, role):
     seq, call, kind, at, data = row
-    fields = SHOWN[kind] + (SUPERVISOR_ONLY.get(kind, ()) if role == "supervisor" else ())
-    return {"seq": seq, "call": str(call), "kind": kind, "at": at.isoformat(), "detail": {k: data[k] for k in fields if k in data}}
+    detail = {key: data[key] for key in SHOWN[kind] if key in data}
+    if role == "supervisor" and kind == "booking.unknown":
+        # Older rows contain arbitrary dependency error text. Expose the category only.
+        detail["reason"] = BOOKING_TRANSACTION_FAILED
+    return {"seq": seq, "call": str(call), "kind": kind, "at": at.isoformat(), "detail": detail}
 
 
 def cursor_id(booking, call):

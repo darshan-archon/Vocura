@@ -91,6 +91,10 @@ class BookingOutcomeTests(Outcomes):
             self.assertEqual(self.post("yes confirm", key).status_code, 503)
         self.assertEqual(self.state(), untouched)
         self.assertIsNotNone(self.db.execute("SELECT offered FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
+        failure = self.db.execute("SELECT data FROM call_events WHERE call_id=%s AND kind='booking.unknown'",
+                                  (self.call,)).fetchone()[0]
+        self.assertNotIn("scheduler timeout", str(failure))
+        self.assertEqual(failure["reason"], "booking_transaction_failed")
         outcome = self.outcome(key)
         self.assertEqual(outcome["status"], "unknown")
         self.assertIn(UNCONFIRMED, outcome["reply"])

@@ -540,7 +540,7 @@ def handle(turn: Turn, x_service_token: str = Header()):
         # The turn rolled back with its write, so nothing is committed. Leave a durable trace for staff and
         # the outcome endpoint, from a fresh connection (the failed one has released its locks by now).
         with psycopg.connect() as db:
-            audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=str(exc.__cause__ or "")[:80])
+            audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=audit.BOOKING_TRANSACTION_FAILED)
         raise HTTPException(503, "Booking outcome not confirmed") from exc
 
 

@@ -7,6 +7,7 @@ KINDS = frozenset("""turn.received knowledge.answered knowledge.abstained knowle
     handoff.requested handoff.alerted handoff.accepted handoff.token_issued handoff.joined
     handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded
     booking.failed booking.unknown booking.reconciled notification.queued notification.failed""".split())
+BOOKING_TRANSACTION_FAILED = "booking_transaction_failed"
 SECRET = re.compile(r"code|token|secret|password", re.I)
 
 

@@ -196,7 +196,13 @@ class EventStreamTests(VisitCase):
         shown = self.client.get("/api/staff/handoffs", auth=self.auth).json()
         label = next(i["reason"] for i in shown if i["call"] == str(call))
         self.assertEqual(calls["handoff.requested"]["detail"], {"reason": label})
-        self.assertIn("connection reset", json.dumps(lead))
+        self.assertNotIn("connection reset", json.dumps(lead))
+        unknown = next(d for e, _, d in lead if e == "call" and d["kind"] == "booking.unknown")
+        self.assertEqual(unknown["detail"], {"operation": "book", "reason": "booking_transaction_failed"})
+        for auth in (self.auth, self.lead):
+            response = self.client.get(f"/api/staff/calls/{call}/timeline", auth=auth)
+            response.raise_for_status()
+            self.assertNotIn("connection reset", response.text)
         self.assertNotIn("staff-nurse-", json.dumps(lead))
 
     def test_timeline_is_ordered_masked_and_role_gated(self):
