@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react'
 
 export type CallEvent = {seq: number, call: string, kind: string, at: string, detail: Record<string, unknown>}
-type Timeline = {events: CallEvent[], fields: {intake: {stage: string, name: string | null, visitType: string | null} | null, returnPurpose: string | null}}
+type Timeline = {events: CallEvent[], fields: {intake: {stage: string, name?: string | null, visitType: string | null} | null, returnPurpose: string | null}}
 
 const LABEL: Record<string, string> = {
   'handoff.requested': 'Staff requested', 'handoff.alerted': 'Triage alerted', 'handoff.fallback': 'Moved to supervisor',

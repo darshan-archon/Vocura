@@ -16,7 +16,7 @@ import psycopg
 WINDOW = 2000
 BATCH = 100
 BACKLOG = 20
-CURSOR = re.compile(r"b(\d+)\.e(\d+)", re.ASCII)
+CURSOR = re.compile(r"b(\d{1,18})\.e(\d{1,18})", re.ASCII)
 
 # Fields each audit kind may show to staff. Identity, token and op fields are not listed, so they never leave the API.
 # Parity: /api/staff/handoffs already shows receptionists the handoff reason label, nurse and owner, so those stay.
@@ -138,5 +138,6 @@ def timeline(db, call, role):
         WHERE (call_id=%s AND handling_call IS NULL) OR handling_call=%s""", (call, call)).fetchone()
     purpose = db.execute("SELECT purpose FROM return_sessions WHERE call_id=%s", (call,)).fetchone()
     return {"call": str(call), "events": [visible(row, role) for row in rows],
-            "fields": {"intake": intake and dict(zip(("stage", "name", "visitType"), intake)),
+            "fields": {"intake": intake and {"stage": intake[0], "visitType": intake[2],
+                                             **({"name": intake[1]} if role == "supervisor" else {})},  # names: supervisor only
                        "returnPurpose": purpose and purpose[0]}}

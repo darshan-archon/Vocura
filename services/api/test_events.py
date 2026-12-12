@@ -109,7 +109,7 @@ class EventStreamTests(VisitCase):
         _, cursor = self.frames(None)
         head = tuple(int(n) for n in re.findall(r"\d+", cursor))
         for bad in (f"b{head[0] + 5}.e{head[1]}", f"b{head[0]}.e{head[1] + 5}", "garbage", "b1", "b-1.e0",
-                    "b99999999999999999999999.e0", "b0.e0 "):
+                    "b99999999999999999999999.e0", "b0.e0 ", "b" + "9" * 5000 + ".e0"):
             frames, after = self.frames(bad)
             self.assertEqual([(e, i) for e, i, _ in frames], [("stream.reset", None)], bad)
             self.assertEqual(frames[0][2], {"cursor": cursor})
@@ -208,10 +208,13 @@ class EventStreamTests(VisitCase):
         seqs = [e["seq"] for e in body["events"]]
         self.assertEqual(seqs, sorted(seqs))
         self.assertEqual([e["kind"] for e in body["events"]][:2], ["handoff.requested", "handoff.alerted"])
-        self.assertEqual(body["fields"]["intake"], {"stage": "visit", "name": "Asha", "visitType": "referral"})
+        self.assertEqual(body["fields"]["intake"], {"stage": "visit", "visitType": "referral"})
+        self.assertNotIn("Asha", json.dumps(body))
+        lead = self.client.get(url, auth=self.lead).json()
+        self.assertEqual(lead["fields"]["intake"], {"stage": "visit", "name": "Asha", "visitType": "referral"})
         self.assertEqual(body["fields"]["returnPurpose"], None)
         self.assertNotIn("staff-nurse-", json.dumps(body))
-        self.assertEqual(self.client.get(url, auth=self.lead).json()["events"], body["events"])
+        self.assertEqual(lead["events"], body["events"])
         self.assertEqual(self.client.get(f"/api/staff/calls/{uuid4()}/timeline", auth=self.auth).status_code, 404)
         self.assertEqual(self.client.get(url).status_code, 401)
         nurse = ("nurse-" + uuid4().hex, "fixture-password")
