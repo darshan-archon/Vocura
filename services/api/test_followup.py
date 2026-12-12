@@ -1,6 +1,7 @@
 from test_visits import VisitCase
 import asyncio
 import json
+from types import SimpleNamespace
 
 from main import events
 
@@ -55,9 +56,9 @@ class FollowUpTests(VisitCase):
         self.finish_visit()
         self.turn("request callback")
         async def snapshot():
-            stream = (await events({"username": self.auth[0]})).body_iterator
+            stream = (await events(SimpleNamespace(headers={}), "", {"username": self.auth[0]})).body_iterator
             try:
-                return json.loads((await anext(stream)).removeprefix("data: "))
+                return json.loads((await anext(stream)).split("data: ", 1)[1])
             finally:
                 await stream.aclose()
         row = next(r for r in asyncio.run(snapshot()) if r["reference"] == self.ref)

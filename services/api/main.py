@@ -1,5 +1,6 @@
 import asyncio
 import audit
+import staff_stream
 import triage
 import registry
 import waitlist
@@ -24,8 +25,8 @@ from typing import Literal
 import httpx
 from aiohttp import ClientError, ClientTimeout
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
-from fastapi.responses import StreamingResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from livekit import api
 from pydantic import BaseModel, Field
@@ -615,39 +616,20 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
 
 
 @app.get("/api/staff/events")
-async def events(user=Depends(staff)):
-    async def snapshots():
-        cursor_id = None
-        while True:
-            async with await psycopg.AsyncConnection.connect() as db:
-                active = await db.execute("SELECT active FROM staff_accounts WHERE username=%s", (user["username"],))
-                if not (await active.fetchone())[0]:
-                    return
-                if cursor_id is None:
-                    # Capture the cursor before the snapshot. Replaying an overlapping update is harmless.
-                    cursor_id = (await (await db.execute("SELECT coalesce(max(seq),0) FROM booking_updates")).fetchone())[0]
-                    cursor = await db.execute("SELECT ref FROM events ORDER BY seq DESC LIMIT 100")
-                    refs = [ref for (ref,) in await cursor.fetchall()]
-                    event_header = ""
-                else:
-                    cursor = await db.execute("SELECT seq,ref FROM booking_updates WHERE seq>%s ORDER BY seq LIMIT 100",(cursor_id,))
-                    changes = await cursor.fetchall()
-                    refs = [ref for _,ref in changes]
-                    if changes:
-                        cursor_id = changes[-1][0]
-                    event_header = f"event: changes\nid: {cursor_id}\n"
-                payload = ": live\n\n"
-                if refs or not event_header:
-                    cursor = await db.execute("""SELECT b.ref,b.starts,i.visit_type,i.arrival_support,v.status,v.follow_up
-                        FROM bookings b LEFT JOIN intake i ON i.call_id=b.call_id AND i.stage='complete'
-                        LEFT JOIN visits v USING(ref) WHERE b.ref=ANY(%s) ORDER BY array_position(%s::text[],b.ref)""",(refs,refs))
-                    batch = [{"reference": ref, "slot": start.strftime("%d %b %Y · %H:%M IST") if start else "Cancelled",
-                              "visitType": visit, "arrivalSupport": support, "visitStatus": status, "followUp": followup}
-                             for ref,start,visit,support,status,followup in await cursor.fetchall()]
-                    payload = event_header + "data: " + json.dumps(batch) + "\n\n"
-            yield payload
-            await asyncio.sleep(1)
-    return StreamingResponse(snapshots(),media_type="text/event-stream",headers={"Cache-Control":"no-store"})
+async def events(request: Request, after: str = "", user=Depends(staff)):
+    """Booking changes and call events; resumable from Last-Event-ID / ?after= (cursor format in staff_stream)."""
+    cursor = request.headers.get("last-event-id") or after or None
+    return StreamingResponse(staff_stream.stream(user["username"], cursor), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/staff/calls/{call}/timeline")
+def call_timeline(call: UUID, user=Depends(staff)):
+    with psycopg.connect() as db:
+        body = staff_stream.timeline(db, call, user["role"])
+    if body is None:
+        raise HTTPException(404)
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/staff/bookings/{reference}/history", dependencies=[Depends(staff)])
