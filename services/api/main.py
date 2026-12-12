@@ -23,7 +23,7 @@ from uuid import UUID, uuid4
 from typing import Literal
 
 import httpx
-from aiohttp import ClientError, ClientTimeout
+from aiohttp import ClientTimeout
 import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -280,8 +280,9 @@ def end_call(call: UUID, body: CloseCall):
         if not row:
             raise HTTPException(404)
         # A hang-up before staff joined fails the open handoff, once; the row update gates the event.
-        if db.execute("""UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL
-                AND joined_at IS NULL AND ended_at IS NULL RETURNING 1""", (call,)).fetchone():
+        ended = db.execute("""UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL
+                AND (joined_at IS NULL OR triage_at IS NULL) AND ended_at IS NULL RETURNING joined_at""", (call,)).fetchone()
+        if ended and ended[0] is None:
             audit.record(db, call, "handoff.failed", reason="call_closed")
     return {"ended": True}
 
@@ -764,23 +765,18 @@ async def handoffs(user=Depends(operator)):
                 AND (%s<>'triage_nurse' OR assigned_nurse=%s)
                 ORDER BY (triage_at IS NOT NULL) DESC,requested_at DESC""", (user["role"],user["username"])
         )).fetchall()
-        events = await (await db.execute("""SELECT call_id,kind,at,data FROM call_events
-            WHERE call_id=ANY(%s) AND kind LIKE 'handoff.%%' ORDER BY seq""", ([r[0] for r in records],))).fetchall()
-    history = {}
-    for call, kind, at, data in events:
-        history.setdefault(call, []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": data})
     result = []
     async with api.LiveKitAPI(url="http://livekit:7880", timeout=ClientTimeout(total=3)) as livekit:
         for call, reason, requested, accepted, owner, summary, context, urgent_at, nurse, joined, fallback, ended in records:
             if ended:  # the caller hung up before staff joined: nothing to accept, resolvable for the record
                 result.append({"call": str(call), "reason": reason, "urgency": "Urgent" if urgent_at else PRIORITY.get(reason, "Needs review"),
                                "context": context, "summary": summary, "owner": owner, "assignedNurse": nurse,
-                               "history": history.get(call, []), "state": "Call ended", "ended": True, "canAccept": False,
+                               "state": "Call ended", "ended": True, "canAccept": False,
                                "canResolve": user["role"] == "supervisor" or (user["role"] == "triage_nurse" and nurse == user["username"])})
                 continue
             if urgent_at:
                 result.append({"call": str(call), "reason": reason, "urgency": "Urgent", "context": context,
-                               "summary": summary, "owner": owner, "assignedNurse": nurse, "history": history.get(call, []),
+                               "summary": summary, "owner": owner, "assignedNurse": nurse,
                                "destination": "Supervisor" if fallback else "Triage nurse",
                                "state": triage.status(accepted, joined, fallback, None),
                                "canAccept": triage.may_accept(user, nurse, fallback, owner),
@@ -789,24 +785,26 @@ async def handoffs(user=Depends(operator)):
                 continue
             state = "Fallback open" if datetime.now(timezone.utc) - requested >= HANDOFF_TIMEOUT else "Queued"
             if accepted:
-                try:
-                    participant = await livekit.room.get_participant(
-                        api.RoomParticipantIdentity(room=str(call), identity="staff-" + str(call)))
-                    if participant.state == api.ParticipantInfo.ACTIVE and any(track.type == api.TrackType.AUDIO and not track.muted for track in participant.tracks):
-                        state = "Staff microphone connected"
-                    elif state != "Fallback open":
-                        state = "Accepted"
-                except (api.TwirpError, ClientError, TimeoutError):
-                    if state != "Fallback open":
-                        state = "Accepted"
+                if await triage.inspect_routine(livekit, call, owner):
+                    state = "Staff microphone connected"
+                elif state != "Fallback open":
+                    state = "Accepted"
             if state == "Fallback open":
                 async with await psycopg.AsyncConnection.connect() as db:
                     if (await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND triage_at IS NULL AND fallback_at IS NULL AND resolved_at IS NULL AND ended_at IS NULL", (call,))).rowcount:
                         await audit.arecord(db, call, "handoff.fallback", reason="timeout")
             priority = PRIORITY.get(reason, "Needs review")
             result.append({"call": str(call), "reason": reason, "state": state, "urgency": priority,
-                           "owner": owner, "summary": summary, "context": context, "canAccept": True, "history": history.get(call, []),
+                           "owner": owner, "summary": summary, "context": context, "canAccept": True,
                            "canResolve": bool(state == "Fallback open" and user["role"] == "supervisor")})
+    async with await psycopg.AsyncConnection.connect() as db:
+        events = await (await db.execute("""SELECT call_id,kind,at,data FROM call_events
+            WHERE call_id=ANY(%s::uuid[]) AND kind LIKE 'handoff.%%' ORDER BY seq""", ([item["call"] for item in result],))).fetchall()
+    history = {}
+    for call, kind, at, data in events:
+        history.setdefault(str(call), []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": data})
+    for item in result:
+        item["history"] = history.get(item["call"], [])
     return result
 
 

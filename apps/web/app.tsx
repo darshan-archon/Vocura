@@ -118,7 +118,8 @@ type Handoff={call:string,reason:string,state:string,urgency:string,summary:stri
 // Accepted, Joining, Joined), plus this tab's own join attempt. Only the server marks "joined".
 const STAGES:Record<string,string>={requested:'Queued',alerted:'Alert delivered',accepted:'Accepted',joined:'Joined',fallback:'Failed or timed out',failed:'Failed or timed out'}
 function takeoverStage(item:Handoff,joining:string|null,failed:string|undefined){
-  if(item.ended||(failed&&joining!==item.call))return 'Failed or timed out'
+  if(item.ended)return item.history.some(event=>event.kind==='joined')?'Joined':'Failed or timed out'
+  if(failed&&joining!==item.call)return 'Failed or timed out'
   const last=[...item.history].reverse().find(event=>event.kind in STAGES)
   const stage=last?STAGES[last.kind]:'Queued'
   if(joining===item.call&&stage!=='Joined')return 'Joining'

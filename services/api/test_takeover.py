@@ -4,7 +4,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import jwt
@@ -133,6 +133,49 @@ class TakeoverBindingTests(ReceptionApiCase):
         self.probe(side_effect=TimeoutError)
         self.assertEqual(self.history(self.call, self.lead)[-1]["detail"], {"reason": "nurse_unavailable"})
         self.assertEqual(self.kinds().count("handoff.fallback"), 1)
+
+    def routine_call(self):
+        self.turn("A human please")
+        self.accept(self.call, self.desk()).raise_for_status()
+        self.assertNotIn("handoff.joined", self.kinds())
+
+    def test_routine_microphone_join_survives_hangup(self):
+        self.routine_call()
+        track = SimpleNamespace(type=api.TrackType.AUDIO, source=api.TrackSource.MICROPHONE, muted=False)
+        person = SimpleNamespace(state=api.ParticipantInfo.ACTIVE, tracks=[track])
+        with patch("main.api.LiveKitAPI") as lk:
+            lk.return_value.__aenter__.return_value.room.get_participant = AsyncMock(return_value=person)
+            for _ in range(2):
+                item = self.packet()
+                self.assertEqual(item["state"], "Staff microphone connected")
+                self.assertEqual([h["kind"] for h in item["history"]].count("joined"), 1)
+        self.hang_up().raise_for_status()
+        self.assertEqual(self.kinds().count("handoff.joined"), 1)
+        self.assertNotIn("handoff.failed", self.kinds())
+        self.assertFalse(self.packet()["canAccept"])
+
+    def test_routine_monitor_records_join_without_queue_poll(self):
+        self.routine_call()
+        track = SimpleNamespace(type=api.TrackType.AUDIO, source=api.TrackSource.MICROPHONE, muted=False)
+        room = SimpleNamespace(get_participant=AsyncMock(return_value=SimpleNamespace(
+            state=api.ParticipantInfo.ACTIVE, tracks=[track])))
+        for _ in range(2):
+            asyncio.run(triage.refresh(SimpleNamespace(room=room)))
+        self.hang_up().raise_for_status()
+        self.assertEqual(self.kinds().count("handoff.joined"), 1)
+        self.assertNotIn("handoff.failed", self.kinds())
+
+    def test_routine_hangup_without_confirmed_microphone_fails_once(self):
+        self.routine_call()
+        track = SimpleNamespace(type=api.TrackType.AUDIO, source=api.TrackSource.MICROPHONE, muted=True)
+        person = SimpleNamespace(state=api.ParticipantInfo.ACTIVE, tracks=[track])
+        with patch("main.api.LiveKitAPI") as lk:
+            lk.return_value.__aenter__.return_value.room.get_participant = AsyncMock(return_value=person)
+            self.assertEqual(self.packet()["state"], "Accepted")
+        self.hang_up().raise_for_status()
+        self.hang_up().raise_for_status()
+        self.assertNotIn("handoff.joined", self.kinds())
+        self.assertEqual(self.kinds().count("handoff.failed"), 1)
 
     def test_routine_timeout_records_one_fallback_from_the_queue(self):
         self.turn("A human please")

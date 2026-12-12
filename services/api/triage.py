@@ -47,17 +47,31 @@ def may_accept(user, assigned, fallback, owner):
     return user["role"] == "triage_nurse" and user["username"] == assigned
 
 
+async def microphone_connected(livekit, call, identity):
+    try:
+        person = await livekit.room.get_participant(api.RoomParticipantIdentity(room=str(call), identity=identity))
+        return person.state == api.ParticipantInfo.ACTIVE and any(
+            track.type == api.TrackType.AUDIO and track.source == api.TrackSource.MICROPHONE
+            and not track.muted for track in person.tracks)
+    except (api.TwirpError, aiohttp.ClientError, TimeoutError):
+        return False
+
+
+async def inspect_routine(livekit, call, owner):
+    identity = "staff-" + str(call)
+    if not await microphone_connected(livekit, call, identity):
+        return False
+    async with await psycopg.AsyncConnection.connect() as db:
+        changed = await db.execute("""UPDATE handoffs SET joined_at=clock_timestamp()
+            WHERE call_id=%s AND accepted_by=%s AND triage_at IS NULL
+            AND resolved_at IS NULL AND ended_at IS NULL AND joined_at IS NULL""", (call, owner))
+        if changed.rowcount:
+            await audit.arecord(db, call, "handoff.joined", identity=identity)
+    return True
+
+
 async def inspect_assignment(livekit, call, assigned, accepted, fallback):
-    connected = False
-    if accepted:
-        try:
-            person = await livekit.room.get_participant(api.RoomParticipantIdentity(
-                room=str(call), identity=participant_id(call, fallback)))
-            connected = person.state == api.ParticipantInfo.ACTIVE and any(
-                track.type == api.TrackType.AUDIO and track.source == api.TrackSource.MICROPHONE
-                and not track.muted for track in person.tracks)
-        except (api.TwirpError, aiohttp.ClientError, TimeoutError):
-            pass  # Unconfirmed transport must not suppress the fallback.
+    connected = accepted and await microphone_connected(livekit, call, participant_id(call, fallback))
     async with await psycopg.AsyncConnection.connect() as db:
         # A stale probe must not change a resolved or newly claimed assignment.
         guard = """ WHERE call_id=%s AND resolved_at IS NULL AND joined_at IS NULL AND ended_at IS NULL
@@ -83,7 +97,11 @@ async def refresh(livekit):
             fallback_at IS NOT NULL FROM handoffs WHERE triage_at IS NOT NULL
             AND resolved_at IS NULL AND joined_at IS NULL AND ended_at IS NULL
             AND (fallback_at IS NULL OR accepted_at IS NOT NULL)""")).fetchall()
-    await asyncio.gather(*(inspect_assignment(livekit, *row) for row in rows))
+        routine = await (await db.execute("""SELECT call_id,accepted_by FROM handoffs
+            WHERE triage_at IS NULL AND accepted_at IS NOT NULL AND joined_at IS NULL
+            AND ended_at IS NULL AND resolved_at IS NULL""")).fetchall()
+    await asyncio.gather(*(inspect_assignment(livekit, *row) for row in rows),
+                         *(inspect_routine(livekit, *row) for row in routine))
 
 
 async def monitor():
