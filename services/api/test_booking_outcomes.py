@@ -43,7 +43,7 @@ class Outcomes(ReceptionApiCase):
                                                     (call or self.call,))]
 
     def attempts(self, call=None):
-        return self.db.execute("SELECT op_id,kind,status,ref,error FROM booking_attempts WHERE call_id=%s ORDER BY created_at",
+        return self.db.execute("SELECT coalesce(turn_id,op_id),kind,status,ref,error FROM booking_attempts WHERE call_id=%s ORDER BY created_at",
                                (call or self.call,)).fetchall()
 
     def ref(self):
@@ -177,16 +177,35 @@ class BookingOutcomeTests(Outcomes):
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (second,))
         self.db.execute("""UPDATE calls SET offered=a.offered,offer_expires_at=a.offer_expires_at
             FROM calls a WHERE a.id=%s AND calls.id=%s""", (self.call, second))
-        keys = {self.call: uuid4(), second: uuid4()}
+        shared = uuid4()
+        before = self.messages()
+        keys = {self.call: shared, second: shared}
         with ThreadPoolExecutor(2) as pool:
             futures = {call: pool.submit(self.post, "yes confirm", key, call) for call, key in keys.items()}
             replies = {call: future.result().json()["reply"] for call, future in futures.items()}
-        slot = self.db.execute("SELECT offered FROM calls WHERE id=%s", (self.call,)).fetchone()  # cleared by both
         self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=ANY(%s)", ([self.call, second],)).fetchone()[0], 1)
         winners = [call for call, reply in replies.items() if "confirmed" in reply]
         losers = [call for call, reply in replies.items() if "another patient has taken that slot" in reply]
         self.assertEqual((len(winners), len(losers)), (1, 1))
         self.assertEqual([self.outcome(keys[call], call)["status"] for call in (winners[0], losers[0])], ["succeeded", "failed"])
+
+        for call, reply in replies.items():
+            self.assertEqual(self.post("yes confirm", shared, call).json()["reply"], reply)
+            self.assertEqual(self.count("booking_attempts", call), 1)
+        self.assertEqual(self.messages(), before + 2)
+        self.assertEqual(self.count(call=winners[0]), 1)
+        self.assertEqual(self.count(call=losers[0]), 0)
+
+    def test_legacy_booking_attempt_survives_schema_replay(self):
+        self.offer()
+        key = uuid4()
+        reply = self.post("yes confirm", key).json()["reply"]
+        # Model a populated pre-migration row, which stored the confirming turn in op_id.
+        self.db.execute("UPDATE booking_attempts SET turn_id=NULL,op_id=%s WHERE call_id=%s", (key, self.call))
+        with TestClient(app) as restarted:
+            self.assertEqual(self.outcome(key, client=restarted), {"status": "succeeded", "reply": reply})
+            self.assertEqual(self.post("yes confirm", key, client=restarted).json()["reply"], reply)
+        self.assertEqual(self.count(), 1)
 
     def test_outcome_survives_an_api_restart(self):
         self.offer()

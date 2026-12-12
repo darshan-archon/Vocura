@@ -602,7 +602,7 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
         except psycopg.errors.LockNotAvailable:
             return {"status": "pending", "reply": say(STILL_PROCESSING)}
         turn = db.execute("SELECT reply,grant_id FROM turns WHERE call_id=%s AND turn_id=%s", (call, turn_id)).fetchone()
-        attempt = db.execute("SELECT status FROM booking_attempts WHERE op_id=%s AND call_id=%s", (turn_id, call)).fetchone()
+        attempt = db.execute("SELECT status FROM booking_attempts WHERE coalesce(turn_id,op_id)=%s AND call_id=%s", (turn_id, call)).fetchone()
         status = attempt[0] if attempt else "none" if turn else "unknown"
         if turn:
             reply = turn[0]

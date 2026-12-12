@@ -80,8 +80,9 @@ def attempt(db, op, call_id, kind, slot, write, error="slot unavailable"):
     back together with the booking and the stored turn reply. Audit events come after the write (late) so the
     booking-feed lock is not taken before the write's own trigger. Returns the booking reference or None."""
     op = op or uuid4()
-    db.execute("""INSERT INTO booking_attempts(op_id,call_id,kind,slot,status)
-        VALUES (%s,%s,%s,%s::timestamp AT TIME ZONE 'Asia/Kolkata','pending') ON CONFLICT(op_id) DO UPDATE SET
+    db.execute("""INSERT INTO booking_attempts(turn_id,call_id,kind,slot,status)
+        VALUES (%s,%s,%s,%s::timestamp AT TIME ZONE 'Asia/Kolkata','pending')
+        ON CONFLICT(call_id,(coalesce(turn_id,op_id))) DO UPDATE SET
         kind=excluded.kind,slot=excluded.slot,status='pending',ref=NULL,error=NULL,updated_at=clock_timestamp()""",
         (op, call_id, kind, slot))
     try:
@@ -89,8 +90,8 @@ def attempt(db, op, call_id, kind, slot, write, error="slot unavailable"):
     except Exception as exc:
         raise BookingUnknown(op, call_id, kind) from exc
     status = "succeeded" if ref else "failed"
-    db.execute("UPDATE booking_attempts SET status=%s,ref=%s,error=%s,updated_at=clock_timestamp() WHERE op_id=%s",
-               (status, ref, None if ref else error, op))
+    db.execute("UPDATE booking_attempts SET status=%s,ref=%s,error=%s,updated_at=clock_timestamp() WHERE call_id=%s AND coalesce(turn_id,op_id)=%s",
+               (status, ref, None if ref else error, call_id, op))
     data = dict(op=str(op), operation=kind, slot=str(slot))
     audit.record(db, call_id, "booking.pending", **data)
     audit.record(db, call_id, "booking." + status, **data, **({"ref": ref} if ref else {"reason": error}))

@@ -321,3 +321,9 @@ CREATE INDEX IF NOT EXISTS booking_attempts_by_call ON booking_attempts(call_id,
 
 -- A caller who hangs up before staff join ends the handoff; the monitor must not relabel it as a timeout.
 ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS ended_at timestamptz;
+
+-- Keep existing row identifiers. Older attempts used op_id as their confirming turn.
+ALTER TABLE booking_attempts ADD COLUMN IF NOT EXISTS turn_id uuid;
+ALTER TABLE booking_attempts ALTER COLUMN op_id SET DEFAULT gen_random_uuid();
+CREATE UNIQUE INDEX IF NOT EXISTS booking_attempts_by_call_turn
+    ON booking_attempts (call_id, (coalesce(turn_id,op_id)));

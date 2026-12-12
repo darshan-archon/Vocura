@@ -297,7 +297,7 @@ def run(api, schema, rows):
         assert "response" not in lost, "confirm unexpectedly answered"
         result = outcome(pending, key)
         assert result["status"] == "unknown" and "will not make another booking" in result["reply"], result["status"]
-        assert db.execute("SELECT count(*) FROM booking_attempts WHERE op_id=%s", (key,)).fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM booking_attempts WHERE call_id=%s AND coalesce(turn_id,op_id)=%s", (pending, key)).fetchone()[0] == 0
         assert db.execute("SELECT count(*) FROM bookings WHERE call_id=%s", (pending,)).fetchone()[0] == 0
         return f"Outcome lookup said pending while the confirm was stalled mid-write ({lost.get('error', 'no response')} when the process died); after the restart it says unknown and no attempt row or booking was committed."
 
@@ -311,7 +311,7 @@ def run(api, schema, rows):
         assert added == one_booking, f"retry added {added}, one booking adds {one_booking}"
         assert say(pending, "yes confirm", key, record=False) == reply, "retry changed the reply"
         assert counts() == done, "second retry wrote again"
-        attempts = db.execute("SELECT status,ref FROM booking_attempts WHERE op_id=%s", (key,)).fetchall()
+        attempts = db.execute("SELECT status,ref FROM booking_attempts WHERE call_id=%s AND coalesce(turn_id,op_id)=%s", (pending, key)).fetchall()
         assert attempts == [("succeeded", ref)], attempts
         return ("Retrying the same turn id after the restart added exactly the rows one booking adds (bookings, demo_patients, "
                 "visit_messages, notice_outbox: " + ", ".join(map(str, added)) + "); the outcome lookup reports succeeded with the same "
