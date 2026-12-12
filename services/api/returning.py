@@ -211,7 +211,7 @@ def return_turn(db, turn, words):
             if not updated:
                 return "That offer is no longer available. I did not change your appointment. Say reschedule to check again."
             db.execute("INSERT INTO appointment_changes(call_id,turn_id,ref,old_slot,new_slot) VALUES (%s,%s,%s,%s,%s)", (turn.call_id,turn.turn_id,ref,old,new))
-            waitlist.notify(db, turn.call_id, ref, new, "Time changed")
+            waitlist.notify(db, turn.turn_id, turn.call_id, "reschedule", ref, new, "Time changed")
             return f"Your appointment has been rescheduled to {spoken(new)}. Your reference is {ref}."
         if ref and words in {"no","no thanks","cancel","never mind"}:
             db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (turn.call_id,))

@@ -97,11 +97,11 @@ class BookingOutcomeTests(Outcomes):
         self.assertIn("will not make another booking", outcome["reply"])
         self.assertEqual(self.events(), ["booking.unknown"])
         self.outcome(key)
-        self.assertEqual(self.events(), ["booking.unknown"])  # recorded once per operation
+        self.assertEqual(self.events(), ["booking.unknown"])  # only the 503 path records it; lookups are read-only
         self.assertIn("confirmed", self.post("yes confirm", key).json()["reply"])  # same turn id retries cleanly
         self.assertEqual(self.count(), 1)
         self.assertEqual(self.outcome(key)["status"], "succeeded")
-        self.assertEqual(self.events()[-4:], ["booking.pending", "booking.succeeded", "notification.queued", "booking.reconciled"])
+        self.assertEqual(self.events(), ["booking.unknown", "booking.pending", "booking.succeeded", "notification.queued"])
 
     def test_timeout_after_the_write_but_before_commit_leaves_nothing(self):
         self.offer()
@@ -127,9 +127,7 @@ class BookingOutcomeTests(Outcomes):
         self.assertEqual(again, f"Your appointment is booked. Your reference is {ref}.")
         self.assertEqual(self.count(), 1)
         self.assertEqual((self.messages(), self.count("booking_attempts")), before)
-        self.assertEqual(self.events().count("booking.reconciled"), 1)
-        self.assertEqual(self.outcome(key)["status"], "succeeded")
-        self.assertEqual(self.events().count("booking.reconciled"), 1)
+        self.assertEqual(self.events(), ["booking.pending", "booking.succeeded", "notification.queued"])  # lookups write nothing
 
     def test_outcome_without_a_booking_and_authorisation(self):
         key = uuid4()
@@ -148,15 +146,30 @@ class BookingOutcomeTests(Outcomes):
         self.assertEqual(outcome["status"], "pending")
         self.assertIn("still being processed", outcome["reply"])
 
-    def test_notification_failure_never_undoes_a_committed_booking(self):
+    def test_notification_failure_rolls_back_the_booking_with_it(self):
         self.offer()
-        key, before = uuid4(), self.messages()
+        key, untouched = uuid4(), self.state()
+        notices = self.db.execute("SELECT count(*) FROM notice_outbox").fetchone()[0]
         with patch("waitlist.notify_booking", side_effect=RuntimeError("outbox down")):
-            reply = self.post("yes confirm", key).json()["reply"]
-        self.assertIn("confirmed", reply)
-        self.assertEqual((self.count(), self.messages()), (1, before))
-        self.assertEqual(self.events(), ["booking.pending", "booking.succeeded", "notification.failed"])
-        self.assertEqual(self.outcome(key)["status"], "succeeded")
+            self.assertEqual(self.post("yes confirm", key).status_code, 503)
+        self.assertEqual(self.state(), untouched)  # no booking, visit_messages, turn or attempt
+        self.assertEqual(self.db.execute("SELECT count(*) FROM notice_outbox").fetchone()[0], notices)
+        self.assertEqual(self.events(), ["booking.unknown"])
+        self.assertEqual(self.outcome(key)["status"], "unknown")
+        self.assertIn("confirmed", self.post("yes confirm", key).json()["reply"])
+        self.assertEqual((self.count(), self.messages()), (1, untouched[1] + 2))
+
+    def test_outcome_lookup_is_read_only_and_never_waits_on_the_audit_lock(self):
+        self.offer()
+        key, lost = uuid4(), uuid4()
+        self.post("yes confirm", key)
+        events = self.db.execute("SELECT count(*) FROM call_events").fetchone()[0]
+        with psycopg.connect() as db:
+            db.execute("SELECT pg_advisory_xact_lock(870042)")  # a booking or audit write is mid-commit
+            self.assertEqual(self.outcome(key)["status"], "succeeded")
+            self.assertEqual(self.outcome(lost)["status"], "unknown")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM call_events").fetchone()[0], events)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM call_events WHERE call_id=%s AND kind IN ('booking.unknown','booking.reconciled')", (self.call,)).fetchone()[0], 0)
 
     def test_two_calls_confirming_one_slot_book_it_once(self):
         self.offer()

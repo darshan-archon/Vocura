@@ -582,7 +582,8 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
 
     succeeded/failed: a booking attempt committed with the turn, so its stored reply is the answer.
     none: the turn committed without any booking. pending: the call's turn is still running (its row lock is held).
-    unknown: nothing committed, so no write happened; the caller is told it is unconfirmed and nothing is retried."""
+    unknown: nothing committed here (the turn may still be queued, so this read-only lookup records nothing);
+    the caller is told it is unconfirmed and nothing is retried."""
     if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
         raise HTTPException(403)
     with psycopg.connect() as db:
@@ -591,8 +592,8 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
             raise HTTPException(404)
         say = localize if row[0] == "hi-IN" else str
         try:
-            db.execute("SET LOCAL lock_timeout='1s'")
-            db.execute("SELECT 1 FROM calls WHERE id=%s FOR SHARE", (call,))  # waits for a turn still in flight
+            with db.transaction():  # probe in a savepoint: never waits, and no lock setting outlives it
+                db.execute("SELECT 1 FROM calls WHERE id=%s FOR SHARE NOWAIT", (call,))
         except psycopg.errors.LockNotAvailable:
             return {"status": "pending", "reply": say(STILL_PROCESSING)}
         turn = db.execute("SELECT reply,grant_id FROM turns WHERE call_id=%s AND turn_id=%s", (call, turn_id)).fetchone()
@@ -606,10 +607,6 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
             reply = reply.replace("and your return code is {return_code}.", "Contact the front desk for a one-time verification code.")
         else:
             reply = NOT_CONFIRMED
-        kind = "booking.unknown" if status == "unknown" else "booking.reconciled" if attempt else None
-        if kind and not db.execute("SELECT 1 FROM call_events WHERE call_id=%s AND kind=%s AND data->>'op'=%s",
-                                   (call, kind, str(turn_id))).fetchone():
-            audit.record(db, call, kind, op=str(turn_id), **({"status": status} if attempt else {}))
         return {"status": status, "reply": say(reply)}
 
 

@@ -97,16 +97,14 @@ def attempt(db, op, call_id, kind, slot, write, error="slot unavailable"):
     return ref
 
 
-def notify(db, call_id, ref, slot, kind):
-    """Queue the confirmation and reminder. They share the booking's transaction, so they exist only if the
-    booking commits; a failure here is recorded and never undoes the booking."""
+def notify(db, op, call_id, operation, ref, slot, message):
+    """Queue the confirmation and reminder in the booking's own transaction: they exist only if the booking
+    commits, and a failure writing them rolls the whole attempt back (surfaced as an unknown outcome)."""
     try:
-        with db.transaction():
-            notify_booking(db, ref, slot, kind)
+        notify_booking(db, ref, slot, message)
     except Exception as exc:
-        audit.record(db, call_id, "notification.failed", ref=ref, error=type(exc).__name__)
-    else:
-        audit.record(db, call_id, "notification.queued", ref=ref, message=kind)
+        raise BookingUnknown(op, call_id, operation) from exc
+    audit.record(db, call_id, "notification.queued", ref=ref, message=message)
 
 
 def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, kind="book"):
@@ -122,10 +120,11 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
             ON CONFLICT DO NOTHING RETURNING ref""", (reference, owner, offer_id, visit_type, slot, offer_id, offer_id, owner)).fetchone()
         return row and row[0]
 
+    op = op or uuid4()
     saved = attempt(db, op, call or owner, kind, slot, write)
     if saved:
         db.execute("INSERT INTO events(ref) VALUES (%s)", (reference,))
-        notify(db, call or owner, reference, slot, "Confirmation")
+        notify(db, op, call or owner, kind, reference, slot, "Confirmation")
         db.execute("""DELETE FROM appointment_waitlist w USING demo_patients p
             WHERE w.patient=p.patient_no AND p.origin_call=%s""", (owner,))
         return reference
