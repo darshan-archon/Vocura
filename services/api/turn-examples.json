@@ -1,0 +1,20 @@
+{
+  "turn": {
+    "call_id": "<uuid returned by POST /api/calls as `call`>",
+    "turn_id": "<uuid, new per caller utterance; reuse it to retry>",
+    "text": "Book the next available appointment"
+  },
+  "confirm": {
+    "call_id": "<same call uuid>",
+    "turn_id": "<uuid; this id keys the booking attempt and the outcome lookup>",
+    "text": "yes confirm"
+  },
+  "urgent": {
+    "call_id": "<call uuid>",
+    "turn_id": "<uuid>",
+    "text": "I have chest pain"
+  },
+  "headers": {"X-Service-Token": "<SERVICE_TOKEN from .env>"},
+  "reply": {"reply": "...", "fallback_after": null, "triage": false, "awaiting_digits": false},
+  "outcome": {"GET": "/internal/calls/<call>/outcome?turn_id=<turn_id>", "returns": {"status": "succeeded|failed|none|pending|unknown", "reply": "..."}}
+}
