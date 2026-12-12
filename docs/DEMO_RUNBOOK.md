@@ -1,0 +1,114 @@
+# Demo runbook
+
+Three required demonstrations plus in-hospital coordination, all with synthetic patients. Each section says what hardware and credentials it needs, the manual steps, and which parts were exercised on the consolidated branch. **Verified here** means an automated API and PostgreSQL scenario in the [evaluation index](EVALUATION.md) (scenario ids in brackets) passed; it does not mean a person was heard or a browser was used. **Needs the stack** means it has not been run on the development machine, which had no Docker, LiveKit, Sarvam, Twilio or Ollama.
+
+## Startup
+
+Requirements for the live demos (not for the automated checks):
+
+| Need | Detail |
+|---|---|
+| Machine | Windows 11 with Docker Desktop (Linux containers, WSL2 backend), headphones and a microphone, Chrome, Ollama. Sizing for the local model and speech models is not measured (see [product brief](PRODUCT_BRIEF.md#operating-costs-to-measure)). |
+| Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
+| Credentials | `powershell -ExecutionPolicy Bypass -File .\Configure.ps1` writes `.env` with random service, staff and database credentials (see [.env.example](../.env.example)); protect it like a password file. Staff sign in with `RECEPTION_LOGIN` / `SUPERVISOR_LOGIN`. A nurse is created with `docker compose exec api python accounts.py NURSE_USERNAME triage_nurse`. |
+| Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
+| Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
+
+## Demo 1: new patient, voice booking with a correction
+
+*Requirements shown: 01 live voice, 02 journey state, 03 tools, 07 language (English; repeat in Hindi), 08 dashboard.*
+
+Manual steps:
+
+1. Patient page, English. Allow the microphone. Say "I am a new patient". Give a synthetic name ("Call me River"), say "referral", then "yes" to arrival assistance.
+2. At the read-back, correct a detail: say "change details" and give another name (a correction before anything is saved). Then say "yes confirm". The reply says registration is complete and gives a draft or patient number.
+3. Say "Book the next available appointment". The assistant offers a time in India time. Say "What time?" (it repeats the option) and "option two" (it changes the proposal), then "yes, confirm".
+4. Staff console: the booking appears once with the visit type and arrival support. Open the call's timeline to see the ordered events. Say "yes confirm" again, reload the staff tab: still one row.
+5. Interrupt the assistant while it is speaking, to correct a detail by barge-in. Repeat the whole run in Hindi ("मैं नया मरीज हूँ", "पुष्टि करें").
+
+| Part | Status |
+|---|---|
+| Registration, correction ("change details", cancel), one patient record, replayed confirmation returns the same reply, one booking | Verified here [BK-01, IN-01, IN-02, CT-01] |
+| "What time?" and "option two" without booking; expired offer | Verified here [BK-02, BK-03, BK-05] |
+| Hindi registration and booking, Hindi repeat and expiry replies | Verified here [ML-02, BK-04, BK-06, IN-03] |
+| Confirmation and reminder notices queued once with the booking | Verified here [BK-07, TF-01] |
+| Uncertain booking outcome: lost response, timeout, two callers on one slot | Verified here [TF-03 to TF-05, TF-10] |
+| Dashboard row, timeline, stream cursor | API only [DB-01, DB-02, DB-09]; browser needs the stack |
+| Microphone, streaming recognition, spoken replies, barge-in, latency | Needs the stack (Sarvam or local models, Ollama, Chrome). Not measured. |
+
+## Demo 2: returning patient, reschedule with preparation guidance and a failed verification
+
+*Requirements shown: 02, 03, 04, 05 (sensitive data), 07.*
+
+Prerequisites: the booking from Demo 1 (note its reference), and reviewed identity linking by a supervisor.
+
+1. Supervisor console, **Link patient identity** (`POST /api/staff/identities`): enter the booking reference and a synthetic reviewed identity record.
+2. New call (a new call id, no memory of the first): say "Reschedule my appointment". The assistant asks for the six-digit code and patient number and discloses nothing.
+3. **Failed verification:** speak the patient number with a wrong code. The assistant says it could not verify. Say "What is my appointment reference?"; still nothing is disclosed. Three wrong attempts for a recognised number lock verification for ten minutes.
+4. Reception, **Caller verification** (`POST /api/staff/access`, scope `reschedule`): issue the one-time code. The caller speaks the patient number and code. The assistant offers a new time; say "yes confirm". The reference stays the same and the old time is replaced.
+5. Ask "What should I bring?" and a preparation question; the answer is read from the approved guide with its source and version (Hindi caller: Hindi guide). Ask "What do I take for fever?" to hear the deflection and request staff. In a fresh call, ask something the guide does not cover to hear the abstain and staff offer.
+6. Optional: withdraw a guide version under `POST /api/staff/guides/{id}/{version}/withdraw` and ask again.
+
+| Part | Status |
+|---|---|
+| Wrong code refused, nothing disclosed, expired or wrong-purpose code refused | Verified here [SD-03, SD-07, SD-08, CT-04] |
+| Verified reschedule, lost response changes once, rejection keeps the appointment, notices replaced | Verified here [RE-01 to RE-06, TF-05] |
+| Revoking access mid-call blocks the confirmation | Verified here [RE-08, SD-09] |
+| Guide answers in both languages with audited source and version; abstain, conflict, withdrawal, expiry | Verified here [KN-01 to KN-20] |
+| Clinical questions get the approved deflection, administrative ones do not | Verified here [AS-05 to AS-10] (Hindi wording needs native-speaker review) |
+| Cross-call continuity after an API restart | Verified here [F-00 to F-07, subprocess] |
+| Spoken digits through real speech recognition, Hindi voice | Needs the stack |
+
+## Demo 3: urgent disclosure with two-way transfer and an unavailable-staff fallback
+
+*Requirements shown: 05, 06, 08.*
+
+Prerequisites: a disposable nurse account, selected under **Triage coverage** by a supervisor; the nurse signed in at `/staff` in a second browser profile with a microphone; headphones to avoid feedback.
+
+1. **Two-way transfer.** Start a call and request a booking so an offer is pending. Say "I have chest pain and need help". The booking pauses (a later "yes confirm" does nothing), the caller hears that staff are being alerted, and the nurse sees the request in **My triage queue** with urgency, reason and a short summary (no transcript, name or code). The nurse chooses **Accept and join** and enables the microphone. The caller's status moves from "Nurse accepted" to "Triage nurse joined" only when LiveKit sees an active, unmuted microphone. Speak a different phrase in each direction and compare what each person heard. Choose **Complete handoff** and record an outcome.
+2. **Unavailable staff, timeout.** Repeat, but accept without granting microphone access. At 90 seconds from the request the supervisor queue shows **Fallback open** and the caller hears the transfer update. A supervisor accepts and joins, then records the outcome under **Resolve fallback**.
+3. **Unavailable staff, no coverage.** Select **No nurse on duty** and repeat: the supervisor queue receives it immediately. Restore the roster afterwards.
+4. **Hang-up and failure.** End the call before anyone joins: the handoff reads "Call ended" and can be resolved for the record. Stop Ollama and say something ambiguous: the call goes to staff with "Safety screening unavailable".
+5. Open the call's timeline as a supervisor: `requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback`, `resolved` appear in order.
+
+| Part | Status |
+|---|---|
+| Urgent phrase pauses booking without the model; EN and HI red flags; negation; distress during intake, visit, report lookup | Verified here [RF-01 to RF-09, AS-01 to AS-04] |
+| Assigned-nurse routing, accept grant bound to its own call under concurrent urgent calls, 60 s microphone-only token | Verified here [HO-02, HO-06, HO-07] |
+| Fallback: no coverage, timeout, unavailable nurse, supervisor pickup, hang-up, resolve | Verified here [HO-03, HO-08 to HO-15] with LiveKit participant state mocked |
+| Staff packet content and role masking, history without secrets | Verified here [HO-01, SD-01, SD-14, DB-09] |
+| Real two-way audio, the nurse's browser, the 90 s wait with a live room | Needs the stack: `node tests/browser/check.mjs` with `CHECK_URGENT=1`, `tests/browser/takeover-binding.mjs`. Not run. |
+| Two physical devices | Needs hardware (see README). Not run. |
+
+## In-hospital coordination: visit day, records and callbacks
+
+*Requirements shown: 03, 06, 08.*
+
+1. Staff issue a patient-only **Manage visit** code for a booking dated today. The caller says "Check me in", verifies, says "yes confirm", then "queue status". Staff use **Start visit** and **Complete visit**.
+2. Start the lab and billing sources (`docker compose -f compose.yaml -f compose.sources.yaml up -d --build`), set a status with `demo_source.py set`, and ask "Where is my report?" and "What is my bill status?". Stop `lab`, read again: the last verified value and its time are reported with the outage.
+3. After the visit is completed, a later call asks to "follow up on my visit" and requests a callback. Reception sees it in **Visit desk**, records the contact outcome and closes it; the patient can ask for the outcome.
+4. Check the role-masked timeline as reception and as supervisor. Sign in as the assigned nurse to check the triage queue. The nurse role has no timeline access. Watch the stream survive a dropped connection (cursor resume) in the console.
+
+| Part | Status |
+|---|---|
+| Check-in, queue position, start and complete visit | Verified here [VS-01 to VS-03, IN-05] |
+| Bill and report status labels, source outages and recovery | Verified here [VS-04, TF-15 to TF-17] |
+| Follow-up callback and its staff event | Verified here [VS-05 to VS-07, DB-13] |
+| Phone-channel status inquiry with a spoken code (no carrier) | Verified here [CT-05, CT-06] |
+| Event stream resume and reset, role-masked frames | HTTP and database frame checks [DB-02 to DB-08, SD-15]; no browser drop test exists |
+| Carrier audio, real number, dashboards in a browser | Needs the stack, a Twilio number, Chrome: `check_phone.py`, `check_journey.py`. Not run. |
+
+## Failure branches that can be induced
+
+Ollama stopped -> "Safety screening unavailable" handoff and guide abstain [AS-04, KN-11]. A write failure before commit rolls the transaction back. The turn returns 503 and the lookup reports `unknown`. If the response is lost after commit, the lookup returns the original booking and a retry of the same turn retains its reference [TF-03 to TF-05]. Lab or billing source down -> last verified value with its age [TF-15]. SMTP relay failure -> email retries until the message is no longer current. Restart the API during a booking -> the `check_restart.py` interrupted-write row [F-06, F-07].
+
+## Automated checks to run before a demo
+
+```powershell
+docker compose exec -T api python -m unittest discover
+docker compose exec -T api python check_eval.py --output /tmp/eval.json
+docker compose exec -T api python check_routing.py
+docker compose exec -T api python check_restart.py
+```
+
+`check_restart.py` and `check_eval.py` need only PostgreSQL and the service environment, not Ollama or LiveKit.

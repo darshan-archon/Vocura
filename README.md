@@ -1,5 +1,13 @@
 # Vocura | First voice booking
 
+Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to a nurse, the front desk or a supervisor. FastAPI, PostgreSQL and a deterministic safety precedence decide everything; the language model only proposes an intent. Synthetic data only, not clinically validated.
+
+- [Product brief](docs/PRODUCT_BRIEF.md): target user, one-department pilot, deployment, costs to measure, path to production.
+- [Integration contract](docs/INTEGRATION.md): endpoints, turn and outcome shapes, staff event cursor, accept grant, handoff vocabulary.
+- [Demo runbook](docs/DEMO_RUNBOOK.md): the three required demos and in-hospital coordination, with what was verified and what needs the stack.
+- [Evaluation index](docs/EVALUATION.md): requirement index, scenario matrix, measured results, limitations. [Consolidation record](docs/CONSOLIDATION.md): what changed on this branch and how it was verified.
+- [.env.example](.env.example): deployment settings and example placeholders.
+
 Local Windows demo for a synthetic outpatient. The patient chooses the next available general medicine slot in India time. A real voice turn passes through LiveKit WebRTC, Sarvam Saaras, FastAPI, local Qwen through Ollama, PostgreSQL and Sarvam Bulbul. The React staff console receives confirmed appointments through authenticated server-sent events.
 
 ## Run from this directory in PowerShell
@@ -11,6 +19,21 @@ Local Windows demo for a synthetic outpatient. The patient chooses the next avai
 5. Run `docker compose exec -T api python check_booking.py` for the booking, roles, consent, scheduling and visit integration checks in an isolated schema. Explicit booking requests use deterministic routing. Ambiguous requests use Ollama. If Ollama is unreachable, verify Docker Desktop host networking, Ollama's listen address and Windows firewall scope.
 6. Open http://localhost:5173/staff in one tab. Sign in with the named RECEPTION_LOGIN and RECEPTION_PASSWORD from .env. Then open http://localhost:5173/ in another tab. Use the microphone permission prompt and headphones. Say “Book the next available appointment.” Listen to the offered date and time. The staff view should still be empty on a new database. Say “Yes, confirm.” Match the spoken reference with the new staff row. Repeat the confirmation and reload the staff tab. The same reference should appear once.
 7. Run `docker compose stop` when finished. Appointments persist in the named PostgreSQL volume.
+
+## Traceability and verification checks
+
+The unittest suite and restart check use disposable PostgreSQL schemas. The evaluation runner also includes direct function and routing checks. Each is shown in its compose form and its native form, run from `services/api` (or `services/voice`) with the `.env` values exported (PG*, SERVICE_TOKEN, the staff logins, LIVEKIT_API_KEY and LIVEKIT_API_SECRET). The native speech check needs the voice requirements installed.
+
+| Check | Compose | Native |
+|---|---|---|
+| Unit and API suite | `docker compose exec -T api python -m unittest discover` | `python -m unittest discover` |
+| Requirement-traced scenarios as JSON rows and summary (needs no Ollama, LiveKit or speech) | `docker compose exec -T api python check_eval.py --output /tmp/eval.json` | `python check_eval.py --output eval.json` |
+| Process restart and cross-call continuity (starts its own uvicorn on a disposable schema, restarts it) | `docker compose exec -T api python check_restart.py` | `python check_restart.py` |
+| Routing fixtures | `docker compose exec -T api python check_routing.py` | `python check_routing.py` |
+| Prepare local speech models, once, to a folder with about 0.6 GB free | `python services/voice/prepare_models.py --output <folder>` on the host (compose never downloads) | same |
+| Local speech loop (Piper to Whisper, English and Hindi) | `docker compose exec -T voice python check_local_speech.py` | `$env:SPEECH_MODELS="<folder>"` then `python check_local_speech.py` |
+
+`check_eval.py` prints `{case, req, category, mode, outcome, observation}` rows and a summary, exits non-zero on any FAIL, and lists browser, live-audio, carrier and handset scenarios as `NOT RUN` with their prerequisites. `--case ID` (repeatable) runs a subset and `--skip-restart` marks the selected subprocess cases as `NOT RUN`.
 
 ## Scope and troubleshooting
 
