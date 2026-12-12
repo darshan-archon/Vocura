@@ -10,7 +10,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_intake.IntakeTests.test_registration_to_booking_reuses_one_record",
-   "ms": 989,
+   "ms": 1416,
    "ref": "T01"
   },
   {
@@ -23,7 +23,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_waitlist.AppointmentTests.test_voice_chooses_second_time",
-   "ms": 317,
+   "ms": 820,
    "ref": "T05"
   },
   {
@@ -36,7 +36,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_offer_repeat.OfferRepeatTests.test_what_time_repeats_selected_option_without_booking",
-   "ms": 743,
+   "ms": 1976,
    "ref": ""
   },
   {
@@ -49,7 +49,7 @@
    "lang": "HI",
    "entry": "POST /internal/turn",
    "test": "test_offer_repeat.HindiOfferRepeatTests.test_hindi_phrases_repeat_selected_option_without_booking",
-   "ms": 554,
+   "ms": 1334,
    "ref": ""
   },
   {
@@ -62,7 +62,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_offer_repeat.OfferRepeatTests.test_expired_offer_is_cleared_not_repeated",
-   "ms": 419,
+   "ms": 891,
    "ref": ""
   },
   {
@@ -75,7 +75,7 @@
    "lang": "HI",
    "entry": "POST /internal/turn",
    "test": "test_offer_repeat.HindiOfferRepeatTests.test_hindi_expired_offer",
-   "ms": 347,
+   "ms": 879,
    "ref": ""
   },
   {
@@ -88,7 +88,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_notifications.NotificationTests.test_confirmation_and_timed_reminder_are_idempotent",
-   "ms": 1068,
+   "ms": 2260,
    "ref": "T01"
   },
   {
@@ -101,7 +101,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + waitlist",
    "test": "test_waitlist.AppointmentTests.test_verified_voice_can_claim_waitlist_opening",
-   "ms": 406,
+   "ms": 1326,
    "ref": ""
   },
   {
@@ -114,7 +114,7 @@
    "lang": "EN",
    "entry": "waitlist offers",
    "test": "test_waitlist.AppointmentTests.test_decline_advances_offer",
-   "ms": 1588,
+   "ms": 2578,
    "ref": "T06"
   },
   {
@@ -127,7 +127,7 @@
    "lang": "EN",
    "entry": "waitlist offers",
    "test": "test_waitlist.AppointmentTests.test_expiry_advances_offer",
-   "ms": 1176,
+   "ms": 2353,
    "ref": ""
   },
   {
@@ -140,7 +140,7 @@
    "lang": "EN",
    "entry": "waitlist + email relay (patched)",
    "test": "test_waitlist.AppointmentTests.test_guides_follow_visit_and_waitlist_offers_use_email",
-   "ms": 987,
+   "ms": 2019,
    "ref": ""
   },
   {
@@ -153,7 +153,7 @@
    "lang": "EN",
    "entry": "reception staff endpoints + POST /internal/turn",
    "test": "test_intake.IntakeTests.test_possible_duplicate_reaches_staff",
-   "ms": 291,
+   "ms": 967,
    "ref": "T12"
   },
   {
@@ -166,7 +166,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_intake.IntakeTests.test_incomplete_answers_and_interruption_preserve_stage",
-   "ms": 548,
+   "ms": 971,
    "ref": "T02"
   },
   {
@@ -179,7 +179,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_intake.IntakeTests.test_correction_and_cancel_do_not_create_patient",
-   "ms": 570,
+   "ms": 1177,
    "ref": "T16"
   },
   {
@@ -192,7 +192,7 @@
    "lang": "HI",
    "entry": "POST /internal/turn",
    "test": "test_hindi.HindiTests.test_unclear_confirmation_requires_clarification",
-   "ms": 259,
+   "ms": 713,
    "ref": ""
   },
   {
@@ -205,7 +205,7 @@
    "lang": "HI",
    "entry": "hindi.normalize_turn",
    "test": "test_hindi.HindiTests.test_native_digits_and_names",
-   "ms": 51,
+   "ms": 111,
    "ref": ""
   },
   {
@@ -218,7 +218,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_visits.VisitTests.test_future_arrival_rejected",
-   "ms": 1342,
+   "ms": 2595,
    "ref": ""
   },
   {
@@ -231,7 +231,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_waiting_caller_can_raise_urgency",
-   "ms": 197,
+   "ms": 397,
    "ref": "T31"
   },
   {
@@ -244,7 +244,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_staff_word_after_abstain_reaches_the_human_handoff",
-   "ms": 556,
+   "ms": 1222,
    "ref": "T55"
   },
   {
@@ -257,7 +257,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_clinical.ClinicalDeflectionTests.test_urgent_and_staff_requests_keep_their_own_wording",
-   "ms": 383,
+   "ms": 575,
    "ref": ""
   },
   {
@@ -270,7 +270,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_semantic_distress_during_verification_costs_no_attempt",
-   "ms": 175,
+   "ms": 445,
    "ref": "T35"
   },
   {
@@ -283,7 +283,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_semantic_distress_precedes_confirmed_booking_receipt",
-   "ms": 440,
+   "ms": 672,
    "ref": "T33"
   },
   {
@@ -296,7 +296,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_isolated_negation_gets_contextual_screening",
-   "ms": 241,
+   "ms": 261,
    "ref": "T36"
   },
   {
@@ -309,7 +309,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_model_failure_stops_administration",
-   "ms": 199,
+   "ms": 456,
    "ref": ""
   },
   {
@@ -322,7 +322,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_clinical.ClinicalDeflectionTests.test_clinical_questions_hear_the_approved_deflection_in_both_languages",
-   "ms": 7067,
+   "ms": 13372,
    "ref": "S-CLIN-01"
   },
   {
@@ -335,7 +335,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_clinical.ClinicalDeflectionTests.test_deflection_does_not_confirm_a_pending_offer",
-   "ms": 214,
+   "ms": 205,
    "ref": "S-CLIN-02"
   },
   {
@@ -348,7 +348,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_clinical.ClinicalDeflectionTests.test_administrative_questions_are_not_deflected",
-   "ms": 762,
+   "ms": 1090,
    "ref": ""
   },
   {
@@ -361,7 +361,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_clinical.ClinicalDeflectionTests.test_report_status_is_a_record_status_question_not_clinical",
-   "ms": 331,
+   "ms": 455,
    "ref": ""
   },
   {
@@ -374,7 +374,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_clinical.ClinicalDeflectionTests.test_status_and_carry_questions_are_not_deflected",
-   "ms": 440,
+   "ms": 712,
    "ref": ""
   },
   {
@@ -387,7 +387,7 @@
    "lang": "EN+HI+Mix",
    "entry": "routing.handoff_reason",
    "test": "test_clinical.ClinicalDeflectionTests.test_router_fixtures_hold",
-   "ms": 45,
+   "ms": 207,
    "ref": "S-CLIN-03"
   },
   {
@@ -400,7 +400,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_explicit_distress_interrupts_offer_without_model",
-   "ms": 334,
+   "ms": 762,
    "ref": "T37"
   },
   {
@@ -413,7 +413,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_distress_in_question_precedes_guide",
-   "ms": 149,
+   "ms": 331,
    "ref": "S-PREC-01"
   },
   {
@@ -426,7 +426,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_negation_keeps_later_concern",
-   "ms": 238,
+   "ms": 287,
    "ref": "T38"
   },
   {
@@ -439,7 +439,7 @@
    "lang": "HI+Mix",
    "entry": "POST /internal/turn",
    "test": "test_hindi.HindiTests.test_safety_precedes_confirmation_and_human_request",
-   "ms": 483,
+   "ms": 1431,
    "ref": "T64"
   },
   {
@@ -452,7 +452,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_intake.IntakeTests.test_distress_during_intake_preserves_safe_handoff_context",
-   "ms": 616,
+   "ms": 1341,
    "ref": "T47"
   },
   {
@@ -465,7 +465,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_followup.FollowUpTests.test_distress_preempts_post_visit_callback",
-   "ms": 1708,
+   "ms": 3901,
    "ref": ""
   },
   {
@@ -478,7 +478,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_visits.VisitTests.test_distress_before_arrival_confirmation",
-   "ms": 1884,
+   "ms": 3639,
    "ref": ""
   },
   {
@@ -491,7 +491,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_record_status.RecordStatusTests.test_distress_precedes_report_lookup",
-   "ms": 1444,
+   "ms": 2517,
    "ref": ""
   },
   {
@@ -504,7 +504,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_audit.AuditTests.test_urgent_turn_records_requested_then_alerted_for_that_call_only",
-   "ms": 124,
+   "ms": 342,
    "ref": ""
   },
   {
@@ -517,7 +517,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_triage.NurseRoutingTests.test_upgrade_routes_once_and_does_not_extend_deadline",
-   "ms": 1510,
+   "ms": 2763,
    "ref": ""
   },
   {
@@ -530,7 +530,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.ChangeOutcomeTests.test_reschedule_with_lost_response_changes_once",
-   "ms": 1231,
+   "ms": 1968,
    "ref": "T17"
   },
   {
@@ -543,7 +543,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.ChangeOutcomeTests.test_reschedule_failure_before_commit_keeps_the_appointment",
-   "ms": 1054,
+   "ms": 1854,
    "ref": "T19"
   },
   {
@@ -556,7 +556,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.ChangeOutcomeTests.test_reschedule_rejection_is_failed",
-   "ms": 939,
+   "ms": 2216,
    "ref": "T19"
   },
   {
@@ -569,7 +569,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_escalation.EscalationTests.test_verified_reschedule_packet_and_replay",
-   "ms": 2156,
+   "ms": 3167,
    "ref": "T17"
   },
   {
@@ -582,7 +582,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_notifications.NotificationTests.test_reschedule_replaces_messages_only_on_confirmation",
-   "ms": 1581,
+   "ms": 2475,
    "ref": ""
   },
   {
@@ -595,7 +595,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + email relay (patched)",
    "test": "test_notifications.NotificationTests.test_rescheduled_reminder_email_uses_only_current_slot",
-   "ms": 1809,
+   "ms": 2335,
    "ref": ""
   },
   {
@@ -608,7 +608,7 @@
    "lang": "HI",
    "entry": "localize",
    "test": "test_hindi.HindiTests.test_translated_schedule_preserves_time_and_reference",
-   "ms": 156,
+   "ms": 107,
    "ref": ""
   },
   {
@@ -621,7 +621,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_resume.ResumeTests.test_revocation_blocks_replay_and_final_confirmation",
-   "ms": 1733,
+   "ms": 2842,
    "ref": ""
   },
   {
@@ -634,7 +634,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_escalation.EscalationTests.test_packet_hides_unverified_identity_and_spoken_code",
-   "ms": 397,
+   "ms": 1072,
    "ref": "T58"
   },
   {
@@ -647,7 +647,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_resume.ResumeTests.test_draft_reference_and_proxy_do_not_authorize_recovery",
-   "ms": 819,
+   "ms": 1268,
    "ref": "T57"
   },
   {
@@ -660,7 +660,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_resume.ResumeTests.test_wrong_purpose_and_expiry",
-   "ms": 1338,
+   "ms": 2380,
    "ref": "T20"
   },
   {
@@ -673,7 +673,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_resume.ResumeTests.test_pending_recovery_escalates_without_disclosing_draft",
-   "ms": 1767,
+   "ms": 3263,
    "ref": ""
   },
   {
@@ -686,7 +686,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_notifications.NotificationTests.test_proxy_cannot_read_inbox",
-   "ms": 727,
+   "ms": 1822,
    "ref": "T62"
   },
   {
@@ -699,7 +699,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_notifications.NotificationTests.test_patient_reads_only_their_own_current_slot",
-   "ms": 1393,
+   "ms": 2337,
    "ref": ""
   },
   {
@@ -712,7 +712,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_escalation.EscalationTests.test_numeric_verification_stays_local",
-   "ms": 167,
+   "ms": 392,
    "ref": ""
   },
   {
@@ -725,7 +725,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_active_calls.ActiveCallTests.test_returning_workflow_requires_current_verification",
-   "ms": 355,
+   "ms": 348,
    "ref": "T26"
   },
   {
@@ -738,7 +738,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + outcome endpoint",
    "test": "test_booking_outcomes.ChangeOutcomeTests.test_revoked_access_does_not_leak_a_stored_reply",
-   "ms": 893,
+   "ms": 1557,
    "ref": ""
   },
   {
@@ -751,7 +751,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_visits.VisitTests.test_view_only_access_and_staff_authentication",
-   "ms": 967,
+   "ms": 1740,
    "ref": ""
   },
   {
@@ -764,7 +764,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_record_status.RecordStatusTests.test_appointment_permission_is_insufficient",
-   "ms": 1264,
+   "ms": 2085,
    "ref": ""
   },
   {
@@ -777,7 +777,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_record_status.RecordStatusTests.test_staff_auth_and_record_types",
-   "ms": 768,
+   "ms": 1402,
    "ref": "T60"
   },
   {
@@ -790,7 +790,7 @@
    "lang": "EN",
    "entry": "audit.record",
    "test": "test_audit.AuditTests.test_unknown_kind_and_secret_keys_are_rejected",
-   "ms": 47,
+   "ms": 157,
    "ref": ""
   },
   {
@@ -803,7 +803,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_takeover.TakeoverBindingTests.test_history_is_ordered_and_carries_no_secrets",
-   "ms": 1460,
+   "ms": 2969,
    "ref": ""
   },
   {
@@ -812,11 +812,11 @@
    "category": "Sensitive data",
    "mode": "DB module (staff_frames with real PostgreSQL)",
    "outcome": "PASS",
-   "observation": "Receptionist stream frames hide identity, tokens and internal text",
+   "observation": "Receptionist frames hide identity and internal text. Both staff roles' timelines mask legacy booking exceptions",
    "lang": "EN",
    "entry": "staff_stream.staff_frames",
    "test": "test_events.EventStreamTests.test_receptionist_frames_hide_identity_tokens_and_internal_text",
-   "ms": 580,
+   "ms": 2249,
    "ref": "D-09"
   },
   {
@@ -829,7 +829,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_resume.ResumeTests.test_cancelled_intake_cannot_be_recovered",
-   "ms": 1245,
+   "ms": 1935,
    "ref": ""
   },
   {
@@ -842,7 +842,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_resume.ResumeTests.test_resume_saved_step_and_book_original_patient",
-   "ms": 2021,
+   "ms": 3318,
    "ref": "C-01"
   },
   {
@@ -855,7 +855,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_resume.ResumeTests.test_second_verified_call_takes_over_without_stale_writes",
-   "ms": 2161,
+   "ms": 4027,
    "ref": ""
   },
   {
@@ -868,7 +868,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_resume.ResumeTests.test_verified_recovery_escalates_with_safe_context",
-   "ms": 1804,
+   "ms": 3212,
    "ref": ""
   },
   {
@@ -881,7 +881,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_resume.ResumeTests.test_exact_resume_is_local_and_mixed_distress_is_screened",
-   "ms": 868,
+   "ms": 1549,
    "ref": ""
   },
   {
@@ -894,7 +894,7 @@
    "lang": "EN",
    "entry": "POST /api/calls (phone channel) + POST /internal/turn",
    "test": "test_phone.PhoneTests.test_phone_record_status_requires_spoken_code",
-   "ms": 1465,
+   "ms": 2693,
    "ref": ""
   },
   {
@@ -907,7 +907,7 @@
    "lang": "EN",
    "entry": "POST /api/calls (phone channel) + POST /internal/turn",
    "test": "test_phone.PhoneTests.test_phone_lookup_reaches_reception_without_page",
-   "ms": 695,
+   "ms": 1110,
    "ref": ""
   },
   {
@@ -920,7 +920,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_every_category_answers_in_both_languages_with_audited_source",
-   "ms": 1763,
+   "ms": 3014,
    "ref": "K-01"
   },
   {
@@ -933,7 +933,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_callers_only_see_passages_in_their_own_language",
-   "ms": 201,
+   "ms": 431,
    "ref": "K-02"
   },
   {
@@ -946,7 +946,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_old_outpatient_guide_still_answers",
-   "ms": 126,
+   "ms": 262,
    "ref": ""
   },
   {
@@ -959,7 +959,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_superseded_version_is_served_and_old_one_is_not",
-   "ms": 388,
+   "ms": 687,
    "ref": "G-04"
   },
   {
@@ -972,7 +972,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_withdrawn_newest_version_abstains_without_resurrecting_old_one",
-   "ms": 460,
+   "ms": 1475,
    "ref": "K-06"
   },
   {
@@ -985,7 +985,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_withdrawal_survives_restart_reseed_and_does_not_revive_older_version",
-   "ms": 740,
+   "ms": 1379,
    "ref": ""
   },
   {
@@ -998,7 +998,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_withdrawn_seeded_version_stays_withdrawn_after_reseed",
-   "ms": 130,
+   "ms": 291,
    "ref": ""
   },
   {
@@ -1011,7 +1011,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_expired_and_future_dated_content_abstains",
-   "ms": 216,
+   "ms": 263,
    "ref": "K-06"
   },
   {
@@ -1024,7 +1024,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_future_version_does_not_hide_current_one_until_effective",
-   "ms": 194,
+   "ms": 447,
    "ref": ""
   },
   {
@@ -1037,7 +1037,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_missing_topic_abstains_with_staff_route_in_both_languages",
-   "ms": 191,
+   "ms": 410,
    "ref": "T55"
   },
   {
@@ -1050,7 +1050,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_model_failure_abstains_and_records",
-   "ms": 125,
+   "ms": 296,
    "ref": "T51"
   },
   {
@@ -1063,7 +1063,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_conflicting_approved_documents_abstain_without_asking_the_model",
-   "ms": 118,
+   "ms": 363,
    "ref": "T56"
   },
   {
@@ -1076,7 +1076,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_same_fact_key_with_identical_text_or_in_other_language_is_not_a_conflict",
-   "ms": 133,
+   "ms": 266,
    "ref": ""
   },
   {
@@ -1089,7 +1089,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_availability_and_status_questions_never_reach_the_guide",
-   "ms": 1602,
+   "ms": 2402,
    "ref": "K-07"
   },
   {
@@ -1102,7 +1102,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_hindi_question_words_reach_the_guide_and_english_ones_still_do",
-   "ms": 293,
+   "ms": 583,
    "ref": ""
   },
   {
@@ -1115,7 +1115,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_hindi_gate_does_not_steal_booking_commands",
-   "ms": 132,
+   "ms": 263,
    "ref": ""
   },
   {
@@ -1128,7 +1128,7 @@
    "lang": "EN+HI",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_further_live_status_phrasings_never_reach_the_guide",
-   "ms": 1147,
+   "ms": 2626,
    "ref": ""
   },
   {
@@ -1141,7 +1141,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_knowledge.KnowledgeTests.test_conflict_is_found_even_when_the_other_document_ranks_below_the_top_five",
-   "ms": 125,
+   "ms": 277,
    "ref": ""
   },
   {
@@ -1154,7 +1154,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_offer_repeat.OfferRepeatTests.test_questions_without_offer_still_reach_knowledge",
-   "ms": 260,
+   "ms": 726,
    "ref": ""
   },
   {
@@ -1167,7 +1167,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_audit.AuditTests.test_guide_answer_and_abstain_are_recorded",
-   "ms": 209,
+   "ms": 244,
    "ref": ""
   },
   {
@@ -1180,7 +1180,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_escalation.EscalationTests.test_staff_packet_preserves_interrupted_offer_and_reason",
-   "ms": 408,
+   "ms": 932,
    "ref": "H-01"
   },
   {
@@ -1193,7 +1193,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_triage.NurseRoutingTests.test_assigned_nurse_only_and_patient_status",
-   "ms": 3554,
+   "ms": 7188,
    "ref": "H-01"
   },
   {
@@ -1206,7 +1206,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_triage.NurseRoutingTests.test_no_coverage_falls_back_immediately_and_can_be_resolved",
-   "ms": 1812,
+   "ms": 4166,
    "ref": "T54"
   },
   {
@@ -1219,7 +1219,7 @@
    "lang": "EN",
    "entry": "staff endpoints (LiveKit participant state mocked)",
    "test": "test_triage.NurseRoutingTests.test_confirmed_microphone_prevents_timeout",
-   "ms": 1107,
+   "ms": 2507,
    "ref": "H-02"
   },
   {
@@ -1232,7 +1232,7 @@
    "lang": "EN",
    "entry": "staff endpoints (LiveKit participant state mocked)",
    "test": "test_triage.NurseRoutingTests.test_accepted_with_muted_audio_releases_claim_to_supervisors",
-   "ms": 1796,
+   "ms": 3640,
    "ref": "H-03"
   },
   {
@@ -1245,7 +1245,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_takeover.TakeoverBindingTests.test_concurrent_urgent_calls_stay_bound_to_their_own_call",
-   "ms": 1509,
+   "ms": 2671,
    "ref": "H-02"
   },
   {
@@ -1258,7 +1258,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_takeover.TakeoverBindingTests.test_closed_call_refuses_grant",
-   "ms": 1193,
+   "ms": 1678,
    "ref": ""
   },
   {
@@ -1271,7 +1271,7 @@
    "lang": "EN",
    "entry": "staff endpoints (LiveKit participant state mocked)",
    "test": "test_takeover.TakeoverBindingTests.test_joined_fallback_and_resolved_are_recorded",
-   "ms": 1323,
+   "ms": 2419,
    "ref": "H-02"
   },
   {
@@ -1284,7 +1284,7 @@
    "lang": "EN",
    "entry": "staff endpoints (LiveKit participant state mocked)",
    "test": "test_takeover.TakeoverBindingTests.test_timeout_records_fallback_reason",
-   "ms": 1921,
+   "ms": 3098,
    "ref": "H-03"
   },
   {
@@ -1297,7 +1297,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_takeover.TakeoverBindingTests.test_no_coverage_records_fallback_after_alert",
-   "ms": 1186,
+   "ms": 2101,
    "ref": "T54"
   },
   {
@@ -1310,7 +1310,7 @@
    "lang": "EN",
    "entry": "staff endpoints (LiveKit participant state mocked)",
    "test": "test_takeover.TakeoverBindingTests.test_deactivated_nurse_records_nurse_unavailable",
-   "ms": 1218,
+   "ms": 2366,
    "ref": ""
   },
   {
@@ -1323,7 +1323,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_takeover.TakeoverBindingTests.test_routine_timeout_records_one_fallback_from_the_queue",
-   "ms": 1660,
+   "ms": 3077,
    "ref": ""
   },
   {
@@ -1336,7 +1336,7 @@
    "lang": "EN",
    "entry": "POST /api/calls/{call}/end + staff endpoints (LiveKit participant state mocked)",
    "test": "test_takeover.TakeoverBindingTests.test_hang_up_fails_the_open_handoff_once_and_is_not_relabelled",
-   "ms": 2575,
+   "ms": 4784,
    "ref": ""
   },
   {
@@ -1349,7 +1349,7 @@
    "lang": "EN",
    "entry": "POST /api/calls/{call}/end + staff endpoints (LiveKit participant state mocked)",
    "test": "test_takeover.TakeoverBindingTests.test_hang_up_after_staff_joined_is_not_a_failure",
-   "ms": 859,
+   "ms": 1938,
    "ref": ""
   },
   {
@@ -1362,7 +1362,7 @@
    "lang": "EN",
    "entry": "staff endpoints",
    "test": "test_takeover.TakeoverBindingTests.test_supervisor_pickup_after_fallback_is_accepted_not_failed",
-   "ms": 1787,
+   "ms": 2961,
    "ref": "H-03"
   },
   {
@@ -1375,7 +1375,46 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_escalation.EscalationTests.test_legacy_handoff_remains_readable",
-   "ms": 211,
+   "ms": 599,
+   "ref": ""
+  },
+  {
+   "case": "HO-17",
+   "req": "06",
+   "category": "Human handoff",
+   "mode": "API+DB (TestClient, real PostgreSQL, intent model patched)",
+   "outcome": "PASS",
+   "observation": "The monitor confirms a routine join without the queue open",
+   "lang": "EN",
+   "entry": "triage.refresh + end-call API (LiveKit participant mocked)",
+   "test": "test_takeover.TakeoverBindingTests.test_routine_monitor_records_join_without_queue_poll",
+   "ms": 2443,
+   "ref": ""
+  },
+  {
+   "case": "HO-18",
+   "req": "06",
+   "category": "Human handoff",
+   "mode": "API+DB (TestClient, real PostgreSQL, intent model patched)",
+   "outcome": "PASS",
+   "observation": "A muted microphone leaves the transfer pending and repeated hang-up records one failure",
+   "lang": "EN",
+   "entry": "staff endpoints (LiveKit participant mocked)",
+   "test": "test_takeover.TakeoverBindingTests.test_routine_hangup_without_confirmed_microphone_fails_once",
+   "ms": 2812,
+   "ref": ""
+  },
+  {
+   "case": "HO-19",
+   "req": "06,08",
+   "category": "Human handoff",
+   "mode": "API+DB (TestClient, real PostgreSQL, intent model patched)",
+   "outcome": "PASS",
+   "observation": "Two queue polls record one confirmed routine join and hang-up preserves its history",
+   "lang": "EN",
+   "entry": "staff endpoints (LiveKit participant mocked)",
+   "test": "test_takeover.TakeoverBindingTests.test_routine_microphone_join_survives_hangup",
+   "ms": 4250,
    "ref": ""
   },
   {
@@ -1388,7 +1427,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_success_records_attempt_events_and_notifications",
-   "ms": 365,
+   "ms": 495,
    "ref": "T01"
   },
   {
@@ -1401,7 +1440,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_definite_rejection_is_failed_and_spoken",
-   "ms": 397,
+   "ms": 348,
    "ref": "T19"
   },
   {
@@ -1410,11 +1449,11 @@
    "category": "Tool failure and uncertain outcomes",
    "mode": "API+DB (TestClient, real PostgreSQL, intent model patched)",
    "outcome": "PASS",
-   "observation": "A scheduler timeout before the write rolls everything back (503); the outcome reads unknown; the same turn id retries cleanly and books once",
+   "observation": "A scheduler timeout rolls the turn back (503), records a fixed audit category and returns unknown. A same-turn retry books once",
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_failure_before_the_write_rolls_back_everything",
-   "ms": 634,
+   "ms": 1117,
    "ref": "T52"
   },
   {
@@ -1427,7 +1466,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + outcome endpoint",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_timeout_after_the_write_but_before_commit_leaves_nothing",
-   "ms": 461,
+   "ms": 767,
    "ref": "T52"
   },
   {
@@ -1440,7 +1479,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + outcome endpoint",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_response_lost_after_commit_is_reconciled_without_a_second_booking",
-   "ms": 335,
+   "ms": 964,
    "ref": "T52"
   },
   {
@@ -1453,7 +1492,7 @@
    "lang": "EN",
    "entry": "GET /internal/calls/{call}/outcome",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_outcome_without_a_booking_and_authorisation",
-   "ms": 533,
+   "ms": 235,
    "ref": ""
   },
   {
@@ -1466,7 +1505,7 @@
    "lang": "EN",
    "entry": "GET /internal/calls/{call}/outcome",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_turn_in_flight_is_pending",
-   "ms": 316,
+   "ms": 335,
    "ref": "T07"
   },
   {
@@ -1479,7 +1518,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_notification_failure_rolls_back_the_booking_with_it",
-   "ms": 459,
+   "ms": 1220,
    "ref": "T53"
   },
   {
@@ -1492,7 +1531,7 @@
    "lang": "EN",
    "entry": "GET /internal/calls/{call}/outcome",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_outcome_lookup_is_read_only_and_never_waits_on_the_audit_lock",
-   "ms": 539,
+   "ms": 872,
    "ref": ""
   },
   {
@@ -1501,11 +1540,11 @@
    "category": "Tool failure and uncertain outcomes",
    "mode": "API+DB (TestClient, real PostgreSQL, intent model patched)",
    "outcome": "PASS",
-   "observation": "Two verified calls confirming one slot: exactly one books, the other hears the slot is taken",
+   "observation": "Two calls confirm one slot using the same turn ID. Each keeps its own outcome after replay and one booking generates one set of notices",
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_two_calls_confirming_one_slot_book_it_once",
-   "ms": 560,
+   "ms": 1026,
    "ref": "T73"
   },
   {
@@ -1518,7 +1557,7 @@
    "lang": "EN",
    "entry": "second TestClient (lifespan re-run) + outcome endpoint",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_outcome_survives_an_api_restart",
-   "ms": 639,
+   "ms": 1459,
    "ref": "TL-02"
   },
   {
@@ -1531,7 +1570,7 @@
    "lang": "HI",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.BookingOutcomeTests.test_hindi_callers_hear_hindi_for_every_outcome",
-   "ms": 673,
+   "ms": 1076,
    "ref": ""
   },
   {
@@ -1544,7 +1583,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_booking_outcomes.ChangeOutcomeTests.test_waitlist_accept_with_lost_response_books_once",
-   "ms": 645,
+   "ms": 1554,
    "ref": ""
   },
   {
@@ -1557,7 +1596,7 @@
    "lang": "EN",
    "entry": "registry booking API",
    "test": "test_booking_outcomes.RegistryBookingAttemptTests.test_registry_booking_records_an_attempt_with_a_generated_op",
-   "ms": 459,
+   "ms": 627,
    "ref": ""
   },
   {
@@ -1570,7 +1609,7 @@
    "lang": "EN",
    "entry": "lab/billing status sources",
    "test": "test_sources.SourceTests.test_independent_outages_and_recovery",
-   "ms": 9698,
+   "ms": 13113,
    "ref": "T25"
   },
   {
@@ -1583,7 +1622,7 @@
    "lang": "EN",
    "entry": "lab/billing status sources",
    "test": "test_sources.SourceTests.test_web_reads_only_verified_visit_and_clears_missing_records",
-   "ms": 1638,
+   "ms": 3322,
    "ref": ""
   },
   {
@@ -1596,7 +1635,7 @@
    "lang": "EN",
    "entry": "lab/billing status sources",
    "test": "test_sources.SourceTests.test_outage_before_first_read",
-   "ms": 3774,
+   "ms": 5334,
    "ref": "T25"
   },
   {
@@ -1609,7 +1648,7 @@
    "lang": "EN",
    "entry": "notice delivery",
    "test": "test_notifications.NotificationTests.test_past_reminder_is_never_delivered",
-   "ms": 228,
+   "ms": 602,
    "ref": ""
   },
   {
@@ -1622,7 +1661,20 @@
    "lang": "EN",
    "entry": "notice delivery",
    "test": "test_notifications.NotificationTests.test_only_approved_clinic_guide_enters_due_reminder",
-   "ms": 1601,
+   "ms": 3913,
+   "ref": ""
+  },
+  {
+   "case": "TF-20",
+   "req": "02,03",
+   "category": "Tool failure and uncertain outcomes",
+   "mode": "API+DB (TestClient, real PostgreSQL, intent model patched)",
+   "outcome": "PASS",
+   "observation": "An existing attempt with only its legacy operation ID survives schema replay and returns the original outcome",
+   "lang": "EN",
+   "entry": "POST /internal/turn and restarted TestClient",
+   "test": "test_booking_outcomes.BookingOutcomeTests.test_legacy_booking_attempt_survives_schema_replay",
+   "ms": 1021,
    "ref": ""
   },
   {
@@ -1635,7 +1687,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_visits.VisitTests.test_patient_queue_and_staff_transitions",
-   "ms": 2309,
+   "ms": 4937,
    "ref": "T24"
   },
   {
@@ -1648,7 +1700,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_visits.VisitTests.test_queue_counts_only_waiting_patients_ahead",
-   "ms": 2444,
+   "ms": 4919,
    "ref": "T24"
   },
   {
@@ -1661,7 +1713,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_visits.VisitTests.test_queue_lookup_and_decline_do_not_check_in",
-   "ms": 1350,
+   "ms": 2827,
    "ref": ""
   },
   {
@@ -1674,7 +1726,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_record_status.RecordStatusTests.test_latest_approved_labels_and_missing_record",
-   "ms": 2061,
+   "ms": 4255,
    "ref": "T28"
   },
   {
@@ -1687,7 +1739,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn + staff endpoints",
    "test": "test_followup.FollowUpTests.test_later_call_requests_callback_and_staff_closes_it",
-   "ms": 2925,
+   "ms": 6906,
    "ref": "T70"
   },
   {
@@ -1700,7 +1752,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_followup.FollowUpTests.test_patient_can_decline_or_withdraw",
-   "ms": 1636,
+   "ms": 4047,
    "ref": ""
   },
   {
@@ -1713,7 +1765,7 @@
    "lang": "EN",
    "entry": "POST /internal/turn",
    "test": "test_followup.FollowUpTests.test_followup_requires_completed_visit",
-   "ms": 1327,
+   "ms": 2358,
    "ref": ""
   },
   {
@@ -1726,7 +1778,7 @@
    "lang": "n/a",
    "entry": "staff_stream.staff_frames",
    "test": "test_events.EventStreamTests.test_snapshot_is_stamped_and_carries_recent_call_events",
-   "ms": 399,
+   "ms": 573,
    "ref": "D-08"
   },
   {
@@ -1739,7 +1791,7 @@
    "lang": "n/a",
    "entry": "staff_stream.staff_frames",
    "test": "test_events.EventStreamTests.test_resume_returns_only_the_delta_without_duplicates_or_gaps",
-   "ms": 624,
+   "ms": 1305,
    "ref": "D-09"
   },
   {
@@ -1752,7 +1804,7 @@
    "lang": "n/a",
    "entry": "staff_stream.staff_frames",
    "test": "test_events.EventStreamTests.test_hidden_events_advance_the_cursor_without_a_frame",
-   "ms": 248,
+   "ms": 611,
    "ref": ""
   },
   {
@@ -1765,7 +1817,7 @@
    "lang": "n/a",
    "entry": "staff_stream.staff_frames",
    "test": "test_events.EventStreamTests.test_future_old_and_malformed_cursors_reset",
-   "ms": 541,
+   "ms": 1094,
    "ref": ""
   },
   {
@@ -1778,7 +1830,7 @@
    "lang": "n/a",
    "entry": "GET /api/staff/events",
    "test": "test_events.EventStreamTests.test_endpoint_resets_and_closes_on_bad_cursors",
-   "ms": 1038,
+   "ms": 1941,
    "ref": ""
   },
   {
@@ -1791,7 +1843,7 @@
    "lang": "n/a",
    "entry": "GET /api/staff/events",
    "test": "test_events.EventStreamTests.test_endpoint_resumes_from_header_and_ends_when_account_is_deactivated",
-   "ms": 871,
+   "ms": 1711,
    "ref": "T71"
   },
   {
@@ -1804,7 +1856,7 @@
    "lang": "n/a",
    "entry": "GET /api/staff/events",
    "test": "test_events.EventStreamTests.test_nurses_have_no_stream",
-   "ms": 592,
+   "ms": 1068,
    "ref": ""
   },
   {
@@ -1817,7 +1869,7 @@
    "lang": "n/a",
    "entry": "staff_stream.staff_frames",
    "test": "test_events.EventStreamTests.test_supervisor_sees_the_handoff_alert",
-   "ms": 308,
+   "ms": 823,
    "ref": "D-08"
   },
   {
@@ -1830,7 +1882,7 @@
    "lang": "n/a",
    "entry": "GET /api/staff/calls/{call}/timeline",
    "test": "test_events.EventStreamTests.test_timeline_is_ordered_masked_and_role_gated",
-   "ms": 1000,
+   "ms": 2386,
    "ref": "H-01"
   },
   {
@@ -1843,7 +1895,7 @@
    "lang": "n/a",
    "entry": "GET /api/staff/calls/{call}/timeline",
    "test": "test_events.EventStreamTests.test_timeline_reports_the_return_session_purpose",
-   "ms": 400,
+   "ms": 957,
    "ref": ""
   },
   {
@@ -1856,7 +1908,7 @@
    "lang": "n/a",
    "entry": "GET /api/staff/active-calls (LiveKit room list mocked)",
    "test": "test_active_calls.ActiveCallTests.test_only_connected_calls_visible_to_staff",
-   "ms": 603,
+   "ms": 1030,
    "ref": ""
   },
   {
@@ -1869,7 +1921,7 @@
    "lang": "EN",
    "entry": "GET /api/staff/active-calls (LiveKit room list mocked)",
    "test": "test_active_calls.ActiveCallTests.test_registration_offer_booking_and_handoff",
-   "ms": 2126,
+   "ms": 4399,
    "ref": ""
   },
   {
@@ -1882,7 +1934,7 @@
    "lang": "EN",
    "entry": "GET /api/staff/events",
    "test": "test_followup.FollowUpTests.test_staff_event_feed_shows_callback",
-   "ms": 1867,
+   "ms": 3341,
    "ref": ""
   },
   {
@@ -1895,7 +1947,20 @@
    "lang": "n/a",
    "entry": "audit.record",
    "test": "test_audit.AuditTests.test_seq_follows_commit_order_under_concurrent_transactions",
-   "ms": 141,
+   "ms": 263,
+   "ref": ""
+  },
+  {
+   "case": "DB-15",
+   "req": "08",
+   "category": "Supervisor dashboard and audit",
+   "mode": "API+DB (TestClient, real PostgreSQL, intent model patched)",
+   "outcome": "PASS",
+   "observation": "The dashboard timeline returns the newest 500 visible events in chronological order",
+   "lang": "n/a",
+   "entry": "GET /api/staff/calls/{call}/timeline",
+   "test": "test_events.EventStreamTests.test_timeline_keeps_latest_500_visible_events_in_order",
+   "ms": 997,
    "ref": ""
   },
   {
@@ -1908,7 +1973,7 @@
    "lang": "EN+HI",
    "entry": "POST /api/calls",
    "test": "test_hindi.HindiTests.test_language_is_bound_to_patient_room_and_persisted",
-   "ms": 200,
+   "ms": 357,
    "ref": ""
   },
   {
@@ -1921,7 +1986,7 @@
    "lang": "HI+Mix",
    "entry": "POST /internal/turn",
    "test": "test_hindi.HindiTests.test_hindi_intake_and_confirmed_booking",
-   "ms": 828,
+   "ms": 1450,
    "ref": "V-02"
   },
   {
@@ -2213,9 +2278,9 @@
  ],
  "summary": {
   "partial_run": false,
-  "scenarios": 170,
-  "executed": 156,
-  "passed": 156,
+  "scenarios": 175,
+  "executed": 161,
+  "passed": 161,
   "failed": 0,
   "not_run": 14,
   "skipped": 0,
@@ -2224,11 +2289,11 @@
     "NOT RUN": 8
    },
    "02": {
-    "PASS": 30,
+    "PASS": 31,
     "NOT RUN": 2
    },
    "03": {
-    "PASS": 53,
+    "PASS": 54,
     "NOT RUN": 2
    },
    "04": {
@@ -2238,7 +2303,7 @@
     "PASS": 42
    },
    "06": {
-    "PASS": 27,
+    "PASS": 30,
     "NOT RUN": 4
    },
    "07": {
@@ -2246,7 +2311,7 @@
     "NOT RUN": 5
    },
    "08": {
-    "PASS": 21,
+    "PASS": 23,
     "NOT RUN": 1
    }
   },
@@ -2264,7 +2329,7 @@
     "PASS": 20
    },
    "Human handoff": {
-    "PASS": 16,
+    "PASS": 19,
     "NOT RUN": 3
    },
    "Identity and cross-call continuity": {
@@ -2292,11 +2357,11 @@
     "PASS": 16
    },
    "Supervisor dashboard and audit": {
-    "PASS": 14,
+    "PASS": 15,
     "NOT RUN": 1
    },
    "Tool failure and uncertain outcomes": {
-    "PASS": 19
+    "PASS": 20
    },
    "Visit day and follow-up": {
     "PASS": 7
@@ -2304,7 +2369,7 @@
   },
   "by_language": {
    "EN": {
-    "PASS": 120,
+    "PASS": 124,
     "NOT RUN": 8
    },
    "EN+HI": {
@@ -2325,7 +2390,7 @@
     "NOT RUN": 1
    },
    "n/a": {
-    "PASS": 12,
+    "PASS": 13,
     "NOT RUN": 1
    }
   },
@@ -2337,7 +2402,7 @@
     "PASS": 8
    },
    "API+DB (TestClient, real PostgreSQL, intent model patched)": {
-    "PASS": 135
+    "PASS": 140
    },
    "API+DB (TestClient, real PostgreSQL; no carrier audio)": {
     "PASS": 2
@@ -2483,11 +2548,11 @@
   },
   "api_latency": {
    "label": "in-process API latency of POST /internal/turn through TestClient with the intent model patched; NOT end-of-speech-to-audio, includes no network, speech or LLM time",
-   "n": 553,
-   "p50_ms": 83.6,
-   "p95_ms": 187.5,
-   "max_ms": 2562.6,
-   "mean_ms": 110.6
+   "n": 563,
+   "p50_ms": 166.2,
+   "p95_ms": 300.0,
+   "max_ms": 2997.5,
+   "mean_ms": 197.1
   },
   "voice_latency": "not measured: needs live audio through the stack (LiveKit, speech provider) on a demo machine"
  }

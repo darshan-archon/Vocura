@@ -81,4 +81,4 @@ Buyer demand and pricing are unknown.
 
 ## Known limits
 
-Synthetic data only; not clinically validated; Hindi guide and deflection text awaits native-speaker review; live audio, browsers and phone have not been exercised on the development machine; local speech models are not downloaded. The full list is in [Limitations](EVALUATION.md#limitations). See [demo runbook](DEMO_RUNBOOK.md), [integration contract](INTEGRATION.md) and [consolidation record](CONSOLIDATION.md).
+Synthetic data only; not clinically validated; Hindi guide and deflection text awaits native-speaker review; the dashboard timeline was tested in headless Chrome with simulated traffic, while live audio, full-stack browser journeys and phone remain unverified; local speech models are not downloaded. The full list is in [Limitations](EVALUATION.md#limitations). See [demo runbook](DEMO_RUNBOOK.md), [integration contract](INTEGRATION.md) and [consolidation record](CONSOLIDATION.md).

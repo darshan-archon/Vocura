@@ -95,6 +95,7 @@ Prerequisites: a disposable nurse account, selected under **Triage coverage** by
 | Bill and report status labels, source outages and recovery | Verified here [VS-04, TF-15 to TF-17] |
 | Follow-up callback and its staff event | Verified here [VS-05 to VS-07, DB-13] |
 | Phone-channel status inquiry with a spoken code (no carrier) | Verified here [CT-05, CT-06] |
+| Timeline switching, late responses, updates beyond 50 events | Headless Chrome with synthetic network traffic: build `apps/web` and run `node tests/browser/timeline.mjs` from the repository root. Requires the locked dependencies in `tests/browser` and installed Chrome. |
 | Event stream resume and reset, role-masked frames | HTTP and database frame checks [DB-02 to DB-08, SD-15]; no browser drop test exists |
 | Carrier audio, real number, dashboards in a browser | Needs the stack, a Twilio number, Chrome: `check_phone.py`, `check_journey.py`. Not run. |
 

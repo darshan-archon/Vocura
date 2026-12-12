@@ -24,7 +24,7 @@ The surfaces below are the ones the code serves on this branch (`services/api/ma
 
 ### Booking outcome vocabulary
 
-`booking_attempts(op_id, call_id, kind, slot, status, ref, error)` is keyed by the confirming turn's `turn_id`. `kind` is `book`, `reschedule` or `waitlist`. `status` is `pending`, `succeeded`, `failed` or `unknown`. A definite rejection (slot taken, no longer available) is recorded `failed` with the spoken reason. A scheduler failure or timeout rolls the whole turn back (booking, notices, attempt row), the API answers 503 and records `booking.unknown` from a fresh connection; retrying the same `turn_id` is safe and books once. A notification-enqueue failure rolls the booking back with it (atomic by design). The registry API (`/api/registry/requests/{ref}/appointments`) writes an attempt with a generated operation id.
+Booking attempts identify a confirmation by `(call_id, turn_id)`. New rows use a separate UUID primary key, `op_id`. Existing rows retain their original primary keys and use `op_id` as the turn ID when `turn_id` is null. `kind` is `book`, `reschedule` or `waitlist`. `status` is `pending`, `succeeded`, `failed` or `unknown`. A definite rejection (slot taken, no longer available) is recorded `failed` with the spoken reason. A scheduler failure or timeout rolls the whole turn back (booking, notices, attempt row), the API answers 503 and records `booking.unknown` from a fresh connection; retrying the same `turn_id` is safe and books once. A notification-enqueue failure rolls the booking back with it (atomic by design). The registry API (`/api/registry/requests/{ref}/appointments`) writes an attempt with a generated operation id.
 
 ## Staff read and write surfaces
 
@@ -64,9 +64,9 @@ event: call
 data: {"seq": 305, "call": "<call uuid>", "kind": "handoff.alerted", "at": "2026-12-12T05:20:00+00:00", "detail": {"nurse": "<nurse login>", "fallback": false}}
 ```
 
-`GET /api/staff/calls/{call}/timeline` returns `{call, events: [...], fields: {intake, returnPurpose}}` for reception and supervisors: the oldest 500 visible events for this call in sequence order, role-masked, plus the extracted intake fields (the preferred name only for supervisors). 404 for an unknown call.
+`GET /api/staff/calls/{call}/timeline` returns `{call, events: [...], fields: {intake, returnPurpose}}` for reception and supervisors: the newest 500 visible events for this call in sequence order, role-masked, plus the extracted intake fields (the preferred name only for supervisors). 404 for an unknown call.
 
-Audited event kinds (`audit.py`): `turn.received knowledge.answered knowledge.abstained knowledge.conflict handoff.requested handoff.alerted handoff.accepted handoff.token_issued handoff.joined handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded booking.failed booking.unknown booking.reconciled notification.queued notification.failed`. The log refuses unknown kinds and any key whose name looks like a code, token, secret or password. The stream and timeline use the field lists in `staff_stream.SHOWN` and `SUPERVISOR_ONLY`.
+Audited event kinds (`audit.py`): `turn.received knowledge.answered knowledge.abstained knowledge.conflict handoff.requested handoff.alerted handoff.accepted handoff.token_issued handoff.joined handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded booking.failed booking.unknown booking.reconciled notification.queued notification.failed`. The log refuses unknown kinds and any key whose name looks like a code, token, secret or password. The stream and timeline expose the fields in `staff_stream.SHOWN`. Supervisors also see the fixed category `booking_transaction_failed` for unknown booking outcomes. This applies to historical events with free-text reasons.
 
 ## Handoff status and takeover
 
@@ -81,7 +81,7 @@ Patient-facing status (`triage.status`) for an urgent call:
 | `Supervisor joined` | A supervisor accepted the fallback and a microphone is confirmed. |
 | `Resolved` | Staff recorded an outcome. |
 
-Staff queue states on `GET /api/staff/handoffs` for non-urgent handoffs are `Queued`, `Accepted`, `Staff microphone connected`, `Fallback open`; a hung-up call shows `Call ended`.
+Staff queue states on `GET /api/staff/handoffs` for non-urgent handoffs are `Queued`, `Accepted`, `Staff microphone connected`, `Fallback open`; a hung-up call shows `Call ended`. The routine queue and the background monitor verify the staff microphone and persist the first confirmed join. Ending a joined routine call preserves its successful handoff history.
 
 History kinds (the `handoff.` prefix dropped in the `history` array): `requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback` (detail reason `timeout`, `no_coverage` or `nurse_unavailable`), `failed` (reason `call_closed`), `resolved`.
 
