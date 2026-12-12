@@ -362,6 +362,7 @@ def request_handoff(db, call_id, reason):
 
 OPTIONS = {"option one":0, "option two":1, "option three":2,
            "option 1":0, "option 2":1, "option 3":2}
+REPEAT = {"repeat","repeat the offer","what time","say that again","when is it","what time is it"}
 WAIT_COMMANDS = {"join waitlist", "waitlist status", "accept waitlist offer", "decline waitlist offer"}
 
 
@@ -408,6 +409,7 @@ def reply_for(db, turn, offered, paused):
         return returning
     if re.search(r"\b(bring|carry|paperwork|documents|check in|checkin)\b", words) or (
         re.match(r"^(what|where|which|when|how|do i need|is there)\b", words)
+        and not (offered and words in REPEAT)
         and not re.search(r"\b(slots?|available|book|reference)\b", words)
     ):
         return answer_question(db, turn.model_copy(update={"text":words}))
@@ -470,8 +472,11 @@ def reply_for(db, turn, offered, paused):
         return (f"Your {department} appointment is confirmed. Your reference is {ref}. "
                 f"For a return call, your demo patient number is {' '.join(str(patient))} "
                 "Contact the front desk for a one-time verification code.")
-    if offered and words in {"repeat","repeat the offer","what time","say that again"}:
-        return "The offered time is " + offered.strftime("%A %B %d at %I:%M %p") + " India time. Say yes confirm to book."
+    if offered and words in REPEAT:
+        if not valid:
+            db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
+            return "That offer expired. Ask for the next available appointment."
+        return f"The offered time is {spoken(offered)}. Say yes confirm to book."
     if offered:
         if words not in {"no","no thanks","cancel","never mind"}:
             return "Please confirm the offered time by saying yes confirm, or say cancel."

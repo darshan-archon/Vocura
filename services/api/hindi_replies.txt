@@ -33,6 +33,8 @@ Waitlist offer from {clinic} with {doctor} for {slot} India time. | प्रत
 Accept by {deadline} India time. | {deadline} भारतीय समय तक स्वीकार करें।
 Say accept waitlist offer or decline waitlist offer. | कहें, प्रतीक्षा सूची का प्रस्ताव स्वीकार करें या प्रतीक्षा सूची का प्रस्ताव अस्वीकार करें।
 That offer expired. | उस प्रस्ताव का समय समाप्त हो गया।
+The offered time is {slot} India time. | प्रस्तावित समय {slot} भारतीय समय है।
+Say yes confirm to book. | बुक करने के लिए कहें, पुष्टि करें।
 That choice is unavailable. | वह समय उपलब्ध नहीं है।
 Ask for the next available appointment. | अगला उपलब्ध समय पूछें।
 That offer expired or another patient has taken that slot. | इस समय का प्रस्ताव समाप्त हो गया है या यह समय किसी और ने बुक कर लिया है।
