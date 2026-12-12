@@ -318,3 +318,6 @@ CREATE TABLE IF NOT EXISTS booking_attempts (
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(), updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS booking_attempts_by_call ON booking_attempts(call_id, created_at);
+
+-- A caller who hangs up before staff join ends the handoff; the monitor must not relabel it as a timeout.
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS ended_at timestamptz;

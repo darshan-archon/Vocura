@@ -61,11 +61,14 @@ class AuditTests(ReceptionApiCase):
         other = uuid4()
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (other,))
         self.turn("I am terrified and I need help")
-        self.assertEqual([k for k, _ in kinds(self.db, self.call)], ["handoff.requested", "handoff.alerted"])
-        requested, alerted = (data for _, data in kinds(self.db, self.call))
+        events = kinds(self.db, self.call)
+        requested, alerted = events[0][1], events[1][1]
+        self.assertEqual([k for k, _ in events[:2]], ["handoff.requested", "handoff.alerted"])
         self.assertEqual(requested, {"reason": "Urgency or distress"})
         self.assertEqual(set(alerted), {"nurse", "fallback"})
         self.assertEqual(alerted["fallback"], alerted["nurse"] is None)
+        # With no nurse on duty the same turn also records why the supervisor fallback opened.
+        self.assertEqual(events[2:], [("handoff.fallback", {"reason": "no_coverage"})] if alerted["fallback"] else [])
         self.assertEqual(kinds(self.db, other), [])
 
     def test_guide_answer_and_abstain_are_recorded(self):

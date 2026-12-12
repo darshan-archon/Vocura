@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -105,6 +106,79 @@ class TakeoverBindingTests(ReceptionApiCase):
         history = self.history(self.call, self.lead)
         self.assertEqual(history[-1], {"kind": "fallback", "at": history[-1]["at"], "detail": {"reason": "timeout"}})
         self.assertEqual(self.client.get("/api/staff/handoffs", auth=self.lead).json()[0]["state"], "Fallback open")
+
+    def probe(self, **kwargs):
+        room = SimpleNamespace(get_participant=AsyncMock(**kwargs))
+        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], False))
+
+    def hang_up(self, call=None):
+        call = call or self.call
+        self.db.execute("UPDATE calls SET close_digest=%s WHERE id=%s", (hashlib.sha256(b"fixture").hexdigest(), call))
+        return self.client.post(f"/api/calls/{call}/end", json={"secret": "fixture"})
+
+    def kinds(self, call=None):
+        return [k for k, _ in self.state(call or self.call)[1]]
+
+    def test_no_coverage_records_fallback_after_alert(self):
+        self.client.put("/api/staff/triage-duty", auth=self.lead, json={"nurse": None}).raise_for_status()
+        self.urgent(self.call)
+        history = self.history(self.call, self.lead)
+        self.assertEqual([h["kind"] for h in history], ["requested", "alerted", "fallback"])
+        self.assertEqual(history[2]["detail"], {"reason": "no_coverage"})
+
+    def test_deactivated_nurse_records_nurse_unavailable(self):
+        self.urgent(self.call)
+        self.accept(self.call, self.nurse).raise_for_status()
+        self.db.execute("UPDATE staff_accounts SET active=false WHERE username=%s", (self.nurse[0],))
+        self.probe(side_effect=TimeoutError)
+        self.assertEqual(self.history(self.call, self.lead)[-1]["detail"], {"reason": "nurse_unavailable"})
+        self.assertEqual(self.kinds().count("handoff.fallback"), 1)
+
+    def test_routine_timeout_records_one_fallback_from_the_queue(self):
+        self.turn("A human please")
+        self.db.execute("UPDATE handoffs SET requested_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
+        for _ in range(2):
+            self.assertEqual(self.packet()["state"], "Fallback open")
+        history = self.history(self.call, self.lead)
+        self.assertEqual([(h["kind"], h["detail"]) for h in history],
+                         [("requested", {"reason": "Caller requested staff"}), ("fallback", {"reason": "timeout"})])
+
+    def test_hang_up_fails_the_open_handoff_once_and_is_not_relabelled(self):
+        self.urgent(self.call)
+        self.accept(self.call, self.nurse).raise_for_status()
+        self.hang_up().raise_for_status()
+        self.hang_up().raise_for_status()  # ending twice records nothing more
+        self.db.execute("UPDATE handoffs SET triage_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
+        self.probe(side_effect=TimeoutError)  # the monitor must not call a hang-up a timeout
+        self.assertEqual(self.kinds(), ["handoff.requested", "handoff.alerted", "handoff.accepted",
+                                         "handoff.token_issued", "handoff.failed"])
+        self.assertEqual(self.history(self.call, self.nurse)[-1]["detail"], {"reason": "call_closed"})
+        for who in (self.nurse, self.lead):
+            item = next(i for i in self.client.get("/api/staff/handoffs", auth=who).json() if i["call"] == str(self.call))
+            self.assertEqual((item["state"], item["ended"], item["canAccept"], item["canResolve"]), ("Call ended", True, False, True))
+        self.assertEqual(self.accept(self.call, self.nurse).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.desk(),
+                                          json={"note": "x"}).status_code, 403)
+        self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.nurse, json={"note": "Caller left"}).raise_for_status()
+        self.assertEqual(self.kinds()[-1], "handoff.resolved")
+
+    def test_hang_up_after_staff_joined_is_not_a_failure(self):
+        self.urgent(self.call)
+        self.accept(self.call, self.nurse).raise_for_status()
+        track = SimpleNamespace(type=api.TrackType.AUDIO, source=api.TrackSource.MICROPHONE, muted=False)
+        self.probe(return_value=SimpleNamespace(state=api.ParticipantInfo.ACTIVE, tracks=[track]))
+        self.hang_up().raise_for_status()
+        self.assertNotIn("handoff.failed", self.kinds())
+
+    def test_supervisor_pickup_after_fallback_is_accepted_not_failed(self):
+        self.client.put("/api/staff/triage-duty", auth=self.lead, json={"nurse": None}).raise_for_status()
+        self.urgent(self.call)
+        self.accept(self.call, self.lead).raise_for_status()
+        self.assertEqual([h["kind"] for h in self.history(self.call, self.lead)],
+                         ["requested", "alerted", "fallback", "accepted", "token_issued"])
+
+    def desk(self):
+        return os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"]
 
 
 def row_cols(db, name):

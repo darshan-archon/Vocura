@@ -23,6 +23,8 @@ def assign(db, call):
         RETURNING assigned_nurse""", (call,)).fetchone()
     if row:
         audit.record(db, call, "handoff.alerted", nurse=row[0], fallback=row[0] is None)
+        if row[0] is None:
+            audit.record(db, call, "handoff.fallback", reason="no_coverage")
 
 
 def participant_id(call, fallback):
@@ -58,7 +60,7 @@ async def inspect_assignment(livekit, call, assigned, accepted, fallback):
             pass  # Unconfirmed transport must not suppress the fallback.
     async with await psycopg.AsyncConnection.connect() as db:
         # A stale probe must not change a resolved or newly claimed assignment.
-        guard = """ WHERE call_id=%s AND resolved_at IS NULL AND joined_at IS NULL
+        guard = """ WHERE call_id=%s AND resolved_at IS NULL AND joined_at IS NULL AND ended_at IS NULL
             AND accepted_by IS NOT DISTINCT FROM %s AND (fallback_at IS NOT NULL)=%s"""
         args = (call, accepted, fallback)
         if connected:
@@ -79,7 +81,7 @@ async def refresh(livekit):
     async with await psycopg.AsyncConnection.connect() as db:
         rows = await (await db.execute("""SELECT call_id,assigned_nurse,accepted_by,
             fallback_at IS NOT NULL FROM handoffs WHERE triage_at IS NOT NULL
-            AND resolved_at IS NULL AND joined_at IS NULL
+            AND resolved_at IS NULL AND joined_at IS NULL AND ended_at IS NULL
             AND (fallback_at IS NULL OR accepted_at IS NOT NULL)""")).fetchall()
     await asyncio.gather(*(inspect_assignment(livekit, *row) for row in rows))
 

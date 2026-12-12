@@ -111,16 +111,19 @@ function Patient(){
 }
 type Booking={reference:string,slot:string,visitType:string|null,arrivalSupport:boolean|null,visitStatus:string|null,followUp:string|null}
 type HandoffEvent={kind:string,at:string,detail:Record<string,string|boolean>}
-type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean,history:HandoffEvent[]}
+type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean,history:HandoffEvent[],ended?:boolean}
 
-// Staff-facing stage of one call, from server evidence (history) plus this tab's own join attempt. Only the server marks "joined".
+// Staff-facing stage of one call: the latest server event wins (so a supervisor picking up a fallback goes
+// Accepted, Joining, Joined), plus this tab's own join attempt. Only the server marks "joined".
+const STAGES:Record<string,string>={requested:'Queued',alerted:'Alert delivered',accepted:'Accepted',joined:'Joined',fallback:'Failed or timed out',failed:'Failed or timed out'}
 function takeoverStage(item:Handoff,joining:string|null,failed:string|undefined){
-  const seen=(kind:string)=>item.history.some(event=>event.kind===kind)
-  if(item.state.startsWith('Fallback')||failed||item.history.at(-1)?.kind==='failed')return 'Failed or timed out'
-  if(seen('joined'))return 'Joined'
-  if(joining===item.call)return 'Joining'
-  if(seen('accepted'))return 'Accepted'
-  return seen('alerted')?'Alert delivered':'Queued'
+  if(item.ended||(failed&&joining!==item.call))return 'Failed or timed out'
+  const last=[...item.history].reverse().find(event=>event.kind in STAGES)
+  const stage=last?STAGES[last.kind]:'Queued'
+  if(joining===item.call&&stage!=='Joined')return 'Joining'
+  if(stage==='Queued'&&item.state==='Staff microphone connected')return 'Joined'
+  if(stage==='Queued'&&item.state.startsWith('Fallback'))return 'Failed or timed out'
+  return stage
 }
 function grantRoom(token:string){
   try{
@@ -182,6 +185,12 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
     connection.on(RoomEvent.Disconnected,()=>{room.current=null;setJoined(false)})
     try{
       const response=await fetch('/api/staff/handoffs/'+call+'/accept',{method:'POST'})
+      if(response.status===409){
+        room.current=null
+        setFailed(old=>({...old,[call]:'This call has ended'}))
+        setError('This call has ended')
+        return
+      }
       if(!response.ok)throw Error('Could not accept call')
       const {token,rtc_url,call:granted}=await response.json()
       if(granted!==call||grantRoom(token)!==call){

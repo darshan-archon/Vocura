@@ -278,6 +278,10 @@ def end_call(call: UUID, body: CloseCall):
             (call,hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
         if not row:
             raise HTTPException(404)
+        # A hang-up before staff joined fails the open handoff, once; the row update gates the event.
+        if db.execute("""UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL
+                AND joined_at IS NULL AND ended_at IS NULL RETURNING 1""", (call,)).fetchone():
+            audit.record(db, call, "handoff.failed", reason="call_closed")
     return {"ended": True}
 
 
@@ -766,12 +770,15 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
         return {"status": call_triage_state(db, call)}
 
 
+PRIORITY = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review", "Caller requested staff": "Routine"}
+
+
 @app.get("/api/staff/handoffs")
 async def handoffs(user=Depends(operator)):
     async with await psycopg.AsyncConnection.connect() as db:
         records = await (await db.execute(
             """SELECT call_id,reason,requested_at,accepted_at,accepted_by,summary,context,triage_at,
-                assigned_nurse,joined_at,fallback_at FROM handoffs WHERE resolved_by IS NULL
+                assigned_nurse,joined_at,fallback_at,ended_at FROM handoffs WHERE resolved_by IS NULL
                 AND (%s<>'triage_nurse' OR assigned_nurse=%s)
                 ORDER BY (triage_at IS NOT NULL) DESC,requested_at DESC""", (user["role"],user["username"])
         )).fetchall()
@@ -782,7 +789,13 @@ async def handoffs(user=Depends(operator)):
         history.setdefault(call, []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": data})
     result = []
     async with api.LiveKitAPI(url="http://livekit:7880", timeout=ClientTimeout(total=3)) as livekit:
-        for call, reason, requested, accepted, owner, summary, context, urgent_at, nurse, joined, fallback in records:
+        for call, reason, requested, accepted, owner, summary, context, urgent_at, nurse, joined, fallback, ended in records:
+            if ended:  # the caller hung up before staff joined: nothing to accept, resolvable for the record
+                result.append({"call": str(call), "reason": reason, "urgency": "Urgent" if urgent_at else PRIORITY.get(reason, "Needs review"),
+                               "context": context, "summary": summary, "owner": owner, "assignedNurse": nurse,
+                               "history": history.get(call, []), "state": "Call ended", "ended": True, "canAccept": False,
+                               "canResolve": user["role"] == "supervisor" or (user["role"] == "triage_nurse" and nurse == user["username"])})
+                continue
             if urgent_at:
                 result.append({"call": str(call), "reason": reason, "urgency": "Urgent", "context": context,
                                "summary": summary, "owner": owner, "assignedNurse": nurse, "history": history.get(call, []),
@@ -806,10 +819,9 @@ async def handoffs(user=Depends(operator)):
                         state = "Accepted"
             if state == "Fallback open":
                 async with await psycopg.AsyncConnection.connect() as db:
-                    if (await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND triage_at IS NULL AND fallback_at IS NULL AND resolved_at IS NULL", (call,))).rowcount:
+                    if (await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND triage_at IS NULL AND fallback_at IS NULL AND resolved_at IS NULL AND ended_at IS NULL", (call,))).rowcount:
                         await audit.arecord(db, call, "handoff.fallback", reason="timeout")
-            priority = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review",
-                        "Caller requested staff": "Routine"}.get(reason, "Needs review")
+            priority = PRIORITY.get(reason, "Needs review")
             result.append({"call": str(call), "reason": reason, "state": state, "urgency": priority,
                            "owner": owner, "summary": summary, "context": context, "canAccept": True, "history": history.get(call, []),
                            "canResolve": bool(state == "Fallback open" and user["role"] == "supervisor")})
@@ -896,8 +908,10 @@ def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(operator))
         row = db.execute("""UPDATE handoffs SET resolved_by=%s,resolution=%s,resolved_at=now()
             WHERE call_id=%s AND resolved_at IS NULL AND
             ((fallback_at IS NOT NULL AND %s='supervisor') OR (triage_at IS NOT NULL AND fallback_at IS NULL
-             AND joined_at IS NOT NULL AND assigned_nurse=%s AND %s='triage_nurse')) RETURNING call_id""",
-            (user["username"],note,call,user["role"],user["username"],user["role"])).fetchone()
+             AND joined_at IS NOT NULL AND assigned_nurse=%s AND %s='triage_nurse')
+             OR (ended_at IS NOT NULL AND (%s='supervisor' OR (%s='triage_nurse' AND assigned_nurse=%s))))
+            RETURNING call_id""",
+            (user["username"],note,call,user["role"],user["username"],user["role"],user["role"],user["role"],user["username"])).fetchone()
         if not row:
             raise HTTPException(409, "No open overdue handoff")
         audit.record(db, call, "handoff.resolved", by=user["username"])
