@@ -35,7 +35,10 @@ cases = {
            "is my lab report ready", "where is my report", "how long does the appointment take", "what do I have to bring",
            "what should I take to the appointment", "what should I take for my appointment", "can I take my mother with me",
            "can I take an earlier slot", "which doctor is in the eye clinic", "which clinic is open", "मेरी रिपोर्ट कहां है",
-           "मुझे क्या लाना है", "कौन सा डॉक्टर है"],
+           "मुझे क्या लाना है", "कौन सा डॉक्टर है",
+           "मेरी बुकिंग का क्या हुआ है", "मेरे कॉलबैक का क्या हुआ है", "मेरी अपॉइंटमेंट का क्या हुआ है",
+           "which medicines should I bring", "which medicines should I bring to the appointment",
+           "should I have my medicines with me at the visit", "what should I take for ID proof", "what to take for the registration"],
 }
 
 if __name__ == "__main__":

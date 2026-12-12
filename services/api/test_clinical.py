@@ -58,7 +58,10 @@ class ClinicalDeflectionTests(ReceptionApiCase):
 
     def test_administrative_questions_are_not_deflected(self):
         for language, phrase in (("en-IN", "How long does the appointment take?"), ("en-IN", "What do I have to bring?"),
-                                 ("en-IN", "What should I take to the appointment?"), ("hi-IN", "मुझे क्या लाना है")):
+                                 ("en-IN", "What should I take to the appointment?"), ("hi-IN", "मुझे क्या लाना है"),
+                                 ("en-IN", "Which medicines should I bring?"), ("en-IN", "Which medicines should I bring to the appointment?"),
+                                 ("en-IN", "What should I take for ID proof?"),
+                                 ("en-IN", "What to take for the registration?")):
             with self.subTest(phrase=phrase), patch("main.answer_question", return_value="guide passage") as guide:
                 self.new_call(language)
                 self.turn(phrase)
@@ -73,6 +76,14 @@ class ClinicalDeflectionTests(ReceptionApiCase):
                 guide.assert_not_called()
                 self.assertNotIn("medical advice", reply)
                 self.assertNotIn("चिकित्सकीय सलाह", reply)
+                self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_status_and_carry_questions_are_not_deflected(self):
+        for language, phrase in (("en-IN", "Should I have my medicines with me at the visit?"), ("hi-IN", "मेरी बुकिंग का क्या हुआ है"),
+                                 ("hi-IN", "मेरे कॉलबैक का क्या हुआ है"), ("hi-IN", "मेरी अपॉइंटमेंट का क्या हुआ है")):
+            with self.subTest(phrase=phrase), patch("main.answer_question", return_value="guide passage"):
+                self.new_call(language)
+                self.assertNotIn("medical advice", self.turn(phrase))
                 self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_router_fixtures_hold(self):

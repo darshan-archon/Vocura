@@ -16,14 +16,14 @@ CLINICAL_QUESTION = re.compile(
     r"|\b(?:explain|interpret)\b.{0,16}\b(?:my|the) (?:\w+ )?(?:reports?|results?|scan|x-?ray)\b"
     r"|\bis (?:this|it|that) (?:serious|dangerous)\b"
     r"|\bis my (?:reports?|results?|scan|x-?ray|test) (?:normal|abnormal|serious|bad|ok|okay|fine)\b"
-    r"|\bwhich (?:medicines?|tablets?|drugs?|pills?|medications?)\b"
-    r"|\bwhat (?:should i |can i |do i |to )?take for (?!(?:my |the |an? )?(?:appointment|visit|check))"
+    r"|\bwhich (?:medicines?|tablets?|drugs?|pills?|medications?)\b(?!.*\b(?:bring|carry|with me)\b)"
+    r"|\bwhat (?:should i |can i |do i |to )?take for (?!(?:my |the |an? )?(?:appointments?|visits?|check|registration|id|proof|documents?|papers?))"
     r"|\b(?:double|increase|reduce|skip|change) (?:my|the) (?:doses?|medicines?|tablets?|dosage)\b"
     r"|\bshould i (?:stop|start|continue|keep) (?:taking|my (?:medicines?|tablets?|pills?))\b"
-    r"|\b(?:can|may|should) i (?:take|have|use|combine|mix)\b.{0,30}\b(?:medicines?|medicat\w*|doses?|tablets?|pills?|drugs?|paracetamol|antibiotics?|painkillers?|aspirin|ibuprofen|syrup|insulin)\b"
+    r"|\b(?:can|may|should) i (?:take|have|use|combine|mix)\b(?!.*\b(?:bring|carry|with me)\b).{0,30}\b(?:medicines?|medicat\w*|doses?|tablets?|pills?|drugs?|paracetamol|antibiotics?|painkillers?|aspirin|ibuprofen|syrup|insulin)\b"
     r"|\bkaun\w* (?:si |sa )?(?:dawai|dawaai|dawa|dava|goli|tablet)\b|\breport (?:ka|ke) (?:kya )?matlab\b"
     r"|कौन.{0,12}(?:दवा|गोली)|रिपोर्ट (?:का|के) (?:क्या )?मतलब|रिपोर्ट (?:में|मे) क्या (?:है|आया|लिखा)"
-    r"|(?:मुझे )?क्या (?:बीमारी|हुआ) है|(?:क्या )?यह गंभीर है|(?:दवा|गोली|खुराक) (?:बंद|दोगुनी|दुगुनी|बढ़ा)"
+    r"|मुझे क्या (?:बीमारी|हुआ) है|क्या बीमारी है|(?:क्या )?यह गंभीर है|(?:दवा|गोली|खुराक) (?:बंद|दोगुनी|दुगुनी|बढ़ा)"
 )
 NEGATION = re.compile(r"\b(no|without|denies|do not have|don't have|not an?|not)\s+$")
 
