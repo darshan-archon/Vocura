@@ -372,9 +372,10 @@ GUIDE_WORDS = re.compile(r"\b(bring|carry|paperwork|documents|check in|checkin)\
 GUIDE_QUESTION = re.compile(r"^(what|where|which|when|how|who|can i|can someone|do i need|is there|are there|is the|does|do you)\b")
 GUIDE_HINDI = frozenset("क्या कहाँ कहां कब कैसे कौन किस कितना कितने लाना लाने लाऊं लाऊँ दस्तावेज दस्तावेज़ समय डॉक्टर डॉ विभाग क्लिनिक पार्किंग नीति".split())
 # Live availability, queue, billing and report questions belong to the tools, never to the static guide.
-LIVE_QUESTION = re.compile(r"\b(availab\w*|vacan\w*|queue|position|status|waitlist|wait list|bill\w*|payment)\b"
+LIVE_QUESTION = re.compile(r"\b(availab\w*|vacan\w*|queue|position|status|waitlist|wait list|wait\w*|ahead|openings?|earliest|invoices?|bill\w*|payment|pay|owe\w*|results?|appointments? (?:today|tomorrow)|is there an? appointment|when can i see)\b"
                            r"|\b(?:my|the) (?:reports?|turn)\b|\b(?:doctor|dr|rao|shah|clinic)\b.*\b(?:free|busy)\b")
-LIVE_HINDI = frozenset("उपलब्ध खाली कतार बिल रिपोर्ट स्थिति प्रतीक्षा आगे".split())
+LIVE_HINDI = frozenset(map(clean, "उपलब्ध उपलब्धता खाली कतार बिल बिलिंग भुगतान पेमेंट रसीद इंतजार इंतज़ार प्रतीक्षा रिपोर्ट रिपोर्ट्स रिजल्ट स्थिति आगे आएगा आयेगा बारी".split()))
+LIVE_HINDI_PHRASE = ("मेरा नंबर",)
 BOOKING_QUESTION = re.compile(r"\b(slots?|available|book|reference)\b")
 BOOKING_HINDI = frozenset("स्लॉट बुक संदर्भ".split())
 
@@ -421,7 +422,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
     if returning is not None:
         return returning
     heard = set(clean(turn.text).split())
-    if not LIVE_QUESTION.search(words) and not heard & LIVE_HINDI and (GUIDE_WORDS.search(words) or (
+    if not LIVE_QUESTION.search(words) and not heard & LIVE_HINDI and not any(p in clean(turn.text) for p in LIVE_HINDI_PHRASE) and (GUIDE_WORDS.search(words) or (
         (GUIDE_QUESTION.match(words) or heard & GUIDE_HINDI) and not (offered and words in REPEAT)
         and not BOOKING_QUESTION.search(words) and not heard & BOOKING_HINDI)):
         # Hindi rows are searched with the caller's own Devanagari, not the English command it normalised to.

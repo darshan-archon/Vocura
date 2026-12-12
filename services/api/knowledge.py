@@ -14,6 +14,14 @@ ABSTAIN = "I could not verify that in the approved hospital guide. Say staff to 
 HINDI_STOP = frozenset("क्या है हैं हूं हो था थी मुझे मेरा मेरी मेरे हम आप यह वह ये वो का की के को में से पर तो भी और या कि कर करें करना करता सकता सकती सकते चाहिए कृपया होता होती कोई कहां कहाँ कब कैसे कौन किस कितने".split())
 
 
+# Approved, in this language, inside its date window, and not hidden by a newer version: a newer version
+# hides older ones when withdrawn or in force, while a scheduled one hides nothing yet.
+ELIGIBLE = """status IN ('approved_demo','approved') AND lang=%s AND effective_date<=current_date
+    AND (expiry_date IS NULL OR expiry_date>=current_date) AND NOT EXISTS
+    (SELECT 1 FROM knowledge_sections n WHERE n.doc_id=s.doc_id AND n.version>s.version
+     AND (n.status='withdrawn' OR (n.status IN ('approved_demo','approved') AND n.effective_date<=current_date)))"""
+
+
 def seed_knowledge(db):
     for path in sorted(Path("knowledge").glob("*.json")):
         file = json.loads(path.read_text(encoding="utf8"))
@@ -44,19 +52,18 @@ def _answer(db, turn, lang):
     else:
         terms = re.findall(r"[a-z0-9]+", turn.text.lower())[:64]
         search, config = "indexed", "english"
-    # A newer version hides older ones when withdrawn or in force; a scheduled one hides nothing yet.
     candidates = db.execute(f"""WITH query AS (SELECT websearch_to_tsquery('{config}', %s) q)
         SELECT doc_id,version,heading,title,passage,fact_key FROM knowledge_sections s, query
-        WHERE status IN ('approved_demo','approved') AND lang=%s AND {search} @@ q
-            AND effective_date<=current_date AND (expiry_date IS NULL OR expiry_date>=current_date) AND NOT EXISTS
-            (SELECT 1 FROM knowledge_sections n WHERE n.doc_id=s.doc_id AND n.version>s.version
-             AND (n.status='withdrawn' OR (n.status IN ('approved_demo','approved') AND n.effective_date<=current_date)))
-        ORDER BY ts_rank_cd({search},q) DESC,doc_id,heading LIMIT 5""",
+        WHERE {search} @@ q AND {ELIGIBLE} ORDER BY ts_rank_cd({search},q) DESC,doc_id,heading LIMIT 5""",
         (" OR ".join(terms), lang)).fetchall()
     if not candidates:
         return ABSTAIN, "knowledge.abstained", {}
-    for key in {r[5] for r in candidates if r[5]}:
-        sources = {(r[0], r[4]) for r in candidates if r[5] == key}
+    # Disagreement is checked across every eligible row sharing a candidate's fact, not just the ranked few.
+    keys = sorted({r[5] for r in candidates if r[5]})
+    rows = db.execute(f"SELECT fact_key,doc_id,passage FROM knowledge_sections s WHERE fact_key=ANY(%s) AND {ELIGIBLE}",
+                      (keys, lang)).fetchall() if keys else []
+    for key in keys:
+        sources = {(r[1], r[2]) for r in rows if r[0] == key}
         if len({d for d, _ in sources}) > 1 and len({p for _, p in sources}) > 1:
             return ABSTAIN, "knowledge.conflict", {"fact_key": key, "doc_ids": ",".join(sorted({d for d, _ in sources}))}
     options = [{"section": r[2], "passage": r[4]} for r in candidates]

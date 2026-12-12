@@ -242,3 +242,29 @@ class KnowledgeTests(ReceptionApiCase):
         with patch("main.answer_question") as guide:
             self.assertIn("भारतीय समय", self.turn("अगला अपॉइंटमेंट बुक करें"))
             guide.assert_not_called()
+
+    def test_further_live_status_phrasings_never_reach_the_guide(self):
+        for language, phrases in (("en-IN", ["when can I see Dr Rao", "is there an appointment tomorrow", "does Dr Rao have any openings",
+                                             "how many people are ahead of me", "how long is the wait", "where are my test results",
+                                             "how much is the invoice"]),
+                                  ("hi-IN", ["डॉक्टर की उपलब्धता क्या है", "बिलिंग कहां होगी", "भुगतान कहां करना है", "कितना इंतजार करना होगा",
+                                             "कितना इंतज़ार करना होगा", "मेरी रिपोर्ट्स कहां हैं", "मेरा नंबर कब आएगा"])):
+            for phrase in phrases:
+                with self.subTest(phrase=phrase), patch("main.answer_question") as guide, patch("knowledge.httpx.post") as model:
+                    self.new_call(language)
+                    self.turn(phrase)
+                    guide.assert_not_called()
+                    model.assert_not_called()
+                    self.assertEqual(self.db.execute("SELECT count(*) FROM call_events WHERE call_id=%s AND kind LIKE 'knowledge.%%'", (self.call,)).fetchone(), (0,))
+                    self.assertEqual(self.db.execute("SELECT count(*) FROM answer_sources WHERE call_id=%s", (self.call,)).fetchone(), (0,))
+
+    def test_conflict_is_found_even_when_the_other_document_ranks_below_the_top_five(self):
+        a, b = self.doc(), self.doc()
+        self.add(a, heading="Main", passage=f"{self.word} {self.word} {self.word} is in Hall A.", fact_key=self.word)
+        for i in range(4):  # four stronger matches that do not share the fact, so Main is 5th and Weak 6th
+            self.add(self.doc(), heading=f"Filler {i}", passage=f"{self.word} {self.word} {self.word} {self.word} extra {i}.")
+        self.add(b, heading="Weak", passage="Quiet Hall B note.", terms=self.word, fact_key=self.word)
+        reply, model = self.ask(f"Where is {self.word}?")
+        model.assert_not_called()
+        self.assertEqual(self.events()[0][0], "knowledge.conflict")
+        self.assertEqual(sorted(self.events()[0][1]["doc_ids"].split(",")), sorted([a, b]))
