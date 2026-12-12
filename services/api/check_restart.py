@@ -25,6 +25,7 @@ import httpx
 import psycopg
 
 HERE = Path(__file__).parent
+TABLES = ("bookings", "demo_patients", "visit_messages", "notice_outbox")
 MODE = "API subprocess + PostgreSQL, API restarted"
 TOKEN = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
 RECEPTION = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
@@ -78,12 +79,19 @@ class Api:
     def stop(self):
         """Hard stop. The venv python.exe is a launcher on Windows, so end the whole process tree."""
         process = self.process
-        if process and process.poll() is None:
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
-            else:
+        if process is None or process.poll() is not None:
+            return
+        if os.name == "nt":
+            try:
+                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True, timeout=20)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        if process.poll() is None:
+            try:
                 process.kill()
-            process.wait(timeout=15)
+            except OSError:
+                pass
+        process.wait(timeout=15)
 
     def reachable(self):
         try:
@@ -103,13 +111,23 @@ def main():
     rows = []
     try:
         run(api, schema, rows)
+    except Exception as error:  # keep the rows collected so far and fail the run
+        rows.append({"case": "check_restart run", "mode": MODE, "outcome": "FAIL",
+                     "observation": f"{type(error).__name__}: {str(error)[:300]}"})
     finally:
-        api.stop()
-        model.shutdown()
-        with psycopg.connect() as db:
-            db.execute("DROP SCHEMA " + schema + " CASCADE")
+        for name, step in (("stop the API", api.stop), ("stop the model stub", model.shutdown), ("drop the schema", lambda: drop(schema))):
+            try:
+                step()
+            except Exception as error:
+                print(f"cleanup failed ({name}): {type(error).__name__}; schema {schema}", file=sys.stderr)
+                rows.append({"case": "cleanup", "mode": MODE, "outcome": "FAIL", "observation": f"could not {name}"})
     print(json.dumps(rows, indent=2))
-    return 0 if all(row["outcome"] == "PASS" for row in rows) else 1
+    return 0 if rows and all(row["outcome"] == "PASS" for row in rows) else 1
+
+
+def drop(schema):
+    with psycopg.connect(options="-c lock_timeout=10000") as db:
+        db.execute("DROP SCHEMA " + schema + " CASCADE")
 
 
 def run(api, schema, rows):
@@ -149,7 +167,7 @@ def run(api, schema, rows):
 
     def counts():
         return tuple(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-                     for table in ("bookings", "demo_patients", "visit_messages"))
+                     for table in TABLES)
 
     # Before the restart: a confirmed booking, an intake saved at a stage, an offer waiting for confirmation.
     first_pid = api.start()
@@ -157,7 +175,11 @@ def run(api, schema, rows):
     booked = new_call()
     offer = say(booked, "book the next available appointment")
     slot = re.search(r"appointment on (.+? India time)", offer)[1]
+    empty = counts()
     reference = re.search(r"V-[A-F0-9]{10}", say(booked, "yes confirm"))[0]
+    confirmed = sent[-1][1]
+    one_booking = tuple(now - was for now, was in zip(counts(), empty))  # rows one confirmed booking adds
+    assert one_booking[0] == 1 and all(one_booking), one_booking
     patient = db.execute("SELECT patient_no FROM demo_patients WHERE origin_call=%s", (booked,)).fetchone()[0]
     drafted = new_call()
     draft = re.search(r"D-\d+", say(drafted, "I am a new patient"))[0]
@@ -173,7 +195,6 @@ def run(api, schema, rows):
 
     # A confirm that is mid-write when the process dies: the INSERT is stalled on a lock this script holds.
     lock = connect(autocommit=False)
-    lock.execute("LOCK TABLE bookings IN SHARE ROW EXCLUSIVE MODE")
     lost = {}
 
     def confirm():
@@ -183,19 +204,25 @@ def run(api, schema, rows):
         except httpx.HTTPError as error:
             lost["error"] = type(error).__name__
 
-    thread = threading.Thread(target=confirm, daemon=True)
-    thread.start()
-    seen = None
-    for _ in range(100):
-        seen = outcome(pending, key)["status"]
-        if seen == "pending":
-            break
-        time.sleep(0.1)
-    api.stop()
-    old_port_dead = not api.reachable()
-    thread.join(timeout=20)
-    lock.rollback()  # only now: the write must never commit
-    lock.close()
+    try:
+        lock.execute("LOCK TABLE bookings IN SHARE ROW EXCLUSIVE MODE")
+        thread = threading.Thread(target=confirm, daemon=True)
+        thread.start()
+        seen = None
+        for _ in range(100):
+            seen = outcome(pending, key)["status"]
+            if seen == "pending":
+                break
+            time.sleep(0.1)
+        api.stop()
+        old_port_dead = not api.reachable()
+        thread.join(timeout=20)
+    finally:
+        try:
+            api.stop()  # the write must never commit: the API is gone before the lock is released
+        finally:
+            lock.rollback()
+            lock.close()
     for _ in range(100):
         if not db.execute("""SELECT 1 FROM pg_stat_activity WHERE state='active' AND pid<>pg_backend_pid()
                 AND query LIKE 'INSERT INTO bookings%%'""").fetchone():
@@ -246,8 +273,11 @@ def run(api, schema, rows):
         assert slot in reply and "view only" in reply, "slot differs"
         listed = client("GET", "/api/staff/access", auth=RECEPTION)
         assert any(item["reference"] == reference and item["scope"] == "view" for item in listed), "grant lost its reference"
+        stored = outcome(booked, confirmed)
+        assert stored["status"] == "succeeded" and reference in stored["reply"], "restarted API does not return the reference"
+        assert reference in say(booked, "yes confirm", confirmed, record=False), "replayed confirmation lost the reference"
         assert db.execute("SELECT count(*) FROM bookings WHERE ref=%s AND call_id=%s", (reference, booked)).fetchone()[0] == 1
-        return "Staff-issued grant redeemed on a new call showed the same slot; the booking row and the staff grant list carry the same reference."
+        return "After the restart the API returns the same reference for the original confirm turn (outcome lookup and replay), the staff grant list shows it, and a verified new call hears the same slot."
 
     def replay():  # before the intake is resumed: a verified takeover correctly supersedes the first call's turns
         for call, key_, text, reply in sent:
@@ -257,7 +287,10 @@ def run(api, schema, rows):
     def unchanged():
         after = counts()
         assert after == before, f"{before} -> {after}"
-        return "bookings, demo_patients and visit_messages counts are identical to the pre-restart counts: " + ", ".join(map(str, after)) + "."
+        receipts = db.execute("SELECT count(*) FROM demo_notification_receipts").fetchone()[0]
+        assert receipts <= after[3], "more receipts than notices"  # written by the background delivery worker, one per notice
+        return ("bookings, demo_patients, visit_messages and notice_outbox counts are identical to the pre-restart counts: "
+                + ", ".join(map(str, after)) + ".")
 
     def interrupted():
         assert seen == "pending", f"mid-write status was {seen}"
@@ -274,12 +307,15 @@ def run(api, schema, rows):
         assert "confirmed" in reply
         assert outcome(pending, key) == {"status": "succeeded", "reply": reply}
         done = counts()
-        assert done[0] == before[0] + 1, "not exactly one new booking"
+        added = tuple(now - was for now, was in zip(done, before))
+        assert added == one_booking, f"retry added {added}, one booking adds {one_booking}"
         assert say(pending, "yes confirm", key, record=False) == reply, "retry changed the reply"
-        assert counts() == done, "retry wrote again"
+        assert counts() == done, "second retry wrote again"
         attempts = db.execute("SELECT status,ref FROM booking_attempts WHERE op_id=%s", (key,)).fetchall()
         assert attempts == [("succeeded", ref)], attempts
-        return "Retrying the same turn id after the restart booked exactly once; the outcome lookup reports succeeded with the same reply, and a second retry added nothing."
+        return ("Retrying the same turn id after the restart added exactly the rows one booking adds (bookings, demo_patients, "
+                "visit_messages, notice_outbox: " + ", ".join(map(str, added)) + "); the outcome lookup reports succeeded with the same "
+                "reply, and a second retry added nothing.")
 
     for name, test in (("F-00 process restart", restarted), ("F-01 unverified new call gets no data", unverified),
                        ("F-02 original turn ids replay the same replies", replay),
