@@ -359,6 +359,8 @@ def request_handoff(db, call_id, reason):
     db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
     if reason == "Urgency or distress":
         triage.assign(db, call_id)
+    if reason == "Clinical question for staff":
+        return "I can't assess symptoms, interpret reports or give medical advice. I have asked staff to help you."
     return "I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
 
 

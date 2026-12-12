@@ -138,3 +138,5 @@ Last updated {stamp} IST. | अंतिम अपडेट {stamp} भारत
 The {kind} source is unavailable. | अभी {kind} की प्रणाली उपलब्ध नहीं है।
 Your callback was handled. | आपका कॉलबैक पूरा कर दिया गया है।
 Outcome: {outcome}. | परिणाम: {outcome}।
+I can't assess symptoms, interpret reports or give medical advice. | मैं लक्षणों का आकलन, रिपोर्ट की व्याख्या या चिकित्सकीय सलाह नहीं दे सकती।
+I have asked staff to help you. | मैंने स्टाफ से आपकी मदद करने को कहा है।
