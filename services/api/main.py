@@ -775,12 +775,17 @@ async def handoffs(user=Depends(operator)):
                 AND (%s<>'triage_nurse' OR assigned_nurse=%s)
                 ORDER BY (triage_at IS NOT NULL) DESC,requested_at DESC""", (user["role"],user["username"])
         )).fetchall()
+        events = await (await db.execute("""SELECT call_id,kind,at,data FROM call_events
+            WHERE call_id=ANY(%s) AND kind LIKE 'handoff.%%' ORDER BY seq""", ([r[0] for r in records],))).fetchall()
+    history = {}
+    for call, kind, at, data in events:
+        history.setdefault(call, []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": data})
     result = []
     async with api.LiveKitAPI(url="http://livekit:7880", timeout=ClientTimeout(total=3)) as livekit:
         for call, reason, requested, accepted, owner, summary, context, urgent_at, nurse, joined, fallback in records:
             if urgent_at:
                 result.append({"call": str(call), "reason": reason, "urgency": "Urgent", "context": context,
-                               "summary": summary, "owner": owner, "assignedNurse": nurse,
+                               "summary": summary, "owner": owner, "assignedNurse": nurse, "history": history.get(call, []),
                                "destination": "Supervisor" if fallback else "Triage nurse",
                                "state": triage.status(accepted, joined, fallback, None),
                                "canAccept": triage.may_accept(user, nurse, fallback, owner),
@@ -801,11 +806,12 @@ async def handoffs(user=Depends(operator)):
                         state = "Accepted"
             if state == "Fallback open":
                 async with await psycopg.AsyncConnection.connect() as db:
-                    await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND triage_at IS NULL AND fallback_at IS NULL AND resolved_at IS NULL", (call,))
+                    if (await db.execute("UPDATE handoffs SET fallback_at=now() WHERE call_id=%s AND triage_at IS NULL AND fallback_at IS NULL AND resolved_at IS NULL", (call,))).rowcount:
+                        await audit.arecord(db, call, "handoff.fallback", reason="timeout")
             priority = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review",
                         "Caller requested staff": "Routine"}.get(reason, "Needs review")
             result.append({"call": str(call), "reason": reason, "state": state, "urgency": priority,
-                           "owner": owner, "summary": summary, "context": context, "canAccept": True,
+                           "owner": owner, "summary": summary, "context": context, "canAccept": True, "history": history.get(call, []),
                            "canResolve": bool(state == "Fallback open" and user["role"] == "supervisor")})
     return result
 
@@ -813,11 +819,11 @@ async def handoffs(user=Depends(operator)):
 @app.post("/api/staff/handoffs/{call}/accept")
 def accept_handoff(call: UUID, user=Depends(operator)):
     with psycopg.connect() as db:
-        route = db.execute("""SELECT triage_at,assigned_nurse,fallback_at,accepted_by FROM handoffs
-            WHERE call_id=%s AND resolved_at IS NULL FOR UPDATE""", (call,)).fetchone()
+        route = db.execute("""SELECT h.triage_at,h.assigned_nurse,h.fallback_at,h.accepted_by,c.closed_at FROM handoffs h
+            JOIN calls c ON c.id=h.call_id WHERE h.call_id=%s AND h.resolved_at IS NULL FOR UPDATE OF h""", (call,)).fetchone()
         if not route:
             raise HTTPException(404)
-        urgent_at, nurse, fallback, owner = route
+        urgent_at, nurse, fallback, owner, closed = route
         identity = "staff-" + str(call)
         if urgent_at:
             if not triage.may_accept(user, nurse, fallback, owner):
@@ -825,14 +831,20 @@ def accept_handoff(call: UUID, user=Depends(operator)):
             identity = triage.participant_id(call, fallback)
         elif user["role"] == "triage_nurse":
             raise HTTPException(403, "This call is with reception")
+        if closed:
+            raise HTTPException(409, "This call has ended")
         row = db.execute("""UPDATE handoffs SET accepted_at=coalesce(accepted_at,now()),accepted_by=%s
             WHERE call_id=%s AND resolved_by IS NULL AND (accepted_by IS NULL OR accepted_by=%s OR %s='supervisor') RETURNING call_id""", (user["username"],call,user["username"],user["role"])).fetchone()
         if not row:
             raise HTTPException(404)
+        if owner != user["username"]:
+            audit.record(db, call, "handoff.accepted", by=user["username"])
+        audit.record(db, call, "handoff.token_issued", identity=identity)
     token = (api.AccessToken().with_identity(identity)
-             .with_grants(api.VideoGrants(room_join=True, room=str(call), can_publish_sources=["microphone"]))
-             .with_ttl(timedelta(minutes=2)).to_jwt())
-    return {"token": token, "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL")}
+             .with_grants(api.VideoGrants(room_join=True, room=str(call), can_publish_sources=["microphone"],
+                                          can_subscribe=True, can_publish_data=False))
+             .with_ttl(timedelta(seconds=60)).to_jwt())
+    return {"token": token, "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL"), "call": str(call)}
 
 class Consent(BaseModel):
     reference: str = Field(min_length=1, max_length=80)
@@ -888,6 +900,7 @@ def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(operator))
             (user["username"],note,call,user["role"],user["username"],user["role"])).fetchone()
         if not row:
             raise HTTPException(409, "No open overdue handoff")
+        audit.record(db, call, "handoff.resolved", by=user["username"])
     return {"resolved_by": user["username"]}
 
 class GuideSection(BaseModel):

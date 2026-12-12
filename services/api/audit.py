@@ -10,17 +10,31 @@ KINDS = frozenset("""turn.received knowledge.answered knowledge.abstained knowle
 SECRET = re.compile(r"code|token|secret|password", re.I)
 
 
+def check(kind, data):
+    if kind not in KINDS:
+        raise ValueError("Unknown audit kind: " + kind)
+    if bad := [key for key in data if SECRET.search(key)]:
+        raise ValueError("Audit data must not carry secrets: " + ", ".join(bad))
+
+
+INSERT = "INSERT INTO call_events(call_id,kind,data) VALUES (%s,%s,%s) RETURNING seq"
+
+
 def record(db, call_id, kind, **data):
     """Insert one event; the xact lock makes seq order equal commit order. Returns seq.
 
     The lock is held until the surrounding transaction commits, so inside a turn call record()
     as late as practical. Data must be flat JSON-serialisable values (strings, not UUID/datetime)."""
-    if kind not in KINDS:
-        raise ValueError("Unknown audit kind: " + kind)
-    if bad := [key for key in data if SECRET.search(key)]:
-        raise ValueError("Audit data must not carry secrets: " + ", ".join(bad))
+    check(kind, data)
     with db.transaction():  # in autocommit the lock must live as long as the insert
         # Intentionally the booking-feed lock (870042, see publish_booking_change): one lock, one commit order.
         db.execute("SELECT pg_advisory_xact_lock(870042)")
-        return db.execute("INSERT INTO call_events(call_id,kind,data) VALUES (%s,%s,%s) RETURNING seq",
-                          (call_id, kind, Jsonb(data))).fetchone()[0]
+        return db.execute(INSERT, (call_id, kind, Jsonb(data))).fetchone()[0]
+
+
+async def arecord(db, call_id, kind, **data):
+    """record() for an AsyncConnection (the triage monitor)."""
+    check(kind, data)
+    async with db.transaction():
+        await db.execute("SELECT pg_advisory_xact_lock(870042)")
+        return (await (await db.execute(INSERT, (call_id, kind, Jsonb(data)))).fetchone())[0]

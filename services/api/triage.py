@@ -62,13 +62,17 @@ async def inspect_assignment(livekit, call, assigned, accepted, fallback):
             AND accepted_by IS NOT DISTINCT FROM %s AND (fallback_at IS NOT NULL)=%s"""
         args = (call, accepted, fallback)
         if connected:
-            await db.execute("UPDATE handoffs SET joined_at=clock_timestamp()" + guard, args)
+            if (await db.execute("UPDATE handoffs SET joined_at=clock_timestamp()" + guard, args)).rowcount:
+                await audit.arecord(db, call, "handoff.joined", identity=participant_id(call, fallback))
         elif not fallback:
-            await db.execute("""UPDATE handoffs SET fallback_at=clock_timestamp(),
+            row = await (await db.execute("""UPDATE handoffs SET fallback_at=clock_timestamp(),
                 accepted_at=NULL,accepted_by=NULL""" + guard + """
                 AND (triage_at<=clock_timestamp()-(%s * interval '1 second') OR NOT EXISTS
-                    (SELECT 1 FROM staff_accounts WHERE username=%s AND active))""",
-                (*args, TIMEOUT_SECONDS, assigned))
+                    (SELECT 1 FROM staff_accounts WHERE username=%s AND active))
+                RETURNING triage_at<=clock_timestamp()-(%s * interval '1 second')""",
+                (*args, TIMEOUT_SECONDS, assigned, TIMEOUT_SECONDS))).fetchone()
+            if row:
+                await audit.arecord(db, call, "handoff.fallback", reason="timeout" if row[0] else "nurse_unavailable")
 
 
 async def refresh(livekit):
