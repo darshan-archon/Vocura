@@ -7,6 +7,8 @@ from livekit import agents, api, rtc
 from livekit.agents import Agent, AgentSession, StopResponse, room_io
 from livekit.plugins import sarvam, silero
 
+from outcome import recovered_reply
+
 server = agents.AgentServer(num_idle_processes=1)
 
 
@@ -84,8 +86,8 @@ class Receptionist(Agent):
                         self.fallback_task = asyncio.create_task(self.announce_fallback(data["fallback_after"]))
                     break
                 except httpx.HTTPError:
-                    reply = ("बुकिंग की स्थिति सत्यापित नहीं हो सकी। कृपया रिसेप्शन से संपर्क करें।" if self.hindi else
-                             "I could not verify the booking status. Please ask the front desk to check.")
+                    if attempt:  # both sends failed: ask the API what became of this turn instead of guessing
+                        reply = await recovered_reply(client, body["call_id"], body["turn_id"], headers, self.hindi)
         if reply:
             self.session.say(reply, allow_interruptions=True)
         raise StopResponse()
