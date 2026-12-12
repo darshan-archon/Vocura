@@ -14,6 +14,33 @@ Requirements for the live demos (not for the automated checks):
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
 
+## Synthetic hospital guide
+
+Version 2 contains 20 paired English and Hindi topics across the six guide categories. Department desk hours describe the synthetic hospital schedule. Ask the booking tool for an actual slot. For billing and reports, “Where do I go to pay a bill?” and “Report lene ka tareeka kya hai?” ask for public instructions. “What is my bill status?” asks for a protected record.
+
+On a configured checkout, start Ollama on the host and run these commands from the repository root. For a first installation, complete the environment setup in the README first.
+
+```powershell
+ollama pull qwen3.5:4b
+ollama run qwen3.5:4b "Reply with OK"
+docker compose up --build -d
+docker compose ps
+docker compose exec -T api python -m unittest test_hospital_guide test_knowledge test_clinical -v
+docker compose exec -T -e VOCURA_TEST_LIVE_QWEN=1 api python -m unittest test_hospital_guide.HospitalGuideTests.test_first_ranked_passage_across_languages -v
+```
+
+The first test command uses PostgreSQL with controlled intent and passage selection. The second sends all 18 text enquiries through the configured Qwen intent and evidence-selection calls, and checks the audited source. Run it on a host where the API container can reach Ollama. For a voice check, open the patient page, select Hindi and ask “Wheelchair ka raasta kidhar hai?” Listen for the Hindi answer, guide title and version. Repeat with “मेरी रिपोर्ट कहाँ है?” to exercise verification.
+
+After editing JSON under `services/api/knowledge/`, increment the document version and include its complete section list. Rebuild the API image and verify restart continuity with the existing PostgreSQL volume:
+
+```powershell
+docker compose up --build -d api
+docker compose restart api
+docker compose exec -T api python check_restart.py
+```
+
+Startup seeds new demo versions transactionally. Existing rows and historic answer sources remain available for audit. A staff-published or withdrawn latest version takes precedence over automatic seed updates. The restart check uses its own disposable schema, restarts a real API process, compares the bilingual inventory and uses a model stub.
+
 ## Quick reception replay
 
 1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer with its source, or say that it could not verify one.

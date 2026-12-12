@@ -171,6 +171,11 @@ def run(api, schema, rows):
 
     # Before the restart: a confirmed booking, an intake saved at a stage, an offer waiting for confirmation.
     first_pid = api.start()
+    def guide_inventory():
+        return db.execute("""SELECT lang,fact_key,doc_id,version,heading,status,passage
+            FROM knowledge_sections WHERE doc_id LIKE 'HOSP-GUIDE-%' ORDER BY lang,fact_key""").fetchall()
+
+    seeded_guide = guide_inventory()
     postmaster = db.execute("SELECT pg_postmaster_start_time()").fetchone()[0]
     booked = new_call()
     offer = say(booked, "book the next available appointment")
@@ -240,11 +245,14 @@ def run(api, schema, rows):
                          "observation": f"{type(error).__name__}: {str(error)[:200]}"})
 
     def restarted():
+        assert len({row[1] for row in seeded_guide}) >= 20
+        assert {row[0] for row in seeded_guide} == {"en","hi"}
+        assert guide_inventory() == seeded_guide, "bilingual knowledge changed on restart"
         assert first_pid != second_pid, "same pid"
         assert old_port_dead, "old API still answered after the kill"
         assert db.execute("SELECT pg_postmaster_start_time()").fetchone()[0] == postmaster, "PostgreSQL restarted"
         print("Restarted: API process only (uvicorn pid changed); PostgreSQL kept running (same postmaster).", file=sys.stderr)
-        return "API process killed and started again with a new pid; the old process stopped answering; PostgreSQL was not restarted (same postmaster start time)."
+        return "API process killed and started again with a new pid; the old process stopped answering; PostgreSQL stayed up; the bilingual guide inventory and passages were preserved."
 
     def unverified():
         call = new_call()

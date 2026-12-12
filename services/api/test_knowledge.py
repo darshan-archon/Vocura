@@ -84,14 +84,14 @@ class KnowledgeTests(ReceptionApiCase):
                     self.assertNotIn("हिंदी भाषा में पुष्टि", reply)
                     ((kind, data),) = self.events()
                     self.assertEqual((kind, data["doc_id"], data["version"], data["heading"], data["lang"]),
-                                     ("knowledge.answered", f"HOSP-GUIDE-{category}-{lang}", 1, heading, lang))
+                                     ("knowledge.answered", f"HOSP-GUIDE-{category}-{lang}", 2, heading, lang))
                     self.assertEqual(self.db.execute("SELECT doc_id,version FROM answer_sources WHERE call_id=%s", (self.call,)).fetchone(),
-                                     (data["doc_id"], 1))
+                                     (data["doc_id"], 2))
                     if language == "hi-IN":
-                        self.assertRegex(reply, r"स्रोत है .+, संस्करण 1, अनुभाग ")
+                        self.assertRegex(reply, r"स्रोत है .+, संस्करण 2, अनुभाग ")
                         self.assertIsNone(re.search(r"[A-Za-z]{3}", reply.replace("OPD", "")))
                     else:
-                        self.assertRegex(reply, r"Source: Hospital Guide: .+, version 1, section: ")
+                        self.assertRegex(reply, r"Source: Hospital Guide: .+, version 2, section: ")
 
     def test_callers_only_see_passages_in_their_own_language(self):
         for language, ascii_only in (("en-IN", True), ("hi-IN", False)):
@@ -130,10 +130,10 @@ class KnowledgeTests(ReceptionApiCase):
         self.assertEqual([k for k, _ in self.events()], ["knowledge.abstained"])
 
     def test_withdrawal_survives_restart_reseed_and_does_not_revive_older_version(self):
-        self.client.post("/api/staff/guides", auth=SUP, json={"document_id": "HOSP-GUIDE-FAQ-en", "version": 2, "title": "Hospital Guide: FAQ",
+        self.client.post("/api/staff/guides", auth=SUP, json={"document_id": "HOSP-GUIDE-FAQ-en", "version": 3, "title": "Hospital Guide: FAQ",
             "sections": [{"heading": "Parking", "search_terms": "parking park car", "passage": "Parking is on level two."}]}).raise_for_status()
-        self.client.post("/api/staff/guides/HOSP-GUIDE-FAQ-en/2/withdraw", auth=SUP).raise_for_status()
-        self.addCleanup(self.db.execute, "DELETE FROM knowledge_sections WHERE doc_id='HOSP-GUIDE-FAQ-en' AND version=2")
+        self.client.post("/api/staff/guides/HOSP-GUIDE-FAQ-en/3/withdraw", auth=SUP).raise_for_status()
+        self.addCleanup(self.db.execute, "DELETE FROM knowledge_sections WHERE doc_id='HOSP-GUIDE-FAQ-en' AND version=3")
         for _ in range(2):
             seed_knowledge(self.db)
         self.assertEqual(self.db.execute("SELECT status FROM knowledge_sections WHERE doc_id='HOSP-GUIDE-FAQ-en' AND heading='Parking' ORDER BY version").fetchall(),
@@ -247,7 +247,7 @@ class KnowledgeTests(ReceptionApiCase):
         for language, phrases in (("en-IN", ["when can I see Dr Rao", "is there an appointment tomorrow", "does Dr Rao have any openings",
                                              "how many people are ahead of me", "how long is the wait", "where are my test results",
                                              "how much is the invoice"]),
-                                  ("hi-IN", ["डॉक्टर की उपलब्धता क्या है", "बिलिंग कहां होगी", "भुगतान कहां करना है", "कितना इंतजार करना होगा",
+                                  ("hi-IN", ["डॉक्टर की उपलब्धता क्या है", "मेरे बिल की स्थिति क्या है", "मेरे भुगतान की स्थिति क्या है", "कितना इंतजार करना होगा",
                                              "कितना इंतज़ार करना होगा", "मेरी रिपोर्ट्स कहां हैं", "मेरा नंबर कब आएगा"])):
             for phrase in phrases:
                 with self.subTest(phrase=phrase), patch("main.answer_question") as guide, patch("knowledge.httpx.post") as model:

@@ -387,12 +387,34 @@ AVAILABILITY = re.compile(
 )
 
 
+POLITE_PREFIX = re.compile(r"^(?:please |(?:could|can|would) you (?:please )?tell me |i(?:'d| would) like to know )+")
+PUBLIC_FACILITY = re.compile(
+    r"(?:where (?:is |are )?(?:the )?(?:wheelchair ramp|step free entrance|toilets|drinking water|visitor parking)(?: is| are)?"
+    r"|(?:when|what) (?:are )?(?:the )?visiting hours(?: are)?|(?:gaadi|pani|wheelchair ka raasta) (?:kidhar|kahan)(?: hai| milega)?"
+    r"|(?:रैंप|शौचालय|पीने का पानी|व्हीलचेयर का रास्ता) (?:कहाँ|कहां) (?:है|हैं))"
+)
 PUBLIC_DIRECTIONS = re.compile(
     r"(?:where is (?:the )?(?:parking|eye clinic|general medicine department|reception desk)"
     r"|where can i park|what (?:should|do) i (?:need to )?bring|पार्किंग (?:कहाँ|कहां) है|मुझे क्या लाना (?:है|चाहिए))"
 )
+# These whole questions concern published procedures. Personal status and mixed requests
+# continue through the existing verified tools; never match a substring here.
+PUBLIC_PROCEDURE = re.compile(
+    r"(?:(?:how does|what is) (?:the )?(?:billing|report collection) (?:process|procedure)(?: work)?"
+    r"|how (?:do i|can i) (?:cancel|reschedule) an appointment"
+    r"|where (?:do i go to|can i) pay (?:a|the) bill"
+    r"|report lene ka (?:tareeka|tarika|process) kya hai"
+    r"|भुगतान (?:कहाँ|कहां) करना है|बिलिंग (?:कहाँ|कहां) होगी"
+    r"|how (?:does report collection work|(?:do i|can i) collect (?:a|an outpatient) report)"
+    r"|(?:what|which) (?:documents|papers|paperwork) (?:are needed|should i bring|do i need) for (?:a |my )?follow ?up(?: visit)?"
+    r"|follow ?up ke liye (?:kaunse|kya) (?:kagaz|kaagaz|documents) (?:laun|chahiye)"
+    r"|where is (?:the )?(?:billing|report collection) (?:counter|desk)"
+    r"|(?:report collection|billing) (?:ka process kya hai|counter (?:kahan|kahaan) hai)"
+    r"|(?:रिपोर्ट लेने|बिलिंग|भुगतान) की प्रक्रिया क्या है|(?:बिलिंग|रिपोर्ट संग्रह) काउंटर (?:कहाँ|कहां) है)"
+)
+HINGLISH_QUESTION = re.compile(r"\b(kya|kaise|kahan|kahaan|kidhar|kab|kaun|kaunse|kitne)\b")
 GUIDE_WORDS = re.compile(r"\b(bring|carry|paperwork|documents|check in|checkin)\b")
-GUIDE_QUESTION = re.compile(r"^(what|where|which|when|how|who|can i|can someone|do i need|is there|are there|is the|does|do you)\b")
+GUIDE_QUESTION = re.compile(r"^(what|where|which|when|how|who|can i|can someone|do returning patients|do i need|is there|are there|is the|does|do you)\b")
 GUIDE_HINDI = frozenset("क्या कहाँ कहां कब कैसे कौन किस कितना कितने लाना लाने लाऊं लाऊँ दस्तावेज दस्तावेज़ समय डॉक्टर डॉ विभाग क्लिनिक पार्किंग नीति".split())
 # Live availability, queue, billing and report questions belong to the tools, never to the static guide.
 LIVE_QUESTION = re.compile(r"\b(availab\w*|vacan\w*|queue|position|status|waitlist|wait list|wait\w*|ahead|openings?|earliest|invoices?|bill\w*|payment|pay|owe\w*|results?|appointments? (?:today|tomorrow)|is there an? appointment|when can i see)\b"
@@ -436,7 +458,8 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return ""
-    if PUBLIC_DIRECTIONS.fullmatch(words):
+    inquiry = POLITE_PREFIX.sub("",words)
+    if any(pattern.fullmatch(inquiry) for pattern in (PUBLIC_DIRECTIONS, PUBLIC_PROCEDURE, PUBLIC_FACILITY)):
         return answer_question(db, turn, language)
     linked, mode, channel = db.execute("SELECT registry_patient,registry_mode,channel FROM calls WHERE id=%s",(turn.call_id,)).fetchone()
     asked = "lookup" if registry.LOOKUP.search(words) else None
@@ -453,7 +476,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return returning
     heard = set(clean(turn.text).split())
     if not availability and not LIVE_QUESTION.search(words) and not heard & LIVE_HINDI and not any(p in clean(turn.text) for p in LIVE_HINDI_PHRASE) and (GUIDE_WORDS.search(words) or (
-        (GUIDE_QUESTION.match(words) or heard & GUIDE_HINDI) and not (offered and words in REPEAT)
+        (GUIDE_QUESTION.match(inquiry) or HINGLISH_QUESTION.search(words) or heard & GUIDE_HINDI) and not (offered and words in REPEAT)
         and not BOOKING_QUESTION.search(words) and not heard & BOOKING_HINDI)):
         # Hindi rows are searched with the caller's own Devanagari, not the English command it normalised to.
         return answer_question(db, turn.model_copy(update={"text": clean(turn.text) if language == "hi-IN" else words}), language)
