@@ -22,6 +22,20 @@ def spoken(slot):
     return slot.strftime("%A %B %d at %I:%M %p") + " India time"
 
 
+def offer_cancellation(db, call_id, patient, actor, scope):
+    if actor != "patient" or scope != "visit":
+        return "This request requires patient visit management permission. Please contact the front desk."
+    row = db.execute("""SELECT b.ref,b.starts FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
+        WHERE p.patient_no=%s AND b.starts>now() AT TIME ZONE 'Asia/Kolkata'
+        AND NOT EXISTS(SELECT 1 FROM visits WHERE ref=b.ref)""", (patient,)).fetchone()
+    reference, starts = row or (None,None)
+    db.execute("""UPDATE return_sessions SET purpose='visitdesk',pending_cancel=%s,old_slot=%s,
+        target_ref=NULL,new_slot=NULL WHERE call_id=%s""", (reference,starts,call_id))
+    if not row:
+        return "There is no upcoming visit to cancel."
+    return f"Cancel your visit on {spoken(starts)}? Say yes confirm to cancel."
+
+
 def return_turn(db, turn, words):
     request = re.search(r"\b(reschedule|re schedule|returning patient|proxy|move my appointment|change my appointment|check my appointment)\b", words)
     resume = RESUME.search(words)
@@ -39,7 +53,7 @@ def return_turn(db, turn, words):
             UNION ALL SELECT 1 FROM demo_patients WHERE origin_call=%s""", (turn.call_id,turn.call_id)).fetchone():
             return "To recover a saved intake, start a new call and say resume my intake."
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
-        purpose = record or visit_purpose or ("intake" if resume else "inbox" if inbox else "visitdesk" if VISIT_REQUEST.search(words) else "appointment")
+        purpose = ("cancel" if words == "cancel my appointment" else None) or record or visit_purpose or ("intake" if resume else "inbox" if inbox else "visitdesk" if VISIT_REQUEST.search(words) else "appointment")
         db.execute("INSERT INTO return_sessions(call_id,purpose) VALUES (%s,%s)", (turn.call_id, purpose))
         return VERIFY
     access_id, failures, ref, old, new, purpose, bound_patient = session
@@ -63,7 +77,7 @@ def return_turn(db, turn, words):
                     scopes = ["view", "reschedule"]
                     if purpose == "intake":
                         scopes = ["intake"]
-                    elif purpose in VISIT_PURPOSES or purpose=="visitdesk":
+                    elif purpose in VISIT_PURPOSES or purpose in {"visitdesk","cancel"}:
                         scopes = ["visit"]
                     elif purpose in {"billing","report"}:
                         scopes = ["status","visit"]
@@ -88,6 +102,8 @@ def return_turn(db, turn, words):
         db.execute("""UPDATE return_sessions SET patient_no=%s,access_id=%s,
             pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s""", (patient,access_id,turn.call_id))
         prefix = "Proxy verified. " if actor=="proxy" else "Identity verified. "
+        if purpose == "cancel":
+            return prefix + offer_cancellation(db, turn.call_id, patient, actor, scope)
         if scope == "intake":
             return resume_intake(db, turn.call_id, patient, True)
         if purpose == "inbox":
@@ -126,18 +142,22 @@ def return_turn(db, turn, words):
         prefix = ""
         pending = db.execute("SELECT pending_cancel FROM return_sessions WHERE call_id=%s",(turn.call_id,)).fetchone()[0]
         if pending:
-            db.execute("UPDATE return_sessions SET pending_cancel=NULL WHERE call_id=%s",(turn.call_id,))
-            if words in CONFIRM and scope=="visit" and actor=="patient":
+            if words in {"yes","yes please"} and scope=="visit" and actor=="patient":
+                return "Say yes confirm to cancel."
+            db.execute("UPDATE return_sessions SET pending_cancel=NULL,old_slot=NULL WHERE call_id=%s",(turn.call_id,))
+            if words in CONFIRM | {"yes confirm to cancel"} and scope=="visit" and actor=="patient":
                 waitlist.refresh(db)
                 saved = db.execute("""UPDATE bookings b SET cancelled_at=now(),starts=NULL FROM demo_patients p
-                    WHERE b.ref=%s AND b.call_id=p.origin_call AND p.patient_no=%s AND b.starts>now() AT TIME ZONE 'Asia/Kolkata' AND NOT EXISTS(SELECT 1 FROM visits WHERE ref=b.ref)
-                    RETURNING b.ref""",(pending,patient)).fetchone()
+                    WHERE b.ref=%s AND b.call_id=p.origin_call AND p.patient_no=%s AND b.starts=%s AND b.starts>now() AT TIME ZONE 'Asia/Kolkata' AND NOT EXISTS(SELECT 1 FROM visits WHERE ref=b.ref)
+                    RETURNING b.ref""",(pending,patient,old)).fetchone()
                 if saved:
                     db.execute("UPDATE visit_messages SET current=false WHERE ref=%s",(pending,))
-                return "Your appointment has been cancelled." if saved else "There is no upcoming visit to cancel."
+                return "Your appointment has been cancelled." if saved else "That visit is no longer available at the time you heard. Please check your appointment again."
             if words in {"no","no thanks","cancel","never mind"}:
                 return "Your visit is unchanged."
-        if scope == "visit" and (purpose == "visitdesk" or words in {"cancel my appointment","reminder status"}) and VISIT_REQUEST.search(words):
+        if words == "cancel my appointment":
+            return offer_cancellation(db, turn.call_id, patient, actor, scope)
+        if scope == "visit" and (purpose == "visitdesk" or words == "reminder status") and VISIT_REQUEST.search(words):
             if scope!="visit" or actor!="patient":
                 return "This request requires patient visit management permission. Please contact the front desk."
             data = db.execute("""SELECT b.ref,b.starts,b.cancelled_at,v.queue_status,v.billing_status,v.report_status
@@ -147,9 +167,6 @@ def return_turn(db, turn, words):
                 return "There is no active visit."
             reference, visit_time, _, queue, bill, report = data
             db.execute("UPDATE return_sessions SET target_ref=NULL,new_slot=NULL,old_slot=NULL WHERE call_id=%s",(turn.call_id,))
-            if "cancel my appointment" in words:
-                db.execute("UPDATE return_sessions SET pending_cancel=%s WHERE call_id=%s",(reference,turn.call_id))
-                return f"Cancel your visit on {spoken(visit_time)}? Say yes confirm to cancel."
             if "follow up" in words:
                 if not request_callback(db,reference):
                     return "No reception staff account is available. Please contact the front desk."

@@ -48,6 +48,20 @@ Startup seeds new demo versions transactionally. Existing rows and historic answ
 3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the handoff in the staff console. Have the assigned nurse accept, join and speak. Ask each person to repeat a different word spoken by the other. Repeat with no nurse on duty to exercise supervisor fallback.
 4. For browser lookup, use a previously registered synthetic patient. Under **Patient identification**, enter their registered name and birth date, leave **Patient number** blank, and choose **Find my record**. Retrieve the code through the registered contact or supervised demo mailbox. Enter it and check that the page displays **Identity verified**.
 
+### Verify the running greeting and cancellation
+
+From the checkout containing the fixes, rebuild the two services that serve the call:
+
+```powershell
+git log -1 --oneline
+docker compose up -d --build api voice
+docker compose exec -T voice python -c "from pathlib import Path; print('How can I help you today?' in Path('worker.py').read_text(encoding='utf8'))"
+```
+
+The image check should print `True`. End the old call and start a new English call. Its first sentence should be “How can I help you today?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
+
+For cancellation, book a future synthetic appointment, then have reception issue a patient **Manage visit** code for its reviewed identity. On a new call say “Please cancel my booking”, then provide the patient number and code when asked. Listen for the appointment date and time. Say “no” to keep it, or “yes confirm to cancel” to cancel it. Verify the booking shows as cancelled and the slot is free. A bare “yes” repeats the confirmation instruction.
+
 ### Proposed phone verification
 
 When a delivery service is available, ask for identifying details, then send a short-lived, single-use code to the matching record’s registered contact. Give the same initial reply for matched and unmatched records. Bind successful proof to the call, patient and requested action, limit attempts and resends, and keep codes out of transcripts and audit events. Caller ID alone grants no access. Retain the existing staff-assisted path for ambiguous matches or unavailable delivery. This flow is a proposal.

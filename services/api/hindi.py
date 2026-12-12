@@ -19,6 +19,8 @@ URGENT = re.compile(
     r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard|ghabrahat|bahut dar|dar lag")
 PERSON = re.compile(r"(?:स्टाफ|कर्मचारी|नर्स|इंसान|इन्सान|रिसेप्शन) से (?:बात|जोड़|मिल)|किसी इंसान से")
 COMMANDS = {
+    "cancel my appointment": ("मेरा अपॉइंटमेंट रद्द करें","मेरा अपॉइंटमेंट कैंसल कर दो","मेरी बुकिंग रद्द करें",
+                              "mera appointment cancel kar do","meri booking cancel karo"),
     "is dr shah available": ("क्या डॉक्टर शाह उपलब्ध हैं", "क्या डॉ शाह खाली हैं"),
     "is dr rao available": ("क्या डॉक्टर राव उपलब्ध हैं", "क्या डॉ राव खाली हैं"),
     "which slots are available": ("कौन से स्लॉट खाली हैं",),
@@ -66,6 +68,7 @@ def spelling(text):
 
 ALIASES = {spelling(clean(phrase)): command for command, phrases in COMMANDS.items() for phrase in phrases}
 PHRASES = [
+    (re.compile(r"(?:please |i (?:want|need) to |can you (?:please )?)?cancel (?:my|the) (?:appointment|booking|visit)(?: please)?"), "cancel my appointment"),
     (re.compile(r"मैं (?:एक )?(?:नया|नई) (?:मरीज|पेशेंट) हूं"), "new patient"),
     (re.compile(r"(?:यह|ये) (?:मेरी|मेरा) (?:पहली मुलाकात|पहला परामर्श) है"), "first consultation"),
     (re.compile(r"(?:मुझे )?(?:डॉक्टर ने )?रेफर किया (?:गया )?है"), "referral"),

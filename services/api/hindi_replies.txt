@@ -151,3 +151,7 @@ The next available time for Eye clinic with Dr Shah is {slot} India time. | ड�
 The next available time for General medicine with Dr Rao is {slot} India time. | डॉ राव के साथ जनरल मेडिसिन में अगला उपलब्ध समय {slot} भारतीय समय है।
 I hear that you need urgent help. | मैं समझ रही हूँ कि आपको तुरंत मदद चाहिए।
 Your eye clinic appointment is confirmed. | नेत्र क्लिनिक में आपके अपॉइंटमेंट की पुष्टि हो गई है।
+There is no upcoming visit to cancel. | रद्द करने के लिए कोई आगामी मुलाकात नहीं है।
+That visit is no longer available at the time you heard. | आपने जो समय सुना था उस समय की मुलाकात अब उपलब्ध नहीं है।
+Please check your appointment again. | कृपया अपने अपॉइंटमेंट की जानकारी फिर से जाँचें।
+This request requires patient visit management permission. | यह अनुरोध पूरा करने के लिए मरीज की मुलाकात प्रबंधन अनुमति आवश्यक है।
