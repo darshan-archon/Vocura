@@ -1,0 +1,142 @@
+{
+  "documents": [
+    {
+      "document_id": "HOSP-GUIDE-POLICY-hi",
+      "title": "अस्पताल मार्गदर्शिका: अपॉइंटमेंट नीति",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "policy",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "अपॉइंटमेंट रद्द करना या बदलना",
+          "fact_key": "cancellation_policy",
+          "search_terms": "रद्द रद्दीकरण बदलना बदलें बदलाव रीशेड्यूल कैंसल अपॉइंटमेंट फोन कॉल सत्यापन नीति कैसे",
+          "passage": "अस्पताल आपकी पहचान का सत्यापन कर ले, उसके बाद आप फोन पर अपॉइंटमेंट रद्द कर सकते हैं या उसका समय बदल सकते हैं।"
+        },
+        {
+          "heading": "मरीज की ओर से कॉल",
+          "fact_key": "proxy_access",
+          "search_terms": "मरीज की ओर से कोई और परिवार रिश्तेदार सहमति प्रतिनिधि अनुमति कॉल नीति",
+          "passage": "मरीज की ओर से कॉल करने वाला व्यक्ति तभी कार्रवाई कर सकता है जब रिसेप्शन मरीज की सहमति दर्ज कर ले।"
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-DEPARTMENT-hi",
+      "title": "अस्पताल मार्गदर्शिका: विभाग",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "department",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "जनरल मेडिसिन क्लिनिक",
+          "fact_key": "department_general",
+          "search_terms": "जनरल मेडिसिन सामान्य चिकित्सा विभाग क्लिनिक कहां कहाँ कब समय दिन सोमवार शुक्रवार खुला",
+          "passage": "जनरल मेडिसिन क्लिनिक सोमवार से शुक्रवार तक खुला रहता है। वहाँ चेक इन मुख्य लॉबी के ओपीडी रिसेप्शन डेस्क पर होता है।"
+        },
+        {
+          "heading": "नेत्र क्लिनिक",
+          "fact_key": "department_eye",
+          "search_terms": "नेत्र आँख आंख आई विभाग क्लिनिक कहां कहाँ कब समय दिन सोमवार शुक्रवार खुला",
+          "passage": "नेत्र क्लिनिक सोमवार से शुक्रवार तक खुला रहता है। वहाँ चेक इन मुख्य लॉबी के ओपीडी रिसेप्शन डेस्क पर होता है।"
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-DOCTOR-hi",
+      "title": "अस्पताल मार्गदर्शिका: डॉक्टर",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "doctor",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "डॉ राव",
+          "fact_key": "doctor_rao",
+          "search_terms": "डॉ डॉक्टर डाक्टर राव जनरल मेडिसिन कौन कौनसा कौन-सा चिकित्सक",
+          "passage": "डॉ राव जनरल मेडिसिन क्लिनिक में मरीजों को देखते हैं।"
+        },
+        {
+          "heading": "डॉ शाह",
+          "fact_key": "doctor_shah",
+          "search_terms": "डॉ डॉक्टर डाक्टर शाह नेत्र आँख आंख कौन कौनसा कौन-सा चिकित्सक",
+          "passage": "डॉ शाह नेत्र क्लिनिक में मरीजों को देखते हैं।"
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-PROCEDURE-hi",
+      "title": "अस्पताल मार्गदर्शिका: प्रक्रियाएँ",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "procedure",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "नए मरीज का पंजीकरण",
+          "fact_key": "registration",
+          "search_terms": "नया नए मरीज पंजीकरण रजिस्ट्रेशन रजिस्टर कैसे पहली बार",
+          "passage": "नए मरीज इस कॉल के दौरान यह कहकर पंजीकरण कर सकते हैं कि वे नए मरीज हैं। पंजीकरण में रिसेप्शन भी मदद कर सकता है।"
+        },
+        {
+          "heading": "चेक इन",
+          "fact_key": "check_in",
+          "search_terms": "चेक इन चेकइन पहुंचना पहुँचना कहां कहाँ रिसेप्शन डेस्क लॉबी संदर्भ कैसे मुलाकात दिन",
+          "passage": "मुलाकात के दिन मुख्य लॉबी में ओपीडी रिसेप्शन डेस्क पर चेक इन करें और अपना अपॉइंटमेंट संदर्भ बताएँ।"
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-PREPARATION-hi",
+      "title": "अस्पताल मार्गदर्शिका: मुलाकात की तैयारी",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "preparation",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "साथ लाने के दस्तावेज",
+          "fact_key": "documents",
+          "search_terms": "लाना लाएँ लाऊं लाऊँ लाने साथ दस्तावेज दस्तावेज़ कागज कागजात पहचान पत्र फोटो आईडी पुष्टि रेफरल सारांश",
+          "passage": "फोटो पहचान पत्र और अपॉइंटमेंट की पुष्टि साथ लाएँ। रेफरल हो तो रेफरल पत्र भी लाएँ। फॉलो अप मुलाकात में पिछली मुलाकात का सारांश भी लाएँ।"
+        },
+        {
+          "heading": "मुलाकात की तैयारी",
+          "fact_key": "visit_preparation",
+          "search_terms": "तैयारी तैयार रखें मरीज नंबर प्रश्न सवाल पहले मुलाकात",
+          "passage": "अगर आपके पास मरीज नंबर है तो उसे तैयार रखें। रेफरल हो तो रेफरल का विवरण रिसेप्शन के लिए तैयार रखें। फॉलो अप में पिछली मुलाकात से जुड़े अपने प्रश्न लिख लें।"
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-FAQ-hi",
+      "title": "अस्पताल मार्गदर्शिका: अक्सर पूछे जाने वाले प्रश्न",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "faq",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "पार्किंग",
+          "fact_key": "parking",
+          "search_terms": "पार्किंग गाड़ी वाहन कार स्कूटर पार्क कहां कहाँ विज़िटर",
+          "passage": "विज़िटर पार्किंग मुख्य लॉबी के बाहर है। यह केवल काल्पनिक डेमो जानकारी है।"
+        },
+        {
+          "heading": "मिलने का समय",
+          "fact_key": "visiting_hours",
+          "search_terms": "मिलने मुलाकात विज़िटिंग समय घंटे कब शाम मरीज",
+          "passage": "मरीज से मिलने का समय शाम चार से छह बजे तक है। यह केवल काल्पनिक डेमो जानकारी है।"
+        }
+      ]
+    }
+  ]
+}

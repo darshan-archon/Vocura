@@ -40,7 +40,7 @@ from notifications import visit_details, reminder_worker
 from visits import update_visit, close_callback, migrate_callbacks, callback_summary
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
-from hindi import localize, normalize_turn
+from hindi import clean, localize, normalize_turn
 from active_calls import active_calls
 
 
@@ -368,7 +368,18 @@ REPEAT = {"repeat","repeat the offer","what time","say that again","when is it",
 WAIT_COMMANDS = {"join waitlist", "waitlist status", "accept waitlist offer", "decline waitlist offer"}
 
 
-def reply_for(db, turn, offered, paused):
+GUIDE_WORDS = re.compile(r"\b(bring|carry|paperwork|documents|check in|checkin)\b")
+GUIDE_QUESTION = re.compile(r"^(what|where|which|when|how|who|can i|can someone|do i need|is there|are there|is the|does|do you)\b")
+GUIDE_HINDI = frozenset("क्या कहाँ कहां कब कैसे कौन किस कितना कितने लाना लाने लाऊं लाऊँ दस्तावेज दस्तावेज़ समय डॉक्टर डॉ विभाग क्लिनिक पार्किंग नीति".split())
+# Live availability, queue, billing and report questions belong to the tools, never to the static guide.
+LIVE_QUESTION = re.compile(r"\b(availab\w*|vacan\w*|queue|position|status|waitlist|wait list|bill\w*|payment)\b"
+                           r"|\b(?:my|the) (?:reports?|turn)\b|\b(?:doctor|dr|rao|shah|clinic)\b.*\b(?:free|busy)\b")
+LIVE_HINDI = frozenset("उपलब्ध खाली कतार बिल रिपोर्ट स्थिति प्रतीक्षा आगे".split())
+BOOKING_QUESTION = re.compile(r"\b(slots?|available|book|reference)\b")
+BOOKING_HINDI = frozenset("स्लॉट बुक संदर्भ".split())
+
+
+def reply_for(db, turn, offered, paused, language="en-IN"):
     words = normalize_turn(turn.text)
     reason = handoff_reason(DENIAL.sub(" ", words))
     if reason == "Urgency or distress" or DISTRESS.search(DENIAL.sub(" ", words)):
@@ -409,12 +420,12 @@ def reply_for(db, turn, offered, paused):
     returning = return_turn(db, turn, words)
     if returning is not None:
         return returning
-    if re.search(r"\b(bring|carry|paperwork|documents|check in|checkin)\b", words) or (
-        re.match(r"^(what|where|which|when|how|do i need|is there)\b", words)
-        and not (offered and words in REPEAT)
-        and not re.search(r"\b(slots?|available|book|reference)\b", words)
-    ):
-        return answer_question(db, turn.model_copy(update={"text":words}))
+    heard = set(clean(turn.text).split())
+    if not LIVE_QUESTION.search(words) and not heard & LIVE_HINDI and (GUIDE_WORDS.search(words) or (
+        (GUIDE_QUESTION.match(words) or heard & GUIDE_HINDI) and not (offered and words in REPEAT)
+        and not BOOKING_QUESTION.search(words) and not heard & BOOKING_HINDI)):
+        # Hindi rows are searched with the caller's own Devanagari, not the English command it normalised to.
+        return answer_question(db, turn.model_copy(update={"text": clean(turn.text) if language == "hi-IN" else words}), language)
     intake_reply = None if linked else intake_turn(db, turn, words, request_handoff)
     if intake_reply is not None:
         return intake_reply
@@ -528,7 +539,7 @@ def handle(turn: Turn, x_service_token: str = Header()):
             if stale:
                 reply = "This request requires current verification."
         else:
-            reply = reply_for(db, turn, *state[:2])
+            reply = reply_for(db, turn, *state)
             db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id) VALUES (%s,%s,%s,%s,
                 (SELECT access_id FROM return_sessions WHERE call_id=%s))""",(turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id))
         reply = reply.replace("and your return code is {return_code}.", "Contact the front desk for a one-time verification code.")
@@ -825,12 +836,15 @@ class GuideSection(BaseModel):
     heading: str = Field(min_length=1, max_length=150)
     search_terms: str = Field(min_length=1, max_length=500)
     passage: str = Field(min_length=1, max_length=3000)
+    fact_key: str | None = Field(default=None, max_length=80)
 
 
 class ReviewedGuide(BaseModel):
     document_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     version: int = Field(ge=1)
     title: str = Field(min_length=1,max_length=180)
+    lang: Literal["en","hi"] = "en"
+    category: str | None = Field(default=None, max_length=40)
     sections: list[GuideSection] = Field(min_length=1,max_length=100)
 
 
@@ -843,10 +857,13 @@ def publish_guide(guide: ReviewedGuide, user=Depends(supervisor)):
         latest = db.execute("SELECT max(version) FROM knowledge_sections WHERE doc_id=%s",(guide.document_id,)).fetchone()[0]
         if latest and guide.version <= latest:
             raise HTTPException(409,"Choose a new version")
+        if db.execute("SELECT 1 FROM knowledge_sections WHERE doc_id=%s AND lang<>%s",(guide.document_id,guide.lang)).fetchone():
+            raise HTTPException(409,"A guide cannot change language")
         for section in guide.sections:
-            db.execute("""INSERT INTO knowledge_sections(doc_id,version,heading,title,status,search_terms,passage,reviewed_by,reviewed_at)
-                VALUES (%s,%s,%s,%s,'approved',%s,%s,%s,now())""",
-                (guide.document_id,guide.version,section.heading,guide.title,section.search_terms,section.passage,user["username"]))
+            db.execute("""INSERT INTO knowledge_sections(doc_id,version,heading,title,status,search_terms,passage,lang,category,fact_key,reviewed_by,reviewed_at)
+                VALUES (%s,%s,%s,%s,'approved',%s,%s,%s,%s,%s,%s,now())""",
+                (guide.document_id,guide.version,section.heading,guide.title,section.search_terms,section.passage,
+                 guide.lang,guide.category,section.fact_key,user["username"]))
     return {"version":guide.version}
 
 

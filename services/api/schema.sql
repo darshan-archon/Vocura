@@ -295,3 +295,15 @@ CREATE TABLE IF NOT EXISTS call_events (
     at timestamptz NOT NULL DEFAULT clock_timestamp(), data jsonb NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS call_events_by_call ON call_events(call_id, seq);
+
+-- Bilingual approved knowledge. Language lives on the row and, by convention, in doc_id (HOSP-GUIDE-<CATEGORY>-<lang>),
+-- so versions, withdrawal and the answer_sources key stay per document and language without touching the primary key.
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS lang text NOT NULL DEFAULT 'en' CHECK(lang IN ('en','hi'));
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS category text;
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS effective_date date NOT NULL DEFAULT '2026-01-01';
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS expiry_date date;
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS owner text;
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS fact_key text;
+ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS indexed_simple tsvector GENERATED ALWAYS AS
+    (to_tsvector('simple', normalize(heading || ' ' || search_terms || ' ' || passage, NFC))) STORED;
+CREATE INDEX IF NOT EXISTS knowledge_search_simple ON knowledge_sections USING gin(indexed_simple);

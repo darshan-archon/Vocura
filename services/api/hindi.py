@@ -20,6 +20,7 @@ URGENT = re.compile(
 PERSON = re.compile(r"(?:स्टाफ|कर्मचारी|नर्स|इंसान|इन्सान|रिसेप्शन) से (?:बात|जोड़|मिल)|किसी इंसान से")
 COMMANDS = {
     "option one": ("पहला विकल्प",), "option two": ("दूसरा विकल्प",), "option three": ("तीसरा विकल्प",),
+    "speak to staff": ("स्टाफ","कर्मचारी"),
     "what time": ("कितने बजे","समय क्या है"), "repeat": ("फिर से बताइए","फिर से बताएं"),
     "join waitlist": ("प्रतीक्षा सूची में जोड़ें",), "waitlist status": ("प्रतीक्षा सूची की स्थिति",),
     "accept waitlist offer": ("प्रतीक्षा सूची का प्रस्ताव स्वीकार करें",),
@@ -132,10 +133,16 @@ def compile_catalog():
 CATALOG = compile_catalog()
 
 
+DEVANAGARI, LATIN = re.compile("[\u0900-\u097f]"), re.compile("[A-Za-z]")
+
+
 def localize(reply):
     sentences = []
     for sentence in re.split(r"(?<=[.!?])\s+", reply.strip()):
         if not sentence:
+            continue
+        if DEVANAGARI.search(sentence) and not LATIN.search(sentence):
+            sentences.append(sentence)  # already Hindi, from a reviewed Hindi knowledge row
             continue
         for pattern, template in CATALOG:
             match = pattern.fullmatch(sentence)

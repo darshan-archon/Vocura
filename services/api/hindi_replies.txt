@@ -82,8 +82,8 @@ Please bring your appointment confirmation and a photo ID. | अपने अप
 A printed confirmation or a copy on your phone is fine. | पुष्टि की प्रिंट प्रति या फोन पर उसकी प्रति स्वीकार है।
 Check in at the outpatient reception desk in the main lobby. | मुख्य लॉबी में ओपीडी रिसेप्शन पर चेक इन करें।
 Source: Demo Outpatient Visit Guide, version {version}, section: {section}. | स्रोत है डेमो ओपीडी मार्गदर्शिका, संस्करण {version}, अनुभाग {section}।
-I could not verify that in the approved demo hospital guide. | स्वीकृत डेमो अस्पताल मार्गदर्शिका से इसकी पुष्टि नहीं हो सकी।
-Please check with the front desk. | कृपया रिसेप्शन से पूछें।
+I could not verify that in the approved hospital guide. | स्वीकृत अस्पताल मार्गदर्शिका से इसकी पुष्टि नहीं हो सकी।
+Say staff to speak with reception. | रिसेप्शन से बात करने के लिए कहें, स्टाफ से बात कराएँ।
 Your demo inbox. | आपके डेमो इनबॉक्स में ये संदेश हैं।
 {kind} for your general medicine visit on {slot} India time. | आपकी जनरल मेडिसिन की मुलाकात के लिए {kind}। समय है {slot} भारतीय समय।
 There are no current appointment messages in your demo inbox. | आपके डेमो इनबॉक्स में अभी कोई अपॉइंटमेंट संदेश नहीं है।

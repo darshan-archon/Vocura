@@ -1,0 +1,142 @@
+{
+  "documents": [
+    {
+      "document_id": "HOSP-GUIDE-POLICY-en",
+      "title": "Hospital Guide: Appointment Policies",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "policy",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "Cancel or reschedule",
+          "fact_key": "cancellation_policy",
+          "search_terms": "cancel cancellation reschedule change move appointment phone call policy verification verify how",
+          "passage": "You can cancel or reschedule an appointment by phone after the hospital verifies your identity."
+        },
+        {
+          "heading": "Someone calling for the patient",
+          "fact_key": "proxy_access",
+          "search_terms": "proxy family relative someone else behalf consent caller another person policy",
+          "passage": "Someone calling for a patient can act only after reception has recorded the patient's consent."
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-DEPARTMENT-en",
+      "title": "Hospital Guide: Departments",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "department",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "General medicine clinic",
+          "fact_key": "department_general",
+          "search_terms": "general medicine department clinic where location hours open days monday friday",
+          "passage": "The General medicine clinic is open Monday to Friday. Check in at its outpatient reception desk in the main lobby."
+        },
+        {
+          "heading": "Eye clinic",
+          "fact_key": "department_eye",
+          "search_terms": "eye ophthalmology department clinic where location hours open days monday friday",
+          "passage": "The Eye clinic is open Monday to Friday. Check in at its outpatient reception desk in the main lobby."
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-DOCTOR-en",
+      "title": "Hospital Guide: Doctors",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "doctor",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "Dr Rao",
+          "fact_key": "doctor_rao",
+          "search_terms": "doctor Rao general medicine which who clinician physician",
+          "passage": "Dr Rao sees patients in the General medicine clinic."
+        },
+        {
+          "heading": "Dr Shah",
+          "fact_key": "doctor_shah",
+          "search_terms": "doctor Shah eye which who clinician ophthalmologist",
+          "passage": "Dr Shah sees patients in the Eye clinic."
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-PROCEDURE-en",
+      "title": "Hospital Guide: Procedures",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "procedure",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "New patient registration",
+          "fact_key": "registration",
+          "search_terms": "new patient register registration first time how sign up",
+          "passage": "New patients can register during this call by saying I am a new patient. Reception can also help with registration."
+        },
+        {
+          "heading": "Check in",
+          "fact_key": "check_in",
+          "search_terms": "check in arrive arrival reception desk lobby reference where how visit day",
+          "passage": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference."
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-PREPARATION-en",
+      "title": "Hospital Guide: Visit Preparation",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "preparation",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "Documents to bring",
+          "fact_key": "documents",
+          "search_terms": "bring carry take need documents paperwork identification ID photo proof confirmation referral letter summary visit",
+          "passage": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary."
+        },
+        {
+          "heading": "Getting ready",
+          "fact_key": "visit_preparation",
+          "search_terms": "prepare preparation ready before visit patient number questions what should I do",
+          "passage": "Have your patient number ready if you have one. For a referral, have your referral details ready for reception. For a follow-up, write down questions from your previous visit."
+        }
+      ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-FAQ-en",
+      "title": "Hospital Guide: Frequently Asked Questions",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "faq",
+      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "sections": [
+        {
+          "heading": "Parking",
+          "fact_key": "parking",
+          "search_terms": "parking park car vehicle bike where visitor",
+          "passage": "Visitor parking is outside the main lobby. This is synthetic demo information."
+        },
+        {
+          "heading": "Visiting hours",
+          "fact_key": "visiting_hours",
+          "search_terms": "visiting visitors hours time when allowed see patient",
+          "passage": "Visiting hours are 4 to 6 p.m. This is synthetic demo information."
+        }
+      ]
+    }
+  ]
+}
