@@ -19,10 +19,10 @@ PHRASES = [
 
 async def main():
     from livekit import rtc
-    from local_speech import LocalRecognizer, LocalSpeech
+    from local_speech import LocalRecognizer, LocalSpeech, load_models
     started = time.perf_counter()
-    recognizer = await asyncio.to_thread(LocalRecognizer, "en-IN")
-    speech = await asyncio.to_thread(LocalSpeech, "en-IN")
+    decoder, voices = await asyncio.to_thread(load_models)
+    recognizer, speech = LocalRecognizer("en-IN", decoder), LocalSpeech("en-IN", voices)
     print(f"models loaded in {time.perf_counter() - started:.1f}s")
     print(f"recognizer capabilities: streaming={recognizer.capabilities.streaming} interim_results={recognizer.capabilities.interim_results} (final transcripts only)")
     print(f"synthesizer capabilities: streaming={speech.capabilities.streaming} sample_rate={speech.sample_rate}")

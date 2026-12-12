@@ -1,7 +1,8 @@
 Set-Location $PSScriptRoot
 $ErrorActionPreference = 'Stop'
 if (Test-Path .env) {
-    $current = Get-Content -Raw .env | ConvertFrom-StringData
+    $current = @{}  # plain KEY=value lines: ConvertFrom-StringData would read the backslashes in Windows paths as escapes
+    foreach ($line in Get-Content .env) { if ($line -match '^\s*([^#=\s][^=]*?)\s*=(.*)$') { $current[$Matches[1]] = $Matches[2] } }
     $defaults = [ordered]@{RECEPTION_LOGIN='mira.demo';RECEPTION_PASSWORD=[guid]::NewGuid().ToString('N');SUPERVISOR_LOGIN='arun.demo';SUPERVISOR_PASSWORD=[guid]::NewGuid().ToString('N')}
     foreach ($setting in $defaults.Keys) {
         if (!$current.ContainsKey($setting)) { Add-Content -LiteralPath .env -Value ("`n"+$setting+'='+$defaults[$setting]) }
@@ -21,7 +22,7 @@ if ($provider -eq 'sarvam') {
 } else {
     $models = Read-Host 'Folder holding the prepared speech models (see services/voice/prepare_models.py --output)'
     if (!$models.Trim()) { throw 'Give the models folder, or choose sarvam.' }
-    $speech += "SPEECH_MODELS_DIR=$($models.Trim())"
+    $speech += "SPEECH_MODELS_DIR=$($models.Trim().Replace('\', '/'))"  # forward slashes: safe for compose and for re-reading .env
 }
 function New-Token { [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N') }
 $staff = New-Token

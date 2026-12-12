@@ -14,11 +14,22 @@ from providers import ProviderError, check_startup
 server = agents.AgentServer(num_idle_processes=1)
 
 
-async def speech_providers(provider, language):
+def prewarm(proc):
+    # Runs in each job process before a call is assigned, after startup validation: load the local models once per process.
+    if check_startup() == "local":
+        from local_speech import load_models
+        proc.userdata["local_models"] = load_models()
+
+
+server.setup_fnc = prewarm
+
+
+async def speech_providers(provider, language, models=None):
     # sarvam (default): cloud, streaming STT that can emit interim transcripts. local: offline, final-only (providers.CAPABILITIES).
     if provider == "local":
-        from local_speech import LocalRecognizer, LocalSpeech
-        return await asyncio.gather(asyncio.to_thread(LocalRecognizer, language), asyncio.to_thread(LocalSpeech, language))
+        from local_speech import LocalRecognizer, LocalSpeech, load_models
+        decoder, voices = models or await asyncio.to_thread(load_models)
+        return LocalRecognizer(language, decoder), LocalSpeech(language, voices)
     return (sarvam.STT(language=language, model="saaras:v3", mode="transcribe"),
             sarvam.TTS(target_language_code=language, model="bulbul:v3"))
 
@@ -111,7 +122,7 @@ async def entry(ctx: agents.JobContext):
     phone = patient.metadata.startswith("phone:")
     language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
     vad = silero.VAD.load()
-    recognizer, speech = await speech_providers(check_startup(), language)
+    recognizer, speech = await speech_providers(check_startup(), language, ctx.proc.userdata.get("local_models"))
     session = AgentSession(
         vad=vad,
         stt=recognizer,

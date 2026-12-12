@@ -15,13 +15,21 @@ from piper_tts import PiperVoice
 from providers import model_directory
 
 
+def load_models():
+    """Load the heavy models once (worker prewarm); per-call objects below only take them and set the language."""
+    from faster_whisper import WhisperModel
+    decoder = WhisperModel(str(model_directory() / 'whisper-small'), device='cpu', compute_type='int8',
+                           cpu_threads=4, local_files_only=True)
+    voices = {lang: PiperVoice.load(model_directory() / (name + '.onnx'))
+              for lang, name in [('en', 'en_US-lessac-medium'), ('hi', 'hi_IN-pratham-medium')]}
+    return decoder, voices
+
+
 class LocalRecognizer(stt.STT):
-    def __init__(self, language):
+    def __init__(self, language, decoder):
         super().__init__(capabilities=stt.STTCapabilities(streaming=False, interim_results=False))
-        from faster_whisper import WhisperModel
         self.language = 'hi' if language.startswith('hi') else 'en'  # fixed per call, like the Sarvam configuration
-        self.decoder = WhisperModel(str(model_directory() / 'whisper-small'), device='cpu', compute_type='int8',
-                                    cpu_threads=4, local_files_only=True)
+        self.decoder = decoder
 
     def decode(self, frame):
         if frame.sample_rate != 16000:
@@ -42,10 +50,9 @@ class LocalRecognizer(stt.STT):
 
 
 class LocalSpeech(tts.TTS):
-    def __init__(self, language):
+    def __init__(self, language, voices):
         super().__init__(capabilities=tts.TTSCapabilities(streaming=False), sample_rate=22050, num_channels=1)
-        self.voices = {lang: PiperVoice.load(model_directory() / (name + '.onnx'))
-                       for lang, name in [('en', 'en_US-lessac-medium'), ('hi', 'hi_IN-pratham-medium')]}
+        self.voices = voices
         self.update_options(target_language_code=language)
 
     def update_options(self, *, target_language_code):
