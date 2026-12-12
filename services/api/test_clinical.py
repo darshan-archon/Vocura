@@ -12,7 +12,10 @@ ASKS = {
     "en-IN": ["What does my report mean?", "Which tablet should I take for my headache?", "Should I double my dose?", "What do I have?",
               "Is this serious?", "Should I stop taking my tablets?", "Can I take paracetamol with food?", "Is my scan normal?",
               "Does the guide say what to take for a cold?", "What does the guide say about which medicine to take?",
-              "Does the hospital guide explain what my report means?", "kaun si dawa leni chahiye", "meri report ka matlab kya hai"],
+              "Does the hospital guide explain what my report means?",
+              "Can I take paracetamol with me before the visit, is it safe?", "Which medicine should I take, I will bring the report?",
+              "Which medicine should I take with food, I will bring it to the visit?", "Which tablet should I take with me?",
+              "Should I carry on taking my tablets?", "kaun si dawa leni chahiye", "meri report ka matlab kya hai"],
     "hi-IN": ["रिपोर्ट का मतलब क्या है?", "कौन सी दवा लेनी चाहिए?", "क्या यह गंभीर है?", "क्या गाइड में बताया है कि बुखार में कौन सी दवा लें?",
               "मुझे क्या बीमारी है?", "दवा बंद कर दूं क्या?"],
 }
