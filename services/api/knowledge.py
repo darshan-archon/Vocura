@@ -5,6 +5,8 @@ from pathlib import Path
 
 import httpx
 
+import audit
+
 
 ABSTAIN = "I could not verify that in the approved demo hospital guide. Please check with the front desk."
 
@@ -22,6 +24,13 @@ def seed_knowledge(db):
 
 
 def answer_question(db, turn):
+    reply = _answer(db, turn)
+    if reply == ABSTAIN and turn.call_id:
+        audit.record(db, turn.call_id, "knowledge.abstained")
+    return reply
+
+
+def _answer(db, turn):
     # OR across lexemes lets a natural-language question match a short passage.
     terms = re.findall(r"[a-z0-9]+", turn.text.lower())[:64]
     candidates = db.execute("""WITH query AS (SELECT websearch_to_tsquery('english', %s) q)
@@ -49,5 +58,6 @@ def answer_question(db, turn):
         if answer == passage:
             db.execute("INSERT INTO answer_sources VALUES (%s,%s,%s,%s,%s,%s)",
                        (turn.call_id, turn.turn_id, doc_id, version, heading, passage))
+            audit.record(db, turn.call_id, "knowledge.answered", doc_id=doc_id, version=version, heading=heading)
             return f"{passage} Source: {title}, version {version}, section: {heading}."
     return ABSTAIN

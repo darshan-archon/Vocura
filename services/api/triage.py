@@ -6,18 +6,23 @@ import aiohttp
 import psycopg
 from livekit import api
 
+import audit
+
 
 TIMEOUT_SECONDS = 90
 
 
 def assign(db, call):
     """Snapshot the duty roster exactly once, including on a routine-to-urgent upgrade."""
-    db.execute("""UPDATE handoffs SET reason='Urgency or distress', triage_at=clock_timestamp(),
+    row = db.execute("""UPDATE handoffs SET reason='Urgency or distress', triage_at=clock_timestamp(),
         assigned_nurse=d.nurse, accepted_at=NULL, accepted_by=NULL,
         fallback_at=CASE WHEN d.nurse IS NULL THEN clock_timestamp() END
         FROM (SELECT (SELECT username FROM staff_accounts WHERE active AND on_duty
                        AND role='triage_nurse') AS nurse) d
-        WHERE call_id=%s AND triage_at IS NULL AND resolved_at IS NULL""", (call,))
+        WHERE call_id=%s AND triage_at IS NULL AND resolved_at IS NULL
+        RETURNING assigned_nurse""", (call,)).fetchone()
+    if row:
+        audit.record(db, call, "handoff.alerted", nurse=row[0], fallback=row[0] is None)
 
 
 def participant_id(call, fallback):

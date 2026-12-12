@@ -1,4 +1,5 @@
 import asyncio
+import audit
 import triage
 import registry
 import waitlist
@@ -351,8 +352,9 @@ def request_handoff(db, call_id, reason):
             context["Visit type"] = visit
         if support is not None:
             context["Arrival assistance"] = "Requested" if support else "Not requested"
-    db.execute("""INSERT INTO handoffs(call_id,reason,summary,context) VALUES (%s,%s,%s,%s)
-        ON CONFLICT DO NOTHING""", (call_id, reason, summary, Jsonb(context)))
+    if db.execute("""INSERT INTO handoffs(call_id,reason,summary,context) VALUES (%s,%s,%s,%s)
+        ON CONFLICT DO NOTHING""", (call_id, reason, summary, Jsonb(context))).rowcount:
+        audit.record(db, call_id, "handoff.requested", reason=reason)
     db.execute("UPDATE calls SET paused=true,offered=NULL WHERE id=%s", (call_id,))
     db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
     if reason == "Urgency or distress":

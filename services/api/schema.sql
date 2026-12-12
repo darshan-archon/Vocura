@@ -288,3 +288,10 @@ ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_by text REFERENCES staff_a
 ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_at timestamptz;
 
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'web' CHECK(channel IN ('web','phone'));
+
+CREATE TABLE IF NOT EXISTS call_events (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    call_id uuid NOT NULL, kind text NOT NULL,
+    at timestamptz NOT NULL DEFAULT clock_timestamp(), data jsonb NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS call_events_by_call ON call_events(call_id, seq);
