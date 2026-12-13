@@ -12,6 +12,9 @@ from room_roles import room_role
 from outcome import recovered_reply
 from providers import ProviderError, check_startup
 
+# Loading the trust store on the audio loop can stall takeover callbacks.
+# Share only TLS configuration. Each request still has its own client.
+SERVICE_TLS = httpx.create_ssl_context()
 server = agents.AgentServer(num_idle_processes=1)
 
 
@@ -44,6 +47,7 @@ class Receptionist(Agent):
         self.monitor_task = None
         self.transfer_phase = None
         self.media_paused = False
+        self.takeovers = 0
 
     def takeover_mic(self):
         return any(room_role(person.identity,self.room.name) == "takeover" and
@@ -51,10 +55,15 @@ class Receptionist(Agent):
                        for pub in person.track_publications.values())
                    for person in self.room.remote_participants.values())
 
-    def sync_media(self,*_):
-        if self.takeover_mic() and not self.media_paused:
+    def suspend_reception(self):
+        if not self.media_paused:
             self.media_paused = True
+            self.takeovers += 1
             self.session.interrupt(force=True)
+
+    def sync_media(self,*_):
+        if self.takeover_mic():
+            self.suspend_reception()
 
     def announce_observer(self,person):
         mode = room_role(person.identity,self.room.name)
@@ -80,7 +89,7 @@ class Receptionist(Agent):
                               "आपका अनुरोध खुला है और सुपरवाइज़र के पास है। कॉल पर बने रहें या सीधे रिसेप्शन से संपर्क करें।"),
         }
         url = f"http://api:8000/internal/calls/{self.room.name}/transfer"
-        async with httpx.AsyncClient(timeout=4) as client:
+        async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS) as client:
             while True:
                 try:
                     response = await client.get(url, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
@@ -104,9 +113,8 @@ class Receptionist(Agent):
     def update_transfer(self,phase):
         previous = self.transfer_phase
         self.transfer_phase = phase
-        if phase == "connected" and not self.media_paused:
-            self.media_paused = True
-            self.session.interrupt(force=True)
+        if phase == "connected":
+            self.suspend_reception()
         if phase is None and not self.takeover_mic():
             if self.media_paused or previous == "resolved":
                 self.session.say("ए आई रिसेप्शन फिर से उपलब्ध है।" if self.hindi else "The AI receptionist is back on the call.")
@@ -125,20 +133,32 @@ class Receptionist(Agent):
             raise StopResponse()
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
-        async with httpx.AsyncClient(timeout=55) as client:
+        # An old response cannot re-enter a call even after explicit hand-back.
+        before = self.takeovers
+
+        def interrupted():
+            return self.takeovers != before or self.human_in_control()
+
+        async with httpx.AsyncClient(timeout=55, verify=SERVICE_TLS) as client:
             for attempt in range(2):
+                if interrupted():
+                    raise StopResponse()
                 try:
                     result = await client.post("http://api:8000/internal/turn", json=body, headers=headers)
                     result.raise_for_status()
+                    if interrupted():
+                        raise StopResponse()
                     data = result.json()
                     reply = data["reply"]
                     # Callers pause between their patient number and one-time code.
                     self.pause_detector.update_options(min_silence_duration=1.6 if data.get("awaiting_digits") else 0.55)
                     break
                 except httpx.HTTPError:
+                    if interrupted():
+                        raise StopResponse()
                     if attempt:  # both sends failed: ask the API what became of this turn instead of guessing
                         reply = await recovered_reply(client, body["call_id"], body["turn_id"], headers, self.hindi)
-        if reply and not self.human_in_control():
+        if reply and not interrupted():
             self.session.say(reply, allow_interruptions=True)
         raise StopResponse()
 

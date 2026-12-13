@@ -2,6 +2,6 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY worker.py room_roles.py outcome.py providers.py local_speech.py prepare_models.py phone.py check_speech.py check_local_speech.py check_journey.py check_phone.py ./
+COPY worker.py room_roles.py outcome.py providers.py local_speech.py prepare_models.py phone.py check_speech.py check_local_speech.py check_journey.py check_phone.py check_interruption.py ./
 RUN python worker.py download-files
 CMD ["python","worker.py","start"]

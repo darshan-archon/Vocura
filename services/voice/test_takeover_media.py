@@ -4,6 +4,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 from uuid import uuid4
 
+import httpx
 from livekit import rtc
 from livekit.agents import StopResponse
 from room_roles import room_role
@@ -36,6 +37,37 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.room.remote_participants.clear()
         with self.assertRaises(StopResponse):
             await self.agent.on_user_turn_completed(None,None)
+        self.session.say.assert_not_called()
+
+    async def test_pending_turn_cannot_speak_after_takeover_and_handback(self):
+        async def post(*args, **kwargs):
+            self.agent.update_transfer("connected")
+            self.agent.update_transfer("resolved")
+            self.agent.update_transfer(None)
+            return httpx.Response(200, json={"reply":"Stale reply", "awaiting_digits":True},
+                                  request=httpx.Request("POST", "http://api/"))
+
+        with patch.dict("os.environ", SERVICE_TOKEN="fixture"), patch("worker.httpx.AsyncClient") as client:
+            client.return_value.__aenter__.return_value.post = post
+            with self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="What should I bring?"))
+        self.session.say.assert_called_once_with("The AI receptionist is back on the call.")
+        self.agent.pause_detector.update_options.assert_not_called()
+
+    async def test_timeout_during_takeover_cannot_retry_the_turn(self):
+        async def post(*args, **kwargs):
+            self.person("staff-nurse")
+            self.agent.sync_media()
+            raise httpx.ReadTimeout("delayed")
+
+        with patch.dict("os.environ", SERVICE_TOKEN="fixture"), patch("worker.httpx.AsyncClient") as client:
+            transport = client.return_value.__aenter__.return_value
+            transport.post.side_effect = post
+            transport.get.return_value = httpx.Response(404, request=httpx.Request("GET", "http://api/"))
+            with self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="Confirm"))
+        transport.post.assert_awaited_once()
+        transport.get.assert_not_awaited()
         self.session.say.assert_not_called()
 
     def test_observers_notify_and_do_not_interrupt(self):

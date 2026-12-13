@@ -1,6 +1,7 @@
 """Send one synthetic booking phrase through Bulbul and Saaras streaming."""
 import asyncio
 import re
+from time import perf_counter
 import aiohttp
 from livekit import rtc
 from livekit.agents import stt
@@ -13,14 +14,19 @@ async def main():
         ears = sarvam.STT(model="saaras:v3", language="en-IN", http_session=http)
         try:
             frames = []
+            start = perf_counter()
             async with voice.stream() as stream:
                 stream.push_text("Please book the next available appointment.")
                 stream.end_input()
                 async for event in stream:
+                    if not frames:
+                        first = perf_counter()
                     frames.append(event.frame)
             if not frames:
                 raise RuntimeError("Bulbul returned no audio.")
-            print("PASS: Bulbul returned synthetic speech frames.", flush=True)
+            total = perf_counter() - start
+            print(f"PASS Bulbul first frame {(first-start)*1000:.0f} ms, complete {total*1000:.0f} ms", flush=True)
+            start = perf_counter()
             async with ears.stream() as stream:
                 converter = rtc.AudioResampler(frames[0].sample_rate, 16000)
                 for frame in frames:
@@ -36,7 +42,7 @@ async def main():
                         transcripts.append(event.alternatives[0].text.lower())
             if not re.search("book|appointment", " ".join(transcripts)):
                 raise RuntimeError("No matching final transcript from Saaras.")
-            print("PASS: Saaras recognized the synthetic booking request.")
+            print(f"PASS Saaras buffered transcription {(perf_counter()-start)*1000:.0f} ms")
         finally:
             await ears.aclose()
             await voice.aclose()
