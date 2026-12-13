@@ -22,6 +22,7 @@ try {
   const callB = 'bbbbbbbb-0000-4000-8000-00000000000b'
   let role = 'supervisor'
   let releaseB
+  let supervisionMode = 'conflict'
   const holdB = new Promise(done => { releaseB = done })
   const supervisionCalls = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
@@ -30,11 +31,15 @@ try {
   await page.route('**/api/staff/triage-duty', route => json(route, {nurses: ['Nurse Priya'], assigned: 'Nurse Priya'}))
   await page.route('**/api/staff/reminder-guides', route => json(route, [{clinic: 'general', department: 'General medicine',
     visit_type: 'New visit', documents: 'ID', preparation: 'None', location: 'Desk 1'}]))
-  await page.route('**/api/staff/handoffs', route => json(route, [{call: urgent, reason: 'Urgency or distress', state: 'Waiting for triage nurse',
-    urgency: 'Urgent', summary: 'Caller reported chest tightness during booking.', owner: null, context: {Language: 'Hindi'},
-    assignedNurse: 'Nurse Priya', destination: 'Triage nurse', canAccept: true, canResolve: false,
+  const item = (call, extra) => ({call, reason: 'Urgency or distress', state: 'Waiting for triage nurse', urgency: 'Urgent',
+    summary: 'Caller reported chest tightness during booking.', owner: null, context: {Language: 'Hindi'}, assignedNurse: 'Nurse Priya',
+    destination: 'Triage nurse', canAccept: true, canResolve: false,
     history: [{kind: 'requested', at: new Date(Date.now() - 74000).toISOString(), detail: {}},
-      {kind: 'alerted', at: new Date(Date.now() - 73000).toISOString(), detail: {}}]}]))
+      {kind: 'alerted', at: new Date(Date.now() - 73000).toISOString(), detail: {}}], ...extra})
+  const handoffs = [item(urgent), item('f0f0f0f0-0000-4000-8000-000000000002', {reason: 'Caller requested staff', urgency: 'Routine',
+    state: 'Fallback open', destination: undefined, assignedNurse: undefined, canAccept: false, canResolve: true,
+    summary: 'Verified caller was discussing an existing appointment.', history: [{kind: 'requested', at: new Date(Date.now() - 240000).toISOString(), detail: {}}]})]
+  await page.route('**/api/staff/handoffs', route => json(route, handoffs))
   await page.route('**/api/staff/active-calls', route => json(route, [
     {call: callA, language: 'hi-IN', stage: 'Staff handoff'},
     {call: callB, language: 'en-IN', stage: 'Booking confirmation', resolved: true}]))
@@ -46,6 +51,10 @@ try {
   await page.route('**/api/staff/calls/*/supervision', async route => {
     const call = route.request().url().split('/').at(-2)
     supervisionCalls.push(call)
+    if (supervisionMode === 'fail') {  // a grant for the right room but no media server: the connection fails
+      const payload = Buffer.from(JSON.stringify({video: {room: call}})).toString('base64url')
+      return json(route, {call, token: 'x.' + payload + '.y', rtc_url: 'ws://127.0.0.1:1'})
+    }
     if (call === callB) await holdB
     return json(route, {detail: call === callA ? 'Another supervisor is already on this call' : 'This call has just ended'}, 409)
   })
@@ -69,10 +78,23 @@ try {
   const mounted = name => page.locator('h2').filter({hasText: new RegExp('^' + name + '$')})  // counts hidden panels too
   const nav = page.getByRole('navigation', {name: 'Staff sections'})
   const go = id => nav.locator(`a[href="#${id}"]`).click()
+  // Primary controls keep a compact look but must offer a 44px hit target (the control itself or its ::after extension).
+  const hitTarget = async (locator, label) => {
+    const size = await locator.first().evaluate(node => {
+      const after = getComputedStyle(node, '::after'), box = node.getBoundingClientRect()
+      return Math.max(box.height, after.position === 'absolute' ? parseFloat(after.height) : 0)
+    })
+    assert.ok(size >= 44, `${label} hit target is ${size}px`)
+  }
+  const notUnder = async (locator, label) => assert.ok(await locator.evaluate(node => {
+    const box = node.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    return !!hit && node.contains(hit)
+  }), `${label} is not covered`)
   const shot = async name => {
     if (!shots) return
     for (const width of [1440, 548]) {
       await page.setViewportSize({width, height: width > 1000 ? 900 : 1100})
+      await page.waitForTimeout(400)  // let slide-in animations finish
       await page.screenshot({path: `${shots}/${name}-${width}.png`})
     }
     await page.setViewportSize({width: 1280, height: 800})
@@ -97,7 +119,14 @@ try {
   assert.equal(await page.getByRole('button', {name: 'Takeover', exact: true}).count(), 2)
   assert.equal(await page.getByRole('button', {name: 'Hand back to AI'}).count(), 1)
   assert.ok(await page.getByRole('button', {name: 'Takeover'}).last().isDisabled(), 'takeover is disabled for a resolved call')
-  console.log('PASS: overview shows the urgent queue row, summary counts and supervision controls')
+  await hitTarget(row.getByRole('button', {name: 'Accept and join'}), 'Accept and join')
+  await hitTarget(page.getByRole('button', {name: 'Listen Live'}), 'Listen Live')
+  await hitTarget(page.getByRole('button', {name: 'Join Call'}), 'Join Call')
+  await hitTarget(page.getByRole('button', {name: 'Takeover', exact: true}), 'Takeover')
+  await hitTarget(page.getByRole('button', {name: 'Hand back to AI'}), 'Hand back to AI')
+  await hitTarget(page.getByRole('button', {name: 'Resolve fallback'}), 'Resolve fallback')
+  assert.equal(await page.locator('.calls .mini-orb').count(), 2)
+  console.log('PASS: overview shows the urgent queue row, summary counts and supervision controls; primary controls have 44px hit targets')
   await shot('t3-overview')
 
   // ---- timeline drawer, opened from three places, one selection ----
@@ -112,6 +141,26 @@ try {
   await drawer.getByRole('button', {name: 'Close timeline'}).click()
   await drawer.waitFor({state: 'detached'})
   console.log('PASS: timeline drawer opens from the events list and the queue row, closes with the button and Escape')
+
+  // ---- a new urgent handoff reaches the supervisor on views that hide the queue ----
+  const assertive = page.locator('[aria-live="assertive"]'), polite = page.locator('[aria-live="polite"]').filter({hasNot: page.locator('h3')}).first()
+  const notice = page.locator('.urgent-notice')
+  assert.equal((await assertive.textContent()).trim(), '', 'the first poll is a baseline, not an announcement')
+  assert.equal(await notice.count(), 0, 'no notice on a view that shows the queue')
+  await go('appointments')
+  await notice.getByText('1 urgent handoff', {exact: true}).waitFor()
+  await shot('t3-appointments-notice')
+  await hitTarget(notice.getByRole('button', {name: 'View urgent handoffs'}), 'View')
+  await notice.getByRole('button', {name: 'View urgent handoffs'}).click()
+  await heading('Staff handoffs').waitFor()
+  assert.equal(await notice.count(), 0, 'the notice goes away once the queue is shown')
+  await go('registry')
+  handoffs.push(item('d0d0d0d0-0000-4000-8000-000000000003'),
+    item('e0e0e0e0-0000-4000-8000-000000000004', {reason: 'Needs staff assistance', urgency: 'Needs review', destination: undefined, canAccept: true}))
+  await page.waitForFunction(() => document.querySelector('[aria-live="assertive"]')?.textContent.includes('New urgent handoff: Urgency or distress (call d0d0d0d0)'))
+  await page.waitForFunction(() => [...document.querySelectorAll('[aria-live="polite"]')].some(n => n.textContent === 'New handoff: Needs staff assistance (call e0e0e0e0)'))
+  await notice.getByText('2 urgent handoffs', {exact: true}).waitFor()
+  console.log('PASS: a new urgent handoff is announced assertively (non-urgent politely) and shown as a top-bar notice with a View button')
 
   // ---- rail: each view shows its own headings and hides the rest ----
   const modules = {'Staff handoffs': 'h', 'Active calls': 'h', 'Call events': 'h', 'Pending waitlist offers': 'h', 'Confirmed visits': 'h',
@@ -150,6 +199,15 @@ try {
   await alert.waitFor()
   await go('registry')
   assert.ok(await alert.isVisible(), 'the 409 alert stays on screen when the view changes')
+  await hitTarget(page.getByRole('button', {name: 'Dismiss'}), 'Dismiss')
+  // the open timeline drawer must end above the fixed dock so the alert and bar controls stay reachable
+  await go('calls')
+  await page.getByRole('button', {name: 'Timeline aaaaaaaa'}).click()
+  await drawer.getByRole('heading', {name: 'Call aaaaaaaa'}).waitFor()
+  await notUnder(page.getByRole('button', {name: 'Dismiss'}), 'Dismiss with the drawer open')
+  assert.ok(await page.evaluate(() => document.querySelector('aside.drawer').getBoundingClientRect().bottom <= document.querySelector('.dockwrap').getBoundingClientRect().top), 'drawer ends above the dock')
+  await drawer.getByRole('button', {name: 'Close timeline'}).click()
+  await go('registry')
   await page.getByRole('button', {name: 'Dismiss'}).click()
   await alert.waitFor({state: 'detached'})
   console.log('PASS: supervision 409 detail appears as an alert and survives navigation')
@@ -161,7 +219,13 @@ try {
   await status.waitFor()
   const bar = await page.getByRole('region', {name: 'Your call connection'}).elementHandle()
   await bar.evaluate(node => { node.dataset.mounted = 'original' })
+  assert.equal(await bar.evaluate(node => !!node.querySelector('.mini-orb.spin')), true, 'orb spins while connecting')
   await shot('t3-connbar')
+  await page.getByRole('button', {name: 'Timeline bbbbbbbb'}).click()
+  await drawer.getByRole('heading', {name: 'Call bbbbbbbb'}).waitFor()
+  assert.ok(await page.evaluate(() => document.querySelector('aside.drawer').getBoundingClientRect().bottom <= document.querySelector('.connbar').getBoundingClientRect().top), 'drawer ends above the connection bar')
+  await shot('t3-drawer-connbar')
+  await drawer.getByRole('button', {name: 'Close timeline'}).click()
   for (const id of Object.keys(views)) {
     await go(id)
     await nav.locator(`a[href="#${id}"][aria-current="page"]`).waitFor()
@@ -178,6 +242,20 @@ try {
   await page.getByRole('alert').filter({hasText: 'This call has just ended'}).waitFor()
   assert.deepEqual(supervisionCalls, [callA, callB])
   console.log('PASS: connection bar stays the same visible node on all ten views while a supervision request is pending')
+
+  // ---- failed connection: lost variant, no spin, clearable ----
+  await page.getByRole('button', {name: 'Dismiss'}).click()
+  supervisionMode = 'fail'
+  await go('calls')
+  await page.locator('.calls li', {hasText: 'aaaaaaaa'}).getByRole('button', {name: 'Listen Live'}).click()
+  const lost = page.locator('.connbar.lost')
+  await lost.waitFor()
+  assert.equal(await lost.locator('.mini-orb.spin').count(), 0)
+  await hitTarget(lost.getByRole('button', {name: 'Clear status'}), 'Clear status')
+  await shot('t3-connbar-lost')
+  await lost.getByRole('button', {name: 'Clear status'}).click()
+  await lost.waitFor({state: 'detached'})
+  console.log('PASS: a failed connection shows the lost bar variant and can be cleared')
 
   // ---- nurse path still renders the queue (card presentation is covered by nurse-queue.mjs) ----
   role = 'triage_nurse'

@@ -44,16 +44,16 @@ export default function ActiveCalls({busy,connect,handback,onSnapshot,onTimeline
       : calls.length === 0 ? <p className="empty">No active calls.</p>
       : <ul className="calls active-calls">{calls.map(item =>
         <li key={item.call}>
-          <div className="head"><span className={'mini-orb' + (item.resolved ? ' staff' : '')} aria-hidden="true"></span>
+          <div className="head"><span className={'mini-orb' + (item.resolved || item.stage === 'Staff handoff' ? ' staff' : '')} aria-hidden="true"></span>
             <div><div className="id">Call {item.call.slice(0, 8)}</div>
               <div className="meta"><span>{item.language === 'hi-IN' ? 'Hindi' : 'English'}</span>
                 <span className={'pill plain ' + (item.resolved ? 'ok' : item.stage === 'Staff handoff' ? 'warn' : 'ai')}>{item.stage}</span></div></div></div>
           {onTimeline && <button className="btn btn-sm" aria-label={'Open timeline for ' + item.call.slice(0, 8)} onClick={()=>onTimeline(item.call)}>Timeline</button>}
           {connect && <div className="acts">
-            <button className="btn btn-sm" disabled={busy} onClick={()=>connect(item.call,'listen')}><Icon name="ear"/>Listen Live</button>
-            <button className="btn btn-sm" disabled={busy} onClick={()=>connect(item.call,'join')}><Icon name="join"/>Join Call</button>
-            <button className="btn btn-sm" disabled={busy || item.resolved} onClick={()=>connect(item.call,'takeover')}><Icon name="take"/>Takeover</button>
-            {item.resolved && <button className="btn btn-sm btn-accent" disabled={busy} onClick={()=>handback?.(item.call)}><Icon name="back"/>Hand back to AI</button>}
+            <button className="btn btn-sm hit" disabled={busy} onClick={()=>connect(item.call,'listen')}><Icon name="ear"/>Listen Live</button>
+            <button className="btn btn-sm hit" disabled={busy} onClick={()=>connect(item.call,'join')}><Icon name="join"/>Join Call</button>
+            <button className="btn btn-sm hit" disabled={busy || item.resolved} onClick={()=>connect(item.call,'takeover')}><Icon name="take"/>Takeover</button>
+            {item.resolved && <button className="btn btn-sm btn-accent hit" disabled={busy} onClick={()=>handback?.(item.call)}><Icon name="back"/>Hand back to AI</button>}
           </div>}</li>)}</ul>}
   </section>
 }

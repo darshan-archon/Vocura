@@ -193,7 +193,7 @@ try {
   // ---- reconnecting and Connection lost ----
   await page.evaluate(() => window.__room.emit('reconnecting'))
   await page.waitForFunction(() => document.querySelector('.connbar small')?.textContent?.startsWith('Reconnecting'))
-  assert.ok(await bar.evaluate(node => node.classList.contains('lost')), 'Reconnecting uses the lost variant')
+  assert.ok(await bar.evaluate(node => !node.classList.contains('lost') && node.querySelector('.mini-orb.spin')), 'Reconnecting spins the orb and is not the lost variant')
   await shot('t4-lost')
   await page.evaluate(() => window.__room.emit('reconnected'))
   await page.waitForFunction(() => !document.querySelector('.connbar').classList.contains('lost'))
@@ -202,7 +202,7 @@ try {
   assert.ok(await bar.evaluate(node => node.classList.contains('lost')), 'the Connection lost stage uses the lost variant')
   assert.match(await card(A).locator('.stepper .bad').textContent(), /Connection lost/)
   await shot('t4-lost-stage')
-  console.log('PASS: Reconnecting and the Connection lost stage show the dark-red lost bar and a red stepper step')
+  console.log('PASS: Reconnecting spins the orb; the Connection lost stage shows the dark-red lost bar and a red stepper step')
 
   // ---- leave ----
   await bar.getByRole('button', {name: 'Leave staff call'}).click()

@@ -63,7 +63,7 @@ export default function CallTimeline({events, selected, onSelect}: TimelineProps
     if (!open) return
     const opener = document.activeElement as HTMLElement | null
     closeButton.current?.focus()
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen('') }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !(event.target as HTMLElement | null)?.closest('input,select,textarea,summary')) setOpen('') }
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus() }
   }, [!open])
