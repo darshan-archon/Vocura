@@ -40,7 +40,7 @@ try {
     summary: 'Caller reported chest tightness while booking a visit.', owner: null, context: {Language: 'Hindi', Caller: 'Not yet verified'},
     assignedNurse: 'Nurse Priya', destination: 'Triage nurse', canAccept: true, canResolve: false,
     history: [{kind: 'requested', at: ago(since), detail: {}}, {kind: 'alerted', at: ago(since - 1), detail: {}}], ...extra})
-  let queue = [make(A, 'Urgent', 'Urgency or distress', 74), make(R, 'Needs review', 'Caller asked for a person', 400)]
+  let queue = [make(A, 'Urgent', 'Urgency or distress', 74, {context: {Language: 'Hindi', Caller: 'Verified', 'Caller role': 'Patient', 'Authorized access': 'Full record', 'Was doing': 'Booking a visit'}}), make(R, 'Needs review', 'Caller asked for a person', 400)]
   let polls = 0
   const accepts = []
   const resolves = []
@@ -113,7 +113,7 @@ try {
   await urgent.getByText('Caller reported chest tightness').waitFor()
   await urgent.getByText('Hindi', {exact: true}).waitFor()
   assert.equal(await urgent.locator('.nband .cid').textContent(), 'aaaaaaaa', 'call id sits in the band')
-  assert.ok(await urgent.locator('dl > div').count() <= 4, 'at most four context tiles')
+  assert.deepEqual(await urgent.locator('dl > div dt').allTextContents(), ['Language', 'Caller', 'Caller role', 'Authorized access', 'Was doing'], 'all five context entries are shown')
   assert.equal(await urgent.getByText('Routed to').count(), 0, 'no redundant Routed to on the nurse queue')
   assert.equal(await urgent.locator('.stepper .sr', {hasText: 'Pending: '}).count(), 3, 'pending steps are named')
   await urgent.getByRole('status', {name: 'Takeover progress'}).getByText('Alert delivered').waitFor()

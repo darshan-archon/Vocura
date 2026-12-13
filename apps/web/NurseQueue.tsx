@@ -182,7 +182,7 @@ export default function NurseQueue({items,rows,loaded,held,joined,joining,failed
       const urgent=item.urgency==='Urgent'
       const review=item.urgency==='Needs review'
       const icon:IconName=urgent||review?'alert':'bell'
-      const tiles=[...Object.entries(item.context),...(item.owner?[['Owner',item.owner]]:[])].slice(0,4)  // at most four, so the grid never orphans a tile
+      const tiles=[...Object.entries(item.context),...(item.owner?[['Owner',item.owner]]:[])]  // every context entry is shown; nothing is capped
       const outcomeFor=item.destination==='Triage nurse'
       return <li key={item.call} className={'ncard'+(urgent?' urgent':review?' warn':' routine')} data-call={item.call} data-stage={stage}>
         <div className="nband"><Icon name={icon}/><span>{item.urgency}</span><span className="cid num">{item.call.slice(0,8)}</span>{!item.ended&&stage!=='Joined'&&<Timer since={item.history?.[0]?.at}/>}</div>

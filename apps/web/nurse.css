@@ -38,7 +38,7 @@
 .ncard .nbody{padding:18px 22px 22px;display:grid;gap:14px}
 .ncard .reason{font-size:20px;font-weight:650;font-family:var(--display);margin:0}
 .ncard .sum{margin:0;color:var(--ink-2)}
-.ncard dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:0}
+.ncard dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:0}
 .ncard dl div{background:#FAF9F6;border-radius:var(--r-s);padding:10px 12px;min-width:0}
 .ncard dt{font-size:13px;color:var(--ink-3)}
 .ncard dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
