@@ -3,7 +3,9 @@ import {StaffOffers} from './Appointments'
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Room, RoomEvent, Track} from 'livekit-client'
+import './tokens.css'
 import './style.css'
+import {PatientShell,StaffShell,NurseShell,NotFound} from './Shell'
 import Access from './Access'
 import RecordStatus from './RecordStatus'
 import ActiveCalls,{type SupervisionMode} from './ActiveCalls'
@@ -95,7 +97,7 @@ function Patient(){
     }catch(e){if(current.current===room){current.current=null;setActive(false);setCallAccess(null);setIdentityMode(null);setTransfer('');setStatus(String(e))}await room.disconnect()}
   }
   async function end(){const room=current.current;current.current=null;await room?.disconnect();setActive(false);setCallAccess(null);setIdentityMode(null);setTransfer('');setStatus('Call ended')}
-  return <main lang={hindi?'hi':'en'}><small>{hindi?'ओपीडी रिसेप्शन':'OUTPATIENT RECEPTION'}</small>
+  return <PatientShell lang={hindi?'hi':'en'}><small>{hindi?'ओपीडी रिसेप्शन':'OUTPATIENT RECEPTION'}</small>
     <h1>{hindi?'फ़ोन पर अपॉइंटमेंट लें।':'Book a visit by voice.'}</h1>
     <form ref={intakeForm} onSubmit={e=>e.preventDefault()}><details><summary>Visit preferences and synthetic intake</summary>
     <fieldset disabled={active}><label>Synthetic name <input name="alias" maxLength={80}/></label>
@@ -118,7 +120,7 @@ function Patient(){
     } as Record<string,string>)[transfer]:transfer==='Fallback open'?'Waiting for the supervisor to join':transfer}</p>}
     {active&&current.current&&status.startsWith('Microphone on')&&<MicrophoneInput room={current.current}/>}
     <button onClick={active?end:start}>{hindi?(active?'कॉल समाप्त करें':'कॉल शुरू करें'):(active?'End call':'Start voice call')}</button>
-    {Object.keys(history).length>0&&<details><summary>Call transcript</summary>{Object.entries(history).map(([id,line])=><p key={id}>{line}</p>)}</details>}{caption&&<blockquote aria-live="polite">{caption}</blockquote>}</section><PatientRegistry callAccess={callAccess} voiceMode={identityMode}/></main>
+    {Object.keys(history).length>0&&<details><summary>Call transcript</summary>{Object.entries(history).map(([id,line])=><p key={id}>{line}</p>)}</details>}{caption&&<blockquote aria-live="polite">{caption}</blockquote>}</section><PatientRegistry callAccess={callAccess} voiceMode={identityMode}/></PatientShell>
 }
 type Booking={reference:string,slot:string,visitType:string|null,arrivalSupport:boolean|null,visitStatus:string|null,followUp:string|null}
 type HandoffEvent={kind:string,at:string,detail:Record<string,string|boolean>}
@@ -346,8 +348,8 @@ function Staff(){
     }catch(e){if(!closed)setStatus(String(e))}})()
     return ()=>{closed=true;clearTimeout(retry);stream?.close()}
   },[revision])
-if(user.role==='triage_nurse')return <main><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></main>
-return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs supervisor={user.role==='supervisor'}/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.role==='receptionist'&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents}/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
+if(user.role==='triage_nurse')return <NurseShell><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></NurseShell>
+return <StaffShell username={user.username} role={user.role}><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs supervisor={user.role==='supervisor'}/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.role==='receptionist'&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents}/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
   {r.visitStatus==='Waiting'&&<button onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button>}
   {r.visitStatus==='In progress'&&<button onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button>}
   </td><td>{r.followUp ?? '—'}
@@ -359,7 +361,7 @@ return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</
         const entries:{previous:string,current:string}[]=await response.json()
         setHistory(r.reference+' · '+(entries.map(e=>e.previous+' → '+e.current+' IST').join(', ')||'No appointment changes'))
       }catch{setHistory('History unavailable')}
-    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Access supervisor={user.role==='supervisor'}/><VisitDesk user={user}/><RecordStatus/></>}</main>
+    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Access supervisor={user.role==='supervisor'}/><VisitDesk user={user}/><RecordStatus/></>}</StaffShell>
 }
-function App(){return <><header><b>Vocura</b><nav><a href="/">Patient reception</a><a href="/staff">Staff dashboard</a></nav></header>{location.pathname==='/staff'?<Staff/>:location.pathname==='/'?<Patient/>:<main><h1>Page not found</h1><a href='/'>Return to reception</a></main>}</>}
+function App(){return location.pathname==='/staff'?<Staff/>:location.pathname==='/'?<Patient/>:<NotFound/>}
 createRoot(document.getElementById('root')!).render(<App/>)
