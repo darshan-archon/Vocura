@@ -98,6 +98,7 @@ def visit_turn(db, patient, call_id, purpose, words):
     if words in CONFIRM:
         db.execute("""INSERT INTO visits(ref,visit_day) VALUES (%s,(now() AT TIME ZONE 'Asia/Kolkata')::date)""", (ref,))
         db.execute("UPDATE visit_messages SET current=false WHERE ref=%s AND kind='Reminder' AND current", (ref,))
+        db.execute("UPDATE notice_outbox SET status='superseded' WHERE ref=%s AND kind='reminder' AND status='pending'", (ref,))
         return f"You are checked in for {department}. Ask for your queue position at any time."
     return f"Your {department} appointment is today. Say yes confirm to check in, or cancel."
 

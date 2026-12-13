@@ -155,3 +155,6 @@ There is no upcoming visit to cancel. | रद्द करने के लि�
 That visit is no longer available at the time you heard. | आपने जो समय सुना था उस समय की मुलाकात अब उपलब्ध नहीं है।
 Please check your appointment again. | कृपया अपने अपॉइंटमेंट की जानकारी फिर से जाँचें।
 This request requires patient visit management permission. | यह अनुरोध पूरा करने के लिए मरीज की मुलाकात प्रबंधन अनुमति आवश्यक है।
+There is no upcoming reminder. | कोई आगामी रिमाइंडर नहीं है।
+Your reminder is pending. | आपका रिमाइंडर अभी भेजा जाना है।
+Your reminder is in your demo inbox. | आपका रिमाइंडर आपके डेमो इनबॉक्स में है।

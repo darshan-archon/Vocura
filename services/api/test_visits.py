@@ -82,6 +82,14 @@ class VisitTests(VisitCase):
         self.update("In progress").raise_for_status()
         self.assertIn("0 patients ahead", self.turn("queue status"))
 
+    def test_reminder_status_survives_verification_and_check_in(self):
+        self.assertIn("pending", self.verify("What is my reminder status?"))
+        self.db.execute("UPDATE visit_messages SET delivered_at=now() WHERE ref=%s AND kind='Reminder'",(self.ref,))
+        self.assertIn("demo inbox",self.turn("reminder status"))
+        self.check_in()
+        self.assertIn("no upcoming reminder", self.turn("reminder status"))
+        self.assertFalse(self.db.execute("SELECT 1 FROM notice_outbox WHERE ref=%s AND kind='reminder' AND status='pending'", (self.ref,)).fetchone())
+
     def test_future_arrival_rejected(self):
         self.assertIn("appointment date", self.verify("Check me in"))
         self.assertIn("appointment date", self.turn("yes confirm"))

@@ -48,6 +48,10 @@ from active_calls import active_calls
 def deliver_due_demo_notices():
     with psycopg.connect() as db:
         waitlist.refresh(db)
+        db.execute("""UPDATE notice_outbox n SET status='superseded' FROM bookings b
+            WHERE n.ref=b.ref AND n.kind='reminder' AND n.status='pending'
+            AND (b.cancelled_at IS NOT NULL OR b.starts<=now() AT TIME ZONE 'Asia/Kolkata'
+                 OR EXISTS (SELECT 1 FROM visits v WHERE v.ref=b.ref))""")
         ids = db.execute("""SELECT seq FROM notice_outbox WHERE status='pending' AND scheduled_for<=now()
             ORDER BY seq LIMIT 100 FOR UPDATE SKIP LOCKED""").fetchall()
         for (seq,) in ids:

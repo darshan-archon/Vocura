@@ -5,7 +5,7 @@ from waitlist import ensure_slots
 import psycopg
 from identity import digest
 from intake import CONFIRM, resume_intake
-from notifications import read_inbox
+from notifications import read_inbox, reminder_status
 from visits import ARRIVAL, QUEUE, FOLLOW_UP, VISIT_PURPOSES, callback_summary, request_callback, visit_turn
 from record_status import read_status, requested_record
 
@@ -44,6 +44,8 @@ def return_turn(db, turn, words):
     visit_purpose = "arrival" if ARRIVAL.search(words) else "queue" if QUEUE.search(words) else None
     if FOLLOW_UP.search(words):
         visit_purpose = "followup"
+    if "reminder status" in words and not visit_purpose:
+        visit_purpose = "reminder"
     session = db.execute("SELECT access_id,failures,target_ref,old_slot,new_slot,purpose,patient_no FROM return_sessions WHERE call_id=%s",
                          (turn.call_id,)).fetchone()
     if not session:
@@ -77,7 +79,7 @@ def return_turn(db, turn, words):
                     scopes = ["view", "reschedule"]
                     if purpose == "intake":
                         scopes = ["intake"]
-                    elif purpose in VISIT_PURPOSES or purpose in {"visitdesk","cancel"}:
+                    elif purpose in VISIT_PURPOSES or purpose in {"visitdesk","cancel","reminder"}:
                         scopes = ["visit"]
                     elif purpose in {"billing","report"}:
                         scopes = ["status","visit"]
@@ -102,6 +104,9 @@ def return_turn(db, turn, words):
         db.execute("""UPDATE return_sessions SET patient_no=%s,access_id=%s,
             pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s""", (patient,access_id,turn.call_id))
         prefix = "Proxy verified. " if actor=="proxy" else "Identity verified. "
+        if purpose == "reminder" and actor == "patient" and scope == "visit":
+            db.execute("UPDATE return_sessions SET purpose='visitdesk' WHERE call_id=%s", (turn.call_id,))
+            return prefix + reminder_status(db, patient)
         if purpose == "cancel":
             return prefix + offer_cancellation(db, turn.call_id, patient, actor, scope)
         if scope == "intake":
@@ -157,7 +162,9 @@ def return_turn(db, turn, words):
                 return "Your visit is unchanged."
         if words == "cancel my appointment":
             return offer_cancellation(db, turn.call_id, patient, actor, scope)
-        if scope == "visit" and (purpose == "visitdesk" or words == "reminder status") and VISIT_REQUEST.search(words):
+        if scope == "visit" and actor == "patient" and visit_purpose == "reminder":
+            return reminder_status(db, patient)
+        if scope == "visit" and purpose == "visitdesk" and VISIT_REQUEST.search(words):
             if scope!="visit" or actor!="patient":
                 return "This request requires patient visit management permission. Please contact the front desk."
             data = db.execute("""SELECT b.ref,b.starts,b.cancelled_at,v.queue_status,v.billing_status,v.report_status
@@ -168,15 +175,16 @@ def return_turn(db, turn, words):
             reference, visit_time, _, queue, bill, report = data
             db.execute("UPDATE return_sessions SET target_ref=NULL,new_slot=NULL,old_slot=NULL WHERE call_id=%s",(turn.call_id,))
             if "follow up" in words:
+                if db.execute("SELECT 1 FROM visits WHERE ref=%s", (reference,)).fetchone():
+                    return visit_turn(db, patient, turn.call_id, "followup", words)
+                if words != "follow up":
+                    return "Post-visit follow-up opens when staff mark the visit completed."
                 if not request_callback(db,reference):
                     return "No reception staff account is available. Please contact the front desk."
                 summary = callback_summary(db,reference)
                 if summary!="Requested":
                     return "Your callback was handled. Outcome: "+summary+"."
                 return "Your follow-up request is recorded for staff."
-            if "reminder" in words:
-                row = db.execute("SELECT status FROM notice_outbox WHERE ref=%s AND kind='reminder' ORDER BY seq DESC LIMIT 1",(reference,)).fetchone()
-                return "Your reminder status is " + (row[0] if row else "unavailable") + "."
             if record:
                 return read_status(db,patient,record)
             return queue or "Staff have not recorded that status yet."

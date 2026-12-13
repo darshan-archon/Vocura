@@ -113,6 +113,21 @@ async def reminder_worker():
         await asyncio.sleep(15)
 
 
+def reminder_status(db, patient):
+    # Report the same current, future message the patient can actually hear.
+    row = db.execute("""SELECT m.delivered_at FROM visit_messages m
+        JOIN bookings b USING(ref) JOIN demo_patients p ON p.origin_call=b.call_id
+        WHERE p.patient_no=%s AND m.current AND m.kind='Reminder' AND m.slot=b.starts
+        AND m.slot>now() AT TIME ZONE 'Asia/Kolkata' AND b.cancelled_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.ref=b.ref)
+        ORDER BY m.slot LIMIT 1""", (patient,)).fetchone()
+    if not row:
+        return "There is no upcoming reminder."
+    if row[0] is None:
+        return "Your reminder is pending."
+    return "Your reminder is in your demo inbox."
+
+
 def read_inbox(db, patient):
     messages = db.execute("""SELECT m.kind,m.slot,lower(c.department),m.ref FROM visit_messages m JOIN bookings b USING(ref)
         JOIN slots s ON s.starts=m.slot JOIN clinics c ON c.id=s.clinic

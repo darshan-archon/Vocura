@@ -34,6 +34,15 @@ class FollowUpTests(VisitCase):
         self.assertEqual(self.db.execute("SELECT owner,outcome,closed_by FROM followups WHERE ref=%s",
             (self.ref,)).fetchone(),(self.auth[0],"Reached patient",self.auth[0]))
 
+    def test_visitdesk_status_does_not_request_callback(self):
+        self.finish_visit()
+        self.verify("reminder status")
+        self.assertIn("request a callback", self.turn("follow up status"))
+        self.assertEqual(self.close().status_code,409)
+        self.assertIn("with reception", self.turn("request a callback"))
+        self.close().raise_for_status()
+        self.assertIn("Reached patient", self.turn("follow up status"))
+
     def test_patient_can_decline_or_withdraw(self):
         self.finish_visit()
         self.assertIn("declined", self.turn("no follow up"))
