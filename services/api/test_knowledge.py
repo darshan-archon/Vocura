@@ -44,7 +44,7 @@ class Model:
         self.evidence.append(json.loads(kwargs["json"]["messages"][1]["content"])["evidence"])
         wanted = [e["id"] for e in self.evidence[-1] if self.heading in (None, e["section"])]
         answer = wanted[0] if wanted else 0
-        return httpx.Response(200, json={"message": {"content": json.dumps({"answer": answer})}},
+        return httpx.Response(200, json={"message": {"content": json.dumps(answer)}},
                               request=httpx.Request("POST", "http://model"))
 
 
@@ -63,10 +63,10 @@ class KnowledgeTests(ReceptionApiCase):
             return self.turn(text), model
 
     def test_invalid_selection_cannot_supply_an_answer(self):
-        for invalid in (True, -1, 6, "1", "invented", None):
+        for invalid in (True, -1, 6, "1", "invented", None, 1.0, {"answer": 1}, [1]):
             with self.subTest(invalid=invalid):
                 self.new_call()
-                reply = httpx.Response(200, json={"message":{"content":json.dumps({"answer":invalid})}},
+                reply = httpx.Response(200, json={"message":{"content":json.dumps(invalid)}},
                                        request=httpx.Request("POST","http://model"))
                 with patch("knowledge.httpx.post",return_value=reply):
                     self.assertIn("could not verify", self.turn("Where is parking?"))

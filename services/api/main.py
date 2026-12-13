@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 from routing import handoff_reason
 from accounts import authenticate, bootstrap
-from knowledge import answer_question, seed_knowledge
+from knowledge import answer_question, ollama_tls, seed_knowledge
 from returning import return_turn, ensure_slots, CONFIRM, VERIFY
 from identity import IdentityReview, issue
 from intake import intake_turn
@@ -305,7 +305,7 @@ class Turn(BaseModel):
 
 
 def booking_intent(text):
-    with httpx.Client(timeout=45) as client:
+    with httpx.Client(timeout=45, verify=ollama_tls()) as client:
         result = client.post(os.environ["OLLAMA_URL"] + "/api/chat", json={
             "model": "qwen3.5:4b", "think": False, "stream": False, "format": "json",
             "options": {"temperature": 0, "num_predict": 96},
