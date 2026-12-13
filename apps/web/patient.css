@@ -1,0 +1,112 @@
+/* VOCURA patient voice screen: orb, stage, chips, caption, call bar, transcript sheet, side cards.
+   Ported from docs/design/prototype/index.html. Tokens live in tokens.css, shared components in style.css. */
+
+/* ---------- layout (PatientShell's main becomes a two-column grid when it holds the stage) ---------- */
+.p-main:has(>.p-stage){max-width:1180px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;justify-items:center}
+@media(min-width:1000px){.p-main:has(>.p-stage){grid-template-columns:minmax(0,1fr) 380px;align-items:start;justify-items:stretch}.p-stage{grid-row:1/3}}
+.p-stage{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%;max-width:560px;margin:0 auto;padding:0;background:none;box-shadow:none}
+.p-head{margin:28px 0 6px;font-size:clamp(30px,5vw,44px);line-height:1.1;font-weight:600}
+.p-sub{margin:0;color:var(--ink-2);max-width:40ch}
+.p-stage.incall .p-head,.p-stage.incall .p-sub{display:none}
+.p-stage.incall .orb-wrap{margin-top:56px}
+
+/* ---------- language pill (portalled into the top bar) ---------- */
+.lang-pill{display:inline-flex;align-items:center;gap:10px;padding:4px 6px 4px 16px;border-radius:999px;background:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px rgba(24,34,54,.08);font-size:14px;color:var(--ink-2)}
+.lang-pill select{appearance:none;border:0;border-radius:999px;background:var(--midnight);color:#fff;font:inherit;font-weight:500;min-height:40px;padding:6px 16px;cursor:pointer;width:auto;margin:0}
+.lang-pill select[disabled]{opacity:.55;cursor:not-allowed}
+.lang-pill:has(select:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.lang-pill select:focus-visible{outline:none}
+@media(max-width:600px){.lang-pill{padding-left:6px}.lang-pill .lang-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+
+/* ---------- orb ---------- */
+.orb-wrap{position:relative;width:min(72vw,300px);aspect-ratio:1;margin:36px 0 18px;display:grid;place-items:center;border:0;background:none;padding:0;border-radius:50%;
+  --c1:#B9B0F7;--c2:#CFE3F6;--c3:#C9C2FA}
+.orb-glow,.orb-ring,.orb-core{position:absolute;border-radius:50%}
+.orb-glow{inset:-4%;filter:blur(28px);opacity:calc(.45 + var(--level)*.4);background:conic-gradient(from var(--spin,0deg),var(--c1),var(--c2),var(--c3),var(--c1));transform:scale(calc(1 + var(--level)*.10));transition:opacity .3s}
+.orb-ring{inset:0;background:conic-gradient(from var(--spin,0deg),var(--c1),#fff 18%,var(--c2) 40%,var(--c3) 62%,#fff 80%,var(--c1));
+  -webkit-mask:radial-gradient(closest-side,transparent calc(85% - var(--level)*4%),#000 calc(87.5% - var(--level)*4%),#000 94%,transparent 99%);
+          mask:radial-gradient(closest-side,transparent calc(85% - var(--level)*4%),#000 calc(87.5% - var(--level)*4%),#000 94%,transparent 99%);
+  transform:scale(calc(1 + var(--level)*.05))}
+.orb-core{inset:10.5%;background:radial-gradient(circle at 50% 40%,#2a3352 0%,#161d33 52%,#0d1325 100%);box-shadow:inset 0 0 34px 2px rgba(190,180,255,calc(.22 + var(--level)*.45)),0 0 0 2px rgba(255,255,255,calc(.55 + var(--level)*.4)),0 0 22px 6px rgba(205,196,255,calc(.55 + var(--level)*.4));transform:scale(calc(1 + var(--level)*.02))}
+.orb-wrap .orb-icon{position:relative;color:#e8e6ff;opacity:.9;width:44px;height:44px}
+.orb-wrap:not([data-state=idle]):not([data-state=ended]) .orb-icon{display:none}
+.orb-wrap[data-state=idle]{--c1:#cfc9f7;--c2:#e3eef8;--c3:#d8d2fb;cursor:pointer}
+.orb-wrap[data-state=listening]{--c1:#A9CDEF;--c2:#E6F2FC;--c3:#BFD7F3}
+.orb-wrap[data-state=speaking]{--c1:#9F92F5;--c2:#E2DCFF;--c3:#B7ACF8}
+.orb-wrap[data-state=processing]{--c1:#B3A9F6;--c2:#CFE3F6;--c3:#9F92F5}
+.orb-wrap[data-state=staff-wait],.orb-wrap[data-state=staff-on]{--c1:#8FD3B0;--c2:#E5F6EC;--c3:#B4E2C9}
+.orb-wrap[data-state=ended]{--c1:#c9ccd4;--c2:#eceef2;--c3:#d6d9df}
+.orb-wrap[data-state=ended] .orb-core{background:radial-gradient(circle at 50% 42%,#3a4153,#23293a)}
+.orb-wrap[disabled]{cursor:default}
+@property --spin{syntax:"<angle>";inherits:true;initial-value:0deg}
+@keyframes spin{to{--spin:360deg}}
+@keyframes breathe{50%{transform:scale(1.025)}}
+.orb-wrap[data-state=idle] .orb-ring{animation:breathe 6s ease-in-out infinite}
+.orb-wrap[data-state=connecting]{animation:spin 1.6s linear infinite}
+.orb-wrap[data-state=connecting] .orb-ring{-webkit-mask:radial-gradient(closest-side,transparent 83%,#000 85%,#000 96%,transparent 100%),conic-gradient(from var(--spin),transparent 0 55%,#000 85%,transparent 100%);-webkit-mask-composite:source-in;mask:radial-gradient(closest-side,transparent 83%,#000 85%,#000 96%,transparent 100%),conic-gradient(from var(--spin),transparent 0 55%,#000 85%,transparent 100%);mask-composite:intersect}
+.orb-wrap[data-state=processing]{animation:spin 5s linear infinite}
+.orb-wrap[data-state=staff-wait]{animation:spin 3.5s linear infinite}
+.orb-badge{display:none;position:absolute;right:6%;bottom:8%;width:52px;height:52px;border-radius:50%;background:var(--ok);color:#fff;place-items:center;box-shadow:0 0 0 5px rgba(255,255,255,.8)}
+.orb-wrap[data-state=staff-on] .orb-badge{display:grid}
+.orb-badge svg{width:24px;height:24px}
+.orb-state{font-size:19px;font-weight:600;min-height:1.5em;display:flex;align-items:center;gap:8px}
+.orb-hint{color:var(--ink-2);font-size:15px;margin:2px 0 0;min-height:1.5em;max-width:40ch}
+.p-error{margin:8px 0 0;color:var(--urgent);background:var(--urgent-bg);border-radius:var(--r-s);padding:8px 14px;font-size:14px;display:flex;gap:8px;align-items:center;max-width:46ch;text-align:left}
+
+/* ---------- chips, observer, caption, suggestions ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:999px;background:rgba(255,255,255,.8);font-size:14px;box-shadow:inset 0 0 0 1px rgba(24,34,54,.07)}
+.chip .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#EFEDE6;color:var(--ink-3);flex:none}
+.chip .dot svg{width:13px;height:13px}
+.chip.ok .dot{background:var(--ok);color:#fff}
+.chip.wait .dot{background:var(--accent);color:#fff}
+.chip small{color:var(--ink-3);font-size:14px;font-weight:400;letter-spacing:0}
+.observer{margin-top:14px;display:inline-flex;gap:8px;align-items:center;background:var(--midnight);color:#fff;padding:8px 14px;border-radius:999px;font-size:14px}
+
+.caption{width:100%;margin-top:22px;background:rgba(255,255,255,.72);backdrop-filter:blur(10px);border-radius:var(--r-l);padding:20px 22px;text-align:left;box-shadow:var(--shadow)}
+.caption .who{font-size:13px;color:var(--ink-3)}
+.caption blockquote{margin:4px 0 0;border:0;padding:0;font-size:21px;line-height:1.45;font-weight:500;min-height:1.45em;overflow-wrap:anywhere}
+.caption .more{margin-top:10px;border:0;background:none;color:var(--accent);padding:6px 0;font-weight:600;min-height:44px;border-radius:999px}
+.caption .more:hover{background:none;text-decoration:underline}
+.say{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+.say span{background:rgba(255,255,255,.65);border-radius:999px;padding:8px 14px;font-size:14px;color:var(--ink-2);box-shadow:inset 0 0 0 1px rgba(24,34,54,.06)}
+.say q{color:var(--ink);font-weight:500}
+.p-help{margin:14px 0 0;font-size:13.5px;color:var(--ink-3);max-width:46ch}
+
+/* ---------- side cards ---------- */
+.side{display:flex;flex-direction:column;gap:16px;width:100%;max-width:560px;margin:0 auto}
+.side .card{margin:0}
+.side .card form label{margin:12px 0 0;font-size:14px}
+.side .card form input,.side .card form select{width:100%;padding:11px 12px}
+.side .card fieldset{border:0;padding:0;margin:0}
+.side .card button{margin-top:12px}
+.side .card code{overflow-wrap:anywhere}
+.consent{font-size:13px;color:var(--ink-3);margin:0 4px;max-width:none}
+
+/* ---------- call bar ---------- */
+.callbar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;padding:10px;border-radius:999px;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);box-shadow:0 12px 40px -12px rgba(24,34,54,.35);max-width:calc(100% - 24px)}
+.call-main{height:56px;padding:0 30px;font-size:17px;font-weight:600}
+.callbar .btn-danger:hover{background:#9a1d13}
+.mic-input{display:flex;align-items:center;gap:10px;position:relative;min-width:0}
+.mic-pick{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink-2);margin:0!important}
+.mic-pick select{width:auto!important;max-width:200px;min-height:44px;margin:0!important;padding:8px 12px!important;border-radius:999px!important;font-size:14px;text-overflow:ellipsis}
+.mic-level{display:inline-flex;align-items:center;margin:0!important}
+.mic-level meter{width:56px;height:6px;border-radius:3px;background:#E7E4DC;border:0;appearance:none;-webkit-appearance:none}
+.mic-level meter::-webkit-meter-bar{background:#E7E4DC;border:0;border-radius:3px;height:6px}
+.mic-level meter::-webkit-meter-optimum-value,.mic-level meter::-webkit-meter-suboptimum-value,.mic-level meter::-webkit-meter-even-less-good-value{background:var(--accent);border-radius:3px}
+.mic-level meter::-moz-meter-bar{background:var(--accent);border-radius:3px}
+.mic-note{position:absolute;bottom:calc(100% + 22px);left:0;width:max-content;max-width:min(360px,calc(100vw - 48px));margin:0;padding:10px 14px;border-radius:var(--r-s);background:var(--warn-bg);color:var(--warn);font-size:14px;box-shadow:var(--shadow)}
+.mic-note.error{background:var(--urgent-bg);color:var(--urgent)}
+@media(max-width:600px){
+  .callbar{width:calc(100% - 24px);flex-wrap:wrap;justify-content:center;border-radius:28px}
+  .callbar .mic-input{flex:1 1 100%;justify-content:center}
+  .mic-pick select{max-width:min(220px,50vw)}
+  .mic-note{left:50%;transform:translateX(-50%)}
+}
+
+/* ---------- transcript sheet ---------- */
+.sheet{position:fixed;inset:auto 0 0 0;z-index:40;max-height:70vh;overflow:auto;background:#fff;border-radius:var(--r-l) var(--r-l) 0 0;padding:20px 24px 100px;box-shadow:0 -20px 60px -20px rgba(24,34,54,.35);transform:translateY(100%);visibility:hidden;transition:transform .3s ease,visibility 0s .3s;max-width:720px;margin:0 auto}
+.sheet.open{transform:none;visibility:visible;transition:transform .3s ease}
+.sheet h2{font-size:18px;display:flex;justify-content:space-between;align-items:center;margin:0}
+.sheet .line{margin:14px 0;max-width:none;background:var(--accent-soft);border-radius:4px 16px 16px 16px;padding:10px 14px;width:fit-content;max-width:85%}
+.sheet .empty{color:var(--ink-3);margin:14px 0}

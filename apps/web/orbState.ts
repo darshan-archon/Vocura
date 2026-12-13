@@ -1,0 +1,134 @@
+// Pure mapping from real call signals to the orb state, plus the per-state copy (EN and HI).
+// Nothing here touches the DOM or LiveKit, so it can be tested on its own.
+
+export type OrbState = 'idle' | 'connecting' | 'listening' | 'processing' | 'speaking' | 'staff-wait' | 'staff-on' | 'ended'
+export type CallPhase = 'idle' | 'connecting' | 'connected' | 'ended' | 'failed'
+
+// Transfer statuses reported by /api/calls/<id>/transfer. Staff (transfer) takes precedence over the agent state;
+// anything else, including 'Resolved', returns the orb to the agent state.
+export const STAFF_WAIT = new Set(['Queued', 'Accepted', 'Waiting for triage nurse', 'Nurse accepted', 'Fallback open', 'Supervisor accepted', 'Connection lost'])
+export const STAFF_ON = new Set(['Staff microphone connected', 'Triage nurse joined', 'Supervisor joined'])
+
+// Patient status strings come from Patient's own state machine (see app.tsx). Any other text is a start-up error.
+export function callPhase(active: boolean, status: string): CallPhase {
+  if (active) return status.startsWith('Microphone on') ? 'connected' : 'connecting'
+  if (status === 'Ready to call') return 'idle'
+  if (status === 'Call ended') return 'ended'
+  return 'failed'
+}
+
+// The `lk.agent.state` participant attribute written by the LiveKit agent worker.
+export function agentStateFromAttribute(value: string | undefined): OrbState | null {
+  switch (value) {
+    case 'listening': return 'listening'
+    case 'thinking': return 'processing'
+    case 'speaking': return 'speaking'
+    case 'initializing': return 'connecting'
+    default: return null
+  }
+}
+
+export function deriveOrbState(input: {phase: CallPhase, transfer: string, agentAttribute?: string, agentSpeaking: boolean}): OrbState {
+  const {phase, transfer, agentAttribute, agentSpeaking} = input
+  if (phase === 'idle') return 'idle'
+  if (phase === 'ended' || phase === 'failed') return 'ended'
+  if (phase === 'connecting') return 'connecting'
+  if (STAFF_ON.has(transfer)) return 'staff-on'
+  if (STAFF_WAIT.has(transfer)) return 'staff-wait'
+  return agentStateFromAttribute(agentAttribute) ?? (agentSpeaking ? 'speaking' : 'listening')
+}
+
+export type Lang = 'en' | 'hi'
+
+// [label, hint] per state. Prototype strings, approved.
+const TEXT: Record<Lang, Record<OrbState, [string, string]>> = {
+  en: {
+    idle: ['Ready when you are', 'Tap the circle or press Start voice call'],
+    connecting: ['Connecting to reception', 'Allow microphone access if asked'],
+    listening: ['Listening', 'Speak naturally. You can interrupt at any time.'],
+    processing: ['Thinking', 'Checking with the hospital system'],
+    speaking: ['Vocura is speaking', 'Interrupt any time by speaking'],
+    'staff-wait': ['Connecting you to staff', 'A staff member has been requested. Stay on the call.'],
+    'staff-on': ['Staff joined', 'You are speaking with hospital staff'],
+    ended: ['Call ended', 'Start a new call when you are ready'],
+  },
+  hi: {
+    idle: ['कॉल के लिए तैयार', 'गोले को छुएँ या कॉल शुरू करें'],
+    connecting: ['रिसेप्शन से जुड़ रहे हैं', 'पूछे जाने पर माइक्रोफ़ोन की अनुमति दें'],
+    listening: ['सुन रही हूँ', 'आराम से बोलें। आप कभी भी बीच में बोल सकते हैं।'],
+    processing: ['जाँच रही हूँ', 'अस्पताल सिस्टम से जानकारी ले रही हूँ'],
+    speaking: ['वोक्यूरा बोल रही है', 'बोलकर कभी भी रोकें'],
+    'staff-wait': ['स्टाफ से जोड़ रहे हैं', 'स्टाफ को बुलाया गया है। कॉल पर बने रहें।'],
+    'staff-on': ['स्टाफ कॉल पर जुड़ गए', 'आप अस्पताल स्टाफ से बात कर रहे हैं'],
+    ended: ['कॉल समाप्त', 'तैयार हों तो नई कॉल शुरू करें'],
+  },
+}
+const FAILED: Record<Lang, string> = {en: 'Could not start the call', hi: 'कॉल शुरू नहीं हो सका'}
+
+// Existing patient-facing Hindi for the transfer statuses (unchanged wording).
+export const TRANSFER_HI: Record<string, string> = {
+  'Queued': 'कर्मचारी को बुलाया गया है।', 'Accepted': 'कर्मचारी ने अनुरोध स्वीकार किया है।', 'Staff microphone connected': 'कर्मचारी का माइक्रोफ़ोन जुड़ा है।',
+  'Connection lost': 'कर्मचारी से संपर्क टूट गया है। कॉल पर बने रहें।', 'Waiting for triage nurse': 'ट्रायाज नर्स को बुलाया गया है।',
+  'Nurse accepted': 'नर्स ने अनुरोध स्वीकार किया है। माइक्रोफ़ोन की प्रतीक्षा है।', 'Triage nurse joined': 'ट्रायाज नर्स कॉल पर जुड़ गई हैं।',
+  'Fallback open': 'अनुरोध सुपरवाइज़र के पास है। कॉल पर बने रहें।', 'Supervisor accepted': 'सुपरवाइज़र ने अनुरोध स्वीकार किया है।',
+  'Supervisor joined': 'सुपरवाइज़र कॉल पर जुड़ गए हैं।', 'Resolved': 'हैंडऑफ़ पूरा हुआ।', 'Transfer status unavailable': 'ट्रांसफ़र की स्थिति उपलब्ध नहीं है।',
+}
+
+export function transferText(lang: Lang, transfer: string): string {
+  if (lang === 'hi') return TRANSFER_HI[transfer] ?? transfer
+  return transfer === 'Fallback open' ? 'Waiting for the supervisor to join' : transfer
+}
+
+// Label and hint for the orb. Staff states use the precise transfer text as the hint, so a receptionist is never
+// described as a nurse; the failed start-up case reuses the ended orb colour with its own label.
+export function orbText(lang: Lang, state: OrbState, transfer = '', failed = false): {label: string, hint: string} {
+  const [label, hint] = TEXT[lang][state]
+  if (failed && state === 'ended') return {label: FAILED[lang], hint: TEXT[lang].idle[1]}
+  if (state === 'staff-wait' && transfer) return {label, hint: transferText(lang, transfer)}
+  if (state === 'staff-on') {
+    if (transfer === 'Triage nurse joined') return {label: lang === 'hi' ? TRANSFER_HI[transfer].replace(/।$/, '') : 'Triage nurse joined', hint}
+    if (transfer === 'Supervisor joined') return {label: lang === 'hi' ? TRANSFER_HI[transfer].replace(/।$/, '') : 'Supervisor joined', hint}
+  }
+  return {label, hint}
+}
+
+export function staffChipText(lang: Lang, active: boolean, transfer: string): string {
+  if (!active || !transfer) return lang === 'hi' ? 'अनुरोध नहीं' : 'not requested'
+  return transferText(lang, transfer)
+}
+
+// Identity and Record chips come only from the registry mode the API reports for this call.
+export function identityChipText(lang: Lang, mode: 'lookup' | 'register' | null): string {
+  if (mode === 'lookup') return lang === 'hi' ? 'रिकॉर्ड जाँच रहे हैं' : 'checking record'
+  if (mode === 'register') return lang === 'hi' ? 'पंजीकरण हो रहा है' : 'registering'
+  return '—'
+}
+export function recordChipText(lang: Lang, mode: 'lookup' | 'register' | null): string {
+  if (mode === 'lookup') return lang === 'hi' ? 'मौजूदा रिकॉर्ड खोज रहे हैं' : 'looking up'
+  if (mode === 'register') return lang === 'hi' ? 'नया रिकॉर्ड' : 'new record'
+  return '—'
+}
+
+// Existing Hindi for the call status line; any other status (a start-up error) is shown as received.
+export const STATUS_HI: Record<string, string> = {
+  'Ready to call': 'कॉल के लिए तैयार', 'Joining reception…': 'रिसेप्शन से जुड़ रहे हैं…',
+  'Microphone on · connected to room': 'माइक्रोफ़ोन चालू है', 'Call ended': 'कॉल समाप्त',
+}
+
+// Copy for the rest of the patient screen (prototype strings, approved).
+export const SCREEN_TEXT: Record<Lang, Record<string, string>> = {
+  en: {head: 'Talk to reception', sub: 'Book, change or check a hospital visit by voice. Ask for staff at any time.',
+    observer: 'A supervisor is on this call.', cId: 'Identity', cReg: 'Record', cStaff: 'Staff', live: 'Live captions',
+    full: 'Show full transcript', say1a: 'Say', say1: 'I am a new patient', say2: 'Book the next eye clinic appointment', say3: 'Speak to staff',
+    help: 'Say “I am a new patient” for guided registration, ask for the next available slot, or say “Reschedule my appointment.” To continue a saved draft, say “Resume my intake.” You can also ask for appointment messages, check-in, or queue status. Have your demo patient number and the code for that request ready. Confirm only after hearing the proposed time. Say “Speak to staff” at any time.',
+    before: 'Before you call', beforeP: 'Optional. These help reception find a suitable time. Use synthetic details only.',
+    consent: 'An authorized supervisor may listen to or join this demo call.', tx: 'Call transcript', txBtn: 'Call transcript', close: 'Close transcript',
+    none: 'No transcript yet.', start: 'Start voice call', end: 'End call', controls: 'Call controls', stage: 'Voice reception'},
+  hi: {head: 'रिसेप्शन से बात करें', sub: 'आवाज़ से अपॉइंटमेंट लें, बदलें या जानकारी पाएँ। कभी भी स्टाफ से बात करने को कहें।',
+    observer: 'एक सुपरवाइज़र कॉल पर हैं।', cId: 'पहचान', cReg: 'रिकॉर्ड', cStaff: 'स्टाफ', live: 'लाइव कैप्शन',
+    full: 'पूरा ट्रांसक्रिप्ट देखें', say1a: 'कहें', say1: 'मैं नया मरीज हूँ', say2: 'आँखों के क्लिनिक का अगला अपॉइंटमेंट', say3: 'स्टाफ से बात कराएँ',
+    help: 'नई डेमो बुकिंग के लिए कहें “मैं नया मरीज हूँ”। अधूरा पंजीकरण जारी रखने के लिए कहें “मेरा पंजीकरण जारी रखें”। कर्मचारी से बात करने के लिए कहें “स्टाफ से बात कराएँ”।',
+    before: 'कॉल से पहले', beforeP: 'वैकल्पिक। केवल डेमो विवरण भरें।',
+    consent: 'अधिकृत सुपरवाइज़र इस डेमो कॉल को सुन सकते हैं या बातचीत में शामिल हो सकते हैं।', tx: 'कॉल ट्रांसक्रिप्ट', txBtn: 'कॉल ट्रांसक्रिप्ट', close: 'ट्रांसक्रिप्ट बंद करें',
+    none: 'अभी कोई ट्रांसक्रिप्ट नहीं है।', start: 'कॉल शुरू करें', end: 'कॉल समाप्त करें', controls: 'कॉल नियंत्रण', stage: 'वॉइस रिसेप्शन'},
+}

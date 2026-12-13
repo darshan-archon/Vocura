@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react'
 import {Room, Track} from 'livekit-client'
+import {Icon} from './Icons'
 
 export default function MicrophoneInput({room}: {room: Room}) {
   const currentTrack = () => room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack
@@ -70,14 +71,14 @@ export default function MicrophoneInput({room}: {room: Room}) {
   }
 
   const selected = track?.getSettings().deviceId
-  return <div>
-    {inputs.length > 0 && <label>Microphone input <select value={selected ?? ''} disabled={switching}
+  return <div className="mic-input">
+    {inputs.length > 0 && <label className="mic-pick"><Icon name="mic"/><span className="sr">Microphone input</span><select value={selected ?? ''} disabled={switching}
       onChange={event => void selectInput(event.target.value)}>
       {!inputs.some(input => input.deviceId === selected) && <option value="">{track?.label || 'Current microphone'}</option>}
       {inputs.map((input, index) => <option value={input.deviceId} key={input.deviceId}>{input.label || 'Microphone ' + (index + 1)}</option>)}
     </select></label>}
-    {level !== null && <p><label>Input level <meter min={0} max={1} value={level}/></label></p>}
-    {silent && <p>Hearing silence. Speak and watch the input level. If it stays flat, check mute or select another microphone.</p>}
-    {error && <p role="alert">{error}</p>}
+    {level !== null && <label className="mic-level"><span className="sr">Input level</span><meter min={0} max={1} value={level}/></label>}
+    {silent && <p className="mic-note" role="status">Hearing silence. Speak and watch the input level. If it stays flat, check mute or select another microphone.</p>}
+    {error && <p className="mic-note error" role="alert">{error}</p>}
   </div>
 }

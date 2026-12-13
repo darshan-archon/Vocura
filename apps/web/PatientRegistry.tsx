@@ -88,7 +88,7 @@ export default function PatientRegistry({callAccess,voiceMode}:{callAccess:CallA
       if(t.state==='verified')await connect(t)
     }catch(err){setError((err as Error).message)}finally{setBusy(false)}
   }
-  return <section id="patient-identity"><h2>Patient identification</h2>
+  return <section id="patient-identity" className="card"><h2>Patient identification</h2>
     {!ticket?<form onSubmit={start}><label>Patient workflow <select value={mode} onChange={e=>setMode(e.target.value as Mode)}>
       <option value="lookup">Find my patient record</option><option value="register">Register as a new patient</option></select></label>
       <label>Full name <input name="full_name" autoComplete="name" required minLength={2} maxLength={100}/></label>
