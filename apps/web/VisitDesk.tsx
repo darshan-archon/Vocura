@@ -33,7 +33,7 @@ export default function VisitDesk({user}:{user:{username:string,role:string}}) {
       await loadRequests()
     }catch{setMessage('Could not close the callback. Refresh the requests and retry.')}
   }
-  return <section id="callback-desk"><h2>Visit desk</h2><details><summary>Update a synthetic visit</summary>
+  return <section id="callback-desk" data-views="visits"><h2>Visit desk</h2><details><summary>Update a synthetic visit</summary>
     <form onSubmit={save}>
       <label>Visit reference <input name="reference" required /></label>
       <label>Queue status <input name="queue_status" required maxLength={140} /></label>

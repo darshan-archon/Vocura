@@ -1,0 +1,69 @@
+/* VOCURA triage nurse queue. Ported from the Triage nurse screen of docs/design/prototype/index.html.
+   The shell (.screen-nurse, .n-top, .n-main) and shared classes (.btn, .pill, .toggle, .stepper) live in
+   style.css and staff.css; this file holds only what the nurse queue adds. */
+
+/* ---------- header: Flash and Sound toggles ---------- */
+.screen-nurse .n-top{flex-wrap:wrap}
+.n-actions{display:contents}
+.n-toggles{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+.n-hint{font-size:14px;color:var(--ink-2)}
+.n-toggles .toggle{min-height:44px;padding:0 4px}
+
+/* ---------- page heading ---------- */
+.n-main{padding-bottom:calc(120px + var(--dock-h,0px))}  /* the fixed dock (bar and alert) never covers the last card */
+.nq{background:none;box-shadow:none;padding:0;margin:0}
+.nq h1{font-size:30px;font-weight:600;margin:6px 0 4px}
+.nq .lead{margin:0 0 20px;color:var(--ink-2);max-width:none}
+.nq .empty{margin:0;padding:18px 22px;background:#fff;border-radius:var(--r-l);box-shadow:var(--shadow);color:var(--ink-2)}
+
+/* ---------- new-urgent banner ---------- */
+.alert-banner{position:sticky;top:84px;z-index:9;display:flex;align-items:center;gap:12px;background:var(--urgent);color:#fff;border-radius:var(--r-m);padding:10px 12px 10px 18px;margin-bottom:16px;font-weight:600;box-shadow:0 12px 32px -14px rgba(24,34,54,.5)}
+.alert-banner p{margin:0 auto 0 0;max-width:none}
+.alert-banner .btn{background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
+.alert-banner .btn:hover{background:rgba(255,255,255,.26);box-shadow:none}
+.alert-banner :focus-visible{outline-color:#fff}
+@media(prefers-reduced-motion:no-preference){
+  .alert-banner.flash{animation:n-flash 1s ease-in-out 3}
+}
+@keyframes n-flash{50%{box-shadow:0 0 0 8px rgba(180,35,24,.25)}}
+
+/* ---------- cards ---------- */
+.nlist{list-style:none;margin:0;padding:0}
+.ncard{background:#fff;border-radius:var(--r-l);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+.ncard .nband{display:flex;align-items:center;gap:10px;padding:12px 22px;background:var(--urgent-bg);color:var(--urgent);font-weight:700}
+.ncard.warn .nband{background:var(--warn-bg);color:var(--warn)}
+.ncard.routine .nband{background:#F1EFE9;color:var(--ink-2)}
+.ncard .nband .cid{font-size:13px;font-weight:600}
+.ncard .nband .t{margin-left:auto;font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}
+.ncard .nbody{padding:18px 22px 22px;display:grid;gap:14px}
+.ncard .reason{font-size:20px;font-weight:650;font-family:var(--display);margin:0}
+.ncard .sum{margin:0;color:var(--ink-2)}
+.ncard dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:0}
+.ncard dl div{background:#FAF9F6;border-radius:var(--r-s);padding:10px 12px;min-width:0}
+.ncard dt{font-size:13px;color:var(--ink-3)}
+.ncard dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.ncard .stepper{font-size:13.5px;gap:6px}
+.ncard .why{margin:0;color:var(--urgent);font-weight:600}
+.ncard .go{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ncard .go .btn-primary{height:60px;padding:0 34px;font-size:18px}
+.ncard .go .hint{color:var(--ink-3);font-size:14px}
+
+/* outcome form: every control at least 44px */
+.ncard .resolve{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.ncard .resolve .notice{flex-basis:100%;margin:0;padding:10px 14px;border-radius:var(--r-s);background:var(--urgent-bg);color:var(--urgent);font-size:14px;max-width:none}
+.ncard .resolve .field{margin:0;flex:1;min-width:220px}
+.ncard .resolve .field input{width:100%;min-height:44px}
+
+/* ---------- fixed on-call bar (the connection bar Handoffs portals to body) ---------- */
+.dockwrap.nurse .connbar{padding:12px 12px 12px 18px}
+.connbar small .i{vertical-align:-3px;margin-right:6px}
+.dockwrap.nurse .connbar .btn,.dockwrap.nurse .conn-alert .btn{min-height:44px}
+.dockwrap.nurse .connbar .btn:focus-visible{outline-color:var(--lavender)}
+.dockwrap.nurse .connbar.lost{background:#5a1d18}
+.dockwrap.nurse .connbar.lost .what small{color:#fff}
+
+@media(max-width:600px){
+  .ncard .nband,.ncard .nbody{padding-left:16px;padding-right:16px}
+  .ncard .go .btn-primary{flex:1 1 100%;justify-content:center;padding:0 20px}
+  .alert-banner{flex-wrap:wrap}
+}

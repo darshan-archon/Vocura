@@ -30,11 +30,11 @@ try{
         return dest.stream
       }
     })
-    const p=await ctx.newPage();await p.goto(url+(prefix?'/staff':'/'));return p
+    const p=await ctx.newPage();await p.goto(url+(prefix?'/staff#registry':'/'));return p
   }
   async function speak(p,file){await p.evaluate(data=>window.playRegistryClip(data),fs.readFileSync(new URL(file,import.meta.url)).toString('base64'))}
   async function hear(p,pattern){
-    await p.waitForFunction(pattern=>new RegExp(pattern,'i').test([...document.querySelectorAll('blockquote,details p')].map(x=>x.textContent).join(' ')),pattern,{timeout:65000})
+    await p.waitForFunction(pattern=>new RegExp(pattern,'i').test([...document.querySelectorAll('blockquote,details p,.sheet p')].map(x=>x.textContent).join(' ')),pattern,{timeout:65000})
     await p.waitForTimeout(800)
   }
   const lead=await page('SUPERVISOR'),staff=await page('RECEPTION')

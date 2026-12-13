@@ -28,7 +28,7 @@ export default function DutyRoster(){
     }catch{setMessage('Could not save the assignment. Reload the roster and retry.')}
     finally{setReady(true)}
   }
-  return <section><h2>Triage coverage</h2>
+  return <section data-views="coverage"><h2>Triage coverage</h2>
     <label>On-duty nurse <select value={selected} disabled={!ready} onChange={e=>setSelected(e.target.value)}>
       <option value="">No nurse on duty</option>
       {nurses.map(name=><option key={name}>{name}</option>)}
