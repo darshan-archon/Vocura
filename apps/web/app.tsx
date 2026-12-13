@@ -5,11 +5,14 @@ import {createRoot} from 'react-dom/client'
 import {Room, RoomEvent, Track} from 'livekit-client'
 import './tokens.css'
 import './style.css'
+import './staff.css'
 import {PatientShell,StaffShell,NurseShell,NotFound} from './Shell'
 import Access from './Access'
 import RecordStatus from './RecordStatus'
 import ActiveCalls from './ActiveCalls'
 import Handoffs from './Handoffs'
+import StaffNav,{resolveView} from './StaffNav'
+import {Icon} from './Icons'
 import PatientRegistry,{admissionIdentity,markLinked,releaseRegistry} from './PatientRegistry'
 import RegistryDesk from './RegistryDesk'
 import MicrophoneInput from './MicrophoneInput'
@@ -196,20 +199,57 @@ function Staff(){
     }catch(e){if(!closed)setStatus(String(e))}})()
     return ()=>{closed=true;clearTimeout(retry);stream?.close()}
   },[revision])
-if(user.role==='triage_nurse')return <NurseShell><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></NurseShell>
-return <StaffShell username={user.username} role={user.role} signedOut={status==='Sign-in required'}><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs supervisor={user.role==='supervisor'}/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.role==='receptionist'&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents}/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
-  {r.visitStatus==='Waiting'&&<button onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button>}
-  {r.visitStatus==='In progress'&&<button onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button>}
+  const supervisor=user.role==='supervisor'
+  const [hash,setHash]=useState(location.hash.slice(1))
+  useEffect(()=>{
+    const onHash=()=>setHash(location.hash.slice(1))
+    addEventListener('hashchange',onHash)
+    return ()=>removeEventListener('hashchange',onHash)
+  },[])
+  const current=resolveView(hash,supervisor)
+  // "Open callback desk" links to #callback-desk, which sits inside a view that was hidden until now.
+  useEffect(()=>{if(hash==='callback-desk')document.getElementById('callback-desk')?.scrollIntoView()},[hash,current.id])
+  const [timelineCall,setTimelineCall]=useState('')
+  const [activeCalls,setActiveCalls]=useState<number|null>(null)
+  const [handoffCounts,setHandoffCounts]=useState<{open:number,urgent:number}|null>(null)
+  const plural=(n:number,one:string,many:string)=>n===1?one:many
+  const visitTone:Record<string,string>={'Waiting':'warn','In progress':'ai','Completed':'ok'}
+  const live=status==='Live'
+  if(user.role==='triage_nurse')return <NurseShell><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></NurseShell>
+  return <StaffShell username={user.username} role={user.role} signedOut={status==='Sign-in required'} view={current.id}
+    nav={user.username?<StaffNav view={current.id} supervisor={supervisor} counts={{calls:activeCalls,urgent:handoffCounts?.urgent??null}}/>:undefined}
+    top={<><h1>{current.title}</h1><span className={'pill '+(live?'ok':'warn')} role="status">{!live&&<Icon name="alert"/>}{status}</span></>}>
+    {user.username&&<div className="summary" role="group" aria-label="Right now" data-views="overview">
+      {activeCalls!==null&&<span><b className="num">{activeCalls}</b>{plural(activeCalls,'active call','active calls')}</span>}
+      {handoffCounts&&<span className={handoffCounts.urgent?'urgentn':undefined}><b className="num">{handoffCounts.urgent}</b>{plural(handoffCounts.urgent,'urgent handoff','urgent handoffs')}</span>}
+      {handoffCounts&&<span><b className="num">{handoffCounts.open}</b>{plural(handoffCounts.open,'handoff open','handoffs open')}</span>}
+      <span><b className="num">{rows.length}</b>{plural(rows.length,'confirmed visit loaded','confirmed visits loaded')}</span>
+    </div>}
+    {user.username&&<div className="cols" data-views="overview calls handoffs">
+      <Handoffs supervisor={supervisor} onCounts={setHandoffCounts} onCalls={setActiveCalls} onTimeline={setTimelineCall}/>
+      {user.role==='receptionist'&&<ActiveCalls onSnapshot={calls=>setActiveCalls(calls.length)} onTimeline={setTimelineCall}/>}
+    </div>}
+    {user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents} selected={timelineCall} onSelect={setTimelineCall}/>}
+    {user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}
+    <section className="panel" data-views="overview appointments" aria-labelledby="confirmed-visits-title">
+      <div className="panel-h"><h2 id="confirmed-visits-title">Confirmed visits</h2><p>{rows.length} loaded · Synthetic patient bookings</p></div>
+      {visitError&&<p className="notice" role="alert">{visitError}</p>}
+      {rows.length?<div className="tablewrap"><table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td className="num">{r.reference}</td><td className="num">{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td><span className={'pill plain '+(visitTone[r.visitStatus??'']??'')}>{r.visitStatus ?? 'Scheduled'}</span>
+  {r.visitStatus==='Waiting'&&<> <button className="btn btn-sm" onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button></>}
+  {r.visitStatus==='In progress'&&<> <button className="btn btn-sm" onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button></>}
   </td><td>{r.followUp ?? '—'}
-  {r.followUp==='Requested'&&<a href="#callback-desk">Open callback desk</a>}
-  </td><td><button onClick={async()=>{
+  {r.followUp==='Requested'&&<> <a href="#callback-desk">Open callback desk</a></>}
+  </td><td><button className="btn btn-sm" onClick={async()=>{
       try{
         const response=await fetch('/api/staff/bookings/'+encodeURIComponent(r.reference)+'/history')
         if(!response.ok)throw Error()
         const entries:{previous:string,current:string}[]=await response.json()
         setHistory(r.reference+' · '+(entries.map(e=>e.previous+' → '+e.current+' IST').join(', ')||'No appointment changes'))
       }catch{setHistory('History unavailable')}
-    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Access supervisor={user.role==='supervisor'}/><VisitDesk user={user}/><RecordStatus/></>}</StaffShell>
+    }}>View history</button></td></tr>)}</tbody></table></div>:<p className="empty">{live?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p className="note" aria-live="polite">{history}</p>}</section>
+    {supervisor&&<><DutyRoster/><ReminderGuides/></>}
+    {user.username&&<RegistryDesk supervisor={supervisor}/>}
+    {live&&<><Access supervisor={supervisor}/><VisitDesk user={user}/><RecordStatus/></>}</StaffShell>
 }
 function App(){return location.pathname==='/staff'?<Staff/>:location.pathname==='/'?<Patient/>:<NotFound/>}
 createRoot(document.getElementById('root')!).render(<App/>)

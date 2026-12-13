@@ -81,7 +81,7 @@ export function StaffOffers(){
     const timer=setInterval(refresh,5000)
     return ()=>{stopped=true;clearInterval(timer)}
   },[])
-  return <section><h2>Pending waitlist offers</h2>{error?<p>Offers unavailable.</p>:rows.length?
+  return <section data-views="appointments"><h2>Pending waitlist offers</h2>{error?<p>Offers unavailable.</p>:rows.length?
     <ul>{rows.map(r=><li key={r.patient}>Patient {r.patient} · {r.clinic}, {r.doctor} · {slotTime(r.slot)} · Expires {deadline(r.expires)}</li>)}</ul>:
     <p>No pending offers.</p>}</section>
 }

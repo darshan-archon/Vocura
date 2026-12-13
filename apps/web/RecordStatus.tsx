@@ -16,7 +16,7 @@ export default function RecordStatus(){
       setNotice('Recorded '+kind+' status for '+ref+'.')
     }catch{setNotice('Could not save the status. Check the appointment reference and retry.')}
   }
-  return <section><h2>Hospital record status</h2>
+  return <section data-views="records"><h2>Hospital record status</h2>
     <form onSubmit={save}>
       <p><label>Visit reference <input required name="reference"/></label></p>
       <p><label>Record <select value={kind} onChange={e=>setKind(e.target.value as keyof typeof choices)}>

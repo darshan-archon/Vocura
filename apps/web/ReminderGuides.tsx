@@ -6,12 +6,13 @@ export default function ReminderGuides(){
   const [index,setIndex]=useState(0)
   const [status,setStatus]=useState('')
   const [busy,setBusy]=useState(false)
+  const [open,setOpen]=useState(true)
   useEffect(()=>{fetch('/api/staff/reminder-guides').then(async r=>{
     if(!r.ok)throw Error()
     setGuides(await r.json())
   }).catch(()=>setStatus('Guides unavailable.'))},[])
   const guide=guides[index]
-  return <details><summary>Approved reminder guides</summary>{guide&&<form key={index} onSubmit={async e=>{
+  return <details className="card" data-views="guides" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>Approved reminder guides</summary>{guide&&<form key={index} onSubmit={async e=>{
     e.preventDefault()
     const fields=Object.fromEntries(new FormData(e.currentTarget))
     setBusy(true)

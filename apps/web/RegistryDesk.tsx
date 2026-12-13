@@ -25,7 +25,7 @@ export default function RegistryDesk({supervisor}:{supervisor:boolean}){
       setNotice('Review decision saved.');await load()
     }catch(err){setNotice((err as Error).message)}
   }
-  return <section><h2>Patient registry desk</h2><h3>Possible duplicates</h3>
+  return <section data-views="registry"><h2>Patient registry desk</h2><h3>Possible duplicates</h3>
     <button onClick={()=>void load()}>Refresh review queue</button>
     {!rows.length&&<p>No requests awaiting review.</p>}
     {rows.map(row=><form key={row.id} data-request={row.id} onSubmit={e=>void resolve(e,row)}>

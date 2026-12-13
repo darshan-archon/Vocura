@@ -27,7 +27,7 @@ export default function Access({supervisor}:{supervisor:boolean}){
     setNotice(response.ok?'Access revoked.':'Revocation failed.')
     await refresh()
   }
-  return <section><h2>Caller verification</h2>
+  return <section data-views="verify"><h2>Caller verification</h2>
     <p>Check the caller’s identity against the hospital record. For a proxy, review the patient’s recorded consent and select the permitted scope. Give the code through the verified contact channel.</p>
     {supervisor&&<details><summary>Link reviewed patient identity</summary><form onSubmit={async e=>{
       e.preventDefault()

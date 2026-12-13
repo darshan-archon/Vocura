@@ -1,6 +1,8 @@
-import {useEffect,useRef,useState} from 'react'
+import {Fragment,useEffect,useRef,useState} from 'react'
 import {Room,RoomEvent,Track} from 'livekit-client'
+import {createPortal} from 'react-dom'
 import ActiveCalls,{type SupervisionMode} from './ActiveCalls'
+import {Icon} from './Icons'
 
 export type HandoffEvent={kind:string,at:string,detail:Record<string,string|boolean>}
 export type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean,history:HandoffEvent[],ended?:boolean}
@@ -25,8 +27,43 @@ export function grantRoom(token:string){
   }catch{return undefined}
 }
 
-export default function Handoffs({nurse=false,supervisor=false}:{nurse?:boolean,supervisor?:boolean}){
+// Optional callbacks let the dashboard summary reuse this component's own data; they add no fetches.
+type HandoffsProps={nurse?:boolean,supervisor?:boolean,onCounts?:(counts:{open:number,urgent:number})=>void,onCalls?:(count:number)=>void,onTimeline?:(call:string)=>void}
+
+// Time since the first history event, m:ss, ticking each second. Shows nothing without a timestamp.
+function Waiting({since}:{since?:string}){
+  const [now,setNow]=useState(Date.now())
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[])
+  const start=since?Date.parse(since):NaN
+  if(Number.isNaN(start))return null
+  const seconds=Math.max(0,Math.floor((now-start)/1000))
+  return <span className="t num">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')} waiting</span>
+}
+
+const STEPS=['Queued','Alert delivered','Accepted','Joining','Joined']
+const FAILED=['Failed or timed out','Connection lost']
+const REACHED:Record<string,string>={requested:'Queued',alerted:'Alert delivered',accepted:'Accepted',joined:'Joined'}
+// The stage chain from takeoverStage as a stepper: done, current, pending; a failed stage ends the chain in red.
+function Stepper({item,stage}:{item:Handoff,stage:string}){
+  const steps=STEPS.filter(step=>step!=='Alert delivered'||item.destination||stage==='Alert delivered')
+  const failed=FAILED.includes(stage)
+  const reached=Math.max(0,...item.history.map(event=>steps.indexOf(REACHED[event.kind])))
+  const current=failed?steps.length:stage==='Joined'?steps.length:Math.max(0,steps.indexOf(stage))
+  const shown=failed?steps.slice(0,reached+1):steps
+  const parts=shown.map((step,i)=>{
+    const state=i<current&&(!failed||i<=reached)?'done':i===current?'now':''
+    return {step,state}
+  })
+  if(failed)parts.push({step:stage,state:'bad'})
+  const prefix:Record<string,string>={done:'Completed: ',now:'Current: ',bad:'Problem: '}
+  return <div className="stepper" role="status" aria-label="Takeover progress">{parts.map((part,i)=>
+    <Fragment key={part.step}>{i>0&&<i aria-hidden="true"></i>}
+      <span className={part.state||undefined} aria-current={part.state==='now'?'step':undefined}>{part.state&&<span className="sr">{prefix[part.state]}</span>}{part.step}</span></Fragment>)}</div>
+}
+
+export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,onTimeline}:HandoffsProps){
   const [items,setItems]=useState<Handoff[]>([])
+  const [loaded,setLoaded]=useState(false)
   const [microphone,setMicrophone]=useState<boolean|null>(null)
   const [connectionState,setConnectionState]=useState('')
   const [joined,setJoined]=useState(false)
@@ -45,7 +82,7 @@ export default function Handoffs({nurse=false,supervisor=false}:{nurse?:boolean,
         const response=await fetch('/api/staff/handoffs')
         if(!response.ok)throw Error('Staff queue unavailable')
         const data=await response.json()
-        if(!stopped)setItems(data)
+        if(!stopped){setItems(data);setLoaded(true)}
       }catch{if(!stopped)setError('Staff queue unavailable')}
       finally{if(!stopped)timer=setTimeout(refresh,2000)}
     }
@@ -132,26 +169,58 @@ export default function Handoffs({nurse=false,supervisor=false}:{nurse?:boolean,
     if(!response?.ok)setError('Hand-back failed. Check the handoff outcome and retry.')
     else {setError('');setConnectionState('Returned to AI · '+call.slice(0,8))}
   }
-  return <section>{supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback}/>}
-    {connectionState&&<p role="status">{connectionState}</p>}<h2>{nurse?'My triage queue':'Staff handoffs'}</h2>{error&&<p role="alert">{error}</p>}
-    {joined&&microphone!==null&&<button onClick={()=>void toggleMicrophone()}>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
-    {joined&&<button onClick={()=>void room.current?.disconnect()}>Leave staff call</button>}
-    {items.length===0?<p>No handoff requests.</p>:<ul data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>
-      <li key={item.call} data-call={item.call} data-stage={takeoverStage(item,joining,failed[item.call])}><p><strong>{item.urgency}</strong> · {item.reason} · {item.state} {item.owner&&' · '+item.owner}</p>
-        <p role="status">{takeoverStage(item,joining,failed[item.call])}{failed[item.call]&&' · '+failed[item.call]}</p>
-        {item.destination&&<p>Routed to {item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</p>}
-        <p>{item.summary}</p>
-        {Object.entries(item.context).map(([label,value])=><p key={label}>{label}: {value}</p>)}
-        {item.canResolve&&<form onSubmit={async e=>{
-          e.preventDefault()
-          const note=new FormData(e.currentTarget).get('note')
-          try{
-            const res=await fetch('/api/staff/handoffs/'+item.call+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})})
-            if(!res.ok)throw Error()
-            setItems(old=>old.filter(i=>i.call!==item.call))
-          }catch{setError('Resolution failed. Refresh the queue and retry.')}
-        }}><strong role="alert">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label>Outcome <input name="note" required maxLength={500}/></label><button>{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
-        {item.canAccept&&<button disabled={joined||joining!==null} onClick={()=>void accept(item.call)}>Accept and join</button>}</li>)}</ul>}
-  </section>
+  const urgentCount=items.filter(item=>item.urgency==='Urgent').length
+  useEffect(()=>{if(loaded)onCounts?.({open:items.length,urgent:urgentCount})},[loaded,items.length,urgentCount])
+  const showBar=Boolean(connectionState)||joined
+  const orb=connectionState.startsWith('Listening')?' listen':' staff'
+  const trouble=/^(Disconnected|Connection failed|Reconnecting)/.test(connectionState)
+  return <>
+    {supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback} onSnapshot={calls=>onCalls?.(calls.length)} onTimeline={onTimeline}/>}
+    <section className="panel" data-views="overview handoffs" aria-labelledby="handoff-queue-title">
+      <div className="panel-h"><h2 id="handoff-queue-title">{nurse?'My triage queue':'Staff handoffs'}</h2><p>Urgent first. Order holds while you point at the list.</p></div>
+      {items.length===0?<p className="empty">No handoff requests.</p>:<ul className="q" data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>{
+        const stage=takeoverStage(item,joining,failed[item.call])
+        const urgent=item.urgency==='Urgent'
+        return <li key={item.call} className={urgent?'urgent':item.urgency==='Needs review'?'warn':undefined} data-call={item.call} data-stage={stage}>
+          <span className="band" aria-hidden="true"></span>
+          <div className="qb">
+            <div className="row1">
+              <span className={'pill '+(urgent?'urgent plain':item.urgency==='Needs review'?'warn':'')}>{urgent&&<Icon name="alert"/>}{item.urgency}</span>
+              <strong>{item.reason}</strong>
+              <span className="pill plain">{item.state}</span>{item.owner&&<span className="owner">{item.owner}</span>}
+              {!item.ended&&<Waiting since={item.history?.[0]?.at}/>}
+            </div>
+            <p className="sum">{item.summary}</p>
+            <Stepper item={item} stage={stage}/>
+            {failed[item.call]&&<p className="why">{failed[item.call]}</p>}
+            {(item.destination||Object.keys(item.context).length>0)&&<dl>
+              {item.destination&&<><dt>Routed to</dt><dd>{item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</dd></>}
+              {Object.entries(item.context).map(([label,value])=><Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
+            </dl>}
+            {item.canResolve&&<form className="acts" onSubmit={async e=>{
+              e.preventDefault()
+              const note=new FormData(e.currentTarget).get('note')
+              try{
+                const res=await fetch('/api/staff/handoffs/'+item.call+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})})
+                if(!res.ok)throw Error()
+                setItems(old=>old.filter(i=>i.call!==item.call))
+              }catch{setError('Resolution failed. Refresh the queue and retry.')}
+            }}><strong role="alert" className="notice">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label className="field">Outcome <input name="note" required maxLength={500}/></label><button className="btn btn-sm">{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
+            <div className="acts">
+              {item.canAccept&&<button className="btn btn-primary btn-sm" disabled={joined||joining!==null} onClick={()=>void accept(item.call)}>Accept and join</button>}
+              {onTimeline&&<button className="btn btn-sm" aria-label={'Open timeline for '+item.call.slice(0,8)} onClick={()=>onTimeline(item.call)}>Timeline</button>}
+            </div>
+          </div></li>})}</ul>}
+    </section>
+    {/* Connection bar and alerts are portalled out of the hidden panels so they stay on screen across every view. */}
+    {createPortal(<div className={'dockwrap'+(nurse?' nurse':'')}>
+      {error&&<div className="conn-alert"><Icon name="alert"/><p role="alert">{error}</p><button className="btn btn-sm" onClick={()=>setError('')}>Dismiss</button></div>}
+      {showBar&&<div className={'connbar'+(trouble?' lost':'')} role="region" aria-label="Your call connection">
+        <span className={'mini-orb'+orb} aria-hidden="true"></span>
+        <div className="what"><b>Staff call</b><small role="status">{connectionState}</small></div>
+        {joined&&microphone!==null&&<button className="btn btn-sm" onClick={()=>void toggleMicrophone()}><Icon name={microphone?'mic':'micoff'}/>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
+        {joined&&<button className="btn btn-sm btn-danger" onClick={()=>void room.current?.disconnect()}><Icon name="end"/>Leave staff call</button>}
+      </div>}
+    </div>,document.body)}
+  </>
 }
-

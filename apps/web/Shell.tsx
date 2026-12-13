@@ -13,14 +13,19 @@ export function PatientShell({lang, children}: {lang: string, children: React.Re
   </div>
 }
 
-// Staff: Midnight sidebar (brand + signed-in user and role; section nav is added with the staff screens) and content.
-export function StaffShell({username, role, signedOut, children}: {username: string, role: string, signedOut?: boolean, children: React.ReactNode}) {
+// Staff: Midnight sidebar (brand, section nav, signed-in user and role) and content. `top` is the title bar; `view`
+// is the current section, which the CSS in staff.css uses to show only the panels tagged with it (nothing unmounts).
+export function StaffShell({username, role, signedOut, nav, top, view, children}: {username: string, role: string, signedOut?: boolean, nav?: React.ReactNode, top?: React.ReactNode, view?: string, children: React.ReactNode}) {
   return <div className="screen screen-staff">
     <aside className="rail" aria-label="Staff sidebar">
       <Brand/>
+      {nav}
       <div className="me"><b>{username || (signedOut ? 'Not signed in' : 'Signing in…')}</b>{role.replace(/_/g, ' ')}</div>
     </aside>
-    <main className="s-body"><div className="s-content">{children}</div></main>
+    <main className="s-body">
+      {top && <div className="s-top">{top}</div>}
+      <div className="s-content" data-view={view}>{children}</div>
+    </main>
   </div>
 }
 
