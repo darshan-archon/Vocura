@@ -162,7 +162,7 @@ async def journey(language, urgent, resume=False, wait_fallback=False):
         caller = Caller(client,language)
         stack.push_async_callback(caller.close)
         await caller.connect()
-        await caller.hear("बात कराएँ" if hindi else "general medicine appointment")
+        await caller.hear("बात कराएँ" if hindi else "speak to staff")
         print("PASS audible greeting:",language,flush=True)
         async def speak(hi,en,hi_match,en_match):
             return await caller.say(hi if hindi else en,hi_match if hindi else en_match)
@@ -176,11 +176,11 @@ async def journey(language, urgent, resume=False, wait_fallback=False):
                 caller = Caller(client,language)
                 stack.push_async_callback(caller.close)
                 await caller.connect()
-                await caller.hear("बात कराएँ" if hindi else "general medicine appointment")
+                await caller.hear("बात कराएँ" if hindi else "speak to staff")
                 await verify_by_voice(caller,auth,draft,"intake","मेरा पंजीकरण जारी रखें।" if hindi else
                                       "Resume my intake.","नहीं कहें" if hindi else "yes or no")
             await speak("नहीं।","No thanks.","रद्द करें","or cancel")
-            await speak("पुष्टि करें।","Confirm.","बुक करें","next available general medicine appointment")
+            await speak("पुष्टि करें।","Confirm.","मदद","How can I help")
         await speak("अगला अपॉइंटमेंट बुक करें।","Book the next available appointment.","इसे बुक","confirm to book")
         if urgent:
             await speak("मुझे साँस नहीं आ रही है।","I have chest pain and need help.","कॉल पर बने रहें","stay on the call")
@@ -240,7 +240,7 @@ async def returning_journey(language, reference, stage):
             caller = Caller(client,language)
             active_call.push_async_callback(caller.close)
             await caller.connect()
-            await caller.hear("बात कराएँ" if hindi else "general medicine appointment")
+            await caller.hear("बात कराएँ" if hindi else "speak to staff")
             await verify_by_voice(caller,auth,reference,scope,hi if hindi else en,hi_match if hindi else en_match)
             return caller
         if stage=="return":

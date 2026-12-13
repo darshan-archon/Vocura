@@ -14,6 +14,58 @@ Requirements for the live demos (not for the automated checks):
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
 
+## Synthetic hospital guide
+
+Version 2 contains 20 paired English and Hindi topics across the six guide categories. Department desk hours describe the synthetic hospital schedule. Ask the booking tool for an actual slot. For billing and reports, “Where do I go to pay a bill?” and “Report lene ka tareeka kya hai?” ask for public instructions. “What is my bill status?” asks for a protected record.
+
+On a configured checkout, start Ollama on the host and run these commands from the repository root. For a first installation, complete the environment setup in the README first.
+
+```powershell
+ollama pull qwen3.5:4b
+ollama run qwen3.5:4b "Reply with OK"
+docker compose up --build -d
+docker compose ps
+docker compose exec -T api python -m unittest test_hospital_guide test_knowledge test_clinical -v
+docker compose exec -T -e VOCURA_TEST_LIVE_QWEN=1 api python -m unittest test_hospital_guide.HospitalGuideTests.test_first_ranked_passage_across_languages -v
+```
+
+The first test command uses PostgreSQL with controlled intent and passage selection. The second sends all 18 text enquiries through the configured Qwen intent and evidence-selection calls, and checks the audited source. Run it on a host where the API container can reach Ollama. For a voice check, open the patient page, select Hindi and ask “Wheelchair ka raasta kidhar hai?” Listen for the Hindi answer, guide title and version. Repeat with “मेरी रिपोर्ट कहाँ है?” to exercise verification.
+
+After editing JSON under `services/api/knowledge/`, increment the document version and include its complete section list. Rebuild the API image and verify restart continuity with the existing PostgreSQL volume:
+
+```powershell
+docker compose up --build -d api
+docker compose restart api
+docker compose exec -T api python check_restart.py
+```
+
+Startup seeds new demo versions transactionally. Existing rows and historic answer sources remain available for audit. A staff-published or withdrawn latest version takes precedence over automatic seed updates. The restart check uses its own disposable schema, restarts a real API process, compares the bilingual inventory and uses a model stub.
+
+## Quick reception replay
+
+1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer with its source, or say that it could not verify one.
+2. Say “Is Dr Shah available?” Listen for a time from the Eye clinic inventory. Checking availability alone should leave the booking list empty. Say “Book an appointment with Dr Shah”, then “option two instead”. Listen for the revised time before saying “yes confirm”. Repeat confirmation and check that staff see one booking.
+3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the handoff in the staff console. Have the assigned nurse accept, join and speak. Ask each person to repeat a different word spoken by the other. Repeat with no nurse on duty to exercise supervisor fallback.
+4. For browser lookup, use a previously registered synthetic patient. Under **Patient identification**, enter their registered name and birth date, leave **Patient number** blank, and choose **Find my record**. Retrieve the code through the registered contact or supervised demo mailbox. Enter it and check that the page displays **Identity verified**.
+
+### Verify the running greeting and cancellation
+
+From the checkout containing the fixes, rebuild the two services that serve the call:
+
+```powershell
+git log -1 --oneline
+docker compose up -d --build api voice
+docker compose exec -T voice python -c "from pathlib import Path; print('How can I help you today?' in Path('worker.py').read_text(encoding='utf8'))"
+```
+
+The image check should print `True`. End the old call and start a new English call. Its first sentence should be “How can I help you today?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
+
+For cancellation, book a future synthetic appointment, then have reception issue a patient **Manage visit** code for its reviewed identity. On a new call say “Please cancel my booking”, then provide the patient number and code when asked. Listen for the appointment date and time. Say “no” to keep it, or “yes confirm to cancel” to cancel it. Verify the booking shows as cancelled and the slot is free. A bare “yes” repeats the confirmation instruction.
+
+### Proposed phone verification
+
+When a delivery service is available, ask for identifying details, then send a short-lived, single-use code to the matching record’s registered contact. Give the same initial reply for matched and unmatched records. Bind successful proof to the call, patient and requested action, limit attempts and resends, and keep codes out of transcripts and audit events. Caller ID alone grants no access. Retain the existing staff-assisted path for ambiguous matches or unavailable delivery. This flow is a proposal.
+
 ## Demo 1: new patient, voice booking with a correction
 
 *Requirements shown: 01 live voice, 02 journey state, 03 tools, 07 language (English; repeat in Hindi), 08 dashboard.*
@@ -113,3 +165,17 @@ docker compose exec -T api python check_restart.py
 ```
 
 `check_restart.py` and `check_eval.py` need only PostgreSQL and the service environment, not Ollama or LiveKit.
+
+## Validate supervisor audio on two devices
+
+Use a synthetic caller and two consenting participants with headphones. Use separate browser profiles for patient, supervisor and nurse. The staff page is `/staff`. Sign in with the named supervisor account from the configured demo environment. The patient page is `/`. The caller sees a monitoring disclosure before starting.
+
+1. On a configured demo host, set `VOCURA_MEDIA_IP` to the LAN address reachable by both devices. Set `VOCURA_TLS_CERT` and `VOCURA_TLS_KEY` to a certificate and key for the LAN hostname. Both devices must trust the certificate. Start the LAN stack with `docker compose -f compose.yaml -f compose.lan.yaml up -d --build`. Open `https://HOST:5443/` on device A and `https://HOST:5443/staff` on device B. Use working speech providers. Check signaling at `/media` and media connectivity on TCP 7881 or UDP 7882 if the room fails to connect.
+2. Start an English or Hindi patient call on A. On B select the matching call under **Active calls**. Click **Listen Live**. B should hear a fresh phrase from A and receive no microphone prompt. Confirm that A sees the supervisor indicator and still gets a response to a public reception question. Check the call timeline for the listen grant and the subsequent connection. Click **Leave staff call** and check the departure.
+3. Click **Join Call** on B and allow microphone access. Speak different, unpredictable phrases on A and B and have each participant repeat the other's phrase. Confirm that an ordinary patient request still reaches reception. Leave before switching modes. Verify the supervisor controls are absent in a receptionist profile.
+4. Click **Takeover** during an AI response. Confirm that the AI stops and the staff queue reports a connected microphone. Exchange new phrases in both directions. Say “book an appointment” on A while staff are connected. Check for silence from the AI and no new booking. Click **Mute staff microphone** or disconnect B. Hardware silence alone can leave the published track marked active.
+5. Verify **Connection lost**. Click **Enable staff microphone** or rejoin with the same account within 15 seconds of detected loss. Verify **Joined** and exchange fresh phrases. Repeat the loss for longer than 15 seconds. Check that supervisor fallback opens. A request accepted without a functioning microphone should reach fallback after 90 seconds. Allow the monitor and dashboard polling intervals for state display.
+6. In a fresh call assign a nurse under **Triage coverage**. On A start a booking and say “Mujhe saans nahi aa rahi.” Check the acknowledgment. On B use the assigned nurse account to accept. Repeat the disconnect test. Check that ordinary reception stays paused through fallback and reconnection. From the supervisor account accept the fallback, exchange phrases, enter a synthetic outcome and resolve it. Leave the staff room. On the still-open call click **Hand back to AI**, then ask a new public question. Check the timeline for resolution followed by explicit hand-back.
+7. For a handset repeat with the configured inbound Twilio bridge described in the README. Place an actual telephone call. Check the staff join tone, the two phrase exchanges, staff disconnection, and hand-back. Record handset and browser results separately.
+
+Record commit, call ID, device and browser versions, mode, observed timestamps, whether A heard B and B heard A, AI interruption, caller notices, and the timeline events. A published microphone or an audit entry alone establishes no evidence of audible speech. Use synthetic phrases and omit credentials, tokens and verification codes.

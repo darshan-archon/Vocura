@@ -128,7 +128,7 @@ try{
     await browser.close()
     process.exit(0)
   }
-  await hear(/general medicine appointment/i)
+  await hear(/how can i help you today/i)
   assert.ok(await patient.evaluate(()=>window.heardAudio),'Remote voice must produce audible samples')
   if(process.env.CHECK_HANDOFF==='1'||process.env.CHECK_URGENT==='1'){
     const urgent=process.env.CHECK_URGENT==='1'
@@ -194,7 +194,7 @@ try{
     assert.equal(await count(),before)
     console.log('PASS: spoken staff request, authenticated acceptance, and audio tracks subscribed by both browsers.')
     await responder.getByText('Leave staff call').click()
-    await request.getByText(/Accepted|Fallback open|Supervisor joined/i).waitFor()
+    await request.getByText(/Connection lost/i).first().waitFor({timeout:12000})
     if(fallbackCall){
       const endpoint='http://localhost:5173/api/staff/handoffs/'+fallbackCall+'/resolve'
       assert.equal((await staff.request.post(endpoint,{data:{note:'role check'}})).status(),403)

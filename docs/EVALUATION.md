@@ -292,3 +292,18 @@ docker compose exec -T api python check_restart.py
 ```
 
 From `services/api` natively, drop the `docker compose exec -T api` prefix with the `.env` values exported. `python check_eval.py --list` prints the scenario map; `--case HO` runs the handoff scenarios; `--skip-restart` marks subprocess rows as `NOT RUN`. Add a scenario by appending one `s(...)` row that names an existing test method.
+
+## Version 2 hospital guide validation
+
+The packaged guide has 20 matching fact keys per language across six categories. Tests submit synthetic text to `POST /internal/turn` and inspect the selected source in PostgreSQL.
+
+| Measure | Result | Method |
+|---|---:|---|
+| Expected source ranked first | 18/18 | Six categories times English, Hindi and Hinglish. A controlled selector always copies the first PostgreSQL result. |
+| Expected source present in the five candidates | 12/12 | Additional paraphrases. The selector copies the expected heading only if PostgreSQL actually retrieved it. On the first run 8/12 reached the expected evidence. Four public process questions needed routing changes. |
+| Language choice and spelling variations | 3/3 | English session with a Hindi question, Hindi session with an English misspelling, and an English/Hinglish cancellation enquiry in Roman letters. |
+| Process restart | 8/8 scenarios | Two uvicorn processes used the same disposable database schema. The guide inventory, statuses and passages matched across the restart. |
+
+These are regression examples used during development. They measure retrieval and routing on the listed questions. Live Qwen selection accuracy, speech recognition of Hinglish, pronunciation and handset latency remain unmeasured. The configured Ollama endpoint was unreachable on this machine. The live text benchmark and voice replay instructions are in the [demo runbook](DEMO_RUNBOOK.md#synthetic-hospital-guide).
+
+Local regression results were 172/172 API tests, including 33 focused knowledge and clinical tests, and 14/14 voice unit tests. The API suite emitted the Starlette TestClient deprecation warning, local source 404/200 responses and an appointment email retry warning. Docker was unavailable. The API process restart ran directly on Windows against PostgreSQL.

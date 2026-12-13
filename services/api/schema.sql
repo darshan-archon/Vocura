@@ -327,3 +327,36 @@ ALTER TABLE booking_attempts ADD COLUMN IF NOT EXISTS turn_id uuid;
 ALTER TABLE booking_attempts ALTER COLUMN op_id SET DEFAULT gen_random_uuid();
 CREATE UNIQUE INDEX IF NOT EXISTS booking_attempts_by_call_turn
     ON booking_attempts (call_id, (coalesce(turn_id,op_id)));
+
+-- A lost microphone gets a bounded reconnect window. Keep resolved episodes when AI is handed back.
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS lost_at timestamptz;
+CREATE TABLE IF NOT EXISTS handoff_archive (
+    id bigserial PRIMARY KEY, call_id uuid NOT NULL REFERENCES calls, episode jsonb NOT NULL,
+    handed_back_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS supervision_sessions (
+    identity text PRIMARY KEY,
+    call_id uuid NOT NULL REFERENCES calls(id),
+    mode text NOT NULL CHECK (mode IN ('listen','join')),
+    username text NOT NULL,
+    issued_at timestamptz NOT NULL DEFAULT now(),
+    connected_at timestamptz,
+    ended_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS supervision_open ON supervision_sessions(call_id) WHERE ended_at IS NULL;
+
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS media_identity text;
+CREATE TABLE IF NOT EXISTS takeover_grants (
+    identity text PRIMARY KEY,
+    call_id uuid NOT NULL REFERENCES calls(id),
+    issued_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE takeover_grants ADD COLUMN IF NOT EXISTS checked_at timestamptz;
+CREATE INDEX IF NOT EXISTS takeover_grants_call ON takeover_grants(call_id);
+-- Adopt already accepted rooms when upgrading a running demo.
+UPDATE handoffs SET media_identity=(CASE WHEN triage_at IS NULL THEN 'staff-'
+    WHEN fallback_at IS NULL THEN 'staff-nurse-' ELSE 'staff-supervisor-' END)||call_id::text
+    WHERE accepted_by IS NOT NULL AND media_identity IS NULL;
+INSERT INTO takeover_grants(identity,call_id)
+    SELECT media_identity,call_id FROM handoffs WHERE media_identity IS NOT NULL ON CONFLICT DO NOTHING;

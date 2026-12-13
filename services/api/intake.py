@@ -94,7 +94,7 @@ def intake_turn(db, turn, words, request_handoff):
                              (owner,)).fetchone()[0]
         db.execute("UPDATE intake SET stage='complete' WHERE call_id=%s", (owner,))
         return ("Registration complete. Your demo patient number is " + " ".join(str(patient))
-                + ". Ask for the next available general medicine appointment.")
+                + ". How can I help you today?")
     elif words in {"no", "start over", "change details"}:
         db.execute("""UPDATE intake SET stage='name',preferred_name=NULL,visit_type=NULL,arrival_support=NULL
                       WHERE call_id=%s""", (owner,))

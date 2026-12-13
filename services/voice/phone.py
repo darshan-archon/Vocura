@@ -6,12 +6,15 @@ import binascii
 import hashlib
 import hmac
 import os
+import math
+import struct
 import secrets
 import time
 from xml.etree import ElementTree as ET
 
 from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
 from livekit import rtc
+from room_roles import room_role
 
 
 def signed(request, urls, fields):
@@ -32,17 +35,17 @@ async def bridge(ws, sid, admission):
     async def clear():
         await ws.send_json({"event":"clear","streamSid":sid})
 
-    async def relay(track,publication,staff):
+    async def relay(track,publication,role):
         stream = rtc.AudioStream(track,sample_rate=8000,num_channels=1,frame_size_ms=20,capacity=8)
         try:
-            if staff:
+            if role == "takeover":
                 staff_tracks[track.sid]=publication
                 if not publication.muted:
                     await clear()
             async for event in stream:
-                if staff and publication.muted:
+                if publication.muted:
                     continue
-                if not staff and any(not pub.muted for pub in staff_tracks.values()):
+                if role is None and any(not pub.muted for pub in staff_tracks.values()):
                     continue
                 pcm=bytes(event.frame.data)
                 payload=base64.b64encode(audioop.lin2ulaw(pcm,2)).decode()
@@ -60,11 +63,19 @@ async def bridge(ws, sid, admission):
                 run(ws.close())
         task.add_done_callback(finished)
 
+    @room.on("participant_connected")
+    def supervisor_notice(participant):
+        if room_role(participant.identity,admission["call"]) in ("listen","join","takeover"):
+            # A short join tone also reaches the handset while a human is speaking.
+            pcm = b"".join(struct.pack("<h",int(4000*math.sin(2*math.pi*660*i/8000))) for i in range(1200))
+            payload = base64.b64encode(audioop.lin2ulaw(pcm,2)).decode()
+            run(ws.send_json({"event":"media","streamSid":sid,"media":{"payload":payload}}))
+
     @room.on("track_subscribed")
     def subscribed(track,publication,participant):
-        staff=participant.identity in {prefix+admission["call"] for prefix in ("staff-","staff-nurse-","staff-supervisor-")}
-        if track.kind==rtc.TrackKind.KIND_AUDIO and (staff or participant.kind==rtc.ParticipantKind.PARTICIPANT_KIND_AGENT):
-            run(relay(track,publication,staff))
+        role = room_role(participant.identity,admission["call"])
+        if track.kind==rtc.TrackKind.KIND_AUDIO and (role in ("takeover","join") or participant.kind==rtc.ParticipantKind.PARTICIPANT_KIND_AGENT):
+            run(relay(track,publication,role))
 
     @room.on("data_received")
     def playback(packet):

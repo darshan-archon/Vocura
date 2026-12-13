@@ -72,6 +72,27 @@ try {
   await hasVersion(b, 53)
   await page.evaluate(call => window.fixture.emit(call), b)
   await hasVersion(b, 54)
+  const call = '44444444-4444-4444-8444-444444444444'
+  const actions = []
+  let role = 'receptionist'
+  await page.route('**/api/staff/session',route=>route.fulfill({json:{username:'demo',role}}))
+  await page.route('**/api/staff/active-calls',route=>route.fulfill({json:[{call,language:'en-IN',stage:'Reception'}]}))
+  await page.reload()
+  await page.getByText('Call 44444444',{exact:false}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Listen Live'}).count(),0)
+  await page.route('**/api/staff/triage-duty',route=>route.fulfill({json:{nurses:[],assigned:null}}))
+  role='supervisor'
+  await page.reload()
+  await page.route('**/api/staff/calls/*/supervision',route=>{
+    actions.push([route.request().url().split('/').at(-2),route.request().postDataJSON().mode])
+    return route.fulfill({json:{call,token:'mismatched',rtc_url:'ws://127.0.0.1:1'}})
+  })
+  for (const [label,mode] of [['Listen Live','listen'],['Join Call','join'],['Takeover','takeover']]){
+    await page.getByRole('button',{name:label,exact:true}).click()
+    await page.getByText('This grant does not match the selected call',{exact:true}).waitFor()
+    assert.deepEqual(actions.at(-1),[call,mode])
+  }
+  console.log('PASS: supervisor controls target the selected call, reject mismatched grants, and stay hidden for reception')
   console.log('PASS: delayed selection, late response and refresh after the 50-event window')
 } finally {
   await browser?.close()

@@ -69,7 +69,7 @@ try{
   const joined=caller.waitForResponse(r=>r.url()===url+'/api/calls'&&r.request().method()==='POST')
   await caller.getByRole('button',{name:'Start voice call'}).click()
   admission=await (await joined).json()
-  await hear(caller,'synthetic patient session')
+  await hear(caller,'how can i help you today')
   await caller.getByText('Your verified record is linked to this call.').waitFor()
   await speak(caller,'ask.wav');await hear(caller,'confirm to book this slot')
   await caller.getByRole('button',{name:'End call'}).click()

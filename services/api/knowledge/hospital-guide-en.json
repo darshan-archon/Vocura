@@ -2,8 +2,8 @@
   "documents": [
     {
       "document_id": "HOSP-GUIDE-POLICY-en",
-      "title": "Hospital Guide: Appointment Policies",
-      "version": 1,
+      "title": "Hospital Guide: Appointment Policies (synthetic demo)",
+      "version": 2,
       "status": "approved_demo",
       "lang": "en",
       "category": "policy",
@@ -12,21 +12,35 @@
         {
           "heading": "Cancel or reschedule",
           "fact_key": "cancellation_policy",
-          "search_terms": "cancel cancellation reschedule change move appointment phone call policy verification verify how",
+          "search_terms": "cancel cancellation reschedule change move appointment phone call policy verification verify how cancelation radd karna badalna niyam रद्द रद्दीकरण बदलना बदलें बदलाव रीशेड्यूल कैंसल अपॉइंटमेंट फोन कॉल सत्यापन नीति कैसे",
           "passage": "You can cancel or reschedule an appointment by phone after the hospital verifies your identity."
         },
         {
           "heading": "Someone calling for the patient",
           "fact_key": "proxy_access",
-          "search_terms": "proxy family relative someone else behalf consent caller another person policy",
+          "search_terms": "proxy family relative someone else behalf consent caller another person policy rishtedaar parivar anumati sahmati मरीज की ओर से कोई और परिवार रिश्तेदार सहमति प्रतिनिधि अनुमति कॉल नीति",
           "passage": "Someone calling for a patient can act only after reception has recorded the patient's consent."
+        },
+        {
+          "heading": "Returning patient registration",
+          "fact_key": "registration_policy",
+          "search_terms": "returning existing patients repeat registration duplicate dobara dubara purana number दोबारा पंजीकरण जरूरी पुराने मरीज",
+          "passage": "Returning patients should use their existing patient record. If you have forgotten your patient number, reception can help find the record after verification."
+        },
+        {
+          "heading": "Confirming an appointment",
+          "fact_key": "booking_policy",
+          "search_terms": "confirmation provisional offered time pakka booking pushti समय प्रस्ताव पक्का पुष्टि",
+          "passage": "An offered time is provisional. Listen to the clinic and time, then explicitly confirm to book. Reception can help if you did not receive a reference."
         }
-      ]
+      ],
+      "scope": "Synthetic VOCURA hospital demo only",
+      "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-DEPARTMENT-en",
-      "title": "Hospital Guide: Departments",
-      "version": 1,
+      "title": "Hospital Guide: Departments (synthetic demo)",
+      "version": 2,
       "status": "approved_demo",
       "lang": "en",
       "category": "department",
@@ -35,21 +49,23 @@
         {
           "heading": "General medicine clinic",
           "fact_key": "department_general",
-          "search_terms": "general medicine department clinic where location hours open days monday friday",
-          "passage": "The General medicine clinic is open Monday to Friday. Check in at its outpatient reception desk in the main lobby."
+          "search_terms": "general medicine department clinic where location hours open days monday friday opd timing timings khulne samay sevaen जनरल मेडिसिन सामान्य चिकित्सा विभाग क्लिनिक कहां कहाँ कब समय दिन सोमवार शुक्रवार खुला",
+          "passage": "The General medicine clinic is open Monday to Friday. Check in at its outpatient reception desk in the main lobby. The clinic desk is open from 9 a.m. to 5 p.m. for adult outpatient consultations, referrals and follow-up visits."
         },
         {
           "heading": "Eye clinic",
           "fact_key": "department_eye",
-          "search_terms": "eye ophthalmology department clinic where location hours open days monday friday",
-          "passage": "The Eye clinic is open Monday to Friday. Check in at its outpatient reception desk in the main lobby."
+          "search_terms": "eye ophthalmology department clinic where location hours open days monday friday timings aankh netra khulta khulne vibhag नेत्र आँख आंख आई विभाग क्लिनिक कहां कहाँ कब समय दिन सोमवार शुक्रवार खुला",
+          "passage": "The Eye clinic is open Monday to Friday. Check in at its outpatient reception desk in the main lobby. The clinic desk is open from 9 a.m. to 5 p.m. for outpatient eye examinations and follow-up visits."
         }
-      ]
+      ],
+      "scope": "Synthetic VOCURA hospital demo only",
+      "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-DOCTOR-en",
-      "title": "Hospital Guide: Doctors",
-      "version": 1,
+      "title": "Hospital Guide: Doctors (synthetic demo)",
+      "version": 2,
       "status": "approved_demo",
       "lang": "en",
       "category": "doctor",
@@ -58,21 +74,23 @@
         {
           "heading": "Dr Rao",
           "fact_key": "doctor_rao",
-          "search_terms": "doctor Rao general medicine which who clinician physician",
-          "passage": "Dr Rao sees patients in the General medicine clinic."
+          "search_terms": "doctor Rao general medicine which who clinician physician rao internist internal specialization specialist डॉ डॉक्टर डाक्टर राव जनरल मेडिसिन कौन कौनसा कौन-सा चिकित्सक",
+          "passage": "Dr Rao sees patients in the General medicine clinic. Dr Rao specializes in adult internal medicine."
         },
         {
           "heading": "Dr Shah",
           "fact_key": "doctor_shah",
-          "search_terms": "doctor Shah eye which who clinician ophthalmologist",
-          "passage": "Dr Shah sees patients in the Eye clinic."
+          "search_terms": "doctor Shah eye which who clinician ophthalmologist shah aankhon specialisation specializes ophthalmology specialist डॉ डॉक्टर डाक्टर शाह नेत्र आँख आंख कौन कौनसा कौन-सा चिकित्सक",
+          "passage": "Dr Shah sees patients in the Eye clinic. Dr Shah specializes in ophthalmology."
         }
-      ]
+      ],
+      "scope": "Synthetic VOCURA hospital demo only",
+      "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-PROCEDURE-en",
-      "title": "Hospital Guide: Procedures",
-      "version": 1,
+      "title": "Hospital Guide: Procedures (synthetic demo)",
+      "version": 2,
       "status": "approved_demo",
       "lang": "en",
       "category": "procedure",
@@ -81,21 +99,35 @@
         {
           "heading": "New patient registration",
           "fact_key": "registration",
-          "search_terms": "new patient register registration first time how sign up",
+          "search_terms": "new patient register registration first time how sign up naya mareez mariz panjikaran kaise banaye नया नए मरीज पंजीकरण रजिस्ट्रेशन रजिस्टर कैसे पहली बार",
           "passage": "New patients can register during this call by saying I am a new patient. Reception can also help with registration."
         },
         {
           "heading": "Check in",
           "fact_key": "check_in",
-          "search_terms": "check in arrive arrival reception desk lobby reference where how visit day",
+          "search_terms": "check in arrive arrival reception desk lobby reference where how visit day aane par checkin check-in kahan pahunchna counter चेक इन चेकइन पहुंचना पहुँचना कहां कहाँ रिसेप्शन डेस्क लॉबी संदर्भ कैसे मुलाकात दिन",
           "passage": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference."
+        },
+        {
+          "heading": "Billing counter procedure",
+          "fact_key": "billing_process",
+          "search_terms": "billing counter process procedure payment receipt bhugtan rasid raseed bill kaise banta बिलिंग प्रक्रिया भुगतान पर्ची",
+          "passage": "For the billing process, take your visit reference to the billing counter beside outpatient reception. Staff verify your visit before discussing charges and can provide a receipt after payment."
+        },
+        {
+          "heading": "Collecting a report",
+          "fact_key": "report_collection",
+          "search_terms": "report collection pickup collect printed reports lab desk counter lene lena prakriya प्रक्रिया रिपोर्ट लेने संग्रह",
+          "passage": "To collect a report, bring your visit reference and photo ID to outpatient reception. Staff verify identity and direct you to the collection desk when the report is ready."
         }
-      ]
+      ],
+      "scope": "Synthetic VOCURA hospital demo only",
+      "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-PREPARATION-en",
-      "title": "Hospital Guide: Visit Preparation",
-      "version": 1,
+      "title": "Hospital Guide: Visit Preparation (synthetic demo)",
+      "version": 2,
       "status": "approved_demo",
       "lang": "en",
       "category": "preparation",
@@ -104,21 +136,35 @@
         {
           "heading": "Documents to bring",
           "fact_key": "documents",
-          "search_terms": "bring carry take need documents paperwork identification ID photo proof confirmation referral letter summary visit",
+          "search_terms": "bring carry take need documents paperwork identification ID photo proof confirmation referral letter summary visit dastavez dastavej id kagaz kaagaz laana lana लाना लाएँ लाऊं लाऊँ लाने साथ दस्तावेज दस्तावेज़ कागज कागजात पहचान पत्र फोटो आईडी पुष्टि रेफरल सारांश",
           "passage": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary."
         },
         {
           "heading": "Getting ready",
           "fact_key": "visit_preparation",
-          "search_terms": "prepare preparation ready before visit patient number questions what should I do",
+          "search_terms": "prepare preparation ready before visit patient number questions what should I do taiyari taiyaari tayari tayyari referral details तैयारी तैयार रखें मरीज नंबर प्रश्न सवाल पहले मुलाकात",
           "passage": "Have your patient number ready if you have one. For a referral, have your referral details ready for reception. For a follow-up, write down questions from your previous visit."
+        },
+        {
+          "heading": "Follow-up paperwork",
+          "fact_key": "followup_papers",
+          "search_terms": "followup follow-up follow up papers paperwork previous summary kagaz kaagaz पिछली मुलाकात सारांश कागज़ फॉलो अप",
+          "passage": "For a follow-up visit, bring your previous visit summary, appointment confirmation and photo ID. Write down the questions you want to discuss."
+        },
+        {
+          "heading": "Referral paperwork",
+          "fact_key": "referral_papers",
+          "search_terms": "referral referred letter slip parchi chitthi patra रेफरल पत्र पर्ची",
+          "passage": "For a referral visit, bring your referral letter, appointment confirmation and photo ID. Keep the referral details ready for reception."
         }
-      ]
+      ],
+      "scope": "Synthetic VOCURA hospital demo only",
+      "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-FAQ-en",
-      "title": "Hospital Guide: Frequently Asked Questions",
-      "version": 1,
+      "title": "Hospital Guide: Frequently Asked Questions (synthetic demo)",
+      "version": 2,
       "status": "approved_demo",
       "lang": "en",
       "category": "faq",
@@ -127,16 +173,30 @@
         {
           "heading": "Parking",
           "fact_key": "parking",
-          "search_terms": "parking park car vehicle bike where visitor",
+          "search_terms": "parking park car vehicle bike where visitor parkiing gaadi gadi khadi पार्किंग गाड़ी वाहन कार स्कूटर पार्क कहां कहाँ विज़िटर",
           "passage": "Visitor parking is outside the main lobby. This is synthetic demo information."
+        },
+        {
+          "heading": "Step-free entrance",
+          "fact_key": "accessibility",
+          "search_terms": "wheelchair wheel chair ramp accessible accessibility step free raasta rasta pravesh व्हीलचेयर रैंप सीढ़ी रास्ता",
+          "passage": "The step-free entrance has a wheelchair ramp beside the main lobby doors. Ask at outpatient reception if you need arrival assistance."
+        },
+        {
+          "heading": "Visitor facilities",
+          "fact_key": "facilities",
+          "search_terms": "facilities restroom toilet washroom washrooms drinking water paani pani shauchalay bathroom पानी शौचालय पेयजल",
+          "passage": "Visitor toilets and drinking water are on the ground floor beside the main lobby waiting area."
         },
         {
           "heading": "Visiting hours",
           "fact_key": "visiting_hours",
-          "search_terms": "visiting visitors hours time when allowed see patient",
+          "search_terms": "visiting visitors hours time when allowed see patient milne mulaqat mulakat samay मिलने मुलाकात विज़िटिंग समय घंटे कब शाम मरीज",
           "passage": "Visiting hours are 4 to 6 p.m. This is synthetic demo information."
         }
-      ]
+      ],
+      "scope": "Synthetic VOCURA hospital demo only",
+      "effective_date": "2026-01-01"
     }
   ]
 }

@@ -11,7 +11,7 @@ from hindi import clean
 
 ABSTAIN = "I could not verify that in the approved hospital guide. Say staff to speak with reception."
 # Hindi has no stemmer or stop list in PostgreSQL; drop function words so an OR query keeps the topic words.
-HINDI_STOP = frozenset("क्या है हैं हूं हो था थी मुझे मेरा मेरी मेरे हम आप यह वह ये वो का की के को में से पर तो भी और या कि कर करें करना करता सकता सकती सकते चाहिए कृपया होता होती कोई कहां कहाँ कब कैसे कौन किस कितने".split())
+HINDI_STOP = frozenset("क्या है हैं हूं हो था थी मुझे मेरा मेरी मेरे हम आप यह वह ये वो का की के को में से पर तो भी और या कि कर करें करना करता सकता सकती सकते चाहिए कृपया होता होती कोई कहां कहाँ कब कैसे कौन किस कितने लिए से kya hai hain ka ki ke mein liye kab kaun kahan kahaan kidhar".split())
 
 
 # Approved, in this language, inside its date window, and not hidden by a newer version: a newer version
@@ -26,14 +26,21 @@ def seed_knowledge(db):
     for path in sorted(Path("knowledge").glob("*.json")):
         file = json.loads(path.read_text(encoding="utf8"))
         for doc in file.get("documents", [file]):
+            # Use the staff publisher's lock. An existing version is immutable.
+            db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (doc["document_id"],))
+            latest = db.execute("""SELECT version,bool_or(reviewed_by IS NOT NULL OR status='withdrawn')
+                FROM knowledge_sections WHERE doc_id=%s GROUP BY version ORDER BY version DESC LIMIT 1""",
+                (doc["document_id"],)).fetchone()
+            if latest and (latest[0] >= doc["version"] or latest[1]):
+                continue
             for section in doc["sections"]:
                 db.execute("""INSERT INTO knowledge_sections
-                    (doc_id,version,heading,title,status,search_terms,passage,lang,category,owner,fact_key)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    (doc_id,version,heading,title,status,search_terms,passage,lang,category,owner,fact_key,effective_date,expiry_date)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     ON CONFLICT (doc_id,version,heading) DO NOTHING""",
                     (doc["document_id"], doc["version"], section["heading"], doc["title"], doc["status"],
                      section["search_terms"], section["passage"], doc.get("lang", "en"), doc.get("category"),
-                     doc.get("owner"), section.get("fact_key")))
+                     doc.get("owner"), section.get("fact_key"), doc.get("effective_date", "2026-01-01"), doc.get("expiry_date")))
 
 
 def answer_question(db, turn, language="en-IN"):
@@ -46,16 +53,20 @@ def answer_question(db, turn, language="en-IN"):
 
 def _answer(db, turn, lang):
     # OR across lexemes lets a natural-language question match a short passage.
-    if lang == "hi":
+    if lang == "hi" or re.search(r"[\u0900-\u097f]", turn.text):
         terms = [t for t in clean(turn.text).split() if t not in HINDI_STOP][:64]
         search, config = "indexed_simple", "simple"
     else:
         terms = re.findall(r"[a-z0-9]+", turn.text.lower())[:64]
         search, config = "indexed", "english"
-    candidates = db.execute(f"""WITH query AS (SELECT websearch_to_tsquery('{config}', %s) q)
+    if "followup" in terms:
+        terms.extend(("follow", "up"))
+    candidates = db.execute(f"""WITH query AS (SELECT websearch_to_tsquery('{config}', %s) q,
+        plainto_tsquery('{config}', %s) all_terms)
         SELECT doc_id,version,heading,title,passage,fact_key FROM knowledge_sections s, query
-        WHERE {search} @@ q AND {ELIGIBLE} ORDER BY ts_rank_cd({search},q) DESC,doc_id,heading LIMIT 5""",
-        (" OR ".join(terms), lang)).fetchall()
+        WHERE {search} @@ q AND {ELIGIBLE} ORDER BY
+            ({search} @@ all_terms) DESC, ts_rank_cd(setweight(to_tsvector('{config}',heading),'C') || {search},q) DESC,doc_id,heading LIMIT 5""",
+        (" OR ".join(terms), " ".join(terms), lang)).fetchall()
     if not candidates:
         return ABSTAIN, "knowledge.abstained", {}
     # Disagreement is checked across every eligible row sharing a candidate's fact, not just the ranked few.
@@ -64,7 +75,7 @@ def _answer(db, turn, lang):
                       (keys, lang)).fetchall() if keys else []
     for key in keys:
         sources = {(r[1], r[2]) for r in rows if r[0] == key}
-        if len({d for d, _ in sources}) > 1 and len({p for _, p in sources}) > 1:
+        if len({p for _, p in sources}) > 1:
             return ABSTAIN, "knowledge.conflict", {"fact_key": key, "doc_ids": ",".join(sorted({d for d, _ in sources}))}
     options = [{"section": r[2], "passage": r[4]} for r in candidates]
     try:

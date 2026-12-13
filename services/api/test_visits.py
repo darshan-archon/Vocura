@@ -37,6 +37,27 @@ class VisitCase(ReceptionApiCase):
 
 
 class VisitTests(VisitCase):
+    def test_cancel_request_survives_verification_and_requires_confirmation(self):
+        self.assertIn("confirm to cancel", self.verify("Please cancel my booking"))
+        self.assertIn("unchanged", self.turn("no"))
+        self.assertIsNone(self.db.execute("SELECT cancelled_at FROM bookings WHERE ref=%s", (self.ref,)).fetchone()[0])
+        self.assertIn("confirm to cancel", self.turn("मेरा अपॉइंटमेंट रद्द करें"))
+        self.assertIn("yes confirm to cancel", self.turn("yes"))
+        key = uuid4()
+        reply = self.turn("yes confirm to cancel", key)
+        self.assertIn("has been cancelled", reply)
+        self.assertEqual(self.turn("yes confirm to cancel", key), reply)
+        self.assertEqual(self.db.execute("SELECT starts,cancelled_at IS NOT NULL FROM bookings WHERE ref=%s",
+                                         (self.ref,)).fetchone(), (None,True))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM notice_outbox WHERE ref=%s AND kind='cancellation'",
+                                         (self.ref,)).fetchone()[0], 1)
+
+    def test_cancel_confirmation_is_bound_to_the_time_the_patient_heard(self):
+        self.assertIn("confirm to cancel", self.verify("Cancel my appointment"))
+        self.arrive_today()
+        self.assertNotIn("has been cancelled", self.turn("yes confirm"))
+        self.assertIsNone(self.db.execute("SELECT cancelled_at FROM bookings WHERE ref=%s", (self.ref,)).fetchone()[0])
+
     def test_patient_queue_and_staff_transitions(self):
         self.check_in()
         self.assertIn("0 patients ahead", self.turn("What is my queue position"))
