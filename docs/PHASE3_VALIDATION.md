@@ -1,8 +1,8 @@
 # Phase 3 voice and telephony validation
 
-13 December 2026 · `integrate/pro-iron-consolidation` · base `e408674` plus local changes. Synthetic data only.
+13 December 2026 · `integrate/pro-iron-consolidation` · baseline committed as `b8d8034`. Synthetic data only. See [follow-up measurements and takeover fixes](PHASE3_PERFORMANCE.md).
 
-**Decision** — ready for a credentialed demo-host test. End-to-end speech and inbound telephone acceptance remain open. No deployment, public webhook, push or merge was performed.
+**Decision** — ready for a credentialed demo-host test. End-to-end speech and inbound telephone acceptance remain open. No deployment, public webhook or merge was performed.
 
 ## Measured locally
 
@@ -66,7 +66,7 @@ The redesign snapshot contains `e408674`. Its exported web sources built using t
 
 ## Credentialed Windows host
 
-Use a disposable demo database and the checkout containing these local fixes. A clean pull of `e408674` alone will omit them. On a separate clean checkout at that commit, validate the local transfer file with `git apply --check PATH/phase3.patch` and then use `git apply PATH/phase3.patch`. Skip this if the working changes are already present. Do not paste keys, codes, passwords or expanded Compose output into a report. Keep the ignored `.env` and any TLS keys on the host. Share only its reachable workspace path for the next validation run.
+Use a disposable demo database and the integration checkout including the follow-up fixes. Do not paste keys, codes, passwords or expanded Compose output into a report. Keep the ignored `.env` and any TLS keys on the host. Share only its reachable workspace path for the next validation run.
 
 1. Start Docker Desktop in Linux container mode and start [Ollama on Windows](https://docs.ollama.com/windows). In PowerShell from the repository root run the following. On first setup choose Sarvam and enter its key at the hidden prompt. With an existing `.env`, check `STT_PROVIDER=sarvam`, `SARVAM_API_KEY`, named accounts and the WSL adapter address in `VOCURA_MEDIA_IP` locally. The configuration script preserves existing settings.
 
