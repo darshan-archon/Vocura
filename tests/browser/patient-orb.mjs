@@ -65,6 +65,12 @@ try {
   const label = () => page.locator('.orb-state').textContent()
   assert.equal(await label(), 'Ready when you are')
   assert.ok(await orbAnimations() > 0, 'idle orb breathes when motion is allowed')
+  const clear = () => page.evaluate(() => {
+    const bar = document.querySelector('.callbar').getBoundingClientRect().top
+    const last = Math.max(...[...document.querySelectorAll('.p-stage > *, .side > *')].map(el => el.getBoundingClientRect().bottom))
+    return bar - last
+  })
+  assert.ok(await clear() >= 0, 'idle content clears the call bar at 1440x900 without scrolling: ' + await clear())
   if (shots) await page.screenshot({path: shots + '/patient-idle-1440.png'})
 
   await language.selectOption('hi-IN')
@@ -123,22 +129,43 @@ try {
         })
         assert.ok(gap >= 0, `${name} @${width}: content hidden behind call bar by ${-gap}px`)
         await call.evaluate(() => scrollTo(0, 0))
+        if (width === 548) {
+          const box = await call.evaluate(() => ({caption: document.querySelector('.caption').getBoundingClientRect().bottom,
+            bar: document.querySelector('.callbar').getBoundingClientRect()}))
+          assert.ok(box.caption <= box.bar.top, `${name} @548: caption bottom ${box.caption} is under the call bar top ${box.bar.top}`)
+          assert.ok(box.bar.height <= 90, `${name} @548: call bar is one row, got ${box.bar.height}px`)
+          assert.equal(await call.getByLabel('Microphone input').isVisible(), false, 'mic select is collapsed behind the mic button')
+        }
         if (shots) await call.screenshot({path: `${shots}/call-${name}-${width}.png`})
       }
     }
+    // Narrow call bar: silence shows as a badge plus a notice while the popover is closed; the popover holds the select.
+    await call.setViewportSize({width: 548, height: 900})
+    await call.evaluate(p => window.show(p), {orb: 'listening', caption, history: {a: caption}, silent: true})
+    await call.locator('.mic-note', {hasText: 'Hearing silence'}).waitFor()
+    assert.equal(await call.locator('.mic-badge').count(), 1)
+    if (shots) await call.screenshot({path: shots + '/call-silence-548.png'})
+    await call.getByRole('button', {name: /Microphone settings/}).click()
+    await call.getByLabel('Microphone input').waitFor()
+    assert.equal(await call.getByLabel('Microphone input').evaluate(el => el.tagName), 'SELECT')
+    if (shots) await call.screenshot({path: shots + '/call-mic-popover-548.png'})
+    await call.keyboard.press('Escape')
+    await call.getByLabel('Microphone input').waitFor({state: 'hidden'})
     // Transcript sheet opens, labels itself, and Escape closes it.
+    await call.evaluate(p => window.show(p), {orb: 'listening', caption, history: {a: caption}})
     await call.getByRole('button', {name: 'Show full transcript'}).click()
     await call.getByRole('dialog', {name: 'Call transcript'}).waitFor()
     if (shots) await call.screenshot({path: shots + '/call-sheet-548.png'})
     await call.keyboard.press('Escape')
     await call.getByRole('dialog', {name: 'Call transcript'}).waitFor({state: 'hidden'})
     // Hindi in-call copy.
-    await call.evaluate(p => window.show(p), {hindi: true, orb: 'listening', caption: 'नमस्ते', history: {a: 'नमस्ते'}})
+    await call.evaluate(p => window.show(p), {hindi: true, language: 'hi-IN', orb: 'listening', caption: 'नमस्ते', history: {a: 'नमस्ते'}})
     await call.locator('.orb-state', {hasText: 'सुन रही हूँ'}).waitFor()
     if (shots) await call.screenshot({path: shots + '/call-hindi-548.png'})
     // Language pill: sr-only label text still resolves, and the select is visible with a chevron.
     assert.equal(await call.getByLabel('Call language').evaluate(el => el.tagName), 'SELECT')
     assert.equal(await call.locator('.lang-pill .lang-chevron').count(), 1)
+    assert.equal(await call.locator('.lang-pill select').evaluate(el => el.options[el.selectedIndex].text), 'हिन्दी')
     console.log('PASS: in-call screens (listening, speaking, staff-wait, staff-on, Hindi, transcript sheet) with clear call bar')
   } finally { await dev.close() }
 } finally {

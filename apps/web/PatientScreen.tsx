@@ -44,7 +44,7 @@ export default function PatientScreen(p: PatientScreenProps) {
   const staffTone = STAFF_ON.has(p.transfer) ? ' ok' : STAFF_WAIT.has(p.transfer) ? ' wait' : ''
   const idleOrEnded = p.orb === 'idle' || p.orb === 'ended'
   return <PatientShell lang={lang}>
-    {slot && createPortal(<LanguagePill value={p.language} disabled={p.active} onChange={p.onLanguage}/>, slot)}
+    {slot && createPortal(<div style={{display: 'contents'}} inert={sheet}><LanguagePill value={p.language} disabled={p.active} onChange={p.onLanguage}/></div>, slot)}
     <section className={'p-stage' + (idleOrEnded ? '' : ' incall')} aria-label={t.stage} inert={sheet}>
       <h1 className="p-head">{t.head}</h1>
       <p className="p-sub">{t.sub}</p>
