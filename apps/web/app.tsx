@@ -200,9 +200,10 @@ function Staff(){
     return ()=>{closed=true;clearTimeout(retry);stream?.close()}
   },[revision])
   const supervisor=user.role==='supervisor'
+  const titleRef=useRef<HTMLHeadingElement>(null)  // focus moves here when the view changes, so the new view is announced
   const [hash,setHash]=useState(location.hash.slice(1))
   useEffect(()=>{
-    const onHash=()=>setHash(location.hash.slice(1))
+    const onHash=()=>{setHash(location.hash.slice(1));titleRef.current?.focus({preventScroll:true})}
     addEventListener('hashchange',onHash)
     return ()=>removeEventListener('hashchange',onHash)
   },[])
@@ -218,7 +219,8 @@ function Staff(){
   if(user.role==='triage_nurse')return <NurseShell><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></NurseShell>
   return <StaffShell username={user.username} role={user.role} signedOut={status==='Sign-in required'} view={current.id}
     nav={user.username?<StaffNav view={current.id} supervisor={supervisor} counts={{calls:activeCalls,urgent:handoffCounts?.urgent??null}}/>:undefined}
-    top={<><h1>{current.title}</h1><span className={'pill '+(live?'ok':'warn')} role="status">{!live&&<Icon name="alert"/>}{status}</span></>}>
+    top={<><h1 ref={titleRef} tabIndex={-1}>{current.title}</h1>
+      {handoffCounts&&handoffCounts.urgent>0&&current.id!=='overview'&&current.id!=='handoffs'&&<span className="urgent-notice"><span className="pill urgent plain"><Icon name="alert"/>{handoffCounts.urgent} {plural(handoffCounts.urgent,'urgent handoff','urgent handoffs')}</span><button className="btn btn-sm hit" aria-label="View urgent handoffs" onClick={()=>{location.hash='#handoffs'}}>View</button></span>}<span className={'pill '+(live?'ok':'warn')} role="status">{!live&&<Icon name="alert"/>}{status}</span></>}>
     {user.username&&<div className="summary" role="group" aria-label="Right now" data-views="overview">
       {activeCalls!==null&&<span><b className="num">{activeCalls}</b>{" "}{plural(activeCalls,'active call','active calls')}</span>}
       {handoffCounts&&<span className={handoffCounts.urgent?'urgentn':undefined}><b className="num">{handoffCounts.urgent}</b>{" "}{plural(handoffCounts.urgent,'urgent handoff','urgent handoffs')}</span>}

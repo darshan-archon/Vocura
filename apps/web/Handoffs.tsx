@@ -55,10 +55,10 @@ function Stepper({item,stage}:{item:Handoff,stage:string}){
     return {step,state}
   })
   if(failed)parts.push({step:stage,state:'bad'})
-  const prefix:Record<string,string>={done:'Completed: ',now:'Current: ',bad:'Problem: '}
+  const prefix:Record<string,string>={done:'Completed: ',now:'Current: ',bad:'Problem: ',pending:'Pending: '}
   return <div className="stepper" role="status" aria-label="Takeover progress">{parts.map((part,i)=>
     <Fragment key={part.step}>{i>0&&<i aria-hidden="true"></i>}
-      <span className={part.state||undefined} aria-current={part.state==='now'?'step':undefined}>{part.state&&<span className="sr">{prefix[part.state]}</span>}{part.step}</span></Fragment>)}</div>
+      <span className={part.state||undefined} aria-current={part.state==='now'?'step':undefined}><span className="sr">{prefix[part.state||'pending']}</span>{part.step}</span></Fragment>)}</div>
 }
 
 export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,onTimeline}:HandoffsProps){
@@ -171,9 +171,35 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
   }
   const urgentCount=items.filter(item=>item.urgency==='Urgent').length
   useEffect(()=>{if(loaded)onCounts?.({open:items.length,urgent:urgentCount})},[loaded,items.length,urgentCount])
+  // Announce handoffs that were not in the previous poll, so a new urgent caller is heard on every dashboard view.
+  const seen=useRef<Set<string>|null>(null)
+  const [announce,setAnnounce]=useState({urgent:'',polite:''})
+  useEffect(()=>{
+    if(!loaded)return
+    const known=seen.current
+    seen.current=new Set(items.map(item=>item.call))
+    if(!known)return
+    const fresh=items.filter(item=>!known.has(item.call))
+    const say=(list:Handoff[])=>list.map(item=>'New '+(item.urgency==='Urgent'?'urgent ':'')+'handoff: '+item.reason+' (call '+item.call.slice(0,8)+')').join('. ')
+    const urgent=fresh.filter(item=>item.urgency==='Urgent'),other=fresh.filter(item=>item.urgency!=='Urgent')
+    if(urgent.length||other.length)setAnnounce(old=>({urgent:urgent.length?say(urgent):old.urgent,polite:other.length?say(other):old.polite}))
+  },[items,loaded])
+  // The dock (bar and alert) is fixed above the page; publish its height so the timeline drawer and page padding stop above it.
+  const dock=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const element=dock.current
+    if(!element)return
+    const publish=()=>document.documentElement.style.setProperty('--dock-h',element.offsetHeight?element.offsetHeight+28+'px':'0px')
+    const observer=new ResizeObserver(publish)
+    observer.observe(element)
+    publish()
+    return ()=>{observer.disconnect();document.documentElement.style.removeProperty('--dock-h')}
+  },[])
   const showBar=Boolean(connectionState)||joined
+  const settled=!joined&&joining===null
   const orb=connectionState.startsWith('Listening')?' listen':' staff'
-  const trouble=/^(Disconnected|Connection failed|Reconnecting)/.test(connectionState)
+  const trouble=/^(Disconnected|Connection failed)/.test(connectionState)
+  const spinning=/^(Connecting|Reconnecting)/.test(connectionState)
   return <>
     <section className="panel" data-views="overview handoffs" aria-labelledby="handoff-queue-title">
       <div className="panel-h"><h2 id="handoff-queue-title">{nurse?'My triage queue':'Staff handoffs'}</h2><p>Urgent first. Order holds while you point at the list.</p></div>
@@ -187,11 +213,11 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
               <span className={'pill '+(urgent?'urgent plain':item.urgency==='Needs review'?'warn':'')}>{urgent&&<Icon name="alert"/>}{item.urgency}</span>
               <strong>{item.reason}</strong>
               <span className="pill plain">{item.state}</span>{item.owner&&<span className="owner">{item.owner}</span>}
-              {!item.ended&&<Waiting since={item.history?.[0]?.at}/>}
+              {!item.ended&&stage!=='Joined'&&<Waiting since={item.history?.[0]?.at}/>}
             </div>
             <p className="sum">{item.summary}</p>
             <Stepper item={item} stage={stage}/>
-            {failed[item.call]&&<p className="why">{failed[item.call]}</p>}
+            {failed[item.call]&&<p className="why">Last attempt: {failed[item.call]}</p>}
             {(item.destination||Object.keys(item.context).length>0)&&<dl>
               {item.destination&&<><dt>Routed to</dt><dd>{item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</dd></>}
               {Object.entries(item.context).map(([label,value])=><Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
@@ -204,23 +230,27 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
                 if(!res.ok)throw Error()
                 setItems(old=>old.filter(i=>i.call!==item.call))
               }catch{setError('Resolution failed. Refresh the queue and retry.')}
-            }}><strong role="alert" className="notice">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label className="field">Outcome <input name="note" required maxLength={500}/></label><button className="btn btn-sm">{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
+            }}><strong role="alert" className="notice">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label className="field">Outcome <input name="note" required maxLength={500}/></label><button className="btn btn-sm hit">{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
             <div className="acts">
-              {item.canAccept&&<button className="btn btn-primary btn-sm" disabled={joined||joining!==null} onClick={()=>void accept(item.call)}>Accept and join</button>}
+              {item.canAccept&&<button className="btn btn-primary btn-sm hit" disabled={joined||joining!==null} onClick={()=>void accept(item.call)}>Accept and join</button>}
               {onTimeline&&<button className="btn btn-sm" aria-label={'Open timeline for '+item.call.slice(0,8)} onClick={()=>onTimeline(item.call)}>Timeline</button>}
             </div>
           </div></li>})}</ul>}
     </section>
     {supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback} onSnapshot={calls=>onCalls?.(calls.length)} onTimeline={onTimeline}/>}
     {/* Connection bar and alerts are portalled out of the hidden panels so they stay on screen across every view. */}
-    {createPortal(<div className={'dockwrap'+(nurse?' nurse':'')}>
-      {error&&<div className="conn-alert"><Icon name="alert"/><p role="alert">{error}</p><button className="btn btn-sm" onClick={()=>setError('')}>Dismiss</button></div>}
+    {createPortal(<>
+    <div className="sr" aria-live="assertive" aria-atomic="true">{announce.urgent}</div>
+    <div className="sr" aria-live="polite" aria-atomic="true">{announce.polite}</div>
+    <div ref={dock} className={'dockwrap'+(nurse?' nurse':'')}>
+      {error&&<div className="conn-alert"><Icon name="alert"/><p role="alert">{error}</p><button className="btn btn-sm hit" onClick={()=>setError('')}>Dismiss</button></div>}
       {showBar&&<div className={'connbar'+(trouble?' lost':'')} role="region" aria-label="Your call connection">
-        <span className={'mini-orb'+orb} aria-hidden="true"></span>
+        <span className={'mini-orb'+orb+(spinning?' spin':'')} aria-hidden="true"></span>
         <div className="what"><b>Staff call</b><small role="status">{connectionState}</small></div>
-        {joined&&microphone!==null&&<button className="btn btn-sm" onClick={()=>void toggleMicrophone()}><Icon name={microphone?'mic':'micoff'}/>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
-        {joined&&<button className="btn btn-sm btn-danger" onClick={()=>void room.current?.disconnect()}><Icon name="end"/>Leave staff call</button>}
+        {joined&&microphone!==null&&<button className="btn btn-sm hit" onClick={()=>void toggleMicrophone()}><Icon name={microphone?'mic':'micoff'}/>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
+        {joined&&<button className="btn btn-sm btn-danger hit" onClick={()=>void room.current?.disconnect()}><Icon name="end"/>Leave staff call</button>}
+        {settled&&<button className="btn btn-sm hit" onClick={()=>setConnectionState('')}>Clear status</button>}
       </div>}
-    </div>,document.body)}
+    </div></>,document.body)}
   </>
 }
