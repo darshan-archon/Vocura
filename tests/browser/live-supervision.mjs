@@ -79,9 +79,11 @@ try {
   const admission=caller.waitForResponse(r=>r.url()===web+'/api/calls' && r.request().method()==='POST')
   await click(caller,'Start voice call')
   const {call}=await (await admission).json()
-  await caller.getByText('Microphone on · connected to room',{exact:true}).waitFor()
+  await caller.waitForFunction(() => [...document.querySelectorAll('audio')].some(
+    el => el.srcObject?.getAudioTracks().some(track => track.readyState === 'live')))
   const active=lead.locator('.active-calls li').filter({hasText:call.slice(0,8)})
-  const state=async text=>caller.getByText(text,{exact:true}).waitFor()
+  const progress=caller.getByRole('group',{name:'Call progress'})
+  const state=async text=>progress.getByText(text,{exact:true}).waitFor()
   const turn=async text=>{
     const body=JSON.stringify({call_id:call,turn_id:randomUUID(),text})
     if (!api) return JSON.parse(execFileSync('docker',['compose','exec','-T','api','python','-c',inject],
@@ -92,7 +94,7 @@ try {
     return (await res.json()).reply
   }
   await click(active,'Listen Live')
-  await state('A supervisor is on this call.')
+  await caller.getByText('A supervisor is on this call.',{exact:true}).waitFor()
   await tone(caller,lead,'demo-',990,'listen patient to supervisor')
   assert.equal(await lead.evaluate(()=>window.micGains.length),0)
   await click(lead,'Leave staff call')
@@ -120,7 +122,7 @@ try {
   start=performance.now()
   await click(nurse,'Leave staff call')
   await state('Connection lost')
-  await caller.getByText('Waiting for the supervisor to join',{exact:true}).waitFor({timeout:30000})
+  await progress.getByText('Waiting for the supervisor to join',{exact:true}).waitFor({timeout:30000})
   status('leave to caller fallback indicator',performance.now()-start)
   await click(active,'Takeover')
   await state('Supervisor joined')
@@ -133,7 +135,7 @@ try {
   assert.equal(await turn('book an appointment'),'')
   await click(lead,'Leave staff call')
   await click(active,'Hand back to AI')
-  await caller.getByText('Resolved',{exact:true}).waitFor({state:'hidden'})
+  await progress.getByText('Resolved',{exact:true}).waitFor({state:'hidden'})
   assert.match(await turn('book an appointment'),/confirm to book/i)
   await click(caller,'End call')
   console.log('PASS live WebRTC with synthetic tones and API text turns',JSON.stringify(results))

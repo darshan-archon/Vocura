@@ -1,0 +1,20 @@
+# Opt-in ephemeral test client for the local synthetic demo only.
+services:
+  verify:
+    image: vocura-voice
+    network_mode: service:livekit
+    volumes:
+      - ./services/voice:/checks:ro
+      - ./tests/browser/handoff.wav:/handoff.wav:ro
+    working_dir: /checks
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      LIVEKIT_URL: ws://127.0.0.1:7880
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      SARVAM_API_KEY: ${SARVAM_API_KEY}
+      TEST_STAFF_LOGIN: ${RECEPTION_LOGIN}
+      TEST_STAFF_PASSWORD: ${RECEPTION_PASSWORD}
+      TEST_SUPERVISOR_LOGIN: ${SUPERVISOR_LOGIN}
+      TEST_SUPERVISOR_PASSWORD: ${SUPERVISOR_PASSWORD}
+      TEST_NURSE_LOGIN: ${TRIAGE_NURSE_LOGIN:-}
+      TEST_NURSE_PASSWORD: ${TRIAGE_NURSE_PASSWORD:-}

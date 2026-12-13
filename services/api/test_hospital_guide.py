@@ -56,6 +56,8 @@ class HospitalGuideTests(ReceptionApiCase):
             ("en-IN","Where do I go to pay a bill?", "billing_process"),
             ("hi-IN","भुगतान कहां करना है?", "billing_process"),
             ("hi-IN","Report lene ka tareeka kya hai?", "report_collection"),
+            ("hi-IN","Report लेने का तरीका क्या है?", "report_collection"),
+            ("hi-IN","रिपोर्ट लेने का तरीका क्या है?", "report_collection"),
             ("hi-IN","Rao ka specialization kya hai?", "doctor_rao"),
             ("en-IN","What should I carry for a referral?", "referral_papers"),
         ]

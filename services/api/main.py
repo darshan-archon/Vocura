@@ -407,7 +407,7 @@ PUBLIC_PROCEDURE = re.compile(
     r"(?:(?:how does|what is) (?:the )?(?:billing|report collection) (?:process|procedure)(?: work)?"
     r"|how (?:do i|can i) (?:cancel|reschedule) an appointment"
     r"|where (?:do i go to|can i) pay (?:a|the) bill"
-    r"|report lene ka (?:tareeka|tarika|process) kya hai"
+    r"|(?:report|रिपोर्ट) (?:lene ka (?:tareeka|tarika|process) kya hai|लेने का (?:तरीका|तरीक़ा|प्रोसेस) क्या है)"
     r"|भुगतान (?:कहाँ|कहां) करना है|बिलिंग (?:कहाँ|कहां) होगी"
     r"|how (?:does report collection work|(?:do i|can i) collect (?:a|an outpatient) report)"
     r"|(?:what|which) (?:documents|papers|paperwork) (?:are needed|should i bring|do i need) for (?:a |my )?follow ?up(?: visit)?"

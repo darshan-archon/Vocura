@@ -150,7 +150,7 @@ def return_turn(db, turn, words):
             if words in {"yes","yes please"} and scope=="visit" and actor=="patient":
                 return "Say yes confirm to cancel."
             db.execute("UPDATE return_sessions SET pending_cancel=NULL,old_slot=NULL WHERE call_id=%s",(turn.call_id,))
-            if words in CONFIRM | {"yes confirm to cancel"} and scope=="visit" and actor=="patient":
+            if words in CONFIRM | {"yes confirm to cancel", "confirm to cancel"} and scope=="visit" and actor=="patient":
                 waitlist.refresh(db)
                 saved = db.execute("""UPDATE bookings b SET cancelled_at=now(),starts=NULL FROM demo_patients p
                     WHERE b.ref=%s AND b.call_id=p.origin_call AND p.patient_no=%s AND b.starts=%s AND b.starts>now() AT TIME ZONE 'Asia/Kolkata' AND NOT EXISTS(SELECT 1 FROM visits WHERE ref=b.ref)

@@ -52,6 +52,14 @@ class VisitTests(VisitCase):
         self.assertEqual(self.db.execute("SELECT count(*) FROM notice_outbox WHERE ref=%s AND kind='cancellation'",
                                          (self.ref,)).fetchone()[0], 1)
 
+    def test_split_spoken_cancellation_after_verification(self):
+        self.assertIn("confirm to cancel", self.verify("Cancel my appointment"))
+        self.intent.reset_mock()
+        self.assertIn("yes confirm to cancel", self.turn("Yes"))
+        self.assertIsNone(self.db.execute("SELECT cancelled_at FROM bookings WHERE ref=%s", (self.ref,)).fetchone()[0])
+        self.assertIn("has been cancelled", self.turn("Confirm to cancel"))
+        self.intent.assert_not_called()
+
     def test_cancel_confirmation_is_bound_to_the_time_the_patient_heard(self):
         self.assertIn("confirm to cancel", self.verify("Cancel my appointment"))
         self.arrive_today()

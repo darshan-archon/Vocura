@@ -1,7 +1,7 @@
 """API regressions using real PostgreSQL in a disposable schema and a controlled intent model."""
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import httpx
@@ -55,6 +55,15 @@ class ReceptionApiCase(unittest.TestCase):
         response = self.client.get("/api/staff/handoffs", auth=(os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"]))
         response.raise_for_status()
         return next(item for item in response.json() if item["call"] == str(self.call))
+
+
+class ControlledMediaCase(ReceptionApiCase):
+    @classmethod
+    def setUpClass(cls):
+        # These suites drive triage.refresh/inspect_assignment directly with
+        # simulated tracks. The live poller would race them against empty rooms.
+        cls.enterClassContext(patch("triage.monitor", new_callable=AsyncMock))
+        super().setUpClass()
 
 
 class EscalationTests(ReceptionApiCase):

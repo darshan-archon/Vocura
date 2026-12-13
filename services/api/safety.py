@@ -18,7 +18,7 @@ ADMIN_COMMANDS = {
     "save my intake", "check me in", "queue status", "visit status", "read my messages",
     "read my reminders", "follow up", "follow up on my visit", "request a callback", "no follow up", "cancel callback",
     "bill status", "report status", "what is my bill status", "where is my report",
-    "yes confirm to cancel", "cancel my appointment", "reminder status",
+    "yes", "yes please", "yes confirm to cancel", "confirm to cancel", "cancel my appointment", "reminder status",
 }
 
 

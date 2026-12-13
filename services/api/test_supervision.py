@@ -6,11 +6,11 @@ from livekit import api
 import triage
 import jwt
 from uuid import uuid4
-from test_escalation import ReceptionApiCase
+from test_escalation import ControlledMediaCase
 from accounts import create
 
 
-class SupervisionTests(ReceptionApiCase):
+class SupervisionTests(ControlledMediaCase):
     def setUp(self):
         super().setUp()
         self.lead = (os.environ["SUPERVISOR_LOGIN"],os.environ["SUPERVISOR_PASSWORD"])

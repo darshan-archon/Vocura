@@ -12,10 +12,10 @@ from livekit import api
 
 import triage
 from accounts import create
-from test_escalation import ReceptionApiCase
+from test_escalation import ControlledMediaCase
 
 
-class TakeoverBindingTests(ReceptionApiCase):
+class TakeoverBindingTests(ControlledMediaCase):
     def setUp(self):
         super().setUp()
         self.nurse = ("nurse-" + uuid4().hex, "fixture-password")
