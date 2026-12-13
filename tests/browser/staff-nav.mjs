@@ -179,7 +179,7 @@ try {
   assert.deepEqual(supervisionCalls, [callA, callB])
   console.log('PASS: connection bar stays the same visible node on all ten views while a supervision request is pending')
 
-  // ---- nurse path still renders the queue (restyled in a later task) ----
+  // ---- nurse path still renders the queue (card presentation is covered by nurse-queue.mjs) ----
   role = 'triage_nurse'
   await page.goto('about:blank')
   await page.goto(server.resolvedUrls.local[0] + 'staff')

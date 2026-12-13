@@ -3,6 +3,7 @@ import {Room,RoomEvent,Track} from 'livekit-client'
 import {createPortal} from 'react-dom'
 import ActiveCalls,{type SupervisionMode} from './ActiveCalls'
 import {Icon} from './Icons'
+import NurseQueue from './NurseQueue'
 
 export type HandoffEvent={kind:string,at:string,detail:Record<string,string|boolean>}
 export type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean,history:HandoffEvent[],ended?:boolean}
@@ -174,7 +175,12 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
   const showBar=Boolean(connectionState)||joined
   const orb=connectionState.startsWith('Listening')?' listen':' staff'
   const trouble=/^(Disconnected|Connection failed|Reconnecting)/.test(connectionState)
+  // The nurse's bar also turns red when the call this tab is on reports Connection lost.
+  const lostStage=nurse&&Boolean(connectionState)&&items.some(item=>item.call.startsWith(connectionState.slice(-8))&&takeoverStage(item,joining,failed[item.call])==='Connection lost')
   return <>
+    {nurse?<NurseQueue items={items} rows={rows} loaded={loaded} held={Boolean(held)} joined={joined} joining={joining} failed={failed}
+      stageOf={item=>takeoverStage(item,joining,failed[item.call])} onHold={()=>holdQueue(items.map(item=>item.call))} onRelease={releaseQueue}
+      onAccept={call=>void accept(call)} onResolved={call=>setItems(old=>old.filter(i=>i.call!==call))} onError={setError}/>:
     <section className="panel" data-views="overview handoffs" aria-labelledby="handoff-queue-title">
       <div className="panel-h"><h2 id="handoff-queue-title">{nurse?'My triage queue':'Staff handoffs'}</h2><p>Urgent first. Order holds while you point at the list.</p></div>
       {items.length===0?<p className="empty">No handoff requests.</p>:<ul className="q" data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>{
@@ -210,12 +216,12 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
               {onTimeline&&<button className="btn btn-sm" aria-label={'Open timeline for '+item.call.slice(0,8)} onClick={()=>onTimeline(item.call)}>Timeline</button>}
             </div>
           </div></li>})}</ul>}
-    </section>
+    </section>}
     {supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback} onSnapshot={calls=>onCalls?.(calls.length)} onTimeline={onTimeline}/>}
     {/* Connection bar and alerts are portalled out of the hidden panels so they stay on screen across every view. */}
     {createPortal(<div className={'dockwrap'+(nurse?' nurse':'')}>
       {error&&<div className="conn-alert"><Icon name="alert"/><p role="alert">{error}</p><button className="btn btn-sm" onClick={()=>setError('')}>Dismiss</button></div>}
-      {showBar&&<div className={'connbar'+(trouble?' lost':'')} role="region" aria-label="Your call connection">
+      {showBar&&<div className={'connbar'+(trouble||lostStage?' lost':'')} role="region" aria-label="Your call connection">
         <span className={'mini-orb'+orb} aria-hidden="true"></span>
         <div className="what"><b>Staff call</b><small role="status">{connectionState}</small></div>
         {joined&&microphone!==null&&<button className="btn btn-sm" onClick={()=>void toggleMicrophone()}><Icon name={microphone?'mic':'micoff'}/>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
