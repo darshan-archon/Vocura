@@ -6,10 +6,14 @@ import {Room, RoomEvent, Track} from 'livekit-client'
 import './tokens.css'
 import './style.css'
 import './patient.css'
+import './staff.css'
 import {StaffShell,NurseShell,NotFound} from './Shell'
 import Access from './Access'
 import RecordStatus from './RecordStatus'
-import ActiveCalls,{type SupervisionMode} from './ActiveCalls'
+import ActiveCalls from './ActiveCalls'
+import Handoffs from './Handoffs'
+import StaffNav,{resolveView} from './StaffNav'
+import {Icon} from './Icons'
 import {admissionIdentity,markLinked,releaseRegistry} from './PatientRegistry'
 import RegistryDesk from './RegistryDesk'
 import MicrophoneInput from './MicrophoneInput'
@@ -108,159 +112,6 @@ function Patient(){
     mic={active&&current.current&&status.startsWith('Microphone on')?<MicrophoneInput room={current.current}/>:undefined}/>
 }
 type Booking={reference:string,slot:string,visitType:string|null,arrivalSupport:boolean|null,visitStatus:string|null,followUp:string|null}
-type HandoffEvent={kind:string,at:string,detail:Record<string,string|boolean>}
-type Handoff={call:string,reason:string,state:string,urgency:string,summary:string,owner:string|null,context:Record<string,string>,assignedNurse?:string,destination?:string,canAccept:boolean,canResolve:boolean,history:HandoffEvent[],ended?:boolean}
-
-// Staff-facing stage of one call: the latest server event wins (so a supervisor picking up a fallback goes
-// Accepted, Joining, Joined), plus this tab's own join attempt. Only the server marks "joined".
-const STAGES:Record<string,string>={requested:'Queued',alerted:'Alert delivered',accepted:'Accepted',joined:'Joined',connection_lost:'Connection lost',fallback:'Failed or timed out',failed:'Failed or timed out'}
-function takeoverStage(item:Handoff,joining:string|null,failed:string|undefined){
-  if(item.ended)return item.history.some(event=>event.kind==='joined')?'Joined':'Failed or timed out'
-  if(failed&&joining!==item.call)return 'Failed or timed out'
-  const last=[...item.history].reverse().find(event=>event.kind in STAGES)
-  const stage=last?STAGES[last.kind]:'Queued'
-  if(joining===item.call&&stage!=='Joined')return 'Joining'
-  if(stage==='Queued'&&item.state==='Staff microphone connected')return 'Joined'
-  if(stage==='Queued'&&item.state.startsWith('Fallback'))return 'Failed or timed out'
-  return stage
-}
-function grantRoom(token:string){
-  try{
-    const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
-    return JSON.parse(atob(part.padEnd(part.length+(4-part.length%4)%4,'='))).video?.room as string|undefined
-  }catch{return undefined}
-}
-
-function Handoffs({nurse=false,supervisor=false}:{nurse?:boolean,supervisor?:boolean}){
-  const [items,setItems]=useState<Handoff[]>([])
-  const [microphone,setMicrophone]=useState<boolean|null>(null)
-  const [connectionState,setConnectionState]=useState('')
-  const [joined,setJoined]=useState(false)
-  const [error,setError]=useState('')
-  const [joining,setJoining]=useState<string|null>(null)
-  const [failed,setFailed]=useState<Record<string,string>>({})
-  const [held,setHeld]=useState<string[]|null>(null)
-  const releaseTimer=useRef<number|undefined>(undefined)
-  const room=useRef<Room|null>(null)
-  const accepting=useRef(false)
-  useEffect(()=>{
-    let stopped=false
-    let timer:ReturnType<typeof setTimeout>
-    async function refresh(){
-      try{
-        const response=await fetch('/api/staff/handoffs')
-        if(!response.ok)throw Error('Staff queue unavailable')
-        const data=await response.json()
-        if(!stopped)setItems(data)
-      }catch{if(!stopped)setError('Staff queue unavailable')}
-      finally{if(!stopped)timer=setTimeout(refresh,2000)}
-    }
-    void refresh()
-    return ()=>{stopped=true;clearTimeout(timer);clearTimeout(releaseTimer.current);void room.current?.disconnect()}
-  },[])
-  // Keep row order while the pointer is over the queue so a new urgent call cannot move a row under a click.
-  // The hold lifts when the pointer leaves or after three seconds; calls that arrive meanwhile are appended.
-  function holdQueue(ids:string[]){
-    setHeld(previous=>previous??ids)
-    clearTimeout(releaseTimer.current)
-    releaseTimer.current=window.setTimeout(()=>setHeld(null),3000)
-  }
-  function releaseQueue(){clearTimeout(releaseTimer.current);setHeld(null)}
-  const rows=held?[...held.flatMap(id=>items.filter(item=>item.call===id)),...items.filter(item=>!held.includes(item.call))]:items
-  async function accept(call:string,mode?:SupervisionMode){
-    if(room.current||accepting.current)return
-    accepting.current=true
-    setJoining(call)
-    setConnectionState('Connecting to call '+call.slice(0,8))
-    setFailed(({[call]:_,...rest})=>rest)
-    const connection=new Room()
-    room.current=connection
-    setError('')
-    connection.on(RoomEvent.TrackSubscribed,(track,_publication,participant)=>{
-      if(track.kind===Track.Kind.Audio){
-        const element=track.attach()
-        element.dataset.speaker=participant.identity
-        document.body.appendChild(element)
-      }
-    })
-    connection.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()))
-    const ready=(mode==='listen'?'Listening':mode==='join'?'Joined conversation':'Connected for takeover')+' · '+call.slice(0,8)
-    connection.on(RoomEvent.Reconnecting,()=>setConnectionState('Reconnecting · '+call.slice(0,8)))
-    connection.on(RoomEvent.Reconnected,()=>setConnectionState(ready))
-    connection.on(RoomEvent.Disconnected,()=>{if(room.current===connection){room.current=null;setJoined(false);setMicrophone(null);setConnectionState('Disconnected')}})
-    try{
-      const response=mode
-        ?await fetch('/api/staff/calls/'+call+'/supervision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})})
-        :await fetch('/api/staff/handoffs/'+call+'/accept',{method:'POST'})
-      if(response.status===409){
-        room.current=null
-        const detail=(await response.json()).detail || 'This call is unavailable'
-        setFailed(old=>({...old,[call]:detail}))
-        setConnectionState('')
-        setError(detail)
-        return
-      }
-      if(!response.ok)throw Error('Could not accept call')
-      const {token,rtc_url,call:granted}=await response.json()
-      if(granted!==call||grantRoom(token)!==call){
-        room.current=null
-        setFailed(old=>({...old,[call]:'This grant does not match the selected call'}))
-        setConnectionState('')
-        setError('This grant does not match the selected call')
-        return
-      }
-      await connection.connect(rtc_url || (location.protocol==='https:'?'wss://'+location.host+'/media':'ws://'+location.hostname+':7880'),token)
-      await connection.startAudio()
-      if(mode!=='listen'){
-        await connection.localParticipant.setMicrophoneEnabled(true)
-        setMicrophone(connection.localParticipant.isMicrophoneEnabled)
-      }else setMicrophone(null)
-      setConnectionState(ready)
-      setJoined(true)
-    }catch{
-      await connection.disconnect()
-      room.current=null
-      setFailed(old=>({...old,[call]:'Could not connect'}))
-      setConnectionState('Connection failed')
-      setError('Could not connect to the caller. Check microphone access and retry.')
-    }finally{accepting.current=false;setJoining(null)}
-  }
-  async function toggleMicrophone(){
-    const connection=room.current
-    if(!connection || microphone===null)return
-    try{
-      await connection.localParticipant.setMicrophoneEnabled(!microphone)
-      if(room.current===connection)setMicrophone(connection.localParticipant.isMicrophoneEnabled)
-    }catch{setError('Could not change the staff microphone. Check device access.')}
-  }
-  async function handback(call:string){
-    const response=await fetch('/api/staff/calls/'+call+'/handback',{method:'POST'}).catch(()=>null)
-    if(!response?.ok)setError('Hand-back failed. Check the handoff outcome and retry.')
-    else {setError('');setConnectionState('Returned to AI · '+call.slice(0,8))}
-  }
-  return <section>{supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback}/>}
-    {connectionState&&<p role="status">{connectionState}</p>}<h2>{nurse?'My triage queue':'Staff handoffs'}</h2>{error&&<p role="alert">{error}</p>}
-    {joined&&microphone!==null&&<button onClick={()=>void toggleMicrophone()}>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
-    {joined&&<button onClick={()=>void room.current?.disconnect()}>Leave staff call</button>}
-    {items.length===0?<p>No handoff requests.</p>:<ul data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>
-      <li key={item.call} data-call={item.call} data-stage={takeoverStage(item,joining,failed[item.call])}><p><strong>{item.urgency}</strong> · {item.reason} · {item.state} {item.owner&&' · '+item.owner}</p>
-        <p role="status">{takeoverStage(item,joining,failed[item.call])}{failed[item.call]&&' · '+failed[item.call]}</p>
-        {item.destination&&<p>Routed to {item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</p>}
-        <p>{item.summary}</p>
-        {Object.entries(item.context).map(([label,value])=><p key={label}>{label}: {value}</p>)}
-        {item.canResolve&&<form onSubmit={async e=>{
-          e.preventDefault()
-          const note=new FormData(e.currentTarget).get('note')
-          try{
-            const res=await fetch('/api/staff/handoffs/'+item.call+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})})
-            if(!res.ok)throw Error()
-            setItems(old=>old.filter(i=>i.call!==item.call))
-          }catch{setError('Resolution failed. Refresh the queue and retry.')}
-        }}><strong role="alert">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label>Outcome <input name="note" required maxLength={500}/></label><button>{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
-        {item.canAccept&&<button disabled={joined||joining!==null} onClick={()=>void accept(item.call)}>Accept and join</button>}</li>)}</ul>}
-  </section>
-}
-
 function Staff(){
   const [visitError,setVisitError]=useState('')
   async function advanceVisit(ref:string,status:string){
@@ -333,20 +184,68 @@ function Staff(){
     }catch(e){if(!closed)setStatus(String(e))}})()
     return ()=>{closed=true;clearTimeout(retry);stream?.close()}
   },[revision])
-if(user.role==='triage_nurse')return <NurseShell><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></NurseShell>
-return <StaffShell username={user.username} role={user.role} signedOut={status==='Sign-in required'}><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs supervisor={user.role==='supervisor'}/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.role==='receptionist'&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents}/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
-  {r.visitStatus==='Waiting'&&<button onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button>}
-  {r.visitStatus==='In progress'&&<button onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button>}
+  const supervisor=user.role==='supervisor'
+  const titleRef=useRef<HTMLHeadingElement>(null)  // focus moves here when the view changes, so the new view is announced
+  const [hash,setHash]=useState(location.hash.slice(1))
+  const moveFocus=useRef(false)  // set by a hash change, consumed after the new title has rendered
+  useEffect(()=>{
+    const onHash=()=>{moveFocus.current=true;setHash(location.hash.slice(1))}
+    addEventListener('hashchange',onHash)
+    return ()=>removeEventListener('hashchange',onHash)
+  },[])
+  const current=resolveView(hash,supervisor)
+  // "Open callback desk" links to #callback-desk, which sits inside a view that was hidden until now: show it, scroll to
+  // it and focus it. Any other hash change focuses the page title (already updated by this render).
+  useEffect(()=>{
+    const target=hash==='callback-desk'?document.getElementById(hash):null
+    if(target)target.scrollIntoView()
+    if(!moveFocus.current)return
+    moveFocus.current=false
+    if(target){target.tabIndex=-1;target.focus({preventScroll:true})}
+    else titleRef.current?.focus({preventScroll:true})
+  },[hash,current.id])
+  const [timelineCall,setTimelineCall]=useState('')
+  const [activeCalls,setActiveCalls]=useState<number|null>(null)
+  const [handoffCounts,setHandoffCounts]=useState<{open:number,urgent:number}|null>(null)
+  const plural=(n:number,one:string,many:string)=>n===1?one:many
+  const visitTone:Record<string,string>={'Waiting':'warn','In progress':'ai','Completed':'ok'}
+  const live=status==='Live'
+  if(user.role==='triage_nurse')return <NurseShell><Handoffs nurse username={user.username}/></NurseShell>
+  return <StaffShell username={user.username} role={user.role} signedOut={status==='Sign-in required'} view={current.id}
+    nav={user.username?<StaffNav view={current.id} supervisor={supervisor} counts={{calls:activeCalls,urgent:handoffCounts?.urgent??null}}/>:undefined}
+    top={<><h1 ref={titleRef} tabIndex={-1}>{current.title}</h1>
+      {handoffCounts&&handoffCounts.urgent>0&&current.id!=='overview'&&current.id!=='handoffs'&&<span className="urgent-notice"><span className="pill urgent plain"><Icon name="alert"/>{handoffCounts.urgent} {plural(handoffCounts.urgent,'urgent handoff','urgent handoffs')}</span><button className="btn btn-sm hit" aria-label="View urgent handoffs" onClick={()=>{location.hash='#handoffs'}}>View</button></span>}<span className={'pill '+(live?'ok':'warn')} role="status">{!live&&<Icon name="alert"/>}{status}</span></>}>
+    {user.username&&<div className="summary" role="group" aria-label="Right now" data-views="overview">
+      {activeCalls!==null&&<span><b className="num">{activeCalls}</b>{" "}{plural(activeCalls,'active call','active calls')}</span>}
+      {handoffCounts&&<span className={handoffCounts.urgent?'urgentn':undefined}><b className="num">{handoffCounts.urgent}</b>{" "}{plural(handoffCounts.urgent,'urgent handoff','urgent handoffs')}</span>}
+      {handoffCounts&&<span><b className="num">{handoffCounts.open}</b>{" "}{plural(handoffCounts.open,'handoff open','handoffs open')}</span>}
+      <span><b className="num">{rows.length}</b>{" "}{plural(rows.length,'confirmed visit loaded','confirmed visits loaded')}</span>
+    </div>}
+    {user.username&&<div className="cols" data-views="overview calls handoffs">
+      <Handoffs supervisor={supervisor} onCounts={setHandoffCounts} onCalls={setActiveCalls} onTimeline={setTimelineCall}/>
+      {user.role==='receptionist'&&<ActiveCalls onSnapshot={calls=>setActiveCalls(calls.length)} onTimeline={setTimelineCall}/>}
+    </div>}
+    {user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents} selected={timelineCall} onSelect={setTimelineCall}/>}
+    {user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}
+    <section className="panel" data-views="overview appointments" aria-labelledby="confirmed-visits-title">
+      <div className="panel-h"><h2 id="confirmed-visits-title">Confirmed visits</h2><p>{rows.length} loaded · Synthetic patient bookings</p></div>
+      {visitError&&<p className="notice" role="alert">{visitError}</p>}
+      {rows.length?<div className="tablewrap"><table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td className="num">{r.reference}</td><td className="num">{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td><span className={'pill plain '+(visitTone[r.visitStatus??'']??'')}>{r.visitStatus ?? 'Scheduled'}</span>
+  {r.visitStatus==='Waiting'&&<> <button className="btn btn-sm" onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button></>}
+  {r.visitStatus==='In progress'&&<> <button className="btn btn-sm" onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button></>}
   </td><td>{r.followUp ?? '—'}
-  {r.followUp==='Requested'&&<a href="#callback-desk">Open callback desk</a>}
-  </td><td><button onClick={async()=>{
+  {r.followUp==='Requested'&&<> <a href="#callback-desk">Open callback desk</a></>}
+  </td><td><button className="btn btn-sm" onClick={async()=>{
       try{
         const response=await fetch('/api/staff/bookings/'+encodeURIComponent(r.reference)+'/history')
         if(!response.ok)throw Error()
         const entries:{previous:string,current:string}[]=await response.json()
         setHistory(r.reference+' · '+(entries.map(e=>e.previous+' → '+e.current+' IST').join(', ')||'No appointment changes'))
       }catch{setHistory('History unavailable')}
-    }}>View history</button></td></tr>)}</tbody></table>:<p>{status==='Live'?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p aria-live="polite">{history}</p>}</section>{status==='Live'&&<><Access supervisor={user.role==='supervisor'}/><VisitDesk user={user}/><RecordStatus/></>}</StaffShell>
+    }}>View history</button></td></tr>)}</tbody></table></div>:<p className="empty">{live?'No confirmed appointments yet.':'Waiting for booking records.'}</p>}{history&&<p className="note" aria-live="polite">{history}</p>}</section>
+    {supervisor&&<><DutyRoster/><ReminderGuides/></>}
+    {user.username&&<RegistryDesk supervisor={supervisor}/>}
+    {live&&<><Access supervisor={supervisor}/><VisitDesk user={user}/><RecordStatus/></>}</StaffShell>
 }
 function App(){return location.pathname==='/staff'?<Staff/>:location.pathname==='/'?<Patient/>:<NotFound/>}
 createRoot(document.getElementById('root')!).render(<App/>)

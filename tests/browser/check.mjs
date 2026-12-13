@@ -212,6 +212,8 @@ try{
     const proxy=process.env.CHECK_PROXY==='1'
     const ref=process.env.VOCURA_TEST_REF
     assert.ok(ref,'Set VOCURA_TEST_REF to an upcoming synthetic appointment for the access checks.')
+    // The dashboard shows one view at a time (hash nav); the access forms live under Verification.
+    for(const p of [lead,staff])await p.evaluate(()=>{location.hash='#verify'})
     const row=staff.locator('tbody tr').filter({hasText:ref})
     const time=row.locator('td').nth(1)
     const original=await time.textContent()
@@ -276,6 +278,7 @@ try{
     await say('bring.wav')
     await hear(/section:\s*what to bring/i)
     assert.match(await caption.textContent(),/appointment confirmation and a photo ID/i)
+    await staff.evaluate(()=>{location.hash='#overview'})
     await staff.reload()
     await staff.getByText('Live',{exact:true}).waitFor()
     assert.equal(await count(),before)
