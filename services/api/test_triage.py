@@ -70,14 +70,21 @@ class NurseRoutingTests(ReceptionApiCase):
             state=api.ParticipantInfo.ACTIVE, tracks=[track])))
         asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], False))
 
-    def test_confirmed_microphone_prevents_timeout(self):
+    def test_connected_loss_reconnect_then_fallback(self):
         self.turn("I have chest pain")
         self.client.post(self.accept, auth=self.nurse).raise_for_status()
         self.check_audio(False)
         self.db.execute("UPDATE handoffs SET triage_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
         self.check_audio(True)
+        self.assertEqual(self.packet()["state"], "Connection lost")
+        self.assertEqual(self.turn("book an appointment"), "")
+        self.check_audio(False)
         self.assertEqual(self.packet()["state"], "Triage nurse joined")
-        self.client.post(self.resolve, auth=self.nurse, json={"note":"Took over call"}).raise_for_status()
+        self.check_audio(True)
+        self.db.execute("UPDATE handoffs SET lost_at=now()-interval '1 minute' WHERE call_id=%s", (self.call,))
+        self.check_audio(False)  # a late microphone cannot reclaim the nurse assignment
+        self.assertEqual(self.packet()["state"], "Fallback open")
+        self.assertEqual(self.client.post(self.accept, auth=self.nurse).status_code,403)
 
     def test_accepted_with_muted_audio_releases_claim_to_supervisors(self):
         self.turn("I have chest pain")

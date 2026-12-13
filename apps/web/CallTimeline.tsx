@@ -4,6 +4,9 @@ export type CallEvent = {seq: number, call: string, kind: string, at: string, de
 type Timeline = {call: string, events: CallEvent[], fields: {intake: {stage: string, name?: string | null, visitType: string | null} | null, returnPurpose: string | null}}
 
 const LABEL: Record<string, string> = {
+  'supervision.granted': 'Supervisor access granted', 'supervision.connected': 'Supervisor connected',
+  'supervision.left': 'Supervisor left', 'supervision.failed': 'Supervisor did not connect',
+  'handoff.connection_lost': 'Staff connection lost', 'handoff.handback': 'Returned to AI',
   'handoff.requested': 'Staff requested', 'handoff.alerted': 'Triage alerted', 'handoff.fallback': 'Moved to supervisor',
   'handoff.failed': 'Handoff failed', 'handoff.accepted': 'Staff accepted', 'handoff.token_issued': 'Audio access granted',
   'handoff.joined': 'Staff joined', 'handoff.resolved': 'Handoff resolved', 'knowledge.answered': 'Hospital guide answered',

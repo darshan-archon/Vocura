@@ -1,8 +1,14 @@
 import {useEffect, useState} from 'react'
 
-type ActiveCall = {call: string, language: string, stage: string}
+type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean}
 
-export default function ActiveCalls() {
+export type SupervisionMode = 'listen'|'join'|'takeover'
+type Controls = {
+  busy?: boolean
+  connect?: (call:string,mode:SupervisionMode)=>void
+  handback?: (call:string)=>void
+}
+export default function ActiveCalls({busy,connect,handback}:Controls) {
   const [calls, setCalls] = useState<ActiveCall[] | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   useEffect(() => {
@@ -34,6 +40,12 @@ export default function ActiveCalls() {
       : calls.length === 0 ? <p>No active calls.</p>
       : <ul className="active-calls">{calls.map(item =>
         <li key={item.call}><span>Call {item.call.slice(0, 8)} · {item.language === 'hi-IN' ? 'Hindi' : 'English'}</span>
-          <strong>{item.stage}</strong></li>)}</ul>}
+          <strong>{item.stage}</strong>
+          {connect && <div>
+            <button disabled={busy} onClick={()=>connect(item.call,'listen')}>Listen Live</button>
+            <button disabled={busy} onClick={()=>connect(item.call,'join')}>Join Call</button>
+            <button disabled={busy || item.resolved} onClick={()=>connect(item.call,'takeover')}>Takeover</button>
+            {item.resolved && <button disabled={busy} onClick={()=>handback?.(item.call)}>Hand back to AI</button>}
+          </div>}</li>)}</ul>}
   </section>
 }

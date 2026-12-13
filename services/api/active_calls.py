@@ -64,7 +64,7 @@ async def active_calls():
                 WHEN i.stage = 'review' THEN 'Registration: review'
                 WHEN i.stage = 'complete' THEN 'Registration complete'
                 WHEN r.purpose = 'intake' THEN 'Registration recovery'
-                ELSE 'Reception' END AS stage
+                ELSE 'Reception' END AS stage, EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.resolved_at IS NOT NULL)
             FROM calls c
             LEFT JOIN return_sessions r ON r.call_id = c.id
             LEFT JOIN caller_access a ON a.id = r.access_id AND a.used_by = c.id
@@ -77,5 +77,5 @@ async def active_calls():
             LEFT JOIN visits v ON v.ref = patient_booking.ref
             WHERE c.id = ANY(%s) AND c.closed_at IS NULL ORDER BY c.id
         """, (calls,))
-        return [{"call": str(call), "language": language, "stage": stage}
-                for call, language, stage in await cursor.fetchall()]
+        return [{"call": str(call), "language": language, "stage": stage, **({"resolved":True} if resolved else {})}
+                for call, language, stage, resolved in await cursor.fetchall()]

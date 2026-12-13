@@ -157,7 +157,7 @@ class TakeoverBindingTests(ReceptionApiCase):
     def test_routine_monitor_records_join_without_queue_poll(self):
         self.routine_call()
         track = SimpleNamespace(type=api.TrackType.AUDIO, source=api.TrackSource.MICROPHONE, muted=False)
-        room = SimpleNamespace(get_participant=AsyncMock(return_value=SimpleNamespace(
+        room = SimpleNamespace(remove_participant=AsyncMock(),get_participant=AsyncMock(return_value=SimpleNamespace(
             state=api.ParticipantInfo.ACTIVE, tracks=[track])))
         for _ in range(2):
             asyncio.run(triage.refresh(SimpleNamespace(room=room)))

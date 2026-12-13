@@ -8,6 +8,7 @@ from livekit import agents, api, rtc
 from livekit.agents import Agent, AgentSession, StopResponse, room_io
 from livekit.plugins import sarvam, silero
 
+from room_roles import room_role
 from outcome import recovered_reply
 from providers import ProviderError, check_startup
 
@@ -40,22 +41,37 @@ class Receptionist(Agent):
         self.room = room
         self.pause_detector = vad
         self.hindi = language == "hi-IN"
-        self.fallback_task = None
-        self.triage_started = False
+        self.monitor_task = None
+        self.transfer_phase = None
+        self.media_paused = False
 
-    async def announce_fallback(self, delay):
-        await asyncio.sleep(delay)
-        staff = self.room.remote_participants.get("staff-" + self.room.name)
-        if staff and any(pub.kind == rtc.TrackKind.KIND_AUDIO and not pub.muted
-                         for pub in staff.track_publications.values()):
-            return
-        self.session.say("अभी कोई कर्मचारी नहीं जुड़ा है। आपका अनुरोध खुला है। कॉल पर बने रहें या सीधे रिसेप्शन से संपर्क करें।"
-                         if self.hindi else "There is no staff microphone connected right now. Your request is still open. "
-                         "You can stay on this call or contact the front desk directly.")
+    def takeover_mic(self):
+        return any(room_role(person.identity,self.room.name) == "takeover" and
+                   any(pub.source == rtc.TrackSource.SOURCE_MICROPHONE and not pub.muted
+                       for pub in person.track_publications.values())
+                   for person in self.room.remote_participants.values())
 
-    async def announce_triage(self):
+    def sync_media(self,*_):
+        if self.takeover_mic() and not self.media_paused:
+            self.media_paused = True
+            self.session.interrupt(force=True)
+
+    def announce_observer(self,person):
+        mode = room_role(person.identity,self.room.name)
+        if mode in ("listen","join") and not self.takeover_mic():
+            if mode == "listen":
+                self.session.say("सुपरवाइज़र अब कॉल सुन रहे हैं।" if self.hindi else "A supervisor is now listening.")
+            else:
+                self.session.say("सुपरवाइज़र बातचीत में शामिल हुए हैं।" if self.hindi else "A supervisor has joined the conversation.")
+
+    async def monitor_transfer(self,greeting):
         last = None
+        first_status = True
         messages = {
+            "Supervisor accepted": ("The supervisor accepted and is connecting.", "सुपरवाइज़र ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
+            "Accepted": ("A staff member has accepted and is connecting.", "कर्मचारी ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
+            "Connection lost": ("The staff connection was lost. Please stay on the call while staff reconnect.",
+                                "कर्मचारी से संपर्क टूट गया है। कृपया कॉल पर बने रहें।"),
             "Waiting for triage nurse": ("The on-duty triage nurse has been requested.",
                                        "ड्यूटी पर तैनात ट्रायाज नर्स को बुलाया गया है।"),
             "Nurse accepted": ("The triage nurse has accepted your request. Please stay on the call while they connect.",
@@ -66,29 +82,47 @@ class Receptionist(Agent):
         url = f"http://api:8000/internal/calls/{self.room.name}/transfer"
         async with httpx.AsyncClient(timeout=4) as client:
             while True:
-                await asyncio.sleep(2)
                 try:
                     response = await client.get(url, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
                     response.raise_for_status()
-                    state = response.json()["status"]
+                    data = response.json()
+                    state = data["status"]
                 except httpx.HTTPError:
-                    if last != "unavailable":
-                        self.session.say("ट्रांसफ़र की स्थिति उपलब्ध नहीं है। सीधे रिसेप्शन से संपर्क करें।"
-                                         if self.hindi else "Transfer status is unavailable. Please contact the front desk directly.")
-                    last = "unavailable"
+                    await asyncio.sleep(2)
                     continue
-                if state in ("Triage nurse joined", "Supervisor joined", "Resolved"):
-                    return
-                if state != last and state in messages:
+                self.update_transfer(data.get("phase"))
+                if first_status:
+                    # A replacement worker may start in the middle of a human or urgent call.
+                    if state is None and not self.human_in_control():
+                        self.session.say(greeting, allow_interruptions=True)
+                    first_status = False
+                if state != last and state in messages and not self.takeover_mic():
                     self.session.say(messages[state][int(self.hindi)])
                 last = state
+                await asyncio.sleep(2)
+
+    def update_transfer(self,phase):
+        previous = self.transfer_phase
+        self.transfer_phase = phase
+        if phase == "connected" and not self.media_paused:
+            self.media_paused = True
+            self.session.interrupt(force=True)
+        if phase is None and not self.takeover_mic():
+            if self.media_paused or previous == "resolved":
+                self.session.say("ए आई रिसेप्शन फिर से उपलब्ध है।" if self.hindi else "The AI receptionist is back on the call.")
+            self.media_paused = False
 
     async def shutdown(self):
-        if self.fallback_task:
-            self.fallback_task.cancel()
-            await asyncio.gather(self.fallback_task, return_exceptions=True)
+        if self.monitor_task:
+            self.monitor_task.cancel()
+            await asyncio.gather(self.monitor_task, return_exceptions=True)
+
+    def human_in_control(self):
+        return self.media_paused or self.takeover_mic() or self.transfer_phase in ("connected","connection_lost","resolved")
 
     async def on_user_turn_completed(self, turn_ctx, new_message):
+        if self.human_in_control():
+            raise StopResponse()
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
         async with httpx.AsyncClient(timeout=55) as client:
@@ -100,19 +134,11 @@ class Receptionist(Agent):
                     reply = data["reply"]
                     # Callers pause between their patient number and one-time code.
                     self.pause_detector.update_options(min_silence_duration=1.6 if data.get("awaiting_digits") else 0.55)
-                    if data.get("triage") and not self.triage_started:
-                        self.triage_started = True
-                        if self.fallback_task:
-                            self.fallback_task.cancel()
-                            await asyncio.gather(self.fallback_task, return_exceptions=True)
-                        self.fallback_task = asyncio.create_task(self.announce_triage())
-                    if data.get("fallback_after") is not None and self.fallback_task is None:
-                        self.fallback_task = asyncio.create_task(self.announce_fallback(data["fallback_after"]))
                     break
                 except httpx.HTTPError:
                     if attempt:  # both sends failed: ask the API what became of this turn instead of guessing
                         reply = await recovered_reply(client, body["call_id"], body["turn_id"], headers, self.hindi)
-        if reply:
+        if reply and not self.human_in_control():
             self.session.say(reply, allow_interruptions=True)
         raise StopResponse()
 
@@ -142,6 +168,10 @@ async def entry(ctx: agents.JobContext):
                     b"clear",topic="vocura.phone.playback",reliable=True,destination_identities=[patient.identity]))
     await session.start(room=ctx.room, agent=receptionist,
                         room_options=room_io.RoomOptions(participant_identity=patient.identity))
+    for event in ("track_published","track_unmuted","track_subscribed"):
+        ctx.room.on(event,receptionist.sync_media)
+    ctx.room.on("participant_connected",receptionist.announce_observer)
+    receptionist.sync_media()
     async def close_at_limit():
         await asyncio.sleep(15 * 60)
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
@@ -151,10 +181,13 @@ async def entry(ctx: agents.JobContext):
         await asyncio.gather(deadline, return_exceptions=True)
     ctx.add_shutdown_callback(stop_timer)
     greeting = ("आज मैं आपकी क्या मदद कर सकती हूँ? मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। "
-                "सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।" if language == "hi-IN" else
+                "अधिकृत सुपरवाइज़र कॉल सुन सकते हैं या इसमें शामिल हो सकते हैं। सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।" if language == "hi-IN" else
                 "How can I help you today? I am Vocura's AI receptionist on this demo call. "
-                "You can say speak to staff at any time.")
-    session.say(greeting, allow_interruptions=True)
+                "An authorized supervisor may listen or join. You can say speak to staff at any time.")
+    if phone:
+        greeting += (" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if language == "hi-IN" else
+                     " A short tone signals that a staff member has joined the call.")
+    receptionist.monitor_task = asyncio.create_task(receptionist.monitor_transfer(greeting))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,82 @@
+import asyncio
+from types import SimpleNamespace
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, Mock, PropertyMock, patch
+from uuid import uuid4
+
+from livekit import rtc
+from livekit.agents import StopResponse
+from room_roles import room_role
+from worker import Receptionist
+
+
+class MediaTests(IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.call = str(uuid4())
+        self.room = SimpleNamespace(name=self.call,remote_participants={})
+        self.agent = Receptionist(self.room,"en-IN",Mock())
+        self.session = Mock()
+        self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
+
+    def person(self,mode,muted=False):
+        identity = (mode+"-"+self.call if mode.startswith("staff") else mode+"-"+str(uuid4())+"-"+self.call)
+        pub = SimpleNamespace(muted=muted,source=rtc.TrackSource.SOURCE_MICROPHONE)
+        person = SimpleNamespace(identity=identity,track_publications={"mic":pub})
+        self.room.remote_participants[identity] = person
+        return person
+
+    async def test_takeover_interrupts_and_blocks_turn_after_disconnect(self):
+        person = self.person("staff-nurse",True)
+        self.agent.sync_media()
+        self.session.interrupt.assert_not_called()
+        person.track_publications["mic"].muted=False
+        self.agent.sync_media()
+        self.agent.sync_media()
+        self.session.interrupt.assert_called_once_with(force=True)
+        self.room.remote_participants.clear()
+        with self.assertRaises(StopResponse):
+            await self.agent.on_user_turn_completed(None,None)
+        self.session.say.assert_not_called()
+
+    def test_observers_notify_and_do_not_interrupt(self):
+        for mode in ("listen","join"):
+            person = self.person(mode)
+            self.assertEqual(room_role(person.identity,self.call),mode)
+            self.assertIsNone(room_role(person.identity,str(uuid4())))
+            self.agent.announce_observer(person)
+        self.assertEqual(self.session.say.call_count,2)
+        self.agent.sync_media()
+        self.session.interrupt.assert_not_called()
+        self.assertFalse(self.agent.human_in_control())
+
+    def test_human_control_survives_fallback_and_resolution_until_handback(self):
+        for phase in ("connected","connection_lost","fallback","accepted","connected","resolved"):
+            self.agent.update_transfer(phase)
+            self.assertTrue(self.agent.human_in_control())
+        self.session.interrupt.assert_called_once_with(force=True)
+        self.session.say.assert_not_called()
+        self.agent.update_transfer(None)
+        self.agent.update_transfer(None)
+        self.assertFalse(self.agent.human_in_control())
+        self.session.say.assert_called_once_with("The AI receptionist is back on the call.")
+
+    def test_new_takeover_identity_is_call_bound(self):
+        identity = f"staff-{uuid4()}-{self.call}"
+        self.assertEqual(room_role(identity,self.call),"takeover")
+        self.assertIsNone(room_role(identity,str(uuid4())))
+        self.assertIsNone(room_role("staff-other-"+self.call,self.call))
+
+    async def test_restarted_worker_checks_transfer_before_greeting(self):
+        for phase,status in ((None,None),("fallback","Fallback open"),("connected","Triage nurse joined"),("resolved","Resolved")):
+            self.agent.transfer_phase = None
+            self.agent.media_paused = False
+            self.session.reset_mock()
+            response = Mock()
+            response.json.return_value = {"status":status,"phase":phase}
+            with patch.dict("os.environ",SERVICE_TOKEN="synthetic"),patch("worker.httpx.AsyncClient") as client,patch(
+                    "worker.asyncio.sleep",new=AsyncMock(side_effect=asyncio.CancelledError)):
+                client.return_value.__aenter__.return_value.get = AsyncMock(return_value=response)
+                with self.assertRaises(asyncio.CancelledError):
+                    await self.agent.monitor_transfer("Synthetic greeting")
+            greetings = [c.args[0] for c in self.session.say.call_args_list if c.args[0]=="Synthetic greeting"]
+            self.assertEqual(len(greetings),int(phase is None))

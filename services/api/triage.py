@@ -1,21 +1,25 @@
 """Persistent nurse assignments and microphone-confirmed urgent handoffs."""
 import asyncio
 import logging
+from uuid import uuid4
 
 import aiohttp
 import psycopg
 from livekit import api
 
+from livekit.api.twirp_client import TwirpErrorCode
+
 import audit
 
 
 TIMEOUT_SECONDS = 90
+RECONNECT_SECONDS = 15
 
 
 def assign(db, call):
     """Snapshot the duty roster exactly once, including on a routine-to-urgent upgrade."""
     row = db.execute("""UPDATE handoffs SET reason='Urgency or distress', triage_at=clock_timestamp(),
-        assigned_nurse=d.nurse, accepted_at=NULL, accepted_by=NULL,
+        assigned_nurse=d.nurse, media_identity=NULL, accepted_at=NULL, accepted_by=NULL, joined_at=NULL, lost_at=NULL,
         fallback_at=CASE WHEN d.nurse IS NULL THEN clock_timestamp() END
         FROM (SELECT (SELECT username FROM staff_accounts WHERE active AND on_duty
                        AND role='triage_nurse') AS nurse) d
@@ -31,11 +35,24 @@ def participant_id(call, fallback):
     return ("staff-supervisor-" if fallback else "staff-nurse-") + str(call)
 
 
+def claim_media(db,call,default_identity):
+    identity = db.execute("SELECT media_identity FROM handoffs WHERE call_id=%s FOR UPDATE",(call,)).fetchone()[0]
+    if not identity:
+        # Previously issued tokens may still work until expiry. Give a new owner or episode
+        # its own identity so a late reconnect cannot count as the new responder.
+        used = db.execute("SELECT 1 FROM takeover_grants WHERE identity=%s",(default_identity,)).fetchone()
+        identity = f"staff-{uuid4()}-{call}" if used else default_identity
+        db.execute("UPDATE handoffs SET media_identity=%s WHERE call_id=%s",(identity,call))
+    db.execute("""INSERT INTO takeover_grants(identity,call_id) VALUES (%s,%s)
+        ON CONFLICT(identity) DO UPDATE SET issued_at=now()""",(identity,call))
+    return identity
+
+
 def status(accepted, joined, fallback, resolved):
     if resolved:
         return "Resolved"
     if fallback:
-        return "Supervisor joined" if joined else "Fallback open"
+        return "Supervisor joined" if joined else "Supervisor accepted" if accepted else "Fallback open"
     if joined:
         return "Triage nurse joined"
     return "Nurse accepted" if accepted else "Waiting for triage nurse"
@@ -53,55 +70,127 @@ async def microphone_connected(livekit, call, identity):
         return person.state == api.ParticipantInfo.ACTIVE and any(
             track.type == api.TrackType.AUDIO and track.source == api.TrackSource.MICROPHONE
             and not track.muted for track in person.tracks)
-    except (api.TwirpError, aiohttp.ClientError, TimeoutError):
-        return False
+    except api.TwirpError as exc:
+        return False if exc.code == TwirpErrorCode.NOT_FOUND else None
+    except (aiohttp.ClientError, TimeoutError):
+        return None
+
+
+async def inspect_connection(livekit, call, owner, urgent, fallback):
+    # Snapshot the claim before the network probe. Discard the observation if a competing
+    # monitor, resolution or new acceptance changed the row in the meantime.
+    async with await psycopg.AsyncConnection.connect(autocommit=True) as db:
+        row = await (await db.execute("""SELECT xmin::text, joined_at IS NOT NULL, lost_at IS NOT NULL,
+            lost_at <= now() - %s * interval '1 second',
+            coalesce(CASE WHEN fallback_at IS NOT NULL THEN accepted_at END,triage_at,requested_at)
+                <= now() - %s * interval '1 second',
+            ((triage_at IS NOT NULL AND fallback_at IS NULL AND assigned_nurse IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM staff_accounts WHERE username=assigned_nurse AND active AND role='triage_nurse'))
+             OR (accepted_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM staff_accounts WHERE username=accepted_by AND active
+                AND (fallback_at IS NULL OR role='supervisor')))),media_identity
+            FROM handoffs WHERE call_id=%s AND ended_at IS NULL AND resolved_at IS NULL
+            AND accepted_by IS NOT DISTINCT FROM %s AND (triage_at IS NOT NULL)=%s
+            AND (fallback_at IS NOT NULL)=%s""",
+            (RECONNECT_SECONDS,TIMEOUT_SECONDS,call,owner,urgent,fallback))).fetchone()
+        if not row:
+            return False
+        version, joined, lost, grace_elapsed, overdue, disabled, identity = row
+        identity = identity or (participant_id(call,fallback) if urgent else "staff-"+str(call))
+        connected = owner and await microphone_connected(livekit,call,identity)
+        if connected and not disabled and (not joined or lost) and not grace_elapsed and (joined or not overdue):
+            update,kind,data = "joined_at=clock_timestamp(),lost_at=NULL","joined",{"identity":identity}
+        elif not connected and joined and not lost:
+            update,kind,data = "lost_at=clock_timestamp()","connection_lost",{"reason":"presence_unavailable" if connected is None else "microphone_unavailable"}
+        elif (not fallback or owner) and ((lost and grace_elapsed) or (not joined and overdue)
+                                          or disabled):
+            reason = "connection_lost" if lost else ("nurse_unavailable" if urgent and not fallback else "responder_unavailable") if disabled else "timeout"
+            update = "fallback_at=clock_timestamp(),joined_at=NULL,lost_at=NULL,accepted_at=NULL,accepted_by=NULL,media_identity=NULL"
+            kind,data = "fallback",{"reason":reason}
+        else:
+            return bool(connected)
+        async with db.transaction():
+            changed = await db.execute("UPDATE handoffs SET "+update+" WHERE call_id=%s AND xmin::text=%s",(call,version))
+            if changed.rowcount:
+                await audit.arecord(db,call,"handoff."+kind,**data)
+        return bool(connected)
 
 
 async def inspect_routine(livekit, call, owner):
-    identity = "staff-" + str(call)
-    if not await microphone_connected(livekit, call, identity):
-        return False
     async with await psycopg.AsyncConnection.connect() as db:
-        changed = await db.execute("""UPDATE handoffs SET joined_at=clock_timestamp()
-            WHERE call_id=%s AND accepted_by=%s AND triage_at IS NULL
-            AND resolved_at IS NULL AND ended_at IS NULL AND joined_at IS NULL""", (call, owner))
-        if changed.rowcount:
-            await audit.arecord(db, call, "handoff.joined", identity=identity)
-    return True
+        row = await (await db.execute("SELECT fallback_at IS NOT NULL FROM handoffs WHERE call_id=%s",(call,))).fetchone()
+    return row and await inspect_connection(livekit,call,owner,False,row[0])
 
 
 async def inspect_assignment(livekit, call, assigned, accepted, fallback):
-    connected = accepted and await microphone_connected(livekit, call, participant_id(call, fallback))
+    return await inspect_connection(livekit,call,accepted,True,fallback)
+
+
+async def inspect_observer(livekit, row):
+    identity, call, mode, username, connected, expired, closed, ended = row
+    online = False
+    if closed:
+        if not await remove_from_room(livekit,call,identity):
+            return
+    else:
+        try:
+            person = await livekit.room.get_participant(api.RoomParticipantIdentity(room=str(call),identity=identity))
+            online = person.state == api.ParticipantInfo.ACTIVE
+        except api.TwirpError as exc:
+            if exc.code != TwirpErrorCode.NOT_FOUND:
+                return
+        except (aiohttp.ClientError,TimeoutError):
+            return
+    if online and (not connected or ended):
+        assignment, kind = "connected_at=now(),ended_at=NULL", "connected"
+    elif not online and not ended and (connected or expired or closed):
+        assignment, kind = "ended_at=now()", "left" if connected else "failed"
+    else:
+        return
     async with await psycopg.AsyncConnection.connect() as db:
-        # A stale probe must not change a resolved or newly claimed assignment.
-        guard = """ WHERE call_id=%s AND resolved_at IS NULL AND joined_at IS NULL AND ended_at IS NULL
-            AND accepted_by IS NOT DISTINCT FROM %s AND (fallback_at IS NOT NULL)=%s"""
-        args = (call, accepted, fallback)
-        if connected:
-            if (await db.execute("UPDATE handoffs SET joined_at=clock_timestamp()" + guard, args)).rowcount:
-                await audit.arecord(db, call, "handoff.joined", identity=participant_id(call, fallback))
-        elif not fallback:
-            row = await (await db.execute("""UPDATE handoffs SET fallback_at=clock_timestamp(),
-                accepted_at=NULL,accepted_by=NULL""" + guard + """
-                AND (triage_at<=clock_timestamp()-(%s * interval '1 second') OR NOT EXISTS
-                    (SELECT 1 FROM staff_accounts WHERE username=%s AND active))
-                RETURNING triage_at<=clock_timestamp()-(%s * interval '1 second')""",
-                (*args, TIMEOUT_SECONDS, assigned, TIMEOUT_SECONDS))).fetchone()
-            if row:
-                await audit.arecord(db, call, "handoff.fallback", reason="timeout" if row[0] else "nurse_unavailable")
+        changed = await db.execute("UPDATE supervision_sessions SET "+assignment+" WHERE identity=%s "
+                                   "AND (ended_at IS NOT NULL)=%s AND (connected_at IS NOT NULL)=%s",(identity,ended,connected))
+        if changed.rowcount:
+            await audit.arecord(db,call,"supervision."+kind,mode=mode,by=username)
+
+
+async def remove_from_room(livekit,call,identity):
+    try:
+        await livekit.room.remove_participant(api.RoomParticipantIdentity(room=str(call),identity=identity))
+    except api.TwirpError as exc:
+        if exc.code != TwirpErrorCode.NOT_FOUND:
+            return False
+    except (aiohttp.ClientError,TimeoutError):
+        return False
+    return True
+
+
+async def disconnect_retired(livekit,call,identity):
+    # Retry until the original grant expires and removal succeeds.
+    if not await remove_from_room(livekit,call,identity):
+        return
+    async with await psycopg.AsyncConnection.connect() as db:
+        await db.execute("UPDATE takeover_grants SET checked_at=now() WHERE identity=%s",(identity,))
 
 
 async def refresh(livekit):
     async with await psycopg.AsyncConnection.connect() as db:
-        rows = await (await db.execute("""SELECT call_id,assigned_nurse,accepted_by,
-            fallback_at IS NOT NULL FROM handoffs WHERE triage_at IS NOT NULL
-            AND resolved_at IS NULL AND joined_at IS NULL AND ended_at IS NULL
-            AND (fallback_at IS NULL OR accepted_at IS NOT NULL)""")).fetchall()
-        routine = await (await db.execute("""SELECT call_id,accepted_by FROM handoffs
-            WHERE triage_at IS NULL AND accepted_at IS NOT NULL AND joined_at IS NULL
-            AND ended_at IS NULL AND resolved_at IS NULL""")).fetchall()
-    await asyncio.gather(*(inspect_assignment(livekit, *row) for row in rows),
-                         *(inspect_routine(livekit, *row) for row in routine))
+        rows = await (await db.execute("""SELECT h.call_id,h.accepted_by,h.triage_at IS NOT NULL,h.fallback_at IS NOT NULL
+            FROM handoffs h JOIN calls c ON c.id=h.call_id WHERE c.closed_at IS NULL AND h.ended_at IS NULL
+            AND h.resolved_at IS NULL AND (h.fallback_at IS NULL OR h.accepted_by IS NOT NULL)""")).fetchall()
+        retired = await (await db.execute("""SELECT g.call_id,g.identity FROM takeover_grants g
+            JOIN calls c ON c.id=g.call_id LEFT JOIN handoffs h ON h.call_id=g.call_id
+            WHERE (c.closed_at IS NOT NULL OR h.media_identity IS DISTINCT FROM g.identity)
+            AND (g.checked_at IS NULL OR (g.checked_at<g.issued_at+interval '60 seconds'
+                 AND g.checked_at<now()-interval '1 second'))""")).fetchall()
+        observers = await (await db.execute("""SELECT s.identity,s.call_id,s.mode,s.username,s.connected_at IS NOT NULL,
+            s.issued_at<now()-interval '60 seconds',c.closed_at IS NOT NULL OR NOT EXISTS(
+                SELECT 1 FROM staff_accounts a WHERE a.username=s.username AND a.active AND a.role='supervisor'),s.ended_at IS NOT NULL
+            FROM supervision_sessions s JOIN calls c ON c.id=s.call_id
+            WHERE s.ended_at IS NULL OR s.issued_at>now()-interval '60 seconds' OR (s.connected_at IS NOT NULL AND c.closed_at IS NULL
+                AND s.issued_at>now()-interval '16 minutes')""")).fetchall()
+    await asyncio.gather(*(inspect_connection(livekit,*row) for row in rows),
+                         *(disconnect_retired(livekit,*row) for row in retired),
+                         *(inspect_observer(livekit,row) for row in observers))
 
 
 async def monitor():

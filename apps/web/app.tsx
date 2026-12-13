@@ -6,7 +6,7 @@ import {Room, RoomEvent, Track} from 'livekit-client'
 import './style.css'
 import Access from './Access'
 import RecordStatus from './RecordStatus'
-import ActiveCalls from './ActiveCalls'
+import ActiveCalls,{type SupervisionMode} from './ActiveCalls'
 import PatientRegistry,{admissionIdentity,markLinked,releaseRegistry} from './PatientRegistry'
 import RegistryDesk from './RegistryDesk'
 import MicrophoneInput from './MicrophoneInput'
@@ -22,6 +22,7 @@ function Patient(){
   const [status,setStatus]=useState('Ready to call')
   const [callAccess,setCallAccess]=useState<{call:string,secret:string}|null>(null)
   const [identityMode,setIdentityMode]=useState<'lookup'|'register'|null>(null)
+  const [observed,setObserved]=useState(false)
   const [transfer,setTransfer]=useState('')
   useEffect(()=>{
     if(!callAccess)return
@@ -50,6 +51,12 @@ function Patient(){
     if(current.current)return
     const room=new Room()
     current.current=room
+    const syncObservers=()=>setObserved([...room.remoteParticipants.values()].some(p=>
+      (p.identity.startsWith('listen-')||p.identity.startsWith('join-')) && p.identity.endsWith('-'+room.name)))
+    room.on(RoomEvent.ParticipantConnected,syncObservers)
+    room.on(RoomEvent.ParticipantDisconnected,syncObservers)
+    room.on(RoomEvent.Reconnected,syncObservers)
+    setObserved(false)
     setActive(true);setTransfer('');setHistory({});setCaption('');setStatus('Joining reception…')
     room.on(RoomEvent.TrackSubscribed,(track,_publication,participant)=>{
       if(track.kind===Track.Kind.Audio){
@@ -81,6 +88,7 @@ function Patient(){
       if(current.current!==room){await room.disconnect();return}
       await room.localParticipant.setMicrophoneEnabled(true)
       if(current.current!==room){await room.disconnect();return}
+      syncObservers()
       markLinked(call)
       setCallAccess({call,secret:close_secret})
       setStatus('Microphone on · connected to room')
@@ -100,11 +108,13 @@ function Patient(){
       <option value="en-IN">English</option><option value="hi-IN">हिन्दी</option>
     </select></label>
     <p>{hindi?'नई डेमो बुकिंग के लिए कहें “मैं नया मरीज हूँ”। अधूरा पंजीकरण जारी रखने के लिए कहें “मेरा पंजीकरण जारी रखें”। कर्मचारी से बात करने के लिए कहें “स्टाफ से बात कराएँ”।':"Say “I am a new patient” for guided registration, ask for the next available slot, or say “Reschedule my appointment.” To continue a saved draft, say “Resume my intake.” You can also ask for appointment messages, check-in, or queue status. Have your demo patient number and the code for that request ready. Confirm only after hearing the proposed time. Say “Speak to staff” at any time."}</p>
+    <p>{hindi?'अधिकृत सुपरवाइज़र इस डेमो कॉल को सुन सकते हैं या बातचीत में शामिल हो सकते हैं।':'An authorized supervisor may listen to or join this demo call.'}</p>
     <strong role="status">{hindi?({'Ready to call':'कॉल के लिए तैयार','Joining reception…':'रिसेप्शन से जुड़ रहे हैं…','Microphone on · connected to room':'माइक्रोफ़ोन चालू है','Call ended':'कॉल समाप्त'} as Record<string,string>)[status] ?? status:status}</strong>
+    {active&&observed&&<p role="status">{hindi?'एक सुपरवाइज़र कॉल पर हैं।':'A supervisor is on this call.'}</p>}
     {active&&transfer&&<p aria-live="polite">{hindi?({
-      'Waiting for triage nurse':'ट्रायाज नर्स को बुलाया गया है।','Nurse accepted':'नर्स ने अनुरोध स्वीकार किया है। माइक्रोफ़ोन की प्रतीक्षा है।',
+      'Queued':'कर्मचारी को बुलाया गया है।','Accepted':'कर्मचारी ने अनुरोध स्वीकार किया है।','Staff microphone connected':'कर्मचारी का माइक्रोफ़ोन जुड़ा है।','Connection lost':'कर्मचारी से संपर्क टूट गया है। कॉल पर बने रहें।','Waiting for triage nurse':'ट्रायाज नर्स को बुलाया गया है।','Nurse accepted':'नर्स ने अनुरोध स्वीकार किया है। माइक्रोफ़ोन की प्रतीक्षा है।',
       'Triage nurse joined':'ट्रायाज नर्स कॉल पर जुड़ गई हैं।','Fallback open':'अनुरोध सुपरवाइज़र के पास है। कॉल पर बने रहें।',
-      'Supervisor joined':'सुपरवाइज़र कॉल पर जुड़ गए हैं।','Resolved':'हैंडऑफ़ पूरा हुआ।','Transfer status unavailable':'ट्रांसफ़र की स्थिति उपलब्ध नहीं है।'
+      'Supervisor accepted':'सुपरवाइज़र ने अनुरोध स्वीकार किया है।','Supervisor joined':'सुपरवाइज़र कॉल पर जुड़ गए हैं।','Resolved':'हैंडऑफ़ पूरा हुआ।','Transfer status unavailable':'ट्रांसफ़र की स्थिति उपलब्ध नहीं है।'
     } as Record<string,string>)[transfer]:transfer==='Fallback open'?'Waiting for the supervisor to join':transfer}</p>}
     {active&&current.current&&status.startsWith('Microphone on')&&<MicrophoneInput room={current.current}/>}
     <button onClick={active?end:start}>{hindi?(active?'कॉल समाप्त करें':'कॉल शुरू करें'):(active?'End call':'Start voice call')}</button>
@@ -116,7 +126,7 @@ type Handoff={call:string,reason:string,state:string,urgency:string,summary:stri
 
 // Staff-facing stage of one call: the latest server event wins (so a supervisor picking up a fallback goes
 // Accepted, Joining, Joined), plus this tab's own join attempt. Only the server marks "joined".
-const STAGES:Record<string,string>={requested:'Queued',alerted:'Alert delivered',accepted:'Accepted',joined:'Joined',fallback:'Failed or timed out',failed:'Failed or timed out'}
+const STAGES:Record<string,string>={requested:'Queued',alerted:'Alert delivered',accepted:'Accepted',joined:'Joined',connection_lost:'Connection lost',fallback:'Failed or timed out',failed:'Failed or timed out'}
 function takeoverStage(item:Handoff,joining:string|null,failed:string|undefined){
   if(item.ended)return item.history.some(event=>event.kind==='joined')?'Joined':'Failed or timed out'
   if(failed&&joining!==item.call)return 'Failed or timed out'
@@ -134,8 +144,10 @@ function grantRoom(token:string){
   }catch{return undefined}
 }
 
-function Handoffs({nurse=false}:{nurse?:boolean}){
+function Handoffs({nurse=false,supervisor=false}:{nurse?:boolean,supervisor?:boolean}){
   const [items,setItems]=useState<Handoff[]>([])
+  const [microphone,setMicrophone]=useState<boolean|null>(null)
+  const [connectionState,setConnectionState]=useState('')
   const [joined,setJoined]=useState(false)
   const [error,setError]=useState('')
   const [joining,setJoining]=useState<string|null>(null)
@@ -168,10 +180,11 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
   }
   function releaseQueue(){clearTimeout(releaseTimer.current);setHeld(null)}
   const rows=held?[...held.flatMap(id=>items.filter(item=>item.call===id)),...items.filter(item=>!held.includes(item.call))]:items
-  async function accept(call:string){
+  async function accept(call:string,mode?:SupervisionMode){
     if(room.current||accepting.current)return
     accepting.current=true
     setJoining(call)
+    setConnectionState('Connecting to call '+call.slice(0,8))
     setFailed(({[call]:_,...rest})=>rest)
     const connection=new Room()
     room.current=connection
@@ -184,13 +197,20 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
       }
     })
     connection.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>el.remove()))
-    connection.on(RoomEvent.Disconnected,()=>{room.current=null;setJoined(false)})
+    const ready=(mode==='listen'?'Listening':mode==='join'?'Joined conversation':'Connected for takeover')+' · '+call.slice(0,8)
+    connection.on(RoomEvent.Reconnecting,()=>setConnectionState('Reconnecting · '+call.slice(0,8)))
+    connection.on(RoomEvent.Reconnected,()=>setConnectionState(ready))
+    connection.on(RoomEvent.Disconnected,()=>{if(room.current===connection){room.current=null;setJoined(false);setMicrophone(null);setConnectionState('Disconnected')}})
     try{
-      const response=await fetch('/api/staff/handoffs/'+call+'/accept',{method:'POST'})
+      const response=mode
+        ?await fetch('/api/staff/calls/'+call+'/supervision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})})
+        :await fetch('/api/staff/handoffs/'+call+'/accept',{method:'POST'})
       if(response.status===409){
         room.current=null
-        setFailed(old=>({...old,[call]:'This call has ended'}))
-        setError('This call has ended')
+        const detail=(await response.json()).detail || 'This call is unavailable'
+        setFailed(old=>({...old,[call]:detail}))
+        setConnectionState('')
+        setError(detail)
         return
       }
       if(!response.ok)throw Error('Could not accept call')
@@ -198,21 +218,42 @@ function Handoffs({nurse=false}:{nurse?:boolean}){
       if(granted!==call||grantRoom(token)!==call){
         room.current=null
         setFailed(old=>({...old,[call]:'This grant does not match the selected call'}))
+        setConnectionState('')
         setError('This grant does not match the selected call')
         return
       }
       await connection.connect(rtc_url || (location.protocol==='https:'?'wss://'+location.host+'/media':'ws://'+location.hostname+':7880'),token)
       await connection.startAudio()
-      await connection.localParticipant.setMicrophoneEnabled(true)
+      if(mode!=='listen'){
+        await connection.localParticipant.setMicrophoneEnabled(true)
+        setMicrophone(connection.localParticipant.isMicrophoneEnabled)
+      }else setMicrophone(null)
+      setConnectionState(ready)
       setJoined(true)
     }catch{
       await connection.disconnect()
       room.current=null
       setFailed(old=>({...old,[call]:'Could not connect'}))
+      setConnectionState('Connection failed')
       setError('Could not connect to the caller. Check microphone access and retry.')
     }finally{accepting.current=false;setJoining(null)}
   }
-  return <section><h2>{nurse?'My triage queue':'Staff handoffs'}</h2>{error&&<p role="alert">{error}</p>}
+  async function toggleMicrophone(){
+    const connection=room.current
+    if(!connection || microphone===null)return
+    try{
+      await connection.localParticipant.setMicrophoneEnabled(!microphone)
+      if(room.current===connection)setMicrophone(connection.localParticipant.isMicrophoneEnabled)
+    }catch{setError('Could not change the staff microphone. Check device access.')}
+  }
+  async function handback(call:string){
+    const response=await fetch('/api/staff/calls/'+call+'/handback',{method:'POST'}).catch(()=>null)
+    if(!response?.ok)setError('Hand-back failed. Check the handoff outcome and retry.')
+    else {setError('');setConnectionState('Returned to AI · '+call.slice(0,8))}
+  }
+  return <section>{supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback}/>}
+    {connectionState&&<p role="status">{connectionState}</p>}<h2>{nurse?'My triage queue':'Staff handoffs'}</h2>{error&&<p role="alert">{error}</p>}
+    {joined&&microphone!==null&&<button onClick={()=>void toggleMicrophone()}>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
     {joined&&<button onClick={()=>void room.current?.disconnect()}>Leave staff call</button>}
     {items.length===0?<p>No handoff requests.</p>:<ul data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>
       <li key={item.call} data-call={item.call} data-stage={takeoverStage(item,joining,failed[item.call])}><p><strong>{item.urgency}</strong> · {item.reason} · {item.state} {item.owner&&' · '+item.owner}</p>
@@ -306,7 +347,7 @@ function Staff(){
     return ()=>{closed=true;clearTimeout(retry);stream?.close()}
   },[revision])
 if(user.role==='triage_nurse')return <main><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></main>
-return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.username&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents}/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
+return <main><h1>Staff dashboard</h1>{visitError&&<p role="alert">{visitError}</p>}<p>{user.username} · {user.role} · Synthetic patient bookings</p>{user.role==='supervisor'&&<><DutyRoster/><ReminderGuides/></>}{user.username&&<><Handoffs supervisor={user.role==='supervisor'}/><RegistryDesk supervisor={user.role==='supervisor'}/></>}{user.role==='receptionist'&&<ActiveCalls/>}{user.username&&user.role!=='triage_nurse'&&<CallTimeline events={callEvents}/>}{user.username&&user.role!=='triage_nurse'&&<StaffOffers/>}<section><h2>Confirmed visits</h2><strong role="status">{status}</strong>{rows.length?<table><thead><tr><th>Reference</th><th>Appointment</th><th>Visit type</th><th>Arrival assistance</th><th>Visit status</th><th>Callback</th><th>Changes</th></tr></thead><tbody>{rows.map(r=><tr key={r.reference}><td>{r.reference}</td><td>{r.slot}</td><td>{r.visitType ?? 'Unrecorded'}</td><td>{r.arrivalSupport == null ? 'Unrecorded' : r.arrivalSupport ? 'Requested' : 'Not requested'}</td><td>{r.visitStatus ?? 'Scheduled'}
   {r.visitStatus==='Waiting'&&<button onClick={()=>void advanceVisit(r.reference,'In progress')}>Start visit</button>}
   {r.visitStatus==='In progress'&&<button onClick={()=>void advanceVisit(r.reference,'Completed')}>Complete visit</button>}
   </td><td>{r.followUp ?? '—'}

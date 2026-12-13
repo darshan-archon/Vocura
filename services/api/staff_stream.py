@@ -23,6 +23,8 @@ CURSOR = re.compile(r"b(\d{1,18})\.e(\d{1,18})", re.ASCII)
 # Fields each audit kind may show to staff. Identity, token and op fields are not listed, so they never leave the API.
 # Parity: /api/staff/handoffs already shows receptionists the handoff reason label, nurse and owner, so those stay.
 SHOWN = {
+    "supervision.connected": ("mode","by"), "supervision.left": ("mode","by"), "supervision.failed": ("mode","by"),
+    "supervision.granted": ("mode","by"), "handoff.connection_lost": ("reason",), "handoff.handback": ("by",),
     "handoff.requested": ("reason",), "handoff.alerted": ("nurse", "fallback"), "handoff.fallback": ("reason",),
     "handoff.failed": ("reason",), "handoff.accepted": ("by",), "handoff.token_issued": (), "handoff.joined": (),
     "handoff.resolved": ("by",),
