@@ -7,7 +7,8 @@ body{font:16px/1.5 var(--font);color:var(--ink);background:var(--ivory);-webkit-
 h1,h2,h3{font-family:var(--display);margin:0;letter-spacing:-.01em}
 a{color:var(--accent)}
 button{font:inherit;cursor:pointer}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.rail :focus-visible{outline-color:var(--lavender)}
 .num{font-variant-numeric:tabular-nums}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hidden{display:none!important}
@@ -21,7 +22,7 @@ button{font:inherit;cursor:pointer}
 .btn-danger{background:var(--urgent);color:#fff;box-shadow:none}
 .btn-accent{background:var(--accent);color:#fff;box-shadow:none}
 .btn-sm{padding:7px 14px;min-height:36px;font-size:14px}
-.icon-btn{width:52px;height:52px;border-radius:50%;border:0;background:#F1EFE9;color:var(--ink);display:grid;place-items:center}
+.icon-btn{padding:0;width:52px;height:52px;border-radius:50%;border:0;background:#F1EFE9;color:var(--ink);display:grid;place-items:center}
 .icon-btn[aria-pressed=true]{background:var(--urgent-bg);color:var(--urgent)}
 .icon-btn svg{width:22px;height:22px}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;background:#EFEDE6;color:var(--ink-2);white-space:nowrap}
@@ -75,8 +76,8 @@ tbody tr:hover{background:#FCFBF8}
 :where(.screen) section section{box-shadow:none;padding:0;margin-top:16px;background:none}
 :where(.screen) section>strong{margin-right:12px}
 :where(.screen) button{background:var(--midnight);color:#fff;border:0;border-radius:999px;padding:10px 20px;min-height:44px;font-weight:500}
-:where(.screen) button:hover{background:#243152}
-:where(.screen) button[disabled]{opacity:.45;cursor:not-allowed}
+:where(.screen) :where(button:hover){background:#243152}
+:where(.screen) :where(button[disabled]){opacity:.45;cursor:not-allowed}
 :where(.screen) td button{padding:6px 12px;min-height:36px;font-size:14px}
 :where(.screen) blockquote{margin:18px 0 0;border-left:3px solid var(--lavender);padding-left:16px}
 :where(.screen) form label{display:block;margin:.6rem 0;color:var(--ink-2)}
@@ -125,6 +126,7 @@ tbody tr:hover{background:#FCFBF8}
   radial-gradient(60vmax 40vmax at 100% 10%,rgba(216,234,247,.7),transparent 60%),var(--ivory)}
 .n-top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;padding:20px 28px 14px;background:linear-gradient(var(--ivory) 70%,transparent)}
 .n-top .brand{margin-right:auto}
+html:has(.screen-nurse){scroll-padding-top:84px}
 .n-main{max-width:860px;margin:0 auto;padding:6px 24px 140px}
 
 /* ========== NOT FOUND ========== */

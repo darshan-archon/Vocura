@@ -14,11 +14,11 @@ export function PatientShell({lang, children}: {lang: string, children: React.Re
 }
 
 // Staff: Midnight sidebar (brand + signed-in user and role; section nav is added with the staff screens) and content.
-export function StaffShell({username, role, children}: {username: string, role: string, children: React.ReactNode}) {
+export function StaffShell({username, role, signedOut, children}: {username: string, role: string, signedOut?: boolean, children: React.ReactNode}) {
   return <div className="screen screen-staff">
     <aside className="rail" aria-label="Staff sidebar">
       <Brand/>
-      <div className="me"><b>{username || 'Signing in…'}</b>{role.replace('_', ' ')}</div>
+      <div className="me"><b>{username || (signedOut ? 'Not signed in' : 'Signing in…')}</b>{role.replace(/_/g, ' ')}</div>
     </aside>
     <main className="s-body"><div className="s-content">{children}</div></main>
   </div>
