@@ -1,11 +1,13 @@
-import {Fragment,useEffect,useRef,useState} from 'react'
+import {Fragment,useContext,useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Icon,type IconName} from './Icons'
+import {NurseHeaderSlot} from './Shell'
 import type {Handoff} from './Handoffs'
 import './nurse.css'
 
 // Triage nurse presentation of the handoff queue. Handoffs owns the data, the poll, the LiveKit room and the
-// callbacks; this component only renders cards, the alert banner and the Flash/Sound settings.
+// callbacks (including the one new-call detector, as `urgentTick`); this component only renders cards, the alert
+// banner and the Flash/Sound settings.
 
 const FLASH_KEY='vocura.nurse.flash'
 const SOUND_KEY='vocura.nurse.sound'
@@ -32,7 +34,7 @@ function Timer({since}:{since?:string}){
   const start=since?Date.parse(since):NaN
   if(Number.isNaN(start))return null
   const seconds=Math.max(0,Math.floor((now-start)/1000))
-  return <span className="t num" role="timer" aria-label="Waiting time">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span>
+  return <span className="t num"><span className="sr">Waiting </span>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span>
 }
 
 const STEPS=['Queued','Alert delivered','Accepted','Joining','Joined']
@@ -47,10 +49,10 @@ function Steps({item,stage}:{item:Handoff,stage:string}){
     label:bad&&i===at?stage:step,
     state:bad&&i===at?'bad':i<at||(!bad&&stage==='Joined')?'done':i===at&&!bad?'now':''
   }))
-  const prefix:Record<string,string>={done:'Completed: ',now:'Current: ',bad:'Problem: '}
+  const prefix:Record<string,string>={done:'Completed: ',now:'Current: ',bad:'Problem: ',pending:'Pending: '}
   return <div className="stepper" role="status" aria-label="Takeover progress">{parts.map((part,i)=>
     <Fragment key={i}>{i>0&&<i aria-hidden="true"></i>}
-      <span className={part.state||undefined} aria-current={part.state==='now'?'step':undefined}>{part.state&&<span className="sr">{prefix[part.state]}</span>}{part.label}</span></Fragment>)}</div>
+      <span className={part.state||undefined} aria-current={part.state==='now'?'step':undefined}><span className="sr">{prefix[part.state||'pending']}</span>{part.label}</span></Fragment>)}</div>
 }
 
 type Props={
@@ -61,28 +63,26 @@ type Props={
   joined:boolean
   joining:string|null
   failed:Record<string,string>
+  username?:string
+  urgentTick:number          // bumped by Handoffs' detector for each poll that brings a new urgent call
   stageOf:(item:Handoff)=>string
   onHold:()=>void
   onRelease:()=>void
   onAccept:(call:string)=>void
-  onResolved:(call:string)=>void
-  onError:(message:string)=>void
+  onResolve:(call:string,note:FormDataEntryValue|null)=>void
 }
 
-export default function NurseQueue({items,rows,loaded,held,joined,joining,failed,stageOf,onHold,onRelease,onAccept,onResolved,onError}:Props){
+export default function NurseQueue({items,rows,loaded,held,joined,joining,failed,username,urgentTick,stageOf,onHold,onRelease,onAccept,onResolve}:Props){
   const [flash,setFlash]=useSetting(FLASH_KEY,true)
   const [sound,setSound]=useSetting(SOUND_KEY,false)
   const [alertId,setAlertId]=useState(0)   // bumps on each new urgent caller; remounts the banner so it re-announces
   const [dismissed,setDismissed]=useState(true)
   const [pulse,setPulse]=useState(false)
-  const [header,setHeader]=useState<Element|null>(null)
-  const seen=useRef<Set<string>|null>(null)
+  const [soundReady,setSoundReady]=useState(false)  // the AudioContext is running (a gesture has unlocked it)
+  const slot=useContext(NurseHeaderSlot)
   const audio=useRef<AudioContext|null>(null)
   const titleTimer=useRef<number|undefined>(undefined)
   const baseTitle=useRef('')
-
-  // The Flash/Sound toggles belong in the page header, which NurseShell renders around this component.
-  useEffect(()=>{setHeader(document.querySelector('.n-top'))},[])
 
   function stopTitleFlash(){
     if(titleTimer.current===undefined)return
@@ -103,7 +103,6 @@ export default function NurseQueue({items,rows,loaded,held,joined,joining,failed
   }
   useEffect(()=>stopTitleFlash,[])
 
-  // Created lazily and resumed from the toggle click, which is the user gesture browsers require.
   function audioContext(){
     if(!audio.current){
       const Context=window.AudioContext??(window as unknown as {webkitAudioContext?:typeof AudioContext}).webkitAudioContext
@@ -112,11 +111,24 @@ export default function NurseQueue({items,rows,loaded,held,joined,joining,failed
     }
     return audio.current
   }
-  function chime(){
+  // Create and resume the context from a user gesture (the toggle click, or the first click or key press after a
+  // reload with Sound already on). Until it runs, no tone is scheduled, so nothing fires late.
+  function unlockSound(){
     try{
       const context=audioContext()
-      if(!context)return
-      context.resume?.().catch(()=>undefined)
+      context?.resume().then(()=>setSoundReady(context.state==='running'),()=>undefined)
+    }catch{/* fail silently */}
+  }
+  useEffect(()=>{
+    if(!sound||soundReady)return
+    window.addEventListener('pointerdown',unlockSound,true)
+    window.addEventListener('keydown',unlockSound,true)
+    return()=>{window.removeEventListener('pointerdown',unlockSound,true);window.removeEventListener('keydown',unlockSound,true)}
+  },[sound,soundReady])
+  function chime(){
+    try{
+      const context=audio.current
+      if(!context||context.state!=='running')return
       const oscillator=context.createOscillator(),gain=context.createGain(),now=context.currentTime
       oscillator.frequency.value=880
       gain.gain.setValueAtTime(.0001,now)
@@ -129,34 +141,37 @@ export default function NurseQueue({items,rows,loaded,held,joined,joining,failed
   }
   function toggleSound(on:boolean){
     setSound(on)
-    if(on)try{audioContext()?.resume?.().catch(()=>undefined)}catch{/* fail silently */}
+    if(on)unlockSound()
+  }
+  function toggleFlash(on:boolean){
+    setFlash(on)
+    if(!on){stopTitleFlash();setPulse(false)}
   }
 
-  // A new urgent caller is an Urgent call id missing from the previous poll. The first load only records the list.
+  // Handoffs detects new urgent callers (first load skipped) and bumps urgentTick. Flash and sound are read from this
+  // render's closure, which is current whenever the tick changes.
   useEffect(()=>{
-    if(!loaded)return
-    const previous=seen.current
-    seen.current=new Set(items.map(item=>item.call))
-    if(!previous||!items.some(item=>item.urgency==='Urgent'&&!previous.has(item.call)))return
+    if(!urgentTick)return
     setAlertId(id=>id+1)
     setDismissed(false)
     setPulse(flash)
     if(flash)flashTitle()
     if(sound)chime()
-  },[items,loaded])
+  },[urgentTick])
 
-  const urgentWaiting=items.some(item=>item.urgency==='Urgent')
+  const urgentWaiting=items.some(item=>item.urgency==='Urgent'&&item.canAccept)  // the banner ends once nobody is waiting
   const banner=!dismissed&&urgentWaiting
 
   const toggles=<div className="n-toggles">
-    <label className="toggle"><input type="checkbox" checked={flash} onChange={e=>setFlash(e.target.checked)}/>Flash alerts</label>
+    <label className="toggle"><input type="checkbox" checked={flash} onChange={e=>toggleFlash(e.target.checked)}/>Flash alerts</label>
     <label className="toggle"><input type="checkbox" checked={sound} onChange={e=>toggleSound(e.target.checked)}/>Sound alerts</label>
+    {sound&&!soundReady&&<span className="n-hint">Click anywhere to enable sound</span>}
   </div>
 
   return <section className="nq" aria-labelledby="handoff-queue-title">
-    {header?createPortal(toggles,header):toggles}
-    <h2 id="handoff-queue-title">My triage queue</h2>
-    <p className="lead">Urgent callers appear here first and stay in order while you point at the list.</p>
+    {slot&&createPortal(toggles,slot)}
+    <h1 id="handoff-queue-title">My triage queue</h1>
+    <p className="lead">{username?username+'. ':''}Urgent callers appear here first and stay in order while you work.</p>
     {banner&&<div key={alertId} className={'alert-banner'+(pulse?' flash':'')}>
       <Icon name="alert"/><p role="alert">New urgent caller waiting</p>
       <button className="btn" onClick={()=>{setDismissed(true);stopTitleFlash()}}>Dismiss</button>
@@ -167,29 +182,19 @@ export default function NurseQueue({items,rows,loaded,held,joined,joining,failed
       const urgent=item.urgency==='Urgent'
       const review=item.urgency==='Needs review'
       const icon:IconName=urgent||review?'alert':'bell'
+      const tiles=[...Object.entries(item.context),...(item.owner?[['Owner',item.owner]]:[])].slice(0,4)  // at most four, so the grid never orphans a tile
       const outcomeFor=item.destination==='Triage nurse'
       return <li key={item.call} className={'ncard'+(urgent?' urgent':review?' warn':' routine')} data-call={item.call} data-stage={stage}>
-        <div className="nband"><Icon name={icon}/><span>{item.urgency}</span>{!item.ended&&<Timer since={item.history?.[0]?.at}/>}</div>
+        <div className="nband"><Icon name={icon}/><span>{item.urgency}</span><span className="cid num">{item.call.slice(0,8)}</span>{!item.ended&&stage!=='Joined'&&<Timer since={item.history?.[0]?.at}/>}</div>
         <div className="nbody">
           <p className="reason">{item.reason}</p>
           <p className="sum">{item.summary}</p>
-          <dl>
-            <div><dt>Status</dt><dd>{item.state}</dd></div>
-            {item.owner&&<div><dt>Owner</dt><dd>{item.owner}</dd></div>}
-            {item.destination&&<div><dt>Routed to</dt><dd>{item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</dd></div>}
-            {Object.entries(item.context).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            <div><dt>Call</dt><dd className="num">{item.call.slice(0,8)}</dd></div>
-          </dl>
+          {tiles.length>0&&<dl>{tiles.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
           <Steps item={item} stage={stage}/>
-          {failed[item.call]&&<p className="why">{failed[item.call]}</p>}
-          {item.canResolve&&<form className="resolve" onSubmit={async e=>{
+          {failed[item.call]&&<p className="why">Last attempt: {failed[item.call]}</p>}
+          {item.canResolve&&<form className="resolve" onSubmit={e=>{
             e.preventDefault()
-            const note=new FormData(e.currentTarget).get('note')
-            try{
-              const res=await fetch('/api/staff/handoffs/'+item.call+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})})
-              if(!res.ok)throw Error()
-              onResolved(item.call)
-            }catch{onError('Resolution failed. Refresh the queue and retry.')}
+            onResolve(item.call,new FormData(e.currentTarget).get('note'))
           }}><strong role="alert" className="notice">{outcomeFor?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label className="field">Outcome <input name="note" required maxLength={500}/></label><button className="btn">{outcomeFor?'Complete handoff':'Resolve fallback'}</button></form>}
           {item.canAccept&&<div className="go">
             <button className="btn btn-primary" disabled={joined||joining!==null} onClick={()=>onAccept(item.call)}>Accept and join</button>

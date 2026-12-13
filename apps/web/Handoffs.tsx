@@ -29,7 +29,7 @@ export function grantRoom(token:string){
 }
 
 // Optional callbacks let the dashboard summary reuse this component's own data; they add no fetches.
-type HandoffsProps={nurse?:boolean,supervisor?:boolean,onCounts?:(counts:{open:number,urgent:number})=>void,onCalls?:(count:number)=>void,onTimeline?:(call:string)=>void}
+type HandoffsProps={nurse?:boolean,username?:string,supervisor?:boolean,onCounts?:(counts:{open:number,urgent:number})=>void,onCalls?:(count:number)=>void,onTimeline?:(call:string)=>void}
 
 // Time since the first history event, m:ss, ticking each second. Shows nothing without a timestamp.
 function Waiting({since}:{since?:string}){
@@ -62,12 +62,13 @@ function Stepper({item,stage}:{item:Handoff,stage:string}){
       <span className={part.state||undefined} aria-current={part.state==='now'?'step':undefined}><span className="sr">{prefix[part.state||'pending']}</span>{part.step}</span></Fragment>)}</div>
 }
 
-export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,onTimeline}:HandoffsProps){
+export default function Handoffs({nurse=false,username,supervisor=false,onCounts,onCalls,onTimeline}:HandoffsProps){
   const [items,setItems]=useState<Handoff[]>([])
   const [loaded,setLoaded]=useState(false)
   const [microphone,setMicrophone]=useState<boolean|null>(null)
   const [connectionState,setConnectionState]=useState('')
   const [joined,setJoined]=useState(false)
+  const [activeCall,setActiveCall]=useState<string|null>(null)  // the call this tab has joined; the nurse bar reads its stage
   const [error,setError]=useState('')
   const [joining,setJoining]=useState<string|null>(null)
   const [failed,setFailed]=useState<Record<string,string>>({})
@@ -119,7 +120,7 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
     const ready=(mode==='listen'?'Listening':mode==='join'?'Joined conversation':'Connected for takeover')+' · '+call.slice(0,8)
     connection.on(RoomEvent.Reconnecting,()=>setConnectionState('Reconnecting · '+call.slice(0,8)))
     connection.on(RoomEvent.Reconnected,()=>setConnectionState(ready))
-    connection.on(RoomEvent.Disconnected,()=>{if(room.current===connection){room.current=null;setJoined(false);setMicrophone(null);setConnectionState('Disconnected')}})
+    connection.on(RoomEvent.Disconnected,()=>{if(room.current===connection){room.current=null;setJoined(false);setActiveCall(null);setMicrophone(null);setConnectionState('Disconnected')}})
     try{
       const response=mode
         ?await fetch('/api/staff/calls/'+call+'/supervision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})})
@@ -148,6 +149,7 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
         setMicrophone(connection.localParticipant.isMicrophoneEnabled)
       }else setMicrophone(null)
       setConnectionState(ready)
+      setActiveCall(call)
       setJoined(true)
     }catch{
       await connection.disconnect()
@@ -170,11 +172,19 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
     if(!response?.ok)setError('Hand-back failed. Check the handoff outcome and retry.')
     else {setError('');setConnectionState('Returned to AI · '+call.slice(0,8))}
   }
+  async function resolve(call:string,note:FormDataEntryValue|null){
+    try{
+      const res=await fetch('/api/staff/handoffs/'+call+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})})
+      if(!res.ok)throw Error()
+      setItems(old=>old.filter(i=>i.call!==call))
+    }catch{setError('Resolution failed. Refresh the queue and retry.')}
+  }
   const urgentCount=items.filter(item=>item.urgency==='Urgent').length
   useEffect(()=>{if(loaded)onCounts?.({open:items.length,urgent:urgentCount})},[loaded,items.length,urgentCount])
   // Announce handoffs that were not in the previous poll, so a new urgent caller is heard on every dashboard view.
   const seen=useRef<Set<string>|null>(null)
   const [announce,setAnnounce]=useState({urgent:'',polite:''})
+  const [urgentTick,setUrgentTick]=useState(0)  // bumps for each poll that brings a new urgent call; drives the nurse banner
   useEffect(()=>{
     if(!loaded)return
     const known=seen.current
@@ -183,6 +193,7 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
     const fresh=items.filter(item=>!known.has(item.call))
     const say=(list:Handoff[])=>list.map(item=>'New '+(item.urgency==='Urgent'?'urgent ':'')+'handoff: '+item.reason+' (call '+item.call.slice(0,8)+')').join('. ')
     const urgent=fresh.filter(item=>item.urgency==='Urgent'),other=fresh.filter(item=>item.urgency!=='Urgent')
+    if(urgent.length)setUrgentTick(tick=>tick+1)
     if(urgent.length||other.length)setAnnounce(old=>({urgent:urgent.length?say(urgent):old.urgent,polite:other.length?say(other):old.polite}))
   },[items,loaded])
   // The dock (bar and alert) is fixed above the page; publish its height so the timeline drawer and page padding stop above it.
@@ -201,12 +212,12 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
   const orb=connectionState.startsWith('Listening')?' listen':' staff'
   const trouble=/^(Disconnected|Connection failed)/.test(connectionState)
   const spinning=/^(Connecting|Reconnecting)/.test(connectionState)
-  // The nurse's bar also turns red when the call this tab is on reports Connection lost.
-  const lostStage=nurse&&Boolean(connectionState)&&items.some(item=>item.call.startsWith(connectionState.slice(-8))&&takeoverStage(item,joining,failed[item.call])==='Connection lost')
+  // The nurse's bar also turns red, and says so in text, when the call this tab joined reports Connection lost.
+  const lostStage=nurse&&activeCall!==null&&items.some(item=>item.call===activeCall&&takeoverStage(item,joining,failed[item.call])==='Connection lost')
   return <>
-    {nurse?<NurseQueue items={items} rows={rows} loaded={loaded} held={Boolean(held)} joined={joined} joining={joining} failed={failed}
-      stageOf={item=>takeoverStage(item,joining,failed[item.call])} onHold={()=>holdQueue(items.map(item=>item.call))} onRelease={releaseQueue}
-      onAccept={call=>void accept(call)} onResolved={call=>setItems(old=>old.filter(i=>i.call!==call))} onError={setError}/>:
+    {nurse?<NurseQueue items={items} rows={rows} loaded={loaded} held={Boolean(held)} joined={joined} joining={joining} failed={failed} username={username}
+      stageOf={item=>takeoverStage(item,joining,failed[item.call])} urgentTick={urgentTick} onHold={()=>holdQueue(items.map(item=>item.call))} onRelease={releaseQueue}
+      onAccept={call=>void accept(call)} onResolve={resolve}/>:
     <section className="panel" data-views="overview handoffs" aria-labelledby="handoff-queue-title">
       <div className="panel-h"><h2 id="handoff-queue-title">{nurse?'My triage queue':'Staff handoffs'}</h2><p>Urgent first. Order holds while you point at the list.</p></div>
       {items.length===0?<p className="empty">No handoff requests.</p>:<ul className="q" data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>{
@@ -228,14 +239,9 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
               {item.destination&&<><dt>Routed to</dt><dd>{item.destination}{item.assignedNurse&&' · Assigned nurse: '+item.assignedNurse}</dd></>}
               {Object.entries(item.context).map(([label,value])=><Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
             </dl>}
-            {item.canResolve&&<form className="acts" onSubmit={async e=>{
+            {item.canResolve&&<form className="acts" onSubmit={e=>{
               e.preventDefault()
-              const note=new FormData(e.currentTarget).get('note')
-              try{
-                const res=await fetch('/api/staff/handoffs/'+item.call+'/resolve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note})})
-                if(!res.ok)throw Error()
-                setItems(old=>old.filter(i=>i.call!==item.call))
-              }catch{setError('Resolution failed. Refresh the queue and retry.')}
+              void resolve(item.call,new FormData(e.currentTarget).get('note'))
             }}><strong role="alert" className="notice">{item.destination==='Triage nurse'?'Record the handoff outcome':'Supervisor follow-up required'}</strong><label className="field">Outcome <input name="note" required maxLength={500}/></label><button className="btn btn-sm hit">{item.destination==='Triage nurse'?'Complete handoff':'Resolve fallback'}</button></form>}
             <div className="acts">
               {item.canAccept&&<button className="btn btn-primary btn-sm hit" disabled={joined||joining!==null} onClick={()=>void accept(item.call)}>Accept and join</button>}
@@ -246,13 +252,13 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
     {supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback} onSnapshot={calls=>onCalls?.(calls.length)} onTimeline={onTimeline}/>}
     {/* Connection bar and alerts are portalled out of the hidden panels so they stay on screen across every view. */}
     {createPortal(<>
-    <div className="sr" aria-live="assertive" aria-atomic="true">{announce.urgent}</div>
+    {!nurse&&<div className="sr" aria-live="assertive" aria-atomic="true">{announce.urgent}</div>}  {/* the nurse banner is the single urgent announcement */}
     <div className="sr" aria-live="polite" aria-atomic="true">{announce.polite}</div>
     <div ref={dock} className={'dockwrap'+(nurse?' nurse':'')}>
       {error&&<div className="conn-alert"><Icon name="alert"/><p role="alert">{error}</p><button className="btn btn-sm hit" onClick={()=>setError('')}>Dismiss</button></div>}
       {showBar&&<div className={'connbar'+(trouble||lostStage?' lost':'')} role="region" aria-label="Your call connection">
         <span className={'mini-orb'+orb+(spinning?' spin':'')} aria-hidden="true"></span>
-        <div className="what"><b>Staff call</b><small role="status">{connectionState}</small></div>
+        <div className="what"><b>Staff call</b><small role="status">{lostStage?<><Icon name="alert"/>{'Caller connection lost · '+(activeCall??'').slice(0,8)}</>:connectionState}</small></div>
         {joined&&microphone!==null&&<button className="btn btn-sm hit" onClick={()=>void toggleMicrophone()}><Icon name={microphone?'mic':'micoff'}/>{microphone?'Mute staff microphone':'Enable staff microphone'}</button>}
         {joined&&<button className="btn btn-sm btn-danger hit" onClick={()=>void room.current?.disconnect()}><Icon name="end"/>Leave staff call</button>}
         {settled&&<button className="btn btn-sm hit" onClick={()=>setConnectionState('')}>Clear status</button>}

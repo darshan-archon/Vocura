@@ -4,19 +4,20 @@
 
 /* ---------- header: Flash and Sound toggles ---------- */
 .screen-nurse .n-top{flex-wrap:wrap}
+.n-actions{display:contents}
 .n-toggles{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+.n-hint{font-size:14px;color:var(--ink-2)}
 .n-toggles .toggle{min-height:44px;padding:0 4px}
 
 /* ---------- page heading ---------- */
-.n-main>h1{font-size:30px;font-weight:600;margin:6px 0 4px}
-.n-main>h1+p{margin:0 0 6px;color:var(--ink-2)}
+.n-main{padding-bottom:calc(120px + var(--dock-h,0px))}  /* the fixed dock (bar and alert) never covers the last card */
 .nq{background:none;box-shadow:none;padding:0;margin:0}
-.nq h2{font-size:22px;font-weight:600;margin:14px 0 4px}
-.nq .lead{margin:0 0 20px;color:var(--ink-2)}
+.nq h1{font-size:30px;font-weight:600;margin:6px 0 4px}
+.nq .lead{margin:0 0 20px;color:var(--ink-2);max-width:none}
 .nq .empty{margin:0;padding:18px 22px;background:#fff;border-radius:var(--r-l);box-shadow:var(--shadow);color:var(--ink-2)}
 
 /* ---------- new-urgent banner ---------- */
-.alert-banner{position:sticky;top:76px;z-index:9;display:flex;align-items:center;gap:12px;background:var(--urgent);color:#fff;border-radius:var(--r-m);padding:10px 12px 10px 18px;margin-bottom:16px;font-weight:600;box-shadow:0 12px 32px -14px rgba(24,34,54,.5)}
+.alert-banner{position:sticky;top:84px;z-index:9;display:flex;align-items:center;gap:12px;background:var(--urgent);color:#fff;border-radius:var(--r-m);padding:10px 12px 10px 18px;margin-bottom:16px;font-weight:600;box-shadow:0 12px 32px -14px rgba(24,34,54,.5)}
 .alert-banner p{margin:0 auto 0 0;max-width:none}
 .alert-banner .btn{background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
 .alert-banner .btn:hover{background:rgba(255,255,255,.26);box-shadow:none}
@@ -32,6 +33,7 @@
 .ncard .nband{display:flex;align-items:center;gap:10px;padding:12px 22px;background:var(--urgent-bg);color:var(--urgent);font-weight:700}
 .ncard.warn .nband{background:var(--warn-bg);color:var(--warn)}
 .ncard.routine .nband{background:#F1EFE9;color:var(--ink-2)}
+.ncard .nband .cid{font-size:13px;font-weight:600}
 .ncard .nband .t{margin-left:auto;font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}
 .ncard .nbody{padding:18px 22px 22px;display:grid;gap:14px}
 .ncard .reason{font-size:20px;font-weight:650;font-family:var(--display);margin:0}
@@ -54,6 +56,7 @@
 
 /* ---------- fixed on-call bar (the connection bar Handoffs portals to body) ---------- */
 .dockwrap.nurse .connbar{padding:12px 12px 12px 18px}
+.connbar small .i{vertical-align:-3px;margin-right:6px}
 .dockwrap.nurse .connbar .btn,.dockwrap.nurse .conn-alert .btn{min-height:44px}
 .dockwrap.nurse .connbar .btn:focus-visible{outline-color:var(--lavender)}
 .dockwrap.nurse .connbar.lost{background:#5a1d18}

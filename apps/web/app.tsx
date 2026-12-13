@@ -202,21 +202,30 @@ function Staff(){
   const supervisor=user.role==='supervisor'
   const titleRef=useRef<HTMLHeadingElement>(null)  // focus moves here when the view changes, so the new view is announced
   const [hash,setHash]=useState(location.hash.slice(1))
+  const moveFocus=useRef(false)  // set by a hash change, consumed after the new title has rendered
   useEffect(()=>{
-    const onHash=()=>{setHash(location.hash.slice(1));titleRef.current?.focus({preventScroll:true})}
+    const onHash=()=>{moveFocus.current=true;setHash(location.hash.slice(1))}
     addEventListener('hashchange',onHash)
     return ()=>removeEventListener('hashchange',onHash)
   },[])
   const current=resolveView(hash,supervisor)
-  // "Open callback desk" links to #callback-desk, which sits inside a view that was hidden until now.
-  useEffect(()=>{if(hash==='callback-desk')document.getElementById('callback-desk')?.scrollIntoView()},[hash,current.id])
+  // "Open callback desk" links to #callback-desk, which sits inside a view that was hidden until now: show it, scroll to
+  // it and focus it. Any other hash change focuses the page title (already updated by this render).
+  useEffect(()=>{
+    const target=hash==='callback-desk'?document.getElementById(hash):null
+    if(target)target.scrollIntoView()
+    if(!moveFocus.current)return
+    moveFocus.current=false
+    if(target){target.tabIndex=-1;target.focus({preventScroll:true})}
+    else titleRef.current?.focus({preventScroll:true})
+  },[hash,current.id])
   const [timelineCall,setTimelineCall]=useState('')
   const [activeCalls,setActiveCalls]=useState<number|null>(null)
   const [handoffCounts,setHandoffCounts]=useState<{open:number,urgent:number}|null>(null)
   const plural=(n:number,one:string,many:string)=>n===1?one:many
   const visitTone:Record<string,string>={'Waiting':'warn','In progress':'ai','Completed':'ok'}
   const live=status==='Live'
-  if(user.role==='triage_nurse')return <NurseShell><h1>Triage nurse dashboard</h1><p>{user.username}</p><Handoffs nurse/></NurseShell>
+  if(user.role==='triage_nurse')return <NurseShell><Handoffs nurse username={user.username}/></NurseShell>
   return <StaffShell username={user.username} role={user.role} signedOut={status==='Sign-in required'} view={current.id}
     nav={user.username?<StaffNav view={current.id} supervisor={supervisor} counts={{calls:activeCalls,urgent:handoffCounts?.urgent??null}}/>:undefined}
     top={<><h1 ref={titleRef} tabIndex={-1}>{current.title}</h1>

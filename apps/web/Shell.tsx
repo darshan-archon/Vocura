@@ -1,4 +1,4 @@
-import React from 'react'
+import React, {createContext, useState} from 'react'
 
 // Per-screen shells. Each screen owns its own chrome; there is no global header. Content slots in as children.
 export function Brand() {
@@ -29,11 +29,14 @@ export function StaffShell({username, role, signedOut, nav, top, view, children}
   </div>
 }
 
-// Triage nurse: focused single-column screen.
+// Triage nurse: focused single-column screen. The header's actions area is a portal target the page content can use
+// (NurseHeaderSlot) for its own controls without knowing the shell's markup.
+export const NurseHeaderSlot = createContext<Element | null>(null)
 export function NurseShell({children}: {children: React.ReactNode}) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   return <div className="screen screen-nurse">
-    <header className="n-top"><Brand/></header>
-    <main className="n-main">{children}</main>
+    <header className="n-top"><Brand/><div className="n-actions" ref={setSlot}></div></header>
+    <NurseHeaderSlot.Provider value={slot}><main className="n-main">{children}</main></NurseHeaderSlot.Provider>
   </div>
 }
 

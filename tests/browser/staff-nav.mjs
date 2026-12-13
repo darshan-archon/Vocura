@@ -66,7 +66,7 @@ try {
         setTimeout(() => {
           this.onopen?.()
           this.onmessage?.({lastEventId: 'b0.e0', data: JSON.stringify([{reference: 'VC-4821', slot: '2026-12-14 10:30',
-            visitType: 'New visit', arrivalSupport: true, visitStatus: 'Waiting', followUp: null}])})
+            visitType: 'New visit', arrivalSupport: true, visitStatus: 'Waiting', followUp: 'Requested'}])})
         })
       }
       close() {}
@@ -186,9 +186,15 @@ try {
       assert.equal(await mounted(name).count(), 1, `${name} stays mounted on #${id}`)
     }
     assert.equal(await guides.isVisible(), id === 'guides', `reminder guides on #${id}`)
+    assert.equal(await page.evaluate(() => document.activeElement.tagName + ':' + document.activeElement.textContent),
+      'H1:' + await page.getByRole('heading', {level: 1}).textContent(), `focus is on the already-updated title on #${id}`)
     if (id === 'verify' || id === 'guides' || id === 'coverage') await shot('t3-view-' + id)
   }
   assert.equal(await page.getByRole('heading', {level: 1}).textContent(), 'Reminder guides')
+  await go('overview')
+  await page.getByRole('link', {name: 'Open callback desk'}).click()
+  await page.locator('#callback-desk').waitFor({state: 'visible'})
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'callback-desk', 'the in-page anchor focuses its target, not the title')
   await go('overview')
   console.log('PASS: every rail view shows its module headings and hides the others; all stay mounted')
 

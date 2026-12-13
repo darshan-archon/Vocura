@@ -15,6 +15,7 @@ import {chromium} from 'playwright-core'
 const web = new URL('../../apps/web/', import.meta.url)
 const requireWeb = createRequire(new URL('package.json', web))
 const vite = await import(pathToFileURL(requireWeb.resolve('vite')).href)
+// Note: configFile:false below skips vite.config.js (dev-server settings only); add any future build plugin here too.
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocura-nurse-'))
 await vite.build({root: fileURLToPath(web), configFile: false, logLevel: 'error',
   resolve: {alias: {'livekit-client': fileURLToPath(new URL('fixtures/livekit-stub.mjs', import.meta.url))}},
@@ -31,6 +32,9 @@ try {
   const B = 'bbbbbbbb-0000-4000-8000-00000000000b'  // urgent, arrives later
   const C = 'cccccccc-0000-4000-8000-00000000000c'  // urgent, accept is refused with 409
   const D = 'dddddddd-0000-4000-8000-00000000000d'  // urgent, arrives under reduced motion
+  const F = 'ffffffff-0000-4000-8000-00000000000f'  // urgent, arrives once sound has been unlocked
+  const N = '99999999-0000-4000-8000-000000000009'  // non-urgent, arrives to check the polite announcement
+  const S = '88888888-0000-4000-8000-000000000008'  // already accepted by this nurse: shows the outcome form
   const ago = seconds => new Date(Date.now() - seconds * 1000).toISOString()
   const make = (call, urgency, reason, since, extra = {}) => ({call, reason, state: 'Waiting for triage nurse', urgency,
     summary: 'Caller reported chest tightness while booking a visit.', owner: null, context: {Language: 'Hindi', Caller: 'Not yet verified'},
@@ -39,6 +43,7 @@ try {
   let queue = [make(A, 'Urgent', 'Urgency or distress', 74), make(R, 'Needs review', 'Caller asked for a person', 400)]
   let polls = 0
   const accepts = []
+  const resolves = []
   const grant = call => 'x.' + Buffer.from(JSON.stringify({video: {room: call}})).toString('base64url') + '.y'
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
   await page.route('**/api/**', route => json(route, []))
@@ -50,12 +55,20 @@ try {
     return call === C ? json(route, {detail: 'Another nurse has already accepted this call'}, 409)
       : json(route, {token: grant(call), rtc_url: 'ws://livekit.invalid', call})
   })
+  await page.route('**/api/staff/handoffs/*/resolve', route => {
+    resolves.push({call: route.request().url().split('/').at(-2), body: route.request().postDataJSON()})
+    queue = queue.filter(item => item.call !== resolves.at(-1).call)
+    return json(route, {})
+  })
   await page.addInitScript(() => {
     // Count WebAudio use; a tone is one oscillator.
     window.__audio = {contexts: 0, oscillators: 0}
+    window.__gesture = false  // per document, unlike navigator.userActivation which Chrome keeps across same-origin loads
+    for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { window.__gesture = true }, true)
     window.AudioContext = class {
-      constructor() { window.__audio.contexts++; this.currentTime = 0; this.destination = {} }
-      resume() { return Promise.resolve() }
+      // Like Chrome's autoplay policy: a context only runs once the document has had a user gesture.
+      constructor() { window.__audio.contexts++; this.currentTime = 0; this.destination = {}; this.state = window.__gesture ? 'running' : 'suspended' }
+      resume() { if (window.__gesture) this.state = 'running'; return Promise.resolve() }
       createGain() { const param = {setValueAtTime() {}, exponentialRampToValueAtTime() {}}; return {gain: param, connect: node => node} }
       createOscillator() { window.__audio.oscillators++; return {frequency: {}, connect: node => node, start() {}, stop() {}} }
     }
@@ -87,13 +100,22 @@ try {
   assert.equal(await urgent.getAttribute('data-stage'), 'Alert delivered')
   assert.equal(await urgent.locator('.nband').getByText('Urgent', {exact: true}).count(), 1, 'urgent text')
   assert.equal(await urgent.locator('.nband svg.i').count(), 1, 'urgent icon next to the text')
-  const timer = urgent.getByRole('timer', {name: 'Waiting time'})
-  assert.match(await timer.textContent(), /^\d+:\d\d$/, 'timer starts from the first history timestamp')
+  assert.equal(await page.getByRole('heading', {level: 1}).count(), 1, 'one h1')
+  assert.equal(await page.getByRole('heading', {level: 1}).textContent(), 'My triage queue')
+  assert.equal(await page.getByText('Triage nurse dashboard').count(), 0, 'no second page title')
+  await page.getByText('nurse.priya. Urgent callers appear here first and stay in order while you work.').waitFor()
+  assert.equal(await page.locator('.n-top').getByLabel('Flash alerts').count(), 1, 'toggles live in the header slot')
+  const timer = urgent.locator('.nband .t')
+  assert.match(await timer.textContent(), /^Waiting \d+:\d\d$/, 'timer starts from the first history timestamp')
   const first = await timer.textContent()
-  await page.waitForFunction(([id, before]) => document.querySelector(`li[data-call="${id}"] [role=timer]`).textContent !== before, [A, first])
+  await page.waitForFunction(([id, before]) => document.querySelector(`li[data-call="${id}"] .nband .t`).textContent !== before, [A, first])
   await urgent.getByText('Urgency or distress').waitFor()
   await urgent.getByText('Caller reported chest tightness').waitFor()
   await urgent.getByText('Hindi', {exact: true}).waitFor()
+  assert.equal(await urgent.locator('.nband .cid').textContent(), 'aaaaaaaa', 'call id sits in the band')
+  assert.ok(await urgent.locator('dl > div').count() <= 4, 'at most four context tiles')
+  assert.equal(await urgent.getByText('Routed to').count(), 0, 'no redundant Routed to on the nurse queue')
+  assert.equal(await urgent.locator('.stepper .sr', {hasText: 'Pending: '}).count(), 3, 'pending steps are named')
   await urgent.getByRole('status', {name: 'Takeover progress'}).getByText('Alert delivered').waitFor()
   await urgent.getByRole('button', {name: 'Accept and join'}).waitFor()
   assert.equal(await card(R).locator('.nband').getByText('Needs review', {exact: true}).count(), 1)
@@ -112,11 +134,31 @@ try {
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.alert-banner')).animationName), 'n-flash', 'banner pulses')
   assert.equal(await page.evaluate(() => window.__audio.oscillators), 0, 'no tone while Sound is off')
   assert.equal(await card(B).getAttribute('data-stage'), 'Alert delivered')
+  // one announcement: the banner is the only assertive/alert message for a new urgent caller
+  assert.equal(await banner.count(), 1)
+  assert.equal(await page.locator('[aria-live=assertive]').count(), 0, "Handoffs' assertive region is not rendered for the nurse")
+  assert.equal(await page.getByRole('alert').filter({hasText: /urgent/i}).count(), 1, 'a single urgent alert')
   await shot('t4-banner')
   await page.waitForFunction(orig => document.title === orig, original, {timeout: 12000})
-  console.log('PASS: a new urgent call shows the alert banner and flashes the title for about 6 s, then restores it')
+  console.log('PASS: a new urgent call shows the alert banner (the single announcement) and flashes the title for about 6 s, then restores it')
   await page.getByRole('button', {name: 'Dismiss'}).click()
   await banner.waitFor({state: 'detached'})
+
+  // ---- a new non-urgent call is announced politely, with no banner ----
+  queue = [...queue, make(N, 'Routine', 'Callback request', 30)]
+  await page.locator('[aria-live=polite]').filter({hasText: 'New handoff: Callback request'}).waitFor()
+  assert.equal(await banner.count(), 0, 'a routine call raises no banner')
+  console.log('PASS: a non-urgent new call keeps the polite announcement and raises no banner')
+  queue = queue.filter(item => item.call !== N)
+
+  // ---- outcome form goes through Handoffs' one resolve() ----
+  queue = [...queue, make(S, 'Routine', 'Outcome pending', 600, {canAccept: false, canResolve: true, state: 'Nurse accepted'})]
+  await card(S).waitFor()
+  await card(S).getByLabel('Outcome').fill('Advised to attend today')
+  await card(S).getByRole('button', {name: 'Complete handoff'}).click()
+  await card(S).waitFor({state: 'detached'})
+  assert.deepEqual(resolves, [{call: S, body: {note: 'Advised to attend today'}}])
+  console.log('PASS: the outcome form posts through the shared resolve() and removes the card')
 
   // ---- toggles persist across a reload; a reload raises no banner ----
   await flashToggle.uncheck()
@@ -131,14 +173,23 @@ try {
   assert.equal(await banner.count(), 0, 'reload raises no banner')
   console.log('PASS: Flash and Sound settings persist across a reload (vocura.nurse.flash / vocura.nurse.sound)')
 
-  // ---- flash off, sound on: banner and tone, no title flash, no pulse ----
+  // ---- sound persisted on but locked after a reload: hint, no tone, then a click unlocks it ----
+  assert.equal(await page.evaluate(() => window.__gesture), false, 'the reloaded document has had no gesture')
+  await page.getByText('Click anywhere to enable sound').waitFor()
   const title = await page.title()
   queue = [make(C, 'Urgent', 'Urgency or distress', 1), ...queue]
   await banner.waitFor()
-  await page.waitForFunction(() => window.__audio.oscillators >= 1)
+  await page.waitForTimeout(500)
+  assert.equal(await page.evaluate(() => window.__audio.oscillators), 0, 'no tone is scheduled while the context is suspended')
   assert.equal(await page.title(), title, 'no title flash with Flash off')
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.alert-banner')).animationName), 'none', 'no pulse with Flash off')
-  console.log('PASS: with Flash off the banner still shows and the tone plays, without the pulse or title flash')
+  await page.getByRole('heading', {level: 1}).click()
+  await page.getByText('Click anywhere to enable sound').waitFor({state: 'detached'})
+  assert.equal(await page.evaluate(() => window.__audio.oscillators), 0, 'unlocking plays nothing late')
+  queue = [make(F, 'Urgent', 'Urgency or distress', 1), ...queue]
+  await page.waitForFunction(() => window.__audio.oscillators === 1)
+  queue = queue.filter(item => item.call !== F)
+  console.log('PASS: with Sound persisted on after a reload a hint shows and no tone fires until a click unlocks audio; Flash off drops the pulse and title flash')
 
   // ---- reduced motion: no pulse, banner and title remain ----
   await flashToggle.check()
@@ -157,6 +208,7 @@ try {
   await page.getByRole('alert').filter({hasText: 'Another nurse has already accepted this call'}).waitFor()
   assert.equal(await card(C).getAttribute('data-stage'), 'Failed or timed out')
   assert.equal(await card(C).locator('.stepper .bad').textContent().then(text => text.includes('Failed or timed out')), true)
+  assert.equal(await card(C).locator('.why').textContent(), 'Last attempt: Another nurse has already accepted this call')
   assert.deepEqual(accepts, [C])
   await shot('t4-409')
   await page.locator('.conn-alert').getByRole('button', {name: 'Dismiss'}).click()
@@ -172,6 +224,7 @@ try {
     {kind: 'accepted', at: ago(5), detail: {}}, {kind: 'joined', at: ago(3), detail: {}}]} : item)
   await page.waitForFunction(id => document.querySelector(`li[data-call="${id}"]`)?.dataset.stage === 'Joined', A)
   assert.equal(await bar.evaluate(node => node.className.includes('lost')), false)
+  assert.equal(await card(A).locator('.nband .t').count(), 0, 'the waiting timer is gone once Joined')
   await bar.getByRole('button', {name: 'Mute staff microphone'}).click()
   await bar.getByRole('button', {name: 'Enable staff microphone'}).waitFor()
   await bar.getByRole('button', {name: 'Enable staff microphone'}).click()
@@ -194,13 +247,15 @@ try {
   await page.evaluate(() => window.__room.emit('reconnecting'))
   await page.waitForFunction(() => document.querySelector('.connbar small')?.textContent?.startsWith('Reconnecting'))
   assert.ok(await bar.evaluate(node => !node.classList.contains('lost') && node.querySelector('.mini-orb.spin')), 'Reconnecting spins the orb and is not the lost variant')
-  await shot('t4-lost')
+  await shot('t4-reconnecting')
   await page.evaluate(() => window.__room.emit('reconnected'))
   await page.waitForFunction(() => !document.querySelector('.connbar').classList.contains('lost'))
   queue = queue.map(item => item.call === A ? {...item, history: [...item.history, {kind: 'connection_lost', at: ago(1), detail: {}}]} : item)
   await page.waitForFunction(id => document.querySelector(`li[data-call="${id}"]`)?.dataset.stage === 'Connection lost', A)
   assert.ok(await bar.evaluate(node => node.classList.contains('lost')), 'the Connection lost stage uses the lost variant')
   assert.match(await card(A).locator('.stepper .bad').textContent(), /Connection lost/)
+  assert.equal(await bar.getByRole('status').textContent(), 'Caller connection lost · aaaaaaaa', 'the bar says so in text')
+  assert.equal(await bar.locator('small svg.i').count(), 1, 'with an alert icon')
   await shot('t4-lost-stage')
   console.log('PASS: Reconnecting spins the orb; the Connection lost stage shows the dark-red lost bar and a red stepper step')
 
