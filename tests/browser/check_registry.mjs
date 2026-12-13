@@ -30,7 +30,7 @@ try{
         return dest.stream
       }
     })
-    const p=await ctx.newPage();await p.goto(url+(prefix?'/staff':'/'));return p
+    const p=await ctx.newPage();await p.goto(url+(prefix?'/staff#registry':'/'));return p
   }
   async function speak(p,file){await p.evaluate(data=>window.playRegistryClip(data),fs.readFileSync(new URL(file,import.meta.url)).toString('base64'))}
   async function hear(p,pattern){

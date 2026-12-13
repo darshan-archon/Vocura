@@ -220,10 +220,10 @@ function Staff(){
     nav={user.username?<StaffNav view={current.id} supervisor={supervisor} counts={{calls:activeCalls,urgent:handoffCounts?.urgent??null}}/>:undefined}
     top={<><h1>{current.title}</h1><span className={'pill '+(live?'ok':'warn')} role="status">{!live&&<Icon name="alert"/>}{status}</span></>}>
     {user.username&&<div className="summary" role="group" aria-label="Right now" data-views="overview">
-      {activeCalls!==null&&<span><b className="num">{activeCalls}</b>{plural(activeCalls,'active call','active calls')}</span>}
-      {handoffCounts&&<span className={handoffCounts.urgent?'urgentn':undefined}><b className="num">{handoffCounts.urgent}</b>{plural(handoffCounts.urgent,'urgent handoff','urgent handoffs')}</span>}
-      {handoffCounts&&<span><b className="num">{handoffCounts.open}</b>{plural(handoffCounts.open,'handoff open','handoffs open')}</span>}
-      <span><b className="num">{rows.length}</b>{plural(rows.length,'confirmed visit loaded','confirmed visits loaded')}</span>
+      {activeCalls!==null&&<span><b className="num">{activeCalls}</b>{" "}{plural(activeCalls,'active call','active calls')}</span>}
+      {handoffCounts&&<span className={handoffCounts.urgent?'urgentn':undefined}><b className="num">{handoffCounts.urgent}</b>{" "}{plural(handoffCounts.urgent,'urgent handoff','urgent handoffs')}</span>}
+      {handoffCounts&&<span><b className="num">{handoffCounts.open}</b>{" "}{plural(handoffCounts.open,'handoff open','handoffs open')}</span>}
+      <span><b className="num">{rows.length}</b>{" "}{plural(rows.length,'confirmed visit loaded','confirmed visits loaded')}</span>
     </div>}
     {user.username&&<div className="cols" data-views="overview calls handoffs">
       <Handoffs supervisor={supervisor} onCounts={setHandoffCounts} onCalls={setActiveCalls} onTimeline={setTimelineCall}/>

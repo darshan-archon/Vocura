@@ -24,7 +24,7 @@
 /* ---------- title bar and summary ---------- */
 .s-top .pill{white-space:normal}
 .summary{display:flex;flex-wrap:wrap;gap:8px 28px;padding:4px 2px 2px;color:var(--ink-2);font-size:15px}
-.summary b{font-size:22px;color:var(--ink);font-weight:650;margin-right:6px;font-family:var(--display)}
+.summary b{font-size:22px;color:var(--ink);font-weight:650;margin-right:2px;font-family:var(--display)}
 .summary .urgentn,.summary .urgentn b{color:var(--urgent)}
 
 /* ---------- panels ---------- */
@@ -125,6 +125,7 @@ section.panel{padding:0;margin-top:0}
 
 /* ---------- responsive ---------- */
 @media(max-width:1000px){
+  .screen-staff{grid-template-rows:auto 1fr}  /* otherwise a short page stretches the rail row and leaves a gap under the menu */
   .rail .me{order:1}
   .rail-nav{order:2;flex-direction:row;flex-wrap:wrap;flex-basis:100%;gap:4px}
   .dockwrap{left:12px;right:12px}
@@ -138,3 +139,6 @@ section.panel{padding:0;margin-top:0}
   .panel-h{padding:14px}
   .panel-h{flex-wrap:wrap}
 }
+
+/* ---------- forms not covered by the shared field defaults ---------- */
+.screen-staff form textarea{display:block;width:min(100%,32rem);min-height:5rem;margin-top:4px;padding:10px 12px;border-radius:var(--r-s);border:1px solid var(--line);background:#fff;font:inherit;color:var(--ink)}

@@ -175,7 +175,6 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
   const orb=connectionState.startsWith('Listening')?' listen':' staff'
   const trouble=/^(Disconnected|Connection failed|Reconnecting)/.test(connectionState)
   return <>
-    {supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback} onSnapshot={calls=>onCalls?.(calls.length)} onTimeline={onTimeline}/>}
     <section className="panel" data-views="overview handoffs" aria-labelledby="handoff-queue-title">
       <div className="panel-h"><h2 id="handoff-queue-title">{nurse?'My triage queue':'Staff handoffs'}</h2><p>Urgent first. Order holds while you point at the list.</p></div>
       {items.length===0?<p className="empty">No handoff requests.</p>:<ul className="q" data-held={held?'true':undefined} onPointerMove={()=>holdQueue(items.map(item=>item.call))} onPointerLeave={releaseQueue}>{rows.map(item=>{
@@ -212,6 +211,7 @@ export default function Handoffs({nurse=false,supervisor=false,onCounts,onCalls,
             </div>
           </div></li>})}</ul>}
     </section>
+    {supervisor&&<ActiveCalls busy={joined||joining!==null} connect={accept} handback={handback} onSnapshot={calls=>onCalls?.(calls.length)} onTimeline={onTimeline}/>}
     {/* Connection bar and alerts are portalled out of the hidden panels so they stay on screen across every view. */}
     {createPortal(<div className={'dockwrap'+(nurse?' nurse':'')}>
       {error&&<div className="conn-alert"><Icon name="alert"/><p role="alert">{error}</p><button className="btn btn-sm" onClick={()=>setError('')}>Dismiss</button></div>}
