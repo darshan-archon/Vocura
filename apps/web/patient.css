@@ -2,21 +2,29 @@
    Ported from docs/design/prototype/index.html. Tokens live in tokens.css, shared components in style.css. */
 
 /* ---------- layout (PatientShell's main becomes a two-column grid when it holds the stage) ---------- */
-.p-main:has(>.p-stage){max-width:1180px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;justify-items:center}
+.p-main:has(>.p-stage){max-width:1180px;padding-bottom:220px;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;justify-items:center}
 @media(min-width:1000px){.p-main:has(>.p-stage){grid-template-columns:minmax(0,1fr) 380px;align-items:start;justify-items:stretch}.p-stage{grid-row:1/3}}
 .p-stage{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%;max-width:560px;margin:0 auto;padding:0;background:none;box-shadow:none}
 .p-head{margin:28px 0 6px;font-size:clamp(30px,5vw,44px);line-height:1.1;font-weight:600}
 .p-sub{margin:0;color:var(--ink-2);max-width:40ch}
-.p-stage.incall .p-head,.p-stage.incall .p-sub{display:none}
+.p-stage.incall .p-sub{display:none}
+.p-stage.incall .p-head{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
 .p-stage.incall .orb-wrap{margin-top:56px}
 
 /* ---------- language pill (portalled into the top bar) ---------- */
-.lang-pill{display:inline-flex;align-items:center;gap:10px;padding:4px 6px 4px 16px;border-radius:999px;background:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px rgba(24,34,54,.08);font-size:14px;color:var(--ink-2)}
-.lang-pill select{appearance:none;border:0;border-radius:999px;background:var(--midnight);color:#fff;font:inherit;font-weight:500;min-height:40px;padding:6px 16px;cursor:pointer;width:auto;margin:0}
-.lang-pill select[disabled]{opacity:.55;cursor:not-allowed}
-.lang-pill:has(select:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.lang-pill{position:relative;display:inline-flex;align-items:center;min-height:48px;border-radius:999px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(24,34,54,.28),0 1px 2px rgba(24,34,54,.06);cursor:pointer;transition:box-shadow .15s,background .15s}
+.lang-pill:hover{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.lang-pill:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.lang-pill select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;min-height:44px;padding:6px 38px 6px 42px;border-radius:999px;cursor:pointer;width:auto;margin:0}
 .lang-pill select:focus-visible{outline:none}
-@media(max-width:600px){.lang-pill{padding-left:6px}.lang-pill .lang-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.lang-pill select option{color:var(--ink);background:#fff}
+.lang-pill .i{position:absolute;top:50%;width:20px;height:20px;margin-top:-10px;pointer-events:none;color:var(--accent)}
+.lang-pill .lang-globe{left:14px}
+.lang-pill .lang-chevron{right:12px;width:18px;height:18px;margin-top:-9px;color:var(--ink)}
+.lang-pill[data-disabled]{cursor:not-allowed;background:rgba(255,255,255,.6);color:var(--ink-3)}
+.lang-pill[data-disabled]:hover{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1.5px rgba(24,34,54,.28)}
+.lang-pill[data-disabled] select{cursor:not-allowed}
+.lang-pill[data-disabled] .i{color:var(--ink-3)}
 
 /* ---------- orb ---------- */
 .orb-wrap{position:relative;width:min(72vw,300px);aspect-ratio:1;margin:36px 0 18px;display:grid;place-items:center;border:0;background:none;padding:0;border-radius:50%;
@@ -71,7 +79,7 @@
 .say{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
 .say span{background:rgba(255,255,255,.65);border-radius:999px;padding:8px 14px;font-size:14px;color:var(--ink-2);box-shadow:inset 0 0 0 1px rgba(24,34,54,.06)}
 .say q{color:var(--ink);font-weight:500}
-.p-help{margin:14px 0 0;font-size:13.5px;color:var(--ink-3);max-width:46ch}
+.p-help{margin:14px 0 0;font-size:14px;color:var(--ink-3);max-width:44ch}
 
 /* ---------- side cards ---------- */
 .side{display:flex;flex-direction:column;gap:16px;width:100%;max-width:560px;margin:0 auto}
@@ -98,7 +106,7 @@
 .mic-note{position:absolute;bottom:calc(100% + 22px);left:0;width:max-content;max-width:min(360px,calc(100vw - 48px));margin:0;padding:10px 14px;border-radius:var(--r-s);background:var(--warn-bg);color:var(--warn);font-size:14px;box-shadow:var(--shadow)}
 .mic-note.error{background:var(--urgent-bg);color:var(--urgent)}
 @media(max-width:600px){
-  .callbar{width:calc(100% - 24px);flex-wrap:wrap;justify-content:center;border-radius:28px}
+  .callbar.with-mic{width:calc(100% - 24px);flex-wrap:wrap;justify-content:center;border-radius:28px}
   .callbar .mic-input{flex:1 1 100%;justify-content:center}
   .mic-pick select{max-width:min(220px,50vw)}
   .mic-note{left:50%;transform:translateX(-50%)}

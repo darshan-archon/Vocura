@@ -1,0 +1,19 @@
+// Test-only: renders the real PatientScreen with fixed props so patient-orb.mjs can screenshot in-call states without
+// LiveKit. Served by a throwaway Vite dev server from the test; never part of the app build.
+import {createRoot} from 'react-dom/client'
+import '../../../apps/web/tokens.css'
+import '../../../apps/web/style.css'
+import '../../../apps/web/patient.css'
+import PatientScreen, {type PatientScreenProps} from '../../../apps/web/PatientScreen'
+
+const root = createRoot(document.getElementById('root')!)
+;(window as any).show = (props: Partial<PatientScreenProps> & {level?: number}) => {
+  const {level = 0.6, ...rest} = props
+  root.render(<PatientScreen
+    hindi={false} language="en-IN" onLanguage={() => {}} active orb="listening" failed={false} status="Microphone on · connected to room"
+    getLevel={() => level} observed={false} transfer="" identityMode={null} caption="" history={{}} clinics={[]} intakeForm={null}
+    callAccess={null} onStart={() => {}} onEnd={() => {}}
+    mic={<div className="mic-input"><label className="mic-pick"><span className="sr">Microphone input</span><select><option>Microphone array (Realtek)</option></select></label>
+      <label className="mic-level"><span className="sr">Input level</span><meter min={0} max={1} value={0.55}/></label></div>}
+    {...rest}/>)
+}

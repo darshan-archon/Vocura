@@ -28,13 +28,16 @@ export function agentStateFromAttribute(value: string | undefined): OrbState | n
   }
 }
 
-export function deriveOrbState(input: {phase: CallPhase, transfer: string, agentAttribute?: string, agentSpeaking: boolean}): OrbState {
-  const {phase, transfer, agentAttribute, agentSpeaking} = input
+// agentPresent: an agent participant is in the room. Until it joins (or if the worker is down) nobody is listening,
+// so the orb stays on connecting and does not invite the caller to speak.
+export function deriveOrbState(input: {phase: CallPhase, transfer: string, agentPresent: boolean, agentAttribute?: string, agentSpeaking: boolean}): OrbState {
+  const {phase, transfer, agentPresent, agentAttribute, agentSpeaking} = input
   if (phase === 'idle') return 'idle'
   if (phase === 'ended' || phase === 'failed') return 'ended'
   if (phase === 'connecting') return 'connecting'
   if (STAFF_ON.has(transfer)) return 'staff-on'
   if (STAFF_WAIT.has(transfer)) return 'staff-wait'
+  if (!agentPresent) return 'connecting'
   return agentStateFromAttribute(agentAttribute) ?? (agentSpeaking ? 'speaking' : 'listening')
 }
 
@@ -84,6 +87,8 @@ export function transferText(lang: Lang, transfer: string): string {
 export function orbText(lang: Lang, state: OrbState, transfer = '', failed = false): {label: string, hint: string} {
   const [label, hint] = TEXT[lang][state]
   if (failed && state === 'ended') return {label: FAILED[lang], hint: TEXT[lang].idle[1]}
+  if (state === 'staff-wait' && transfer === 'Connection lost')
+    return {label: lang === 'hi' ? 'स्टाफ से संपर्क टूटा' : 'Staff connection lost', hint: transferText(lang, transfer)}
   if (state === 'staff-wait' && transfer) return {label, hint: transferText(lang, transfer)}
   if (state === 'staff-on') {
     if (transfer === 'Triage nurse joined') return {label: lang === 'hi' ? TRANSFER_HI[transfer].replace(/।$/, '') : 'Triage nurse joined', hint}
@@ -101,12 +106,12 @@ export function staffChipText(lang: Lang, active: boolean, transfer: string): st
 export function identityChipText(lang: Lang, mode: 'lookup' | 'register' | null): string {
   if (mode === 'lookup') return lang === 'hi' ? 'रिकॉर्ड जाँच रहे हैं' : 'checking record'
   if (mode === 'register') return lang === 'hi' ? 'पंजीकरण हो रहा है' : 'registering'
-  return '—'
+  return lang === 'hi' ? 'जाँच नहीं हुई' : 'not checked'
 }
 export function recordChipText(lang: Lang, mode: 'lookup' | 'register' | null): string {
   if (mode === 'lookup') return lang === 'hi' ? 'मौजूदा रिकॉर्ड खोज रहे हैं' : 'looking up'
   if (mode === 'register') return lang === 'hi' ? 'नया रिकॉर्ड' : 'new record'
-  return '—'
+  return lang === 'hi' ? 'शुरू नहीं' : 'not started'
 }
 
 // Existing Hindi for the call status line; any other status (a start-up error) is shown as received.
@@ -120,14 +125,14 @@ export const SCREEN_TEXT: Record<Lang, Record<string, string>> = {
   en: {head: 'Talk to reception', sub: 'Book, change or check a hospital visit by voice. Ask for staff at any time.',
     observer: 'A supervisor is on this call.', cId: 'Identity', cReg: 'Record', cStaff: 'Staff', live: 'Live captions',
     full: 'Show full transcript', say1a: 'Say', say1: 'I am a new patient', say2: 'Book the next eye clinic appointment', say3: 'Speak to staff',
-    help: 'Say “I am a new patient” for guided registration, ask for the next available slot, or say “Reschedule my appointment.” To continue a saved draft, say “Resume my intake.” You can also ask for appointment messages, check-in, or queue status. Have your demo patient number and the code for that request ready. Confirm only after hearing the proposed time. Say “Speak to staff” at any time.',
+    help: 'Have your patient number and one-time code ready. Confirm only after you hear the time.',
     before: 'Before you call', beforeP: 'Optional. These help reception find a suitable time. Use synthetic details only.',
     consent: 'An authorized supervisor may listen to or join this demo call.', tx: 'Call transcript', txBtn: 'Call transcript', close: 'Close transcript',
     none: 'No transcript yet.', start: 'Start voice call', end: 'End call', controls: 'Call controls', stage: 'Voice reception'},
   hi: {head: 'रिसेप्शन से बात करें', sub: 'आवाज़ से अपॉइंटमेंट लें, बदलें या जानकारी पाएँ। कभी भी स्टाफ से बात करने को कहें।',
     observer: 'एक सुपरवाइज़र कॉल पर हैं।', cId: 'पहचान', cReg: 'रिकॉर्ड', cStaff: 'स्टाफ', live: 'लाइव कैप्शन',
     full: 'पूरा ट्रांसक्रिप्ट देखें', say1a: 'कहें', say1: 'मैं नया मरीज हूँ', say2: 'आँखों के क्लिनिक का अगला अपॉइंटमेंट', say3: 'स्टाफ से बात कराएँ',
-    help: 'नई डेमो बुकिंग के लिए कहें “मैं नया मरीज हूँ”। अधूरा पंजीकरण जारी रखने के लिए कहें “मेरा पंजीकरण जारी रखें”। कर्मचारी से बात करने के लिए कहें “स्टाफ से बात कराएँ”।',
+    help: 'अपना मरीज नंबर और एक बार वाला कोड तैयार रखें। समय सुनने के बाद ही पुष्टि करें।',
     before: 'कॉल से पहले', beforeP: 'वैकल्पिक। केवल डेमो विवरण भरें।',
     consent: 'अधिकृत सुपरवाइज़र इस डेमो कॉल को सुन सकते हैं या बातचीत में शामिल हो सकते हैं।', tx: 'कॉल ट्रांसक्रिप्ट', txBtn: 'कॉल ट्रांसक्रिप्ट', close: 'ट्रांसक्रिप्ट बंद करें',
     none: 'अभी कोई ट्रांसक्रिप्ट नहीं है।', start: 'कॉल शुरू करें', end: 'कॉल समाप्त करें', controls: 'कॉल नियंत्रण', stage: 'वॉइस रिसेप्शन'},

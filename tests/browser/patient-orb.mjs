@@ -11,7 +11,7 @@ const web = new URL('../../apps/web/', import.meta.url)
 
 // 1. Pure state mapping (orbState.ts has no imports, so Node loads it directly).
 const o = await import(new URL('orbState.ts', web).href)
-const base = {phase: 'connected', transfer: '', agentSpeaking: false}
+const base = {phase: 'connected', transfer: '', agentPresent: true, agentSpeaking: false}
 assert.equal(o.callPhase(false, 'Ready to call'), 'idle')
 assert.equal(o.callPhase(true, 'Joining reception…'), 'connecting')
 assert.equal(o.callPhase(true, 'Microphone on · connected to room'), 'connected')
@@ -23,7 +23,11 @@ assert.equal(o.deriveOrbState({...base, phase: 'ended'}), 'ended')
 assert.equal(o.deriveOrbState({...base, phase: 'failed'}), 'ended')
 for (const [attr, want] of [['listening', 'listening'], ['thinking', 'processing'], ['speaking', 'speaking'], ['initializing', 'connecting']])
   assert.equal(o.deriveOrbState({...base, agentAttribute: attr}), want, attr)
-assert.equal(o.deriveOrbState(base), 'listening', 'no attribute, not speaking')
+assert.equal(o.deriveOrbState(base), 'listening', 'agent present, no attribute, not speaking')
+assert.equal(o.deriveOrbState({...base, agentPresent: false}), 'connecting', 'connected but no agent yet')
+assert.equal(o.deriveOrbState({...base, agentPresent: false, agentSpeaking: true}), 'connecting', 'no agent participant, nothing to listen')
+assert.equal(o.deriveOrbState({...base, agentPresent: false, transfer: 'Queued'}), 'staff-wait', 'staff beats a missing agent')
+assert.equal(o.deriveOrbState({...base, agentPresent: false, transfer: 'Triage nurse joined'}), 'staff-on', 'staff beats a missing agent')
 assert.equal(o.deriveOrbState({...base, agentSpeaking: true}), 'speaking', 'no attribute, isSpeaking')
 assert.equal(o.deriveOrbState({...base, agentAttribute: 'listening', agentSpeaking: true}), 'listening', 'attribute wins over isSpeaking')
 for (const t of ['Queued', 'Accepted', 'Waiting for triage nurse', 'Nurse accepted', 'Fallback open', 'Supervisor accepted', 'Connection lost'])
@@ -33,7 +37,8 @@ for (const t of ['Staff microphone connected', 'Triage nurse joined', 'Superviso
 assert.equal(o.deriveOrbState({...base, transfer: 'Resolved', agentAttribute: 'thinking'}), 'processing', 'Resolved returns to agent state')
 assert.equal(o.deriveOrbState({...base, phase: 'connecting', transfer: 'Queued'}), 'connecting', 'transfer ignored before connect')
 assert.notEqual(o.orbText('en', 'idle').label, o.orbText('hi', 'idle').label)
-assert.equal(o.identityChipText('en', null), '—')
+assert.equal(o.identityChipText('en', null), 'not checked')
+assert.equal(o.orbText('en', 'staff-wait', 'Connection lost').label, 'Staff connection lost')
 console.log('PASS: orb state mapping')
 
 // 2. The built screen.
@@ -80,6 +85,62 @@ try {
   await page.emulateMedia({reducedMotion: 'no-preference'})
   if (shots) await page.screenshot({path: shots + '/patient-idle-548.png'})
   console.log('PASS: reduced motion leaves no running orb animation; no overflow at 548')
+
+  // 3. In-call screens: the real PatientScreen rendered with fixed props in a throwaway dev server (no LiveKit).
+  const {createServer} = await import(pathToFileURL(requireWeb.resolve('vite')).href)
+  const harnessDir = fileURLToPath(new URL('harness/', import.meta.url))
+  const alias = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client']
+    .map(name => ({find: new RegExp('^' + name + '$'), replacement: requireWeb.resolve(name)}))
+  const dev = await createServer({root: harnessDir, configFile: false, logLevel: 'error', cacheDir: fileURLToPath(new URL('node_modules/.vite-harness', import.meta.url)),
+    esbuild: {jsx: 'automatic'}, resolve: {alias}, server: {host: '127.0.0.1', port: 0, fs: {allow: [fileURLToPath(new URL('../../', import.meta.url))]}}})
+  await dev.listen()
+  try {
+    const call = await browser.newPage({viewport: {width: 1440, height: 900}})
+    await call.route('**/api/**', route => route.fulfill({json: route.request().url().endsWith('/delivery') ? {channel: 'demo'} : []}))
+    await call.goto(dev.resolvedUrls.local[0])
+    await call.waitForFunction(() => typeof window.show === 'function')
+    const caption = 'The next available time for Eye clinic with Dr Shah is Monday December 14 at 10:30 AM India time. Shall I book it?'
+    const scenes = [
+      ['listening', {orb: 'listening'}, 'Listening'],
+      ['speaking', {orb: 'speaking', level: 0.8}, 'Vocura is speaking'],
+      ['staff-wait', {orb: 'staff-wait', transfer: 'Waiting for triage nurse', observed: true}, 'Connecting you to staff'],
+      ['staff-on', {orb: 'staff-on', transfer: 'Triage nurse joined', observed: true, identityMode: 'lookup'}, 'Triage nurse joined'],
+    ]
+    for (const [name, props, want] of scenes) {
+      for (const width of [1440, 548]) {
+        await call.setViewportSize({width, height: width === 1440 ? 900 : 900})
+        await call.evaluate(p => window.show(p), {caption, history: {a: 'How can I help you today?', b: caption}, ...props})
+        await call.locator('.orb-state', {hasText: want}).waitFor()
+        assert.equal(await call.locator('.orb-wrap').getAttribute('data-state'), props.orb)
+        assert.equal(await call.getByRole('button', {name: 'End call'}).count(), 1)
+        assert.equal(await call.locator('blockquote').count(), 1)
+        // The last page content stays clear of the fixed call bar once scrolled to the bottom.
+        await call.evaluate(() => scrollTo(0, document.body.scrollHeight))
+        const gap = await call.evaluate(() => {
+          const bar = document.querySelector('.callbar').getBoundingClientRect().top
+          const last = Math.max(...[...document.querySelectorAll('.p-stage > *, .side > *')].map(el => el.getBoundingClientRect().bottom))
+          return bar - last
+        })
+        assert.ok(gap >= 0, `${name} @${width}: content hidden behind call bar by ${-gap}px`)
+        await call.evaluate(() => scrollTo(0, 0))
+        if (shots) await call.screenshot({path: `${shots}/call-${name}-${width}.png`})
+      }
+    }
+    // Transcript sheet opens, labels itself, and Escape closes it.
+    await call.getByRole('button', {name: 'Show full transcript'}).click()
+    await call.getByRole('dialog', {name: 'Call transcript'}).waitFor()
+    if (shots) await call.screenshot({path: shots + '/call-sheet-548.png'})
+    await call.keyboard.press('Escape')
+    await call.getByRole('dialog', {name: 'Call transcript'}).waitFor({state: 'hidden'})
+    // Hindi in-call copy.
+    await call.evaluate(p => window.show(p), {hindi: true, orb: 'listening', caption: 'नमस्ते', history: {a: 'नमस्ते'}})
+    await call.locator('.orb-state', {hasText: 'सुन रही हूँ'}).waitFor()
+    if (shots) await call.screenshot({path: shots + '/call-hindi-548.png'})
+    // Language pill: sr-only label text still resolves, and the select is visible with a chevron.
+    assert.equal(await call.getByLabel('Call language').evaluate(el => el.tagName), 'SELECT')
+    assert.equal(await call.locator('.lang-pill .lang-chevron').count(), 1)
+    console.log('PASS: in-call screens (listening, speaking, staff-wait, staff-on, Hindi, transcript sheet) with clear call bar')
+  } finally { await dev.close() }
 } finally {
   await browser?.close()
   await new Promise(done => server.httpServer.close(done))

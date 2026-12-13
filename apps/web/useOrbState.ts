@@ -15,12 +15,15 @@ function findAgent(room: Room): Participant | undefined {
 export function useOrbState(room: Room | null, active: boolean, status: string, transfer: string) {
   const [agentAttribute, setAgentAttribute] = useState<string | undefined>()
   const [agentSpeaking, setAgentSpeaking] = useState(false)
+  const [agentPresent, setAgentPresent] = useState(false)
   useEffect(() => {
     setAgentAttribute(undefined)
     setAgentSpeaking(false)
+    setAgentPresent(false)
     if (!room) return
     const sync = () => {
       const agent = findAgent(room)
+      setAgentPresent(!!agent)
       setAgentAttribute(agent?.attributes?.[AGENT_STATE])
       setAgentSpeaking(!!agent?.isSpeaking)
     }
@@ -32,7 +35,7 @@ export function useOrbState(room: Room | null, active: boolean, status: string, 
   }, [room])
 
   const phase = callPhase(active, status)
-  const state: OrbState = deriveOrbState({phase, transfer, agentAttribute, agentSpeaking})
+  const state: OrbState = deriveOrbState({phase, transfer, agentPresent, agentAttribute, agentSpeaking})
 
   // Read by the orb's animation loop. Agent level while it speaks, the caller's microphone while listening, and the
   // loudest remote participant once staff are on the call. Quiet otherwise.

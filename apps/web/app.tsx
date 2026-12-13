@@ -2,22 +2,19 @@ import ReminderGuides from './ReminderGuides'
 import {StaffOffers} from './Appointments'
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {createPortal} from 'react-dom'
 import {Room, RoomEvent, Track} from 'livekit-client'
 import './tokens.css'
 import './style.css'
 import './patient.css'
-import {PatientShell,StaffShell,NurseShell,NotFound} from './Shell'
+import {StaffShell,NurseShell,NotFound} from './Shell'
 import Access from './Access'
 import RecordStatus from './RecordStatus'
 import ActiveCalls,{type SupervisionMode} from './ActiveCalls'
-import PatientRegistry,{admissionIdentity,markLinked,releaseRegistry} from './PatientRegistry'
+import {admissionIdentity,markLinked,releaseRegistry} from './PatientRegistry'
 import RegistryDesk from './RegistryDesk'
 import MicrophoneInput from './MicrophoneInput'
-import VoiceOrb from './VoiceOrb'
+import PatientScreen from './PatientScreen'
 import {useOrbState} from './useOrbState'
-import {Icon} from './Icons'
-import {orbText,staffChipText,identityChipText,recordChipText,STAFF_ON,STAFF_WAIT,STATUS_HI,SCREEN_TEXT,type Lang} from './orbState'
 import DutyRoster from './DutyRoster'
 import VisitDesk from './VisitDesk'
 import CallTimeline,{CallEvent} from './CallTimeline'
@@ -103,72 +100,12 @@ function Patient(){
     }catch(e){if(current.current===room){current.current=null;setActive(false);setCallAccess(null);setIdentityMode(null);setTransfer('');setStatus(String(e))}await room.disconnect()}
   }
   async function end(){const room=current.current;current.current=null;await room?.disconnect();setActive(false);setCallAccess(null);setIdentityMode(null);setTransfer('');setStatus('Call ended')}
-  const lang:Lang=hindi?'hi':'en'
-  const t=SCREEN_TEXT[lang]
   const {state:orb,failed,getLevel}=useOrbState(active?current.current:null,active,status,transfer)
-  const orbCopy=orbText(lang,orb,transfer,failed)
-  const [slot,setSlot]=useState<HTMLElement|null>(null)
-  useEffect(()=>setSlot(document.getElementById('p-top-actions')),[])
-  const [sheet,setSheet]=useState(false)
-  const opener=useRef<HTMLElement|null>(null)
-  const closeButton=useRef<HTMLButtonElement>(null)
-  useEffect(()=>{
-    if(!sheet)return
-    closeButton.current?.focus()
-    const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setSheet(false)}
-    document.addEventListener('keydown',onKey)
-    return ()=>{document.removeEventListener('keydown',onKey);opener.current?.focus()}
-  },[sheet])
-  function openSheet(e:React.MouseEvent<HTMLElement>){opener.current=e.currentTarget;setSheet(true)}
-  const lines=Object.entries(history)
-  const staffTone=STAFF_ON.has(transfer)?' ok':STAFF_WAIT.has(transfer)?' wait':''
-  const canStart=orb==='idle'||orb==='ended'
-  return <PatientShell lang={lang}>
-    {slot&&createPortal(<label className="lang-pill"><span className="lang-text">Call language / <span lang="hi">कॉल की भाषा</span></span><select value={language} disabled={active}
-      onChange={e=>{setLanguage(e.target.value);setCaption('')}}>
-      <option value="en-IN">English</option><option value="hi-IN" lang="hi">हिन्दी</option>
-    </select></label>,slot)}
-    <section className={'p-stage'+(canStart?'':' incall')} aria-label={t.stage}>
-      <h1 className="p-head">{t.head}</h1>
-      <p className="p-sub">{t.sub}</p>
-      <VoiceOrb state={orb} getLevel={getLevel} onActivate={()=>{if(!active)void start()}}/>
-      <div className="orb-state" role="status" aria-live="polite">{orbCopy.label}</div>
-      <p className="orb-hint">{orbCopy.hint}</p>
-      {failed&&<p className="p-error" role="alert"><Icon name="alert"/>{hindi?STATUS_HI[status]??status:status}</p>}
-      {active&&observed&&<div className="observer" role="status"><Icon name="ear"/><span>{t.observer}</span></div>}
-      <div className="chips" role="group" aria-label={hindi?'कॉल की प्रगति':'Call progress'}>
-        <div className={'chip'+(identityMode?' wait':'')}><span className="dot"><Icon name="shield"/></span><span>{t.cId} <small>{identityChipText(lang,identityMode)}</small></span></div>
-        <div className="chip"><span className="dot"><Icon name="file"/></span><span>{t.cReg} <small>{recordChipText(lang,identityMode)}</small></span></div>
-        <div className={'chip'+staffTone}><span className="dot"><Icon name="person"/></span><span>{t.cStaff} <small aria-live="polite">{staffChipText(lang,active,transfer)}</small></span></div>
-      </div>
-      {caption&&<div className="caption">
-        <div className="who">{t.live}</div>
-        <blockquote aria-live="polite">{caption}</blockquote>
-        <button type="button" className="more" onClick={openSheet}>{t.full}</button>
-      </div>}
-      {!active&&<><div className="say"><span>{t.say1a} <q>{t.say1}</q></span><span><q>{t.say2}</q></span><span><q>{t.say3}</q></span></div>
-        <p className="p-help">{t.help}</p></>}
-    </section>
-    <aside className="side">
-      <form ref={intakeForm} onSubmit={e=>e.preventDefault()}><details className="card"><summary>{t.before}</summary><p>{t.beforeP}</p>
-      <fieldset disabled={active}><label className="field">Synthetic name <input name="alias" maxLength={80}/></label>
-      <label className="field">Visit type <select name="reason"><option value="">Select</option><option>New visit</option><option>Follow-up</option></select></label>
-      <label className="field">Clinic and doctor <select name="clinic" defaultValue="general">{clinics.length?clinics.map(c=><option key={c.id} value={c.id}>{c.label}</option>):<option value="general">General medicine</option>}</select></label>
-      <label className="field">Preferred date <input type="date" name="preferred_date"/></label>
-      <label className="field">Time of day <select name="period"><option value="any">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option></select></label></fieldset></details></form>
-      <PatientRegistry callAccess={callAccess} voiceMode={identityMode}/>
-      <p className="consent">{t.consent}</p>
-    </aside>
-    <div className="callbar" role="group" aria-label={t.controls}>
-      {active&&current.current&&status.startsWith('Microphone on')&&<MicrophoneInput room={current.current}/>}
-      <button className={'btn call-main '+(active?'btn-danger':'btn-primary')} onClick={active?end:start}><Icon name={active?'end':'phone'}/><span>{active?t.end:t.start}</span></button>
-      {lines.length>0&&<button type="button" className="icon-btn" aria-label={t.txBtn} onClick={openSheet}><Icon name="text"/></button>}
-    </div>
-    <div className={'sheet'+(sheet?' open':'')} role="dialog" aria-label={t.tx} aria-hidden={!sheet}>
-      <h2><span>{t.tx}</span><button type="button" ref={closeButton} className="icon-btn" aria-label={t.close} onClick={()=>setSheet(false)}><Icon name="x"/></button></h2>
-      {lines.length?lines.map(([id,line])=><p className="line" key={id}>{line}</p>):<p className="empty">{t.none}</p>}
-    </div>
-  </PatientShell>
+  return <PatientScreen hindi={hindi} language={language} onLanguage={value=>{setLanguage(value);setCaption('')}}
+    active={active} orb={orb} failed={failed} status={status} getLevel={getLevel} observed={observed} transfer={transfer}
+    identityMode={identityMode} caption={caption} history={history} clinics={clinics} intakeForm={intakeForm}
+    callAccess={callAccess} onStart={start} onEnd={end}
+    mic={active&&current.current&&status.startsWith('Microphone on')?<MicrophoneInput room={current.current}/>:undefined}/>
 }
 type Booking={reference:string,slot:string,visitType:string|null,arrivalSupport:boolean|null,visitStatus:string|null,followUp:string|null}
 type HandoffEvent={kind:string,at:string,detail:Record<string,string|boolean>}
