@@ -44,7 +44,7 @@ export PYTHONUTF8=1
 /g/work/venv-vocura/Scripts/python -m unittest discover -q
 /g/work/venv-vocura/Scripts/python check_eval.py --case HO-04 --skip-restart --output /g/work/notes/vocura-handoff-ho04.json
 /g/work/venv-vocura/Scripts/python check_restart.py
-/g/work/venv-vocura/Scripts/python /g/work/notes/vocura_browser_lookup.py
+/g/work/venv-vocura/Scripts/python check_browser_lookup.py
 
 cd ../voice
 /g/work/venv-voice/Scripts/python -B -X utf8 -m unittest discover -q
@@ -54,7 +54,7 @@ cd ../../tests/browser
 node timeline.mjs
 ```
 
-The lookup harness is local to this development host. It exercised the actual built patient page, local API and PostgreSQL in Chrome. The timeline test exercised the actual built dashboard with synthetic HTTP and SSE. The voice suite used SDK and websocket doubles for takeover and bridge routing.
+The lookup harness is included in `services/api/check_browser_lookup.py`. It exercised the actual built patient page, local API and PostgreSQL in Chrome. The timeline test exercised the actual built dashboard with synthetic HTTP and SSE. The voice suite used SDK and websocket doubles for takeover and bridge routing.
 
 The stack-backed browser commands `node check.mjs`, `node takeover-binding.mjs`, and `node check_registry.mjs` stopped before browser startup because this checkout has no demo `.env`. Docker and a configured LiveKit stack were unavailable. Neither physical two-way speech, Twilio carrier audio, interruption latency nor speech recognition quality was measured. A published microphone is a track-level observation. A physically silent microphone can still be published and unmuted.
 
