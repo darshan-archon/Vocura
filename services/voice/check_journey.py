@@ -28,7 +28,7 @@ class Caller:
         self.tasks = set()
         self.closing = False
         self.audio = {}
-        self.last_user_text = ""
+        self.input_end = self.reply_start = None
 
     def watch(self, coroutine):
         if self.closing:
@@ -47,27 +47,31 @@ class Caller:
         payload = token.split(".")[1]
         self.call = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["video"]["room"]
 
-        async def receive_audio(track, identity):
+        async def receive_audio(track, participant):
+            identity = participant.identity
             stream = rtc.AudioStream(track)
             try:
                 async for event in stream:
                     if max(event.frame.data, default=0) > 150:
                         self.audio[identity] = self.audio.get(identity, 0) + 1
+                        if (participant.kind == rtc.ParticipantKind.PARTICIPANT_KIND_AGENT
+                                and self.input_end is not None and self.reply_start is None):
+                            now = asyncio.get_running_loop().time()
+                            if now >= self.input_end:
+                                self.reply_start = now
             finally:
                 await stream.aclose()
 
         @self.room.on("track_subscribed")
         def subscribed(track, publication, participant):
             if track.kind == rtc.TrackKind.KIND_AUDIO:
-                self.watch(receive_audio(track,participant.identity))
+                self.watch(receive_audio(track,participant))
 
         async def receive_text(reader, sender):
             words = await reader.read_all()
             source = reader.info.attributes.get("lk.transcribed_track_id")
             microphone = self.room.local_participant.track_publications
-            if source in microphone:
-                self.last_user_text = words
-            elif words and not sender.startswith("staff-"):
+            if source not in microphone and words and not sender.startswith("staff-"):
                 await self.text.put(words)
 
         self.room.register_text_stream_handler("lk.transcription",lambda reader,sender:self.watch(receive_text(reader,sender)))
@@ -81,10 +85,11 @@ class Caller:
             async with asyncio.timeout(timeout):
                 while not re.search(expected,collected,re.I):
                     collected += " " + await self.text.get()
-                while not any(self.audio.values()):
+                # A staff microphone or a previous reply cannot satisfy a new spoken turn.
+                while not any(self.audio.values()) or (self.input_end is not None and self.reply_start is None):
                     await asyncio.sleep(.05)
         except TimeoutError:
-            detail = "Verification turn." if private else f"Last synthetic utterance: {self.last_user_text!r}. Heard: {collected[-600:]!r}"
+            detail = "Verification turn." if private else "Timed out waiting for matching transcript and audio."
             raise AssertionError(f"Expected {expected!r}. {detail}") from None
         return collected
 
@@ -100,16 +105,22 @@ class Caller:
             data = stream.readframes(stream.getnframes())
         while not self.text.empty():
             self.text.get_nowait()
-        self.last_user_text = ""
+        self.input_end = self.reply_start = None
         self.audio.clear()
+        # Exclude REST synthesis and two seconds of trailing silence from the estimate.
+        end = 6400 + len(data)
         data = bytes(6400) + data + bytes(64000)
         for offset in range(0,len(data),640):
             frame = data[offset:offset+640].ljust(640,b"\0")
             await self.source.capture_frame(rtc.AudioFrame(frame,16000,1,320))
+            if offset < end <= offset + 640:
+                self.input_end = (asyncio.get_running_loop().time() + self.source.queued_duration
+                                  - (offset + 640 - end) / 32000)
         await self.source.wait_for_playout()
         result = await self.hear(expected,private)
         if not private:
-            print("PASS spoken turn:", expected, flush=True)
+            delay = f"{1000*(self.reply_start-self.input_end):.0f} ms"
+            print("PASS spoken turn:", expected, "estimated input end to agent audio:", delay, flush=True)
         return result
 
     async def close(self):
@@ -250,6 +261,11 @@ async def returning_journey(language, reference, stage):
             await caller.say("मुझे क्या लाना चाहिए?" if hindi else "What should I bring?",
                              "फोटो पहचान पत्र" if hindi else "photo ID")
             await verified_call("view","मेरे संदेश पढ़ें।","Read my messages.","समय में बदलाव","Time changed")
+        elif stage=="cancel":
+            caller = await verified_call("visit","मेरा अपॉइंटमेंट रद्द करें।","Cancel my appointment.",
+                                         "रद्द करने के लिए","confirm to cancel")
+            await caller.say("पुष्टि करें।" if hindi else "Yes confirm to cancel.",
+                             "रद्द कर दिया गया है" if hindi else "has been cancelled")
         elif stage=="onsite":
             caller = await verified_call("visit","मेरा चेक इन करें।","Check me in.","चेक इन करने के लिए","confirm to check in")
             await caller.say("पुष्टि करें।" if hindi else "Confirm.","चेक इन हो गया" if hindi else "checked in")
@@ -282,8 +298,10 @@ if __name__ == "__main__":
     parser.add_argument("--wait-fallback",action="store_true",help="Hear and verify the 90-second urgent handoff fallback")
     parser.add_argument("--resume",action="store_true",help="Disconnect during intake and verify on a new call")
     parser.add_argument("--reference",help="Disposable synthetic booking for returning-patient checks")
-    parser.add_argument("--stage",choices=["return","onsite","followup","records"],default="return")
+    parser.add_argument("--stage",choices=["return","cancel","onsite","followup","records"],default="return")
     args=parser.parse_args()
+    if args.stage == "cancel" and not args.reference:
+        parser.error("Cancellation needs a disposable --reference")
     if args.reference:
         asyncio.run(returning_journey(args.language,args.reference,args.stage))
     else:

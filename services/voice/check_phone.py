@@ -38,7 +38,7 @@ def matches(pcm,hz):
     return abs(samples@phase)**2 > 0.3*len(samples)*(samples@samples)
 
 
-async def check(path):
+async def check(path, media_only=False):
     origin="https://phone.example.test"
     key=secrets.token_hex(32)
     def headers(url,fields=None):
@@ -46,9 +46,10 @@ async def check(path):
         value=url+"".join(k+fields[k] for k in sorted(fields))
         sig=base64.b64encode(hmac.digest(key.encode(),value.encode(),hashlib.sha1)).decode()
         return {"X-Twilio-Signature":sig}
-    with wave.open(path) as wav:
-        assert wav.getnchannels()==1 and wav.getsampwidth()==2
-        speech,_=audioop.ratecv(wav.readframes(wav.getnframes()),2,1,wav.getframerate(),8000,None)
+    if not media_only:
+        with wave.open(path) as wav:
+            assert wav.getnchannels()==1 and wav.getsampwidth()==2
+            speech,_=audioop.ratecv(wav.readframes(wav.getnframes()),2,1,wav.getframerate(),8000,None)
     auth=(os.environ["TEST_STAFF_LOGIN"],os.environ["TEST_STAFF_PASSWORD"])
     async with AsyncExitStack() as stack:
         stack.enter_context(patch.dict(os.environ,PHONE_PUBLIC_ORIGIN=origin,TWILIO_AUTH_TOKEN=key))
@@ -69,11 +70,14 @@ async def check(path):
         response=await carrier.post("/phone/incoming",data=fields,headers=headers(origin+"/phone/incoming",fields))
         response.raise_for_status()
         stream=ET.fromstring(await response.text()).find("./Connect/Stream")
+        assert stream.attrib["url"]=="wss://phone.example.test/phone/media"
+        assert (await carrier.get("/phone/media")).status==403
         ws=await carrier.ws_connect("/phone/media",headers=headers(stream.attrib["url"]))
         await ws.send_json({"event":"connected","protocol":"Call","version":"1.0.0"})
-        await ws.send_json({"event":"start","start":{"callSid":call,"streamSid":sid,
+        start_packet={"event":"start","start":{"callSid":call,"streamSid":sid,
             "customParameters":{"ticket":stream.find("Parameter").attrib["value"]},
-            "mediaFormat":{"encoding":"audio/x-mulaw","sampleRate":8000,"channels":1}}})
+            "mediaFormat":{"encoding":"audio/x-mulaw","sampleRate":8000,"channels":1}}}
+        await ws.send_json(start_packet)
         greeting,cleared,staff_heard,caller_heard=(asyncio.Event() for _ in range(4))
         frames=deque()
         tasks=[]
@@ -103,10 +107,19 @@ async def check(path):
                         caller_heard.set()
         watch(listen())
         watch(transmit())
-        await asyncio.wait_for(greeting.wait(),60)
-        frames.extend(speech[n:n+320].ljust(320,b"\0") for n in range(0,len(speech),320))
-        await asyncio.wait_for(cleared.wait(),5)
-        print("PASS: caller interrupted audible greeting; carrier playback cleared.",flush=True)
+        if media_only:
+            # Exercise webhook, codec and room paths when the speech provider is unavailable.
+            async with asyncio.timeout(10):
+                while "call" not in admission:
+                    await asyncio.sleep(.05)
+            result = await desk.post("/internal/turn",headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},
+                json={"call_id":admission["call"],"turn_id":str(uuid4()),"text":"Speak to staff"})
+            result.raise_for_status()
+        else:
+            await asyncio.wait_for(greeting.wait(),60)
+            frames.extend(speech[n:n+320].ljust(320,b"\0") for n in range(0,len(speech),320))
+            await asyncio.wait_for(cleared.wait(),5)
+            print("PASS: caller interrupted audible greeting; carrier playback cleared.",flush=True)
         ref=admission["call"]
         async with asyncio.timeout(50):
             while True:
@@ -142,7 +155,7 @@ async def check(path):
         for _ in range(100):
             await source.capture_frame(rtc.AudioFrame(tone(600),8000,1,160))
         await asyncio.wait_for(asyncio.gather(staff_heard.wait(),caller_heard.wait()),8)
-        print("PASS: spoken request reached staff; distinct audio arrived in both directions.",flush=True)
+        print("PASS: distinct tones crossed the signed simulated-carrier websocket and LiveKit in both directions.",flush=True)
         await stop_tasks()
         await ws.send_json({"event":"stop","streamSid":sid})
         async with asyncio.timeout(10):
@@ -152,9 +165,19 @@ async def check(path):
             json={"call_id":ref,"turn_id":str(uuid4()),"text":"speak to staff"})
         assert ended.status_code==404, "Hung-up phone call still accepts turns"
         print("PASS: carrier hangup closed the stream and released the call.",flush=True)
+        # A signed transport alone cannot reopen a call with a consumed ticket.
+        replay=await carrier.ws_connect("/phone/media",headers=headers(stream.attrib["url"]))
+        await replay.send_json(start_packet)
+        await asyncio.wait_for(replay.receive(),5)
+        assert replay.close_code==1008, "Expected policy rejection of a reused stream ticket"
+        print("PASS: unsigned requests and reuse of a spent stream ticket rejected.",flush=True)
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("wav",help="Path to tests/browser/handoff.wav")
-    asyncio.run(check(parser.parse_args().wav))
+    parser.add_argument("--media-only",action="store_true",help="Use a text handoff and measure carrier-simulated media without ASR or TTS")
+    parser.add_argument("wav",nargs="?",help="Path to tests/browser/handoff.wav")
+    args=parser.parse_args()
+    if not args.media_only and not args.wav:
+        parser.error("Supply a speech WAV or select --media-only")
+    asyncio.run(check(args.wav,args.media_only))

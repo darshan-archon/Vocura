@@ -1,5 +1,6 @@
 """Combine connected LiveKit callers with their current reception workflows."""
 import asyncio
+import os
 from uuid import UUID
 
 import psycopg
@@ -11,7 +12,7 @@ from livekit.api.twirp_client import TwirpErrorCode
 
 async def connected_call_ids():
     limit = asyncio.Semaphore(12)
-    async with api.LiveKitAPI(url="http://livekit:7880", timeout=ClientTimeout(total=3)) as livekit:
+    async with api.LiveKitAPI(url=os.getenv("LIVEKIT_API_URL","http://livekit:7880"), timeout=ClientTimeout(total=3)) as livekit:
         async def connected(room):
             try:
                 call = UUID(room.name)

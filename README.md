@@ -5,6 +5,7 @@ Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outp
 - [Product brief](docs/PRODUCT_BRIEF.md): target user, one-department pilot, deployment, costs to measure, path to production.
 - [Integration contract](docs/INTEGRATION.md): endpoints, turn and outcome shapes, staff event cursor, accept grant, handoff vocabulary.
 - [Demo runbook](docs/DEMO_RUNBOOK.md): the three required demos and in-hospital coordination, with what was verified and what needs the stack.
+- [Phase 3 validation](docs/PHASE3_VALIDATION.md) covers real Qwen results, browser audio checks, the simulated telephone bridge and the credentialed test procedure.
 - [Evaluation index](docs/EVALUATION.md): requirement index, scenario matrix, measured results, limitations. [Consolidation record](docs/CONSOLIDATION.md): what changed on this branch and how it was verified.
 - [.env.example](.env.example): deployment settings and example placeholders.
 

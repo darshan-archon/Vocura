@@ -1,10 +1,8 @@
-import json
 import threading
 import time
 from unittest.mock import patch
 from uuid import uuid4
 
-import httpx
 import psycopg
 
 import audit
@@ -72,16 +70,13 @@ class AuditTests(ReceptionApiCase):
         self.assertEqual(kinds(self.db, other), [])
 
     def test_guide_answer_and_abstain_are_recorded(self):
+        from test_knowledge import Model
         passage = self.db.execute("SELECT passage FROM knowledge_sections WHERE heading='What to bring'").fetchone()[0]
-        reply = httpx.Response(200, json={"message": {"content": json.dumps({"answer": passage})}},
-                               request=httpx.Request("POST", "http://model"))
-        with patch("knowledge.httpx.post", return_value=reply):
+        with patch("knowledge.httpx.post", side_effect=Model("What to bring")):
             self.assertIn(passage, self.turn("What should I bring to the visit?"))
         (kind, data), = kinds(self.db, self.call)
         self.assertEqual((kind, data["doc_id"], data["version"], data["heading"]),
                          ("knowledge.answered", "DEMO-OPD-001", 1, "What to bring"))
-        empty = httpx.Response(200, json={"message": {"content": json.dumps({"answer": ""})}},
-                               request=httpx.Request("POST", "http://model"))
-        with patch("knowledge.httpx.post", return_value=empty):
+        with patch("knowledge.httpx.post", side_effect=Model("Unavailable section")):
             self.assertIn("could not verify", self.turn("What should I bring to the visit?"))
         self.assertEqual([k for k, _ in kinds(self.db, self.call)], ["knowledge.answered", "knowledge.abstained"])

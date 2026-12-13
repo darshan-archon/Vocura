@@ -107,6 +107,17 @@ try{
     console.log('Reception:',await caption.textContent())
     await patient.waitForTimeout(1600)
   }
+  async function checkPreparation(){
+    await patient.evaluate(()=>{window.heardAudio=false})
+    await say('bring.wav')
+    // Both approved general checklists are valid. Match each passage to its own source.
+    const answer = /please bring your appointment confirmation and a photo ID[\s\S]*version 1, section:\s*what to bring|bring a photo ID and your appointment confirmation[\s\S]*version 2, section:\s*documents to bring/i
+    await hear(/section:\s*(?:what|documents) to bring/i)
+    const transcript = await patient.locator('details').filter({hasText:'Call transcript'}).locator('p').allTextContents()
+    const lines = [...new Set([...transcript, await caption.textContent()])]
+    assert.ok(answer.test(lines.join(' ')), 'Expected the approved general checklist and matching version and section')
+    assert.ok(await patient.evaluate(()=>window.heardAudio),'Expected audible grounded answer')
+  }
   async function say(file){await patient.evaluate(encoded=>window.playVoice(encoded),fs.readFileSync(files(file)).toString('base64'))}
   if(process.env.CHECK_HINDI==='1'){
     async function speakHindi(text){
@@ -273,9 +284,7 @@ try{
     await hear(new RegExp(ref,'i'))
     const updated=await time.textContent()
     assert.notEqual(updated,original)
-    await say('bring.wav')
-    await hear(/section:\s*what to bring/i)
-    assert.match(await caption.textContent(),/appointment confirmation and a photo ID/i)
+    await checkPreparation()
     await staff.reload()
     await staff.getByText('Live',{exact:true}).waitFor()
     assert.equal(await count(),before)
@@ -286,11 +295,7 @@ try{
     process.exit(0)
   }
   if(process.env.CHECK_RAG==='1'){
-    await say('bring.wav')
-    await caption.filter({hasText:/please bring your appointment confirmation/i}).waitFor({timeout:120000})
-    await patient.evaluate(()=>{window.heardAudio=false})
-    await hear(/section:\s*what to bring/i)
-    assert.ok(await patient.evaluate(()=>window.heardAudio),'Expected audible grounded answer')
+    await checkPreparation()
     assert.equal(await count(),before)
     console.log('PASS: voice answer with source and no booking mutation.')
     await browser.close()

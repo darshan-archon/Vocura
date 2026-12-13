@@ -1,5 +1,6 @@
 """Persistent nurse assignments and microphone-confirmed urgent handoffs."""
 import asyncio
+import os
 import logging
 from uuid import uuid4
 
@@ -194,7 +195,7 @@ async def refresh(livekit):
 
 
 async def monitor():
-    async with api.LiveKitAPI(url="http://livekit:7880", timeout=aiohttp.ClientTimeout(total=3)) as livekit:
+    async with api.LiveKitAPI(url=os.getenv("LIVEKIT_API_URL","http://livekit:7880"), timeout=aiohttp.ClientTimeout(total=3)) as livekit:
         while True:
             try:
                 await refresh(livekit)

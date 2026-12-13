@@ -36,14 +36,14 @@ CASES = [  # category, English question, English heading, Hindi question, Hindi 
 
 
 class Model:
-    """Stands in for Ollama: copies the evidence passage whose heading is wanted, else answers nothing."""
+    """Select the matching evidence ID, or abstain if the requested section is absent."""
     def __init__(self, heading=None):
         self.heading, self.evidence = heading, []
 
     def __call__(self, url, **kwargs):
         self.evidence.append(json.loads(kwargs["json"]["messages"][1]["content"])["evidence"])
-        wanted = [e["passage"] for e in self.evidence[-1] if self.heading in (None, e["section"])]
-        answer = wanted[0] if wanted else ""
+        wanted = [e["id"] for e in self.evidence[-1] if self.heading in (None, e["section"])]
+        answer = wanted[0] if wanted else 0
         return httpx.Response(200, json={"message": {"content": json.dumps({"answer": answer})}},
                               request=httpx.Request("POST", "http://model"))
 
@@ -61,6 +61,16 @@ class KnowledgeTests(ReceptionApiCase):
         self.new_call(language)
         with patch("knowledge.httpx.post", side_effect=Model(heading)) as model:
             return self.turn(text), model
+
+    def test_invalid_selection_cannot_supply_an_answer(self):
+        for invalid in (True, -1, 6, "1", "invented", None):
+            with self.subTest(invalid=invalid):
+                self.new_call()
+                reply = httpx.Response(200, json={"message":{"content":json.dumps({"answer":invalid})}},
+                                       request=httpx.Request("POST","http://model"))
+                with patch("knowledge.httpx.post",return_value=reply):
+                    self.assertIn("could not verify", self.turn("Where is parking?"))
+                self.assertEqual(self.events()[0][0],"knowledge.abstained")
 
     def events(self):
         return [(k, d) for k, d in kinds(self.db, self.call)]

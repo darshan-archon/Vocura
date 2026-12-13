@@ -91,6 +91,28 @@ class HospitalGuideTests(ReceptionApiCase):
         self.assertEqual(self.db.execute("SELECT failures,access_id FROM return_sessions WHERE call_id=%s",
                                          (self.call,)).fetchone(), (0,None))
 
+    def test_facility_question_avoids_false_urgency_but_mixed_distress_interrupts(self):
+        self.intent.return_value = "staff"
+        with patch("knowledge.httpx.post",side_effect=Model()):
+            self.assertIn("wheelchair ramp", self.turn("Wheelchair ka raasta kidhar hai?"))
+        self.intent.assert_not_called()
+        self.assertIn("urgent help", self.turn("Wheelchair ka raasta kidhar hai? I have chest pain"))
+
+    def test_general_preparation_does_not_assume_a_visit_type(self):
+        for phrase in ("What should I bring?", "What should I bring to the visit?"):
+            with self.subTest(phrase=phrase):
+                model = Model("What to bring")
+                with patch("knowledge.httpx.post",side_effect=model):
+                    self.assertIn("photo ID", self.turn(phrase))
+                headings = {row["section"] for row in model.evidence[-1]}
+                self.assertFalse({"Referral paperwork","Follow-up paperwork"} & headings)
+
+    def test_followup_paperwork_excludes_generic_document_list(self):
+        model = Model()
+        with patch("knowledge.httpx.post",side_effect=model):
+            self.assertIn("previous visit summary",self.turn("Which papers are needed for a followup visit?"))
+        self.assertNotIn("Documents to bring",[row["section"] for row in model.evidence[-1]])
+
     def test_public_billing_procedure_during_verification(self):
         self.turn("Check my appointment")
         with patch("knowledge.httpx.post", side_effect=Model()):
