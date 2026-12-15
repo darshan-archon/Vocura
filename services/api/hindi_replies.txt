@@ -166,3 +166,62 @@ Your {clinic} appointment is confirmed. | {clinic} में आपके अप
 The details are in a text message to your phone. | पूरी जानकारी आपके फ़ोन पर मैसेज से भेज दी गई है।
 On the day, please come to {location}. | मुलाक़ात के दिन कृपया {location} आएँ।
 The next available time for {clinic} with {doctor} is {slot} India time. | {doctor} के साथ {clinic} में अगला उपलब्ध समय {slot} भारतीय समय है।
+Can I have the mobile number registered with the hospital? | अस्पताल में दर्ज मोबाइल नंबर क्या है?
+Please say it one digit at a time. | कृपया एक-एक अंक करके बोलें।
+Please say the ten digit mobile number, one digit at a time. | कृपया दस अंकों का मोबाइल नंबर एक-एक अंक करके बोलें।
+What is the patient's date of birth? | मरीज की जन्म तिथि क्या है?
+Please say the date of birth as day, month and year, for example, 12 March 1985. | कृपया जन्म तिथि दिन, महीना और साल में बताइए, जैसे 12 मार्च 1985।
+Please say the code, one digit at a time. | कृपया कोड एक-एक अंक करके बोलें।
+What is the patient's full name? | मरीज का पूरा नाम क्या है?
+Please say the patient's first name. | कृपया मरीज का पहला नाम बताइए।
+I heard {digits}. | मैंने {digits} सुना।
+Is that right? | क्या यह सही है?
+I could not find a patient record with that number. | इस नंबर पर कोई मरीज रिकॉर्ड नहीं मिला।
+I can register the patient now. | मैं अभी मरीज का पंजीकरण कर सकती हूँ।
+Thank you. | धन्यवाद।
+There is more than one patient on this number. | इस नंबर पर एक से ज़्यादा मरीज दर्ज हैं।
+Who is the appointment for? | अपॉइंटमेंट किसके लिए है?
+Who are you calling about? | आप किस मरीज के बारे में बात कर रहे हैं?
+I could not match that name to this number. | इस नंबर पर यह नाम नहीं मिला।
+If the patient is new to the hospital, say new patient. | अगर मरीज अस्पताल में नए हैं, तो कहें, नया मरीज।
+Otherwise say speak to staff. | नहीं तो कहें, स्टाफ से बात कराएँ।
+That date of birth does not match our records. | यह जन्म तिथि हमारे रिकॉर्ड से मेल नहीं खाती।
+Please say it again. | कृपया फिर से बताइए।
+I could not verify the patient. | मैं मरीज की पुष्टि नहीं कर सकी।
+I have the name as {name}. | मैंने नाम {name} लिखा है।
+Please say the full name again. | कृपया पूरा नाम फिर से बताइए।
+The patient is now registered. | मरीज का पंजीकरण हो गया है।
+The patient already has a record. | मरीज का रिकॉर्ड पहले से है।
+The patient number is {mrn}. | मरीज नंबर {mrn} है।
+It has been sent to your phone. | यह आपके फ़ोन पर भेज दिया गया है।
+I could not verify the code. | मैं कोड की पुष्टि नहीं कर सकी।
+That code does not match. | यह कोड मेल नहीं खाता।
+Thank you, {name}. | धन्यवाद, {name}।
+Your record is found. | आपका रिकॉर्ड मिल गया है।
+For your security, I have sent a six digit code to the mobile number on the patient's record. | आपकी सुरक्षा के लिए, मैंने मरीज के रिकॉर्ड वाले मोबाइल नंबर पर छह अंकों का कोड भेजा है।
+You have no upcoming appointments. | आपका कोई आने वाला अपॉइंटमेंट नहीं है।
+You have no upcoming appointment to change. | बदलने के लिए आपका कोई आने वाला अपॉइंटमेंट नहीं है।
+You have {count} more after that. | उसके बाद आपके {count} और अपॉइंटमेंट हैं।
+Your next appointment is with {doctor}, {clinic}, on {slot} India time. | आपका अगला अपॉइंटमेंट {clinic} में {doctor} के साथ {slot} भारतीय समय पर है।
+Shall I cancel your appointment with {doctor} on {slot} India time? | क्या मैं {slot} भारतीय समय पर {doctor} के साथ आपका अपॉइंटमेंट रद्द कर दूँ?
+I could not find a visit in the last 60 days. | पिछले 60 दिनों में कोई मुलाकात नहीं मिली।
+For your visit on {slot} India time, the bill is not ready yet. | {slot} भारतीय समय की मुलाकात का बिल अभी तैयार नहीं है।
+For your visit on {slot} India time, the bill status is: {status}. | {slot} भारतीय समय की मुलाकात के बिल की स्थिति: {status}।
+The amount is {amount} rupees. | राशि {amount} रुपये है।
+There was no lab test at your visit on {slot} India time. | {slot} भारतीय समय की मुलाकात में कोई जाँच नहीं हुई।
+Your {test} report: {status}. | आपकी {test} रिपोर्ट: {status}।
+There is no other free time with {doctor} in the next three weeks. | अगले तीन हफ़्तों में {doctor} के पास कोई और समय खाली नहीं है।
+Your appointment stays on {slot} India time. | आपका अपॉइंटमेंट {slot} भारतीय समय पर ही रहेगा।
+Your appointment with {doctor} is on {slot} India time. | {doctor} के साथ आपका अपॉइंटमेंट {slot} भारतीय समय पर है।
+{doctor} can see you on {slot} India time instead. | {doctor} आपको इसके बजाय {slot} भारतीय समय पर देख सकते हैं।
+Say yes to move it, or name another day. | समय बदलने के लिए हाँ कहें, या कोई और दिन बताइए।
+That appointment can no longer be changed. | अब यह अपॉइंटमेंट बदला नहीं जा सकता।
+That time was just taken. | वह समय अभी-अभी बुक हो गया।
+Your appointment is moved to {slot} India time. | आपका अपॉइंटमेंट {slot} भारतीय समय पर कर दिया गया है।
+Your appointment is not cancelled. | आपका अपॉइंटमेंट रद्द नहीं किया गया है।
+Your appointment is cancelled. | आपका अपॉइंटमेंट रद्द कर दिया गया है।
+A text message confirms it. | इसकी पुष्टि मैसेज से भेज दी गई है।
+I can't reach the patient records right now. | मैं अभी मरीज रिकॉर्ड तक नहीं पहुँच पा रही हूँ।
+The patient is already identified on this call. | इस कॉल पर मरीज की पहचान पहले ही हो चुकी है।
+I can't keep a waiting list on this line. | इस लाइन पर प्रतीक्षा सूची नहीं रखी जा सकती।
+Ask for the next available appointment, or say speak to staff. | अगले उपलब्ध अपॉइंटमेंट के लिए कहें, या कहें, स्टाफ से बात कराएँ।

@@ -96,6 +96,17 @@ class CatalogueTests(ConnectedCase):
         reply = self.turn("Dr Shah please")
         self.assertIn("Ophthalmology with Dr Neha Shah", reply)
 
+    def test_the_doctor_free_on_the_asked_day_wins_over_an_earlier_day(self):
+        days = sorted({s["starts"].date() for s in self.hospital.slots.values()})
+        for s in self.hospital.slots.values():  # Dr Shah is away on the first day, Dr Mehta on the second
+            if (s["doctor_id"], s["starts"].date()) in ((3, days[0]), (4, days[1])) and s["status"] == "open":
+                self.hospital.desk_book(s["id"])
+        hospital_link.step()
+        self.new_call()
+        asked = days[1].strftime("%A").lower()
+        reply = self.turn(f"eye clinic on {asked} morning")
+        self.assertIn("Ophthalmology with Dr Neha Shah has an appointment on " + days[1].strftime("%A %B %d"), reply)
+
     def test_an_unknown_doctor_hears_the_departments(self):
         self.new_call()
         self.assertEqual(self.turn("book an appointment with dr smith"),

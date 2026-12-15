@@ -97,7 +97,7 @@ hi hello hey namaste good morning afternoon evening noon ok okay yes yeah sir ma
 book booking booked get have take make schedule fix arrange reserve give see meet visit consult consultation
 appointment appointments slot slots time timing dr clinic department specialist physician checkup general medicine
 eye eyes ophthalmologist ophthalmology family gp shah rao paediatrics pediatrics paediatrician pediatrician
-orthopaedics orthopedics orthopaedic orthopedic dermatology dermatologist ent for with at in on of from by today tomorrow day after next this
+orthopaedics orthopedics orthopaedic orthopedic ortho dermatology dermatologist ent skin bone bones children kids for with at in on of from by today tomorrow day after next this
 coming week weekend monday tuesday wednesday thursday friday saturday sunday mother father mom mum dad son daughter
 wife husband child kid baby brother sister grandmother grandfather grandma grandpa parents myself someone is it
 possible there available earliest soon soonest as early late and or one
@@ -106,7 +106,8 @@ shaam dopahar aankh aankhon liye appointment
 मुझे हमें मैं मेरे मेरी मेरा अपने अपनी को के की का से में पर है हैं हो चाहिए चाहता चाहती करना करनी करवाना करवानी कराना
 लेना लेनी मिलना मिलने दिखाना दिखाने दिखवाना बुक अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट डॉक्टर डॉ डाक्टर क्लिनिक विभाग आँख आंख
 आँखों आंखों नेत्र सामान्य जनरल मेडिसिन फिजिशियन कल आज परसों सुबह दोपहर शाम कृपया प्लीज जी हाँ हां एक माँ मां मम्मी पिता
-पापा बेटे बेटा बेटी पत्नी पति दादी दादा नानी नाना भाई बहन लिए वाले वाला शाह राव चेकअप जांच
+पापा बेटे बेटा बेटी पत्नी पति दादी दादा नानी नाना भाई बहन लिए वाले वाला शाह राव चेकअप जांच हड्डी हड्डियों त्वचा
+स्किन बच्चों बच्चे शिशु ईएनटी विशेषज्ञ
 """.split())
 BOOKING_SIGNAL = frozenset(spelling(w) for w in """
 book booking appointment appointments consult consultation see meet visit schedule slot slots checkup dr physician

@@ -5,6 +5,7 @@ import triage
 import registry
 import waitlist
 import hospital_link
+import hospital_desk
 from returning import spoken
 from registry_mail import delivery_worker
 from psycopg.rows import dict_row
@@ -438,13 +439,14 @@ def choose_department(db):
 
 
 def first_free(db, rows, day, period):
-    """Of several doctors in one department, the one with the earliest time the caller can have."""
-    best = None
-    for row in rows:
-        slots = waitlist.choices(db, row[0], day, period, limit=1) or waitlist.choices(db, row[0], None, period, limit=1)
-        if slots and (best is None or slots[0] < best[0]):
-            best = (slots[0], row)
-    return best[1] if best else rows[0]
+    """Of several doctors in one department, the one free first on the day and time of day the caller asked for;
+    only when none of them is free then, the one free first on any day."""
+    for wanted in ((day, period), (None, period), (None, "any")):
+        free = [(slots[0], index) for index, row in enumerate(rows)
+                for slots in [waitlist.choices(db, row[0], *wanted, limit=1)] if slots]
+        if free:
+            return rows[min(free)[1]]
+    return rows[0]
 
 
 def confirmed_reply(db, ref, language):
@@ -545,6 +547,8 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         # A clinic named on its own, or a plain request to book or see a doctor: every word is from a closed
         # administrative vocabulary (no symptom or distress words), so there is no free speech to screen.
         intent = "book"
+    elif text and hospital_link.connected() and hospital_desk.plain_answer(db, turn.call_id, words):
+        pass  # a mobile number, date of birth, code or yes/no answer while identifying the caller
     elif text and words not in WAIT_COMMANDS | OPTIONS.keys() | ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
             intent = booking_intent(text)
@@ -565,7 +569,17 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, FRONT_DESK_BOOKING)
     hint = "" if connected else WAITLIST_HINT
     linked, mode, channel = db.execute("SELECT registry_patient,registry_mode,channel FROM calls WHERE id=%s",(turn.call_id,)).fetchone()
-    asked = "lookup" if registry.LOOKUP.search(words) else None
+    if connected:
+        # Callers are found in (or registered into) the hospital's own records by voice; Vocura's registry, intake
+        # and return codes are not used.
+        desk = hospital_desk.turn(db, turn, words, language, request_handoff)
+        if desk is hospital_desk.READY:
+            follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language)
+            return hospital_desk.greeting(db, turn.call_id) + " " + follow
+        if desk is not None:
+            return desk
+        linked = mode = None
+    asked = None if connected else "lookup" if registry.LOOKUP.search(words) else None
     if channel=="phone" and not linked and (asked or mode):
         return request_handoff(db, turn.call_id, "Existing patient record lookup requested")
     if asked and not linked:
@@ -574,7 +588,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return "Please complete Patient identification on this page. Once verified, you can continue booking on this call."
     if linked and asked:
         return "Your patient identity is verified for this call."
-    returning = return_turn(db, turn, words)
+    returning = None if connected else return_turn(db, turn, words)
     if returning is not None:
         return returning
     heard = set(clean(turn.text).split())
@@ -583,7 +597,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         and not BOOKING_QUESTION.search(words) and not heard & BOOKING_HINDI)):
         # Hindi rows are searched with the caller's own Devanagari, not the English command it normalised to.
         return answer_question(db, turn.model_copy(update={"text": clean(turn.text) if language == "hi-IN" else words}), language)
-    intake_reply = None if linked else intake_turn(db, turn, words, request_handoff)
+    intake_reply = None if linked or connected else intake_turn(db, turn, words, request_handoff)
     if intake_reply is not None:
         return intake_reply
     resumed = db.execute("SELECT call_id FROM intake WHERE handling_call=%s", (turn.call_id,)).fetchone()
@@ -597,6 +611,8 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
     clinic, day, period, options, valid, heard, visit_type = db.execute("""SELECT clinic,preferred_date,period,
         slot_choices,offer_expires_at>clock_timestamp(),heard_offer,nullif(intake_reason,'') FROM calls WHERE id=%s""",
         (turn.call_id,)).fetchone()
+    if words in WAIT_COMMANDS and connected:
+        return "I can't keep a waiting list on this line. Ask for the next available appointment, or say speak to staff."
     if words in WAIT_COMMANDS:
         if not linked:
             if channel=="phone":
@@ -691,6 +707,9 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return "I have cleared that offer. Ask for the next available appointment to start again."
     if intent != "book":
         return "How can I help you today?"
+    if connected and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
+        # Who the appointment is for comes first: the hospital books only for a patient on its records.
+        return hospital_desk.begin(db, turn.call_id, "book")
     ensure_slots(db)
     slots = waitlist.choices(db, clinic, day, period)
     department, doctor = db.execute("SELECT department,clinician FROM clinics WHERE id=%s",(clinic,)).fetchone()
@@ -773,7 +792,7 @@ def run_turn(turn):
         if reply and handoff and not is_triage:
             fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
     return {"reply": localize(reply) if state[2] == "hi-IN" else reply, "fallback_after": fallback_after,
-            "triage": is_triage, "awaiting_digits": reply.endswith(VERIFY)}
+            "triage": is_triage, "awaiting_digits": reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)}
 
 
 NOT_CONFIRMED = ("I could not confirm the outcome of that request. I will not make another booking on my own. "

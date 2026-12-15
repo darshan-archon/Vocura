@@ -155,7 +155,7 @@ def follow_changes(db):
 def step(full=False):
     """One sync pass: the change feed, or everything again every five minutes (and after a restart)."""
     with psycopg.connect() as db:
-        db.execute("SELECT pg_advisory_xact_lock(870042)")
+        db.execute("SELECT pg_advisory_xact_lock(870047)")  # one sync at a time; not the audit lock (870042)
         db.execute("INSERT INTO hospital_link DEFAULT VALUES ON CONFLICT DO NOTHING")
         stale = db.execute("""SELECT full_sync_at IS NULL OR full_sync_at<now()-interval '5 minutes'
             FROM hospital_link""").fetchone()[0]

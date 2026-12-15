@@ -13,7 +13,7 @@ type Access = {call: string, secret: string}
 
 export default function Patient() {
   const current = useRef<Room | null>(null)
-  const [hospital, setHospital] = useState<{name: string, name_hi: string} | null>(null)
+  const [hospital, setHospital] = useState<{name: string, name_hi: string, connected?: boolean} | null>(null)
   const [language, setLanguage] = useState('en-IN')
   const [status, setStatus] = useState('Ready to call')
   const [failure, setFailure] = useState('')
@@ -189,7 +189,8 @@ export default function Patient() {
       <aside className="side">
         <VisitSlip lang={lang} active={active} progress={progress} staff={active ? staffNote : ''}/>
         {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear the slip for a new call'}</button>}
-        <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>
+        {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}
+        {!hospital?.connected && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
         <p className="fine">{t.consent}</p>
         <p className="fine credit">{lang === 'hi' ? 'रिसेप्शन सेवा: Vocura' : 'Reception by Vocura'}</p>
       </aside>

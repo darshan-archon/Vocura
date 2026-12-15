@@ -211,6 +211,13 @@ CREATE TABLE IF NOT EXISTS hospital_link (
     id boolean PRIMARY KEY DEFAULT true CHECK (id), cursor bigint NOT NULL DEFAULT 0,
     enabled boolean NOT NULL DEFAULT true, synced_at timestamptz, full_sync_at timestamptz, problem text
 );
+-- A caller identifying themselves by voice against the hospital's records (hospital_desk.py).
+CREATE TABLE IF NOT EXISTS hospital_sessions (
+    call_id uuid PRIMARY KEY REFERENCES calls, stage text NOT NULL, purpose text NOT NULL,
+    phone text, candidates jsonb, patient bigint, name text, born date, intro text,
+    code_digest text, failures integer NOT NULL DEFAULT 0, target bigint, new_slot bigint,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
 -- A hospital slot is offered while the hospital has it open; Vocura's own clinics keep their weekday hours.
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
     WHERE c.active AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'

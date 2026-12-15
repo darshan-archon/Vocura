@@ -6,7 +6,9 @@ from psycopg.types.json import Jsonb
 KINDS = frozenset("""turn.received knowledge.answered knowledge.abstained knowledge.conflict
     supervision.connected supervision.left supervision.failed supervision.granted handoff.connection_lost handoff.handback handoff.requested handoff.alerted handoff.accepted handoff.token_issued handoff.joined
     handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded
-    booking.failed booking.unknown booking.reconciled notification.queued notification.failed""".split())
+    booking.failed booking.unknown booking.reconciled notification.queued notification.failed
+    hospital.lookup hospital.identified hospital.verification_failed hospital.registered hospital.code_sent
+    hospital.rescheduled hospital.cancelled""".split())
 BOOKING_TRANSACTION_FAILED = "booking_transaction_failed"
 SECRET = re.compile(r"code|token|secret|password", re.I)
 
