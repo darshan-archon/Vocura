@@ -4,6 +4,7 @@ import staff_stream
 import triage
 import registry
 import waitlist
+import hospital_link
 from returning import spoken
 from registry_mail import delivery_worker
 from psycopg.rows import dict_row
@@ -77,6 +78,14 @@ async def lifespan(app):
         bootstrap(db)
         migrate_callbacks(db)
         seed_knowledge(db)
+        hospital_link.prepare(db)
+    tasks = []
+    if hospital_link.connected():
+        try:
+            await asyncio.to_thread(hospital_link.step, True)
+        except psycopg.Error:
+            logging.exception("First hospital sync failed")
+        tasks.append(asyncio.create_task(hospital_link.follow()))
     worker = asyncio.create_task(reminder_worker())
     delivery = asyncio.create_task(run_demo_delivery())
     routing = asyncio.create_task(triage.monitor())
@@ -88,7 +97,9 @@ async def lifespan(app):
         delivery.cancel()
         routing.cancel()
         mail.cancel()
-        await asyncio.gather(mail, routing, delivery, worker, return_exceptions=True)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(mail, routing, delivery, worker, *tasks, return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -158,14 +169,15 @@ class Intake(BaseModel):
 @app.get("/api/hospital")
 def hospital():
     """The hospital this reception line answers for, as callers should see it."""
-    return {"name": os.environ.get("HOSPITAL_NAME") or "Hospital", "name_hi": os.environ.get("HOSPITAL_NAME_HI") or "अस्पताल"}
+    return {"name": os.environ.get("HOSPITAL_NAME") or "Hospital", "name_hi": os.environ.get("HOSPITAL_NAME_HI") or "अस्पताल",
+            "connected": hospital_link.connected()}
 
 
 @app.get("/api/clinics")
 def clinics():
     with psycopg.connect() as db:
         return [{"id":i,"label":d+" · "+c} for i,d,c in
-                db.execute("SELECT id,department,clinician FROM clinics ORDER BY id DESC")]
+                db.execute("SELECT id,department,clinician FROM clinics WHERE active ORDER BY his_doctor NULLS FIRST, id DESC")]
 
 
 class ReminderGuide(BaseModel):
@@ -287,8 +299,12 @@ def join(intake: Intake = Intake(), language: Literal["en-IN","hi-IN"] | None = 
             WHERE opened_at>now()-interval '15 minutes'""").fetchone()
         if active >= int(os.getenv("MAX_ACTIVE_CALLS","12")) or recent >= int(os.getenv("MAX_CALLS_PER_MINUTE","20")):
             raise HTTPException(429, "Reception is at capacity. Please try again shortly.", headers={"Retry-After":"60"})
-        if not db.execute("SELECT 1 FROM clinics WHERE id=%s",(intake.clinic,)).fetchone():
+        # A clinic id, or a department code ("general") answered by its first doctor on duty in connected mode.
+        clinic = db.execute("""SELECT id FROM clinics WHERE active AND (id=%s OR department_code=%s)
+            ORDER BY id=%s DESC, his_doctor LIMIT 1""",(intake.clinic,intake.clinic,intake.clinic)).fetchone()
+        if not clinic:
             raise HTTPException(422,"Unknown clinic")
+        intake.clinic = clinic[0]
         db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language,channel)
             VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s,%s)""",
             (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language,intake.channel))
@@ -404,7 +420,42 @@ def request_handoff(db, call_id, reason):
         return "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
     if reason == "Clinical question for staff":
         return "I can't assess symptoms, interpret reports or give medical advice. I have asked staff to help you."
+    if reason == FRONT_DESK_BOOKING:
+        return "Appointments are being booked at the front desk right now. I have asked the front desk to take your call. Please stay on the line."
     return "I have requested a staff member. Please stay on the call. If nobody joins, contact the front desk directly."
+
+
+FRONT_DESK_BOOKING = "Front desk booking"
+WAITLIST_HINT = " Say join waitlist to save your preferences."
+
+
+def choose_department(db):
+    if not hospital_link.connected():
+        return "Please choose General medicine with Dr Rao or Eye clinic with Dr Shah."
+    names = [row[0] for row in db.execute("""SELECT department FROM clinics WHERE active
+        GROUP BY department ORDER BY min(his_doctor)""")]
+    return "Which department would you like: " + (", ".join(names[:-1]) + " or " + names[-1] if len(names) > 1 else "".join(names)) + "?"
+
+
+def first_free(db, rows, day, period):
+    """Of several doctors in one department, the one with the earliest time the caller can have."""
+    best = None
+    for row in rows:
+        slots = waitlist.choices(db, row[0], day, period, limit=1) or waitlist.choices(db, row[0], None, period, limit=1)
+        if slots and (best is None or slots[0] < best[0]):
+            best = (slots[0], row)
+    return best[1] if best else rows[0]
+
+
+def confirmed_reply(db, ref, language):
+    """What the caller hears once the hospital system has the appointment: where to go and how to prepare."""
+    department, location, preparation, preparation_hi = db.execute("""SELECT c.department, c.location, c.preparation,
+        c.preparation_hi FROM bookings b JOIN clinics c ON c.id=b.clinic WHERE b.ref=%s""", (ref,)).fetchone()
+    reply = f"Your {department} appointment is confirmed. The details are in a text message to your phone."
+    if location:
+        reply += f" On the day, please come to {location}."
+    preparation = preparation_hi if language == "hi-IN" and preparation_hi else preparation
+    return reply + (" " + preparation if preparation else "")
 
 
 OPTIONS = {"option one":0, "option two":1, "option three":2,
@@ -508,6 +559,11 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return ""
     if PUBLIC_DIRECTIONS.fullmatch(inquiry) or PUBLIC_PROCEDURE.fullmatch(inquiry):
         return answer_question(db, turn, language)
+    connected = hospital_link.connected()
+    if (intent in {"availability", "book"} or offered) and hospital_link.switched_off(db):
+        # The hospital switched voice booking off: the front desk takes the call, as it would without Vocura.
+        return request_handoff(db, turn.call_id, FRONT_DESK_BOOKING)
+    hint = "" if connected else WAITLIST_HINT
     linked, mode, channel = db.execute("SELECT registry_patient,registry_mode,channel FROM calls WHERE id=%s",(turn.call_id,)).fetchone()
     asked = "lookup" if registry.LOOKUP.search(words) else None
     if channel=="phone" and not linked and (asked or mode):
@@ -568,17 +624,22 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
                 f"Accept by {expires.astimezone(ZoneInfo('Asia/Kolkata')):%I:%M %p} India time. "
                 "Say accept waitlist offer or decline waitlist offer.")
     if intent in {"availability", "book"}:
-        matches = natural.mentioned_clinics(db.execute("SELECT id,department,clinician FROM clinics").fetchall(), scheduling_words)
+        rows = db.execute("""SELECT id,department,clinician,department_code,clinician_hi FROM clinics WHERE active
+            ORDER BY his_doctor NULLS FIRST, id""").fetchall()
+        matches = natural.mentioned_clinics(rows, scheduling_words)
         unknown_doctor = natural.unknown_doctor(scheduling_words, matches)
         named_request = natural.names_unknown_place(scheduling_words)
+        asked_day, asked_period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+        if len(matches) > 1 and len({row[3] for row in matches}) == 1:
+            # One department with several doctors: offer whoever is free first, as the front desk would.
+            matches = [first_free(db, matches, asked_day or day, asked_period or period)]
         if len(matches) > 1 or unknown_doctor or (named_request and not matches and not booking):
             db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
-            return "Please choose General medicine with Dr Rao or Eye clinic with Dr Shah."
+            return choose_department(db)
         if matches and matches[0][0] != clinic:
             clinic = matches[0][0]
             db.execute("UPDATE calls SET clinic=%s,offered=NULL WHERE id=%s", (clinic,turn.call_id))
             offered = None
-        asked_day, asked_period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
         if (asked_day and asked_day != day) or (asked_period and asked_period != period):
             # "tomorrow morning", "कल सुबह", "on Friday": search that day and time of day from now on.
             day, period = asked_day or day, asked_period or period
@@ -604,8 +665,12 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
     if offered and words in CONFIRM:
         ref = waitlist.book(db, owner, offered, visit_type=visit_type, op=turn.turn_id, call=turn.call_id, clinic=clinic) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
+        if not ref and hospital_link.switched_off(db):
+            return request_handoff(db, turn.call_id, FRONT_DESK_BOOKING)
         if not ref:
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."
+        if connected:
+            return confirmed_reply(db, ref, language)
         patient = linked or db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
             (owner,)).fetchone()[0]
@@ -637,15 +702,15 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
             db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes'
                 WHERE id=%s""", (nearest[0], nearest, turn.call_id))
             return (f"There are no available slots for those preferences. The next available time for {department} "
-                    f"with {doctor} is {spoken(nearest[0])}. Say yes confirm to book. Say join waitlist to save your preferences.")
+                    f"with {doctor} is {spoken(nearest[0])}. Say yes confirm to book." + hint)
     if not slots:
-        return "There are no available slots. Say join waitlist to save your preferences."
+        return "There are no available slots." + hint
     db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes'
         WHERE id=%s""", (slots[0], slots, turn.call_id))
     reply = f"{department} with {doctor} has an appointment on {spoken(slots[0])}. Say yes confirm to book this slot."
     for label, slot in zip(("two","three"),slots[1:]):
         reply += f" Say option {label} for {spoken(slot)}."
-    return reply + " Say join waitlist to save your preferences."
+    return reply + hint
 
 
 def stale_session(db, call):
@@ -739,6 +804,12 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
         turn = db.execute("SELECT reply,grant_id FROM turns WHERE call_id=%s AND turn_id=%s", (call, turn_id)).fetchone()
         attempt = db.execute("SELECT status FROM booking_attempts WHERE coalesce(turn_id,op_id)=%s AND call_id=%s", (turn_id, call)).fetchone()
         status = attempt[0] if attempt else "none" if turn else "unknown"
+        if status == "unknown" and hospital_link.connected():
+            # Nothing committed here, but the hospital may have booked it before the answer was lost.
+            adopted = waitlist.adopt(db, call, turn_id)
+            if adopted:
+                db.commit()
+                return {"status": "succeeded", "reply": say(confirmed_reply(db, adopted, row[0]))}
         if turn:
             reply = turn[0]
             if (turn[1] and not db.execute("""SELECT 1 FROM caller_access WHERE id=%s AND used_by=%s
@@ -947,7 +1018,8 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
         return transfer_state(db,call)
 
 
-PRIORITY = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review", "Caller requested staff": "Routine"}
+PRIORITY = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review", "Caller requested staff": "Routine",
+            FRONT_DESK_BOOKING: "Routine"}
 
 
 @app.get("/api/staff/handoffs")

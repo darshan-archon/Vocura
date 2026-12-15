@@ -50,9 +50,17 @@ services:
       PUBLIC_LIVEKIT_URL: ${PUBLIC_LIVEKIT_URL:-}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
+      # Connected to the hospital system by default. Set HOSPITAL_API_URL= (empty) in .env to use Vocura's own
+      # two clinics instead. The address reaches the server process only, so `docker compose exec api python -m
+      # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
+      HOSPITAL_SYSTEM_URL: ${HOSPITAL_API_URL-http://hospital:8100}
+      HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+    command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000"]
     depends_on:
       db:
         condition: service_healthy
+      hospital:
+        condition: service_started
   # The hospital's own system (records, front-office screens, API). Vocura connects to it like any hospital software.
   hospital:
     build: ./services/hospital

@@ -1,0 +1,219 @@
+"""The connector to the hospital system (services/hospital; design in docs/HOSPITAL_SYSTEM.md).
+
+With HOSPITAL_API_URL set, Vocura runs connected: the hospital's doctors are its clinics, the hospital's open slots
+are the only times it offers, and each booking is written to the hospital system inside the caller's turn, under
+an idempotency key, before Vocura commits its own copy. Vocura's clinics and slots tables become a working copy
+that `follow` keeps current from the hospital's change feed, so a slot booked at the front desk stops being
+offered within a few seconds. Without the URL nothing here runs and Vocura uses its own two clinics.
+"""
+import asyncio
+import logging
+import os
+
+import httpx
+import psycopg
+
+import hindi
+
+PREFIX = "h-"  # Vocura clinic id of a hospital doctor: h-<doctor code>
+VISIT_TYPES = {"Follow-up": "follow-up", "referral": "referral"}
+
+
+class Refused(Exception):
+    """The hospital system answered no (slot taken, unknown patient, locked). Nothing was written there."""
+
+    def __init__(self, error):
+        super().__init__(error)
+        self.error = error
+
+
+class Disabled(Exception):
+    """The hospital switched the Vocura integration off. Nothing was written there."""
+
+
+class Unreachable(Exception):
+    """No answer or an error: a write may or may not have happened."""
+
+
+transport = None  # tests put an httpx.MockTransport here
+
+
+def connected():
+    return bool(os.environ.get("HOSPITAL_API_URL"))
+
+
+def request(method, path, key=None, **kwargs):
+    headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", "")}
+    if key:
+        headers["Idempotency-Key"] = str(key)
+    try:
+        with httpx.Client(base_url=os.environ["HOSPITAL_API_URL"].rstrip("/") + "/api/v1", transport=transport,
+                          timeout=float(os.environ.get("HOSPITAL_TIMEOUT", "5"))) as client:
+            response = client.request(method, path, headers=headers, **kwargs)
+    except httpx.HTTPError as exc:
+        raise Unreachable(type(exc).__name__) from exc
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    error = body.get("error") if isinstance(body, dict) else None
+    if response.status_code == 403 and error == "integration_disabled":
+        raise Disabled()
+    if response.status_code in (404, 409, 422, 429) and error:
+        raise Refused(error)
+    if response.status_code >= 300 or body is None:
+        raise Unreachable(f"HTTP {response.status_code}")
+    return body
+
+
+# ------------------------------------------------------------------ working copy
+
+def prepare(db):
+    """At startup: the clinics in use are the hospital's when connected, Vocura's own otherwise."""
+    db.execute("INSERT INTO hospital_link DEFAULT VALUES ON CONFLICT DO NOTHING")
+    if connected():
+        db.execute("UPDATE clinics SET active=false WHERE source='local' AND active")
+    else:
+        db.execute("UPDATE clinics SET active=(source='local') WHERE active<>(source='local')")
+    remember_names(db)
+
+
+def remember_names(db):
+    """Hindi replies name hospital departments, doctors and places the way the hospital spells them in Hindi."""
+    for row in db.execute("""SELECT department, department_hi, clinician, clinician_hi, location, location_hi,
+            preparation, preparation_hi FROM clinics WHERE source='hospital'"""):
+        for english, hindi_text in zip(row[::2], row[1::2]):
+            if english and hindi_text:
+                hindi.VALUES[english] = hindi_text
+                hindi.VALUES[english.lower()] = hindi_text
+
+
+def sync_catalogue(db):
+    departments = {d["id"]: d for d in request("GET", "/departments")}
+    doctors = request("GET", "/doctors")
+    for doctor in doctors:
+        d = departments[doctor["department_id"]]
+        db.execute("""INSERT INTO clinics(id,department,clinician,hours,source,active,department_code,department_hi,
+                clinician_hi,his_doctor,location,location_hi,preparation,preparation_hi)
+            VALUES (%s,%s,%s,'{}','hospital',true,%s,%s,%s,%s,%s,%s,%s,%s)
+            ON CONFLICT (id) DO UPDATE SET department=excluded.department, clinician=excluded.clinician,
+                source='hospital', active=true, department_code=excluded.department_code,
+                department_hi=excluded.department_hi, clinician_hi=excluded.clinician_hi, his_doctor=excluded.his_doctor,
+                location=excluded.location, location_hi=excluded.location_hi, preparation=excluded.preparation,
+                preparation_hi=excluded.preparation_hi""",
+            (PREFIX + doctor["code"], d["name"], doctor["name"], d["code"], d["name_hi"], doctor["name_hi"],
+             doctor["id"], d["location"], d["location_hi"], d["preparation"], d["preparation_hi"]))
+    working = [PREFIX + doctor["code"] for doctor in doctors]
+    db.execute("UPDATE clinics SET active=(id=ANY(%s)) WHERE active<>(id=ANY(%s))", (working, working))
+    # Reminders and the staff console read what to bring and where to go from reminder_guides.
+    db.execute("""INSERT INTO reminder_guides(clinic,visit_type,documents,preparation,location,approved_by)
+        SELECT c.id, t.kind,
+            CASE t.kind WHEN 'referral' THEN 'Photo ID, appointment confirmation and referral letter'
+                WHEN 'Follow-up' THEN 'Photo ID, appointment confirmation and previous visit summary'
+                ELSE 'Photo ID and appointment confirmation' END,
+            c.preparation, c.location, 'hospital system'
+        FROM clinics c CROSS JOIN (VALUES ('New visit'),('Follow-up'),('referral'),('General visit')) t(kind)
+        WHERE c.source='hospital'
+        ON CONFLICT (clinic,visit_type) DO UPDATE SET preparation=excluded.preparation, location=excluded.location""")
+    remember_names(db)
+
+
+def store_slots(db, rows):
+    """rows: (hospital slot id, hospital doctor id, starts, status)."""
+    if not rows:
+        return
+    ids, doctors, starts, statuses = map(list, zip(*rows))
+    db.execute("""INSERT INTO slots(starts,clinic,his_id,his_status)
+        SELECT r.starts::timestamp, c.id, r.his_id, r.status
+        FROM unnest(%s::bigint[],%s::int[],%s::text[],%s::text[]) r(his_id,doctor,starts,status)
+        JOIN clinics c ON c.his_doctor=r.doctor
+        ON CONFLICT (clinic,starts) DO UPDATE SET his_id=excluded.his_id, his_status=excluded.his_status""",
+               (ids, doctors, starts, statuses))
+
+
+def sync_slots(db):
+    """Read every slot of the next three weeks. The hospital answers with the change-feed position its snapshot
+    was read at, so following the feed from there misses nothing."""
+    data = request("GET", "/slots", params={"status": "any"})
+    store_slots(db, [(s["id"], s["doctor_id"], s["starts"], s["status"]) for s in data["slots"]])
+    db.execute("UPDATE hospital_link SET cursor=%s, full_sync_at=now()", (data["cursor"],))
+
+
+def follow_changes(db):
+    cursor = db.execute("SELECT cursor FROM hospital_link").fetchone()[0]
+    while True:
+        data = request("GET", "/changes", params={"after": cursor, "limit": 500})
+        if data["reset"]:
+            return sync_slots(db)
+        store_slots(db, [(c["slot_id"], c["doctor_id"], c["starts"], c["slot_status"]) for c in data["changes"]])
+        cursor = data["cursor"]
+        db.execute("UPDATE hospital_link SET cursor=%s", (cursor,))
+        if len(data["changes"]) < 500:
+            return
+
+
+def step(full=False):
+    """One sync pass: the change feed, or everything again every five minutes (and after a restart)."""
+    with psycopg.connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(870042)")
+        db.execute("INSERT INTO hospital_link DEFAULT VALUES ON CONFLICT DO NOTHING")
+        stale = db.execute("""SELECT full_sync_at IS NULL OR full_sync_at<now()-interval '5 minutes'
+            FROM hospital_link""").fetchone()[0]
+        try:
+            with db.transaction():
+                if full or stale:
+                    sync_catalogue(db)
+                    sync_slots(db)
+                else:
+                    follow_changes(db)
+            db.execute("UPDATE hospital_link SET enabled=true, problem=NULL, synced_at=now()")
+        except Disabled:
+            db.execute("UPDATE hospital_link SET enabled=false, problem='integration_disabled', synced_at=now()")
+        except Unreachable as exc:
+            db.execute("UPDATE hospital_link SET problem=%s", (str(exc),))
+
+
+async def follow():
+    while True:
+        try:
+            await asyncio.to_thread(step)
+        except (psycopg.Error, Refused, KeyError, ValueError):
+            logging.exception("Hospital sync failed")
+        await asyncio.sleep(2)
+
+
+def switched_off(db):
+    """True while the hospital has the Vocura integration switched off: calls go to the front desk."""
+    return connected() and not db.execute("SELECT coalesce(bool_and(enabled), true) FROM hospital_link").fetchone()[0]
+
+
+def mark_off(db):
+    db.execute("UPDATE hospital_link SET enabled=false, problem='integration_disabled'")
+
+
+# ------------------------------------------------------------------ writes
+
+def book(db, ref, op, call):
+    """Write booking `ref` (inserted, not yet committed) to the hospital system as the identified caller's
+    appointment. Raises Refused or Disabled (nothing written there) or Unreachable (unknown)."""
+    slot, patient, visit = db.execute("""SELECT s.his_id, c.his_patient, b.visit_type FROM bookings b
+        JOIN slots s ON s.clinic=b.clinic AND s.starts=b.starts, calls c WHERE b.ref=%s AND c.id=%s""",
+                                      (ref, call)).fetchone()
+    if patient is None:
+        raise Refused("patient_not_identified")
+    made = request("POST", "/appointments", key=op,
+                   json={"slot_id": slot, "patient_id": patient, "visit_type": VISIT_TYPES.get(visit, "new")})
+    db.execute("UPDATE bookings SET his_appointment=%s WHERE ref=%s", (made["id"], ref))
+    db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (slot,))
+    return made
+
+
+def refused(db, clinic, starts, error):
+    if error == "slot_taken":
+        db.execute("UPDATE slots SET his_status='booked' WHERE clinic=%s AND starts=%s", (clinic, starts))
+
+
+def find(op):
+    """The hospital's appointment made under idempotency key `op`, if any (for a turn whose answer was lost)."""
+    found = request("GET", "/appointments", params={"idempotency_key": str(op)})
+    return found[0] if found else None

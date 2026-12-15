@@ -2,6 +2,7 @@
 from uuid import uuid4
 
 import audit
+import hospital_link
 from notifications import notify_booking
 
 
@@ -114,7 +115,7 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
         raise ValueError("a booking needs its clinic or a waitlist offer")
     reference = "V-" + uuid4().hex[:10].upper()
 
-    def write():
+    def insert():
         row = db.execute("""INSERT INTO bookings(ref,call_id,clinic,starts,visit_type)
             SELECT %s,%s,s.clinic,s.starts,coalesce((SELECT visit_type FROM appointment_waitlist WHERE id=%s),%s)
             FROM schedulable_slots s WHERE s.starts=%s
@@ -123,9 +124,24 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
             AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE clinic=s.clinic AND starts=s.starts) AND %s::bigint IS NULL
               OR EXISTS(SELECT 1 FROM appointment_waitlist w JOIN demo_patients p ON p.patient_no=w.patient
                   WHERE w.clinic=s.clinic AND w.starts=s.starts AND w.id=%s AND p.origin_call=%s AND w.expires>clock_timestamp()))
-            ON CONFLICT DO NOTHING RETURNING ref""",
+            ON CONFLICT DO NOTHING RETURNING ref, clinic, (SELECT source FROM clinics WHERE id=bookings.clinic)""",
             (reference, owner, offer_id, visit_type, slot, clinic, offer_id, offer_id, offer_id, owner)).fetchone()
-        return row and row[0]
+        return row
+
+    def write():
+        # A hospital doctor's slot is booked in the hospital system first, inside a savepoint with the local row:
+        # a refusal there undoes the local row, and no answer at all makes the whole turn's outcome unknown.
+        try:
+            with db.transaction():
+                row = insert()
+                if row and row[2] == "hospital":
+                    hospital_link.book(db, row[0], op, call or owner)
+                return row and row[0]
+        except hospital_link.Refused as refused:
+            hospital_link.refused(db, clinic, slot, refused.error)
+        except hospital_link.Disabled:
+            hospital_link.mark_off(db)
+        return None
 
     op = op or uuid4()
     saved = attempt(db, op, call or owner, kind, slot, write)
@@ -135,3 +151,31 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
         db.execute("""DELETE FROM appointment_waitlist w USING demo_patients p
             WHERE w.patient=p.patient_no AND p.origin_call=%s""", (owner,))
         return reference
+
+
+def adopt(db, call, op):
+    """A turn whose write timed out rolled back here, but the hospital may still have booked it. Look the
+    appointment up by the turn's idempotency key and keep it, so the caller hears the real outcome."""
+    try:
+        found = hospital_link.find(op)
+    except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused):
+        return None
+    if not found:
+        return None
+    reference = "V-" + uuid4().hex[:10].upper()
+    row = db.execute("""INSERT INTO bookings(ref,call_id,clinic,starts,visit_type,his_appointment)
+        SELECT %s,%s,c.id,%s::timestamp,%s,%s FROM clinics c WHERE c.his_doctor=%s
+        ON CONFLICT DO NOTHING RETURNING ref, starts""",
+        (reference, call, found["starts"], {"follow-up": "Follow-up", "referral": "referral"}.get(found["visit_type"]),
+         found["id"], found["doctor_id"])).fetchone()
+    if not row:
+        return db.execute("SELECT ref FROM bookings WHERE his_appointment=%s OR call_id=%s", (found["id"], call)).fetchone()[0]
+    db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (found["slot_id"],))
+    db.execute("""INSERT INTO booking_attempts(turn_id,call_id,kind,slot,status,ref)
+        VALUES (%s,%s,'book',%s::timestamp AT TIME ZONE 'Asia/Kolkata','succeeded',%s)
+        ON CONFLICT(call_id,(coalesce(turn_id,op_id))) DO UPDATE SET status='succeeded',ref=excluded.ref""",
+               (op, call, row[1], reference))
+    db.execute("INSERT INTO events(ref) VALUES (%s)", (reference,))
+    notify_booking(db, reference, row[1], "Confirmation")
+    audit.record(db, call, "booking.reconciled", op=str(op), ref=reference, hospital_appointment=found["reference"])
+    return reference

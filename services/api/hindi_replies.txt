@@ -158,3 +158,11 @@ This request requires patient visit management permission. | यह अनुर
 There is no upcoming reminder. | कोई आगामी रिमाइंडर नहीं है।
 Your reminder is pending. | आपका रिमाइंडर अभी भेजा जाना है।
 Your reminder is in your messages. | आपका रिमाइंडर आपके संदेशों में है।
+Appointments are being booked at the front desk right now. | इस समय अपॉइंटमेंट फ्रंट डेस्क पर बुक हो रहे हैं।
+I have asked the front desk to take your call. | मैंने फ्रंट डेस्क से आपकी कॉल लेने के लिए कहा है।
+Please stay on the line. | कृपया लाइन पर बने रहें।
+Which department would you like: {departments}? | आप किस विभाग में दिखाना चाहेंगे: {departments}?
+Your {clinic} appointment is confirmed. | {clinic} में आपके अपॉइंटमेंट की पुष्टि हो गई है।
+The details are in a text message to your phone. | पूरी जानकारी आपके फ़ोन पर मैसेज से भेज दी गई है।
+On the day, please come to {location}. | मुलाक़ात के दिन कृपया {location} आएँ।
+The next available time for {clinic} with {doctor} is {slot} India time. | {doctor} के साथ {clinic} में अगला उपलब्ध समय {slot} भारतीय समय है।

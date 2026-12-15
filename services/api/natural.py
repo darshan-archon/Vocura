@@ -22,7 +22,8 @@ def fold(words):
     return spelling(words)
 
 
-# Everyday names per clinic id. Matched as whole words in the folded caller text.
+# Everyday names per department code (Vocura's own clinics use their id). Matched as whole words in the folded
+# caller text. Body-part words appear only inside a department phrase ("skin dr"), never alone.
 CLINIC_ALIASES = {
     "eye": ["eye clinic", "eye dr", "eye specialist", "eye checkup", "eyes?",
             # Speech recognition often hears "eye clinic" as "I clinic", or as one word, "iClinic".
@@ -30,19 +31,43 @@ CLINIC_ALIASES = {
             "shah", "netra", "aankh\\w*", "आंख[\u0900-\u097f]*", "नेत्र"],
     "general": ["general medicine", "general physician", "general dr", "general checkup", "family dr", "physician",
                 "gp", "general", "medicine", "rao", "samanya", "सामान्य", "जनरल", "मेडिसिन", "फिजिशियन"],
+    "child": ["paediatrics?", "pediatrics?", "paediatrician", "pediatrician", "child specialist", "child dr",
+              "children'?s dr", "kids dr", "baby dr", "bal rog", "बाल रोग", "बच्चों के डॉ", "बच्चों के डॉक्टर",
+              "शिशु रोग"],
+    "bone": ["orthopaedics?", "orthopedics?", "orthopaedic", "orthopedic", "ortho", "bone dr", "bone specialist",
+             "haddi", "हड्डी", "हड्डियों", "ऑर्थो"],
+    "ent": ["ent", "e n t", "ear nose (?:and )?throat", "ent specialist", "naak kaan gala", "kaan naak gala",
+            "नाक कान गला", "कान नाक गला", "ईएनटी"],
+    "skin": ["dermatology", "dermatologist", "skin dr", "skin specialist", "skin clinic", "twacha", "त्वचा",
+             "चर्म रोग", "स्किन"],
 }
-ALIAS_RE = {clinic: re.compile(r"\b(?:" + "|".join(spelling(a) for a in names) + r")\b")
+# Boundaries by lookaround: \b fails after a Devanagari vowel sign, which is not a word character to `re`.
+ALIAS_RE = {clinic: re.compile(r"(?<![\w\u0900-\u097f])(?:" + "|".join(spelling(a) for a in names) + r")(?![\w\u0900-\u097f])")
             for clinic, names in CLINIC_ALIASES.items()}
 
 
+def whole(word):
+    return rf"(?<![\w\u0900-\u097f]){re.escape(word)}(?![\w\u0900-\u097f])"
+
+
+def surnames(row):
+    names = [spelling(row[2].lower()).split()[-1]]
+    if len(row) > 4 and row[4]:
+        names.append(spelling(row[4]).split()[-1])
+    return names
+
+
 def mentioned_clinics(rows, words):
-    """Clinic rows (id, department, clinician) the caller named, by official name or everyday alias."""
+    """Clinic rows (id, department, clinician[, department code, clinician in Hindi]) the caller named: the doctor
+    by surname when one is named, otherwise every clinic of the department named by its name or an everyday alias."""
     text = fold(words)
+    doctors = [row for row in rows if any(re.search(whole(n), text) for n in surnames(row))]
+    if doctors:
+        return doctors
     found = []
     for row in rows:
-        names = [spelling(n.lower()).replace("doctor", "dr") for n in row[1:]]
-        alias = ALIAS_RE.get(row[0])
-        if any(re.search(rf"\b{re.escape(n)}\b", text) for n in names) or (alias and alias.search(text)):
+        alias = ALIAS_RE.get(row[3] if len(row) > 3 and row[3] else row[0])
+        if re.search(whole(spelling(row[1].lower())), text) or (alias and alias.search(text)):
             found.append(row)
     return found
 
@@ -71,7 +96,8 @@ i we me my our you your can could may might would will shall like want wanna nee
 hi hello hey namaste good morning afternoon evening noon ok okay yes yeah sir madam ma'am ji just only also some any
 book booking booked get have take make schedule fix arrange reserve give see meet visit consult consultation
 appointment appointments slot slots time timing dr clinic department specialist physician checkup general medicine
-eye eyes ophthalmologist ophthalmology family gp shah rao for with at in on of from by today tomorrow day after next this
+eye eyes ophthalmologist ophthalmology family gp shah rao paediatrics pediatrics paediatrician pediatrician
+orthopaedics orthopedics orthopaedic orthopedic dermatology dermatologist ent for with at in on of from by today tomorrow day after next this
 coming week weekend monday tuesday wednesday thursday friday saturday sunday mother father mom mum dad son daughter
 wife husband child kid baby brother sister grandmother grandfather grandma grandpa parents myself someone is it
 possible there available earliest soon soonest as early late and or one
@@ -97,7 +123,7 @@ def routine_booking(words):
 
 def unknown_doctor(words, matches):
     """A 'dr <name>' whose name is not one of the named clinics' doctors ("dr smith"); 'dr tomorrow' is not a name."""
-    known = {spelling(row[2].lower()).replace("doctor ", "").replace("dr ", "") for row in matches}
+    known = {word for row in matches for word in spelling(row[2].lower()).replace("doctor ", "").replace("dr ", "").split()}
     for name in re.findall(r"\bdr (\w+)", fold(words)):
         if name not in ROUTINE_VOCAB and name not in known:
             return True

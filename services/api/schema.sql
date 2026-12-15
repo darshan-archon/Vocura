@@ -191,8 +191,30 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_reason text;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS clinic text REFERENCES clinics;
 UPDATE bookings b SET clinic=s.clinic FROM slots s WHERE b.clinic IS NULL AND s.starts=b.starts
     AND (SELECT count(*) FROM slots x WHERE x.starts=b.starts)=1;
+-- Connected mode (hospital_link.py): the hospital system's doctors become clinics and its slots are copied here.
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'local' CHECK (source IN ('local','hospital'));
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_code text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_hi text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS clinician_hi text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS his_doctor integer UNIQUE;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location_hi text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS preparation text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS preparation_hi text;
+UPDATE clinics SET department_code=id WHERE department_code IS NULL AND source='local';
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS his_id bigint UNIQUE;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS his_status text;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS his_appointment bigint UNIQUE;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS his_patient bigint;
+CREATE TABLE IF NOT EXISTS hospital_link (
+    id boolean PRIMARY KEY DEFAULT true CHECK (id), cursor bigint NOT NULL DEFAULT 0,
+    enabled boolean NOT NULL DEFAULT true, synced_at timestamptz, full_sync_at timestamptz, problem text
+);
+-- A hospital slot is offered while the hospital has it open; Vocura's own clinics keep their weekday hours.
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
-    WHERE extract(isodow from starts)<6 AND starts::time=ANY(c.hours)
+    WHERE c.active AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'
+        ELSE extract(isodow from starts)<6 AND starts::time=ANY(c.hours) END
     AND NOT EXISTS(SELECT 1 FROM clinic_closures x WHERE x.clinic=s.clinic AND x.day=starts::date);
 
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS language text NOT NULL DEFAULT 'en-IN';
