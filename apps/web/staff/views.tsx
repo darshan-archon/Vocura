@@ -42,10 +42,10 @@ export function Overview({go}: {go: (view: string) => void}) {
     </section>}
 
     <dl className="board" aria-label="Right now">
-      <div><dt>On the line</dt><dd className="num">{calls?.length ?? '–'}</dd></div>
-      <div className={waitingOn(handoffs).length ? 'hot' : ''}><dt>Waiting for staff</dt><dd className="num">{waitingOn(handoffs).length}</dd></div>
-      <div><dt>Visits today</dt><dd className="num">{visits.length}</dd></div>
-      <div><dt>Checked in</dt><dd className="num">{checkedIn}{visits.length > 0 && <small>/{visits.length}</small>}</dd></div>
+      <div className={'b-line' + (calls?.length ? ' live' : '')}><dt>On the line<Icon name="wave"/></dt><dd className="num">{calls?.length ?? '–'}</dd></div>
+      <div className={'b-wait' + (waitingOn(handoffs).length ? ' hot' : '')}><dt>Waiting for staff<Icon name="bell"/></dt><dd className="num">{waitingOn(handoffs).length}</dd></div>
+      <div className="b-visits"><dt>Visits today<Icon name="cal"/></dt><dd className="num">{visits.length}</dd></div>
+      <div className="b-in"><dt>Checked in<Icon name="check"/></dt><dd className="num">{checkedIn}{visits.length > 0 && <small>/{visits.length}</small>}</dd></div>
     </dl>
 
     <div className="split">

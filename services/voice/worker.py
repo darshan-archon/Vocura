@@ -176,6 +176,10 @@ async def entry(ctx: agents.JobContext):
         stt=recognizer,
         tts=speech,
         turn_detection="vad",
+        # Wait 1.1 s of silence before ending a caller's turn. At the default (about half a second) an ordinary
+        # hesitation ("I want to book an appointment ... for tomorrow morning") split one request into two turns
+        # and each half got its own, wrong, reply.
+        min_endpointing_delay=1.1,
         **({"aec_warmup_duration":0.0} if phone else {}),
     )
     receptionist = Receptionist(ctx.room, language, vad)

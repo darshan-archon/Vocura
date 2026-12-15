@@ -40,6 +40,10 @@ const paths = {
   plus: <path d="M12 5v14M5 12h14"/>,
   sound: <path d="M4 10v4h4l5 4V6L8 10zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>,
   flag: <path d="M5 21V4M5 4h12l-2 4 2 4H5"/>,
+  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></>,
+  eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></>,
+  stetho: <><path d="M6 3v5a5 5 0 0 0 10 0V3"/><path d="M11 13v2a5 5 0 0 0 10 0v-1"/><circle cx="21" cy="12" r="2"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>,
   stamp: <path d="M8 21h8M5 17h14v-3a2 2 0 0 0-2-2h-2.5L14 8a2 2 0 1 0-4 0l-.5 4H7a2 2 0 0 0-2 2z"/>,
 }
 
@@ -52,10 +56,10 @@ export function Icon({name, className}: {name: IconName, className?: string}) {
 // The Vocura mark: three voice bars, the middle one crossed, so it reads as both a voice and a care sign.
 export function Mark({size = 28}: {size?: number}) {
   return <svg className="mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-    <rect width="32" height="32" rx="9" fill="var(--ink)"/>
+    <rect width="32" height="32" rx="9" fill="var(--brand)"/>
     <path d="M9 13v6M23 13v6" stroke="#fff" strokeWidth="2.6" strokeLinecap="round"/>
     <path d="M16 8v16M11.5 16h9" stroke="#fff" strokeWidth="2.6" strokeLinecap="round"/>
-    <circle cx="24.5" cy="7.5" r="3" fill="var(--scrub)" stroke="var(--ink)" strokeWidth="1.5"/>
+    <circle cx="24.5" cy="7.5" r="3" fill="#5FE0B0" stroke="var(--brand)" strokeWidth="1.5"/>
   </svg>
 }
 

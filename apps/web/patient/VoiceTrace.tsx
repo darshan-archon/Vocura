@@ -7,14 +7,14 @@ import type {OrbState} from '../orbState'
 // reduced motion it draws one still frame per state.
 type Look = {color: string, base: number, gain: number, speed: number, dash?: boolean}
 const LOOK: Record<OrbState, Look> = {
-  idle: {color: '#636B8C', base: 0.06, gain: 0, speed: 0.6},
-  connecting: {color: '#636B8C', base: 0.05, gain: 0, speed: 2.2, dash: true},
-  listening: {color: '#1E7A62', base: 0.05, gain: 1, speed: 1.4},
-  processing: {color: '#1B2559', base: 0.1, gain: 0, speed: 3.2},
-  speaking: {color: '#1B2559', base: 0.06, gain: 1.15, speed: 1.8},
-  'staff-wait': {color: '#E39B2D', base: 0.08, gain: 0, speed: 1, dash: true},
-  'staff-on': {color: '#1E7A62', base: 0.05, gain: 1, speed: 1.4},
-  ended: {color: '#B7C0B4', base: 0.02, gain: 0, speed: 0.3},
+  idle: {color: 'rgba(255,255,255,0.6)', base: 0.06, gain: 0, speed: 0.6},
+  connecting: {color: 'rgba(255,255,255,0.75)', base: 0.05, gain: 0, speed: 2.2, dash: true},
+  listening: {color: '#8DF2C9', base: 0.05, gain: 1, speed: 1.4},
+  processing: {color: '#FFFFFF', base: 0.1, gain: 0, speed: 3.2},
+  speaking: {color: '#FFFFFF', base: 0.06, gain: 1.15, speed: 1.8},
+  'staff-wait': {color: '#FFD27A', base: 0.08, gain: 0, speed: 1, dash: true},
+  'staff-on': {color: '#8DF2C9', base: 0.05, gain: 1, speed: 1.4},
+  ended: {color: 'rgba(255,255,255,0.35)', base: 0.02, gain: 0, speed: 0.3},
 }
 
 export default function VoiceTrace({state, getLevel}: {state: OrbState, getLevel: () => number}) {
@@ -51,7 +51,7 @@ export default function VoiceTrace({state, getLevel}: {state: OrbState, getLevel
       const mid = height / 2
       context.clearRect(0, 0, width, height)
       // the faint ruled baseline, like monitor paper
-      context.strokeStyle = 'rgba(27,37,89,.08)'
+      context.strokeStyle = 'rgba(255,255,255,.14)'
       context.lineWidth = 1
       context.setLineDash([2, 6])
       context.beginPath(); context.moveTo(0, mid); context.lineTo(width, mid); context.stroke()

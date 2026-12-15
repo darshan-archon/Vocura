@@ -44,13 +44,36 @@ export default function VisitSlip({lang, active, progress, prefs, staff, clinics
 
     {editing ? <form ref={form} className="slip-form" onSubmit={e => e.preventDefault()}>
       <p className="slip-hint">{t.prefsHint}</p>
-      <label className="field"><span>{t.name}</span><input name="alias" maxLength={80} placeholder={t.namePh} autoComplete="off"/></label>
-      <div className="pair">
-        <label className="field"><span>{t.visit}</span><select name="reason" defaultValue=""><option value="">{t.select}</option><option value="New visit">{t.newVisit}</option><option value="Follow-up">{t.followUp}</option></select></label>
-        <label className="field"><span>{t.time}</span><select name="period" defaultValue="any"><option value="any">{t.any}</option><option value="morning">{t.morning}</option><option value="afternoon">{t.afternoon}</option></select></label>
-      </div>
-      <label className="field"><span>{t.clinic}</span><select name="clinic" defaultValue="general">{clinics.length ? clinics.map(c => <option key={c.id} value={c.id}>{c.label}</option>) : <option value="general">General medicine · Dr Rao</option>}</select></label>
-      <label className="field"><span>{t.day}</span><input type="date" name="preferred_date"/></label>
+      <fieldset className="pick">
+        <legend>{t.clinic}</legend>
+        <div className="pick-tiles">
+          {(clinics.length ? clinics : [{id: 'general', label: 'General medicine · Dr Rao'}, {id: 'eye', label: 'Eye clinic · Dr Shah'}]).map((c, i) => {
+            const [dept, doctor] = c.label.split(' · ')
+            return <label key={c.id} className="tile">
+              <input type="radio" name="clinic" value={c.id} defaultChecked={i === 0}/>
+              <Icon name={c.id === 'eye' ? 'eye' : 'stetho'}/>
+              <span><b>{dept}</b>{doctor && <small>{doctor}</small>}</span>
+            </label>
+          })}
+        </div>
+      </fieldset>
+      <fieldset className="pick">
+        <legend>{t.time}</legend>
+        <div className="chips">
+          {([['any', t.any], ['morning', t.morning], ['afternoon', t.afternoon]] as const).map(([value, label]) =>
+            <label key={value} className="chip"><input type="radio" name="period" value={value} defaultChecked={value === 'any'}/>{label}</label>)}
+        </div>
+      </fieldset>
+      <details className="more">
+        <summary><Icon name="plus"/>{t.more}</summary>
+        <div className="more-body">
+          <label className="field"><span>{t.name}</span><input name="alias" maxLength={80} placeholder={t.namePh} autoComplete="off"/></label>
+          <div className="pair">
+            <label className="field"><span>{t.visit}</span><select name="reason" defaultValue=""><option value="">{t.select}</option><option value="New visit">{t.newVisit}</option><option value="Follow-up">{t.followUp}</option></select></label>
+            <label className="field"><span>{t.day}</span><input type="date" name="preferred_date"/></label>
+          </div>
+        </div>
+      </details>
     </form> : <dl className="slip-rows">
       <div><dt>{t.clinic}</dt><dd>{booking?.clinic || progress?.clinic || clinicLabel(prefs?.clinic) || '—'}</dd></div>
       {name && <div><dt>{t.name}</dt><dd>{name}</dd></div>}

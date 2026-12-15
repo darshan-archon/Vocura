@@ -150,7 +150,8 @@ export default function Patient() {
     </header>
 
     <main className="pt-main" inert={sheet}>
-      <section className={'call' + (active ? ' on' : '') + ' s-' + state} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
+      <div className="call-col">
+      <section className={'call stage' + (active ? ' on' : '') + ' s-' + state} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
         {!active && !ended && <div className="call-intro">
           <h1>{t.title}</h1>
           <p className="lede">{t.lede}</p>
@@ -176,15 +177,17 @@ export default function Patient() {
         <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
           {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening'}/>}
           {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{t.end}</button>
-            : <button className="btn lg primary call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
-          {ended && history.length > 0 && <button type="button" className="btn lg" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
+            : <button className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
+          {ended && history.length > 0 && <button type="button" className="btn lg ghost" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
         </div>
-
-        {!active && !ended && <div className="guide">
-          <ol className="steps">{t.steps.map(([head, body], i) => <li key={head}><span className="n num" aria-hidden="true">{i + 1}</span><div><b>{head}</b><p>{body}</p></div></li>)}</ol>
-          <div className="say"><h2>{t.sayTitle}</h2><ul>{t.say.map(line => <li key={line}>“{line}”</li>)}</ul></div>
-        </div>}
+        {!active && !ended && <p className="tip"><Icon name="info"/>{t.tip}</p>}
       </section>
+
+      <div className="say">
+        <h2>{t.sayTitle}</h2>
+        <ul>{t.say.map(line => <li key={line} lang={lang}>“{line}”</li>)}</ul>
+      </div>
+      </div>
 
       <aside className="side">
         <VisitSlip lang={lang} active={active} progress={progress} prefs={prefs} staff={active ? staffNote : ''} clinics={clinics} form={form}/>

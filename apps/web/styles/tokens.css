@@ -1,30 +1,40 @@
 /* Vocura design tokens.
-   Ink: ballpoint blue of an OPD slip. Paper: cool hospital-wall white. Scrub: live, connected, done.
-   Marigold: waiting, needs a person. Sindoor: urgent only, always with an icon and words. */
+   Calm clinic daylight: cool white surfaces, dark slate text, one petrol-teal brand colour for actions and
+   selection. Green means live or done, amber means waiting for a person, red is urgent only (always with an icon
+   and words). */
 :root {
-  --paper: #F2F4F0;
+  --paper: #F4F7FA;
   --surface: #FFFFFF;
-  --sunk: #E8ECE6;
-  --line: #D6DCD3;
-  --line-strong: #B7C0B4;
+  --sunk: #ECF1F6;
+  --line: #DEE5EE;
+  --line-strong: #C5D0DD;
 
-  --ink: #1B2559;
-  --ink-2: #47507A;
-  --ink-3: #636B8C;
-  --ink-wash: #E5E8F4;
-  --ink-hover: #26327A;
+  --ink: #102136;
+  --ink-2: #45566D;
+  --ink-3: #6A7A90;
+  --ink-wash: #EAF0F6;
+  --ink-hover: #1C324F;
 
-  --scrub: #1E7A62;
-  --scrub-ink: #145441;
-  --scrub-wash: #DDF0E8;
+  --brand: #0E6F86;
+  --brand-hover: #0A5C70;
+  --brand-ink: #0A5568;
+  --brand-wash: #E2F1F5;
+  --brand-soft: #F1F8FA;
+  --brand-deep: #0B3F52;
+  --hero: radial-gradient(120% 140% at 100% 0%, #1BA3AE 0%, rgb(27 163 174 / 0) 55%),
+          linear-gradient(135deg, #0B3F52 0%, #0E6F86 62%, #12868F 100%);
 
-  --marigold: #E39B2D;
-  --marigold-ink: #7A4A04;
-  --marigold-wash: #FCEFD6;
+  --scrub: #188A55;
+  --scrub-ink: #0F6B41;
+  --scrub-wash: #E3F5EB;
 
-  --sindoor: #C42E21;
-  --sindoor-ink: #8E1A11;
-  --sindoor-wash: #FBE5E1;
+  --marigold: #D88A0A;
+  --marigold-ink: #8A5500;
+  --marigold-wash: #FEF2DC;
+
+  --sindoor: #D63B2F;
+  --sindoor-ink: #A2261C;
+  --sindoor-wash: #FDE9E6;
 
   --display: 'Anek Latin Variable', 'Anek Devanagari Variable', system-ui, sans-serif;
   --text: 'Mukta', 'Anek Devanagari Variable', system-ui, sans-serif;
@@ -45,9 +55,9 @@
   --r-sheet: 20px;
   --r-pill: 999px;
 
-  --lift: 0 1px 2px rgb(27 37 89 / 6%), 0 8px 24px -12px rgb(27 37 89 / 22%);
-  --float: 0 2px 6px rgb(27 37 89 / 8%), 0 24px 48px -16px rgb(27 37 89 / 30%);
+  --lift: 0 1px 2px rgb(16 33 54 / 5%), 0 10px 28px -14px rgb(16 33 54 / 20%);
+  --float: 0 2px 6px rgb(16 33 54 / 7%), 0 28px 56px -18px rgb(16 33 54 / 28%);
 
-  --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink);
+  --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand);
   --ease: cubic-bezier(.2, .7, .2, 1);
 }

@@ -8,8 +8,8 @@ body {
 }
 h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; line-height: 1.12; margin: 0; letter-spacing: -0.01em; }
 p { margin: 0; }
-a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-a:hover { color: var(--ink-hover); }
+a { color: var(--brand-ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--brand); }
 button, input, select, textarea { font: inherit; color: inherit; }
 img, svg { display: block; }
 code, .ref { font-family: var(--display); font-stretch: 112%; font-weight: 600; letter-spacing: 0.02em; }
@@ -19,7 +19,7 @@ code, .ref { font-family: var(--display); font-stretch: 112%; font-weight: 600; 
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-control); }
 
 .sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--r-control); }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--brand); color: #fff; padding: 10px 16px; border-radius: var(--r-control); }
 .skip:focus { top: 12px; color: #fff; }
 
 svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -32,11 +32,11 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
   font-weight: 600; font-size: var(--t-sm); line-height: 1; cursor: pointer; white-space: nowrap;
   transition: background .15s var(--ease), border-color .15s var(--ease), transform .1s var(--ease);
 }
-.btn:hover:not(:disabled) { border-color: var(--ink-3); background: #FAFBFA; }
+.btn:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-.btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
-.btn.primary:hover:not(:disabled) { background: var(--ink-hover); border-color: var(--ink-hover); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
 .btn.go { background: var(--scrub); border-color: var(--scrub); color: #fff; }
 .btn.go:hover:not(:disabled) { background: var(--scrub-ink); border-color: var(--scrub-ink); }
 .btn.danger { background: var(--sindoor); border-color: var(--sindoor); color: #fff; }
@@ -63,7 +63,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 .field textarea { min-height: 88px; resize: vertical; }
 .field select, select.input { appearance: none; padding-right: 36px;
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2347507A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center; }
-.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .input:focus-visible { border-color: var(--ink); box-shadow: 0 0 0 3px var(--ink-wash); border-radius: var(--r-control); }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .input:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 3px var(--ink-wash); border-radius: var(--r-control); }
 .field input:disabled, .field select:disabled { background: var(--sunk); color: var(--ink-3); }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
@@ -80,7 +80,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .tag.wait { background: var(--marigold-wash); color: var(--marigold-ink); }
 .tag.urgent { background: var(--sindoor); color: #fff; }
 .tag.alert { background: var(--sindoor-wash); color: var(--sindoor-ink); }
-.tag.ai { background: var(--ink-wash); color: var(--ink); }
+.tag.ai { background: var(--brand-wash); color: var(--brand-ink); }
 
 .notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-control); font-size: var(--t-sm); background: var(--ink-wash); color: var(--ink); }
 .notice.ok { background: var(--scrub-wash); color: var(--scrub-ink); }

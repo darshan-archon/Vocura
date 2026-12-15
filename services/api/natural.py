@@ -1,0 +1,180 @@
+"""Everyday caller phrasing for booking: clinic names as people say them, plain booking requests, natural
+confirmations, and day or time-of-day words.
+
+Safety: nothing here weakens screening. Urgent, staff and clinical wording is handled before these helpers run
+(routing.handoff_reason, safety.DISTRESS). A request bypasses the intent model only when every word comes from a
+closed booking vocabulary that has no symptom, clinical or distress words, so free speech with anything else in it
+still goes through the model.
+"""
+import re
+import unicodedata
+from datetime import date, timedelta
+
+
+def spelling(text):
+    # Same folding as hindi.spelling: nukta dropped, chandrabindu read as anusvara.
+    return unicodedata.normalize("NFD", text).replace("़", "").replace("ँ", "ं")
+
+
+def fold(words):
+    words = re.sub(r"\bcheck ups?\b", "checkup", words)
+    words = re.sub(r"\b(?:doctor|docter|dr)\b", "dr", words)
+    return spelling(words)
+
+
+# Everyday names per clinic id. Matched as whole words in the folded caller text.
+CLINIC_ALIASES = {
+    "eye": ["eye clinic", "eye dr", "eye specialist", "eye checkup", "eyes?",
+            # Speech recognition often hears "eye clinic" as "I clinic", or as one word, "iClinic".
+            "i clinic", "iclinic", "i dr", "i specialist", "i checkup", "i department", "ophthalmolog\\w*", "optometrist",
+            "shah", "netra", "aankh\\w*", "आंख[\u0900-\u097f]*", "नेत्र"],
+    "general": ["general medicine", "general physician", "general dr", "general checkup", "family dr", "physician",
+                "gp", "general", "medicine", "rao", "samanya", "सामान्य", "जनरल", "मेडिसिन", "फिजिशियन"],
+}
+ALIAS_RE = {clinic: re.compile(r"\b(?:" + "|".join(spelling(a) for a in names) + r")\b")
+            for clinic, names in CLINIC_ALIASES.items()}
+
+
+def mentioned_clinics(rows, words):
+    """Clinic rows (id, department, clinician) the caller named, by official name or everyday alias."""
+    text = fold(words)
+    found = []
+    for row in rows:
+        names = [spelling(n.lower()).replace("doctor", "dr") for n in row[1:]]
+        alias = ALIAS_RE.get(row[0])
+        if any(re.search(rf"\b{re.escape(n)}\b", text) for n in names) or (alias and alias.search(text)):
+            found.append(row)
+    return found
+
+
+# Words that may surround a bare clinic answer such as "the eye clinic please" or "general medicine with dr rao".
+CHOICE_FILLER = re.compile(spelling(
+    r"\b(?:the|a|an|please|i|i'd|i'll|want|would|like|need|take|go|with|in|at|for|of|to|and|appointment|book|see|"
+    r"ok|okay|yes|yeah|um+|uh+|hmm+|clinic|department|dr|sir|madam|ji|instead|one|that|then)\b"
+    r"|(?<![\u0900-\u097f])(?:में|का|की|के|से|मुझे|है|चाहिए|अपॉइंटमेंट|डॉक्टर|डॉ|क्लिनिक|विभाग|हां|जी|कृपया|वाला|वाले)(?![\u0900-\u097f])"))
+
+
+def clinic_choice(words):
+    """The single clinic a short answer names ("Eye clinic", "general medicine please", "Dr Shah"), else None."""
+    text = fold(words)
+    found = [clinic for clinic, pattern in ALIAS_RE.items() if pattern.search(text)]
+    if len(found) != 1:
+        return None
+    rest = ALIAS_RE[found[0]].sub(" ", text)
+    rest = CHOICE_FILLER.sub(" ", " " + rest + " ")
+    return found[0] if not rest.strip() else None
+
+
+# Closed vocabulary of plain booking requests. Deliberately no symptom, body-state, medicine or urgency words.
+ROUTINE_VOCAB = frozenset(spelling(w) for w in """
+i we me my our you your can could may might would will shall like want wanna need needs to a an the please kindly
+hi hello hey namaste good morning afternoon evening noon ok okay yes yeah sir madam ma'am ji just only also some any
+book booking booked get have take make schedule fix arrange reserve give see meet visit consult consultation
+appointment appointments slot slots time timing dr clinic department specialist physician checkup general medicine
+eye eyes ophthalmologist ophthalmology family gp shah rao for with at in on of from by today tomorrow day after next this
+coming week weekend monday tuesday wednesday thursday friday saturday sunday mother father mom mum dad son daughter
+wife husband child kid baby brother sister grandmother grandfather grandma grandpa parents myself someone is it
+possible there available earliest soon soonest as early late and or one
+mujhe hame humein mera meri mere milna milne dikhana dikhane karna karwana chahiye hai ka ke ki se mein kal aaj subah
+shaam dopahar aankh aankhon liye appointment
+मुझे हमें मैं मेरे मेरी मेरा अपने अपनी को के की का से में पर है हैं हो चाहिए चाहता चाहती करना करनी करवाना करवानी कराना
+लेना लेनी मिलना मिलने दिखाना दिखाने दिखवाना बुक अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट डॉक्टर डॉ डाक्टर क्लिनिक विभाग आँख आंख
+आँखों आंखों नेत्र सामान्य जनरल मेडिसिन फिजिशियन कल आज परसों सुबह दोपहर शाम कृपया प्लीज जी हाँ हां एक माँ मां मम्मी पिता
+पापा बेटे बेटा बेटी पत्नी पति दादी दादा नानी नाना भाई बहन लिए वाले वाला शाह राव चेकअप जांच
+""".split())
+BOOKING_SIGNAL = frozenset(spelling(w) for w in """
+book booking appointment appointments consult consultation see meet visit schedule slot slots checkup dr physician
+specialist clinic ophthalmologist gp milna milne dikhana dikhane appointment बुक अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट मिलना
+मिलने दिखाना दिखाने दिखवाना चेकअप जांच डॉक्टर डॉ डाक्टर क्लिनिक
+""".split())
+
+
+def routine_booking(words):
+    """True for a plain request to book or see a doctor, every word of it from the closed booking vocabulary."""
+    tokens = fold(words).split()
+    return bool(tokens) and all(t in ROUTINE_VOCAB for t in tokens) and any(t in BOOKING_SIGNAL for t in tokens)
+
+
+def unknown_doctor(words, matches):
+    """A 'dr <name>' whose name is not one of the named clinics' doctors ("dr smith"); 'dr tomorrow' is not a name."""
+    known = {spelling(row[2].lower()).replace("doctor ", "").replace("dr ", "") for row in matches}
+    for name in re.findall(r"\bdr (\w+)", fold(words)):
+        if name not in ROUTINE_VOCAB and name not in known:
+            return True
+    return False
+
+
+NAMED_PLACE = re.compile(r"\bappointment (?:with|at|in|for) (?:the |a |an )?(\w+)|\bbook (?:a |an |the )?(\w+) appointment\b")
+
+
+def names_unknown_place(words):
+    """True when the caller asks for a place or specialty outside the booking vocabulary ("a cardiology appointment"),
+    but not for "an appointment in the morning" or "an appointment for my mother"."""
+    for match in NAMED_PLACE.finditer(fold(words)):
+        if (match.group(1) or match.group(2)) not in ROUTINE_VOCAB:
+            return True
+    return False
+
+
+# Replies to an offer that has just been read out.
+AFFIRM = re.compile(
+    r"(?:(?:yes|yeah|yep|yup|sure|ok|okay|alright|all right|fine|haan|han|ha|ji|ji haan|correct|right|perfect|great|good)"
+    r"(?: please| sir| madam| ji)?[ ,]*)*"
+    r"(?:(?:please |yes |ok |okay )?(?:book|confirm|take|reserve) (?:it|that|this|the slot|this slot|that slot|that one|this one|that time|"
+    r"this time|the appointment|that appointment|me in)(?: please| for me)?|go ahead(?: please)?|do it|that'?s fine|that works|"
+    r"sounds good|works for me|that is fine|please book|book please)?"
+)
+AFFIRM_WORD = re.compile(r"\b(?:yes|yeah|yep|yup|sure|ok|okay|alright|fine|haan|han|ji|book|confirm|go ahead|works|good)\b")
+AFFIRM_HINDI = re.compile(spelling(
+    r"(?:जी )?(?:हां|हाँ|ठीक है|सही है|बिल्कुल)(?: जी)?(?: (?:बुक|confirm|कन्फर्म|कंफर्म) (?:कर दो|कर दीजिए|करें|कीजिए|कर दें))?"
+    r"|(?:बुक|कन्फर्म|कंफर्म) (?:कर दो|कर दीजिए|करें|कीजिए|कर दें)|(?:ठीक है|हां) (?:कर दो|कर दीजिए)"))
+ORDINAL = [
+    re.compile(r"(?:the |option |number )?(?:first|1st|one|1)(?: one| option| slot| time)?(?: please)?|पहला(?: वाला)?(?: विकल्प)?"),
+    re.compile(r"(?:the |option |number )?(?:second|2nd|two|2)(?: one| option| slot| time)?(?: please)?|दूसरा(?: वाला)?(?: विकल्प)?"),
+    re.compile(r"(?:the |option |number )?(?:third|3rd|three|3)(?: one| option| slot| time)?(?: please)?|तीसरा(?: वाला)?(?: विकल्प)?"),
+]
+OPTION_WORDS = ("option one", "option two", "option three")
+
+
+def offer_reply(words):
+    """Map a natural reply to a pending offer onto the receptionist's own commands, else None."""
+    text = spelling(words.strip())
+    if not text:
+        return None
+    for index, pattern in enumerate(ORDINAL):
+        if pattern.fullmatch(text.removesuffix(" instead")):
+            return OPTION_WORDS[index]
+    if (AFFIRM.fullmatch(text) and AFFIRM_WORD.search(text)) or AFFIRM_HINDI.fullmatch(text):
+        return "yes confirm"
+    return None
+
+
+def hindi_word(word):
+    return rf"(?<![\u0900-\u097f]){word}(?![\u0900-\u097f])"
+
+
+WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+
+
+def when(words, today):
+    """(day, period) a booking request names: today/tomorrow/day after tomorrow/a weekday, and morning/afternoon."""
+    text = fold(words)
+    day = None
+    if re.search(r"\bday after tomorrow\b|\bparson\b|" + hindi_word("परसों"), text):
+        day = today + timedelta(days=2)
+    elif re.search(r"\btomorrow\b|\bkal\b|" + hindi_word("कल"), text):
+        day = today + timedelta(days=1)
+    elif re.search(r"\btoday\b|\baaj\b|" + hindi_word("आज"), text):
+        day = today
+    else:
+        for index, name in enumerate(WEEKDAYS):
+            if re.search(rf"\b{name}\b", text):
+                ahead = (index - today.weekday()) % 7
+                day = today + timedelta(days=ahead or 7) if re.search(rf"\bnext {name}\b", text) else today + timedelta(days=ahead)
+                break
+    period = None
+    if re.search(r"\bmorning\b|\bsubah\b|" + hindi_word("सुबह"), text):
+        period = "morning"
+    elif re.search(r"\b(?:afternoon|evening|noon)\b|\b(?:dopahar|shaam)\b|" + hindi_word("(?:दोपहर|शाम)"), text):
+        period = "afternoon"
+    return day, period
