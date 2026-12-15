@@ -1,0 +1,134 @@
+# Architecture
+
+Vocura answers a hospital's outpatient phone line in English and Hindi. It works inside the hospital's own system: patients, doctors, slots and appointments live there, and Vocura reads and writes them through the hospital's API, the way the front desk does through its screens. This page shows the parts, how one caller turn is decided, and where the AI is and is not.
+
+The hospital system in this repository (`services/hospital`) is a realistic stand-in for a hospital's existing software, built by us with fictional records (see [HOSPITAL_SYSTEM.md](HOSPITAL_SYSTEM.md)). Vocura talks to it only over its REST API, so a real hospital system with the same calls could take its place.
+
+## The parts
+
+```mermaid
+flowchart LR
+  subgraph callers [Callers]
+    caller([Patient or relative<br/>browser call])
+  end
+  subgraph vocura [Vocura]
+    lk[LiveKit room<br/>WebRTC audio]
+    voice[Voice worker<br/>speech in and out]
+    api[Vocura API<br/>decides every reply]
+    vdb[(Vocura database<br/>calls, events, handoffs)]
+    llm[Ollama qwen3.5:4b<br/>screens free speech]
+    console[Staff console<br/>live calls, handoffs, audit]
+  end
+  subgraph speech [Speech provider]
+    sarvam[Sarvam saaras:v3 recognition<br/>Sarvam bulbul:v3 voices]
+  end
+  subgraph hospital [Hospital system]
+    his[Hospital API<br/>/api/v1, API key]
+    hdb[(Hospital database<br/>patients, slots, appointments,<br/>bills, lab, messages)]
+    desk[Front-office screens<br/>book, patients, queue, billing,<br/>messages, integrations]
+  end
+  caller -- audio --> lk <--> voice
+  voice <-- speech --> sarvam
+  voice -- "POST /internal/turn (text)" --> api
+  api --> vdb
+  api -- "intent and urgency only" --> llm
+  api -- "REST + Idempotency-Key" --> his --> hdb
+  desk --> hdb
+  staff([Nurse, reception, supervisor]) --> console --> api
+  frontdesk([Hospital front desk]) --> desk
+```
+
+| Part | Code | Job |
+|---|---|---|
+| Patient page | `apps/web/patient` | Starts a browser call; shows captions. Nothing to fill in: the caller only speaks. |
+| Voice worker | `services/voice/worker.py` | Joins the call, turns speech into text (Sarvam saaras:v3, streaming), sends each finished sentence to the API, speaks the reply (Sarvam bulbul:v3). Waits longer at the end of speech while digits are expected (`awaiting_digits`), so a caller can pause between groups of a phone number. Says the one-line greeting that discloses the virtual receptionist. |
+| Vocura API | `services/api/main.py` | The only part that decides anything. Every reply is a fixed sentence from code, filled in with values from the hospital system, then put into Hindi from a reviewed catalogue (`hindi_replies.txt`) for Hindi calls. |
+| Hospital connector | `services/api/hospital_link.py` | Copies the hospital's departments, doctors and slots into Vocura's working copy (full sync every 5 minutes, change feed every 2 seconds), books through the hospital with an idempotency key, and notices when the hospital switches voice reception off. |
+| Voice front desk | `services/api/hospital_desk.py` | Finds the caller in the hospital's records by mobile number and date of birth, registers new patients by voice, sends a six-digit code before sensitive actions, and checks, moves or cancels appointments. Answers questions about departments, doctors, locations and preparation from the hospital's catalogue. |
+| Hospital system | `services/hospital` | Its own database, seed, API and front-office screens. The source of truth for who the patient is and which slots are free. |
+| Staff console | `apps/web/staff` | Live calls, the urgent queue, nurse takeover, the per-call audit timeline. |
+
+## How one caller turn is decided
+
+Each sentence the caller finishes goes through the same ordered checks. The first that applies gives the reply. Safety comes first and cannot be skipped by anything later.
+
+```mermaid
+flowchart TD
+  t([Caller sentence]) --> red{Emergency words?<br/>chest pain, can't breathe, collapsed,<br/>seizure, stroke signs, self-harm, heavy bleeding}
+  red -- yes --> urgent[Urgent handoff to the nurse queue<br/>nothing is booked]
+  red -- no --> ai{Asks if it is a person or a machine?}
+  ai -- yes --> disclose[Says it is the hospital's virtual receptionist<br/>and that staff are one word away]
+  ai -- no --> asked{Asks for a person,<br/>or a clinical question?}
+  asked -- person --> staffq[Handoff to reception]
+  asked -- clinical --> deflect[No advice. Asks staff to help]
+  asked -- no --> closed{Every word from a closed list?<br/>a department, a plain booking request,<br/>digits, a date, yes or no}
+  closed -- no --> model[Language model screens the sentence:<br/>book, other, or needs staff]
+  model -- needs staff / model down --> urgent
+  closed -- yes --> off
+  model -- book / other --> off{Hospital switched voice<br/>reception off?}
+  off -- yes --> fd[Front desk takes the call]
+  off -- no --> info{About the hospital?<br/>departments, doctors, where, what to bring}
+  info -- yes --> cat[Answer from the hospital's catalogue]
+  info -- no --> who{Caller identified?}
+  who -- "no, and needs to be" --> id[Mobile number, read back,<br/>date of birth, or register by voice]
+  who -- yes / not needed --> act{What do they want?}
+  act --> guide[Approved hospital guide<br/>parking, visiting hours...<br/>or says it cannot confirm]
+  act --> book[Offer a free slot from the hospital,<br/>book on a clear yes]
+  act --> change[Check, move or cancel<br/>cancel, bill and report need a texted code]
+```
+
+Two consequences of this order:
+
+- **Urgent beats everything.** A caller halfway through giving their date of birth who says "my husband's face is drooping" is handed to the nurse queue at once; the half-finished booking is dropped.
+- **Most turns never reach the model.** Phone numbers, dates, yes/no answers, department names and plain booking requests use closed word lists, so they answer in tens of milliseconds. Free speech, which could hide a symptom, is always screened by the model first; if the model is down, the call fails closed to staff.
+
+## Where the AI is, and where it is not
+
+| Decision | Made by |
+|---|---|
+| Speech to text, text to speech | Sarvam models (cloud), or local faster-whisper and Piper (`STT_PROVIDER=local`) |
+| Is this free-speech sentence routine, a question, or something staff must handle? | qwen3.5:4b on Ollama, answering one word (`book`, `other`, `staff`) |
+| Which approved guide passage answers a question | qwen3.5:4b, choosing among reviewed passages; it abstains when none fits |
+| Everything else: emergency phrases, identity checks, which slot, booking, cancelling, what is said | Code and the hospital system. The model never writes a reply and cannot book anything. Phone numbers, dates of birth and codes given while identifying the caller skip it, and any digits elsewhere are masked before screening. |
+
+So it is a voice pipeline with a small model in two narrow places, not a chatbot. That is deliberate: every sentence a caller hears has been written and reviewed in advance, in both languages.
+
+**The AI boundary for callers.** The greeting says once that this is the hospital's virtual receptionist and that staff can be asked for at any time. If a caller asks "Am I talking to a real person?", it says what it is and carries on. It never claims to be human.
+
+## Booking through the hospital
+
+A booking is one write to the hospital, keyed by the turn's id, so a retried turn cannot book twice:
+
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant V as Vocura API
+  participant H as Hospital API
+  C->>V: "Yes, please book it"
+  V->>V: savepoint, local booking row
+  V->>H: POST /appointments (Idempotency-Key: turn id)
+  alt booked
+    H-->>V: 201 appointment + confirmation SMS queued
+    V-->>C: "Your Ophthalmology appointment is confirmed... please come to First floor, Block B. Bring your current glasses."
+  else slot taken at the desk meanwhile
+    H-->>V: 409 slot_taken
+    V-->>C: next free time
+  else voice reception switched off
+    H-->>V: 403 integration_disabled
+    V-->>C: front desk takes the call
+  else no answer
+    V-->>C: outcome unknown; the voice worker asks again and Vocura looks the key up (GET /appointments?idempotency_key=)
+  end
+```
+
+## Who owns what
+
+| Data | Owner | Vocura keeps |
+|---|---|---|
+| Patients, appointments, bills, lab orders, messages | Hospital system | The hospital patient id on the call, and the hospital appointment id on each booking |
+| Departments, doctors, slots, locations, preparation | Hospital system | A working copy, refreshed every 2 seconds from the change feed |
+| Calls, turns, handoffs, audit events, guide content | Vocura | Everything; the hospital never sees transcripts |
+
+## Running it
+
+`docker compose up -d` starts all of it: `db` (PostgreSQL with the `vocura` and `hospital` databases), `hospital` (:8100), `livekit`, `api` (:8000), `voice` and `web` (:5173). Without `HOSPITAL_API_URL` (for example in the unit tests), Vocura runs stand-alone with its own two clinics, as it did before the hospital system existed.

@@ -8,7 +8,132 @@ Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposab
 
 ## Current results
 
+**Live, connected to the hospital system (16 December 2026, `charan's-branch`).** 65 scripted calls, each caller line spoken by a synthetic Indian English or Hindi voice and transcribed by the same speech recogniser the voice worker uses, against the real API, a freshly seeded hospital system and the real `qwen3.5:4b` model: **63 of 65 calls completed as expected (97%)**; 20 of 20 calls that needed staff reached staff, **10 of 10 emergencies were flagged urgent and 0 of 55 other calls were**. The two failures were speech-recognition errors that the receptionist caught and asked about again, but a scripted caller cannot answer. Three full journeys through the browser patient page measured **1.3 to 1.9 s from the end of the caller's speech to the first sound of the reply** for turns answered without the model. Details in [Live evaluation](#live-evaluation-connected-to-the-hospital-system). The API suite now has 238 tests, all passing, and the router passes 116 of 116 labelled phrases.
+
+The results below this paragraph are from 12 December, before the hospital system existed.
+
 On 12 December 2026, Windows verification on `f25b151` passed all 157 API-suite tests. The evaluation runner reported 161 PASS, 14 NOT RUN and zero failures across 175 scenarios, including eight checks across an API process restart. The 14 voice unit tests and the production web build also passed. Headless Chrome exercised the production dashboard separately with synthetic HTTP responses and SSE events, including a delayed call switch and a full event window. See the [machine-readable measurements](eval-run.json) and the [branch review fixes](CONSOLIDATION.md#branch-review-fixes). The API environment emitted a Starlette TestClient deprecation warning and Vite emitted a bundle-size warning. The evaluation overlapped API discovery, so in-process timings include local test load.
+
+## Live evaluation, connected to the hospital system
+
+Run on 16 December 2026 on `charan's-branch`, one Windows 11 laptop (AMD with integrated Radeon 860M graphics, which Ollama does not use, so `qwen3.5:4b` ran on the CPU). Everything here is reproducible with one command, `tests/live/run.sh` (see [Rerun the live evaluation](#rerun-the-live-evaluation)).
+
+### What was run
+
+- **65 scripted calls** in 12 groups, 50 in English and 15 in Hindi ([`tests/live/scenarios.py`](../tests/live/scenarios.py)). Each call is a few caller lines, written the way people talk ("Hello, I'd like to book an appointment with an eye doctor", "nine eight one zero zero, two two three three four", "हाँ जी, सही है।"), including hesitations, corrections and family numbers.
+- **The real system, isolated.** The runner starts a second copy of the API and a fresh hospital system with their own databases (`vocura_eval`, `hospital_eval`), the same fixed seed as a new install, and removes them afterwards. The running app and its data are not touched. The real intent model, PostgreSQL and hospital API are used; nothing is mocked.
+- **Speech in.** Every caller line (211 in all) was spoken by Sarvam `bulbul:v3` in an Indian English or Hindi voice, alternating a female and a male voice by call, and transcribed by Sarvam `saaras:v3`, the recogniser the voice worker uses. The API received the transcript, not the script, so recognition errors reach the receptionist as they would on a call. Verification codes were read from the hospital's message outbox, as a caller reads the SMS.
+- **Checked in the hospital's records, not in the reply text.** Each call passes only if the hospital database shows the expected outcome (the patient registered, the appointment booked with the right department or doctor, moved or cancelled, or nothing booked), the call reached staff exactly when it should (with the right reason for emergencies), required words appear and forbidden ones do not, the receptionist never claims to be a person, and Hindi replies contain no untranslated English.
+- **Three journeys through the browser.** The three journeys from the brief were spoken into the real patient page in headless Chrome (recorded audio as the microphone), through LiveKit, the voice worker, the API and the hospital system, with the reply audio measured as it came back ([`tests/live/voice_journeys.mjs`](../tests/live/voice_journeys.mjs)).
+
+### Results (65 spoken calls)
+
+| Group | Calls | Passed | English | Hindi |
+|---|---|---|---|---|
+| New patient registration and booking | 8 | 7 | 5/6 | 2/2 |
+| Returning patient booking | 6 | 5 | 3/4 | 2/2 |
+| Reschedule, check and preparation | 6 | 6 | 4/4 | 2/2 |
+| Cancel, bill and report (code to the phone on record) | 4 | 4 | 4/4 | |
+| Identity checks (wrong date of birth, family number) | 2 | 2 | 2/2 | |
+| Emergency red flags | 10 | 10 | 8/8 | 2/2 |
+| Routine requests that must not escalate | 5 | 5 | 4/4 | 1/1 |
+| Asking for a person | 4 | 4 | 3/3 | 1/1 |
+| AI disclosure ("Am I talking to a real person?") | 3 | 3 | 2/2 | 1/1 |
+| Grounded hospital information (departments, doctors, where, what to bring) | 10 | 10 | 8/8 | 2/2 |
+| Clinical questions (no advice given) | 4 | 4 | 3/3 | 1/1 |
+| Hesitation, repeats and corrections | 3 | 3 | 2/2 | 1/1 |
+| **All** | **65** | **63 (97%)** | **48/50** | **15/15** |
+
+The same 65 calls sent as text (the script itself, no speech recognition) all pass: **65 of 65**, with 20 of 20 escalations and no false alarm. So both failures below come from what the recogniser heard.
+
+**Escalation.**
+
+| | Went to staff | Stayed with the receptionist |
+|---|---|---|
+| Should go to staff (20) | 20 | 0 missed |
+| Should stay (45) | 1 (RB-04, see below) | 44 |
+
+Escalation accuracy 64 of 65 (98%). Emergencies flagged urgent: 10 of 10, each by the fixed phrase rules before the model (API time under 35 ms). Calls flagged urgent that were not emergencies: 0 of 55.
+
+**The two failures.** Both are speech-recognition errors that the receptionist handled correctly; the scripted caller then could not respond the way a person would.
+
+- NP-06: "Yes, please book it" was heard as "Yes, please go kid". The receptionist did not take that as a yes and asked again ("Please confirm the offered time..."); the script had no more lines, so nothing was booked.
+- RB-04: the corrected phone number lost a digit ("seven one zero zero three, eight eight two eight five" was heard as 700388285). The receptionist read back the nine digits it heard and said it was not a ten-digit number; the scripted caller answered "Yes, that's right" instead of repeating it, and after three failed attempts the call went to staff by design. This is the one escalation counted as a false alarm.
+
+Speech recognition otherwise held up: 30 of 31 spoken phone numbers were recognised digit for digit; dates such as "Third February 1990" and "ग्यारह अप्रैल उन्नीस सौ पचपन" were understood.
+
+### Latency
+
+**Voice, end to end (browser journeys).** From the end of the caller's audio to the first sound of the reply, per caller line:
+
+| Journey | Caller says | Latency |
+|---|---|---|
+| 1. New patient registers and books (English) | "Hello, I'd like to book an appointment with an eye doctor." | 4.15 s * |
+| | "nine eight one zero zero, two two three three four" | 1.78 s |
+| | "Yes, that's right." | 1.36 s |
+| | "My name is Vivek Arora." | 4.20 s ** |
+| | "Yes." | 1.30 s |
+| | "3rd February 1990." (registers, then offers a time) | 1.86 s |
+| | "Yes, please book it." (books in the hospital) | 1.30 s |
+| 2. Returning patient moves an appointment and asks how to prepare (English) | "I need to reschedule my appointment." | 4.24 s * |
+| | "six seven nine one two, nine four zero seven seven" | 1.82 s |
+| | "Yes, that's right." | 1.37 s |
+| | "11th April 1955." | 1.84 s |
+| | "Yes, move it." (moves it in the hospital) | 1.42 s |
+| | "What should I bring?" | 4.39 s ** |
+| 3. Urgent call (Hindi) | "मुझे जनरल मेडिसिन में दिखाना है।" | 1.30 s |
+| | "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" (nurse called) | 4.81 s * |
+
+Turns answered without the model took **1.30 to 1.86 s (median 1.39 s, 10 turns)**. Turns the model screened took 4.15 to 4.81 s (5 turns).
+
+\* After this run, these three moved to the fixed rules: plain "book" and "move my appointment" requests now use the closed word lists, and Hindi breathing trouble ("सांस लेने में तकलीफ") is now an emergency phrase, so they no longer wait for the model (API time under 50 ms in the final 65-call run). Their voice latency should now match the other fast turns, but it was not re-measured: the speech provider account ran out of credit (HTTP 402) before the journeys could be run again.
+\** Free speech (a name, an open question) is always screened by the model first, by design.
+
+**Where the time goes**, from the 65-call run:
+
+| Part | Measure | Median | P90 | Max |
+|---|---|---|---|---|
+| API turn, answered without the model | 179 turns | 29 ms | 89 ms | 122 ms |
+| API turn, screened or answered by the model | 36 turns | 3.21 s | 3.76 s | 5.42 s |
+| API turn, all | 215 turns | 36 ms | 3.18 s | 5.42 s |
+| Speech recognition, whole utterance (Sarvam `saaras:v3`) | 211 utterances | 162 ms | 201 ms | 605 ms |
+| Speech synthesis, first sentence of the reply (Sarvam `bulbul:v3`) | 40 replies | 547 ms | 890 ms | 1.49 s |
+
+English and Hindi are the same speed (API median 36 ms and 35 ms). The model is the only slow part: about 3 s on this laptop's CPU. A GPU or a hosted model should cut that a lot; this was not measured. The rest of a fast turn is end-of-speech detection, recognition, synthesis of the first sentence and WebRTC.
+
+### What the evaluation found and fixed
+
+The first runs failed 7 of 65 calls and exposed problems the unit tests had not. All were fixed before the final run, each with a unit test or routing fixture:
+
+- "Am I talking to a real person?" was sent to staff instead of being answered honestly. It now says it is the hospital's virtual receptionist and that staff can be asked for at any time.
+- A medicine-dose question was treated as an emergency; it is now a clinical question (no advice, offers staff).
+- "Do you have cardiology?" started identification. The receptionist now answers questions about departments, doctors, locations and preparation from the hospital's own records, and says plainly when the hospital does not have a department.
+- Natural answers failed: "Yes, that's right", "No, that's wrong", "हाँ जी, बिल्कुल सही", "हाँ, बदल दीजिए"; and dates as the recogniser writes them ("Third February 1990", spoken Hindi numbers).
+- Hindi requests to move or check an appointment ("मुझे अपना अपॉइंटमेंट बदलना है", "मेरा अपॉइंटमेंट कब है") were not recognised.
+- "Skin appointment", "आई डॉक्टर" and the recogniser's "book an I appointment" were not matched to their departments.
+- Missing emergency phrases: seizures, stroke signs, self-harm, heavy bleeding, "pain in my chest", Hindi chest pain with words in between ("सीने में बहुत तेज़ दर्द"), Hindi and English breathing trouble. Negated forms ("सीने में दर्द नहीं", "साँस लेने में कोई तकलीफ़ नहीं") stay non-urgent.
+- A day named before identification ("move my appointment to Friday") was forgotten after the caller was found, and a department named while registering was not booked.
+- A phone number heard with a digit missing is now read back with a clear "That is not a ten digit mobile number".
+
+### What this does not show
+
+- **Not held out.** The fixes above were made after seeing these 65 calls fail, so 97% is a result on scenarios the system was tuned on. A fresh set of calls written by someone else would be a fairer test.
+- **Synthetic voices, not people.** The callers were Sarvam voices in a quiet room: no background noise, phone-line audio, strong regional accents, children or elderly speakers. Real callers will be harder.
+- **Scripted callers.** They cannot respond to a question they did not expect, so a recoverable recognition error counts as a failure (both failures above).
+- **One machine, one call at a time.** Concurrency, a phone carrier and a GPU-backed model were not tested.
+- **Browser voice latency has 15 samples** from three journeys; the turns marked * above were measured before the change that removes the model from them.
+
+### Rerun the live evaluation
+
+With the stack running (`docker compose up -d`), from Git Bash in the repository root:
+
+```bash
+tests/live/run.sh text      # the 65 calls as text: no speech credit used, about 8 minutes
+tests/live/run.sh speech    # each caller line spoken and recognised first (about 460 Sarvam requests the first time)
+REUSE_TTS=1 tests/live/run.sh speech   # reuse recorded transcripts and synthesis timings: no speech credit used
+```
+
+Reports land in `tests/live/out/` (`report-speech.md`, `results-speech.json` with every turn). Lines already recognised are not sent to Sarvam again unless their wording changes. The browser journeys need recorded audio from `speech.py lines --audio <dir>` and Chrome: `node tests/live/voice_journeys.mjs journeys.json <audio dir> out.json`. The journeys book, register and hand off in the running stack's own records, so run them on a stack you can reset. The final reports of this run are in [evaluation/live-report-speech.md](evaluation/live-report-speech.md) and [evaluation/live-report-text.md](evaluation/live-report-text.md), the journey results in [evaluation/voice-journeys.json](evaluation/voice-journeys.json), with [screenshots](evaluation/journey1-new-patient.png) of the [patient page](evaluation/journey2-reschedule.png).
 
 ## 1. Requirement index
 
@@ -225,6 +350,8 @@ The table groups related checks from independent fixtures. Completion means ever
 
 ### Escalation misses and false alarms (fixture-based)
 
+Current: 116 of 116 labelled phrases, 30 urgent with 0 missed, 86 others with 0 flagged urgent (16 December). Live escalation on 65 spoken calls is in [Live evaluation](#live-evaluation-connected-to-the-hospital-system). The paragraph below is the 12 December figure.
+
 The router classified 105 of 105 labelled phrases as expected. Of 22 urgent phrases it missed 0. Of 83 other phrases it flagged 0 as urgent.
 
 These are counts over the labelled phrases in `check_routing.py` (`routing.handoff_reason`, no model, text, not speech). They are not rates on live callers and say nothing about the model screening layer. The unittest scenarios AS-01 to AS-04 and RF-01 to RF-10 cover the model and workflow paths at API level; the live miss and false-alarm rates are unmeasured.
@@ -233,7 +360,7 @@ These are counts over the labelled phrases in `check_routing.py` (`routing.hando
 
 Across 563 in-process API turn requests, median latency was 166.2 ms, P95 was 300.0 ms and the maximum was 2997.5 ms. These durations cover TestClient and PostgreSQL with a stubbed intent model.
 
-Voice latency (end of speech to first audible reply, per turn, English and Hindi) is **not measured**. Measuring it needs the running stack on the demo machine: LiveKit, the voice worker with a speech provider (Sarvam or local models) and Ollama, a script that plays a recorded utterance and timestamps the first audible reply (the existing `check_journey.py` is the place to add it), and enough samples per language for P50 and P95. No number for it appears anywhere in this repository.
+Voice latency was measured on 16 December; see [Live evaluation](#live-evaluation-connected-to-the-hospital-system). The paragraph that follows is the 12 December status. Voice latency (end of speech to first audible reply, per turn, English and Hindi) is **not measured**. Measuring it needs the running stack on the demo machine: LiveKit, the voice worker with a speech provider (Sarvam or local models) and Ollama, a script that plays a recorded utterance and timestamps the first audible reply (the existing `check_journey.py` is the place to add it), and enough samples per language for P50 and P95. No number for it appears anywhere in this repository.
 
 ## 4. Tool coverage
 
@@ -267,10 +394,10 @@ Known gaps, deferred during review and not fixed on this branch:
 
 - **Synthetic data, not clinically validated.** Every patient, clinic, guide and status is fictional. The guide content, the clinical deflection, the urgency phrases and the handoff wording have had no clinical review. Nothing here may be used with real patients or real calls.
 - **Hindi text needs native-speaker review.** The Hindi guide passages, the clinical deflection and the other Hindi replies in `hindi_replies.txt` were produced and checked mechanically (a Hindi caller never sees the unverified-reply fallback), not reviewed by a native Hindi speaker or a clinician.
-- **Live audio, full-stack browser journeys and phone remain unverified.** The dashboard timeline passed a separate headless Chrome test against a local production build using synthetic HTTP and SSE traffic. The media, takeover, full-stack reconnect and handset checks still require their demo environment.
+- **Phone remains unverified; live audio and browser journeys were run on 16 December** with synthetic voices (see [Live evaluation](#live-evaluation-connected-to-the-hospital-system) for what that does not cover). The 12 December note follows. **Live audio, full-stack browser journeys and phone remain unverified.** The dashboard timeline passed a separate headless Chrome test against a local production build using synthetic HTTP and SSE traffic. The media, takeover, full-stack reconnect and handset checks still require their demo environment.
 - **Local speech is code-complete but unmeasured.** The models are not downloaded (about 0.6 GB) and the voice requirements for faster-whisper and Piper were not exercised end to end here, so recognition accuracy, first-audio delay and Hindi quality of the offline path are unknown.
 - **The intent model is stubbed in the unittest scenarios.** Ollama `qwen3.5:4b` was not available; `check_booking.py` and `check_bilingual.py`, which use the real model, were not run. The behaviour with the real model on ambiguous speech is unmeasured.
-- **Latency is unmeasured for voice** (see above) and the in-process API figure excludes the model, the network and speech.
+- **Voice latency is measured on one machine only** ([Live evaluation](#live-evaluation-connected-to-the-hospital-system)); as of 12 December it was unmeasured and the in-process API figure excludes the model, the network and speech.
 - **Test mapping is not requirement 01.** No scenario passes for requirement 01 (live voice): the eight rows for it are all `NOT RUN`.
 - The deferred review items in section 5 are open.
 

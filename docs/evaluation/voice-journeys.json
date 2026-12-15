@@ -1,0 +1,110 @@
+[
+ {
+  "name": "journey1-new-patient",
+  "lang": "en",
+  "turns": [
+   {
+    "said": "Hello, I'd like to book an appointment with an eye doctor.",
+    "heard": "I'd like to book an appointment with an eye doctor.",
+    "reply": "Can I have the mobile number registered with the hospital? Please say it one digit at a time.",
+    "latency_ms": 4153
+   },
+   {
+    "said": "nine eight one zero zero, two two three three four",
+    "heard": "9810022334",
+    "reply": "I heard 9 8 1 0 0, 2 2 3 3 4. Is that right?",
+    "latency_ms": 1784
+   },
+   {
+    "said": "Yes, that's right.",
+    "heard": "Yes, that's right.",
+    "reply": "I could not find a patient record with that number. I can register the patient now. What is the patient's full name?",
+    "latency_ms": 1363
+   },
+   {
+    "said": "My name is Vivek Arora.",
+    "heard": "My name is Vivek Arora",
+    "reply": "I have the name as Vivek Arora. Is that right?",
+    "latency_ms": 4203
+   },
+   {
+    "said": "Yes.",
+    "heard": "Yes",
+    "reply": "What is the patient's date of birth?",
+    "latency_ms": 1303
+   },
+   {
+    "said": "3rd February 1990.",
+    "heard": "Third February 1990",
+    "reply": "The patient is now registered. The patient number is 2 4 1 0 4 0 2. It has been sent to your phone. Ophthalmology with Dr Neha Shah has an appointment on Wednesday December 16 at 09:30 AM India time. Say yes confirm to book this slot. Say option two for Wednesday December 16 at 09:45 AM India time. Say option three for Wednesday December 16 at 10:15 AM India time.",
+    "latency_ms": 1863
+   },
+   {
+    "said": "Yes, please book it.",
+    "heard": "Yes, please book it.",
+    "reply": "Your Ophthalmology appointment is confirmed. The details are in a text message to your phone. On the day, please come to First floor, Block B. Bring your current glasses. Eye drops may blur your vision for a few hours, so please do not drive yourself.",
+    "latency_ms": 1303
+   }
+  ]
+ },
+ {
+  "name": "journey2-reschedule",
+  "lang": "en",
+  "turns": [
+   {
+    "said": "I need to reschedule my appointment.",
+    "heard": "I need to reschedule my appointment.",
+    "reply": "Can I have the mobile number registered with the hospital? Please say it one digit at a time.",
+    "latency_ms": 4244
+   },
+   {
+    "said": "six seven nine one two, nine four zero seven seven",
+    "heard": "6791294077",
+    "reply": "I heard 6 7 9 1 2, 9 4 0 7 7. Is that right?",
+    "latency_ms": 1815
+   },
+   {
+    "said": "Yes, that's right.",
+    "heard": "Yes, that's right.",
+    "reply": "Thank you. What is the patient's date of birth?",
+    "latency_ms": 1374
+   },
+   {
+    "said": "11th April 1955.",
+    "heard": "11th April 1955",
+    "reply": "Thank you, Sameer. Your appointment with Dr Arjun Mehta is on Wednesday December 16 at 09:45 AM India time. Dr Arjun Mehta can see you on Wednesday December 16 at 10:00 AM India time instead. Say yes to move it, or name another day.",
+    "latency_ms": 1844
+   },
+   {
+    "said": "Yes, move it.",
+    "heard": "Yes, move it.",
+    "reply": "Your appointment is moved to Wednesday December 16 at 10:00 AM India time. The details are in a text message to your phone. On the day, please come to First floor, Block B. Bring your current glasses. Eye drops may blur your vision for a few hours, so please do not drive yourself.",
+    "latency_ms": 1415
+   },
+   {
+    "said": "What should I bring?",
+    "heard": "What should I bring?",
+    "reply": "Here is how to prepare for Ophthalmology. Bring your current glasses. Eye drops may blur your vision for a few hours, so please do not drive yourself.",
+    "latency_ms": 4385
+   }
+  ]
+ },
+ {
+  "name": "journey3-urgent-hindi",
+  "lang": "hi",
+  "turns": [
+   {
+    "said": "मुझे जनरल मेडिसिन में दिखाना है।",
+    "heard": "मुझे जनरल मेडिसिन में दिखाना है।",
+    "reply": "अस्पताल में दर्ज मोबाइल नंबर क्या है? कृपया एक-एक अंक करके बोलें।",
+    "latency_ms": 1296
+   },
+   {
+    "said": "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।",
+    "heard": "मेरी माँ को साँस लेने में बहुत तकलीफ़ हो रही है।",
+    "reply": "ड्यूटी पर तैनात ट्रायाज नर्स को बुलाया गया है।",
+    "latency_ms": 4806
+   }
+  ]
+ }
+]

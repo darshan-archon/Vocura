@@ -1,6 +1,6 @@
 # Vocura product brief
 
-Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk. A patient calls from a browser or a phone line. Vocura registers new patients, books, reschedules and cancels appointments, answers questions from reviewed hospital guides, reports queue, bill and report status after verification, logs follow-up callbacks, and hands the call to a nurse or the front desk when the caller is in distress or asks for a person. Staff share one console that shows live calls, the booking feed, handoffs and a per-call event timeline. All data in this repository is synthetic and nothing here has been clinically validated.
+Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk. It works inside the hospital's own system: patients, doctors, slots and appointments live there, and Vocura finds callers, registers them, books and changes appointments through the hospital's API, exactly where the front desk would (see [Architecture](ARCHITECTURE.md) and [the hospital system](HOSPITAL_SYSTEM.md)). A patient calls from a browser or a phone line. Vocura registers new patients, books, reschedules and cancels appointments, answers questions from reviewed hospital guides, reports queue, bill and report status after verification, logs follow-up callbacks, and hands the call to a nurse or the front desk when the caller is in distress or asks for a person. Staff share one console that shows live calls, the booking feed, handoffs and a per-call event timeline. All data in this repository is synthetic and nothing here has been clinically validated.
 
 ## Target user and the problem
 
@@ -37,6 +37,8 @@ flowchart LR
         D[(PostgreSQL: bookings, intake, handoffs, call_events, guides)]
         O[Ollama qwen3.5:4b: intent screening and guide selection only]
         S[Lab and billing status sources]
+        H[Hospital system: patients, doctors, slots, appointments, bills, lab, messages]
+        F[Hospital front-office screens]
     end
     SP[Sarvam Saaras and Bulbul cloud, or local faster-whisper and Piper]
     ST[Reception, nurse and supervisor browsers]
@@ -48,6 +50,8 @@ flowchart LR
     A --> D
     A -- JSON chat --> O
     A -- GET status --> S
+    A -- REST, API key, idempotency key --> H
+    F --> H
     W -- /api --> A
     ST -- Basic auth, SSE stream, accept grant --> A
     ST -- WebRTC join with 60 s token --> L
@@ -74,7 +78,7 @@ Buyer demand and pricing are unknown.
 ## Path to production
 
 1. **Governance first.** Decide identity and delegation policy (who may hear what, proxy consent), retention and deletion of call events, role access, and consent notice; have counsel review against applicable data-protection law. Appoint the clinical reviewer for guide content and the deflection and screening wording; native Hindi speakers must review all Hindi text.
-2. **Replace the synthetic layer.** Adapters for the hospital's scheduling, patient index, lab and billing systems (the lab and billing sources already follow a small GET-by-reference contract); real identity proofing in place of the staff-reviewed identity record; staff sign-in through the hospital's directory instead of HTTP Basic accounts.
+2. **Replace the synthetic layer.** Point the hospital connector at the hospital's real scheduling and patient-index API, or put a thin adapter in front of it that offers the calls in [HOSPITAL_SYSTEM.md](HOSPITAL_SYSTEM.md#api-used-by-vocura) (departments, doctors, slots with a change feed, phone lookup, date-of-birth check, registration, idempotent appointment writes, messages); the stand-in hospital system in this repository shows the whole contract working; real identity proofing in place of the staff-reviewed identity record; staff sign-in through the hospital's directory instead of HTTP Basic accounts.
 3. **Evidence on a real stack.** Run the live checks that this branch could not: browser microphone journeys, two-way takeover audio, phone carrier path, local speech on the demo machine; record latency with sample counts; run shadow mode and compare with the human desk.
 4. **Harden.** Load and soak tests (dashboard stream drops, concurrent urgent calls), failure drills (LLM down, source down, API restart during a booking), monitoring and paging for the handoff fallback, a security review, accessibility review of both pages.
 5. **Staged rollout.** Shadow mode, staff-assisted, then self-service for administrative intents on one department; widen only with measured escalation misses, false alarms and journey completion on real calls.

@@ -1,6 +1,6 @@
 # Hospital system and the Vocura connector (design)
 
-Status: step 1 is done (slots are keyed by clinic and time). Steps 2 to 6 are proposed and not built yet.
+Status: all six steps are built (see [Build order](#build-order)). This page started as the design; where the build differs, the text below has been updated. For the whole system see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Why
 
@@ -20,7 +20,7 @@ flowchart LR
   caller([Caller: browser call]) --> lk[LiveKit room]
   lk --> voice[Vocura voice worker<br/>speech in and out]
   voice --> api[Vocura API<br/>conversation, safety, handoff]
-  api --> conn[Hospital connector<br/>hospital_client.py]
+  api --> conn[Hospital connector<br/>hospital_link.py, hospital_desk.py]
   conn -- "REST + API key" --> his[Hospital system API]
   his --> hdb[(Hospital database)]
   hstaff([Hospital front desk]) --> hui[Hospital system screens]
@@ -89,9 +89,9 @@ All under `/api/v1`, header `Authorization: Bearer <key>`. When the integration 
 
 ## The connector inside Vocura
 
-A new `services/api/hospital_client.py` wraps the API above. Vocura keeps its local tables as a working copy; the hospital system decides.
+`services/api/hospital_link.py` wraps the API above; `services/api/hospital_desk.py` holds the voice front desk (identification, registration, codes, check, move, cancel, bill and report). Vocura keeps its local tables as a working copy; the hospital system decides. Connected mode is on when `HOSPITAL_API_URL` is set, which `compose.yaml` does for the running API (`http://hospital:8100`); set `HOSPITAL_API_URL=` (empty) in `.env` to run stand-alone.
 
-**Catalogue sync.** Every 60 seconds, and when a call starts, the connector reads doctors and open slots into `clinics` and `slots`, and follows `/changes` so a slot booked at the front desk disappears from Vocura's offers.
+**Catalogue sync.** At start and every 5 minutes the connector reads departments, doctors and slots into `clinics` and `slots` (each doctor becomes a clinic `h-<code>`; Vocura's own two demo clinics are switched off). Every 2 seconds it follows `/changes`, so a slot booked or blocked at the front desk stops being offered within seconds.
 
 **Booking.** Every booking write already passes through one function, `waitlist.perform`, inside the turn's transaction, with a recorded attempt (`booking_attempts`) and an operation id. The connector plugs in there:
 
@@ -144,17 +144,20 @@ This replaces the "Already a patient? Verify online" panel, the staff-issued ret
 
 Each step ends with something that runs and has tests.
 
-| Step | Work | Demo-able result |
-|---|---|---|
-| 1 | Vocura: identify slots by clinic and time (or by slot id) instead of time alone, so two doctors can share 10:00. About 80 references in the API, plus a migration. | Same behaviour, all tests pass, overlapping clinics allowed |
-| 2 | Hospital system: database, seed script, API, idempotent appointment writes, tests | Hospital API answering on :8100 |
-| 3 | Hospital system screens | The "before" half of the demo |
-| 4 | Connector: catalogue sync, change feed, write-through booking, reconciliation, the off switch | A voice booking appears in the hospital's book |
-| 5 | Voice identification and registration through the hospital system; remove the verify panel and return codes | Whole journey by voice, no forms |
-| 6 | Real-audio evaluation of 50+ scenarios with latency and escalation accuracy; architecture diagram, product brief, demo script | The written deliverables |
+| Step | Work | Demo-able result | Status |
+|---|---|---|---|
+| 1 | Vocura: identify slots by clinic and time (or by slot id) instead of time alone, so two doctors can share 10:00. About 80 references in the API, plus a migration. | Same behaviour, all tests pass, overlapping clinics allowed | Done (49b7ab4) |
+| 2 | Hospital system: database, seed script, API, idempotent appointment writes, tests | Hospital API answering on :8100 | Done (8de287d) |
+| 3 | Hospital system screens | The "before" half of the demo | Done (a0401c4) |
+| 4 | Connector: catalogue sync, change feed, write-through booking, reconciliation, the off switch | A voice booking appears in the hospital's book | Done (63636d1) |
+| 5 | Voice identification and registration through the hospital system; remove the verify panel and return codes | Whole journey by voice, no forms | Done (5afe053) |
+| 6 | Real-audio evaluation of 50+ scenarios with latency and escalation accuracy; architecture diagram, product brief, demo script | The written deliverables | Done (see [EVALUATION.md](EVALUATION.md#live-evaluation-connected-to-the-hospital-system)) |
 
-## Questions for the team
+## Decisions taken
 
-- Are we fine replacing `registry.py` and the email verification flow with hospital lookup and SMS codes? They overlap, and keeping both would confuse the demo.
-- Step 1 touches booking code that others may be changing. Who else is working in `waitlist.py`, `returning.py` or `main.py` right now?
-- Should the hospital system's name be the same as the hospital's (Nivara Hospital, set by `HOSPITAL_NAME`), with the software itself left unnamed?
+- Hospital lookup and SMS codes replace `registry.py`, return codes and the email verification flow when connected; the old flows remain for stand-alone mode and their tests.
+- The hospital system carries the hospital's name (`HOSPITAL_NAME`, default Nivara Hospital); the software itself is unnamed.
+
+## Open question for the team
+
+- Step 1 and step 4 touched booking code in `waitlist.py`, `returning.py` and `main.py`. Anyone changing those files should rebase on `charan's-branch` first.

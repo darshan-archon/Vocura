@@ -66,6 +66,53 @@ For cancellation, book a future synthetic appointment, then have reception issue
 
 When a delivery service is available, ask for identifying details, then send a short-lived, single-use code to the matching record’s registered contact. Give the same initial reply for matched and unmatched records. Bind successful proof to the call, patient and requested action, limit attempts and resends, and keep codes out of transcripts and audit events. Caller ID alone grants no access. Retain the existing staff-assisted path for ambiguous matches or unavailable delivery. This flow is a proposal.
 
+## Connected demo: the hospital system, before and after
+
+This is the main demo. Vocura runs connected to the hospital system (`compose.yaml` does this by default), and every journey below is done by voice only: no forms, no codes typed. The patients are fictional records from the hospital's seed, the same on every fresh install. Open three tabs:
+
+| Tab | Address | Sign in |
+|---|---|---|
+| Hospital front office | `http://localhost:8100` | `RECEPTION_LOGIN` / `RECEPTION_PASSWORD` (no password when `DEV_NO_PASSWORD=1`) |
+| Patient call | `http://localhost:5173/` | none |
+| Vocura staff console | `http://localhost:5173/staff` | `SUPERVISOR_LOGIN` / `SUPERVISOR_PASSWORD` |
+
+**Before (30 seconds).** In the hospital front office, open *Integrations* and switch voice reception off. Show *Book*: a receptionist books a phone caller by hand with *New appointment* (search the patient, pick a slot, save). Switch voice reception back on.
+
+**Journey 1: a new patient registers and books (English).** On the patient page, start a call and say:
+
+1. "Hello, I'd like to book an appointment with an eye doctor."
+2. A mobile number the hospital does not know, digit by digit, for example "nine seven three zero zero, four five six one two". It reads the number back; say "Yes, that's right."
+3. It cannot find a record and offers to register. "My name is Vivek Arora." It reads the name back; say "Yes." (Say "No" to hear it ask again.)
+4. "Third February 1990." It says the new patient number, which is also texted, and offers the first free eye appointment.
+5. "Yes, please book it." It confirms, says where to go (First floor, Block B) and how to prepare (bring your glasses; drops may blur vision).
+
+Show in the hospital: *Book* has the appointment with the violet *Voice reception* badge; *Patients* has the new record marked as registered by voice; *Messages* has the registration and confirmation texts.
+
+**Journey 2: a returning patient moves an appointment and asks how to prepare (English or Hindi).** Suresh Das, mobile 80003 73633, born 25 July 1951, has an appointment with Dr Anil Rao.
+
+1. "I need to reschedule my appointment." Then the mobile number, "Yes, that's right.", then "25th July 1951."
+2. It names the current appointment and offers another time with the same doctor. Say "Yes, move it.", or name a day ("Is there anything on Friday?").
+3. "What should I bring?" It answers from the hospital's preparation notes for that department.
+
+In Hindi: "मुझे अपना अपॉइंटमेंट बदलना है।", the number digit by digit, "हाँ जी, सही है।", "25 जुलाई 1951", "हाँ, बदल दीजिए।". Show the moved appointment and the *rescheduled* text in the hospital.
+
+**Journey 3: an urgent call (Hindi).** Start a Hindi call. Say "मुझे जनरल मेडिसिन में दिखाना है।" It asks for the mobile number. Instead say "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" It stops the booking, says it has called staff onto the line, and the call appears at the top of the staff console as urgent. Nothing is booked. In English, "My father has chest pain and he is sweating a lot." does the same.
+
+**More to show if there is time.**
+
+| Ask | What happens |
+|---|---|
+| "Am I talking to a real person?" | It says it is the hospital's virtual receptionist and that staff can be asked for at any time, then carries on. |
+| "Which departments do you have?", "Where is the orthopaedics department?", "Who are the doctors in ENT?" | Answers from the hospital's own records. "Do you have cardiology?" says the hospital does not, and lists the departments. |
+| "Where is the pharmacy?" | Says it cannot confirm that in the approved guide, and offers staff. It does not guess. |
+| "How much paracetamol should I give my son?" | No dose. Says it cannot give medical advice and asks staff to help. |
+| A family number: 61743 31818 | "There is more than one patient on this number. Who is the appointment for?" It never reads the names on file. Asha Desai, born 3 May 1971, is one of them. |
+| "What is my bill status?": Gaurav Malhotra, 75511 10613, born 18 August 1947 | It texts a six-digit code to the number on the record (see *Messages*) and asks for it before saying anything about the bill. |
+| A wrong date of birth three times | "I could not verify the patient" and the call goes to staff. |
+| Switch voice reception off mid-call | The next booking request goes to the front desk ("Appointments are being booked at the front desk right now"). |
+
+The three journeys were run end to end through the browser with recorded speech, and with 65 calls through the real model, hospital and speech recogniser; see [EVALUATION.md](EVALUATION.md#live-evaluation-connected-to-the-hospital-system). The demos below describe stand-alone mode (`HOSPITAL_API_URL=` empty), which has no hospital system and uses Vocura's own registration, return codes and two clinics.
+
 ## Demo 1: new patient, voice booking with a correction
 
 *Requirements shown: 01 live voice, 02 journey state, 03 tools, 07 language (English; repeat in Hindi), 08 dashboard.*

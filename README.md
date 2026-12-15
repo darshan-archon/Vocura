@@ -2,11 +2,13 @@
 
 Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to a nurse, the front desk or a supervisor. FastAPI, PostgreSQL and a deterministic safety precedence decide everything; the language model only proposes an intent. Synthetic data only, not clinically validated.
 
+- [Architecture](docs/ARCHITECTURE.md): the parts, how each caller turn is decided, where the AI is and is not.
+- [Hospital system](docs/HOSPITAL_SYSTEM.md): the hospital's own records, front-office screens (http://localhost:8100) and the API Vocura books through.
 - [Product brief](docs/PRODUCT_BRIEF.md): target user, one-department pilot, deployment, costs to measure, path to production.
 - [Integration contract](docs/INTEGRATION.md): endpoints, turn and outcome shapes, staff event cursor, accept grant, handoff vocabulary.
 - [Demo runbook](docs/DEMO_RUNBOOK.md): the three required demos and in-hospital coordination, with what was verified and what needs the stack.
 - [Phase 3 validation](docs/PHASE3_VALIDATION.md) covers real Qwen results, browser audio checks, the simulated telephone bridge and the credentialed test procedure. See [latency and interruption measurements](docs/PHASE3_PERFORMANCE.md) for the follow-up.
-- [Evaluation index](docs/EVALUATION.md): requirement index, scenario matrix, measured results, limitations. [Consolidation record](docs/CONSOLIDATION.md): what changed on this branch and how it was verified.
+- [Evaluation index](docs/EVALUATION.md): requirement index, scenario matrix, measured results, limitations, and the [live evaluation](docs/EVALUATION.md#live-evaluation-connected-to-the-hospital-system) of 65 spoken calls (`tests/live/run.sh`). [Consolidation record](docs/CONSOLIDATION.md): what changed on this branch and how it was verified.
 - [.env.example](.env.example): deployment settings and example placeholders.
 
 Local Windows demo for a synthetic outpatient. The patient chooses the next available general medicine slot in India time. A real voice turn passes through LiveKit WebRTC, Sarvam Saaras, FastAPI, local Qwen through Ollama, PostgreSQL and Sarvam Bulbul. The React staff console receives confirmed appointments through authenticated server-sent events.
