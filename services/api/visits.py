@@ -66,7 +66,7 @@ def visit_turn(db, patient, call_id, purpose, words):
     booking = db.execute("""SELECT b.ref,b.starts::date=(now() AT TIME ZONE 'Asia/Kolkata')::date,
         c.id,lower(c.department)
         FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
-        JOIN slots s ON s.starts=b.starts JOIN clinics c ON c.id=s.clinic
+        JOIN clinics c ON c.id=b.clinic
         WHERE p.patient_no=%s AND b.cancelled_at IS NULL FOR UPDATE OF b""", (patient,)).fetchone()
     if not booking:
         return "No visit is available for this verification."
@@ -81,7 +81,7 @@ def visit_turn(db, patient, call_id, purpose, words):
         if status != "Waiting":
             return f"Your visit status is {status}."
         ahead = db.execute("""SELECT count(*) FROM visits v JOIN bookings b USING(ref)
-            JOIN slots s ON s.starts=b.starts WHERE v.status='Waiting' AND v.ticket<%s AND s.clinic=%s
+            WHERE v.status='Waiting' AND v.ticket<%s AND b.clinic=%s
             AND v.visit_day=(SELECT visit_day FROM visits WHERE ref=%s)""", (ticket, clinic, ref)).fetchone()[0]
         count = "There is 1 patient" if ahead == 1 else f"There are {ahead} patients"
         return f"You are checked in. {count} ahead of you in the {department} queue."

@@ -127,12 +127,12 @@ def return_turn(db, turn, words):
                 FROM return_sessions r JOIN caller_access old ON old.id=r.access_id
                 JOIN caller_access fresh ON fresh.id=%s JOIN calls c ON c.id=r.call_id
                 JOIN bookings b ON b.ref=r.target_ref AND b.starts=r.old_slot
-                JOIN schedulable_slots slot ON slot.starts=r.new_slot
+                JOIN schedulable_slots slot ON slot.clinic=b.clinic AND slot.starts=r.new_slot
                 WHERE r.call_id<>%s AND r.patient_no=%s AND NOT c.paused
                 AND old.actor=fresh.actor AND old.identity_record=fresh.identity_record
                 AND old.consent_id IS NOT DISTINCT FROM fresh.consent_id AND NOT old.revoked
                 AND r.offer_valid_until>now() AND r.new_slot>now() AT TIME ZONE 'Asia/Kolkata'
-                AND NOT EXISTS(SELECT 1 FROM bookings taken WHERE taken.starts=r.new_slot)
+                AND NOT EXISTS(SELECT 1 FROM bookings taken WHERE taken.clinic=b.clinic AND taken.starts=r.new_slot)
                 ORDER BY r.offer_valid_until DESC LIMIT 1 FOR UPDATE OF r""",
                 (access_id,turn.call_id,patient)).fetchone()
             if saved:
@@ -224,7 +224,8 @@ def return_turn(db, turn, words):
                         row = db.execute("""UPDATE bookings b SET starts=%s FROM demo_patients p
                             WHERE b.ref=%s AND b.starts=%s AND b.call_id=p.origin_call AND p.patient_no=%s
                             AND %s > now() AT TIME ZONE 'Asia/Kolkata'
-                            AND %s IN (SELECT starts FROM schedulable_slots EXCEPT SELECT starts FROM appointment_waitlist)
+                            AND %s IN (SELECT starts FROM schedulable_slots WHERE clinic=b.clinic
+                                       EXCEPT SELECT starts FROM appointment_waitlist WHERE clinic=b.clinic)
                             AND EXISTS (SELECT 1 FROM return_sessions WHERE call_id=%s AND offer_valid_until>now())
                             RETURNING b.ref""",
                             (new,ref,old,patient,new,new,turn.call_id)).fetchone()
@@ -256,11 +257,11 @@ def return_turn(db, turn, words):
             if scope=="view" and not re.search(r"\b(bring|carry|paperwork|documents|check in)\b",words):
                 return "Your access allows appointment viewing only."
             return None
-    booking = db.execute("""SELECT b.ref,b.starts FROM bookings b JOIN demo_patients p ON b.call_id=p.origin_call
+    booking = db.execute("""SELECT b.ref,b.starts,b.clinic FROM bookings b JOIN demo_patients p ON b.call_id=p.origin_call
         WHERE p.patient_no=%s AND b.starts > now() AT TIME ZONE 'Asia/Kolkata'""", (patient,)).fetchone()
     if not booking:
         return prefix + "There is no upcoming appointment to reschedule."
-    ref, old = booking
+    ref, old, clinic = booking
     if scope=="visit":
         return prefix+"Patient visit access is active. Ask about your queue, bill, report status, reminder, cancellation or follow-up."
     if scope=="view":
@@ -269,11 +270,11 @@ def return_turn(db, turn, words):
         return prefix + "This visit has already checked in. Please speak to staff about changes."
     waitlist.refresh(db)
     ensure_slots(db)
-    slot = db.execute("""SELECT starts FROM schedulable_slots s WHERE clinic=(SELECT clinic FROM slots WHERE starts=%s) AND starts > now() AT TIME ZONE 'Asia/Kolkata'
+    slot = db.execute("""SELECT starts FROM schedulable_slots s WHERE clinic=%s AND starts > now() AT TIME ZONE 'Asia/Kolkata'
         AND extract(isodow from starts)<6
-        AND NOT EXISTS (SELECT 1 FROM appointment_waitlist w WHERE w.starts=s.starts)
-        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.starts=s.starts)
-        ORDER BY (starts > %s) DESC, starts LIMIT 1""", (old,old)).fetchone()
+        AND NOT EXISTS (SELECT 1 FROM appointment_waitlist w WHERE w.clinic=s.clinic AND w.starts=s.starts)
+        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts)
+        ORDER BY (starts > %s) DESC, starts LIMIT 1""", (clinic,old)).fetchone()
     if not slot:
         return prefix + "There is no other available slot. Your original appointment is unchanged."
     db.execute("UPDATE return_sessions SET offer_valid_until=now()+interval '3 minutes',target_ref=%s,old_slot=%s,new_slot=%s WHERE call_id=%s",

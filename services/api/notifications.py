@@ -49,7 +49,7 @@ def email_one(db, offers):
     if offers:
         row = db.execute("""SELECT w.id,p.email,c.department,w.starts,w.expires
             FROM appointment_waitlist w JOIN registry_profiles p ON p.patient_no=w.patient
-            JOIN schedulable_slots s ON s.starts=w.starts JOIN clinics c ON c.id=w.clinic
+            JOIN schedulable_slots s ON s.clinic=w.clinic AND s.starts=w.starts JOIN clinics c ON c.id=w.clinic
             WHERE w.expires>clock_timestamp() AND w.mailed_at IS NULL
             AND (w.retry_after IS NULL OR w.retry_after<=now())
             ORDER BY w.expires LIMIT 1 FOR UPDATE OF w SKIP LOCKED""").fetchone()
@@ -130,7 +130,7 @@ def reminder_status(db, patient):
 
 def read_inbox(db, patient):
     messages = db.execute("""SELECT m.kind,m.slot,lower(c.department),m.ref FROM visit_messages m JOIN bookings b USING(ref)
-        JOIN slots s ON s.starts=m.slot JOIN clinics c ON c.id=s.clinic
+        JOIN clinics c ON c.id=b.clinic
         JOIN demo_patients p ON p.origin_call=b.call_id WHERE p.patient_no=%s AND m.current
         AND b.starts=m.slot AND m.delivered_at IS NOT NULL AND m.slot>now() AT TIME ZONE 'Asia/Kolkata'
         ORDER BY m.delivered_at DESC,m.id DESC""", (patient,)).fetchall()

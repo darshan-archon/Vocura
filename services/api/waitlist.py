@@ -33,7 +33,7 @@ def refresh(db):
         OR w.day < (now() AT TIME ZONE 'Asia/Kolkata')::date
         OR w.expires<=clock_timestamp()
         OR (w.starts IS NOT NULL AND NOT EXISTS(SELECT 1 FROM schedulable_slots s
-            WHERE s.starts=w.starts AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'))""")
+            WHERE s.clinic=w.clinic AND s.starts=w.starts AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'))""")
     rows = db.execute("""SELECT id,clinic,day,period,excluded FROM appointment_waitlist
         WHERE starts IS NULL ORDER BY id""").fetchall()
     if rows:
@@ -48,8 +48,8 @@ def refresh(db):
 
 def choices(db, clinic, day, period, limit=3, excluded=()):
     rows = db.execute("SELECT s.starts FROM schedulable_slots s WHERE "+MATCH+"""
-        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.starts=s.starts)
-        AND NOT EXISTS(SELECT 1 FROM appointment_waitlist w WHERE w.starts=s.starts)
+        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts)
+        AND NOT EXISTS(SELECT 1 FROM appointment_waitlist w WHERE w.clinic=s.clinic AND w.starts=s.starts)
         AND NOT (s.starts=ANY(%s::timestamp[]))
         ORDER BY s.starts LIMIT %s""", (clinic, day, day, period, period, list(excluded), limit)).fetchall()
     return [row[0] for row in rows]
@@ -108,17 +108,23 @@ def notify(db, op, call_id, operation, ref, slot, message):
     audit.record(db, call_id, "notification.queued", ref=ref, message=message)
 
 
-def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, kind="book"):
+def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, kind="book", clinic=None):
+    """Book `slot` in `clinic`, or in the clinic of waitlist offer `offer_id`. A time alone is not a slot."""
+    if clinic is None and offer_id is None:
+        raise ValueError("a booking needs its clinic or a waitlist offer")
     reference = "V-" + uuid4().hex[:10].upper()
 
     def write():
-        row = db.execute("""INSERT INTO bookings(ref,call_id,starts,visit_type)
-            SELECT %s,%s,s.starts,coalesce((SELECT visit_type FROM appointment_waitlist WHERE id=%s),%s) FROM schedulable_slots s WHERE s.starts=%s
+        row = db.execute("""INSERT INTO bookings(ref,call_id,clinic,starts,visit_type)
+            SELECT %s,%s,s.clinic,s.starts,coalesce((SELECT visit_type FROM appointment_waitlist WHERE id=%s),%s)
+            FROM schedulable_slots s WHERE s.starts=%s
+            AND s.clinic=coalesce(%s,(SELECT clinic FROM appointment_waitlist WHERE id=%s))
             AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'
-            AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE starts=s.starts) AND %s::bigint IS NULL
+            AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE clinic=s.clinic AND starts=s.starts) AND %s::bigint IS NULL
               OR EXISTS(SELECT 1 FROM appointment_waitlist w JOIN demo_patients p ON p.patient_no=w.patient
-                  WHERE w.starts=s.starts AND w.id=%s AND p.origin_call=%s AND w.expires>clock_timestamp()))
-            ON CONFLICT DO NOTHING RETURNING ref""", (reference, owner, offer_id, visit_type, slot, offer_id, offer_id, owner)).fetchone()
+                  WHERE w.clinic=s.clinic AND w.starts=s.starts AND w.id=%s AND p.origin_call=%s AND w.expires>clock_timestamp()))
+            ON CONFLICT DO NOTHING RETURNING ref""",
+            (reference, owner, offer_id, visit_type, slot, clinic, offer_id, offer_id, offer_id, owner)).fetchone()
         return row and row[0]
 
     op = op or uuid4()

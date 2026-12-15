@@ -1,6 +1,6 @@
 # Hospital system and the Vocura connector (design)
 
-Status: proposed, not built. Written for the team to review before work starts.
+Status: step 1 is done (slots are keyed by clinic and time). Steps 2 to 6 are proposed and not built yet.
 
 ## Why
 

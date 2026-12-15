@@ -257,7 +257,7 @@ def patient_appointments(ticket: UUID, data: ScheduleAction, response: Response,
             db.execute("DELETE FROM appointment_waitlist WHERE id=%s",(current[0],))
             waitlist.refresh(db)
         elif data.action == "book":
-            ref = waitlist.book(db, owner, data.slot, visit_type=data.visit_type) if data.slot in slots else None
+            ref = waitlist.book(db, owner, data.slot, visit_type=data.visit_type, clinic=data.clinic) if data.slot in slots else None
             if not ref:
                 raise HTTPException(409, "Time unavailable")
             return {"message":"Booking confirmed · "+ref,"visit":visit_details(db,ref)}
@@ -602,15 +602,15 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         db.execute("UPDATE calls SET offered=%s WHERE id=%s",(options[index],turn.call_id))
         return f"The offered time is {spoken(options[index])}. Say yes confirm to book."
     if offered and words in CONFIRM:
-        ref = waitlist.book(db, owner, offered, visit_type=visit_type, op=turn.turn_id, call=turn.call_id) if valid else None
+        ref = waitlist.book(db, owner, offered, visit_type=visit_type, op=turn.turn_id, call=turn.call_id, clinic=clinic) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         if not ref:
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."
         patient = linked or db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
             (owner,)).fetchone()[0]
-        department = db.execute("""SELECT lower(c.department) FROM slots s JOIN clinics c ON c.id=s.clinic
-            WHERE s.starts=%s""", (offered,)).fetchone()[0]
+        department = db.execute("""SELECT lower(c.department) FROM bookings b JOIN clinics c ON c.id=b.clinic
+            WHERE b.ref=%s""", (ref,)).fetchone()[0]
         return (f"Your {department} appointment is confirmed. Your reference is {ref}. "
                 f"For a return call, your patient number is {' '.join(str(patient))} "
                 "Contact the front desk for a one-time verification code.")
@@ -900,7 +900,7 @@ def call_progress(db, call):
     intake = db.execute("""SELECT stage,preferred_name,visit_type,arrival_support,'D-' || draft_no FROM intake
         WHERE call_id=%s OR handling_call=%s ORDER BY (handling_call=%s) DESC LIMIT 1""", (call, call, call)).fetchone()
     booking = db.execute("""SELECT b.ref,b.starts,b.cancelled_at IS NOT NULL,b.visit_type,c.department || ' · ' || c.clinician,
-            p.patient_no FROM bookings b LEFT JOIN slots s ON s.starts=b.starts LEFT JOIN clinics c ON c.id=s.clinic
+            p.patient_no FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
             LEFT JOIN demo_patients p ON p.origin_call=b.call_id
         WHERE b.call_id=%s OR b.call_id=(SELECT call_id FROM intake WHERE handling_call=%s)
         ORDER BY (b.cancelled_at IS NULL) DESC,b.starts DESC LIMIT 1""", (call, call)).fetchone()

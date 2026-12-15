@@ -188,6 +188,9 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS preferred_date date;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS period text NOT NULL DEFAULT 'any';
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_alias text;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_reason text;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS clinic text REFERENCES clinics;
+UPDATE bookings b SET clinic=s.clinic FROM slots s WHERE b.clinic IS NULL AND s.starts=b.starts
+    AND (SELECT count(*) FROM slots x WHERE x.starts=b.starts)=1;
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
     WHERE extract(isodow from starts)<6 AND starts::time=ANY(c.hours)
     AND NOT EXISTS(SELECT 1 FROM clinic_closures x WHERE x.clinic=s.clinic AND x.day=starts::date);
@@ -267,10 +270,10 @@ ON CONFLICT DO NOTHING;
 
 CREATE OR REPLACE VIEW appointment_guidance AS
 SELECT b.ref,b.starts,c.department,c.clinician,g.documents,g.preparation,g.location,g.visit_type
-FROM bookings b JOIN slots s ON s.starts=b.starts JOIN clinics c ON c.id=s.clinic
+FROM bookings b JOIN clinics c ON c.id=b.clinic
 JOIN calls origin ON origin.id=b.call_id
 LEFT JOIN intake i ON i.call_id=b.call_id AND i.stage='complete'
-JOIN reminder_guides g ON g.clinic=s.clinic AND g.visit_type=coalesce(b.visit_type,
+JOIN reminder_guides g ON g.clinic=b.clinic AND g.visit_type=coalesce(b.visit_type,
     CASE i.visit_type WHEN 'first consultation' THEN 'New visit' WHEN 'referral' THEN 'referral' END,
     nullif(origin.intake_reason,''),'General visit');
 
@@ -360,3 +363,34 @@ UPDATE handoffs SET media_identity=(CASE WHEN triage_at IS NULL THEN 'staff-'
     WHERE accepted_by IS NOT NULL AND media_identity IS NULL;
 INSERT INTO takeover_grants(identity,call_id)
     SELECT media_identity,call_id FROM handoffs WHERE media_identity IS NOT NULL ON CONFLICT DO NOTHING;
+
+-- A slot is a clinic's time, not a time in the whole hospital: two doctors can both see patients at 10:00.
+-- Databases created before this keyed slots, bookings and waitlist offers by time alone; move them over once.
+DO $$ BEGIN
+IF (SELECT array_length(conkey,1) FROM pg_constraint WHERE conname='slots_pkey' AND conrelid='slots'::regclass)=1 THEN
+    ALTER TABLE slots DROP CONSTRAINT slots_pkey CASCADE;  -- also drops the time-only foreign keys to it
+    ALTER TABLE slots ADD PRIMARY KEY (clinic, starts);
+    ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_starts_key;
+    ALTER TABLE bookings ADD CONSTRAINT bookings_slot_key UNIQUE (clinic, starts);
+    ALTER TABLE bookings ADD CONSTRAINT bookings_slot_fkey FOREIGN KEY (clinic, starts) REFERENCES slots;
+    ALTER TABLE bookings ADD CONSTRAINT bookings_slot_has_clinic CHECK (starts IS NULL OR clinic IS NOT NULL);
+    ALTER TABLE appointment_waitlist DROP CONSTRAINT IF EXISTS appointment_waitlist_starts_key;
+    ALTER TABLE appointment_waitlist ADD CONSTRAINT appointment_waitlist_slot_key UNIQUE (clinic, starts);
+    ALTER TABLE appointment_waitlist ADD CONSTRAINT appointment_waitlist_slot_fkey FOREIGN KEY (clinic, starts) REFERENCES slots;
+    -- A time on offer is always in the call's current clinic.
+    ALTER TABLE calls ADD CONSTRAINT calls_offer_fkey FOREIGN KEY (clinic, offered) REFERENCES slots;
+END IF;
+END $$;
+-- Older scripts and fixtures insert a booking by time only; that still works while the time belongs to one clinic.
+CREATE OR REPLACE FUNCTION fill_booking_clinic() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.clinic IS NULL AND NEW.starts IS NOT NULL THEN
+        IF (SELECT count(*) FROM slots WHERE starts=NEW.starts)<>1 THEN
+            RAISE EXCEPTION 'booking % needs a clinic: % is not one clinic''s time', NEW.ref, NEW.starts;
+        END IF;
+        SELECT clinic INTO NEW.clinic FROM slots WHERE starts=NEW.starts;
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER booking_clinic BEFORE INSERT OR UPDATE OF starts ON bookings
+FOR EACH ROW EXECUTE FUNCTION fill_booking_clinic();
