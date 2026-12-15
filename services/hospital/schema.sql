@@ -1,0 +1,77 @@
+-- The hospital's own records. Times are India wall-clock times (timestamp without zone), as in Vocura.
+CREATE TABLE IF NOT EXISTS departments (
+    id serial PRIMARY KEY, code text UNIQUE NOT NULL, name text NOT NULL, name_hi text NOT NULL,
+    location text NOT NULL, location_hi text NOT NULL, preparation text NOT NULL, preparation_hi text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS doctors (
+    id serial PRIMARY KEY, code text UNIQUE NOT NULL, name text NOT NULL, name_hi text NOT NULL,
+    department_id int NOT NULL REFERENCES departments, qualification text NOT NULL, room text NOT NULL,
+    languages text[] NOT NULL DEFAULT '{English,Hindi}'
+);
+CREATE TABLE IF NOT EXISTS schedules (
+    doctor_id int NOT NULL REFERENCES doctors, weekday int NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+    starts time NOT NULL, ends time NOT NULL, slot_minutes int NOT NULL DEFAULT 15,
+    PRIMARY KEY (doctor_id, weekday, starts)
+);
+CREATE TABLE IF NOT EXISTS slots (
+    id bigserial PRIMARY KEY, doctor_id int NOT NULL REFERENCES doctors, starts timestamp NOT NULL,
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'booked', 'blocked')),
+    UNIQUE (doctor_id, starts)
+);
+CREATE INDEX IF NOT EXISTS slots_by_time ON slots (starts);
+CREATE TABLE IF NOT EXISTS patients (
+    id bigserial PRIMARY KEY, mrn text UNIQUE NOT NULL, full_name text NOT NULL, date_of_birth date NOT NULL,
+    sex text CHECK (sex IN ('F', 'M', 'O')), phone text NOT NULL CHECK (phone ~ '^[0-9]{10}$'),
+    language text NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'hi')), email text,
+    registered_via text NOT NULL DEFAULT 'front desk' CHECK (registered_via IN ('front desk', 'voice reception')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS patients_by_phone ON patients (phone);
+CREATE SEQUENCE IF NOT EXISTS mrn_numbers START 2410001;
+CREATE TABLE IF NOT EXISTS appointments (
+    id bigserial PRIMARY KEY, slot_id bigint NOT NULL REFERENCES slots, patient_id bigint NOT NULL REFERENCES patients,
+    visit_type text NOT NULL CHECK (visit_type IN ('new', 'follow-up', 'referral')),
+    status text NOT NULL DEFAULT 'booked' CHECK (status IN ('booked', 'arrived', 'completed', 'cancelled', 'no-show')),
+    source text NOT NULL CHECK (source IN ('front desk', 'voice reception')),
+    token int, idempotency_key text UNIQUE,
+    created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_live_appointment_per_slot ON appointments (slot_id) WHERE status <> 'cancelled';
+CREATE INDEX IF NOT EXISTS appointments_by_patient ON appointments (patient_id);
+CREATE TABLE IF NOT EXISTS bills (
+    appointment_id bigint PRIMARY KEY REFERENCES appointments, amount int NOT NULL,
+    status text NOT NULL CHECK (status IN ('processing', 'payment due', 'settled')),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS lab_orders (
+    id bigserial PRIMARY KEY, appointment_id bigint NOT NULL REFERENCES appointments, test text NOT NULL,
+    status text NOT NULL CHECK (status IN ('processing', 'ready for collection')),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- Outgoing SMS. Shown on the Messages screen; nothing reaches a phone network without an SMS gateway.
+CREATE TABLE IF NOT EXISTS messages (
+    id bigserial PRIMARY KEY, patient_id bigint REFERENCES patients, phone text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('confirmation', 'rescheduled', 'cancelled', 'verification', 'registration', 'reminder')),
+    body text NOT NULL, source text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS integrations (
+    name text PRIMARY KEY, enabled boolean NOT NULL DEFAULT true, key_hash text NOT NULL,
+    last_used_at timestamptz, changed_by text, changed_at timestamptz
+);
+-- Every change to a slot's availability, for a connected system to follow.
+CREATE TABLE IF NOT EXISTS changes (
+    seq bigserial PRIMARY KEY, slot_id bigint NOT NULL REFERENCES slots, slot_status text NOT NULL,
+    appointment_id bigint REFERENCES appointments, at timestamptz NOT NULL DEFAULT now()
+);
+-- Replies already given for a client's write, so a retried request is answered the same way and done once.
+CREATE TABLE IF NOT EXISTS idempotent_writes (
+    key text PRIMARY KEY, action text NOT NULL, status int NOT NULL, body jsonb NOT NULL,
+    at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS verification_failures (
+    patient_id bigint NOT NULL REFERENCES patients, at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS desk_activity (
+    id bigserial PRIMARY KEY, actor text NOT NULL, action text NOT NULL, detail text NOT NULL,
+    at timestamptz NOT NULL DEFAULT now()
+);

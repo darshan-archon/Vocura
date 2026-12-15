@@ -53,6 +53,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  # The hospital's own system (records, front-office screens, API). Vocura connects to it like any hospital software.
+  hospital:
+    build: ./services/hospital
+    ports: ["127.0.0.1:8100:8100"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      HOSPITAL_DB: hospital
+      INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+      HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
+      HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
+      DESK_LOGIN: ${RECEPTION_LOGIN}
+      DESK_PASSWORD: ${RECEPTION_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
   voice:
     build: ./services/voice
     network_mode: service:livekit
