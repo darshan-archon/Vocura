@@ -178,7 +178,7 @@ async def journey(language, urgent, resume=False, wait_fallback=False):
         async def speak(hi,en,hi_match,en_match):
             return await caller.say(hi if hindi else en,hi_match if hindi else en_match)
         if not urgent:
-            registration = await speak("मैं नया मरीज हूँ।","I am a new patient.","काल्पनिक नाम","synthetic preferred name")
+            registration = await speak("मैं नया मरीज हूँ।","I am a new patient.","अपना नाम बताइए","Please tell me your name")
             await speak("मेरा नाम रीमा है।","Call me Rima.","रेफरल","referral")
             await speak("पहली सलाह।","First consultation.","नहीं कहें","yes or no")
             if resume:

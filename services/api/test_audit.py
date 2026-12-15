@@ -76,7 +76,7 @@ class AuditTests(ReceptionApiCase):
             self.assertIn(passage, self.turn("What should I bring to the visit?"))
         (kind, data), = kinds(self.db, self.call)
         self.assertEqual((kind, data["doc_id"], data["version"], data["heading"]),
-                         ("knowledge.answered", "DEMO-OPD-001", 1, "What to bring"))
+                         ("knowledge.answered", "DEMO-OPD-001", 2, "What to bring"))
         with patch("knowledge.httpx.post", side_effect=Model("Unavailable section")):
             self.assertIn("could not verify", self.turn("What should I bring to the visit?"))
         self.assertEqual([k for k, _ in kinds(self.db, self.call)], ["knowledge.answered", "knowledge.abstained"])

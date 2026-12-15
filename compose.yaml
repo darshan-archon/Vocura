@@ -48,6 +48,8 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       PUBLIC_LIVEKIT_URL: ${PUBLIC_LIVEKIT_URL:-}
+      HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
+      HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
     depends_on:
       db:
         condition: service_healthy
@@ -62,6 +64,8 @@ services:
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       SPEECH_MODELS: /models
       SERVICE_TOKEN: ${SERVICE_TOKEN}
+      HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
+      HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
     volumes:
       - ${SPEECH_MODELS_DIR:-./.runtime/speech-models}:/models:ro
     depends_on: [livekit, api]

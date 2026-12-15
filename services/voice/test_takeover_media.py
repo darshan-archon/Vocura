@@ -51,7 +51,7 @@ class MediaTests(IsolatedAsyncioTestCase):
             client.return_value.__aenter__.return_value.post = post
             with self.assertRaises(StopResponse):
                 await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="What should I bring?"))
-        self.session.say.assert_called_once_with("The AI receptionist is back on the call.")
+        self.session.say.assert_called_once_with("Thank you for waiting. I'm back with you.")
         self.agent.pause_detector.update_options.assert_not_called()
 
     async def test_timeout_during_takeover_cannot_retry_the_turn(self):
@@ -90,7 +90,7 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.agent.update_transfer(None)
         self.agent.update_transfer(None)
         self.assertFalse(self.agent.human_in_control())
-        self.session.say.assert_called_once_with("The AI receptionist is back on the call.")
+        self.session.say.assert_called_once_with("Thank you for waiting. I'm back with you.")
 
     def test_new_takeover_identity_is_call_bound(self):
         identity = f"staff-{uuid4()}-{self.call}"

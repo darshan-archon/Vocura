@@ -125,7 +125,7 @@ def reminder_status(db, patient):
         return "There is no upcoming reminder."
     if row[0] is None:
         return "Your reminder is pending."
-    return "Your reminder is in your demo inbox."
+    return "Your reminder is in your messages."
 
 
 def read_inbox(db, patient):
@@ -135,8 +135,8 @@ def read_inbox(db, patient):
         AND b.starts=m.slot AND m.delivered_at IS NOT NULL AND m.slot>now() AT TIME ZONE 'Asia/Kolkata'
         ORDER BY m.delivered_at DESC,m.id DESC""", (patient,)).fetchall()
     if not messages:
-        return "There are no current appointment messages in your demo inbox."
-    return "Your demo inbox. " + " ".join(
+        return "There are no current appointment messages for you."
+    return "Your messages. " + " ".join(
         f"{kind} for your {department} visit on {slot:%A %B %d at %I:%M %p} India time."
         + (" " + guidance_text(visit_details(db,ref)) if kind=="Reminder" else "")
         for kind, slot, department, ref in messages)

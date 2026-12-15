@@ -24,7 +24,7 @@ class HindiTests(ReceptionApiCase):
         self.assertEqual(self.client.post("/api/calls?language=xx").status_code,422)
 
     def test_hindi_intake_and_confirmed_booking(self):
-        self.assertIn("काल्पनिक नाम",self.turn("मैं नई मरीज हूँ।"))
+        self.assertIn("अपना नाम बताइए",self.turn("मैं नई मरीज हूँ।"))
         self.assertIn("रेफरल",self.turn("मेरा नाम रीमा है।"))
         self.assertIn("सहायता चाहिए",self.turn("पहली सलाह"))
         self.assertIn("रीमा",self.turn("नहीं"))

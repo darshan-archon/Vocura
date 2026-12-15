@@ -43,7 +43,7 @@ Startup seeds new demo versions transactionally. Existing rows and historic answ
 
 ## Quick reception replay
 
-1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer with its source, or say that it could not verify one.
+1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer (its source is shown on the staff console), or say that it could not verify one.
 2. Say “Is Dr Shah available?” Listen for a time from the Eye clinic inventory. Checking availability alone should leave the booking list empty. Say “Book an appointment with Dr Shah”, then “option two instead”. Listen for the revised time before saying “yes confirm”. Repeat confirmation and check that staff see one booking.
 3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the handoff in the staff console. Have the assigned nurse accept, join and speak. Ask each person to repeat a different word spoken by the other. Repeat with no nurse on duty to exercise supervisor fallback.
 4. For browser lookup, use a previously registered synthetic patient. Under **Patient identification**, enter their registered name and birth date, leave **Patient number** blank, and choose **Find my record**. Retrieve the code through the registered contact or supervised demo mailbox. Enter it and check that the page displays **Identity verified**.
@@ -58,7 +58,7 @@ docker compose up -d --build api voice
 docker compose exec -T voice python -c "from pathlib import Path; print('How can I help you today?' in Path('worker.py').read_text(encoding='utf8'))"
 ```
 
-The image check should print `True`. End the old call and start a new English call. Its first sentence should be “How can I help you today?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
+The image check should print `True`. End the old call and start a new English call. It should open with “Thank you for calling”, name the hospital, say once that this is the hospital's virtual receptionist, and ask “How can I help you today?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
 
 For cancellation, book a future synthetic appointment, then have reception issue a patient **Manage visit** code for its reviewed identity. On a new call say “Please cancel my booking”, then provide the patient number and code when asked. Listen for the appointment date and time. Say “no” to keep it, or “yes confirm to cancel” to cancel it. Verify the booking shows as cancelled and the slot is free. A bare “yes” repeats the confirmation instruction.
 

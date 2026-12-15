@@ -94,14 +94,14 @@ class KnowledgeTests(ReceptionApiCase):
                     self.assertNotIn("हिंदी भाषा में पुष्टि", reply)
                     ((kind, data),) = self.events()
                     self.assertEqual((kind, data["doc_id"], data["version"], data["heading"], data["lang"]),
-                                     ("knowledge.answered", f"HOSP-GUIDE-{category}-{lang}", 2, heading, lang))
+                                     ("knowledge.answered", f"HOSP-GUIDE-{category}-{lang}", 3, heading, lang))
                     self.assertEqual(self.db.execute("SELECT doc_id,version FROM answer_sources WHERE call_id=%s", (self.call,)).fetchone(),
-                                     (data["doc_id"], 2))
+                                     (data["doc_id"], 3))
                     if language == "hi-IN":
-                        self.assertRegex(reply, r"स्रोत है .+, संस्करण 2, अनुभाग ")
+                        self.assertNotIn("स्रोत", reply)  # the source is audited, not read aloud
                         self.assertIsNone(re.search(r"[A-Za-z]{3}", reply.replace("OPD", "")))
                     else:
-                        self.assertRegex(reply, r"Source: Hospital Guide: .+, version 2, section: ")
+                        self.assertNotIn("Source:", reply)  # the source is audited, not read aloud
 
     def test_callers_only_see_passages_in_their_own_language(self):
         for language, ascii_only in (("en-IN", True), ("hi-IN", False)):
@@ -124,7 +124,7 @@ class KnowledgeTests(ReceptionApiCase):
             {"heading": "Opening", "search_terms": self.word, "passage": f"{self.word} is ten."}]}
         self.client.post("/api/staff/guides", json=guide, auth=SUP).raise_for_status()
         reply, model = self.ask(f"What is {self.word}?")
-        self.assertTrue(reply.startswith(f"{self.word} is ten. Source: Fixture guide, version 2"))
+        self.assertEqual(reply, f"{self.word} is ten.")
         self.assertNotIn("nine", json.dumps(model.side_effect.evidence))
         self.assertEqual(self.events()[0][1]["version"], 2)
 
@@ -140,10 +140,10 @@ class KnowledgeTests(ReceptionApiCase):
         self.assertEqual([k for k, _ in self.events()], ["knowledge.abstained"])
 
     def test_withdrawal_survives_restart_reseed_and_does_not_revive_older_version(self):
-        self.client.post("/api/staff/guides", auth=SUP, json={"document_id": "HOSP-GUIDE-FAQ-en", "version": 3, "title": "Hospital Guide: FAQ",
+        self.client.post("/api/staff/guides", auth=SUP, json={"document_id": "HOSP-GUIDE-FAQ-en", "version": 4, "title": "Hospital Guide: FAQ",
             "sections": [{"heading": "Parking", "search_terms": "parking park car", "passage": "Parking is on level two."}]}).raise_for_status()
-        self.client.post("/api/staff/guides/HOSP-GUIDE-FAQ-en/3/withdraw", auth=SUP).raise_for_status()
-        self.addCleanup(self.db.execute, "DELETE FROM knowledge_sections WHERE doc_id='HOSP-GUIDE-FAQ-en' AND version=3")
+        self.client.post("/api/staff/guides/HOSP-GUIDE-FAQ-en/4/withdraw", auth=SUP).raise_for_status()
+        self.addCleanup(self.db.execute, "DELETE FROM knowledge_sections WHERE doc_id='HOSP-GUIDE-FAQ-en' AND version=4")
         for _ in range(2):
             seed_knowledge(self.db)
         self.assertEqual(self.db.execute("SELECT status FROM knowledge_sections WHERE doc_id='HOSP-GUIDE-FAQ-en' AND heading='Parking' ORDER BY version").fetchall(),

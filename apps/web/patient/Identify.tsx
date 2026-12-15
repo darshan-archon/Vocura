@@ -128,7 +128,7 @@ export default function Identify({callAccess, voiceMode, hindi}: {callAccess: Ca
           {callAccess && !ticket.bound ? <button className="btn primary" onClick={() => connect(ticket).catch(err => setError(err.message))}>Use this record on my call</button>
             : <p className="slip-hint">{ticket.bound ? 'Your verified record is linked to this call.' : 'Start a call to use this record, or book below.'}</p>}</> :
         <form onSubmit={verify} className="stack">
-          <p className="slip-hint">{ticket.mode === 'lookup' ? 'If your details match, a six-digit code goes to the contact on file.' : 'A six-digit code goes to the email you gave.'} {delivery === 'demo' ? 'In this demo the code lands in the demo mailbox; reception can read it to you.' : ''}</p>
+          <p className="slip-hint">{ticket.mode === 'lookup' ? 'If your details match, a six-digit code goes to the contact on file.' : 'A six-digit code goes to the email you gave.'} {delivery === 'demo' ? 'If the code does not arrive, reception can read it to you.' : ''}</p>
           <label className="field"><span>Verification code</span><input className="code-input num" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="000000"/></label>
           <button className="btn primary" disabled={busy}>Verify identity</button>
         </form>}

@@ -155,6 +155,12 @@ class Intake(BaseModel):
     reason: Literal["","New visit","Follow-up"] = ""
 
 
+@app.get("/api/hospital")
+def hospital():
+    """The hospital this reception line answers for, as callers should see it."""
+    return {"name": os.environ.get("HOSPITAL_NAME") or "Hospital", "name_hi": os.environ.get("HOSPITAL_NAME_HI") or "अस्पताल"}
+
+
 @app.get("/api/clinics")
 def clinics():
     with psycopg.connect() as db:
@@ -606,7 +612,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         department = db.execute("""SELECT lower(c.department) FROM slots s JOIN clinics c ON c.id=s.clinic
             WHERE s.starts=%s""", (offered,)).fetchone()[0]
         return (f"Your {department} appointment is confirmed. Your reference is {ref}. "
-                f"For a return call, your demo patient number is {' '.join(str(patient))} "
+                f"For a return call, your patient number is {' '.join(str(patient))} "
                 "Contact the front desk for a one-time verification code.")
     if offered and words in REPEAT:
         if not valid:

@@ -1,10 +1,10 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {Room, RoomEvent, Track} from 'livekit-client'
-import {Brand, Icon} from '../ui/Icons'
+import {Icon} from '../ui/Icons'
 import {useOrbState} from '../useOrbState'
 import {transferText, STAFF_ON, STAFF_WAIT} from '../orbState'
 import VoiceTrace from './VoiceTrace'
-import VisitSlip, {type Progress, type Prefs} from './VisitSlip'
+import VisitSlip, {type Progress} from './VisitSlip'
 import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identify'
 import Microphone from './Microphone'
 import {STATE, T, type Lang} from './copy'
@@ -12,9 +12,8 @@ import {STATE, T, type Lang} from './copy'
 type Access = {call: string, secret: string}
 
 export default function Patient() {
-  const form = useRef<HTMLFormElement>(null)
   const current = useRef<Room | null>(null)
-  const [clinics, setClinics] = useState<{id: string, label: string}[]>([])
+  const [hospital, setHospital] = useState<{name: string, name_hi: string} | null>(null)
   const [language, setLanguage] = useState('en-IN')
   const [status, setStatus] = useState('Ready to call')
   const [failure, setFailure] = useState('')
@@ -24,15 +23,15 @@ export default function Patient() {
   const [observed, setObserved] = useState(false)
   const [transfer, setTransfer] = useState('')
   const [progress, setProgress] = useState<Progress | null>(null)
-  const [prefs, setPrefs] = useState<Prefs | null>(null)
   const [caption, setCaption] = useState<{text: string, who: string} | null>(null)
   const [history, setHistory] = useState<{id: string, text: string, who: string}[]>([])
   const [sheet, setSheet] = useState(false)
   const lang: Lang = language === 'hi-IN' ? 'hi' : 'en'
   const t = T[lang]
 
-  useEffect(() => { fetch('/api/clinics').then(r => r.ok ? r.json() : []).then(setClinics).catch(() => {}) }, [])
-  useEffect(() => { document.documentElement.lang = lang; document.title = lang === 'hi' ? 'वोक्यूरा · ओपीडी रिसेप्शन' : 'Vocura · Outpatient reception' }, [lang])
+  useEffect(() => { fetch('/api/hospital').then(r => r.ok ? r.json() : null).then(setHospital).catch(() => {}) }, [])
+  const hospitalName = (lang === 'hi' ? hospital?.name_hi : hospital?.name) || ''
+  useEffect(() => { document.documentElement.lang = lang; document.title = (hospitalName ? hospitalName + ' · ' : '') + (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception') }, [lang, hospitalName])
   useEffect(() => () => { void current.current?.disconnect() }, [])
 
   // Transfer status, registry mode and the visit-slip progress, every two seconds while the call is open.
@@ -60,11 +59,9 @@ export default function Patient() {
 
   async function start() {
     if (current.current) return
-    // Read the slip's preferences before the slip switches to its live view.
-    const fields: Prefs = form.current ? Object.fromEntries(new FormData(form.current)) as Prefs : (prefs ?? {})
     const room = new Room()
     current.current = room
-    setPrefs(fields); setProgress(null); setFailure('')
+    setProgress(null); setFailure('')
     const syncObservers = () => setObserved([...room.remoteParticipants.values()].some(p =>
       (p.identity.startsWith('listen-') || p.identity.startsWith('join-')) && p.identity.endsWith('-' + room.name)))
     room.on(RoomEvent.ParticipantConnected, syncObservers)
@@ -82,7 +79,7 @@ export default function Patient() {
     room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(el => el.remove()))
     room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
       if (current.current !== room) return
-      const who = !participant || participant.identity === room.localParticipant.identity ? 'you' : participant.isAgent ? 'vocura' : 'staff'
+      const who = !participant || participant.identity === room.localParticipant.identity ? 'you' : participant.isAgent ? 'reception' : 'staff'
       setCaption({text: segments.map(s => s.text).join(' '), who})
       const finals = segments.filter(s => s.final)
       if (finals.length) setHistory(old => {
@@ -98,7 +95,7 @@ export default function Patient() {
     room.on(RoomEvent.Disconnected, () => { if (current.current === room) { current.current = null; reset('Call ended') } })
     try {
       const res = await fetch('/api/calls', {method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({...fields, ...admissionIdentity(), language, preferred_date: fields.preferred_date || null})})
+        body: JSON.stringify({...admissionIdentity(), language})})
       if (!res.ok) throw Error(res.status === 429 ? t.capacity : t.unavailable)
       const {token, rtc_url, call, close_secret} = await res.json()
       const release = () => { releaseRegistry(call); void fetch('/api/calls/' + call + '/end', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: close_secret})}).catch(() => {}) }
@@ -127,7 +124,7 @@ export default function Patient() {
     }
   }
   async function end() { const room = current.current; current.current = null; await room?.disconnect(); reset('Call ended') }
-  function newCall() { setProgress(null); setPrefs(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
+  function newCall() { setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
 
   const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
   const [headline, helper] = failure ? [t.failed, failure] : STATE[lang][state]
@@ -140,7 +137,7 @@ export default function Patient() {
   return <div className="pt" lang={lang}>
     <a className="skip" href="#call">{lang === 'hi' ? 'कॉल पर जाएँ' : 'Skip to the call'}</a>
     <header className="pt-top">
-      <Brand sub={lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception'}/>
+      <span className="brand hospital"><span className="h-mark" aria-hidden="true"><Icon name="plus"/></span><span className="brand-name">{hospitalName || (lang === 'hi' ? 'अस्पताल' : 'Hospital')}</span><span className="brand-sub">{lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception'}</span></span>
       <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
         {[['en-IN', 'English'], ['hi-IN', 'हिन्दी']].map(([value, label]) =>
           <label key={value} className={language === value ? 'on' : ''} lang={value === 'hi-IN' ? 'hi' : 'en'}>
@@ -169,7 +166,7 @@ export default function Patient() {
         </div>
 
         {(shown || (active && connected)) && <figure className="caption" aria-live="polite">
-          <figcaption>{shown ? (shown.who === 'you' ? (lang === 'hi' ? 'आप' : 'You') : shown.who === 'staff' ? (lang === 'hi' ? 'स्टाफ' : 'Staff') : 'Vocura') : t.caption}</figcaption>
+          <figcaption>{shown ? (shown.who === 'you' ? (lang === 'hi' ? 'आप' : 'You') : shown.who === 'staff' ? (lang === 'hi' ? 'स्टाफ' : 'Staff') : t.reception) : t.caption}</figcaption>
           <blockquote className={shown ? 'w-' + shown.who : 'empty'}>{shown?.text ?? (lang === 'hi' ? 'बातचीत यहाँ लिखी दिखेगी।' : 'What is said appears here as text.')}</blockquote>
           {active && history.length > 0 && <button type="button" className="btn quiet sm" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
         </figure>}
@@ -190,10 +187,11 @@ export default function Patient() {
       </div>
 
       <aside className="side">
-        <VisitSlip lang={lang} active={active} progress={progress} prefs={prefs} staff={active ? staffNote : ''} clinics={clinics} form={form}/>
+        <VisitSlip lang={lang} active={active} progress={progress} staff={active ? staffNote : ''}/>
         {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear the slip for a new call'}</button>}
         <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>
         <p className="fine">{t.consent}</p>
+        <p className="fine credit">{lang === 'hi' ? 'रिसेप्शन सेवा: Vocura' : 'Reception by Vocura'}</p>
       </aside>
     </main>
 
@@ -210,7 +208,7 @@ function Transcript({lines, lang, onClose}: {lines: {id: string, text: string, w
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus() }
   }, [])
-  const who = (w: string) => w === 'you' ? (lang === 'hi' ? 'आप' : 'You') : w === 'staff' ? (lang === 'hi' ? 'स्टाफ' : 'Staff') : 'Vocura'
+  const who = (w: string) => w === 'you' ? (lang === 'hi' ? 'आप' : 'You') : w === 'staff' ? (lang === 'hi' ? 'स्टाफ' : 'Staff') : T[lang].reception
   return <div className="scrim" onClick={onClose}>
     <div className="sheet" role="dialog" aria-modal="true" aria-label={T[lang].transcript === 'Full transcript' ? 'Call transcript' : 'कॉल ट्रांसक्रिप्ट'} onClick={e => e.stopPropagation()}>
       <header><h2>{T[lang].transcript}</h2><button ref={close} className="icon-btn" aria-label={T[lang].closeTranscript} onClick={onClose}><Icon name="x"/></button></header>

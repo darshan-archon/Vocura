@@ -33,7 +33,7 @@ export default function SignIn({onSignedIn, notice}: {onSignedIn: (user: Operato
     <section className="signin-art" aria-hidden="true">
       <Brand/>
       <p className="signin-quote">Every caller gets an answer. Every urgent caller gets a person.</p>
-      <p className="signin-foot">Synthetic patients only. Not clinically validated.</p>
+      <p className="signin-foot">For hospital staff. Administrative support only, not for clinical decisions.</p>
     </section>
     <main className="signin-main">
       <div className="signin-card">

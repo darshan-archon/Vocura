@@ -12,7 +12,7 @@ from record_status import read_status, requested_record
 
 VISIT_REQUEST = re.compile(r"\b(cancel my appointment|queue|bill|billing|report status|follow up|reminder status)\b")
 
-VERIFY = "Please say your demo patient number, followed by your six digit return code, one digit at a time."
+VERIFY = "Please say your patient number, followed by your six digit return code, one digit at a time."
 RESUME = re.compile(r"\b(?:resume|continue|finish|pick up) (?:my |the |unfinished |saved )*(?:intake|registration)\b")
 INBOX = re.compile(r"\b(?:inbox|(?:my |appointment )(?:messages|reminders|confirmations))\b")
 DIGITS = dict(zip("zero one two three four five six seven eight nine".split(), "0123456789"))

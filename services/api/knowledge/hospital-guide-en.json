@@ -2,12 +2,12 @@
   "documents": [
     {
       "document_id": "HOSP-GUIDE-POLICY-en",
-      "title": "Hospital Guide: Appointment Policies (synthetic demo)",
-      "version": 2,
+      "title": "Hospital Guide: Appointment Policies",
+      "version": 3,
       "status": "approved_demo",
       "lang": "en",
       "category": "policy",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "Cancel or reschedule",
@@ -34,17 +34,17 @@
           "passage": "An offered time is provisional. Listen to the clinic and time, then explicitly confirm to book. Reception can help if you did not receive a reference."
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-DEPARTMENT-en",
-      "title": "Hospital Guide: Departments (synthetic demo)",
-      "version": 2,
+      "title": "Hospital Guide: Departments",
+      "version": 3,
       "status": "approved_demo",
       "lang": "en",
       "category": "department",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "General medicine clinic",
@@ -59,17 +59,17 @@
           "passage": "The Eye clinic is open Monday to Friday. Check in at its outpatient reception desk in the main lobby. The clinic desk is open from 9 a.m. to 5 p.m. for outpatient eye examinations and follow-up visits."
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-DOCTOR-en",
-      "title": "Hospital Guide: Doctors (synthetic demo)",
-      "version": 2,
+      "title": "Hospital Guide: Doctors",
+      "version": 3,
       "status": "approved_demo",
       "lang": "en",
       "category": "doctor",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "Dr Rao",
@@ -84,17 +84,17 @@
           "passage": "Dr Shah sees patients in the Eye clinic. Dr Shah specializes in ophthalmology."
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-PROCEDURE-en",
-      "title": "Hospital Guide: Procedures (synthetic demo)",
-      "version": 2,
+      "title": "Hospital Guide: Procedures",
+      "version": 3,
       "status": "approved_demo",
       "lang": "en",
       "category": "procedure",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "New patient registration",
@@ -121,17 +121,17 @@
           "passage": "To collect a report, bring your visit reference and photo ID to outpatient reception. Staff verify identity and direct you to the collection desk when the report is ready."
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-PREPARATION-en",
-      "title": "Hospital Guide: Visit Preparation (synthetic demo)",
-      "version": 2,
+      "title": "Hospital Guide: Visit Preparation",
+      "version": 3,
       "status": "approved_demo",
       "lang": "en",
       "category": "preparation",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "Documents to bring",
@@ -158,23 +158,23 @@
           "passage": "For a referral visit, bring your referral letter, appointment confirmation and photo ID. Keep the referral details ready for reception."
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-FAQ-en",
-      "title": "Hospital Guide: Frequently Asked Questions (synthetic demo)",
-      "version": 2,
+      "title": "Hospital Guide: Frequently Asked Questions",
+      "version": 3,
       "status": "approved_demo",
       "lang": "en",
       "category": "faq",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "Parking",
           "fact_key": "parking",
           "search_terms": "parking park car vehicle bike where visitor parkiing gaadi gadi khadi पार्किंग गाड़ी वाहन कार स्कूटर पार्क कहां कहाँ विज़िटर",
-          "passage": "Visitor parking is outside the main lobby. This is synthetic demo information."
+          "passage": "Visitor parking is outside the main lobby."
         },
         {
           "heading": "Step-free entrance",
@@ -192,10 +192,10 @@
           "heading": "Visiting hours",
           "fact_key": "visiting_hours",
           "search_terms": "visiting visitors hours time when allowed see patient milne mulaqat mulakat samay मिलने मुलाकात विज़िटिंग समय घंटे कब शाम मरीज",
-          "passage": "Visiting hours are 4 to 6 p.m. This is synthetic demo information."
+          "passage": "Visiting hours are 4 to 6 p.m."
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     }
   ]

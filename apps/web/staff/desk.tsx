@@ -242,15 +242,15 @@ export function Registry() {
           <label className="field"><span>Source record reviewed</span><input name="source" required minLength={2}/></label>
           <button className="btn sm">Save legacy details</button></form>
       </Panel>
-      <Panel title="Demo verification mailbox">
-        <p className="muted">This demo sends no real email. Read the code a patient would have received, to help them on the phone.</p>
+      <Panel title="Verification codes">
+        <p className="muted">When email delivery is not set up, codes are held here. Read the code to the patient after checking who they are.</p>
         <form className="stack" onSubmit={async e => {
           e.preventDefault(); setMail('')
           try { const m = await send('/api/staff/registry/demo-mail/' + encodeURIComponent(String(new FormData(e.currentTarget).get('ref')).trim()), 'GET'); setMail(m.recipient + ': ' + m.code) }
           catch (err) { setMail((err as Error).message) }
         }}>
           <label className="field"><span>Verification request reference</span><input name="ref" required onChange={() => setMail('')}/></label>
-          <button className="btn sm">Read demo message</button></form>
+          <button className="btn sm">Show code</button></form>
         {mail && <p className="notice" aria-live="polite"><Icon name="key"/>{mail}</p>}
       </Panel>
     </div>}

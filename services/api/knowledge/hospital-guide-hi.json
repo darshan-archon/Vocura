@@ -2,12 +2,12 @@
   "documents": [
     {
       "document_id": "HOSP-GUIDE-POLICY-hi",
-      "title": "अस्पताल मार्गदर्शिका: अपॉइंटमेंट नीति (काल्पनिक डेमो)",
-      "version": 2,
+      "title": "अस्पताल मार्गदर्शिका: अपॉइंटमेंट नीति",
+      "version": 3,
       "status": "approved_demo",
       "lang": "hi",
       "category": "policy",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "अपॉइंटमेंट रद्द करना या बदलना",
@@ -34,17 +34,17 @@
           "passage": "बताया गया समय एक प्रस्ताव है। बुकिंग के लिए क्लिनिक और समय सुनकर पुष्टि करें। बुकिंग संदर्भ न मिले तो रिसेप्शन से सहायता लें।"
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-DEPARTMENT-hi",
-      "title": "अस्पताल मार्गदर्शिका: विभाग (काल्पनिक डेमो)",
-      "version": 2,
+      "title": "अस्पताल मार्गदर्शिका: विभाग",
+      "version": 3,
       "status": "approved_demo",
       "lang": "hi",
       "category": "department",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "जनरल मेडिसिन क्लिनिक",
@@ -59,17 +59,17 @@
           "passage": "नेत्र क्लिनिक सोमवार से शुक्रवार तक खुला रहता है। वहाँ चेक इन मुख्य लॉबी के ओपीडी रिसेप्शन डेस्क पर होता है। क्लिनिक का डेस्क सुबह नौ से शाम पाँच बजे तक खुला रहता है। यहाँ आँखों की जाँच और फॉलो अप की व्यवस्था होती है।"
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-DOCTOR-hi",
-      "title": "अस्पताल मार्गदर्शिका: डॉक्टर (काल्पनिक डेमो)",
-      "version": 2,
+      "title": "अस्पताल मार्गदर्शिका: डॉक्टर",
+      "version": 3,
       "status": "approved_demo",
       "lang": "hi",
       "category": "doctor",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "डॉ राव",
@@ -84,17 +84,17 @@
           "passage": "डॉ शाह नेत्र क्लिनिक में मरीजों को देखते हैं। डॉ शाह नेत्र रोग विशेषज्ञ हैं।"
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-PROCEDURE-hi",
-      "title": "अस्पताल मार्गदर्शिका: प्रक्रियाएँ (काल्पनिक डेमो)",
-      "version": 2,
+      "title": "अस्पताल मार्गदर्शिका: प्रक्रियाएँ",
+      "version": 3,
       "status": "approved_demo",
       "lang": "hi",
       "category": "procedure",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "नए मरीज का पंजीकरण",
@@ -121,17 +121,17 @@
           "passage": "रिपोर्ट लेने के लिए मुलाकात संदर्भ और फोटो पहचान पत्र लेकर ओपीडी रिसेप्शन जाएँ। कर्मचारी पहचान की पुष्टि करते हैं और रिपोर्ट तैयार होने पर संग्रह काउंटर का रास्ता बताते हैं।"
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-PREPARATION-hi",
-      "title": "अस्पताल मार्गदर्शिका: मुलाकात की तैयारी (काल्पनिक डेमो)",
-      "version": 2,
+      "title": "अस्पताल मार्गदर्शिका: मुलाकात की तैयारी",
+      "version": 3,
       "status": "approved_demo",
       "lang": "hi",
       "category": "preparation",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "साथ लाने के दस्तावेज",
@@ -158,23 +158,23 @@
           "passage": "रेफरल की मुलाकात में रेफरल पत्र, अपॉइंटमेंट की पुष्टि और फोटो पहचान पत्र लाएँ। रिसेप्शन के लिए रेफरल का विवरण तैयार रखें।"
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     },
     {
       "document_id": "HOSP-GUIDE-FAQ-hi",
-      "title": "अस्पताल मार्गदर्शिका: अक्सर पूछे जाने वाले प्रश्न (काल्पनिक डेमो)",
-      "version": 2,
+      "title": "अस्पताल मार्गदर्शिका: अक्सर पूछे जाने वाले प्रश्न",
+      "version": 3,
       "status": "approved_demo",
       "lang": "hi",
       "category": "faq",
-      "owner": "Vocura synthetic demo — not clinically reviewed",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
       "sections": [
         {
           "heading": "पार्किंग",
           "fact_key": "parking",
           "search_terms": "parking park car vehicle bike where visitor parkiing gaadi gadi khadi पार्किंग गाड़ी वाहन कार स्कूटर पार्क कहां कहाँ विज़िटर",
-          "passage": "विज़िटर पार्किंग मुख्य लॉबी के बाहर है। यह केवल काल्पनिक डेमो जानकारी है।"
+          "passage": "विज़िटर पार्किंग मुख्य लॉबी के बाहर है।"
         },
         {
           "heading": "बिना सीढ़ी का प्रवेश",
@@ -192,10 +192,10 @@
           "heading": "मिलने का समय",
           "fact_key": "visiting_hours",
           "search_terms": "visiting visitors hours time when allowed see patient milne mulaqat mulakat samay मिलने मुलाकात विज़िटिंग समय घंटे कब शाम मरीज",
-          "passage": "मरीज से मिलने का समय शाम चार से छह बजे तक है। यह केवल काल्पनिक डेमो जानकारी है।"
+          "passage": "मरीज से मिलने का समय शाम चार से छह बजे तक है।"
         }
       ],
-      "scope": "Synthetic VOCURA hospital demo only",
+      "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
     }
   ]

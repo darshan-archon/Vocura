@@ -1,8 +1,8 @@
 {
   "document_id": "DEMO-OPD-001",
-  "title": "Demo Outpatient Visit Guide",
-  "version": 1,
-  "scope": "Synthetic hospital policy for the Vocura demonstration only",
+  "title": "Outpatient Visit Guide",
+  "version": 2,
+  "scope": "Outpatient front office",
   "status": "approved_demo",
   "sections": [
     {

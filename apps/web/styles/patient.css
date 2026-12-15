@@ -6,6 +6,8 @@
 
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
 .brand-name { font-family: var(--display); font-stretch: 118%; font-weight: 700; font-size: 1.3rem; letter-spacing: -0.01em; }
+.brand.hospital .h-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--brand); color: #fff; }
+.brand.hospital .h-mark svg.i { width: 18px; height: 18px; stroke-width: 2.6; }
 .brand-sub { padding-left: 10px; margin-left: 2px; border-left: 1px solid var(--line-strong); color: var(--ink-2); font-size: var(--t-sm); }
 
 .pt-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(16px, 4vw, 48px); }
@@ -85,6 +87,7 @@
 .side { display: grid; gap: 16px; }
 .new-call { justify-self: start; }
 .fine { font-size: var(--t-xs); color: var(--ink-3); }
+.fine.credit { margin-top: -10px; }
 
 /* ---------- the visit slip ---------- */
 .slip { position: relative; overflow: hidden; padding: 26px 24px 22px; border-radius: 6px 6px var(--r-sheet) var(--r-sheet);
@@ -97,29 +100,7 @@
 .slip-hint { color: var(--ink-2); font-size: var(--t-sm); }
 .slip-form { display: grid; gap: 12px; padding-left: 10px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.pick { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
-.pick legend { padding: 0; margin-bottom: 8px; font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); }
-.pick-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tile { position: relative; display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); cursor: pointer;
-  transition: border-color .15s var(--ease), background .15s var(--ease); }
-.tile svg.i { width: 22px; height: 22px; color: var(--ink-3); }
-.tile b { display: block; font-weight: 600; font-size: var(--t-sm); line-height: 1.25; }
-.tile small { display: block; color: var(--ink-3); font-size: var(--t-xs); }
-.tile input, .chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.tile:hover { border-color: var(--line-strong); }
-.tile:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
-.tile:has(input:checked) svg.i, .tile:has(input:checked) b { color: var(--brand-ink); }
-.tile:has(input:focus-visible), .chip:has(input:focus-visible) { box-shadow: var(--focus); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: var(--r-pill);
-  border: 1px solid var(--line-strong); background: var(--surface); font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); cursor: pointer; }
-.chip:has(input:checked) { background: var(--brand); border-color: var(--brand); color: #fff; }
-.more { border-top: 1px solid var(--line); padding-top: 10px; }
-.more summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; list-style: none; font-size: var(--t-sm); font-weight: 600; color: var(--brand-ink); }
-.more summary::-webkit-details-marker { display: none; }
-.more summary svg.i { width: 16px; height: 16px; transition: transform .2s var(--ease); }
-.more[open] summary svg.i { transform: rotate(45deg); }
-.more-body { display: grid; gap: 12px; padding-top: 10px; }
+.slip-empty-note { padding-left: 10px; color: var(--ink-2); font-size: var(--t-sm); max-width: 34ch; }
 .slip-rows { margin: 0; padding-left: 10px; display: grid; }
 .slip-rows > div { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 9px 0 8px; min-height: 36px; align-items: baseline; border-bottom: 1px solid rgb(16 33 54 / 9%); }
 .slip-rows dt { font-size: var(--t-xs); font-weight: 600; color: var(--ink-3); }

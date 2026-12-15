@@ -93,7 +93,7 @@ class VisitTests(VisitCase):
     def test_reminder_status_survives_verification_and_check_in(self):
         self.assertIn("pending", self.verify("What is my reminder status?"))
         self.db.execute("UPDATE visit_messages SET delivered_at=now() WHERE ref=%s AND kind='Reminder'",(self.ref,))
-        self.assertIn("demo inbox",self.turn("reminder status"))
+        self.assertIn("in your messages",self.turn("reminder status"))
         self.check_in()
         self.assertIn("no upcoming reminder", self.turn("reminder status"))
         self.assertFalse(self.db.execute("SELECT 1 FROM notice_outbox WHERE ref=%s AND kind='reminder' AND status='pending'", (self.ref,)).fetchone())

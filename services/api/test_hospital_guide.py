@@ -66,11 +66,13 @@ class HospitalGuideTests(ReceptionApiCase):
                 self.call = uuid4()
                 self.db.execute("INSERT INTO calls(id,language) VALUES (%s,%s)", (self.call,language))
                 heading, = self.db.execute("""SELECT heading FROM knowledge_sections
-                    WHERE lang=%s AND fact_key=%s AND version=2""", (language[:2],key)).fetchone()
+                    WHERE lang=%s AND fact_key=%s AND version=3""", (language[:2],key)).fetchone()
                 selector = Model(heading)
                 with patch("knowledge.httpx.post", side_effect=selector):
                     reply = self.turn(question)
-                self.assertIn(heading, reply)
+                # The answer is the approved passage; the section it came from is recorded for the staff console.
+                self.assertEqual(self.db.execute("SELECT heading FROM answer_sources WHERE call_id=%s", (self.call,)).fetchone(), (heading,))
+                self.assertIn(reply, [row["passage"] for row in selector.evidence[-1]])
                 self.assertIn(heading,[row["section"] for row in selector.evidence[-1]])
 
     def test_language_choice_is_independent_of_script_and_common_misspellings(self):
@@ -127,14 +129,14 @@ class GuideUpgradeTests(ReceptionApiCase):
     def test_upgrade_retains_history_and_respects_staff_owned_versions(self):
         doc = "HOSP-GUIDE-DEPARTMENT-hi"
         with self.db.transaction(force_rollback=True):
-            self.db.execute("DELETE FROM knowledge_sections WHERE doc_id=%s AND version=2", (doc,))
+            self.db.execute("DELETE FROM knowledge_sections WHERE doc_id=%s AND version=3", (doc,))
             self.db.execute("""INSERT INTO knowledge_sections(doc_id,version,heading,title,status,search_terms,passage)
                 VALUES (%s,1,'Legacy','Demo','approved_demo','parking','Historical text')""", (doc,))
             seed_knowledge(self.db)
             self.assertEqual(self.db.execute("SELECT passage FROM knowledge_sections WHERE doc_id=%s AND version=1",
                                              (doc,)).fetchone(), ("Historical text",))
-            self.assertTrue(self.db.execute("SELECT 1 FROM knowledge_sections WHERE doc_id=%s AND version=2", (doc,)).fetchone())
-            self.db.execute("DELETE FROM knowledge_sections WHERE doc_id=%s AND version=2", (doc,))
+            self.assertTrue(self.db.execute("SELECT 1 FROM knowledge_sections WHERE doc_id=%s AND version=3", (doc,)).fetchone())
+            self.db.execute("DELETE FROM knowledge_sections WHERE doc_id=%s AND version=3", (doc,))
             self.db.execute("UPDATE knowledge_sections SET status='withdrawn' WHERE doc_id=%s", (doc,))
             seed_knowledge(self.db)
             self.assertEqual(self.db.execute("SELECT version,status FROM knowledge_sections WHERE doc_id=%s",

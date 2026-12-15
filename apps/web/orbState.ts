@@ -115,25 +115,3 @@ export function recordChipText(lang: Lang, mode: 'lookup' | 'register' | null): 
 }
 
 // Existing Hindi for the call status line; any other status (a start-up error) is shown as received.
-export const STATUS_HI: Record<string, string> = {
-  'Ready to call': 'कॉल के लिए तैयार', 'Joining reception…': 'रिसेप्शन से जुड़ रहे हैं…',
-  'Microphone on · connected to room': 'माइक्रोफ़ोन चालू है', 'Call ended': 'कॉल समाप्त',
-}
-
-// Copy for the rest of the patient screen (prototype strings, approved).
-export const SCREEN_TEXT: Record<Lang, Record<string, string>> = {
-  en: {head: 'Talk to reception', sub: 'Book, change or check a hospital visit by voice. Ask for staff at any time.',
-    observer: 'A supervisor is on this call.', cId: 'Identity', cReg: 'Record', cStaff: 'Staff', live: 'Live captions',
-    full: 'Show full transcript', say1a: 'Say', say1: 'I am a new patient', say2: 'Book the next eye clinic appointment', say3: 'Speak to staff',
-    help: 'Have your patient number and one-time code ready. Confirm only after you hear the time.',
-    before: 'Before you call', beforeP: 'Optional. These help reception find a suitable time. Use synthetic details only.',
-    consent: 'An authorized supervisor may listen to or join this demo call.', tx: 'Call transcript', txBtn: 'Call transcript', close: 'Close transcript',
-    none: 'No transcript yet.', start: 'Start voice call', end: 'End call', controls: 'Call controls', stage: 'Voice reception'},
-  hi: {head: 'रिसेप्शन से बात करें', sub: 'आवाज़ से अपॉइंटमेंट लें, बदलें या जानकारी पाएँ। कभी भी स्टाफ से बात करने को कहें।',
-    observer: 'एक सुपरवाइज़र कॉल पर हैं।', cId: 'पहचान', cReg: 'रिकॉर्ड', cStaff: 'स्टाफ', live: 'लाइव कैप्शन',
-    full: 'पूरा ट्रांसक्रिप्ट देखें', say1a: 'कहें', say1: 'मैं नया मरीज हूँ', say2: 'आँखों के क्लिनिक का अगला अपॉइंटमेंट', say3: 'स्टाफ से बात कराएँ',
-    help: 'अपना मरीज नंबर और एक बार वाला कोड तैयार रखें। समय सुनने के बाद ही पुष्टि करें।',
-    before: 'कॉल से पहले', beforeP: 'वैकल्पिक। केवल डेमो विवरण भरें।',
-    consent: 'अधिकृत सुपरवाइज़र इस डेमो कॉल को सुन सकते हैं या बातचीत में शामिल हो सकते हैं।', tx: 'कॉल ट्रांसक्रिप्ट', txBtn: 'कॉल ट्रांसक्रिप्ट', close: 'ट्रांसक्रिप्ट बंद करें',
-    none: 'अभी कोई ट्रांसक्रिप्ट नहीं है।', start: 'कॉल शुरू करें', end: 'कॉल समाप्त करें', controls: 'कॉल नियंत्रण', stage: 'वॉइस रिसेप्शन'},
-}

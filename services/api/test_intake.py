@@ -9,7 +9,7 @@ class IntakeTests(ReceptionApiCase):
         return self.db.execute("SELECT stage FROM intake WHERE call_id=%s", (self.call,)).fetchone()
 
     def start(self):
-        self.assertIn("synthetic preferred name", self.turn("I am a new patient"))
+        self.assertIn("Please tell me your name", self.turn("I am a new patient"))
         self.assertIn("first consultation or a referral", self.turn("Call me Demo"))
 
     def test_registration_to_booking_reuses_one_record(self):

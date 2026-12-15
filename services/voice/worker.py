@@ -117,7 +117,7 @@ class Receptionist(Agent):
             self.suspend_reception()
         if phase is None and not self.takeover_mic():
             if self.media_paused or previous == "resolved":
-                self.session.say("ए आई रिसेप्शन फिर से उपलब्ध है।" if self.hindi else "The AI receptionist is back on the call.")
+                self.session.say("इंतज़ार के लिए धन्यवाद, मैं फिर से आपके साथ हूँ।" if self.hindi else "Thank you for waiting. I'm back with you.")
             self.media_paused = False
 
     async def shutdown(self):
@@ -204,10 +204,14 @@ async def entry(ctx: agents.JobContext):
         deadline.cancel()
         await asyncio.gather(deadline, return_exceptions=True)
     ctx.add_shutdown_callback(stop_timer)
-    greeting = ("आज मैं आपकी क्या मदद कर सकती हूँ? मैं वोक्यूरा की ए आई रिसेप्शनिस्ट हूँ। यह डेमो कॉल है। "
-                "अधिकृत सुपरवाइज़र कॉल सुन सकते हैं या इसमें शामिल हो सकते हैं। सहायता के लिए कभी भी कहें, स्टाफ से बात कराएँ।" if language == "hi-IN" else
-                "How can I help you today? I am Vocura's AI receptionist on this demo call. "
-                "An authorized supervisor may listen or join. You can say speak to staff at any time.")
+    # One honest line says this is the hospital's virtual receptionist; after that it simply works like the desk.
+    hospital = os.environ.get("HOSPITAL_NAME_HI" if language == "hi-IN" else "HOSPITAL_NAME") or (
+        "अस्पताल" if language == "hi-IN" else "the hospital")
+    greeting = (f"{hospital} में कॉल करने के लिए धन्यवाद। मैं अस्पताल की वर्चुअल रिसेप्शनिस्ट हूँ। "
+                "बताइए, आज मैं आपकी क्या मदद कर सकती हूँ? यह कॉल अस्पताल स्टाफ सुन सकता है। स्टाफ से बात करनी हो तो कभी भी कहें, स्टाफ से बात कराएँ।"
+                if language == "hi-IN" else
+                f"Thank you for calling {hospital}. I'm the hospital's virtual receptionist. How can I help you today? "
+                "Hospital staff may listen to this call, and you can ask to speak to staff at any time.")
     if phone:
         greeting += (" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if language == "hi-IN" else
                      " A short tone signals that a staff member has joined the call.")

@@ -8,7 +8,7 @@ EXISTING_PATIENT = re.compile(
     r"not (?:sure|certain) (?:if|whether) i(?:'m| am) registered)\b"
 )
 PROMPTS = {
-    "name": "For this demo, say call me followed by a synthetic preferred name.",
+    "name": "Please tell me your name. You can say, my name is, followed by your name.",
     "visit": "Is this a first consultation or a referral?",
     "support": "Would you like assistance on arrival? Say yes or no.",
 }
@@ -48,7 +48,7 @@ def intake_turn(db, turn, words, request_handoff):
         if db.execute("SELECT 1 FROM return_sessions WHERE call_id=%s", (turn.call_id,)).fetchone():
             return request_handoff(db, turn.call_id, "Patient record review requested")
         if db.execute("SELECT 1 FROM demo_patients WHERE origin_call=%s", (turn.call_id,)).fetchone():
-            return "You already have a demo patient record for this call. Say speak to staff for help."
+            return "You already have a patient record from this call. Say speak to staff for help."
         number = db.execute("INSERT INTO intake(call_id,stage) VALUES (%s,'name') RETURNING draft_no",
                             (turn.call_id,)).fetchone()[0]
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
@@ -93,7 +93,7 @@ def intake_turn(db, turn, words, request_handoff):
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
                              (owner,)).fetchone()[0]
         db.execute("UPDATE intake SET stage='complete' WHERE call_id=%s", (owner,))
-        return ("Registration complete. Your demo patient number is " + " ".join(str(patient))
+        return ("Registration complete. Your patient number is " + " ".join(str(patient))
                 + ". How can I help you today?")
     elif words in {"no", "start over", "change details"}:
         db.execute("""UPDATE intake SET stage='name',preferred_name=NULL,visit_type=NULL,arrival_support=NULL

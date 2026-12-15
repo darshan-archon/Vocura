@@ -10,12 +10,8 @@ export type Progress = {
   booking: {reference: string, slot: string | null, cancelled: boolean, visitType: string | null, clinic: string | null, patient: number | null} | null
   change: {reference: string, proposed: string | null, changedTo: string | null} | null
 }
-export type Prefs = {alias?: string, reason?: string, clinic?: string, preferred_date?: string, period?: string}
 
-type Props = {
-  lang: Lang, active: boolean, progress: Progress | null, prefs: Prefs | null, staff: string,
-  clinics: {id: string, label: string}[], form: React.Ref<HTMLFormElement>,
-}
+type Props = {lang: Lang, active: boolean, progress: Progress | null, staff: string}
 
 function When({value, lang, big}: {value: string, lang: Lang, big?: boolean}) {
   return <span className={'when' + (big ? ' big' : '')}><b className="num">{slotTime(value, lang)}</b><span>{slotDay(value, lang)}</span></span>
@@ -24,15 +20,14 @@ function When({value, lang, big}: {value: string, lang: Lang, big?: boolean}) {
 // The patient's visit slip. Before a call it holds the optional preferences (the same fields the API's call intake
 // takes). During and after a call it shows only what the receptionist has said on this call, from the API's progress
 // report: clinic, registration answers, a time on offer, and the booking with its reference.
-export default function VisitSlip({lang, active, progress, prefs, staff, clinics, form}: Props) {
+export default function VisitSlip({lang, active, progress, staff}: Props) {
   const t = SLIP[lang]
   const booking = progress?.booking
   const booked = booking && !booking.cancelled && booking.slot
   const status = booking ? (booking.cancelled ? t.cancelled : t.booked) : active ? t.onCall : progress ? t.ended : t.draft
   const tone = booking ? (booking.cancelled ? 'alert' : 'live') : active ? 'ai' : ''
-  const clinicLabel = (id?: string) => clinics.find(c => c.id === id)?.label
-  const name = progress?.intake?.name || prefs?.alias
-  const visit = booking?.visitType || (progress?.intake?.visitType && t.visitTypes[progress.intake.visitType]) || prefs?.reason
+  const name = progress?.intake?.name
+  const visit = booking?.visitType || (progress?.intake?.visitType && t.visitTypes[progress.intake.visitType])
   const editing = !active && !progress
 
   return <section className={'slip' + (booked ? ' is-booked' : booking?.cancelled ? ' is-cancelled' : '')} aria-labelledby="slip-title">
@@ -42,40 +37,8 @@ export default function VisitSlip({lang, active, progress, prefs, staff, clinics
       <span className={'tag ' + tone} role="status">{status}</span>
     </header>
 
-    {editing ? <form ref={form} className="slip-form" onSubmit={e => e.preventDefault()}>
-      <p className="slip-hint">{t.prefsHint}</p>
-      <fieldset className="pick">
-        <legend>{t.clinic}</legend>
-        <div className="pick-tiles">
-          {(clinics.length ? clinics : [{id: 'general', label: 'General medicine · Dr Rao'}, {id: 'eye', label: 'Eye clinic · Dr Shah'}]).map((c, i) => {
-            const [dept, doctor] = c.label.split(' · ')
-            return <label key={c.id} className="tile">
-              <input type="radio" name="clinic" value={c.id} defaultChecked={i === 0}/>
-              <Icon name={c.id === 'eye' ? 'eye' : 'stetho'}/>
-              <span><b>{dept}</b>{doctor && <small>{doctor}</small>}</span>
-            </label>
-          })}
-        </div>
-      </fieldset>
-      <fieldset className="pick">
-        <legend>{t.time}</legend>
-        <div className="chips">
-          {([['any', t.any], ['morning', t.morning], ['afternoon', t.afternoon]] as const).map(([value, label]) =>
-            <label key={value} className="chip"><input type="radio" name="period" value={value} defaultChecked={value === 'any'}/>{label}</label>)}
-        </div>
-      </fieldset>
-      <details className="more">
-        <summary><Icon name="plus"/>{t.more}</summary>
-        <div className="more-body">
-          <label className="field"><span>{t.name}</span><input name="alias" maxLength={80} placeholder={t.namePh} autoComplete="off"/></label>
-          <div className="pair">
-            <label className="field"><span>{t.visit}</span><select name="reason" defaultValue=""><option value="">{t.select}</option><option value="New visit">{t.newVisit}</option><option value="Follow-up">{t.followUp}</option></select></label>
-            <label className="field"><span>{t.day}</span><input type="date" name="preferred_date"/></label>
-          </div>
-        </div>
-      </details>
-    </form> : <dl className="slip-rows">
-      <div><dt>{t.clinic}</dt><dd>{booking?.clinic || progress?.clinic || clinicLabel(prefs?.clinic) || '—'}</dd></div>
+    {editing ? <p className="slip-empty-note">{t.prefsHint}</p> : <dl className="slip-rows">
+      <div><dt>{t.clinic}</dt><dd>{booking?.clinic || progress?.clinic || '—'}</dd></div>
       {name && <div><dt>{t.name}</dt><dd>{name}</dd></div>}
       {visit && <div><dt>{t.visit}</dt><dd>{visit}</dd></div>}
       {progress?.intake && progress.intake.stage !== 'complete' && <div><dt>{t.draftRef}</dt><dd><span className="ref">{progress.intake.draft}</span> <small>{t.stages[progress.intake.stage]}</small></dd></div>}

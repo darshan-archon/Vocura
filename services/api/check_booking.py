@@ -208,7 +208,7 @@ try:
         intake_call = new_call()
         start = turn(intake_call, "I am a new patient")
         draft = re.search(r"D-\d+", start)
-        assert draft and "synthetic preferred name" in start, start
+        assert draft and "Please tell me your name" in start, start
         assert "first consultation or a referral" in turn(intake_call, "Call me Demo")
         assert "assistance on arrival" in turn(intake_call, "first consultation")
         intake_review = {**review, "scope":"intake", "reference":draft[0], "identity_record":"fixture-intake"}
