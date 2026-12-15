@@ -42,6 +42,17 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(hospital_desk.match_name("कविता", family), 3)
         self.assertIsNone(hospital_desk.match_name("vikram", family))
 
+    def test_yes_and_no_as_people_say_them(self):
+        for said in ("yes that's right", "that is correct", "yes it is", "haan sahi hai", "जी हाँ बिल्कुल सही", "yeah that's it",
+                     "yes move it", "ok"):
+            self.assertTrue(hospital_desk.agreed(said), said)
+        for said in ("no that's wrong", "no it is not", "नहीं गलत है", "not right", "no keep it as it is"):
+            self.assertTrue(hospital_desk.NO.fullmatch(said), said)
+            self.assertFalse(hospital_desk.agreed(said), said)
+        for said in ("no it's nine eight seven six five", "yes i want to book", "ok tomorrow"):
+            self.assertFalse(hospital_desk.agreed(said) or hospital_desk.NO.fullmatch(said), said)
+        self.assertEqual(hospital_desk.full_name("no it is meera joshi"), "Meera Joshi")
+
     def test_directions_are_not_account_requests(self):
         self.assertIsNone(hospital_desk.purpose_of("where do i pay my bill"))
         self.assertEqual(hospital_desk.purpose_of("bill status"), "bill")
@@ -76,6 +87,16 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("Your General Medicine appointment is confirmed.", self.turn("yes please"))
         self.assertEqual([a["source"] for a in self.hospital.appointments.values() if a["patient_id"] == patient],
                          ["voice reception"])
+
+    def test_a_number_with_a_digit_missing_is_read_back_and_asked_again(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.turn_full("I want to book an appointment")
+        asked = self.turn_full(phone[:4] + phone[5:])
+        self.assertEqual(asked["reply"], f"I heard {' '.join(phone[:4] + phone[5:])}. That is not a ten digit mobile number. "
+                                         "Please say it again, one digit at a time.")
+        self.assertTrue(asked["awaiting_digits"])
+        self.assertEqual(self.turn(say_digits(phone)), f"I heard {hospital_desk.grouped(phone)}. Is that right?")
 
     def test_a_wrong_date_of_birth_three_times_goes_to_staff(self):
         _, phone = self.known_caller()
@@ -154,6 +175,29 @@ class VoiceJourneyTests(ConnectedCase):
         code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
         self.assertEqual(self.turn(code), "I could not find a visit in the last 60 days.")
 
+    def test_a_day_named_before_identification_is_kept_for_the_move(self):
+        patient, phone = self.known_caller()
+        slot = next(s for s in sorted(self.hospital.slots.values(), key=lambda s: s["starts"])
+                    if s["status"] == "open" and s["doctor_id"] == 1)
+        self.hospital.make(slot["id"], patient, "new", "front desk", None)
+        hospital_link_step()
+        later = max(s["starts"].date() for s in self.hospital.slots.values())
+        self.new_call(patient=False)
+        self.identify(phone, ask=f"I need to move my appointment to {later:%A}")
+        offer = self.turn("2 april 1985")
+        self.assertIn(f"Dr Anil Rao can see you on {later:%A %B %d}", offer)
+        moved = self.turn("yes that's right")
+        self.assertIn("On the day, please come to Ground floor, Block A. Bring a list of the medicines you take.", moved)
+
+    def test_a_department_named_while_registering_is_booked(self):
+        self.new_call(patient=False)
+        phone = "96" + str(uuid4().int)[:8]
+        self.identify(phone, ask="I am a new patient and I want an eye appointment")
+        self.turn("Kabir Sethi")
+        self.turn("yes")
+        offer = self.turn("1 january 1990")
+        self.assertIn("Ophthalmology with", offer)
+
     def test_a_hindi_caller_is_identified_and_booked_in_hindi(self):
         patient, phone = self.known_caller()
         self.new_call("hi-IN", patient=False)
@@ -166,6 +210,47 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertTrue(offer.startswith("धन्यवाद, Asha।"), offer)
         self.assertIn("नेत्र रोग विभाग", offer)
         self.assertNotIn("पुष्टि नहीं हो सकी", offer)
+
+
+class HospitalInformationTests(ConnectedCase):
+    """Questions about the hospital itself are answered from the hospital system's records."""
+
+    def ask(self, text, language="en-IN"):
+        self.db.execute("UPDATE calls SET closed_at=now() WHERE closed_at IS NULL")  # the last caller hung up
+        self.new_call(language, patient=False)
+        return self.turn(text)
+
+    def test_departments_doctors_and_locations(self):
+        self.assertEqual(self.ask("Which departments do you have?"),
+                         "The hospital has General Medicine and Ophthalmology. Which one would you like?")
+        self.assertEqual(self.ask("Do you have a cardiology department?"),
+                         "The hospital does not have that department. Which department would you like: General Medicine or Ophthalmology?")
+        self.assertEqual(self.ask("Where is the eye clinic?"), "Ophthalmology is on the First floor, Block B.")
+        self.assertEqual(self.ask("Which doctors are in the eye clinic?"), "Ophthalmology has Dr Neha Shah and Dr Arjun Mehta.")
+        self.assertEqual(self.ask("Where does Dr Mehta sit?"), "Dr Arjun Mehta sees patients in Ophthalmology, on the First floor, Block B.")
+        self.assertEqual(self.ask("What should I bring for the eye clinic?"),
+                         "Here is how to prepare for Ophthalmology. Bring your current glasses.")
+        self.assertEqual(self.ask("आँखों का विभाग कहाँ है?", "hi-IN"), "नेत्र रोग विभाग पहली मंजिल, ब्लॉक बी पर है।")
+        self.assertIn("डॉ नेहा शाह और डॉ अर्जुन मेहता", self.ask("आँखों के विभाग में कौन से डॉक्टर हैं?", "hi-IN"))
+
+    def test_availability_questions_still_book(self):
+        self.assertIn(hospital_desk.ASK_PHONE, self.ask("Which doctor is free tomorrow in the eye clinic?"))
+
+    def test_asked_directly_it_says_it_is_automated(self):
+        reply = self.ask("Am I talking to a real person?")
+        self.assertEqual(reply, "I'm the hospital's virtual receptionist, an automated assistant. "
+                                "You can ask to speak to staff at any time.")
+        self.assertIsNone(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertIn("वर्चुअल रिसेप्शनिस्ट", self.ask("क्या आप इंसान हैं?", "hi-IN"))
+        self.ask("I want to speak to a real person")
+        self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0],
+                         "Caller requested staff")
+
+    def test_a_dose_question_gets_no_advice_and_is_not_an_emergency(self):
+        reply = self.ask("How much paracetamol should I give my son?")
+        self.assertTrue(reply.startswith("I can't assess symptoms, interpret reports or give medical advice."), reply)
+        self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0],
+                         "Clinical question for staff")
 
 
 def hospital_link_step():

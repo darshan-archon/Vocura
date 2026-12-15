@@ -30,24 +30,57 @@ READY = object()  # identified just now for a booking: main.py goes on to offer 
 
 ASK_PHONE = "Can I have the mobile number registered with the hospital? Please say it one digit at a time."
 ASK_PHONE_AGAIN = "Please say the ten digit mobile number, one digit at a time."
+NOT_TEN = "That is not a ten digit mobile number. Please say it again, one digit at a time."
 ASK_DOB = "What is the patient's date of birth?"
 ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for example, 12 March 1985."
 ASK_CODE = "Please say the code, one digit at a time."
-DIGIT_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE)
+DIGIT_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE)
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
 
 CHECK = re.compile(r"\b(?:check|when is|what time is|tell me|details of) (?:my|the) (?:appointment|booking|visit)\b|"
-                   r"\bmy (?:next )?appointment (?:time|details|date)\b|\bwhen is my (?:next )?(?:appointment|visit)\b")
-RESCHEDULE = re.compile(r"\breschedule\b|\b(?:change|move|shift|postpone|prepone) (?:my |the )?(?:appointment|booking|visit)\b")
-CANCEL = re.compile(r"\bcancel (?:my|the) (?:appointment|booking|visit)\b")
-BILL = re.compile(r"\bbill(?:ing)?(?: status)?\b|\binvoice\b|\bhow much (?:do i|to) pay\b")
-REPORT = re.compile(r"\breport status\b|\b(?:my|lab|test|blood) (?:reports?|results?)\b")
+                   r"\bmy (?:next )?appointment (?:time|details|date)\b|\bwhen is my (?:next )?(?:appointment|visit)\b"
+                   r"|अपॉइंटमेंट (?:कब|कितने बजे) (?:है|हैं)|(?:अगला|मेरा) अपॉइंटमेंट (?:कब|कितने बजे)|अपॉइंटमेंट (?:की|का) (?:जानकारी|समय)"
+                   r"|\bappointment kab hai\b")
+RESCHEDULE = re.compile(r"\breschedule\b|\b(?:change|move|shift|postpone|prepone) (?:my |the )?(?:appointment|booking|visit)\b"
+                        r"|अपॉइंटमेंट (?:को )?(?:बदल|आगे|पीछे|शिफ्ट|किसी और दिन)|(?:समय|तारीख|दिन|टाइम) बदल"
+                        r"|\bappointment (?:badal|change kar|shift kar)")
+CANCEL = re.compile(r"\bcancel (?:my|the) (?:appointment|booking|visit)\b|अपॉइंटमेंट (?:को )?(?:रद्द|कैंसल|कैंसिल|केंसल)"
+                    r"|\bappointment (?:cancel|radd) kar")
+BILL = re.compile(r"\bbill(?:ing)?(?: status)?\b|\binvoice\b|\bhow much (?:do i|to) pay\b|(?<![\u0900-\u097f])बिल(?![\u0900-\u097f])")
+REPORT = re.compile(r"\breport status\b|\b(?:my|lab|test|blood) (?:reports?|results?)\b|मेरी रिपोर्ट|(?:जांच|जाँच|टेस्ट) की रिपोर्ट"
+                    r"|रिपोर्ट (?:आ गई|आई|तैयार|कब)")
 REGISTER = re.compile(r"\bnew patient\b|\bregister(?: me| as a patient)?\b|\bregistration\b")
 LOOKUP = re.compile(r"\b(?:am i (?:already )?registered|find my (?:patient )?record|look up my record)\b")
-YES = re.compile(r"(?:yes|yeah|yep|correct|right|that'?s right|that is right|ok|okay|sure|haan|ha|han|ji|yes confirm|"
-                 r"yes please|हाँ|हां|जी हाँ|जी हां|सही|सही है|हाँ सही है|हां सही है|बिल्कुल)(?: please| ji| जी)?")
-NO = re.compile(r"(?:no|nope|wrong|not right|that'?s wrong|nahi|नहीं|नही|गलत|जी नहीं)(?: it'?s not| please| ji)?")
+# Yes and no as people say them: "yes, that's right", "that is correct", "haan ji, bilkul sahi", "no, that's wrong",
+# "नहीं, गलत है". Every word must come from these lists, so a correction ("no, it's 98765 43210") is neither.
+YES_WORDS = frozenset("""yes yeah yep yup correct right ok okay sure exactly absolutely perfect fine confirm confirmed
+    haan haa ha han ji sahi theek thik bilkul हाँ हां जी सही ठीक बिल्कुल बिलकुल हा""".split())
+NO_WORDS = frozenset("no nope wrong not incorrect nahi nahin galat mat नहीं नही गलत ना मत".split())
+FILLER_WORDS = frozenset("""that that's thats is it it's its this one the number name all good go ahead please
+    move change cancel book do shift keep as same leave
+    i think hai है हैं वो यह ये सब कर करें कीजिए दीजिए दें दो करो बदल बदलें बदलिए बदलो बुक रद्द कैंसल रहने
+    kar karo kijiye dijiye de do badal rehne""".split())
+
+
+def answer_words(words):
+    tokens = words.replace(",", " ").split()
+    if not tokens or any(t not in YES_WORDS | NO_WORDS | FILLER_WORDS for t in tokens):
+        return None
+    if any(t in NO_WORDS for t in tokens):
+        return "no"
+    return "yes" if any(t in YES_WORDS for t in tokens) else None
+
+
+class _Answer:
+    def __init__(self, kind):
+        self.kind = kind
+
+    def fullmatch(self, words):
+        return answer_words(words) == self.kind
+
+
+YES, NO = _Answer("yes"), _Answer("no")
 SENSITIVE = {"cancel", "bill", "report"}
 WORD_DIGITS = {"zero": "0", "oh": "0", "o": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
                "six": "6", "seven": "7", "eight": "8", "nine": "9"}
@@ -83,10 +116,83 @@ def phone_number(words):
     return found if len(found) == 10 and found[0] in "6789" else None
 
 
+_UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_ORDINALS = ("zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth "
+             "fifteenth sixteenth seventeenth eighteenth nineteenth").split()
+_HINDI = ("शून्य एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस "
+          "चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस "
+          "इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरेपन चौवन पचपन छप्पन "
+          "सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरेसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर "
+          "चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी "
+          "नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे").split()
+NUMBER_WORDS = {**{w: n for n, w in enumerate(_UNITS)}, **{w: n for n, w in enumerate(_ORDINALS)},
+                **{w: n for n, w in enumerate(_HINDI)}, "oh": 0, "पाँच": 5, "छः": 6, "पन्द्रह": 15, "अठाईस": 28,
+                **{w: 10 * n for n, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split(), 0) if n > 1},
+                "twentieth": 20, "thirtieth": 30, "hundred": 100, "सौ": 100, "thousand": 1000, "हज़ार": 1000, "हजार": 1000}
+
+
+def _compose(nums):
+    if not nums:
+        return 0
+    if 1000 in nums:
+        i = nums.index(1000)
+        head, tail = _compose(nums[:i]), _compose(nums[i + 1:])
+        return None if head is None or tail is None else (head or 1) * 1000 + tail
+    if 100 in nums:
+        i = nums.index(100)
+        head, tail = _compose(nums[:i]), _compose(nums[i + 1:])
+        return None if head is None or tail is None or tail >= 100 else (head or 1) * 100 + tail
+    if len(nums) == 1:
+        return nums[0]
+    if len(nums) == 2 and nums[0] == 0:
+        return nums[1]  # "oh five" in "nineteen oh five"
+    if len(nums) == 2 and 20 <= nums[0] < 100 and nums[0] % 10 == 0 and nums[1] < 10:
+        return nums[0] + nums[1]  # twenty one
+    rest = _compose(nums[1:])
+    if 10 <= nums[0] <= 99 and rest is not None and rest < 100:
+        return nums[0] * 100 + rest  # nineteen fifty five
+    return None
+
+
+def spoken_numbers(text):
+    """Numbers said in words become digits: 'third', 'twenty first', 'nineteen fifty five', 'two thousand and one',
+    'उन्नीस सौ पचपन', '2 हज़ार अठारह'. A run of digits alone is left as it is ('12 3 1985')."""
+    out, run = [], []
+
+    def flush():
+        if run and any(not t.isdigit() for t in run):
+            nums = [int(t) if t.isdigit() else NUMBER_WORDS[t] for t in run if t != "and"]
+            value = _compose(nums)
+            if value is None or value > 2100:
+                for cut in (1, 2):  # "third nineteen ninety": a day, then a year
+                    day, year = _compose(nums[:cut]), _compose(nums[cut:])
+                    if day and year and day <= 31 and 1900 <= year <= 2100:
+                        out.extend([str(day), str(year)])
+                        break
+                else:
+                    out.extend(run)
+            else:
+                out.append(str(value))
+        else:
+            out.extend(run)
+        run.clear()
+
+    for token in text.split():
+        if token in NUMBER_WORDS or (token.isdigit() and len(token) <= 2) or (token == "and" and run):
+            run.append(token)
+        else:
+            flush()
+            out.append(token)
+    flush()
+    return " ".join(out)
+
+
 def date_of_birth(words, today=None):
-    """A date of birth said as '12 March 1985', 'March 12th, 1985', '12 3 1985' or '12031985'."""
+    """A date of birth said as '12 March 1985', 'March 12th, 1985', 'third of February nineteen ninety', '12 3 1985'
+    or '12031985'."""
     today = today or datetime.now(ZoneInfo("Asia/Kolkata")).date()
     text = re.sub(r"(\d+)(?:st|nd|rd|th)\b", r"\1", words.lower())
+    text = spoken_numbers(re.sub(r"[,.]", " ", text))
     text = re.sub(r"\b(?:of|the|on|born|date|birth|is|my|it|was|in|year)\b|[,./-]", " ", text)
     tokens = text.split()
     numbers = [t for t in tokens if t.isdigit()]
@@ -111,8 +217,8 @@ def date_of_birth(words, today=None):
 
 def full_name(words):
     """A name said on its own or as 'my name is ...' / 'the name is ...' / 'it's ...'."""
-    text = re.sub(r"^(?:call me|my name is|the name is|name is|her name is|his name is|the patient is|it'?s|it is|"
-                  r"मेरा नाम|उनका नाम|मरीज का नाम|नाम)\s+", "", words.strip())
+    text = re.sub(r"^(?:no|nahi|नहीं)?\s*(?:call me|my name is|the name is|name is|her name is|his name is|the patient is|"
+                  r"it'?s|it is|मेरा नाम|उनका नाम|मरीज का नाम|नाम)\s+", "", words.strip())
     text = re.sub(r"\s+(?:है|हैं|please)$", "", text)
     parts = text.split()
     if not 1 <= len(parts) <= 4 or any(
@@ -180,10 +286,12 @@ def save(db, call, **values):
                [Jsonb(v) if k == "candidates" else v for k, v in values.items()] + [call])
 
 
-def begin(db, call, purpose):
-    db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose) VALUES (%s,'phone',%s)
+def begin(db, call, purpose, request=None):
+    """Start identifying the caller; the request that started it ("move my appointment to Friday") is kept for after."""
+    db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,request) VALUES (%s,'phone',%s,%s)
         ON CONFLICT (call_id) DO UPDATE SET stage='phone', purpose=excluded.purpose, phone=NULL, candidates=NULL,
-        patient=NULL, name=NULL, born=NULL, failures=0, target=NULL, new_slot=NULL, updated_at=now()""", (call, purpose))
+        patient=NULL, name=NULL, born=NULL, failures=0, target=NULL, new_slot=NULL, request=excluded.request,
+        updated_at=now()""", (call, purpose, request))
     db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (call,))
     return ASK_PHONE
 
@@ -193,7 +301,7 @@ def agreed(words):
 
 
 def purpose_of(words):
-    if re.match(r"(?:where|how do i get|which floor|which counter)\b", words):
+    if re.match(r"(?:where|how do i get|which floor|which counter)\b", words) or re.search(r"कहाँ|कहां|किधर", words):
         return None  # directions ("where do I pay my bill") are for the hospital guide
     if CANCEL.search(words):
         return "cancel"
@@ -252,7 +360,7 @@ def turn(db, call_turn, words, language, handoff):
     if asked == "book" and patient:
         return "The patient is already identified on this call. Ask for the next available appointment."
     if not patient:
-        return begin(db, call, asked)
+        return begin(db, call, asked, words)
     save(db, call, purpose=asked)
     try:
         return act(db, call_turn, words, language, handoff, asked, patient)
@@ -271,6 +379,9 @@ def converse(db, call_turn, words, language, handoff, row):
             if failures >= 2:
                 return handoff(db, call, "Patient verification failed")
             save(db, call, failures=failures + 1)
+            heard = digits(words)
+            if 6 <= len(heard) <= 13:  # a digit lost or doubled on the way: say what was heard
+                return f"I heard {spaced(heard)}. {NOT_TEN}"
             return ASK_PHONE_AGAIN
         save(db, call, stage="confirm_phone", phone=number, failures=0)
         return f"I heard {grouped(number)}. Is that right?"
@@ -374,7 +485,7 @@ def converse(db, call_turn, words, language, handoff, row):
         save(db, call, stage="done", failures=0, code_digest="verified")
         return act(db, call_turn, words, language, handoff, purpose, patient)
     if stage == "move":
-        return moving(db, call_turn, words, purpose, patient, target, new_slot)
+        return moving(db, call_turn, words, purpose, patient, target, new_slot, language)
     if stage == "cancel":
         return cancelling(db, call_turn, words, patient, target)
     return None
@@ -391,7 +502,8 @@ def identified(db, call_turn, words, language, handoff, purpose, patient, first,
     thanks = f"Thank you, {first}. " if greet and first else ""
     if purpose == "identify":
         return thanks + "Your record is found. How can I help you today?"
-    return thanks + act(db, call_turn, words, language, handoff, purpose, patient)
+    request = db.execute("SELECT request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
+    return thanks + act(db, call_turn, request or words, language, handoff, purpose, patient)
 
 
 def greeting(db, call):
@@ -426,6 +538,82 @@ def clinic_of(db, appointment):
 
 def starts(appointment):
     return datetime.fromisoformat(appointment["starts"])
+
+
+def visit_day(db, doctor, language):
+    """Where to go and how to prepare, as the hospital publishes it for the doctor's department."""
+    row = db.execute("SELECT location, preparation, preparation_hi FROM clinics WHERE his_doctor=%s", (doctor,)).fetchone()
+    if not row:
+        return ""
+    location, preparation, preparation_hi = row
+    preparation = preparation_hi if language == "hi-IN" and preparation_hi else preparation
+    return (f" On the day, please come to {location}." if location else "") + (" " + preparation if preparation else "")
+
+
+def identifying(db, call):
+    """True while the caller is in the middle of giving a number, a date of birth, a name or a code."""
+    row = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    return bool(row and row[0] not in (None, "done"))
+
+
+# Questions about the hospital itself, answered from the hospital system's own catalogue (departments, doctors,
+# locations, preparation), never from memory.
+DEPARTMENTS_ASKED = re.compile(
+    r"\b(?:which|what) (?:all )?(?:departments|clinics|specialit(?:y|ies)|specialt(?:y|ies)|types? of doctors|kinds? of doctors)\b"
+    r"|\bdepartments? (?:do you have|are there|are available)\b|\bwhat doctors (?:do you have|are there)\b"
+    r"|कौन(?: कौन)? से विभाग|कौन से डॉक्टर (?:हैं|बैठते)|\bkaun ?se (?:department|vibhag)")
+DOCTORS_ASKED = re.compile(r"\b(?:which|what|who|how many) (?:doctors?|specialists?|consultants?)\b|\bwho (?:are|is) the doctors?\b"
+                           r"|\bdoctors? (?:are there|do you have)\b|कौन से डॉक्टर|कौन डॉक्टर|\bkaun ?se doctor")
+WHERE = re.compile(r"\b(?:where|which floor|what floor|which block|how do i (?:get|reach|find)|location)\b"
+                   r"|कहाँ|कहां|किधर|मंजिल|\b(?:kahan|kahaan|kidhar)\b")
+PREPARE = re.compile(r"\b(?:bring|carry|prepare|preparation|get ready)\b|(?:क्या|कुछ) (?:लाना|लाऊं|लाऊँ|लेकर आना|ले कर आना|साथ लाना)"
+                     r"|तैयारी|\bkya (?:laana|lana|laun)\b")
+SCHEDULING = re.compile(r"\b(?:availab\w*|free|slots?|tomorrow|today|morning|evening|afternoon|next|earliest|book\w*)\b"
+                        r"|कल|आज|परसों|खाली|उपलब्ध|बुक")
+NOT_OFFERED = re.compile(
+    r"\b(?:cardio\w*|heart (?:doctor|specialist|clinic|department)|neuro\w*|gyn\w*|obstetric\w*|maternity|dent(?:ist|al)\w*"
+    r"|psychiat\w*|oncolog\w*|cancer (?:doctor|specialist)|urolog\w*|nephrolog\w*|kidney (?:doctor|specialist)|gastro\w*"
+    r"|pulmonolog\w*|lung (?:doctor|specialist)|endocrinolog\w*|physiotherap\w*)\b"
+    r"|हृदय रोग|दिल के डॉक्टर|दांत के डॉक्टर|दाँत के डॉक्टर|स्त्री रोग|महिला रोग|न्यूरो|कार्डियो")
+
+
+def listing(names, joiner):
+    return ", ".join(names[:-1]) + f" {joiner} " + names[-1] if len(names) > 1 else "".join(names)
+
+
+def about(db, call, words, heard, language):
+    text = words if words == heard.lower() else f"{words} {heard.lower()}"
+    rows = db.execute("""SELECT id, department, clinician, department_code, clinician_hi, location, preparation,
+        preparation_hi, his_doctor FROM clinics WHERE active AND source='hospital' ORDER BY his_doctor""").fetchall()
+    if not rows:
+        return None
+    departments = list(dict.fromkeys(row[1] for row in rows))
+    named = natural.mentioned_clinics(rows, text)
+    if NOT_OFFERED.search(text) and not named:
+        return f"The hospital does not have that department. Which department would you like: {listing(departments, 'or')}?"
+    if not named:
+        if DEPARTMENTS_ASKED.search(text) and not SCHEDULING.search(text):
+            return f"The hospital has {listing(departments, 'and')}. Which one would you like?"
+        if PREPARE.search(text):
+            patient = db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0]
+            found = upcoming(patient) if patient else []
+            named = [row for row in rows if found and row[8] == found[0]["doctor_id"]]
+        if not named:
+            return None
+    department = named[0][1]
+    if len({row[1] for row in named}) > 1:
+        return None
+    location, preparation = named[0][5], (named[0][7] if language == "hi-IN" and named[0][7] else named[0][6])
+    if DOCTORS_ASKED.search(text) and not SCHEDULING.search(text):
+        doctors = [row[2] for row in rows if row[1] == department]
+        return f"{department} has {listing(doctors, 'and')}."
+    if WHERE.search(text) and location:
+        if len(named) == 1 and len([row for row in rows if row[1] == department]) > 1:
+            return f"{named[0][2]} sees patients in {department}, on the {location}."
+        return f"{department} is on the {location}."
+    if PREPARE.search(text) and preparation:
+        return f"Here is how to prepare for {department}. {preparation}"
+    return None
 
 
 def act(db, call_turn, words, language, handoff, purpose, patient):
@@ -484,7 +672,7 @@ def propose_move(db, call, words, appointment):
             f"{doctor} can see you on {spoken(choices[0])} instead. Say yes to move it, or name another day.")
 
 
-def moving(db, call_turn, words, purpose, patient, target, new_slot):
+def moving(db, call_turn, words, purpose, patient, target, new_slot, language="en-IN"):
     call = call_turn.call_id
     appointment = next((a for a in upcoming(patient) if a["id"] == target), None)
     if not appointment:
@@ -502,7 +690,8 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot):
         db.execute("UPDATE bookings SET starts=%s::timestamp WHERE his_appointment=%s", (moved["starts"], target))
         save(db, call, stage="done")
         audit.record(db, call, "hospital.rescheduled", appointment=moved["reference"])
-        return f"Your appointment is moved to {spoken(starts(moved))}. The details are in a text message to your phone."
+        return (f"Your appointment is moved to {spoken(starts(moved))}. The details are in a text message to your phone."
+                + visit_day(db, appointment["doctor_id"], language))
     if NO.fullmatch(words) and not natural.when(words, date.today())[0]:
         save(db, call, stage="done")
         return f"Your appointment stays on {spoken(starts(appointment))}."

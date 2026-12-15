@@ -218,6 +218,7 @@ CREATE TABLE IF NOT EXISTS hospital_sessions (
     code_digest text, failures integer NOT NULL DEFAULT 0, target bigint, new_slot bigint,
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS request text;
 -- A hospital slot is offered while the hospital has it open; Vocura's own clinics keep their weekday hours.
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
     WHERE c.active AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'

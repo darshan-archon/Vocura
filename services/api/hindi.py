@@ -165,9 +165,10 @@ def localize(reply):
                         if date:
                             day,month,number,time,period = date.groups()
                             value = f"{VALUES.get(day,day)}, {int(number)} {VALUES.get(month,month)}, {VALUES[period]} {time} बजे"
-                    elif field == "departments":
-                        names = re.split(r", | or ", value)
-                        value = ", ".join(VALUES.get(n, n) for n in names[:-1]) + " या " + VALUES.get(names[-1], names[-1]) if len(names) > 1 else VALUES.get(value, value)
+                    elif field in {"departments", "doctors"}:
+                        names = re.split(r", | or | and ", value)
+                        joiner = " या " if " or " in value else " और "
+                        value = ", ".join(VALUES.get(n, n) for n in names[:-1]) + joiner + VALUES.get(names[-1], names[-1]) if len(names) > 1 else VALUES.get(value, value)
                     elif field != "name":
                         value = VALUES.get(value,value)
                     fields[field] = value

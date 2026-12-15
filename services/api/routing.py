@@ -5,9 +5,24 @@ import unicodedata
 URGENT = re.compile(
     r"\b(chest pain|can(?:not|'t) breathe|struggling to breathe|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
-    r"saans nahi(?:n)?|seene mein dard)\b|सांस नहीं|साँस नहीं|सीने में दर्द|बेहोश|आपातकाल"
+    r"saans nahi(?:n)?|seene mein dard(?! nahi))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!\s*(?:नहीं|नही))|बेहोश|आपातकाल"
+    # Self-harm, seizures, stroke signs, collapse and bleeding that will not stop: never wait for the model.
+    r"|\b(?:kill(?:ing)? (?:myself|himself|herself)|suicid\w*|end (?:my|his|her) life|want to die|self[- ]harm|"
+    r"seizures?|convulsions?|having (?:a )?fits?|stroke(?! of luck)|face (?:is )?drooping|slurred speech|collapsed|"
+    r"(?:not|isn't|is not|won't|will not) waking up|(?:not|isn't|is not) breathing|"
+    r"(?:a lot of|lots of|so much) (?:bleeding|blood)|(?:won't|will not|doesn't|does not|not) stop(?:ping)? bleeding|"
+    r"bleeding (?:won't|will not|doesn't|does not) stop|overdose|pain in (?:my|his|her|the) chest|chest (?:is )?hurting)\b"
+    r"|(?:सीने|छाती) में(?:(?!नहीं).){0,25}दर्द(?!\s*(?:नहीं|नही))"
+    # Breathing trouble in other words: "सांस लेने में बहुत तकलीफ", "दम घुट रहा", "short of breath".
+    r"|(?:सांस|साँस|स्वास|श्वास) (?:लेने )?में(?:(?!नहीं).){0,15}(?:तकलीफ|दिक्कत|परेशानी|मुश्किल)(?!\u093c?\s*(?:नहीं|नही))"
+    r"|(?:सांस|साँस) (?:फूल|रुक|अटक)|दम घुट"
+    r"|\b(?:saans|sans) lene mein (?:bahut |badi )?(?:takleef|taklif|dikkat|pareshani)\b(?! nahi)"
+    r"|\b(?:trouble breathing|short(?:ness)? of breath|gasping|can(?:not|'t) catch (?:my|his|her|their) breath)\b"
+    r"|आत्महत्या|जान दे|मरना चाहत|दौरा पड़|दौरे पड़|झटके आ|लकवा|खून (?:बहुत|रुक नहीं|बंद नहीं)|बहुत खून"
 )
-STAFF = re.compile(r"\b(staff|human|nurse|front desk|real person|speak to someone|receptionist se)\b|इंसान|कर्मचारी|नर्स")
+STAFF = re.compile(r"\b(staff|human|nurse|front desk|real person|speak to someone|receptionist se|operator)\b"
+                   r"|\b(?:speak|talk) (?:to|with) (?:a |an |the |some )?(?:person|someone|somebody|receptionist|operator|manager)\b"
+                   r"|इंसान|कर्मचारी|नर्स|रिसेप्शन (?:पर|से)")
 CLINICAL = re.compile(r"\b(dosage|diagnos\w*|symptoms?|treatment|medicat\w*|prescri\w*|pain|fever|dose|bleeding|bukhar|dawai)\b|दर्द|बुखार|दवाई")
 # Questions asking the hospital to interpret, diagnose or advise, however they are framed (also "does the guide say ...").
 CLINICAL_QUESTION = re.compile(
@@ -19,12 +34,31 @@ CLINICAL_QUESTION = re.compile(
     r"|\bwhich (?:medicines?|tablets?|drugs?|pills?|medications?)\b(?!\s+(?:(?:should|do|can|shall|must|will|would) i |to )(?:bring|carry)\b)"
     r"|\bwhat (?:should i |can i |do i |to )?take for (?!(?:my |the |an? )?(?:appointments?|visits?|check|registration|id|proof|documents?|papers?))"
     r"|\b(?:double|increase|reduce|skip|change) (?:my|the) (?:doses?|medicines?|tablets?|dosage)\b"
+    r"|\bhow (?:much|many)\b.{0,40}\b(?:medicines?|medicat\w*|syrup|tablets?|pills?|drops|paracetamol|crocin|dolo|ibuprofen|antibiotics?|insulin)\b"
+    r"|\bkitn\w* (?:dawai|dawaai|dawa|goli|tablet|syrup)\b|कितनी (?:दवा|दवाई|गोली|गोलियां)|कितना (?:सिरप|पैरासिटामोल)"
     r"|\bshould i (?:stop|start|continue|keep|carry on) (?:taking|my (?:medicines?|tablets?|pills?))\b"
     r"|\b(?:can|may|should) i (?:take|have|use|combine|mix)\b(?!\s+(?:my |the |all )?(?:medicines?|medications?|tablets?|pills?|drugs?) with me (?:at|to|during|for)\b).{0,30}\b(?:medicines?|medicat\w*|doses?|tablets?|pills?|drugs?|paracetamol|antibiotics?|painkillers?|aspirin|ibuprofen|syrup|insulin)\b"
     r"|\bkaun\w* (?:si |sa )?(?:dawai|dawaai|dawa|dava|goli|tablet)\b|\breport (?:ka|ke) (?:kya )?matlab\b"
     r"|कौन.{0,12}(?:दवा|गोली)|रिपोर्ट (?:का|के) (?:क्या )?मतलब|रिपोर्ट (?:में|मे) क्या (?:है|आया|लिखा)"
     r"|मुझे क्या (?:बीमारी|हुआ) है|क्या बीमारी है|(?:क्या )?यह गंभीर है|(?:दवा|गोली|खुराक) (?:बंद|दोगुनी|दुगुनी|बढ़ा)"
 )
+# "Are you a robot?" / "Am I talking to a real person?": a question about the receptionist, answered honestly.
+AUTOMATED = re.compile(
+    r"\b(?:are|r) (?:you|u) (?:a |an |really |actually )?(?:real|human|person|robot|bot|machine|computer|ai|artificial|automated|recording|recorded)\b"
+    r"|\bam i (?:talking|speaking|chatting) (?:to|with) (?:a |an )?(?:real|human|person|robot|bot|machine|computer|ai|automated|recording|actual|live)\b"
+    r"|\bis (?:this|that|it) (?:a |an )?(?:real person|human|robot|bot|machine|computer|ai|automated|recording|recorded)\b"
+    r"|\b(?:aap|tum) (?:insaan|insan|robot|machine|computer|asli) (?:ho|hain|hai)\b"
+    r"|(?:आप|तुम) (?:कोई )?(?:असली )?(?:इंसान|रोबोट|मशीन|कंप्यूटर|कम्प्यूटर)\s*(?:हो|हैं|है)"
+    r"|(?:इंसान|रोबोट|मशीन|कंप्यूटर) से बात कर (?:रहा|रही) (?:हूँ|हूं)")
+ASKS_FOR_STAFF = re.compile(r"\b(?:want|need|connect|transfer|put me|let me|give me|(?:can|could|may) i (?:speak|talk))\b"
+                            r"|बात (?:कराओ|कराइए|कराएँ|करवाइए|करनी है|करना है)|\bbaat (?:karao|karni|karna)\b")
+
+
+def asks_if_automated(text):
+    text = " ".join(unicodedata.normalize("NFKC", text).casefold().replace("’", "'").split())
+    return bool(AUTOMATED.search(text)) and not ASKS_FOR_STAFF.search(text)
+
+
 NEGATION = re.compile(r"\b(no|without|denies|do not have|don't have|not an?|not)\s+$")
 
 

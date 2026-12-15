@@ -225,3 +225,14 @@ I can't reach the patient records right now. | मैं अभी मरीज 
 The patient is already identified on this call. | इस कॉल पर मरीज की पहचान पहले ही हो चुकी है।
 I can't keep a waiting list on this line. | इस लाइन पर प्रतीक्षा सूची नहीं रखी जा सकती।
 Ask for the next available appointment, or say speak to staff. | अगले उपलब्ध अपॉइंटमेंट के लिए कहें, या कहें, स्टाफ से बात कराएँ।
+I'm the hospital's virtual receptionist, an automated assistant. | मैं अस्पताल की वर्चुअल रिसेप्शनिस्ट हूँ, एक ऑटोमेटेड सहायक।
+You can ask to speak to staff at any time. | स्टाफ से बात करनी हो तो कभी भी कहें, स्टाफ से बात कराएँ।
+The hospital does not have that department. | अस्पताल में यह विभाग नहीं है।
+The hospital has {departments}. | अस्पताल में ये विभाग हैं: {departments}।
+Which one would you like? | आप किसमें दिखाना चाहेंगे?
+{clinic} has {doctors}. | {clinic} में {doctors} हैं।
+{doctor} sees patients in {clinic}, on the {location}. | {doctor} {clinic} में मरीज़ देखते हैं, {location} पर।
+{clinic} is on the {location}. | {clinic} {location} पर है।
+Here is how to prepare for {clinic}. | {clinic} के लिए तैयारी इस तरह करें।
+That is not a ten digit mobile number. | यह दस अंकों का मोबाइल नंबर नहीं है।
+Please say it again, one digit at a time. | कृपया इसे फिर से एक-एक अंक करके बोलें।

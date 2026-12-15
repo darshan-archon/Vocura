@@ -27,18 +27,20 @@ def fold(words):
 CLINIC_ALIASES = {
     "eye": ["eye clinic", "eye dr", "eye specialist", "eye checkup", "eyes?",
             # Speech recognition often hears "eye clinic" as "I clinic", or as one word, "iClinic".
-            "i clinic", "iclinic", "i dr", "i specialist", "i checkup", "i department", "ophthalmolog\\w*", "optometrist",
-            "shah", "netra", "aankh\\w*", "आंख[\u0900-\u097f]*", "नेत्र"],
+            "i clinic", "iclinic", "i dr", "i specialist", "i checkup", "i check up", "i department", "i appointment", "i test",
+            "ophthalmolog\\w*", "optometrist",
+            "shah", "netra", "aankh\\w*", "आंख[\u0900-\u097f]*", "नेत्र",
+            "आई (?:डॉक्टर|डॉ|स्पेशलिस्ट|क्लिनिक|चेकअप|विभाग)"],
     "general": ["general medicine", "general physician", "general dr", "general checkup", "family dr", "physician",
                 "gp", "general", "medicine", "rao", "samanya", "सामान्य", "जनरल", "मेडिसिन", "फिजिशियन"],
     "child": ["paediatrics?", "pediatrics?", "paediatrician", "pediatrician", "child specialist", "child dr",
               "children'?s dr", "kids dr", "baby dr", "bal rog", "बाल रोग", "बच्चों के डॉ", "बच्चों के डॉक्टर",
               "शिशु रोग"],
     "bone": ["orthopaedics?", "orthopedics?", "orthopaedic", "orthopedic", "ortho", "bone dr", "bone specialist",
-             "haddi", "हड्डी", "हड्डियों", "ऑर्थो"],
+             "bones?", "haddi", "हड्डी", "हड्डियों", "ऑर्थो"],
     "ent": ["ent", "e n t", "ear nose (?:and )?throat", "ent specialist", "naak kaan gala", "kaan naak gala",
             "नाक कान गला", "कान नाक गला", "ईएनटी"],
-    "skin": ["dermatology", "dermatologist", "skin dr", "skin specialist", "skin clinic", "twacha", "त्वचा",
+    "skin": ["dermatology", "dermatologist", "skin", "twacha", "त्वचा",
              "चर्म रोग", "स्किन"],
 }
 # Boundaries by lookaround: \b fails after a Devanagari vowel sign, which is not a word character to `re`.
@@ -92,7 +94,7 @@ def clinic_choice(words):
 
 # Closed vocabulary of plain booking requests. Deliberately no symptom, body-state, medicine or urgency words.
 ROUTINE_VOCAB = frozenset(spelling(w) for w in """
-i we me my our you your can could may might would will shall like want wanna need needs to a an the please kindly
+i we me my our you your i'd i'll i'm we'd can could may might would will shall like want wanna need needs to a an the please kindly
 hi hello hey namaste good morning afternoon evening noon ok okay yes yeah sir madam ma'am ji just only also some any
 book booking booked get have take make schedule fix arrange reserve give see meet visit consult consultation
 appointment appointments slot slots time timing dr clinic department specialist physician checkup general medicine
@@ -114,6 +116,27 @@ book booking appointment appointments consult consultation see meet visit schedu
 specialist clinic ophthalmologist gp milna milne dikhana dikhane appointment बुक अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट मिलना
 मिलने दिखाना दिखाने दिखवाना चेकअप जांच डॉक्टर डॉ डाक्टर क्लिनिक
 """.split())
+
+
+# A plain request about an appointment the caller already has: closed words only, like ROUTINE_VOCAB.
+CHANGE_VOCAB = ROUTINE_VOCAB | frozenset(spelling(w) for w in """
+reschedule rescheduling change move shift postpone prepone cancel check confirm when what where is was my existing current
+upcoming different another other earlier later date
+badalna badalni badal kab cancel karna
+अपना अपनी बदलना बदलनी बदल बदलें बदलवाना शिफ्ट रद्द कैंसल कब है कितने बजे टाइम समय तारीख दिन करना करवाना
+""".split())
+CHANGE_SIGNAL = frozenset(spelling(w) for w in """
+reschedule rescheduling change move shift postpone prepone cancel check when badalna badalni badal kab
+बदलना बदलनी बदल बदलें बदलवाना शिफ्ट रद्द कैंसल कब
+""".split())
+APPOINTMENT_WORDS = frozenset(spelling(w) for w in "appointment appointments booking visit अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट".split())
+
+
+def routine_change(words):
+    """True for a plain request to check, move or cancel an appointment, every word from a closed vocabulary."""
+    tokens = fold(words).split()
+    return (bool(tokens) and all(t in CHANGE_VOCAB for t in tokens) and any(t in CHANGE_SIGNAL for t in tokens)
+            and any(t in APPOINTMENT_WORDS for t in tokens))
 
 
 def routine_booking(words):

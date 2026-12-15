@@ -33,7 +33,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from livekit import api
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
-from routing import handoff_reason
+from routing import asks_if_automated, handoff_reason
 from accounts import authenticate, bootstrap
 from knowledge import answer_question, ollama_tls, seed_knowledge
 import natural
@@ -427,6 +427,7 @@ def request_handoff(db, call_id, reason):
 
 
 FRONT_DESK_BOOKING = "Front desk booking"
+AUTOMATED = "I'm the hospital's virtual receptionist, an automated assistant. You can ask to speak to staff at any time."
 WAITLIST_HINT = " Say join waitlist to save your preferences."
 
 
@@ -436,6 +437,21 @@ def choose_department(db):
     names = [row[0] for row in db.execute("""SELECT department FROM clinics WHERE active
         GROUP BY department ORDER BY min(his_doctor)""")]
     return "Which department would you like: " + (", ".join(names[:-1]) + " or " + names[-1] if len(names) > 1 else "".join(names)) + "?"
+
+
+def remember_request(db, call, words):
+    """A department, doctor, day or time of day named before the caller is identified is kept for the offer after."""
+    rows = db.execute("""SELECT id,department,clinician,department_code,clinician_hi FROM clinics WHERE active
+        ORDER BY his_doctor NULLS FIRST, id""").fetchall()
+    matches = natural.mentioned_clinics(rows, re.sub(r"\bdoctor\b", "dr", words))
+    day, period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+    if len(matches) > 1 and len({row[3] for row in matches}) == 1:
+        matches = [first_free(db, matches, day, period)]
+    if len(matches) == 1:
+        db.execute("UPDATE calls SET clinic=%s,offered=NULL WHERE id=%s", (matches[0][0], call))
+    if day or period:
+        db.execute("UPDATE calls SET preferred_date=coalesce(%s,preferred_date),period=coalesce(%s,period),offered=NULL WHERE id=%s",
+                   (day, period, call))
 
 
 def first_free(db, rows, day, period):
@@ -522,6 +538,9 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
             triage.assign(db, turn.call_id)
             return ""
         return request_handoff(db, turn.call_id, "Urgency or distress")
+    if not paused and (asks_if_automated(turn.text) or asks_if_automated(words)):
+        # Asked directly, the receptionist says what it is; the call goes on, and staff are one word away.
+        return AUTOMATED
     if not paused and reason:
         return request_handoff(db, turn.call_id, reason)
     if not paused and HUMAN.search(words):
@@ -547,8 +566,9 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         # A clinic named on its own, or a plain request to book or see a doctor: every word is from a closed
         # administrative vocabulary (no symptom or distress words), so there is no free speech to screen.
         intent = "book"
-    elif text and hospital_link.connected() and hospital_desk.plain_answer(db, turn.call_id, words):
-        pass  # a mobile number, date of birth, code or yes/no answer while identifying the caller
+    elif text and hospital_link.connected() and (hospital_desk.plain_answer(db, turn.call_id, words)
+                                                 or natural.routine_change(words)):
+        pass  # a mobile number, date of birth, code or yes/no answer, or a plain "move my appointment" request
     elif text and words not in WAIT_COMMANDS | OPTIONS.keys() | ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
             intent = booking_intent(text)
@@ -561,6 +581,10 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return ""
+    if hospital_link.connected() and not hospital_desk.identifying(db, turn.call_id):
+        about = hospital_desk.about(db, turn.call_id, words, turn.text, language)
+        if about:
+            return about
     if PUBLIC_DIRECTIONS.fullmatch(inquiry) or PUBLIC_PROCEDURE.fullmatch(inquiry):
         return answer_question(db, turn, language)
     connected = hospital_link.connected()
@@ -572,6 +596,9 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
     if connected:
         # Callers are found in (or registered into) the hospital's own records by voice; Vocura's registry, intake
         # and return codes are not used.
+        if ((intent == "book" or hospital_desk.purpose_of(words) == "book") and not hospital_desk.identifying(db, turn.call_id)
+                and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]):
+            remember_request(db, turn.call_id, words)
         desk = hospital_desk.turn(db, turn, words, language, request_handoff)
         if desk is hospital_desk.READY:
             follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language)

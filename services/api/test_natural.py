@@ -88,6 +88,16 @@ class NaturalHelperTests(ReceptionApiCase):
             with self.subTest(text=text):
                 self.assertFalse(natural.routine_booking(text))
 
+    def test_plain_appointment_changes_skip_screening_but_symptoms_do_not(self):
+        for text in ("i need to reschedule my appointment", "can i move my appointment to friday", "when is my appointment",
+                     "cancel my appointment", "मुझे अपना अपॉइंटमेंट बदलना है", "मेरा अपॉइंटमेंट कब है"):
+            with self.subTest(text=text):
+                self.assertTrue(natural.routine_change(text))
+        for text in ("cancel my appointment my son is having a seizure", "when is my appointment i feel dizzy",
+                     "move my appointment i have a fever", "reschedule", "मेरा अपॉइंटमेंट बदलना है मुझे बुखार है"):
+            with self.subTest(text=text):
+                self.assertFalse(natural.routine_change(text))
+
     def test_when(self):
         today = date(2026, 12, 15)  # a Tuesday
         self.assertEqual((date(2026, 12, 16), "morning"), natural.when("tomorrow morning", today))
