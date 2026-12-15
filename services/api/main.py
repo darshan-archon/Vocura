@@ -88,11 +88,22 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(registry.router)
-basic = HTTPBasic()
+basic = HTTPBasic(auto_error=False)
 HANDOFF_TIMEOUT = timedelta(seconds=90)
+# LOCAL DEV ONLY: DEV_NO_PASSWORD=1 in .env skips staff passwords. No sign-in = supervisor;
+# any password works for a named account (e.g. mira.demo). Remove the line from .env to restore.
+DEV_NO_PASSWORD = os.environ.get("DEV_NO_PASSWORD") == "1"
 
 
-def operator(auth: HTTPBasicCredentials = Depends(basic)):
+def operator(auth: HTTPBasicCredentials | None = Depends(basic)):
+    if DEV_NO_PASSWORD:
+        name = auth.username if auth else os.environ.get("SUPERVISOR_LOGIN", "")
+        with psycopg.connect() as db:
+            row = db.execute("SELECT role FROM staff_accounts WHERE username=%s AND active", (name,)).fetchone()
+        if row:
+            return {"username": name, "role": row[0]}
+    if auth is None:
+        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
     user = authenticate(auth.username, auth.password)
     if user:
         return user
