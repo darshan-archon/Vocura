@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}New appointment{% endblock %}
+{% block heading %}New appointment{% endblock %}
+{% block body %}
+{% if not slot %}<p class="empty">That slot no longer exists. <a href="/book">Back to the book</a>.</p>{% else %}
+<section class="panel slot-head">
+  <p><b>{{ slot.doctor }}</b> · {{ slot.department }}</p>
+  <p class="big">{{ slot.starts | day }}, {{ slot.starts | time }}</p>
+  {% if slot.status != 'open' %}<p class="error" role="alert">This slot is {{ slot.status }}. Pick another from the book.</p>{% endif %}
+</section>
+{% if error %}<p class="error" role="alert">{{ {"slot_taken": "Someone booked this slot a moment ago. Pick another time.",
+  "patient_double_booked": "This patient already has an appointment at that time.",
+  "phone": "Enter a 10-digit mobile number."}.get(error, "The appointment could not be booked.") }}</p>{% endif %}
+
+{% if picked %}
+<section class="panel">
+  <h2>Patient</h2>
+  <p><b>{{ picked.full_name }}</b> · MRN {{ picked.mrn }} · {{ picked.date_of_birth | age }} years · {{ picked.phone }}</p>
+  <form method="post" action="/book/new" class="row">
+    <input type="hidden" name="slot" value="{{ slot.id }}"><input type="hidden" name="patient" value="{{ picked.id }}">
+    <label>Visit type <select name="visit_type"><option value="new">New</option><option value="follow-up">Follow-up</option><option value="referral">Referral</option></select></label>
+    <button class="primary">Book appointment</button>
+    <a href="/book/new?slot={{ slot.id }}">Choose someone else</a>
+  </form>
+</section>
+{% else %}
+<section class="panel">
+  <h2>Find the patient</h2>
+  <form method="get" class="row">
+    <input type="hidden" name="slot" value="{{ slot.id }}">
+    <input name="q" value="{{ q }}" placeholder="Mobile number, MRN or name" aria-label="Search patients" autofocus>
+    <button class="btn">Search</button>
+  </form>
+  {% if q %}
+    {% if found %}
+    <table class="list"><thead><tr><th>Name</th><th>MRN</th><th>Age</th><th>Mobile</th><th></th></tr></thead><tbody>
+      {% for p in found %}<tr><td>{{ p.full_name }}</td><td>{{ p.mrn }}</td><td>{{ p.date_of_birth | age }}</td><td>{{ p.phone }}</td>
+        <td><a class="btn" href="/book/new?slot={{ slot.id }}&patient={{ p.id }}">Choose</a></td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="empty">No patient matches “{{ q }}”. Register them below.</p>{% endif %}
+  {% endif %}
+</section>
+<section class="panel">
+  <h2>Register a new patient</h2>
+  <form method="post" action="/patients/new" class="form-grid">
+    <input type="hidden" name="slot" value="{{ slot.id }}">
+    <label>Full name <input name="full_name" required minlength="2"></label>
+    <label>Date of birth <input name="date_of_birth" type="date" required></label>
+    <label>Mobile number <input name="phone" inputmode="numeric" required pattern="[0-9 +]{10,14}"></label>
+    <label>Sex <select name="sex"><option value="F">Female</option><option value="M">Male</option><option value="O">Other</option></select></label>
+    <label>SMS language <select name="language"><option value="en">English</option><option value="hi">Hindi</option></select></label>
+    <button class="primary">Register and continue</button>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

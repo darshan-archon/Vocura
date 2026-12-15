@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Appointment book{% endblock %}
+{% block heading %}Appointment book{% endblock %}
+{% block live %}data-live="4000"{% endblock %}
+{% block body %}
+<div class="tools">
+  <form method="get" class="filters">
+    <a class="btn" href="?day={{ previous }}&department={{ department }}" aria-label="Previous day">‹</a>
+    <input type="date" name="day" value="{{ day }}" aria-label="Day">
+    <a class="btn" href="?day={{ following }}&department={{ department }}" aria-label="Next day">›</a>
+    <select name="department" aria-label="Department">
+      <option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d.code }}" {% if d.code == department %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
+    </select>
+    <button class="btn">Show</button>
+  </form>
+  <p class="summary"><b>{{ day | day }}</b> · {{ booked }} of {{ total }} slots booked ·
+    <span class="badge voice">Voice reception</span> {{ voice_today }} booked today</p>
+</div>
+{% if not times %}
+<p class="empty">No OPD sessions on this day. Pick another day.</p>
+{% else %}
+<div class="grid-wrap">
+<table class="grid">
+  <thead><tr><th scope="col" class="t">Time</th>
+    {% for d in doctors %}<th scope="col"><b>{{ d.name }}</b><small>{{ d.department }} · {{ d.room }}</small></th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for t in times %}
+  <tr><th scope="row" class="t">{{ t.strftime("%I:%M %p").lstrip("0") }}</th>
+    {% for d in doctors %}{% set c = grid.get((t, d.id)) %}
+    {% if not c %}<td class="none"></td>
+    {% elif c.appointment %}
+      <td class="taken {{ 'voice' if c.source == 'voice reception' else 'desk' }} {{ c.visit_status }}
+        {{ 'fresh' if c.source == 'voice reception' and c.fresh }}" id="apt-{{ c.appointment }}">
+        <a href="/patients/{{ c.patient }}"><b>{{ c.full_name }}</b></a>
+        <small>MRN {{ c.mrn }} · {{ c.visit_type }}{% if c.visit_status != 'booked' %} · {{ c.visit_status }}{% endif %}</small>
+        {% if c.source == 'voice reception' %}<span class="badge voice">Voice reception</span>{% endif %}
+      </td>
+    {% elif c.status == 'blocked' %}
+      <td class="blocked"><span>Blocked</span>
+        <form method="post" action="/slots/{{ c.id }}/unblock"><button class="link">Unblock</button></form></td>
+    {% elif c.starts < now %}<td class="past"></td>
+    {% else %}
+      <td class="open"><a href="/book/new?slot={{ c.id }}">Book</a>
+        <form method="post" action="/slots/{{ c.id }}/block"><button class="link quiet">Block</button></form></td>
+    {% endif %}
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

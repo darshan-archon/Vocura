@@ -480,8 +480,6 @@ def health():
     return {"ok": True}
 
 
-try:  # The front-office screens (step 3) mount here when present.
-    import views  # noqa: E402
-    views.mount(app)
-except ImportError:
-    pass
+import views  # noqa: E402  (the front-office screens; they use the helpers above)
+
+views.mount(app)

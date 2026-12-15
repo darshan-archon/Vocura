@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block bare %}
+<main class="sign-in">
+  <form method="post" action="/sign-in">
+    <div class="org"><span class="org-mark" aria-hidden="true">+</span><span><b>{{ hospital }}</b><small>Front Office System</small></span></div>
+    <label>Staff ID <input name="username" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" {% if not no_password %}required{% endif %}></label>
+    {% if failed %}<p class="error" role="alert">That staff ID and password do not match.</p>{% endif %}
+    {% if no_password %}<p class="note">Local testing: any staff ID signs in without a password.</p>
+    {% elif not configured %}<p class="note">Sign-in is not configured. Set the reception login in <code>.env</code>.</p>{% endif %}
+    <button class="primary">Sign in</button>
+  </form>
+</main>
+{% endblock %}

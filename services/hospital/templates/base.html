@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ hospital }} Front Office</title>
+  <link rel="stylesheet" href="/static/desk.css">
+</head>
+<body>
+{% if user %}
+<div class="shell">
+  <nav class="side" aria-label="Front office">
+    <div class="org"><span class="org-mark" aria-hidden="true">+</span><span><b>{{ hospital }}</b><small>Front Office System</small></span></div>
+    {% set links = [("/book", "Appointment book"), ("/queue", "Today's queue"), ("/patients", "Patients"),
+                    ("/billing", "Billing and lab"), ("/messages", "Messages"), ("/integrations", "Integrations")] %}
+    <ul>
+      {% for href, label in links %}
+      <li><a href="{{ href }}" {% if path.startswith(href) %}aria-current="page"{% endif %}>{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="/sign-out" class="who"><span>{{ user }}</span><button>Sign out</button></form>
+  </nav>
+  <main id="main" {% block live %}{% endblock %}>
+    <header class="bar"><h1>{% block heading %}{% endblock %}</h1><span class="date">{{ today | day }}</span></header>
+    {% block body %}{% endblock %}
+  </main>
+</div>
+<script>
+// Screens marked live refresh in place every few seconds, so changes made by phone or voice appear without a reload.
+const main = document.getElementById('main')
+if (main && main.dataset.live) setInterval(async () => {
+  if (document.activeElement && document.activeElement.closest('form')) return
+  try {
+    const html = await (await fetch(location.href, {headers: {'X-Live': '1'}})).text()
+    const next = new DOMParser().parseFromString(html, 'text/html').getElementById('main')
+    if (next && next.innerHTML !== main.innerHTML) main.innerHTML = next.innerHTML
+  } catch {}
+}, Number(main.dataset.live))
+</script>
+{% else %}
+{% block bare %}{% endblock %}
+{% endif %}
+</body>
+</html>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Today's queue{% endblock %}
+{% block heading %}Today's queue{% endblock %}
+{% block live %}data-live="5000"{% endblock %}
+{% block body %}
+<p class="summary">{{ counts.booked }} expected · {{ counts.arrived }} waiting · {{ counts.completed }} seen · {{ counts['no-show'] }} no-show</p>
+{% if rows %}
+<table class="list">
+  <thead><tr><th>Time</th><th>Token</th><th>Patient</th><th>Doctor</th><th>Type</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr><td>{{ r.starts | time }}</td><td>{{ r.token or "" }}</td>
+    <td><a href="/patients/{{ r.patient_id }}">{{ r.full_name }}</a> {% if r.source == 'voice reception' %}<span class="badge voice">Voice reception</span>{% endif %}</td>
+    <td>{{ r.doctor }} <small>{{ r.room }}</small></td><td>{{ r.visit_type }}</td>
+    <td><span class="state {{ r.status }}">{{ r.status }}</span></td>
+    <td class="actions">
+      {% if r.status == 'booked' %}
+        <form method="post" action="/queue/{{ r.id }}/arrive"><button class="btn">Check in</button></form>
+        {% if r.starts < now %}<form method="post" action="/queue/{{ r.id }}/no-show"><button class="link quiet">No-show</button></form>{% endif %}
+      {% elif r.status == 'arrived' %}
+        <form method="post" action="/queue/{{ r.id }}/complete"><button class="btn">Mark seen</button></form>
+      {% endif %}
+    </td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No appointments today.</p>{% endif %}
+{% endblock %}

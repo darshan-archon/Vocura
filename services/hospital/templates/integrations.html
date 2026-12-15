@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Integrations{% endblock %}
+{% block heading %}Integrations{% endblock %}
+{% block live %}data-live="5000"{% endblock %}
+{% block body %}
+{% if not link %}
+<p class="empty">No voice reception system is connected. Set its key (INTEGRATION_KEY) and restart.</p>
+{% else %}
+<section class="panel switch-panel {{ 'on' if link.enabled else 'off' }}">
+  <div>
+    <h2>Vocura voice reception</h2>
+    <p>{% if link.enabled %}<b>On.</b> Callers talk to the virtual receptionist. It books, registers and changes appointments in this system.
+       {% else %}<b>Off.</b> Calls go to the front desk team, who book by hand in the appointment book.{% endif %}</p>
+    <p class="hint">Last request {{ (link.last_used_at | ist).strftime("%d %b %H:%M:%S") if link.last_used_at else "never" }}
+      {% if link.changed_by %}· switched {{ "on" if link.enabled else "off" }} by {{ link.changed_by }}{% endif %}</p>
+  </div>
+  <form method="post" action="/integrations/vocura">
+    <input type="hidden" name="enabled" value="{{ 'off' if link.enabled else 'on' }}">
+    <button class="{{ 'danger' if link.enabled else 'primary' }}">{{ "Switch off" if link.enabled else "Switch on" }}</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>Today</h2>
+  <dl class="counts">
+    <div><dt>Booked by voice reception</dt><dd>{{ counts.booked }}</dd></div>
+    <div><dt>Booked at the front desk</dt><dd>{{ counts.desk }}</dd></div>
+    <div><dt>Patients registered by voice</dt><dd>{{ counts.registered }}</dd></div>
+    <div><dt>Changes and cancellations by voice</dt><dd>{{ counts.changed }}</dd></div>
+    <div><dt>SMS sent for voice reception</dt><dd>{{ counts.messages }}</dd></div>
+  </dl>
+</section>
+<section class="panel">
+  <h2>What the connection can do</h2>
+  <p>Read departments, doctors and open slots. Find a patient by mobile number and check the date of birth. Register a patient,
+     book, move or cancel an appointment, and read bill and lab status. Send a verification code by SMS. It cannot read clinical notes.</p>
+</section>
+{% endif %}
+{% endblock %}

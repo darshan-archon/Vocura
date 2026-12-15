@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ record.full_name if record else "Patient" }}{% endblock %}
+{% block heading %}{{ record.full_name if record else "Patient not found" }}{% endblock %}
+{% block body %}
+{% if record %}
+<section class="panel facts">
+  <dl>
+    <div><dt>MRN</dt><dd>{{ record.mrn }}</dd></div>
+    <div><dt>Date of birth</dt><dd>{{ record.date_of_birth | day }} ({{ record.date_of_birth | age }} years)</dd></div>
+    <div><dt>Sex</dt><dd>{{ {"F": "Female", "M": "Male", "O": "Other"}.get(record.sex, "Not recorded") }}</dd></div>
+    <div><dt>Mobile</dt><dd>{{ record.phone }}</dd></div>
+    <div><dt>SMS language</dt><dd>{{ "Hindi" if record.language == "hi" else "English" }}</dd></div>
+    <div><dt>Registered</dt><dd>{{ record.created_at.date() | day }} by
+      {% if record.registered_via == 'voice reception' %}<span class="badge voice">Voice reception</span>{% else %}front desk{% endif %}</dd></div>
+  </dl>
+  {% if family %}<p class="hint">Same mobile number: {% for f in family %}<a href="/patients/{{ f.id }}">{{ f.full_name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+</section>
+<section class="panel">
+  <h2>Appointments</h2>
+  {% if visits %}
+  <table class="list"><thead><tr><th>When</th><th>Doctor</th><th>Type</th><th>Status</th><th>Booked by</th><th>Bill</th><th></th></tr></thead><tbody>
+  {% for v in visits %}
+  <tr><td>{{ v.starts | day }}, {{ v.starts | time }}</td><td>{{ v.doctor }} <small>{{ v.department }}</small></td><td>{{ v.visit_type }}</td>
+    <td><span class="state {{ v.status }}">{{ v.status }}</span></td>
+    <td>{% if v.source == 'voice reception' %}<span class="badge voice">Voice reception</span>{% else %}Front desk{% endif %}</td>
+    <td>{{ v.bill or "" }}</td>
+    <td>{% if v.status == 'booked' and v.starts > now %}<form method="post" action="/appointments/{{ v.id }}/cancel"><button class="link">Cancel</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table>
+  {% else %}<p class="empty">No appointments yet.</p>{% endif %}
+</section>
+<section class="panel">
+  <h2>Recent messages</h2>
+  {% if messages %}<ul class="sms">{% for m in messages %}<li><span class="kind">{{ m.kind }}</span>{{ m.body }}</li>{% endfor %}</ul>
+  {% else %}<p class="empty">No messages sent.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
