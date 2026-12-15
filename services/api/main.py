@@ -99,19 +99,33 @@ HANDOFF_TIMEOUT = timedelta(seconds=90)
 DEV_NO_PASSWORD = os.environ.get("DEV_NO_PASSWORD") == "1"
 
 
-def operator(auth: HTTPBasicCredentials | None = Depends(basic)):
+def operator(request: Request, auth: HTTPBasicCredentials | None = Depends(basic)):
     if DEV_NO_PASSWORD:
         name = auth.username if auth else os.environ.get("SUPERVISOR_LOGIN", "")
         with psycopg.connect() as db:
             row = db.execute("SELECT role FROM staff_accounts WHERE username=%s AND active", (name,)).fetchone()
         if row:
             return {"username": name, "role": row[0]}
+    # The staff console has its own sign-in screen and marks its requests; without the challenge header the browser
+    # does not open its native password prompt over that screen. Other clients still get the Basic challenge.
+    challenge = {} if request.headers.get("x-vocura-client") == "console" else {"WWW-Authenticate": "Basic"}
     if auth is None:
-        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+        raise HTTPException(401, headers=challenge)
     user = authenticate(auth.username, auth.password)
     if user:
         return user
-    raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+    raise HTTPException(401, headers=challenge)
+
+
+@app.get("/api/staff/sign-in-options")
+def sign_in_options():
+    """What the console sign-in screen offers. Account names are listed only when passwords are switched off locally."""
+    if not DEV_NO_PASSWORD:
+        return {"passwordRequired": True, "accounts": []}
+    with psycopg.connect() as db:
+        rows = db.execute("""SELECT username,role FROM staff_accounts WHERE active
+            ORDER BY array_position(ARRAY['receptionist','supervisor','triage_nurse'],role),username""").fetchall()
+    return {"passwordRequired": False, "accounts": [{"username": name, "role": role} for name, role in rows]}
 
 
 def staff(user=Depends(operator)):
@@ -846,6 +860,38 @@ def transfer_state(db,call):
     return {"status":status,"phase":HANDOFF_PHASES.get(status)}
 
 
+def iso(value):
+    return value.isoformat() if value else None
+
+
+def call_progress(db, call):
+    """What this caller has already been told on the call, for the patient's visit slip. Read-only, and only facts the
+    receptionist has spoken: the clinic asked for, the registration fields, a time on offer, and the booking."""
+    clinic, offered, offer_until = db.execute("""SELECT c.department || ' · ' || c.clinician,k.offered,k.offer_expires_at
+        FROM calls k LEFT JOIN clinics c ON c.id=k.clinic WHERE k.id=%s""", (call,)).fetchone() or (None, None, None)
+    intake = db.execute("""SELECT stage,preferred_name,visit_type,arrival_support,'D-' || draft_no FROM intake
+        WHERE call_id=%s OR handling_call=%s ORDER BY (handling_call=%s) DESC LIMIT 1""", (call, call, call)).fetchone()
+    booking = db.execute("""SELECT b.ref,b.starts,b.cancelled_at IS NOT NULL,b.visit_type,c.department || ' · ' || c.clinician,
+            p.patient_no FROM bookings b LEFT JOIN slots s ON s.starts=b.starts LEFT JOIN clinics c ON c.id=s.clinic
+            LEFT JOIN demo_patients p ON p.origin_call=b.call_id
+        WHERE b.call_id=%s OR b.call_id=(SELECT call_id FROM intake WHERE handling_call=%s)
+        ORDER BY (b.cancelled_at IS NULL) DESC,b.starts DESC LIMIT 1""", (call, call)).fetchone()
+    change = db.execute("""SELECT r.target_ref,r.new_slot,r.offer_valid_until,
+            (SELECT new_slot FROM appointment_changes a WHERE a.call_id=r.call_id ORDER BY new_slot DESC LIMIT 1)
+        FROM return_sessions r WHERE r.call_id=%s""", (call,)).fetchone()
+    live_offer = offered if offered and offer_until and offer_until > datetime.now(timezone.utc) else None
+    return {
+        "clinic": clinic,
+        "intake": {"stage": intake[0], "name": intake[1], "visitType": intake[2], "arrivalSupport": intake[3],
+                   "draft": intake[4]} if intake else None,
+        "offer": iso(live_offer),
+        "booking": {"reference": booking[0], "slot": iso(booking[1]), "cancelled": booking[2], "visitType": booking[3],
+                    "clinic": booking[4], "patient": booking[5]} if booking else None,
+        "change": {"reference": change[0], "proposed": iso(change[1]), "changedTo": iso(change[3])}
+                  if change and change[0] else None,
+    }
+
+
 @app.post("/api/calls/{call}/transfer")
 def patient_transfer(call: UUID, body: CloseCall, response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -854,7 +900,15 @@ def patient_transfer(call: UUID, body: CloseCall, response: Response):
                          (call, hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
         if not row:
             raise HTTPException(404)
-        return {**transfer_state(db,call),"registry_mode":row[0]}
+        state = {**transfer_state(db,call),"registry_mode":row[0]}
+        # The slip is a convenience: a failure here must never hide the transfer status the caller relies on.
+        try:
+            with db.transaction():  # a savepoint, so a failed lookup leaves the connection usable
+                state["progress"] = call_progress(db,call)
+        except Exception:
+            logging.exception("call progress unavailable")
+            state["progress"] = None
+        return state
 
 
 @app.get("/internal/calls/{call}/transfer")

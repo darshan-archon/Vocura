@@ -1,0 +1,53 @@
+/* Vocura design tokens.
+   Ink: ballpoint blue of an OPD slip. Paper: cool hospital-wall white. Scrub: live, connected, done.
+   Marigold: waiting, needs a person. Sindoor: urgent only, always with an icon and words. */
+:root {
+  --paper: #F2F4F0;
+  --surface: #FFFFFF;
+  --sunk: #E8ECE6;
+  --line: #D6DCD3;
+  --line-strong: #B7C0B4;
+
+  --ink: #1B2559;
+  --ink-2: #47507A;
+  --ink-3: #636B8C;
+  --ink-wash: #E5E8F4;
+  --ink-hover: #26327A;
+
+  --scrub: #1E7A62;
+  --scrub-ink: #145441;
+  --scrub-wash: #DDF0E8;
+
+  --marigold: #E39B2D;
+  --marigold-ink: #7A4A04;
+  --marigold-wash: #FCEFD6;
+
+  --sindoor: #C42E21;
+  --sindoor-ink: #8E1A11;
+  --sindoor-wash: #FBE5E1;
+
+  --display: 'Anek Latin Variable', 'Anek Devanagari Variable', system-ui, sans-serif;
+  --text: 'Mukta', 'Anek Devanagari Variable', system-ui, sans-serif;
+
+  /* type scale, major third */
+  --t-xs: 0.8125rem;   /* 13 */
+  --t-sm: 0.875rem;    /* 14 */
+  --t-md: 1rem;        /* 16 */
+  --t-lg: 1.1875rem;   /* 19 */
+  --t-xl: 1.5rem;      /* 24 */
+  --t-2xl: 1.875rem;   /* 30 */
+  --t-3xl: 2.5rem;     /* 40 */
+  --t-4xl: 3.375rem;   /* 54 */
+
+  /* radius follows hierarchy: controls are crisp, containers soften, the slip is the softest object */
+  --r-control: 8px;
+  --r-card: 12px;
+  --r-sheet: 20px;
+  --r-pill: 999px;
+
+  --lift: 0 1px 2px rgb(27 37 89 / 6%), 0 8px 24px -12px rgb(27 37 89 / 22%);
+  --float: 0 2px 6px rgb(27 37 89 / 8%), 0 24px 48px -16px rgb(27 37 89 / 30%);
+
+  --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}

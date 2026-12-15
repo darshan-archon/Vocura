@@ -1,0 +1,94 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 var(--t-md)/1.55 var(--text);
+  font-feature-settings: 'kern';
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; line-height: 1.12; margin: 0; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--ink-hover); }
+button, input, select, textarea { font: inherit; color: inherit; }
+img, svg { display: block; }
+code, .ref { font-family: var(--display); font-stretch: 112%; font-weight: 600; letter-spacing: 0.02em; }
+.num { font-variant-numeric: tabular-nums; }
+:lang(hi) { line-height: 1.7; }
+
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-control); }
+
+.sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--r-control); }
+.skip:focus { top: 12px; color: #fff; }
+
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 16px; border-radius: var(--r-control);
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+  font-weight: 600; font-size: var(--t-sm); line-height: 1; cursor: pointer; white-space: nowrap;
+  transition: background .15s var(--ease), border-color .15s var(--ease), transform .1s var(--ease);
+}
+.btn:hover:not(:disabled) { border-color: var(--ink-3); background: #FAFBFA; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--ink-hover); border-color: var(--ink-hover); }
+.btn.go { background: var(--scrub); border-color: var(--scrub); color: #fff; }
+.btn.go:hover:not(:disabled) { background: var(--scrub-ink); border-color: var(--scrub-ink); }
+.btn.danger { background: var(--sindoor); border-color: var(--sindoor); color: #fff; }
+.btn.danger:hover:not(:disabled) { background: var(--sindoor-ink); border-color: var(--sindoor-ink); }
+.btn.quiet { border-color: transparent; background: transparent; }
+.btn.quiet:hover:not(:disabled) { background: var(--sunk); border-color: transparent; }
+.btn.sm { min-height: 32px; padding: 0 11px; font-size: var(--t-xs); }
+.btn.lg { min-height: 52px; padding: 0 26px; font-size: var(--t-md); border-radius: var(--r-pill); }
+.icon-btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-control);
+  border: 1px solid transparent; background: transparent; color: var(--ink-2); cursor: pointer;
+}
+.icon-btn:hover { background: var(--sunk); color: var(--ink); }
+
+/* ---------- form fields ---------- */
+.field { display: grid; gap: 6px; font-size: var(--t-sm); font-weight: 500; color: var(--ink-2); }
+.field > span:first-child { color: var(--ink); font-weight: 600; }
+.field small { font-weight: 400; color: var(--ink-3); }
+.input, .field input, .field select, .field textarea {
+  width: 100%; min-height: 42px; padding: 9px 12px; border-radius: var(--r-control);
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+  font-size: var(--t-md); font-weight: 400; line-height: 1.4;
+}
+.field textarea { min-height: 88px; resize: vertical; }
+.field select, select.input { appearance: none; padding-right: 36px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2347507A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .input:focus-visible { border-color: var(--ink); box-shadow: 0 0 0 3px var(--ink-wash); border-radius: var(--r-control); }
+.field input:disabled, .field select:disabled { background: var(--sunk); color: var(--ink-3); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* ---------- status tags ---------- */
+.tag {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: var(--r-pill);
+  font-size: var(--t-xs); font-weight: 600; line-height: 1; white-space: nowrap;
+  background: var(--sunk); color: var(--ink-2);
+}
+.tag svg.i { width: 13px; height: 13px; stroke-width: 2.2; }
+.tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
+.tag.noDot::before, .tag:has(svg)::before { display: none; }
+.tag.live { background: var(--scrub-wash); color: var(--scrub-ink); }
+.tag.wait { background: var(--marigold-wash); color: var(--marigold-ink); }
+.tag.urgent { background: var(--sindoor); color: #fff; }
+.tag.alert { background: var(--sindoor-wash); color: var(--sindoor-ink); }
+.tag.ai { background: var(--ink-wash); color: var(--ink); }
+
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-control); font-size: var(--t-sm); background: var(--ink-wash); color: var(--ink); }
+.notice.ok { background: var(--scrub-wash); color: var(--scrub-ink); }
+.notice.bad { background: var(--sindoor-wash); color: var(--sindoor-ink); }
+.notice.warn { background: var(--marigold-wash); color: var(--marigold-ink); }
+.notice svg.i { margin-top: 2px; }
+
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

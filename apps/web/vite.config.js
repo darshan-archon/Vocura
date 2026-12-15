@@ -10,10 +10,11 @@ export default defineConfig({
       cert: readFileSync('/run/tls/cert.pem'),
       key: readFileSync('/run/tls/key.pem'),
     } : undefined,
+    // API_TARGET / MEDIA_TARGET let a local `npm start` reach a stack whose ports are published on the host.
     proxy: {
-      '/api': 'http://api:8000',
+      '/api': process.env.API_TARGET || 'http://api:8000',
       '/media': {
-        target: 'ws://livekit:7880',
+        target: process.env.MEDIA_TARGET || 'ws://livekit:7880',
         ws: true,
         rewrite: path => path.replace(/^\/media/, ''),
       },
