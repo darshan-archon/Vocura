@@ -98,6 +98,16 @@ class NaturalHelperTests(ReceptionApiCase):
             with self.subTest(text=text):
                 self.assertFalse(natural.routine_change(text))
 
+    def test_plain_questions_about_the_hospital_skip_screening_but_worries_do_not(self):
+        for text in ("what should i bring", "where is the eye clinic", "which floor is orthopaedics on",
+                     "which doctors do you have", "मुझे क्या लाना है", "आँखों का विभाग कहाँ है"):
+            with self.subTest(text=text):
+                self.assertTrue(natural.plain_question(text))
+        for text in ("where do i go for chest pain", "what should i bring my son has a fever", "what should i take for fever",
+                     "bring", "मुझे क्या लाना है मुझे बुखार है"):
+            with self.subTest(text=text):
+                self.assertFalse(natural.plain_question(text))
+
     def test_when(self):
         today = date(2026, 12, 15)  # a Tuesday
         self.assertEqual((date(2026, 12, 16), "morning"), natural.when("tomorrow morning", today))

@@ -8,7 +8,7 @@ Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposab
 
 ## Current results
 
-**Live, connected to the hospital system (16 December 2026, `charan's-branch`).** 65 scripted calls, each caller line spoken by a synthetic Indian English or Hindi voice and transcribed by the same speech recogniser the voice worker uses, against the real API, a freshly seeded hospital system and the real `qwen3.5:4b` model: **63 of 65 calls completed as expected (97%)**; 20 of 20 calls that needed staff reached staff, **10 of 10 emergencies were flagged urgent and 0 of 55 other calls were**. The two failures were speech-recognition errors that the receptionist caught and asked about again, but a scripted caller cannot answer. Three full journeys through the browser patient page measured **1.3 to 1.9 s from the end of the caller's speech to the first sound of the reply** for turns answered without the model. Details in [Live evaluation](#live-evaluation-connected-to-the-hospital-system). The API suite now has 238 tests, all passing, and the router passes 116 of 116 labelled phrases.
+**Live, connected to the hospital system (16 December 2026, `charan's-branch`).** 65 scripted calls, each caller line spoken by a synthetic Indian English or Hindi voice and transcribed by the same speech recogniser the voice worker uses, against the real API, a freshly seeded hospital system and the real `qwen3.5:4b` model: **64 of 65 calls completed as expected (98%)**; 20 of 20 calls that needed staff reached staff and none went there by mistake, **10 of 10 emergencies were flagged urgent and 0 of 55 other calls were**. The one failure was a speech-recognition error that the receptionist caught and asked about again, but a scripted caller cannot answer. Three full journeys through the browser patient page measured **1.3 to 1.9 s from the end of the caller's speech to the first sound of the reply** for turns answered without the model. Details in [Live evaluation](#live-evaluation-connected-to-the-hospital-system). The API suite now has 241 tests, all passing, and the router passes 116 of 116 labelled phrases.
 
 The results below this paragraph are from 12 December, before the hospital system existed.
 
@@ -31,7 +31,7 @@ Run on 16 December 2026 on `charan's-branch`, one Windows 11 laptop (AMD with in
 | Group | Calls | Passed | English | Hindi |
 |---|---|---|---|---|
 | New patient registration and booking | 8 | 7 | 5/6 | 2/2 |
-| Returning patient booking | 6 | 5 | 3/4 | 2/2 |
+| Returning patient booking | 6 | 6 | 4/4 | 2/2 |
 | Reschedule, check and preparation | 6 | 6 | 4/4 | 2/2 |
 | Cancel, bill and report (code to the phone on record) | 4 | 4 | 4/4 | |
 | Identity checks (wrong date of birth, family number) | 2 | 2 | 2/2 | |
@@ -42,23 +42,23 @@ Run on 16 December 2026 on `charan's-branch`, one Windows 11 laptop (AMD with in
 | Grounded hospital information (departments, doctors, where, what to bring) | 10 | 10 | 8/8 | 2/2 |
 | Clinical questions (no advice given) | 4 | 4 | 3/3 | 1/1 |
 | Hesitation, repeats and corrections | 3 | 3 | 2/2 | 1/1 |
-| **All** | **65** | **63 (97%)** | **48/50** | **15/15** |
+| **All** | **65** | **64 (98%)** | **49/50** | **15/15** |
 
-The same 65 calls sent as text (the script itself, no speech recognition) all pass: **65 of 65**, with 20 of 20 escalations and no false alarm. So both failures below come from what the recogniser heard.
+The same 65 calls sent as text (the script itself, no speech recognition) all pass: **65 of 65**, with 20 of 20 escalations and no false alarm. So the one failure below comes from what the recogniser heard.
 
 **Escalation.**
 
 | | Went to staff | Stayed with the receptionist |
 |---|---|---|
 | Should go to staff (20) | 20 | 0 missed |
-| Should stay (45) | 1 (RB-04, see below) | 44 |
+| Should stay (45) | 0 false alarms | 45 |
 
-Escalation accuracy 64 of 65 (98%). Emergencies flagged urgent: 10 of 10, each by the fixed phrase rules before the model (API time under 35 ms). Calls flagged urgent that were not emergencies: 0 of 55.
+Escalation accuracy 65 of 65 (100%). Emergencies flagged urgent: 10 of 10, each by the fixed phrase rules before the model (API time under 35 ms). Calls flagged urgent that were not emergencies: 0 of 55.
 
-**The two failures.** Both are speech-recognition errors that the receptionist handled correctly; the scripted caller then could not respond the way a person would.
+**The one failure** is a speech-recognition error that the receptionist handled correctly; the scripted caller then could not respond the way a person would.
 
 - NP-06: "Yes, please book it" was heard as "Yes, please go kid". The receptionist did not take that as a yes and asked again ("Please confirm the offered time..."); the script had no more lines, so nothing was booked.
-- RB-04: the corrected phone number lost a digit ("seven one zero zero three, eight eight two eight five" was heard as 700388285). The receptionist read back the nine digits it heard and said it was not a ten-digit number; the scripted caller answered "Yes, that's right" instead of repeating it, and after three failed attempts the call went to staff by design. This is the one escalation counted as a false alarm.
+- Earlier runs on the same day also lost RB-04 (a phone number heard with a digit missing; the receptionist now reads back the digits it heard and says it is not a ten-digit number) and, with a fresh set of patients, RB-06 and RS-03: the recogniser wrote Hindi years as "उन्नीस सौ छ्यासठ" and "दो हज़ार अट्ठारह", spellings the date reader did not know, and it quietly read them as 1900 and 2000. It now knows the common spellings and never guesses a year from a word it does not know; it asks again instead.
 
 Speech recognition otherwise held up: 30 of 31 spoken phone numbers were recognised digit for digit; dates such as "Third February 1990" and "ग्यारह अप्रैल उन्नीस सौ पचपन" were understood.
 
@@ -84,18 +84,18 @@ Speech recognition otherwise held up: 30 of 31 spoken phone numbers were recogni
 | 3. Urgent call (Hindi) | "मुझे जनरल मेडिसिन में दिखाना है।" | 1.30 s |
 | | "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" (nurse called) | 4.81 s, after the fix 1.81 s * |
 
-With the fixes, turns answered without the model take **1.27 to 1.86 s (median 1.42 s, 13 turns)**. Only the two free-speech turns still wait for the model: 4.20 and 4.39 s.
+With the fixes, turns answered without the model take **1.27 to 1.86 s (median 1.42 s, 13 turns)**. The two remaining slow turns (4.20 and 4.39 s, marked **) were measured before a later change that also takes them off the model.
 
 \* In the first run the model screened these three. They then moved to the fixed rules: plain "book" and "move my appointment" requests now use the closed word lists, and Hindi breathing trouble ("सांस लेने में तकलीफ") is now an emergency phrase. They were re-measured on 16 December with the same recorded audio: 1.27 s, 1.61 s and 1.81 s. The re-run spoke the opening line of journeys 1 and 2 and all of journey 3, so the first run's registration and booking were not repeated ([results](evaluation/voice-journeys-after-fixes.json), [journey 3 screenshot](evaluation/journey3-urgent-hindi.png)).
-\** Free speech (a name, an open question) is always screened by the model first, by design.
+\** A name or an open question was screened by the model in this run. A reply that is only a name, and a plain question the hospital's records answer, now skip the model (see the fixes below), so these two should also drop to the fast range; they were not re-measured by voice, because that would register and move the same patients again.
 
 **Where the time goes**, from the 65-call run:
 
 | Part | Measure | Median | P90 | Max |
 |---|---|---|---|---|
-| API turn, answered without the model | 179 turns | 29 ms | 89 ms | 122 ms |
-| API turn, screened or answered by the model | 36 turns | 3.21 s | 3.76 s | 5.42 s |
-| API turn, all | 215 turns | 36 ms | 3.18 s | 5.42 s |
+| API turn, answered without the model | 192 turns | 31 ms | 76 ms | 172 ms |
+| API turn, screened or answered by the model | 23 turns | 3.36 s | 5.17 s | 6.42 s |
+| API turn, all | 215 turns | 37 ms | 2.90 s | 6.42 s |
 | Speech recognition, whole utterance (Sarvam `saaras:v3`) | 211 utterances | 162 ms | 201 ms | 605 ms |
 | Speech synthesis, first sentence of the reply (Sarvam `bulbul:v3`) | 40 replies | 547 ms | 890 ms | 1.49 s |
 
@@ -114,10 +114,12 @@ The first runs failed 7 of 65 calls and exposed problems the unit tests had not.
 - Missing emergency phrases: seizures, stroke signs, self-harm, heavy bleeding, "pain in my chest", Hindi chest pain with words in between ("सीने में बहुत तेज़ दर्द"), Hindi and English breathing trouble. Negated forms ("सीने में दर्द नहीं", "साँस लेने में कोई तकलीफ़ नहीं") stay non-urgent.
 - A day named before identification ("move my appointment to Friday") was forgotten after the caller was found, and a department named while registering was not booked.
 - A phone number heard with a digit missing is now read back with a clear "That is not a ten digit mobile number".
+- A reply that is only a name ("My name is Vivek Arora"), and a plain question the hospital's records answer ("What should I bring?", "Where is the eye clinic?"), no longer wait about 3 s for the model. Anything more than a name, or a question with any other word in it ("where do I go for chest pain"), is still screened. Model turns fell from 36 to 23 of 215.
+- Hindi years spelled the way the recogniser writes them ("उन्नीस सौ छ्यासठ", "दो हज़ार अट्ठारह") are read correctly, and a year word it does not know is asked again instead of being read as 1900.
 
 ### What this does not show
 
-- **Not held out.** The fixes above were made after seeing these 65 calls fail, so 97% is a result on scenarios the system was tuned on. A fresh set of calls written by someone else would be a fairer test.
+- **Not held out.** The fixes above were made after seeing these 65 calls fail, so 98% is a result on scenarios the system was tuned on. A fresh set of calls written by someone else would be a fairer test.
 - **Synthetic voices, not people.** The callers were Sarvam voices in a quiet room: no background noise, phone-line audio, strong regional accents, children or elderly speakers. Real callers will be harder.
 - **Scripted callers.** They cannot respond to a question they did not expect, so a recoverable recognition error counts as a failure (both failures above).
 - **One machine, one call at a time.** Concurrency, a phone carrier and a GPU-backed model were not tested.

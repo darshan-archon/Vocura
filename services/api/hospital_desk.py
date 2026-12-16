@@ -129,6 +129,18 @@ NUMBER_WORDS = {**{w: n for n, w in enumerate(_UNITS)}, **{w: n for n, w in enum
                 **{w: n for n, w in enumerate(_HINDI)}, "oh": 0, "पाँच": 5, "छः": 6, "पन्द्रह": 15, "अठाईस": 28,
                 **{w: 10 * n for n, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split(), 0) if n > 1},
                 "twentieth": 20, "thirtieth": 30, "hundred": 100, "सौ": 100, "thousand": 1000, "हज़ार": 1000, "हजार": 1000}
+# Other spellings the speech recogniser writes ("दो हज़ार अट्ठारह", "उन्नीस सौ छ्यासठ").
+NUMBER_WORDS.update({w: n for n, words in {
+    18: "अट्ठारह अठ्ठारह", 22: "बाइस", 23: "तेइस", 27: "सत्ताइस", 28: "अट्ठाइस अठाइस", 31: "इकत्तीस", 42: "बियालीस",
+    46: "छयालीस छियालिस", 58: "अठ्ठावन अठावन", 63: "तिरसठ", 64: "चौसठ", 65: "पैसठ", 66: "छ्यासठ छयासठ", 67: "सरसठ",
+    69: "उन्हत्तर", 78: "अठत्तर", 79: "उनासी उनयासी", 91: "इक्यानबे", 92: "बानबे", 93: "तिरानबे", 94: "चौरानबे",
+    95: "पचानबे", 96: "छियानबे", 97: "सत्तानबे", 98: "अट्ठानबे", 99: "निन्यानबे"}.items() for w in words.split()})
+FOLDED_NUMBERS = {natural.spelling(w): n for w, n in NUMBER_WORDS.items()}
+
+
+def number_word(token):
+    """The value of a number said as a word, whatever the nukta or chandrabindu spelling; None for any other word."""
+    return NUMBER_WORDS.get(token, FOLDED_NUMBERS.get(natural.spelling(token)))
 
 
 def _compose(nums):
@@ -161,7 +173,7 @@ def spoken_numbers(text):
 
     def flush():
         if run and any(not t.isdigit() for t in run):
-            nums = [int(t) if t.isdigit() else NUMBER_WORDS[t] for t in run if t != "and"]
+            nums = [int(t) if t.isdigit() else number_word(t) for t in run if t != "and"]
             value = _compose(nums)
             if value is None or value > 2100:
                 for cut in (1, 2):  # "third nineteen ninety": a day, then a year
@@ -178,9 +190,12 @@ def spoken_numbers(text):
         run.clear()
 
     for token in text.split():
-        if token in NUMBER_WORDS or (token.isdigit() and len(token) <= 2) or (token == "and" and run):
+        if number_word(token) is not None or (token.isdigit() and len(token) <= 2) or (token == "and" and run):
             run.append(token)
         else:
+            if run and number_word(run[-1]) in (100, 1000) and token not in MONTHS and re.search(r"[^\W\d_]", token):
+                out.extend(run)  # "उन्नीस सौ <a word we do not know>": the year is unfinished, so guess none
+                run.clear()
             flush()
             out.append(token)
     flush()
@@ -215,10 +230,13 @@ def date_of_birth(words, today=None):
     return born if date(1900, 1, 1) <= born <= today else None
 
 
+NAME_LEAD = re.compile(r"^(?:no|nahi|नहीं)?,?\s*(?:call me|my name is|the name is|name is|her name is|his name is|"
+                       r"the patient is|it'?s|it is|मेरा नाम|उनका नाम|मरीज का नाम|नाम)\s+", re.IGNORECASE)
+
+
 def full_name(words):
     """A name said on its own or as 'my name is ...' / 'the name is ...' / 'it's ...'."""
-    text = re.sub(r"^(?:no|nahi|नहीं)?\s*(?:call me|my name is|the name is|name is|her name is|his name is|the patient is|"
-                  r"it'?s|it is|मेरा नाम|उनका नाम|मरीज का नाम|नाम)\s+", "", words.strip())
+    text = NAME_LEAD.sub("", words.strip())
     text = re.sub(r"\s+(?:है|हैं|please)$", "", text)
     parts = text.split()
     if not 1 <= len(parts) <= 4 or any(
@@ -320,9 +338,26 @@ def purpose_of(words):
     return None
 
 
-def plain_answer(db, call, words):
-    """True for a digits, date or yes/no answer to the question just asked: nothing in it needs screening.
-    Names are free speech and still go through the intent model."""
+def only_a_name(words, heard):
+    """True when a reply to "what is the name?" is nothing but a name. Every word must be one no booking or question
+    uses; in English the recogniser's capitals must mark each word as a name, and a single word without "my name is"
+    is not enough (the first word of any sentence is capitalised); in Hindi, which has no capitals, "मेरा नाम" is
+    needed. Anything else is free speech and goes through the intent model."""
+    if not full_name(words):
+        return False
+    led = bool(NAME_LEAD.match(words.strip()))
+    rest = re.sub(r"\s+(?:है|हैं|please)$", "", NAME_LEAD.sub("", words.strip())).split()
+    if any(natural.fold(word) in natural.QUESTION_VOCAB for word in rest):
+        return False
+    said = re.sub(r"\s+(?:है|हैं|please)$", "", NAME_LEAD.sub("", re.sub(r"[^\w\s'.-]", " ", heard).strip()), flags=re.I).split()
+    if any(re.search(r"[\u0900-\u097f]", word) for word in rest):
+        return led
+    return (led or len(rest) >= 2) and len(said) == len(rest) and all(word[:1].isupper() for word in said)
+
+
+def plain_answer(db, call, words, heard=""):
+    """True for a digits, date, yes/no or name-only answer to the question just asked: nothing in it needs screening.
+    Any other free speech still goes through the intent model."""
     row = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
     stage = row and row[0]
     if stage in ("phone", "confirm_phone"):
@@ -333,6 +368,8 @@ def plain_answer(db, call, words):
         return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words))
     if stage in ("confirm_name", "move", "cancel"):
         return agreed(words) or bool(NO.fullmatch(words))
+    if stage == "name":
+        return only_a_name(words, heard)
     return False
 
 

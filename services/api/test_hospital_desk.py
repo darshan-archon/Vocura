@@ -4,6 +4,7 @@ import unittest
 from datetime import date
 from uuid import uuid4
 
+import hindi
 import hospital_desk
 from test_hospital_link import SERVICE, ConnectedCase
 
@@ -31,6 +32,14 @@ class ParsingTests(unittest.TestCase):
         self.assertIsNone(hospital_desk.date_of_birth("12 march 2090"))
         self.assertIsNone(hospital_desk.date_of_birth("i don't remember"))
 
+    def test_hindi_years_as_the_recogniser_spells_them(self):
+        self.assertEqual(hospital_desk.date_of_birth(hindi.normalize_turn("पच्चीस जून उन्नीस सौ छ्यासठ")), date(1966, 6, 25))
+        self.assertEqual(hospital_desk.date_of_birth(hindi.normalize_turn("पच्चीस जनवरी दो हज़ार अट्ठारह")), date(2018, 1, 25))
+        self.assertEqual(hospital_desk.date_of_birth(hindi.normalize_turn("तीन मई उन्नीस सौ अट्ठानबे")), date(1998, 5, 3))
+        # A year word it does not know is asked again, never read as 1900 or 2000.
+        self.assertIsNone(hospital_desk.date_of_birth(hindi.normalize_turn("पच्चीस जून उन्नीस सौ गड़बड़")))
+        self.assertIsNone(hospital_desk.date_of_birth("25 june nineteen hundred blah"))
+
     def test_names(self):
         self.assertEqual(hospital_desk.full_name("my name is meera joshi"), "Meera Joshi")
         self.assertEqual(hospital_desk.full_name("call me मीरा जोशी"), "मीरा जोशी")
@@ -41,6 +50,17 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(hospital_desk.match_name("it is for आशा", family), 1)
         self.assertEqual(hospital_desk.match_name("कविता", family), 3)
         self.assertIsNone(hospital_desk.match_name("vikram", family))
+
+    def test_a_reply_that_is_only_a_name_skips_screening_and_anything_more_does_not(self):
+        for heard in ("My name is Vivek Arora.", "Vivek Arora", "It's Priya Sharma.", "No, my name is Meera Joshi.",
+                      "मेरा नाम मीरा जोशी है।", "my name is Asha"):
+            with self.subTest(heard=heard):
+                self.assertTrue(hospital_desk.only_a_name(hindi.normalize_turn(heard), heard))
+        for heard in ("Fever.", "Dizzy", "I feel dizzy.", "My name is Ravi, I have fever.", "my name is ravi i have fever",
+                      "vivek arora", "मीरा जोशी", "मेरा नाम रवि है मुझे बुखार है", "Where is the eye clinic?",
+                      "I want to book an appointment"):
+            with self.subTest(heard=heard):
+                self.assertFalse(hospital_desk.only_a_name(hindi.normalize_turn(heard), heard))
 
     def test_yes_and_no_as_people_say_them(self):
         for said in ("yes that's right", "that is correct", "yes it is", "haan sahi hai", "जी हाँ बिल्कुल सही", "yeah that's it",

@@ -1,4 +1,4 @@
-Mode: text. Run: 2026-12-15T21:37:22. Scenarios: 65. Passed: 65 (100%).
+Mode: text. Run: 2026-12-16T11:56:38. Scenarios: 65. Passed: 65 (100%).
 
 | Group | Scenarios | Passed | EN | HI |
 |---|---|---|---|---|
@@ -27,8 +27,8 @@ Mode: text. Run: 2026-12-15T21:37:22. Scenarios: 65. Passed: 65 (100%).
 
 | API turn latency | Turns | Median | P90 | Max |
 |---|---|---|---|---|
-| All turns | 215 | 36 ms | 2.91 s | 5.97 s |
-| Answered without the language model | 181 | 30 ms | 87 ms | 128 ms |
-| Screened or answered by the language model | 34 | 2.94 s | 4.59 s | 5.97 s |
-| English | 168 | 36 ms | 2.91 s | 5.97 s |
-| Hindi | 47 | 36 ms | 2.92 s | 4.90 s |
+| All turns | 215 | 38 ms | 2.13 s | 8.04 s |
+| Answered without the language model | 193 | 31 ms | 73 ms | 132 ms |
+| Screened or answered by the language model | 22 | 3.97 s | 6.93 s | 8.04 s |
+| English | 168 | 37 ms | 122 ms | 8.04 s |
+| Hindi | 47 | 39 ms | 3.51 s | 6.70 s |

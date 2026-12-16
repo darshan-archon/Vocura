@@ -566,9 +566,13 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         # A clinic named on its own, or a plain request to book or see a doctor: every word is from a closed
         # administrative vocabulary (no symptom or distress words), so there is no free speech to screen.
         intent = "book"
-    elif text and hospital_link.connected() and (hospital_desk.plain_answer(db, turn.call_id, words)
+    elif text and hospital_link.connected() and (hospital_desk.plain_answer(db, turn.call_id, words, turn.text)
                                                  or natural.routine_change(words)):
-        pass  # a mobile number, date of birth, code or yes/no answer, or a plain "move my appointment" request
+        pass  # a mobile number, date of birth, code, yes/no or name answer, or a plain "move my appointment" request
+    elif (text and hospital_link.connected() and natural.plain_question(words)
+          and not hospital_desk.identifying(db, turn.call_id)
+          and hospital_desk.about(db, turn.call_id, words, turn.text, language)):
+        pass  # a plain question the hospital's own records answer (where, what to bring, which doctors): answered below
     elif text and words not in WAIT_COMMANDS | OPTIONS.keys() | ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
             intent = booking_intent(text)

@@ -139,6 +139,26 @@ def routine_change(words):
             and any(t in APPOINTMENT_WORDS for t in tokens))
 
 
+# A plain question about the hospital itself (where a clinic is, what to bring, which doctors there are): closed
+# words only, so a symptom or worry in it ("where do I go for chest pain") still goes to screening.
+QUESTION_VOCAB = CHANGE_VOCAB | frozenset(spelling(w) for w in """
+what where which who how should do does must bring carry prepare preparation ready reach find go floor block building
+located location room wing ground first second third here hospital things documents papers anything else all are there
+kinds types doctors departments clinics specialists sees see
+क्या कहाँ कहां किधर कौन से कैसे लाना लाऊं लाऊँ लेकर ले कर आना आऊं साथ तैयारी मंजिल विभाग डॉक्टर हैं है कुछ बैठते
+kya kahan kahaan kidhar kaun laana lana laun
+""".split())
+QUESTION_SIGNAL = frozenset(spelling(w) for w in """
+what where which who how kya kahan kahaan kidhar kaun क्या कहाँ कहां किधर कौन कैसे
+""".split())
+
+
+def plain_question(words):
+    """True for a question about the hospital whose every word is from a closed vocabulary."""
+    tokens = fold(words).split()
+    return bool(tokens) and all(t in QUESTION_VOCAB for t in tokens) and any(t in QUESTION_SIGNAL for t in tokens)
+
+
 def routine_booking(words):
     """True for a plain request to book or see a doctor, every word of it from the closed booking vocabulary."""
     tokens = fold(words).split()
