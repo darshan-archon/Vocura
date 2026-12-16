@@ -9,7 +9,7 @@ Requirements for the live demos (not for the automated checks):
 | Need | Detail |
 |---|---|
 | Machine | Windows 11 with Docker Desktop (Linux containers, WSL2 backend), headphones and a microphone, Chrome, Ollama. Sizing for the local model and speech models is not measured (see [product brief](PRODUCT_BRIEF.md#operating-costs-to-measure)). |
-| Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
+| Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default; add a second as `SARVAM_API_KEY_2` in `.env` so a call carries on if the first runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
 | Credentials | `powershell -ExecutionPolicy Bypass -File .\Configure.ps1` writes `.env` with random service, staff and database credentials (see [.env.example](../.env.example)); protect it like a password file. Staff sign in with `RECEPTION_LOGIN` / `SUPERVISOR_LOGIN`. A nurse is created with `docker compose exec api python accounts.py NURSE_USERNAME triage_nurse`. |
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |

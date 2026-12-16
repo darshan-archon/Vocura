@@ -1,0 +1,77 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import sarvam_keys
+
+try:
+    import worker
+except ImportError:  # needs the voice requirements (livekit); run in the voice container
+    worker = None
+
+
+class KeyOrderTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.notes = Path(self.folder.name) / "failures.json"
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_both_keys_are_used_in_the_order_given_and_blank_or_repeated_ones_are_dropped(self):
+        self.assertEqual(sarvam_keys.configured({"SARVAM_API_KEY": " a ", "SARVAM_API_KEY_2": "b"}), ["a", "b"])
+        self.assertEqual(sarvam_keys.configured({"SARVAM_API_KEY": "a", "SARVAM_API_KEY_2": " "}), ["a"])
+        self.assertEqual(sarvam_keys.configured({"SARVAM_API_KEY": "a", "SARVAM_API_KEY_2": "a"}), ["a"])
+
+    def test_a_key_that_ran_out_goes_to_the_back_until_it_works_again(self):
+        self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["a", "b"])
+        sarvam_keys.note("a", False, self.notes, now=lambda: 100)
+        self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["b", "a"])
+        sarvam_keys.note("b", False, self.notes, now=lambda: 200)
+        self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["a", "b"])  # a failed longest ago
+        sarvam_keys.note("b", True, self.notes)
+        self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["b", "a"])
+
+    def test_the_note_holds_no_key(self):
+        sarvam_keys.note("sk_secret_value", False, self.notes, now=lambda: 1)
+        written = self.notes.read_text()
+        self.assertNotIn("sk_secret_value", written)
+        self.assertEqual(list(json.loads(written)), [sarvam_keys.tag("sk_secret_value")])
+
+    def test_an_unreadable_note_changes_nothing(self):
+        self.notes.write_text("not json")
+        self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["a", "b"])
+
+
+@unittest.skipIf(worker is None, "voice requirements not installed")
+class SpeechFailoverTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.original = sarvam_keys.NOTES
+        sarvam_keys.NOTES = Path(self.folder.name) / "failures.json"
+
+    def tearDown(self):
+        sarvam_keys.NOTES = self.original
+        self.folder.cleanup()
+
+    def test_one_key_uses_sarvam_directly(self):
+        recognizer, speech = worker.sarvam_speech("en-IN", ["only"])
+        self.assertEqual((recognizer._api_key, speech._opts.api_key), ("only", "only"))
+
+    def test_two_keys_fall_over_and_remember_which_one_failed(self):
+        recognizer, speech = worker.sarvam_speech("hi-IN", ["first", "second"])
+        self.assertIsInstance(recognizer, worker.stt.FallbackAdapter)
+        self.assertIsInstance(speech, worker.tts.FallbackAdapter)
+        first = recognizer._stt_instances[0]
+        self.assertEqual([s._api_key for s in recognizer._stt_instances], ["first", "second"])
+        self.assertEqual([t._opts.api_key for t in speech._tts_instances], ["first", "second"])
+        recognizer.emit("stt_availability_changed", SimpleNamespace(stt=first, available=False))
+        again, voice = worker.sarvam_speech("hi-IN", ["first", "second"])
+        self.assertEqual([s._api_key for s in again._stt_instances], ["second", "first"])
+        self.assertEqual([t._opts.api_key for t in voice._tts_instances], ["second", "first"])
+
+
+if __name__ == "__main__":
+    unittest.main()

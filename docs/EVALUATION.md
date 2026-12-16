@@ -68,25 +68,25 @@ Speech recognition otherwise held up: 30 of 31 spoken phone numbers were recogni
 
 | Journey | Caller says | Latency |
 |---|---|---|
-| 1. New patient registers and books (English) | "Hello, I'd like to book an appointment with an eye doctor." | 4.15 s * |
+| 1. New patient registers and books (English) | "Hello, I'd like to book an appointment with an eye doctor." | 4.15 s, after the fix 1.27 s * |
 | | "nine eight one zero zero, two two three three four" | 1.78 s |
 | | "Yes, that's right." | 1.36 s |
 | | "My name is Vivek Arora." | 4.20 s ** |
 | | "Yes." | 1.30 s |
 | | "3rd February 1990." (registers, then offers a time) | 1.86 s |
 | | "Yes, please book it." (books in the hospital) | 1.30 s |
-| 2. Returning patient moves an appointment and asks how to prepare (English) | "I need to reschedule my appointment." | 4.24 s * |
+| 2. Returning patient moves an appointment and asks how to prepare (English) | "I need to reschedule my appointment." | 4.24 s, after the fix 1.61 s * |
 | | "six seven nine one two, nine four zero seven seven" | 1.82 s |
 | | "Yes, that's right." | 1.37 s |
 | | "11th April 1955." | 1.84 s |
 | | "Yes, move it." (moves it in the hospital) | 1.42 s |
 | | "What should I bring?" | 4.39 s ** |
 | 3. Urgent call (Hindi) | "मुझे जनरल मेडिसिन में दिखाना है।" | 1.30 s |
-| | "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" (nurse called) | 4.81 s * |
+| | "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" (nurse called) | 4.81 s, after the fix 1.81 s * |
 
-Turns answered without the model took **1.30 to 1.86 s (median 1.39 s, 10 turns)**. Turns the model screened took 4.15 to 4.81 s (5 turns).
+With the fixes, turns answered without the model take **1.27 to 1.86 s (median 1.42 s, 13 turns)**. Only the two free-speech turns still wait for the model: 4.20 and 4.39 s.
 
-\* After this run, these three moved to the fixed rules: plain "book" and "move my appointment" requests now use the closed word lists, and Hindi breathing trouble ("सांस लेने में तकलीफ") is now an emergency phrase, so they no longer wait for the model (API time under 50 ms in the final 65-call run). Their voice latency should now match the other fast turns, but it was not re-measured: the speech provider account ran out of credit (HTTP 402) before the journeys could be run again.
+\* In the first run the model screened these three. They then moved to the fixed rules: plain "book" and "move my appointment" requests now use the closed word lists, and Hindi breathing trouble ("सांस लेने में तकलीफ") is now an emergency phrase. They were re-measured on 16 December with the same recorded audio: 1.27 s, 1.61 s and 1.81 s. The re-run spoke the opening line of journeys 1 and 2 and all of journey 3, so the first run's registration and booking were not repeated ([results](evaluation/voice-journeys-after-fixes.json), [journey 3 screenshot](evaluation/journey3-urgent-hindi.png)).
 \** Free speech (a name, an open question) is always screened by the model first, by design.
 
 **Where the time goes**, from the 65-call run:
@@ -121,7 +121,7 @@ The first runs failed 7 of 65 calls and exposed problems the unit tests had not.
 - **Synthetic voices, not people.** The callers were Sarvam voices in a quiet room: no background noise, phone-line audio, strong regional accents, children or elderly speakers. Real callers will be harder.
 - **Scripted callers.** They cannot respond to a question they did not expect, so a recoverable recognition error counts as a failure (both failures above).
 - **One machine, one call at a time.** Concurrency, a phone carrier and a GPU-backed model were not tested.
-- **Browser voice latency has 15 samples** from three journeys; the turns marked * above were measured before the change that removes the model from them.
+- **Browser voice latency has 19 samples**: 15 from the three journeys and 4 re-measured after the fixes. That is enough to show the shape, not to give a P95.
 
 ### Rerun the live evaluation
 

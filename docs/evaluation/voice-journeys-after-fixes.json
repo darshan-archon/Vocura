@@ -1,0 +1,44 @@
+[
+ {
+  "name": "journey1-new-patient-opening",
+  "lang": "en",
+  "turns": [
+   {
+    "said": "Hello, I'd like to book an appointment with an eye doctor.",
+    "heard": "I'd like to book an appointment with an eye doctor.",
+    "reply": "Can I have the mobile number registered with the hospital? Please say it one digit at a time.",
+    "latency_ms": 1271
+   }
+  ]
+ },
+ {
+  "name": "journey2-reschedule-opening",
+  "lang": "en",
+  "turns": [
+   {
+    "said": "I need to reschedule my appointment.",
+    "heard": "I need to reschedule my appointment.",
+    "reply": "Can I have the mobile number registered with the hospital? Please say it one digit at a time.",
+    "latency_ms": 1610
+   }
+  ]
+ },
+ {
+  "name": "journey3-urgent-hindi",
+  "lang": "hi",
+  "turns": [
+   {
+    "said": "मुझे जनरल मेडिसिन में दिखाना है।",
+    "heard": "मुझे जनरल मेडिसिन में दिखाना है।",
+    "reply": "अस्पताल में दर्ज मोबाइल नंबर क्या है? कृपया एक-एक अंक करके बोलें।",
+    "latency_ms": 1316
+   },
+   {
+    "said": "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।",
+    "heard": "मेरी माँ को सांस लेने में बहुत तकलीफ़ हो रही है।",
+    "reply": "ड्यूटी पर तैनात ट्रायाज नर्स को बुलाया गया है।",
+    "latency_ms": 1807
+   }
+  ]
+ }
+]

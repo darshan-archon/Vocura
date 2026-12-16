@@ -5,9 +5,10 @@ from uuid import uuid4
 
 import httpx
 from livekit import agents, api, rtc
-from livekit.agents import Agent, AgentSession, StopResponse, room_io
+from livekit.agents import Agent, AgentSession, StopResponse, room_io, stt, tts
 from livekit.plugins import sarvam, silero
 
+import sarvam_keys
 from room_roles import room_role
 from outcome import recovered_reply
 from providers import ProviderError, check_startup
@@ -34,8 +35,27 @@ async def speech_providers(provider, language, models=None):
         from local_speech import LocalRecognizer, LocalSpeech, load_models
         decoder, voices = models or await asyncio.to_thread(load_models)
         return LocalRecognizer(language, decoder), LocalSpeech(language, voices)
-    return (sarvam.STT(language=language, model="saaras:v3", mode="transcribe"),
-            sarvam.TTS(target_language_code=language, model="bulbul:v3"))
+    return sarvam_speech(language)
+
+
+def sarvam_speech(language, keys=None):
+    # With a second key (SARVAM_API_KEY_2), a key that fails mid-call (for example out of credit) hands over to
+    # the other one without dropping the call, and goes to the back of the queue for later calls (sarvam_keys).
+    keys = sarvam_keys.in_order(keys or sarvam_keys.configured())
+    recognizers = [sarvam.STT(language=language, model="saaras:v3", mode="transcribe", api_key=key) for key in keys]
+    voices = [sarvam.TTS(target_language_code=language, model="bulbul:v3", api_key=key) for key in keys]
+    if len(keys) == 1:
+        return recognizers[0], voices[0]
+    owner = {id(part): key for parts in (recognizers, voices) for part, key in zip(parts, keys)}
+
+    def noted(event, part):
+        if id(part) in owner:
+            sarvam_keys.note(owner[id(part)], event.available)
+
+    recognizer, speech = stt.FallbackAdapter(recognizers), tts.FallbackAdapter(voices)
+    recognizer.on("stt_availability_changed", lambda event: noted(event, event.stt))
+    speech.on("tts_availability_changed", lambda event: noted(event, event.tts))
+    return recognizer, speech
 
 
 class Receptionist(Agent):
