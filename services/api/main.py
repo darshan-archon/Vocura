@@ -6,6 +6,10 @@ import registry
 import waitlist
 import hospital_link
 import hospital_desk
+import callers
+import desk
+import outreach
+import pager
 from returning import spoken
 from registry_mail import delivery_worker
 from psycopg.rows import dict_row
@@ -87,6 +91,8 @@ async def lifespan(app):
         except psycopg.Error:
             logging.exception("First hospital sync failed")
         tasks.append(asyncio.create_task(hospital_link.follow()))
+        tasks.append(asyncio.create_task(outreach.worker()))
+    tasks.append(asyncio.create_task(pager.worker()))
     worker = asyncio.create_task(reminder_worker())
     delivery = asyncio.create_task(run_demo_delivery())
     routing = asyncio.create_task(triage.monitor())
@@ -151,6 +157,9 @@ def supervisor(user=Depends(staff)):
     if user["role"] != "supervisor":
         raise HTTPException(403, "Supervisor required")
     return user
+
+
+desk.mount(app, operator, supervisor)
 
 
 class Intake(BaseModel):
@@ -779,6 +788,7 @@ def stale_session(db, call):
 def handle(turn: Turn, x_service_token: str = Header()):
     if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
         raise HTTPException(403)
+    hospital_link.current_call.set(turn.call_id)  # the hospital request log names the call it worked for
     try:
         return run_turn(turn)
     except waitlist.BookingUnknown as exc:
@@ -872,7 +882,7 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
 
 
 @app.get("/api/staff/events")
-async def events(request: Request, after: str = "", user=Depends(staff)):
+async def events(request: Request, after: str = "", user=Depends(operator)):
     """Booking changes and call events; resumable from Last-Event-ID / ?after= (cursor format in staff_stream)."""
     cursor = request.headers.get("last-event-id") or after or None
     return StreamingResponse(staff_stream.stream(user["username"], cursor), media_type="text/event-stream",
@@ -880,7 +890,7 @@ async def events(request: Request, after: str = "", user=Depends(staff)):
 
 
 @app.get("/api/staff/calls/{call}/timeline")
-def call_timeline(call: UUID, user=Depends(staff)):
+def call_timeline(call: UUID, user=Depends(operator)):
     with psycopg.connect() as db:
         body = staff_stream.timeline(db, call, user["role"])
     if body is None:
@@ -901,10 +911,12 @@ def session(user=Depends(operator)):
     return user
 
 
-@app.get("/api/staff/active-calls", dependencies=[Depends(staff)])
+@app.get("/api/staff/active-calls", dependencies=[Depends(operator)])
 async def list_active_calls(response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return await active_calls()
+    rows = await active_calls()
+    who = await asyncio.to_thread(callers.names, [row["call"] for row in rows])
+    return [{**row, "patient": who.get(row["call"])} for row in rows]
 
 
 class VisitUpdate(BaseModel):
@@ -1078,8 +1090,7 @@ async def handoffs(user=Depends(operator)):
         records = await (await db.execute(
             """SELECT call_id,reason,requested_at,accepted_at,accepted_by,summary,context,triage_at,
                 assigned_nurse,joined_at,fallback_at,ended_at,lost_at FROM handoffs WHERE resolved_by IS NULL
-                AND (%s<>'triage_nurse' OR assigned_nurse=%s)
-                ORDER BY (triage_at IS NOT NULL) DESC,requested_at DESC""", (user["role"],user["username"])
+                ORDER BY (triage_at IS NOT NULL) DESC,requested_at DESC"""
         )).fetchall()
     result = []
     async with api.LiveKitAPI(url=os.getenv("LIVEKIT_API_URL","http://livekit:7880"), timeout=ClientTimeout(total=3)) as livekit:
@@ -1120,9 +1131,13 @@ async def handoffs(user=Depends(operator)):
         if kind == "handoff.requested":
             history[str(call)] = []
         history.setdefault(str(call), []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": data})
+    who = await asyncio.to_thread(callers.names, [item["call"] for item in result])
     for item in result:
         item["history"] = history.get(item["call"], [])
         item["phase"] = HANDOFF_PHASES.get(item["state"])
+        item["patient"] = who.get(item["call"])
+        if item["urgency"] == "Urgent" and not item.get("ended"):
+            item["escalatesAt"] = triage.TIMEOUT_SECONDS  # seconds after the alert when supervisors take over
     return result
 
 

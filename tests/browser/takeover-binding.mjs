@@ -39,10 +39,10 @@ try {
   const a = await urgentCaller(nurse.request)
   const b = await urgentCaller(nurse.request)
   await nurse.goto(url + '/staff')
-  await nurse.getByText('My triage queue').waitFor()
+  await nurse.getByRole('heading', {name: 'Needs a person'}).waitFor()
   const row = call => nurse.locator(`li[data-call="${call}"]`)
   await row(b).waitFor()
-  const queue = nurse.locator('section').filter({has: nurse.getByRole('heading', {name: 'My triage queue'})})
+  const queue = nurse.locator('section').filter({has: nurse.getByRole('heading', {name: 'Needs a person'})})
   const order = async () => queue.locator('li[data-call]').evaluateAll(items => items.map(item => item.dataset.call))
 
   // Hold: while the pointer moves over the queue a new urgent call must wait at the end instead of shifting rows.
@@ -72,7 +72,7 @@ try {
   })
   const d = urgentCaller(nurse.request)
   await row(a).getByRole('button', {name: 'Accept and join'}).click()
-  for (const button of await nurse.getByRole('button', {name: 'Accept and join'}).all()) assert.ok(await button.isDisabled())
+  for (const button of await queue.getByRole('button', {name: 'Accept and join'}).all()) assert.ok(await button.isDisabled())
   await nurse.getByText('This grant does not match the selected call').first().waitFor()
   await d
   assert.deepEqual(requests.map(r => r.split('/api/')[1]), [`staff/handoffs/${a}/accept`])
@@ -90,7 +90,7 @@ try {
   await row(a).getByRole('button', {name: 'Accept and join'}).click()
   await nurse.locator(`li[data-call="${a}"][data-stage="Joined"]`).waitFor({timeout: 35000})
   assert.equal(await row(b).getAttribute('data-stage'), 'Alert delivered')
-  await nurse.getByText('Leave staff call').click()
+  await nurse.getByText('Leave the call').click()
   console.log('PASS: queue held under pointer; accept bound to the selected call; mismatched grants refused; B unchanged.')
 } finally {
   for (const {call, secret} of callers) await fetch(`${url}/api/calls/${call}/end`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret})}).catch(() => {})

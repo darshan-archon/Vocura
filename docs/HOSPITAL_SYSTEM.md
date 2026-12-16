@@ -85,7 +85,17 @@ All under `/api/v1`, header `Authorization: Bearer <key>`. When the integration 
 | `GET /patients/{id}/appointments` | Upcoming appointments for a verified caller |
 | `POST /appointments/{id}/reschedule` `{slot_id}` + `Idempotency-Key`, `POST /appointments/{id}/cancel` | Changes |
 | `GET /appointments/{id}/status` | Bill and lab status |
-| `POST /messages` `{patient_id, kind, body}` | Queue a confirmation or verification code |
+| `POST /messages` `{patient_id, kind, body}` + optional `Idempotency-Key` | Queue an SMS: confirmation, change, welcome, one-time code, or an approved reminder, after-visit or missed-visit message |
+
+Reads for the staff desk (Vocura's `/api/staff/desk/*` passes them on, signed-in staff only):
+
+| Call | Purpose |
+|---|---|
+| `GET /schedule?day=` | The day book: every doctor's slots with who is booked, the state of the visit and who booked it |
+| `GET /today` | Vocura's share of today: bookings, registrations and messages |
+| `GET /messages?patient=` | The SMS log; phone numbers masked |
+| `GET /activity` | What the front desk did in the hospital system (check-in, seen, missed, blocked slots), with the patient |
+| `GET /patients?q=`, `GET /patients/{id}` | Find a patient by name, MRN or last four phone digits; one patient's visits, bills and reports |
 
 ## The connector inside Vocura
 
@@ -121,6 +131,21 @@ sequenceDiagram
 The idempotency key makes a retry of the same turn book once, which is the guarantee the current outcome check (`/internal/calls/{call}/outcome`) already gives inside Vocura.
 
 **When the switch is off.** The connector gets `integration_disabled`. Vocura answers, says the front desk will take the call, and opens a routine handoff, which is how the hospital works without Vocura.
+
+## The staff desk
+
+One desk at `/staff` for reception, triage nurses and supervisors; what each can do depends on the role. Every caller and patient is shown by name and MRN.
+
+| Page | What it shows |
+|---|---|
+| Live | Who is on the line, who needs a person, the next visits in the hospital and one feed of what Vocura, staff and the front desk did |
+| Appointments | The hospital's day book as a slot grid per doctor, Vocura's bookings in violet; or as a list |
+| Follow-ups | Reminders, after-visit and missed-visit messages that Vocura drafts from the day book, in the patient's language. A supervisor approves each one (or all of a kind); the visit is checked again just before sending. A supervisor can set a kind to send automatically later |
+| Patients | Search the hospital's records; one patient's visits, calls with Vocura and messages |
+| Hospital link | Whether the link is on, how the two systems connect, and every request Vocura made, for which patient, with result and time |
+| Settings (supervisor) | The nurse on duty and how urgent callers reach a person |
+
+**Urgent callers when nobody is looking.** An urgent caller rings the nurse on duty first, then supervisors after 90 seconds. Every open desk shows a red band on every page with a timer and who has been alerted, plays a chime every few seconds, flashes the tab title and, if allowed, shows a pop-up (reason only, no patient details). `/wall` is a full-screen view for a TV at the nurse station that turns red and rings. Set `PAGER_URL` to an [ntfy](https://ntfy.sh) topic address and phones subscribed to it get a push, again without patient details.
 
 ## Identifying callers by voice
 

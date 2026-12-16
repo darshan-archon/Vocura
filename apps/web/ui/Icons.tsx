@@ -45,6 +45,14 @@ const paths = {
   stetho: <><path d="M6 3v5a5 5 0 0 0 10 0V3"/><path d="M11 13v2a5 5 0 0 0 10 0v-1"/><circle cx="21" cy="12" r="2"/></>,
   sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>,
   stamp: <path d="M8 21h8M5 17h14v-3a2 2 0 0 0-2-2h-2.5L14 8a2 2 0 1 0-4 0l-.5 4H7a2 2 0 0 0-2 2z"/>,
+  sliders: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></>,
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>,
+  tv: <><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></>,
+  send: <path d="M4 12l16-8-6 16-2.5-6.5zM11.5 13.5L20 4"/>,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>,
+  hospital: <><path d="M4 21V7l8-4 8 4v14M2 21h20"/><path d="M12 8v6M9 11h6M10 21v-3h4v3"/></>,
+  left: <path d="M15 6l-6 6 6 6"/>,
+  bellOff: <path d="M3 3l18 18M8.5 5.2A6 6 0 0 1 18 11v4M6 11v5l-2 2h13M10 21h4"/>,
 }
 
 export type IconName = keyof typeof paths

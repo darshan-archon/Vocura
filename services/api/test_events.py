@@ -162,10 +162,13 @@ class EventStreamTests(VisitCase):
                 pass
         asyncio.run(run())
 
-    def test_nurses_have_no_stream(self):
+    def test_nurses_share_the_desk_stream_and_strangers_get_none(self):
+        # One staff desk for every role: a triage nurse sees the same live activity as reception.
         nurse = ("nurse-" + uuid4().hex, "fixture-password")
         create(self.db, nurse[0], "triage_nurse", nurse[1])
-        self.assertEqual(self.client.get("/api/staff/events", auth=nurse).status_code, 403)
+        frames, _ = staff_stream.tick(nurse[0], None)
+        self.assertIsNotNone(frames)
+        self.assertEqual(staff_stream.tick("nobody-" + uuid4().hex, None)[0], None)
         self.assertEqual(self.client.get("/api/staff/events").status_code, 401)
 
     def test_supervisor_sees_the_handoff_alert(self):
@@ -214,8 +217,8 @@ class EventStreamTests(VisitCase):
         seqs = [e["seq"] for e in body["events"]]
         self.assertEqual(seqs, sorted(seqs))
         self.assertEqual([e["kind"] for e in body["events"]][:2], ["handoff.requested", "handoff.alerted"])
-        self.assertEqual(body["fields"]["intake"], {"stage": "visit", "visitType": "referral"})
-        self.assertNotIn("Asha", json.dumps(body))
+        # Staff work by names: reception sees the name the caller gave, as supervisors do.
+        self.assertEqual(body["fields"]["intake"], {"stage": "visit", "name": "Asha", "visitType": "referral"})
         lead = self.client.get(url, auth=self.lead).json()
         self.assertEqual(lead["fields"]["intake"], {"stage": "visit", "name": "Asha", "visitType": "referral"})
         self.assertEqual(body["fields"]["returnPurpose"], None)
@@ -225,7 +228,7 @@ class EventStreamTests(VisitCase):
         self.assertEqual(self.client.get(url).status_code, 401)
         nurse = ("nurse-" + uuid4().hex, "fixture-password")
         create(self.db, nurse[0], "triage_nurse", nurse[1])
-        self.assertEqual(self.client.get(url, auth=nurse).status_code, 403)
+        self.assertEqual(self.client.get(url, auth=nurse).json()["events"], body["events"])
 
     def test_timeline_keeps_latest_500_visible_events_in_order(self):
         last = self.db.execute("""INSERT INTO call_events(call_id,kind,data)

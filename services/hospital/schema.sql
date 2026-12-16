@@ -51,9 +51,13 @@ CREATE TABLE IF NOT EXISTS lab_orders (
 -- Outgoing SMS. Shown on the Messages screen; nothing reaches a phone network without an SMS gateway.
 CREATE TABLE IF NOT EXISTS messages (
     id bigserial PRIMARY KEY, patient_id bigint REFERENCES patients, phone text NOT NULL,
-    kind text NOT NULL CHECK (kind IN ('confirmation', 'rescheduled', 'cancelled', 'verification', 'registration', 'reminder')),
+    kind text NOT NULL,
     body text NOT NULL, source text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+-- Outreach kinds (reminder, follow-up, no-show) came later; the list is kept as a named constraint so it can grow.
+ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_kind_check;
+ALTER TABLE messages ADD CONSTRAINT messages_kind_check CHECK (kind IN ('confirmation', 'rescheduled', 'cancelled',
+    'verification', 'registration', 'reminder', 'follow-up', 'no-show'));
 CREATE TABLE IF NOT EXISTS integrations (
     name text PRIMARY KEY, enabled boolean NOT NULL DEFAULT true, key_hash text NOT NULL,
     last_used_at timestamptz, changed_by text, changed_at timestamptz

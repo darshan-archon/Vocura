@@ -7,8 +7,13 @@ that `follow` keeps current from the hospital's change feed, so a slot booked at
 offered within a few seconds. Without the URL nothing here runs and Vocura uses its own two clinics.
 """
 import asyncio
+import collections
+import contextvars
 import logging
 import os
+import re
+import time
+from datetime import datetime, timezone
 
 import httpx
 import psycopg
@@ -42,7 +47,88 @@ def connected():
     return bool(os.environ.get("HOSPITAL_API_URL"))
 
 
+# What Vocura asked the hospital system, in words a front desk understands, for the staff desk's Hospital link view.
+# Kept in memory (the last 200 requests since the API started): the audit trail of what each call did stays in
+# call_events. The change feed is polled every two seconds, so it is counted rather than listed.
+ACTIONS = [
+    ("GET", r"/(departments|doctors)", "Read departments and doctors"),
+    ("GET", r"/slots", "Read open slots"),
+    ("GET", r"/patients/lookup", "Looked up the caller's phone number"),
+    ("POST", r"/patients/\d+/verify", "Checked a date of birth"),
+    ("POST", r"/patients", "Registered a new patient"),
+    ("GET", r"/appointments", "Checked a booking outcome"),
+    ("POST", r"/appointments", "Booked an appointment"),
+    ("GET", r"/patients/\d+/appointments", "Read the patient's appointments"),
+    ("POST", r"/appointments/\d+/reschedule", "Moved an appointment"),
+    ("POST", r"/appointments/\d+/cancel", "Cancelled an appointment"),
+    ("GET", r"/appointments/\d+/status", "Read bill and report status"),
+    ("GET", r"/patients/\d+/visits", "Read recent visits"),
+    ("POST", r"/messages", "Sent an SMS"),
+]
+LOG = collections.deque(maxlen=200)
+FEED = {"polls": 0, "last": None, "problem": None}
+current_call = contextvars.ContextVar("hospital_call", default=None)  # the call a turn is answering, if any
+current_patient = contextvars.ContextVar("hospital_patient", default=None)  # {id, name, mrn} for desk-initiated requests
+
+
+def action_of(method, path):
+    return next((words for verb, pattern, words in ACTIONS if verb == method and re.fullmatch(pattern, path)), None)
+
+
+def note(method, path, outcome, started, status=None):
+    if path == "/changes":
+        FEED.update(polls=FEED["polls"] + 1, last=datetime.now(timezone.utc).isoformat(),
+                    problem=None if outcome == "ok" else outcome)
+        return
+    words = action_of(method, path)
+    if words:
+        call = current_call.get()
+        LOG.append({"at": datetime.now(timezone.utc).isoformat(), "action": words, "method": method,
+                    "path": re.sub(r"\d+", "{id}", path), "outcome": outcome, "status": status,
+                    "ms": round((time.monotonic() - started) * 1000), "call": str(call) if call else None,
+                    "patient": current_patient.get()})
+
+
 def request(method, path, key=None, **kwargs):
+    started = time.monotonic()
+    try:
+        body = send(method, path, key, **kwargs)
+    except Refused as exc:
+        note(method, path, "refused: " + exc.error.replace("_", " "), started)
+        raise
+    except Disabled:
+        note(method, path, "switched off by the hospital", started)
+        raise
+    except Unreachable as exc:
+        note(method, path, "no answer (" + str(exc) + ")", started)
+        raise
+    note(method, path, "ok", started)
+    return body
+
+
+def read(path, **params):
+    """A staff-desk read (appointment book, messages, patient search): not listed in the request log."""
+    return send("GET", path, params={k: v for k, v in params.items() if v is not None})
+
+
+CARDS = {}  # hospital patient id -> (expires, {"id", "name", "mrn"})
+
+
+def patient_card(patient):
+    """Name and MRN of a hospital patient, for staff screens; cached for five minutes. None if unavailable."""
+    cached = CARDS.get(patient)
+    if cached and cached[0] > time.monotonic():
+        return cached[1]
+    try:
+        found = read(f"/patients/{int(patient)}")
+    except (Refused, Disabled, Unreachable):
+        return None
+    card = {"id": found["id"], "name": found["name"], "mrn": found["mrn"]}
+    CARDS[patient] = (time.monotonic() + 300, card)
+    return card
+
+
+def send(method, path, key=None, **kwargs):
     headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", "")}
     if key:
         headers["Idempotency-Key"] = str(key)

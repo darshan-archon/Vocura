@@ -1,19 +1,38 @@
-import React, {useState} from 'react'
+import React, {useMemo, useState} from 'react'
 import {Icon, type IconName} from '../ui/Icons'
-import {clock, shortCall} from '../lib/time'
-import {useLive, type ActiveCall, type Booking} from './data'
-import {EVENT_LABEL, eventDetail, eventTone} from './Timeline'
+import {clock} from '../lib/time'
+import {useLive, type ActiveCall, type Booking, type Caller} from './data'
+import {usePoll} from './poll'
+import type {FrontDesk} from './hospital'
+import {LANGUAGE, say, type Actor} from './words'
 
-export function Panel({title, aside, children, id, className}: {title: string, aside?: React.ReactNode, children: React.ReactNode, id?: string, className?: string}) {
+export function Panel({title, aside, children, id, className, count}: {title: string, aside?: React.ReactNode, children: React.ReactNode,
+  id?: string, className?: string, count?: number | null}) {
   const heading = (id ?? title.toLowerCase().replace(/[^a-z]+/g, '-')) + '-title'
   return <section className={'panel' + (className ? ' ' + className : '')} aria-labelledby={heading} id={id}>
-    <header className="panel-head"><h2 id={heading}>{title}</h2>{aside && <div className="panel-aside">{aside}</div>}</header>
+    <header className="panel-head"><h2 id={heading}>{title}{count != null && <span className="panel-count num">{count}</span>}</h2>
+      {aside && <div className="panel-aside">{aside}</div>}</header>
     {children}
   </section>
 }
 
 export function Empty({icon, title, children}: {icon: IconName, title: string, children?: React.ReactNode}) {
   return <div className="empty"><span className="empty-icon"><Icon name={icon}/></span><div><b>{title}</b>{children && <p>{children}</p>}</div></div>
+}
+
+// A patient as staff know them: name first, MRN beside it. New callers show the name they gave.
+export function Person({who, fallback = 'Caller not identified yet', size}: {who?: Caller | {name: string, mrn?: string}, fallback?: string, size?: 'lg'}) {
+  if (!who) return <span className="person unknown">{fallback}</span>
+  const mrn = 'mrn' in who ? who.mrn : undefined
+  const fresh = 'new' in who && who.new
+  return <span className={'person' + (size ? ' ' + size : '')}><b>{who.name}</b>
+    {mrn ? <span className="mrn">MRN <span className="num">{mrn}</span></span> : fresh ? <span className="mrn new">New patient</span> : null}</span>
+}
+
+export function Lang({code}: {code?: string}) {
+  if (!code) return null
+  const hindi = code.startsWith('hi')
+  return <span className="lang" lang={hindi ? 'hi' : 'en'}>{LANGUAGE[code] ?? code}</span>
 }
 
 // Where the call is in its journey, from the API's stage label. Purely a reading aid for the stage text beside it.
@@ -31,23 +50,23 @@ export function CallRow({item, controls}: {item: ActiveCall, controls?: boolean}
   const staff = item.stage === 'Staff handoff'
   const step = journeyOf(item.stage)
   const mine = connection.call === item.call && connection.joined
-  return <li className={'callrow' + (staff ? ' staff' : '') + (mine ? ' mine' : '')}>
-    <span className={'live-dot' + (staff ? ' wait' : '')} aria-hidden="true"></span>
+  const name = item.patient?.name ?? 'caller'
+  return <li className={'callrow' + (staff ? ' staff' : '') + (mine ? ' mine' : '')} data-call={item.call}>
+    <span className={'voice' + (staff ? ' held' : '')} aria-hidden="true"><i/><i/><i/><i/></span>
     <div className="callrow-main">
-      <div className="callrow-top"><b>Call <span className="num">{shortCall(item.call)}</span></b>
-        <span className="lang-chip" lang={item.language === 'hi-IN' ? 'hi' : 'en'}>{item.language === 'hi-IN' ? 'हिन्दी' : 'English'}</span>
+      <div className="callrow-top"><Person who={item.patient}/><Lang code={item.language}/>
         {mine && <span className="tag live">You are on this call</span>}</div>
-      <div className="callrow-stage"><span className={staff ? 'stage-staff' : ''}>{item.stage}</span>
+      <div className="callrow-stage"><span className={staff ? 'stage-staff' : ''}>{staff ? 'Waiting for staff' : item.stage}</span>
         {!staff && <span className="journey" aria-hidden="true">{JOURNEY.map((label, i) => <i key={label} className={i <= step ? 'on' : ''} title={label}/>)}</span>}</div>
     </div>
     <div className="callrow-acts">
       {controls && <>
-        <button className="btn sm" disabled={busy} onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen Live</button>
-        <button className="btn sm" disabled={busy} onClick={() => void accept(item.call, 'join')}><Icon name="join"/>Join Call</button>
-        <button className="btn sm" disabled={busy || item.resolved} onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Takeover</button>
-        {item.resolved && <button className="btn sm go" disabled={busy && !mine} onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to AI</button>}
+        <button className="btn sm" disabled={busy} title="Hear the call. The caller is told a supervisor is on the line." onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen</button>
+        <button className="btn sm" disabled={busy} title="Speak alongside Vocura" onClick={() => void accept(item.call, 'join')}><Icon name="join"/>Join</button>
+        <button className="btn sm" disabled={busy || item.resolved} title="Vocura goes quiet and you handle the caller" onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Take over</button>
+        {item.resolved && <button className="btn sm go" disabled={busy && !mine} onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to Vocura</button>}
       </>}
-      <button className="icon-btn" aria-label={'Open timeline for ' + shortCall(item.call)} onClick={() => setTimeline(item.call)}><Icon name="clock"/></button>
+      <button className="icon-btn" aria-label={'What happened on the call with ' + name} title="What happened on this call" onClick={() => setTimeline(item.call)}><Icon name="clock"/></button>
     </div>
   </li>
 }
@@ -56,19 +75,34 @@ export function CallList({controls, limit}: {controls?: boolean, limit?: number}
   const {calls, callsUnavailable} = useLive()
   if (callsUnavailable) return <p className="notice warn" role="status"><Icon name="refresh"/>Live call status is unavailable. Reconnecting…</p>
   if (calls === null) return <p className="muted" role="status">Checking for callers on the line…</p>
-  if (!calls.length) return <Empty icon="phone" title="No one is on the line">New calls appear here the moment a caller connects.</Empty>
+  if (!calls.length) return <Empty icon="phone" title="No one is on the line">Calls appear here the moment a caller connects.</Empty>
   return <ul className="calllist">{calls.slice(0, limit).map(item => <CallRow key={item.call} item={item} controls={controls}/>)}</ul>
 }
 
-export function Activity({limit}: {limit?: number}) {
+type Line = {key: string, at: string, actor: Actor, text: string, who?: Caller | FrontDesk['patient'], call?: string, by?: string}
+
+// One feed for the whole hospital: what Vocura did on calls, what staff did, and what the front desk did in the
+// hospital system. The colour of each line says who acted.
+export function Activity({limit = 12, front}: {limit?: number, front?: FrontDesk[] | null}) {
   const {events, setTimeline} = useLive()
-  if (!events.length) return <Empty icon="wave" title="No activity yet">Bookings, guide answers and staff handoffs are logged here as they happen.</Empty>
-  return <ol className="feed">{[...events].reverse().slice(0, limit).map(event => {
-    const detail = eventDetail(event)
-    return <li key={event.seq} className={eventTone(event.kind)}>
-      <time className="num" dateTime={event.at}>{clock(event.at)}</time>
-      <div><b>{EVENT_LABEL[event.kind] ?? event.kind}</b>
-        <p><button className="linkish" onClick={() => setTimeline(event.call)}>Call {shortCall(event.call)}</button>{detail.filter(([k]) => k !== 'Action').slice(0, 3).map(([k, v]) => <span key={k}>{k} <b>{v}</b></span>)}</p></div>
+  const vocura = useMemo(() => events.map(event => {
+    const said = say(event)
+    return said && {key: 'e' + event.seq, at: event.at, actor: said[0], text: said[1], call: event.call} as Line
+  }).filter((line): line is Line => Boolean(line)), [events])
+  const desk: Line[] = (front ?? []).map(row => ({key: 'h' + row.id, at: row.at, actor: 'hospital', text: row.words + (row.patient ? '' : ' ' + row.detail),
+    who: row.patient, by: row.actor}))
+  const lines = [...vocura, ...desk].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, limit)
+  const calls = [...new Set(lines.map(line => line.call).filter(Boolean))].sort()
+  const names = usePoll<Record<string, Caller>>(calls.length ? '/api/staff/desk/callers?' + calls.map(c => 'call=' + c).join('&') : null)
+  if (!lines.length) return <Empty icon="wave" title="Nothing has happened yet">Bookings, answers, handoffs and front-desk changes appear here as they happen.</Empty>
+  return <ol className="feed">{lines.map(line => {
+    const who = line.who ?? (line.call ? names.data?.[line.call] : undefined)
+    return <li key={line.key} className={'by-' + line.actor} data-call={line.call}>
+      <time className="num" dateTime={line.at}>{clock(line.at)}</time>
+      <div><p className="feed-text">{line.text}</p>
+        <p className="feed-who">{who && <Person who={who}/>}
+          <span className="feed-actor">{line.actor === 'ai' ? 'Vocura' : line.actor === 'hospital' ? 'Front desk' + (line.by ? ', ' + line.by : '') : line.actor === 'staff' ? 'Staff' : 'Routing'}</span>
+          {line.call && <button className="linkish" onClick={() => setTimeline(line.call!)}>Call details</button>}</p></div>
     </li>})}</ol>
 }
 
@@ -89,4 +123,9 @@ export function VisitActions({row}: {row: Booking}) {
     {row.visitStatus === 'In progress' && <button className="btn sm go" disabled={busy} onClick={() => void advance('Completed')}>Complete visit</button>}
     {error && <small className="err" role="alert">{error}</small>}
   </span>
+}
+
+export function Note({value}: {value: {ok: boolean, text: string} | null}) {
+  if (!value) return null
+  return <p className={'notice ' + (value.ok ? 'ok' : 'bad')} role={value.ok ? 'status' : 'alert'}><Icon name={value.ok ? 'check' : 'alert'}/>{value.text}</p>
 }

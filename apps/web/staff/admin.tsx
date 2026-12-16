@@ -1,16 +1,12 @@
 import {FormEvent, useEffect, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {todayIST} from '../lib/time'
-import {Empty, Panel} from './parts'
+import {Empty, Note, Panel} from './parts'
 
 type Result = {ok: boolean, text: string} | null
-function Note({value}: {value: Result}) {
-  if (!value) return null
-  return <p className={'notice ' + (value.ok ? 'ok' : 'bad')} role={value.ok ? 'status' : 'alert'}><Icon name={value.ok ? 'check' : 'alert'}/>{value.text}</p>
-}
 
 // ---------------------------------------------------------------- Coverage: nurse on duty, clinic closures
-export function Coverage() {
+export function Coverage({closures = true}: {closures?: boolean}) {
   const [nurses, setNurses] = useState<string[] | null>(null)
   const [assigned, setAssigned] = useState('')
   const [selected, setSelected] = useState('')
@@ -46,11 +42,9 @@ export function Coverage() {
       setClosure({ok: true, text: (clinics.find(c => c.id === clinic)?.label ?? clinic) + ' is closed on ' + day + '. Vocura stops offering times that day.'})
     } catch { setClosure({ok: false, text: 'Could not close that day. Check the clinic and date.'}) }
   }
-  return <div className="view">
-    <header className="view-head"><div><h1>Coverage</h1><p className="lede">Who answers urgent callers, and which clinic days Vocura must not book.</p></div></header>
-    <div className="split">
+  return <>
       <Panel title="Triage nurse on duty">
-        <p className="muted">Urgent callers ring the nurse on duty first. If nobody accepts within 90 seconds, the call moves to supervisors.</p>
+        <p className="muted">Urgent callers ring the nurse on duty first, on every open desk and on their phone. If nobody accepts within 90 seconds, supervisors are called too.</p>
         {nurses === null ? <p className="muted">Loading the roster…</p> : <>
           <div className="route-map" aria-hidden="true">
             <span><Icon name="phone"/>Urgent caller</span><Icon name="right"/>
@@ -71,7 +65,7 @@ export function Coverage() {
           <Note value={note}/>
         </>}
       </Panel>
-      <Panel title="Close a clinic day">
+      {closures && <Panel title="Close a clinic day">
         <p className="muted">For leave, holidays or a doctor called away. Existing bookings stay; Vocura stops offering new times.</p>
         <form className="stack" onSubmit={close}>
           <label className="field"><span>Clinic</span><select name="clinic" required>{clinics.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
@@ -79,9 +73,8 @@ export function Coverage() {
           <button className="btn danger"><Icon name="lock"/>Close this day</button>
           <Note value={closure}/>
         </form>
-      </Panel>
-    </div>
-  </div>
+      </Panel>}
+  </>
 }
 
 // ---------------------------------------------------------------- Reminder guides
@@ -106,8 +99,8 @@ export function Guides() {
       setNote({ok: true, text: 'Approved. Patients booking ' + guide.department + ', ' + guide.visit_type.toLowerCase() + ' now hear this.'})
     } catch { setNote({ok: false, text: 'Could not save the guide.'}) } finally { setBusy(false) }
   }
-  return <div className="view">
-    <header className="view-head"><div><h1>Reminder guides</h1><p className="lede">What Vocura tells patients to bring, how to prepare and where to check in. Only approved text is ever read out.</p></div></header>
+  return <>
+    <p className="muted">What Vocura tells patients to bring, how to prepare and where to check in. Only approved text is ever read out.</p>
     {guides === null ? <Note value={note}/> : !guides.length ? <Empty icon="book" title="No guides yet">Guides are created per clinic and visit type.</Empty> :
     <div className="guide-layout">
       <nav className="guide-list" aria-label="Clinic and visit type">{guides.map((g, i) => <button key={i} className={i === index ? 'on' : ''} aria-current={i === index ? 'true' : undefined} onClick={() => { setIndex(i); setNote(null) }}>
@@ -122,5 +115,5 @@ export function Guides() {
         <Note value={note}/>
       </Panel>}
     </div>}
-  </div>
+  </>
 }

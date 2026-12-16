@@ -424,3 +424,20 @@ BEGIN
 END $$;
 CREATE OR REPLACE TRIGGER booking_clinic BEFORE INSERT OR UPDATE OF starts ON bookings
 FOR EACH ROW EXECUTE FUNCTION fill_booking_clinic();
+-- Follow-up messages Vocura drafts from the hospital's appointment book; sent only once approved (outreach.py).
+CREATE TABLE IF NOT EXISTS outreach (
+    id bigserial PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('reminder','after-visit','missed-visit')),
+    appointment bigint NOT NULL, reference text NOT NULL, patient bigint NOT NULL, patient_name text NOT NULL,
+    mrn text NOT NULL, language text NOT NULL, visit_at timestamp NOT NULL, doctor text NOT NULL, department text NOT NULL,
+    body text NOT NULL CHECK (length(body) BETWEEN 1 AND 600),
+    status text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','sent','skipped','expired')),
+    drafted_at timestamptz NOT NULL DEFAULT now(), decided_by text, decided_at timestamptz, problem text,
+    UNIQUE (kind, appointment)
+);
+CREATE INDEX IF NOT EXISTS outreach_waiting ON outreach (visit_at) WHERE status='waiting';
+-- Each kind asks a supervisor first until a supervisor switches it to automatic.
+CREATE TABLE IF NOT EXISTS outreach_rules (
+    kind text PRIMARY KEY CHECK (kind IN ('reminder','after-visit','missed-visit')),
+    automatic boolean NOT NULL DEFAULT false, changed_by text, changed_at timestamptz
+);
+INSERT INTO outreach_rules(kind) VALUES ('reminder'),('after-visit'),('missed-visit') ON CONFLICT DO NOTHING;

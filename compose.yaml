@@ -55,6 +55,8 @@ services:
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
       HOSPITAL_SYSTEM_URL: ${HOSPITAL_API_URL-http://hospital:8100}
       HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+      # Optional: an ntfy topic address (https://ntfy.sh/<private-topic>) to push urgent-caller alerts to phones.
+      PAGER_URL: ${PAGER_URL:-}
     command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000"]
     depends_on:
       db:

@@ -17,7 +17,7 @@ flowchart LR
     api[Vocura API<br/>decides every reply]
     vdb[(Vocura database<br/>calls, events, handoffs)]
     llm[Ollama qwen3.5:4b<br/>screens free speech]
-    console[Staff console<br/>live calls, handoffs, audit]
+    console[Staff desk<br/>live calls, handoffs, day book,<br/>follow-ups, request log]
   end
   subgraph speech [Speech provider]
     sarvam[Sarvam saaras:v3 recognition<br/>Sarvam bulbul:v3 voices]
@@ -46,7 +46,9 @@ flowchart LR
 | Hospital connector | `services/api/hospital_link.py` | Copies the hospital's departments, doctors and slots into Vocura's working copy (full sync every 5 minutes, change feed every 2 seconds), books through the hospital with an idempotency key, and notices when the hospital switches voice reception off. |
 | Voice front desk | `services/api/hospital_desk.py` | Finds the caller in the hospital's records by mobile number and date of birth, registers new patients by voice, sends a six-digit code before sensitive actions, and checks, moves or cancels appointments. Answers questions about departments, doctors, locations and preparation from the hospital's catalogue. |
 | Hospital system | `services/hospital` | Its own database, seed, API and front-office screens. The source of truth for who the patient is and which slots are free. |
-| Staff console | `apps/web/staff` | Live calls, the urgent queue, nurse takeover, the per-call audit timeline. |
+| Staff desk | `apps/web/staff` | One desk for reception, nurses and supervisors: live calls and the urgent queue by patient name and MRN, takeover, the per-call audit timeline, the hospital's day book, patient records, follow-up approvals and the log of every request Vocura made to the hospital. `/wall` is a full-screen urgent view for a TV. |
+| Desk reads and follow-ups | `services/api/desk.py`, `outreach.py` | Passes the hospital's day book, patients and SMS log to signed-in staff. Drafts reminders, after-visit and missed-visit messages from the day book in the patient's language; nothing is sent until a supervisor approves it, and the visit is checked again just before sending. |
+| Pager | `services/api/pager.py` | Pushes an urgent-caller alert to phones through an ntfy topic (`PAGER_URL`), without patient details. |
 
 ## How one caller turn is decided
 
@@ -128,6 +130,7 @@ sequenceDiagram
 | Patients, appointments, bills, lab orders, messages | Hospital system | The hospital patient id on the call, and the hospital appointment id on each booking |
 | Departments, doctors, slots, locations, preparation | Hospital system | A working copy, refreshed every 2 seconds from the change feed |
 | Calls, turns, handoffs, audit events, guide content | Vocura | Everything; the hospital never sees transcripts |
+| Follow-up drafts and who approved them | Vocura | The draft, the visit it is for, and the decision; the SMS itself is sent by the hospital |
 
 ## Running it
 

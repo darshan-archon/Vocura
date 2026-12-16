@@ -35,7 +35,9 @@ class NurseRoutingTests(ControlledMediaCase):
         other = ("other-" + uuid4().hex, "fixture-password")
         create(self.db, other[0], "triage_nurse", other[1])
         self.assertEqual(self.client.post(self.accept, auth=other).status_code, 403)
-        self.assertEqual(self.client.get("/api/staff/handoffs", auth=other).json(), [])
+        # Another nurse sees the urgent caller on the shared desk but cannot take a call assigned to someone else.
+        seen = next(i for i in self.client.get("/api/staff/handoffs", auth=other).json() if i["call"] == str(self.call))
+        self.assertFalse(seen["canAccept"])
         self.assertEqual(self.client.put("/api/staff/triage-duty", auth=self.nurse,
                                         json={"nurse": other[0]}).status_code, 403)
         self.duty(other[0]).raise_for_status()

@@ -23,7 +23,7 @@ class ActiveCallTests(ReceptionApiCase):
         self.connected.assert_not_called()
         other = uuid4()
         self.db.execute("INSERT INTO calls (id,language) VALUES (%s,'hi-IN')", (other,))
-        self.assertEqual(self.snapshot(), [{"call":str(self.call),"language":"en-IN","stage":"Reception"}])
+        self.assertEqual(self.snapshot(), [{"call":str(self.call),"language":"en-IN","stage":"Reception","patient":None}])
         self.connected.return_value = [self.call, other]
         self.assertEqual({c["language"] for c in self.snapshot()}, {"hi-IN","en-IN"})
         self.connected.return_value = []

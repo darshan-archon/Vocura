@@ -16,26 +16,27 @@ try {
   await page.route('**/api/**', route => route.fulfill({json: route.request().url().endsWith('/session')
     ? {username: 'desk', role: 'receptionist'} : []}))
   await page.addInitScript(() => {
+    sessionStorage.setItem('vocura.console.credentials', JSON.stringify({username: 'desk', password: ''}))
     const holds = new Map()
     let id = 0
-    let stream
-    window.EventSource = class extends EventTarget {
-      constructor() { super(); stream = this }
-      close() {}
-    }
+    let feed
+    const encoder = new TextEncoder()
     window.fixture = {
       hold(call) { holds.set(call, null) },
       pending(call) { return typeof holds.get(call) === 'function' },
       release(call) { const done = holds.get(call); holds.delete(call); done() },
       emit(call) {
         const seq = ++id
-        stream.dispatchEvent(new MessageEvent('call', {lastEventId: 'b0.e' + seq,
-          data: JSON.stringify({call, seq, kind: 'handoff.requested', at: new Date().toISOString(), detail: {}})}))
+        feed.enqueue(encoder.encode(`event: call\nid: b0.e${seq}\ndata: ${JSON.stringify({call, seq, kind: 'handoff.requested',
+          at: new Date().toISOString(), detail: {}})}\n\n`))
       },
-      ready() { return !!stream },
+      ready() { return !!feed },
     }
     const original = window.fetch.bind(window)
     window.fetch = async (url, options) => {
+      // The desk's event stream: an open response the fixture writes call events into.
+      if (String(url).includes('/api/staff/events'))
+        return new Response(new ReadableStream({start(controller) { feed = controller }}), {headers: {'Content-Type': 'text/event-stream'}})
       const call = String(url).match(/staff\/calls\/([^/]+)\/timeline$/)?.[1]
       if (!call) return original(url, options)
       const version = id
@@ -47,9 +48,9 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'staff')
   await page.waitForFunction(() => window.fixture.ready())
   const a = 'aaaaaaaa', b = 'bbbbbbbb'
-  const panel = page.locator('div[aria-live="polite"]').filter({has: page.locator('h3')})
-  const select = call => page.getByRole('button', {name: 'Timeline ' + call}).click()
-  const hasVersion = (call, seq) => panel.getByText('Returning caller: ' + call + '-' + seq, {exact: false}).waitFor()
+  const panel = page.getByRole('complementary', {name: 'Call timeline'})
+  const select = call => page.locator(`.feed li[data-call="${call}"]`).first().getByRole('button', {name: 'Call details'}).dispatchEvent('click')  // the open drawer covers the feed
+  const hasVersion = (call, seq) => panel.getByText(call + '-' + seq, {exact: true}).waitFor()
   await page.evaluate(([a, b]) => { window.fixture.emit(a); window.fixture.emit(b) }, [a, b])
   await select(a)
   await hasVersion(a, 2)
@@ -59,8 +60,8 @@ try {
   await page.waitForFunction(call => window.fixture.pending(call), a)
   await select(b)
   await page.waitForFunction(call => window.fixture.pending(call), b)
-  assert.equal(await panel.getByText('Returning caller: ' + a, {exact: false}).count(), 0,
-    'the previous call remains visible while the selected call loads')
+  assert.equal(await panel.getByText(a + '-', {exact: false}).count(), 0,
+    'the previous call is not shown while the selected call loads')
   await page.evaluate(call => window.fixture.release(call), b)
   await hasVersion(b, 3)
   await page.evaluate(async call => {
@@ -72,25 +73,30 @@ try {
   await hasVersion(b, 53)
   await page.evaluate(call => window.fixture.emit(call), b)
   await hasVersion(b, 54)
+  await panel.getByRole('button', {name: 'Close timeline'}).click()
+
   const call = '44444444-4444-4444-8444-444444444444'
   const actions = []
   let role = 'receptionist'
-  await page.route('**/api/staff/session',route=>route.fulfill({json:{username:'demo',role}}))
-  await page.route('**/api/staff/active-calls',route=>route.fulfill({json:[{call,language:'en-IN',stage:'Reception'}]}))
+  await page.route('**/api/staff/session', route => route.fulfill({json: {username: 'demo', role}}))
+  await page.route('**/api/staff/active-calls', route => route.fulfill({json: [{call, language: 'en-IN', stage: 'Reception',
+    patient: {id: 44, name: 'Leela Das', mrn: '2410044'}}]}))
   await page.reload()
-  await page.getByText('Call 44444444',{exact:false}).waitFor()
-  assert.equal(await page.getByRole('button',{name:'Listen Live'}).count(),0)
-  await page.route('**/api/staff/triage-duty',route=>route.fulfill({json:{nurses:[],assigned:null}}))
-  role='supervisor'
+  const row = page.locator('.calllist li').filter({hasText: 'Leela Das'})
+  await row.waitFor()
+  assert.equal(await row.getByRole('button', {name: 'Listen', exact: true}).count(), 0)
+  await page.route('**/api/staff/triage-duty', route => route.fulfill({json: {nurses: [], assigned: null}}))
+  role = 'supervisor'
   await page.reload()
-  await page.route('**/api/staff/calls/*/supervision',route=>{
-    actions.push([route.request().url().split('/').at(-2),route.request().postDataJSON().mode])
-    return route.fulfill({json:{call,token:'mismatched',rtc_url:'ws://127.0.0.1:1'}})
+  await page.route('**/api/staff/calls/*/supervision', route => {
+    actions.push([route.request().url().split('/').at(-2), route.request().postDataJSON().mode])
+    return route.fulfill({json: {call, token: 'mismatched', rtc_url: 'ws://127.0.0.1:1'}})
   })
-  for (const [label,mode] of [['Listen Live','listen'],['Join Call','join'],['Takeover','takeover']]){
-    await page.getByRole('button',{name:label,exact:true}).click()
-    await page.getByText('This grant does not match the selected call',{exact:true}).waitFor()
-    assert.deepEqual(actions.at(-1),[call,mode])
+  for (const [label, mode] of [['Listen', 'listen'], ['Join', 'join'], ['Take over', 'takeover']]) {
+    await row.getByRole('button', {name: label, exact: true}).click()
+    await page.getByRole('alert').filter({hasText: 'This grant does not match the selected call'}).waitFor()
+    assert.deepEqual(actions.at(-1), [call, mode])
+    await page.getByRole('button', {name: 'Dismiss'}).click()
   }
   console.log('PASS: supervisor controls target the selected call, reject mismatched grants, and stay hidden for reception')
   console.log('PASS: delayed selection, late response and refresh after the 50-event window')

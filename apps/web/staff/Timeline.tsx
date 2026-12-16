@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {clock, shortCall, slotFull} from '../lib/time'
+import {clock, slotFull} from '../lib/time'
+import {Person} from './parts'
 import {useLive, type CallEvent} from './data'
 
 type Detail = {call: string, events: CallEvent[], fields: {intake: {stage: string, name?: string | null, visitType: string | null} | null, returnPurpose: string | null}}
@@ -13,12 +14,16 @@ export const EVENT_LABEL: Record<string, string> = {
   'handoff.failed': 'Handoff failed', 'handoff.accepted': 'Staff accepted', 'handoff.token_issued': 'Audio access granted',
   'handoff.joined': 'Staff joined the call', 'handoff.resolved': 'Handoff resolved', 'knowledge.answered': 'Answered from the hospital guide',
   'knowledge.abstained': 'Guide had no answer', 'knowledge.conflict': 'Guide sources disagree',
+  'hospital.lookup': 'Looked up the phone number', 'hospital.identified': 'Caller identified', 'hospital.verification_failed': 'Date of birth did not match',
+  'hospital.registered': 'Patient registered', 'hospital.code_sent': 'One-time code sent', 'hospital.rescheduled': 'Appointment moved',
+  'hospital.cancelled': 'Appointment cancelled',
   'booking.succeeded': 'Booking confirmed', 'booking.failed': 'Booking refused', 'booking.unknown': 'Booking outcome unconfirmed',
   'booking.reconciled': 'Booking outcome reconciled',
 }
 const DETAIL_LABEL: Record<string, string> = {by: 'By', mode: 'Mode', reason: 'Reason', nurse: 'Nurse', fallback: 'Fallback',
   lang: 'Language', doc_id: 'Guide', version: 'Version', heading: 'Section', fact_key: 'Fact', doc_ids: 'Guides',
-  operation: 'Action', slot: 'Time', ref: 'Reference'}
+  operation: 'Action', slot: 'Time', ref: 'Reference', purpose: 'Wants to', matches: 'Records found', mrn: 'MRN', created: 'New record',
+  appointment: 'Appointment', op: 'Operation'}
 export function eventTone(kind: string) {
   if (kind === 'handoff.failed' || kind === 'booking.failed' || kind === 'handoff.connection_lost' || kind === 'supervision.failed') return 'bad'
   if (kind === 'booking.succeeded' || kind === 'handoff.joined' || kind === 'handoff.resolved' || kind === 'knowledge.answered') return 'good'
@@ -26,13 +31,14 @@ export function eventTone(kind: string) {
   return ''
 }
 export function eventDetail(event: CallEvent) {
-  return Object.entries(event.detail).filter(([, value]) => value !== null && value !== '' && value !== false).map(([key, value]) => {
+  return Object.entries(event.detail).filter(([key, value]) => value !== null && value !== '' && value !== false && key !== 'op').map(([key, value]) => {
     const text = key === 'slot' && typeof value === 'string' && /^\d{4}-\d\d-\d\d[T ]\d/.test(value) ? slotFull(value.replace(' ', 'T')) : Array.isArray(value) ? value.join(', ') : String(value)
     return [DETAIL_LABEL[key] ?? key, key === 'slot' ? text : text.replace(/_/g, ' ')] as const
   })
 }
 
 function Details({call, latest}: {call: string, latest: number}) {
+  const {callerOf} = useLive()
   const [timeline, setTimeline] = useState<Detail | null>(null)
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -52,10 +58,9 @@ function Details({call, latest}: {call: string, latest: number}) {
   if (!timeline) return <p role="status" className="muted">Loading the timeline…</p>
   const intake = timeline.fields.intake
   return <div aria-live="polite">
-    <h3>Call {shortCall(call)}</h3>
+    <h3><Person who={callerOf(call) ?? (timeline.fields.intake?.name ? {name: timeline.fields.intake.name, new: true} : null)} fallback="Caller not identified"/></h3>
     <dl className="facts">
       <div><dt>Registration</dt><dd>{intake ? intake.stage : 'None on this call'}</dd></div>
-      {intake?.name && <div><dt>Preferred name</dt><dd>{intake.name}</dd></div>}
       {intake?.visitType && <div><dt>Visit type</dt><dd>{intake.visitType}</dd></div>}
       {timeline.fields.returnPurpose && <div><dt>Returning caller</dt><dd>{timeline.fields.returnPurpose}</dd></div>}
     </dl>
@@ -81,7 +86,7 @@ export default function Timeline() {
   }, [!open])
   if (!open) return null
   return <aside className="drawer" aria-label="Call timeline">
-    <header><h2>Call timeline</h2><button ref={close} className="icon-btn" aria-label="Close timeline" onClick={() => setTimeline('')}><Icon name="x"/></button></header>
+    <header><h2>What happened on this call</h2><button ref={close} className="icon-btn" aria-label="Close timeline" onClick={() => setTimeline('')}><Icon name="x"/></button></header>
     <div className="drawer-body"><Details key={open} call={open} latest={latest}/></div>
   </aside>
 }

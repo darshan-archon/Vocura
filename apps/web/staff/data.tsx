@@ -11,11 +11,13 @@ export type Booking = {reference: string, slot: string, visitType: string | null
   visitStatus: string | null, followUp: string | null, starts?: string | null, cancelled?: boolean, clinic?: string | null,
   doctor?: string | null, patient?: number | null, name?: string | null, language?: string | null}
 export type CallEvent = {seq: number, call: string, kind: string, at: string, detail: Record<string, unknown>}
+// Who is on a call: the hospital patient once identified (name and MRN), or the name a new caller gave.
+export type Caller = {name: string, mrn?: string, id?: number, new?: boolean} | null
 export type HandoffEvent = {kind: string, at: string, detail: Record<string, string | boolean>}
 export type Handoff = {call: string, reason: string, state: string, urgency: string, summary: string, owner: string | null,
   context: Record<string, string>, assignedNurse?: string, destination?: string, canAccept: boolean, canResolve: boolean,
-  history: HandoffEvent[], ended?: boolean}
-export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean}
+  history: HandoffEvent[], ended?: boolean, patient?: Caller, escalatesAt?: number}
+export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean, patient?: Caller}
 export type Mode = 'listen' | 'join' | 'takeover'
 export type Connection = {call: string | null, mode: Mode | 'handoff' | null, state: string, microphone: boolean | null, joined: boolean}
 
@@ -62,6 +64,7 @@ type Live = {
   clearError: () => void
   clearConnection: () => void
   stageOf: (item: Handoff) => string
+  callerOf: (call: string | null) => Caller | undefined
 }
 const Ctx = createContext<Live | null>(null)
 export function useLive() {
@@ -73,7 +76,6 @@ export function useLive() {
 const rtcUrl = (url?: string) => url || (location.protocol === 'https:' ? 'wss://' + location.host + '/media' : 'ws://' + location.hostname + ':7880')
 
 export function StaffProvider({user, onSignedOut, children}: {user: Operator, onSignedOut: () => void, children: React.ReactNode}) {
-  const nurse = user.role === 'triage_nurse'
   const [live, setLive] = useState<Live['live']>('connecting')
   const [bookings, setBookings] = useState<Booking[]>([])
   const [events, setEvents] = useState<CallEvent[]>([])
@@ -84,9 +86,8 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
   const [revision, setRevision] = useState(0)
   const lastId = useRef('')
 
-  // ---- booking and call-event stream (reception and supervisors) ----
+  // ---- booking and call-event stream (every desk) ----
   useEffect(() => {
-    if (nurse) return
     let closed = false, retry: ReturnType<typeof setTimeout> | undefined, stop = () => {}
     const open = (after: string) => {
       stop = openStream('/api/staff/events' + (after ? '?after=' + encodeURIComponent(after) : ''), {
@@ -122,7 +123,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     }
     open('')
     return () => { closed = true; clearTimeout(retry); stop() }
-  }, [revision, nurse])
+  }, [revision])
 
   // ---- handoff queue ----
   useEffect(() => {
@@ -133,8 +134,8 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
         if (response.status === 401) { onSignedOut(); return }
         if (!response.ok) throw Error()
         const data = await response.json()
-        if (!stopped) { setHandoffs(data); if (nurse) setLive('live') }
-      } catch { if (!stopped && nurse) setLive('reconnecting') }
+        if (!stopped) setHandoffs(data)
+      } catch { /* the next poll retries; the stream shows the connection state */ }
       finally { if (!stopped) timer = setTimeout(refresh, 2000) }
     }
     void refresh()
@@ -143,7 +144,6 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
 
   // ---- active calls ----
   useEffect(() => {
-    if (nurse) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
@@ -272,6 +272,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     clearError: () => setError(''),
     clearConnection: () => setConnection({call: null, mode: null, state: '', microphone: null, joined: false}),
     stageOf: (item: Handoff) => takeoverStage(item, joining, failed[item.call]),
+    callerOf: (call: string | null) => call ? (calls?.find(c => c.call === call)?.patient ?? handoffs?.find(h => h.call === call)?.patient ?? undefined) : undefined,
   }), [user, live, bookings, events, handoffs, calls, callsUnavailable, connection, joining, failed, error, freshUrgent, timeline, accept, toggleMicrophone, handback, resolve])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

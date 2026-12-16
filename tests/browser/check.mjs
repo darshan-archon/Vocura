@@ -45,7 +45,7 @@ try{
     const nurseContext=await browser.newContext({httpCredentials:{username,password,origin:'http://localhost:5173'}})
     nurse=await nurseContext.newPage()
     await nurse.goto('http://localhost:5173/staff')
-    await nurse.getByText('My triage queue').waitFor()
+    await nurse.getByRole('heading',{name:'Needs a person'}).waitFor()
   }
   const callerContext=await browser.newContext()
   const patient=await callerContext.newPage()
@@ -204,7 +204,7 @@ try{
     console.log('PASS: named staff and caller each received the tone from the other microphone.')
     assert.equal(await count(),before)
     console.log('PASS: spoken staff request, authenticated acceptance, and audio tracks subscribed by both browsers.')
-    await responder.getByText('Leave staff call').click()
+    await responder.getByText('Leave the call').click()
     await request.getByText(/Connection lost/i).first().waitFor({timeout:12000})
     if(fallbackCall){
       const endpoint='http://localhost:5173/api/staff/handoffs/'+fallbackCall+'/resolve'

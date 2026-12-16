@@ -32,6 +32,10 @@ SHOWN = {
     "knowledge.conflict": ("lang", "fact_key", "doc_ids"),
     "booking.succeeded": ("operation", "slot", "ref"), "booking.failed": ("operation", "slot", "reason"),
     "booking.unknown": ("operation",), "booking.reconciled": ("operation", "ref"),
+    # Steps the receptionist took in the hospital system on the call. Counts and references only, never a date of birth.
+    "hospital.lookup": ("matches",), "hospital.identified": ("purpose",), "hospital.verification_failed": (),
+    "hospital.registered": ("mrn", "created"), "hospital.code_sent": (), "hospital.rescheduled": ("appointment",),
+    "hospital.cancelled": ("appointment",),
 }
 
 
@@ -122,7 +126,7 @@ async def pause():
 def tick(username, cursor):
     with psycopg.connect() as db:
         row = db.execute("SELECT role FROM staff_accounts WHERE username=%s AND active", (username,)).fetchone()
-        if not row or row[0] == "triage_nurse":
+        if not row:
             return None, cursor
         return staff_frames(db, cursor, row[0])
 
@@ -152,6 +156,5 @@ def timeline(db, call, role):
         WHERE (call_id=%s AND handling_call IS NULL) OR handling_call=%s""", (call, call)).fetchone()
     purpose = db.execute("SELECT purpose FROM return_sessions WHERE call_id=%s", (call,)).fetchone()
     return {"call": str(call), "events": [visible(row, role) for row in reversed(rows)],
-            "fields": {"intake": intake and {"stage": intake[0], "visitType": intake[2],
-                                             **({"name": intake[1]} if role == "supervisor" else {})},  # names: supervisor only
+            "fields": {"intake": intake and {"stage": intake[0], "visitType": intake[2], "name": intake[1]},
                        "returnPurpose": purpose and purpose[0]}}

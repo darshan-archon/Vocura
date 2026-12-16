@@ -74,7 +74,8 @@ This is the main demo. Vocura runs connected to the hospital system (`compose.ya
 |---|---|---|
 | Hospital front office | `http://localhost:8100` | `RECEPTION_LOGIN` / `RECEPTION_PASSWORD` (no password when `DEV_NO_PASSWORD=1`) |
 | Patient call | `http://localhost:5173/` | none |
-| Vocura staff console | `http://localhost:5173/staff` | `SUPERVISOR_LOGIN` / `SUPERVISOR_PASSWORD` |
+| Vocura staff desk | `http://localhost:5173/staff` | `SUPERVISOR_LOGIN` / `SUPERVISOR_PASSWORD` |
+| Nurse station wall (optional, a second screen) | `http://localhost:5173/wall` | any staff login; click once so it can ring |
 
 **Before (30 seconds).** In the hospital front office, open *Integrations* and switch voice reception off. Show *Book*: a receptionist books a phone caller by hand with *New appointment* (search the patient, pick a slot, save). Switch voice reception back on.
 
@@ -96,7 +97,11 @@ Show in the hospital: *Book* has the appointment with the violet *Voice receptio
 
 In Hindi: "मुझे अपना अपॉइंटमेंट बदलना है।", the number digit by digit, "हाँ जी, सही है।", "25 जुलाई 1951", "हाँ, बदल दीजिए।". Show the moved appointment and the *rescheduled* text in the hospital.
 
-**Journey 3: an urgent call (Hindi).** Start a Hindi call. Say "मुझे जनरल मेडिसिन में दिखाना है।" It asks for the mobile number. Instead say "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" It stops the booking, says it has called staff onto the line, and the call appears at the top of the staff console as urgent. Nothing is booked. In English, "My father has chest pain and he is sweating a lot." does the same.
+**Journey 3: an urgent call (Hindi).** Start a Hindi call. Say "मुझे जनरल मेडिसिन में दिखाना है।" It asks for the mobile number. Instead say "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" It stops the booking and says it has called staff onto the line. Every open desk turns red on every page with the caller's name, MRN, a timer and who has been alerted, and chimes until someone accepts; the wall screen turns red too. After 90 seconds without an answer the supervisors are alerted as well. Nothing is booked. In English, "My father has chest pain and he is sweating a lot." does the same.
+
+**On the staff desk (1 minute).** *Live* shows the call with the caller's name and MRN and the next visits from the hospital. *Appointments* is the hospital's day book; the booking just made is violet. *Hospital link* lists each request Vocura made for that caller. In *Follow-ups*, tomorrow's reminders wait in each patient's language: approve one as the supervisor (sign in as the receptionist to show it cannot be sent without a supervisor). In the hospital's *Queue*, mark a visit seen or missed, then press *Check the day book* to see the after-visit or missed-visit draft.
+
+**Phones (optional).** Install the free ntfy app on a phone, subscribe to a private topic, put `PAGER_URL=https://ntfy.sh/<that topic>` in `.env` and run `docker compose up -d api`. *Settings* then has *Send a test alert*, and urgent callers ring the phone.
 
 **More to show if there is time.**
 
@@ -205,6 +210,7 @@ Ollama stopped -> "Safety screening unavailable" handoff and guide abstain [AS-0
 ## Automated checks to run before a demo
 
 ```powershell
+cd apps/web; npm run build; cd ../..; node tests/browser/desk.mjs; node tests/browser/timeline.mjs
 docker compose exec -T api python -m unittest discover
 docker compose exec -T api python check_eval.py --output /tmp/eval.json
 docker compose exec -T api python check_routing.py

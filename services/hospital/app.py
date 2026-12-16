@@ -459,17 +459,132 @@ def recent_visits(patient_id: int):
 
 class Message(BaseModel):
     patient_id: int
-    kind: Literal["verification"]
-    body: str = Field(min_length=1, max_length=300)
+    # verification: a one-time code during a call. reminder, follow-up, no-show: outreach a hospital supervisor
+    # approved in the connected system (or switched to automatic there).
+    kind: Literal["verification", "reminder", "follow-up", "no-show"]
+    body: str = Field(min_length=1, max_length=600)
 
 
 @api.post("/messages", status_code=201)
-def message(body: Message):
+def message(body: Message, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
-        if not db.execute("SELECT 1 FROM patients WHERE id=%s", (body.patient_id,)).fetchone():
+        def write():
+            if not db.execute("SELECT 1 FROM patients WHERE id=%s", (body.patient_id,)).fetchone():
+                raise ApiError(404, "unknown_patient")
+            send(db, body.patient_id, body.kind, body.body, "voice reception")
+            return 201, {"sent": True}
+        if key:
+            return attempt(db, "messages:" + key, "message", write)
+        status, data = write()
+        return JSONResponse(data, status)
+
+
+# ---------------------------------------------------------------- front-office reads for the connected system's staff
+# What a front desk needs to recognise a patient: name, MRN, age and language. Never the date of birth, never the
+# full phone number, never clinical notes.
+
+def age(born):
+    today = now().date()
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def card(patient_id, name, mrn, born=None, sex=None, language=None, phone=None):
+    found = {"id": patient_id, "name": name, "mrn": mrn}
+    if born:
+        found.update(age=age(born), sex=sex, language=language, phone="•••••• " + phone[-4:])
+    elif language:
+        found["language"] = language
+    return found
+
+
+def shown(kind, body):
+    """A one-time code is for the patient's phone only; staff screens see that one was sent."""
+    return "".join("•" if c.isdigit() else c for c in body) if kind == "verification" else body
+
+
+@api.get("/schedule")
+def schedule(day: date | None = None):
+    """One day of the appointment book: every doctor's slots, and who is booked in each."""
+    day = day or now().date()
+    with connect(row_factory=dict_row) as db:
+        doctors = db.execute("""SELECT d.id, d.code, d.name, d.name_hi, d.room, dp.code AS department_code,
+            dp.name AS department, dp.name_hi AS department_hi, dp.location, dp.location_hi, dp.preparation,
+            dp.preparation_hi FROM doctors d JOIN departments dp ON dp.id=d.department_id ORDER BY dp.id, d.id""").fetchall()
+        rows = db.execute("""SELECT s.id, s.doctor_id, s.starts, s.status, a.id AS appointment, a.status AS visit,
+            a.visit_type, a.source, a.token, p.id AS patient, p.full_name, p.mrn, p.language
+            FROM slots s LEFT JOIN appointments a ON a.slot_id=s.id AND a.status<>'cancelled'
+            LEFT JOIN patients p ON p.id=a.patient_id WHERE s.starts::date=%s ORDER BY s.starts, s.doctor_id""",
+                          (day,)).fetchall()
+    by_doctor = {d["id"]: {**d, "slots": []} for d in doctors}
+    for r in rows:
+        by_doctor[r["doctor_id"]]["slots"].append({
+            "id": r["id"], "starts": r["starts"].isoformat(), "status": r["status"],
+            "appointment": {"id": r["appointment"], "reference": f"APT-{r['appointment']}", "status": r["visit"],
+                            "visit_type": r["visit_type"], "source": r["source"], "token": r["token"],
+                            "patient": card(r["patient"], r["full_name"], r["mrn"], language=r["language"])}
+            if r["appointment"] else None})
+    return {"day": day.isoformat(), "now": now().isoformat(timespec="seconds"),
+            "doctors": [d for d in by_doctor.values() if d["slots"]]}
+
+
+@api.get("/today")
+def today_counts():
+    """What happened at the hospital today, by who did it."""
+    with connect() as db:
+        row = db.execute("""SELECT
+            (SELECT count(*) FROM appointments WHERE source='voice reception' AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=%s),
+            (SELECT count(*) FROM appointments WHERE source='front desk' AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=%s),
+            (SELECT count(*) FROM patients WHERE registered_via='voice reception' AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=%s),
+            (SELECT count(*) FROM messages WHERE source='voice reception' AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=%s)""",
+                         (now().date(),) * 4).fetchone()
+    return dict(zip(("booked_by_voice", "booked_at_desk", "registered_by_voice", "messages_by_voice"), row))
+
+
+@api.get("/messages")
+def sent_messages(limit: int = Query(60, ge=1, le=200), patient: int | None = None):
+    with connect() as db:
+        rows = db.execute("""SELECT m.id, m.created_at, m.kind, m.body, m.source, p.id, p.full_name, p.mrn
+            FROM messages m LEFT JOIN patients p ON p.id=m.patient_id
+            WHERE %s::bigint IS NULL OR m.patient_id=%s ORDER BY m.id DESC LIMIT %s""", (patient, patient, limit)).fetchall()
+    return [{"id": i, "at": at.isoformat(), "kind": kind, "body": shown(kind, body), "source": source,
+             "patient": card(p, name, mrn) if p else None} for i, at, kind, body, source, p, name, mrn in rows]
+
+
+@api.get("/activity")
+def front_desk_activity(after: int = 0, limit: int = Query(40, ge=1, le=200)):
+    """What the hospital's own front desk did, newest first: bookings, arrivals, completions, blocks, switches."""
+    with connect() as db:
+        rows = db.execute("""SELECT d.id, d.at, d.actor, d.action, d.detail, p.id, p.full_name, p.mrn FROM desk_activity d
+            LEFT JOIN appointments a ON d.detail ~ '^APT-[0-9]+' AND a.id=substring(d.detail from '^APT-([0-9]+)')::bigint
+            LEFT JOIN patients p ON p.id=a.patient_id OR (a.id IS NULL AND d.action='register' AND p.mrn=substring(d.detail from '[0-9]+'))
+            WHERE d.id>%s ORDER BY d.id DESC LIMIT %s""", (after, limit)).fetchall()
+    return [{"id": i, "at": at.isoformat(), "actor": actor, "action": action, "detail": detail,
+             "patient": card(p, name, mrn) if p else None} for i, at, actor, action, detail, p, name, mrn in rows]
+
+
+@api.get("/patients")
+def find_patients(q: str = Query(min_length=2, max_length=60)):
+    """Search by name, MRN or the last digits of the phone number."""
+    digits = "".join(c for c in q if c.isdigit())
+    with connect() as db:
+        rows = db.execute("""SELECT id, full_name, mrn, date_of_birth, sex, language, phone FROM patients
+            WHERE mrn=%s OR (length(%s)>=4 AND phone LIKE '%%' || %s) OR full_name ILIKE %s
+            ORDER BY (mrn=%s) DESC, full_name LIMIT 20""", (q.strip(), digits, digits, "%" + " ".join(q.split()) + "%",
+                                                            q.strip())).fetchall()
+    return [card(*row) for row in rows]
+
+
+@api.get("/patients/{patient_id}")
+def patient_record(patient_id: int):
+    with connect() as db:
+        row = db.execute("""SELECT id, full_name, mrn, date_of_birth, sex, language, phone, registered_via
+            FROM patients WHERE id=%s""", (patient_id,)).fetchone()
+        if not row:
             raise ApiError(404, "unknown_patient")
-        send(db, body.patient_id, body.kind, body.body, "voice reception")
-    return {"sent": True}
+        ids = db.execute("""SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.patient_id=%s
+            ORDER BY s.starts DESC LIMIT 12""", (patient_id,)).fetchall()
+    return {**card(*row[:7]), "registered_via": row[7], "appointments": [appointment_status(i) for (i,) in ids],
+            "messages": sent_messages(limit=12, patient=patient_id)}
 
 
 app.include_router(api)

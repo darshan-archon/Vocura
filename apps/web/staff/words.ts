@@ -1,0 +1,52 @@
+import {slotFull} from '../lib/time'
+import type {CallEvent} from './data'
+
+// Who did something, for the colour of an activity line: Vocura (the AI), a staff member, the hospital system,
+// or the desk's own routing.
+export type Actor = 'ai' | 'staff' | 'hospital' | 'system'
+
+const OPERATION: Record<string, string> = {book: 'Booked an appointment', reschedule: 'Moved an appointment', cancel: 'Cancelled an appointment'}
+const PURPOSE: Record<string, string> = {book: 'to book', reschedule: 'to reschedule', cancel: 'to cancel', status: 'about bills and reports',
+  identify: '', visit: 'about a visit'}
+const MODE: Record<string, string> = {listen: 'is listening in', join: 'joined the call', takeover: 'took over the call'}
+const REASON: Record<string, string> = {slot_taken: 'the time was just taken', no_coverage: 'no nurse on duty', timeout: 'nobody accepted in time',
+  connection_lost: 'staff connection dropped', nurse_unavailable: 'the nurse signed out', responder_unavailable: 'the responder signed out'}
+
+const text = (value: unknown) => typeof value === 'string' ? value.replace(/_/g, ' ') : ''
+const when = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\d[T ]\d/.test(value) ? slotFull(value.replace(' ', 'T')) : ''
+
+// [actor, plain words] for one call event; null for events that are plumbing rather than news.
+export function say(event: CallEvent): [Actor, string] | null {
+  const d = event.detail
+  switch (event.kind) {
+    case 'booking.succeeded': return ['ai', (OPERATION[String(d.operation)] ?? 'Changed a booking') + (when(d.slot) ? ' for ' + when(d.slot) : '')]
+    case 'booking.failed': return ['ai', 'Could not book' + (d.reason ? ': ' + (REASON[String(d.reason)] ?? text(d.reason)) : '')]
+    case 'booking.unknown': return ['system', 'Booking outcome not confirmed yet']
+    case 'booking.reconciled': return ['system', 'Booking outcome confirmed']
+    case 'hospital.lookup': return ['ai', 'Looked up the caller\'s phone number']
+    case 'hospital.identified': return ['ai', ('Identified the caller ' + (PURPOSE[String(d.purpose)] ?? '')).trim()]
+    case 'hospital.verification_failed': return ['ai', 'Date of birth did not match the record']
+    case 'hospital.registered': return ['ai', d.created === false ? 'Found the existing record' : 'Registered a new patient']
+    case 'hospital.code_sent': return ['ai', 'Sent a one-time code by SMS']
+    case 'hospital.rescheduled': return ['ai', 'Moved ' + text(d.appointment)]
+    case 'hospital.cancelled': return ['ai', 'Cancelled ' + text(d.appointment)]
+    case 'knowledge.answered': return ['ai', 'Answered from the hospital guide']
+    case 'knowledge.abstained': return ['ai', 'Had no approved answer and offered a person']
+    case 'knowledge.conflict': return ['system', 'Two guide sources disagree']
+    case 'handoff.requested': return ['ai', 'Asked for a person: ' + (text(d.reason) || 'staff help').toLowerCase()]
+    case 'handoff.alerted': return ['system', d.fallback ? 'Alerted the supervisors' : 'Alerted ' + (text(d.nurse) || 'the nurse on duty')]
+    case 'handoff.fallback': return d.reason === 'no_coverage' ? null : ['system', 'Moved to supervisors: ' + (REASON[String(d.reason)] ?? text(d.reason))]
+    case 'handoff.accepted': return ['staff', (text(d.by) || 'Staff') + ' accepted']
+    case 'handoff.joined': return ['staff', 'Staff is talking to the caller']
+    case 'handoff.resolved': return ['staff', (text(d.by) || 'Staff') + ' closed the handoff']
+    case 'handoff.handback': return ['staff', 'Handed the caller back to Vocura']
+    case 'handoff.connection_lost': return ['system', 'Staff connection dropped']
+    case 'handoff.failed': return ['system', 'Handoff failed']
+    case 'supervision.connected': return ['staff', (text(d.by) || 'A supervisor') + ' ' + (MODE[String(d.mode)] ?? 'joined')]
+    case 'supervision.left': return ['staff', (text(d.by) || 'A supervisor') + ' left the call']
+    case 'supervision.failed': return ['system', 'Supervisor could not connect']
+    default: return null
+  }
+}
+
+export const LANGUAGE: Record<string, string> = {'hi-IN': 'हिन्दी', 'en-IN': 'English', hi: 'हिन्दी', en: 'English'}

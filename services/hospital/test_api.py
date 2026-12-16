@@ -180,6 +180,58 @@ class AppointmentTests(HospitalCase):
         self.assertEqual(self.db.execute("SELECT kind FROM messages WHERE patient_id=%s ORDER BY id DESC", (patient,)).fetchone()[0],
                          "verification")
 
+    def test_an_approved_reminder_is_sent_once_however_often_it_is_retried(self):
+        patient, _ = self.patient()
+        message = {"patient_id": patient, "kind": "reminder", "body": "Reminder: your visit is tomorrow."}
+        for _ in range(2):
+            self.assertEqual(self.client.post("/api/v1/messages", json=message, headers={"Idempotency-Key": "o-1"}).status_code, 201)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM messages WHERE patient_id=%s AND kind='reminder'",
+                                         (patient,)).fetchone()[0], 1)
+        self.assertEqual(self.client.post("/api/v1/messages", json={**message, "kind": "marketing"}).status_code, 422)
+
+
+class FrontOfficeReadTests(HospitalCase):
+    def test_the_day_book_names_each_booked_patient_without_private_details(self):
+        slot = self.open_slot()
+        patient, phone = self.patient()
+        self.book(slot["id"], patient)
+        day = self.client.get("/api/v1/schedule", params={"day": slot["starts"][:10]}).json()
+        booked = next(s for d in day["doctors"] for s in d["slots"] if s["id"] == slot["id"])
+        self.assertEqual(booked["status"], "booked")
+        who = booked["appointment"]["patient"]
+        self.assertEqual((who["id"], who["name"]), (patient, "Test Patient"))
+        self.assertNotIn(phone, str(day))
+        self.assertNotIn("1990-03-12", str(day))
+        self.assertEqual(booked["appointment"]["source"], "voice reception")
+
+    def test_patients_are_found_by_name_mrn_or_phone_ending_with_the_number_masked(self):
+        patient, phone = self.patient()
+        mrn = self.db.execute("SELECT mrn FROM patients WHERE id=%s", (patient,)).fetchone()[0]
+        for query in (mrn, phone[-4:], "test pat"):
+            found = self.client.get("/api/v1/patients", params={"q": query}).json()
+            self.assertIn(patient, [p["id"] for p in found], query)
+        mine = next(p for p in self.client.get("/api/v1/patients", params={"q": mrn}).json() if p["id"] == patient)
+        self.assertEqual(mine["phone"], "•••••• " + phone[-4:])
+        record = self.client.get(f"/api/v1/patients/{patient}").json()
+        self.assertEqual(record["messages"][0]["kind"], "registration")
+        self.assertNotIn("date_of_birth", record)
+
+    def test_staff_screens_see_that_a_code_was_sent_but_never_the_code(self):
+        patient, _ = self.patient()
+        self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": "verification", "body": "Your code is 482913."})
+        shown = self.client.get("/api/v1/messages", params={"patient": patient}).json()[0]
+        self.assertEqual(shown["body"], "Your code is ••••••.")
+
+    def test_front_desk_actions_are_readable_by_the_connected_system(self):
+        slot = self.open_slot()
+        patient, _ = self.patient()
+        made = self.book(slot["id"], patient).json()["id"]
+        self.db.execute("INSERT INTO desk_activity(actor,action,detail) VALUES ('meena','arrive',%s)", (f"APT-{made}",))
+        latest = self.client.get("/api/v1/activity").json()[0]
+        self.assertEqual((latest["actor"], latest["action"], latest["detail"]), ("meena", "arrive", f"APT-{made}"))
+        self.assertEqual(latest["patient"]["name"], "Test Patient")
+        self.assertIn("booked_by_voice", self.client.get("/api/v1/today").json())
+
 
 if __name__ == "__main__":
     unittest.main()

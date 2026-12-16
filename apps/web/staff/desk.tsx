@@ -2,7 +2,7 @@ import {FormEvent, useEffect, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {stamp} from '../lib/time'
 import {useLive} from './data'
-import {Empty, Panel} from './parts'
+import {Empty, Note, Panel} from './parts'
 
 async function send(url: string, method: string, body?: unknown) {
   const response = await fetch(url, {method, cache: 'no-store', headers: {'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)})
@@ -11,10 +11,6 @@ async function send(url: string, method: string, body?: unknown) {
     throw Error(typeof data.detail === 'string' ? data.detail : 'Check the details and try again.')
   }
   return response.json()
-}
-function Note({value}: {value: {ok: boolean, text: string} | null}) {
-  if (!value) return null
-  return <p className={'notice ' + (value.ok ? 'ok' : 'bad')} role={value.ok ? 'status' : 'alert'}><Icon name={value.ok ? 'check' : 'alert'}/>{value.text}</p>
 }
 type Result = {ok: boolean, text: string} | null
 
@@ -53,7 +49,7 @@ export function VisitDesk() {
   const open = (requests ?? []).filter(c => !c.outcome)
   const done = (requests ?? []).filter(c => c.outcome)
   return <div className="view" id="callback-desk">
-    <header className="view-head"><div><h1>Visit desk</h1><p className="lede">Callbacks patients asked for, plus the queue, billing and report status Vocura reads out when they call.</p></div></header>
+    <header className="view-head"><div><h1>Follow-ups</h1><p className="lede">Callbacks patients asked for, and the visit status Vocura reads out when they call.</p></div></header>
     <div className="split">
       <div className="col">
         <Panel title="Callbacks to make" aside={<button className="btn quiet sm" onClick={() => void load()}><Icon name="refresh"/>Refresh</button>}>
@@ -134,8 +130,8 @@ export function Verify() {
     const data = Object.fromEntries(new FormData(event.currentTarget))
     try { await send(url(data), 'POST', body ? data : undefined); setNote({ok: true, text: ok}) } catch { setNote({ok: false, text: bad}) }
   }
-  return <div className="view">
-    <header className="view-head"><div><h1>Caller verification</h1><p className="lede">Check the caller against the hospital record, then give them a one-time code through the verified contact. The code lets Vocura discuss that booking for ten minutes.</p></div></header>
+  return <>
+    <p className="muted">Check the caller against the record, then give them a one-time code through the verified contact. The code lets Vocura discuss that booking for ten minutes.</p>
     <div className="split">
       <div className="col">
         <Panel title="Issue a one-time code">
@@ -151,7 +147,7 @@ export function Verify() {
             <button className="btn primary"><Icon name="key"/>Issue one-time code</button>
           </form>
           {issued && <div className="code-card" data-testid="access-notice" aria-live="polite">
-            <div><small>Patient <span className="num">{issued.patient}</span></small><b className="num code">{issued.code.replace(/(\d{3})(?=\d)/g, '$1 ')}</b><small><Countdown until={issued.until}/></small></div>
+            <div><small>MRN <span className="num">{issued.patient}</span></small><b className="num code">{issued.code.replace(/(\d{3})(?=\d)/g, '$1 ')}</b><small><Countdown until={issued.until}/></small></div>
             <button className="btn sm" onClick={() => { void navigator.clipboard?.writeText(issued.code).then(() => setCopied(true)) }}><Icon name={copied ? 'check' : 'copy'}/>{copied ? 'Copied' : 'Copy code'}</button>
           </div>}
           <Note value={note}/>
@@ -183,7 +179,7 @@ export function Verify() {
         </Panel>}
       </div>
     </div>
-  </div>
+  </>
 }
 
 // ---------------------------------------------------------------- Patient registry
@@ -207,8 +203,8 @@ export function Registry() {
       setNote({ok: true, text: 'Review decision saved for ' + row.full_name + '.'}); await load()
     } catch (err) { setNote({ok: false, text: (err as Error).message}) }
   }
-  return <div className="view">
-    <header className="view-head"><div><h1>Patient registry</h1><p className="lede">Online lookups and registrations that might match more than one record wait here for a person to decide.</p></div></header>
+  return <>
+    <p className="muted">Lookups and registrations that might match more than one record wait here for a person to decide.</p>
     <Note value={note}/>
     <Panel title="Possible duplicates" aside={<button className="btn quiet sm" onClick={() => void load()}><Icon name="refresh"/>Refresh review queue</button>}>
       {rows === null ? <p className="muted">Loading…</p> : rows.length ? <ul className="reviews">{rows.map(row => <li key={row.id}>
@@ -254,5 +250,5 @@ export function Registry() {
         {mail && <p className="notice" aria-live="polite"><Icon name="key"/>{mail}</p>}
       </Panel>
     </div>}
-  </div>
+  </>
 }

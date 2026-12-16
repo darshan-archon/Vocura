@@ -3,12 +3,12 @@ import {Brand, Icon, type IconName} from '../ui/Icons'
 import {checkSession, ROLE_LABEL, signInOptions, storeCredentials, type Operator, type SignInOptions} from '../lib/auth'
 
 const ROLE_HELP: Record<string, [IconName, string]> = {
-  receptionist: ['desk', 'Live calls, bookings, caller verification and the visit desk.'],
-  supervisor: ['shield', 'Everything at reception, plus listening in, takeover, nurse coverage and guides.'],
-  triage_nurse: ['alert', 'Only the urgent callers assigned to you, with one-tap join.'],
+  receptionist: ['desk', 'Calls, appointments, patients and follow-ups.'],
+  supervisor: ['shield', 'Everything at reception, plus listening in, approving messages and settings.'],
+  triage_nurse: ['stetho', 'The same desk. Urgent callers ring for you first.'],
 }
 
-export default function SignIn({onSignedIn, notice}: {onSignedIn: (user: Operator) => void, notice?: string}) {
+export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: Operator) => void, notice?: string, wall?: boolean}) {
   const [options, setOptions] = useState<SignInOptions | null>(null)
   const [error, setError] = useState(notice ?? '')
   const [busy, setBusy] = useState('')
@@ -37,12 +37,12 @@ export default function SignIn({onSignedIn, notice}: {onSignedIn: (user: Operato
     </section>
     <main className="signin-main">
       <div className="signin-card">
-        <h1>Sign in to the staff console</h1>
-        <p className="lede">Choose your desk. Each browser tab keeps its own sign-in, so a nurse and a supervisor can work side by side.</p>
+        <h1>{wall ? 'Sign in to start the wall screen' : 'Sign in to the desk'}</h1>
+        <p className="lede">{wall ? 'Any staff account works. The screen shows urgent callers only.' : 'One desk for reception, triage nurses and supervisors. Each tab keeps its own sign-in.'}</p>
         {error && <p className="notice bad" role="alert"><Icon name="alert"/>{error}</p>}
         {!options ? <p className="muted" role="status">Loading sign-in options…</p>
           : !options.passwordRequired && options.accounts.length ? <>
-          <p className="notice warn"><Icon name="key"/>Passwords are switched off on this machine. Pick an account to continue.</p>
+          <p className="notice warn"><Icon name="key"/>Passwords are off on this machine. Pick who you are.</p>
           <ul className="desk-list">{options.accounts.map(account => {
             const [icon, help] = ROLE_HELP[account.role] ?? ['person', '']
             return <li key={account.username}><button className="desk" disabled={Boolean(busy)} onClick={() => void attempt(account.username, '')}>

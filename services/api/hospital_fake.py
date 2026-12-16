@@ -149,10 +149,64 @@ class Hospital:
             return self.reply(200, {"appointment": self.view(int(parts[1])), "bill": None, "lab": []})
         if parts[0] == "patients" and parts[-1] == "visits":
             return self.reply(200, [])
+        if path == "/messages" and request.method == "POST":
+            if body["kind"] not in ("verification", "reminder", "follow-up", "no-show"):
+                return self.reply(422, {"detail": "kind"})
+            def write():
+                self.messages.append({"patient_id": body["patient_id"], "kind": body["kind"], "body": body["body"]})
+                return 201, {"sent": True}
+            if key:
+                return self.once(key, write)
+            return self.reply(*write())
         if path == "/messages":
-            self.messages.append({"patient_id": body["patient_id"], "kind": body["kind"], "body": body["body"]})
-            return self.reply(201, {"sent": True})
+            rows = [m for m in self.messages if query.get("patient") in (None, str(m["patient_id"]))]
+            return self.reply(200, [{"id": i, "at": now.isoformat(), "kind": m["kind"], "body": m.get("body", ""),
+                                     "source": "voice reception", "patient": self.card(m["patient_id"])}
+                                    for i, m in reversed(list(enumerate(rows, 1)))])
+        if path == "/schedule":
+            return self.reply(200, self.schedule(date.fromisoformat(query.get("day") or now.date().isoformat()), now))
+        if path == "/today":
+            return self.reply(200, {"booked_by_voice": sum(a["source"] == "voice reception" for a in self.appointments.values()),
+                                    "booked_at_desk": 0, "registered_by_voice": 0, "messages_by_voice": len(self.messages)})
+        if path == "/activity":
+            return self.reply(200, [])
+        if path == "/patients":
+            q = query["q"].lower()
+            return self.reply(200, [self.card(p["id"]) for p in self.patients.values()
+                                    if q in p["full_name"].lower() or q == p["mrn"] or p["phone"].endswith(q)])
+        if parts[0] == "patients" and len(parts) == 2:
+            patient = int(parts[1])
+            if patient not in self.patients:
+                return self.reply(404, {"error": "unknown_patient"})
+            return self.reply(200, {**self.card(patient), "appointments": [], "messages": []})
         return self.reply(404, {"error": "not_found"})
+
+    def card(self, patient):
+        p = self.patients[patient]
+        return {"id": patient, "name": p["full_name"], "mrn": p["mrn"], "language": p["language"]}
+
+    def schedule(self, day, now):
+        doctors = []
+        for doctor in DOCTORS:
+            department = DEPARTMENTS[doctor["department_id"] - 1]
+            slots = []
+            for slot in sorted(self.slots.values(), key=lambda s: s["starts"]):
+                if slot["doctor_id"] != doctor["id"] or slot["starts"].date() != day:
+                    continue
+                visit = next((a for a in self.appointments.values()
+                              if a["slot_id"] == slot["id"] and a["status"] != "cancelled"), None)
+                slots.append({"id": slot["id"], "starts": slot["starts"].isoformat(), "status": slot["status"],
+                              "appointment": {"id": visit["id"], "reference": f"APT-{visit['id']}", "status": visit["status"],
+                                              "visit_type": visit["visit_type"], "source": visit["source"], "token": None,
+                                              "patient": self.card(visit["patient_id"])} if visit else None})
+            if slots:
+                doctors.append({"id": doctor["id"], "code": doctor["code"], "name": doctor["name"], "name_hi": doctor["name_hi"],
+                                "room": "R-" + str(doctor["id"]), "department_code": department["code"],
+                                "department": department["name"], "department_hi": department["name_hi"],
+                                "location": department["location"], "location_hi": department["location_hi"],
+                                "preparation": department["preparation"], "preparation_hi": department["preparation_hi"],
+                                "slots": slots})
+        return {"day": day.isoformat(), "now": now.isoformat(), "doctors": doctors}
 
     def reply(self, status, body):
         return httpx.Response(status, json=body)

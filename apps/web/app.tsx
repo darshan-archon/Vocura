@@ -17,13 +17,13 @@ function NotFound() {
   return <main className="missing">
     <Brand/>
     <h1>This page does not exist</h1>
-    <p>Patients start a call from the home page. Hospital staff sign in to the console.</p>
-    <div className="row"><a className="btn primary" href="/"><Icon name="phone"/>Call reception</a><a className="btn" href="/staff">Staff console</a></div>
+    <p>Patients start a call from the home page. Hospital staff sign in to the desk.</p>
+    <div className="row"><a className="btn primary" href="/"><Icon name="phone"/>Call reception</a><a className="btn" href="/staff">Staff desk</a></div>
   </main>
 }
 
 function App() {
   const path = location.pathname.replace(/\/+$/, '') || '/'
-  return path === '/staff' ? <Staff/> : path === '/' ? <Patient/> : <NotFound/>
+  return path === '/staff' ? <Staff/> : path === '/wall' ? <Staff wall/> : path === '/' ? <Patient/> : <NotFound/>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
