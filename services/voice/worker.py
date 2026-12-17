@@ -124,6 +124,9 @@ class Receptionist(Agent):
                     # A replacement worker may start in the middle of a human or urgent call.
                     if state is None and not self.human_in_control():
                         self.session.say(greeting(data.get("firstTime"), data.get("welcome")), allow_interruptions=True)
+                    elif data.get("urgentLine") and data.get("welcome") and not self.human_in_control():
+                        # Said it was urgent while waiting in line: staff were alerted as the call opened; say so.
+                        self.session.say(greeting(False, data["welcome"]), allow_interruptions=False)
                     first_status = False
                 # An urgent request starts open to every desk; the reply already told the caller staff are coming.
                 opening = state == "Waiting for staff" and last in (None, "Queued")

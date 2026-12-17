@@ -169,6 +169,40 @@ class MessageTests(DeskCase):
         self.assertEqual(self.drafts("sent")[0]["status"], "skipped")
 
 
+class MessageDeliveryTests(DeskCase):
+    """Sent means the hospital accepted it; delivered is only what its SMS gateway reports. Failures are retried."""
+
+    def test_a_sent_message_is_queued_at_the_hospital_until_the_gateway_reports(self):
+        self.visit(1)
+        self.check()
+        done = self.drafts("sent")[0]
+        self.assertEqual((done["status"], done["delivery"], done["attempts"]), ("sent", "queued at hospital", 1))
+        self.sent()[0]["status"] = "delivered"  # the gateway's receipt reached the hospital
+        self.check()
+        self.assertEqual(self.drafts("sent")[0]["delivery"], "delivered")
+
+    def test_a_hospital_outage_is_retried_later_and_then_fails(self):
+        self.visit(1)
+        self.pause("reminder")
+        self.check()  # drafted while the hospital is up
+        self.pause("reminder", False)
+        self.hospital.enabled = False
+        outreach.send_due(self.db)
+        draft = self.drafts()[0]
+        self.assertEqual((draft["status"], draft["attempts"]), ("waiting", 1))
+        retry = self.db.execute("SELECT retry_at > now() FROM outreach WHERE id=%s", (draft["id"],)).fetchone()[0]
+        self.assertTrue(retry)  # not tried again on the very next round
+        outreach.send_due(self.db)
+        self.assertEqual(self.drafts()[0]["attempts"], 1)
+        for _ in range(outreach.MAX_ATTEMPTS - 1):
+            self.db.execute("UPDATE outreach SET retry_at = now() - interval '1 second'")
+            outreach.send_due(self.db)
+        failed = self.drafts("sent")[0]
+        self.assertEqual((failed["status"], failed["delivery"], failed["attempts"]),
+                         ("failed", "not sent", outreach.MAX_ATTEMPTS))
+        self.assertEqual(self.sent(), [])
+
+
 class HospitalViewTests(DeskCase):
     def test_every_desk_reads_the_days_book_with_patients_named(self):
         appointment, patient = self.visit(1, name="Meera Joshi")

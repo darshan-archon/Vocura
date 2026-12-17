@@ -315,3 +315,23 @@ class FrontOfficeReadTests(HospitalCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MessageDeliveryTests(HospitalCase):
+    """A message is queued when written; only the SMS gateway's receipt says delivered or failed, once."""
+
+    def test_queued_until_the_gateway_reports_and_final_after(self):
+        patient, _ = self.patient()
+        made = self.client.post("/api/v1/messages", headers={"Idempotency-Key": uuid4().hex},
+                                json={"patient_id": patient, "kind": "reminder", "body": "Reminder text"})
+        self.assertEqual(made.status_code, 201, made.text)
+        body = made.json()
+        self.assertEqual((body["sent"], body["status"]), (True, "queued"))
+        message = body["message_id"]
+        self.assertEqual(self.client.get(f"/api/v1/messages/{message}").json()["status"], "queued")
+        receipt = self.client.post(f"/api/v1/messages/{message}/delivery", json={"status": "delivered"})
+        self.assertEqual(receipt.json(), {"id": message, "status": "delivered"})
+        late = self.client.post(f"/api/v1/messages/{message}/delivery", json={"status": "failed"})
+        self.assertEqual(late.json()["status"], "unchanged")
+        self.assertEqual(self.client.get(f"/api/v1/messages/{message}").json()["status"], "delivered")
+        self.assertEqual(self.client.get("/api/v1/messages/999999999").status_code, 404)

@@ -136,17 +136,62 @@ These are on by default. Each is covered by tests; none is a measured capacity f
   `docker compose run --rm -e CONFIRM=yes backup sh /setup/backup.sh restore vocura vocura-<time>.dump`.
 - **Restarts and health checks.** Every long-running service restarts on failure. The API (`/api/health`), the hospital
   (`/health`) and the web server are checked, and each health check also checks the database.
-- **Waiting in line.** When every reception line is busy (`MAX_ACTIVE_CALLS`, 12) or too many calls started this minute
-  (`MAX_CALLS_PER_MINUTE`, 20), a browser caller waits in line instead of being turned away. The caller sees their place
-  and a rough wait, always with "In a medical emergency, do not wait: call 112". Callers are taken in order; a caller
-  who closes the page leaves the line within 20 seconds. After `QUEUE_MAX_WAIT_MINUTES` (5) the page asks them to try
-  again later. At most `QUEUE_MAX` (20) wait. Staff see how many are waiting on Live, under "On calls now". Phone
-  callers are not held yet: the phone bridge has no hold audio, so they still hear that reception is busy.
-- **The model's time budget.** A reply waits at most `MODEL_TIMEOUT_SECONDS` (8) for the language model, and at most
-  `MODEL_CONCURRENCY` (2) replies use it at once (match `OLLAMA_NUM_PARALLEL` on the model machine). A reply that cannot
-  get a turn within `MODEL_WAIT_SECONDS` (4) goes the same way as a model that is down: a screening question goes to
-  staff, and a guide question gets "I'm not sure". The model is loaded when the API starts and kept loaded
-  (`MODEL_KEEP_ALIVE`, 24h). This was 45 seconds before.
+- **Waiting in line, for browser and phone callers.** When every reception line is busy (`MAX_ACTIVE_CALLS`, 12) or
+  too many calls started this minute (`MAX_CALLS_PER_MINUTE`, 20), the caller waits in line instead of being turned
+  away. Lines are handed out one at a time under a database lock, so two API processes never give the same line twice.
+  A browser caller sees their place and a rough wait; a phone caller hears it, with "press 1 for a call back, press 9
+  if this is urgent". Every message says that waiting is not emergency help: "In a medical emergency, do not wait: call
+  112". A caller who closes the page leaves the line within 20 seconds, a phone caller who hangs up at once (45 seconds
+  if the carrier's hang-up notice is lost). After `QUEUE_MAX_WAIT_MINUTES` (5) the caller is asked to try again later;
+  a phone caller is held at most 10 minutes. At most `QUEUE_MAX` (20) wait; the next caller is told the lines are full
+  and to call 112 in an emergency.
+- **Urgent callers go first.** A waiting caller who says it is urgent (the page's urgent button or 9 on the phone) moves
+  to the front and may use one of `URGENT_RESERVE_LINES` (2) lines kept back for urgent calls. The call is marked for
+  staff at once (the same handoff as urgent words on a call) and the receptionist opens by saying the hospital staff
+  have been alerted to join, to stay on the line, and to dial 112 now in an emergency. Waiting is never described as
+  a promise of medical help.
+- **Call-back requests** (`/api/staff/callbacks`). A waiting caller can leave a mobile number instead of waiting; staff
+  can also add one. Each request has one owner at a time and moves queued → assigned → attempted → completed,
+  unreachable or cancelled. Only "reached" completes it; a note never does. No answer, busy or a left message counts
+  as a try and sets the next try 30 minutes, 2 hours, then 6 hours later; three tries, or a wrong number, close it as
+  unreachable. Every step is in the call's audit trail, and the phone number is removed when the request closes.
+  Post-visit follow-ups work the same way: "Left message" and "Unable to reach patient" count as tries and keep it
+  open (three tries close it as "Not reached after 3 tries"); "Referred to reception" passes it to another staff member.
+- **Messages: sent is not delivered.** A reminder the hospital accepted shows "queued at hospital"; it becomes
+  "delivered" or "failed" only when the hospital reports what its SMS gateway said (`GET /messages/{id}` on the hospital
+  API; the gateway posts receipts to `/messages/{id}/delivery`). A hospital outage is retried 1, 5, 15 and 60 minutes
+  later; after 5 tries the message is marked failed for staff to see. A message the hospital refuses fails at once.
+- **The model's time budget.** One caller turn gets at most `MODEL_TURN_SECONDS` (10) of model time in all, however
+  many model questions it asks, and each request at most `MODEL_TIMEOUT_SECONDS` (8). At most `MODEL_CONCURRENCY` (2)
+  requests use the model at once (match `OLLAMA_NUM_PARALLEL` on the model machine); the safety screen goes ahead of
+  hospital-guide questions when both wait. A turn that cannot get the model in time goes the same way as a model that
+  is down: a screening question goes to staff, and a guide question gets "I'm not sure". Urgent words are checked
+  before the model and never wait for it. After `MODEL_BREAKER_FAILURES` (3) failures in a row the model is not asked
+  for `MODEL_BREAKER_SECONDS` (15), so callers are not each kept waiting 8 seconds for a model that is down; one trial
+  request then decides whether it is back. A timeout caused by a turn's own budget does not count as a failure.
+- **No database transaction waits for the model.** A turn that needs the model leaves the database first (no row lock,
+  no open transaction), asks the model, then comes back and finishes. If the turn already wrote to the hospital system,
+  it asks the model in place instead, so the hospital write is never repeated.
+- **Limits per caller.** One call may have at most `TURNS_PER_MINUTE` (20) turns a minute (more gets "please say that
+  again, one request at a time") and `MODEL_CALLS_PER_CALL` (40) model answers in all (after that its screening goes to staff).
+  New calls are limited per browser (`CALLS_PER_DEVICE_PER_MINUTE`, 4), per address (`CALLS_PER_ADDRESS_PER_MINUTE`,
+  10) and per phone number (`CALLS_PER_NUMBER_PER_HOUR`, 6); the refusal says to call 112 in an emergency. Counters are
+  kept in Postgres, so every API process shares them, and hold a keyed hash, not the number itself. Per-address limits
+  only apply to public addresses: behind a proxy, list it in `TRUSTED_PROXIES` and have it send `X-Forwarded-For`
+  (the web container's proxy does not yet). Urgent words, the urgent button and handoffs are never limited.
+- **One process runs the background jobs.** Reminders, retention, the hospital sync and the other loops run only in
+  the API process that holds a Postgres advisory lock; if it stops, another process takes over within
+  `LEADER_RETRY_SECONDS` (10). Schema changes at start-up take a lock too, so two processes starting together do not
+  apply them at once.
+- **Database logins are bounded.** `vocura_app` may hold at most `VOCURA_DB_CONNECTIONS` (60) connections and
+  `hospital_app` `HOSPITAL_DB_CONNECTIONS` (25), under Postgres's 100. For both, a transaction left idle is ended after
+  30 seconds, a lock wait after 15 and a statement after 60 (services/db/setup.sh says how to undo these).
+- **Status for operators.** `GET /api/staff/system` (staff) shows the database, model (breaker, places in use),
+  hospital system and LiveKit, and whether this process runs the background jobs. `GET /internal/metrics` (service
+  token) adds model and queue wait percentiles, database connections and the process's CPU and memory.
+- **The password bypass is refused outside development.** `DEV_NO_PASSWORD=1` logs a warning at every start, and the
+  API will not start with it when `VOCURA_ENV` is `production` or `pilot`. To remove it, delete the `DEV_NO_PASSWORD`
+  line from `compose.override.yaml` and run `docker compose up -d api`.
 - **Staff sign-in lockout.** Five wrong passwords for one account name within 15 minutes lock that name until the 15
   minutes have passed, even for the right password. The desk says so. Other accounts are not affected.
 - **Transcripts are kept 30 days** (`TRANSCRIPT_DAYS`). After that, what was said on a call (both sides), the handoff
@@ -163,31 +208,59 @@ These are on by default. Each is covered by tests; none is a measured capacity f
 - **The caller hears that the line is alive.** If a reply takes longer than 1.8 seconds, the receptionist says "One
   moment, please" ("एक पल रुकिए") once, then the reply.
 
-### Measured on the development laptop (17 Dec 2026)
+### Measured on the development laptop (18 Dec 2026)
 
-These are measurements on one Windows laptop with the model on its CPU, not capacity figures. Re-measure on the
-machine you deploy to: `docker compose exec api python check_concurrency.py --sizes 1,5,10,20` (a stand-in model that
-takes one second; add `--gate 2` to use the real limit, `--kind guide` for guide questions).
+Measured on one Windows laptop (16 CPUs, Docker Desktop), the model on its CPU. These are not capacity figures:
+re-measure on the machine you deploy to. Each simulated caller joins (waiting in line if needed), says "hello", a
+health line the safety screen sends to the model, a hospital-guide question, and "thank you", then hangs up; every
+model question is new, so nothing comes from model memory. "Before" is commit 1cc3b72 run the same way.
 
-| What | Result |
-| --- | --- |
-| 20 callers speaking at once, stand-in model, no model limit | each reply 1.3 s or less (1 caller: 1.0 s). Turns do not wait for one another in the API or database. |
-| The real model (qwen3.5:4b, CPU only) | about 3 s per request; requests run one after another (8 at once took 26 s) |
-| Replies that used the model on real test calls, before the change above | 8 replies, 6.2 s on average, slowest 11 s |
-| The same everyday lines after the change | "Thank you", "11 AM": 0.03 s; pharmacy hours 0.4 s; parking 2.8 s; "ओपीडी का समय" 7.5 s (the guide still asks the model which passage) |
-| Replies handled by rules (no model) on real test calls | 36 replies, 47 ms on average |
-| Opening a database connection and running a query | 6.4 ms median; on an open connection 0.2 ms |
+```powershell
+docker compose exec -e MODEL_CONCURRENCY=1 api python check_load.py --callers 1,5,10,20 --model-delay 1 --model-parallel 1
+docker compose exec api python check_load.py --real --callers 1,5
+docker compose exec api python check_two_apis.py
+```
 
-Not pooling database connections yet is deliberate: one API process handles at most 40 requests at once (its thread
-pool), well under Postgres's 100 connections, and opening a connection costs about 6 ms against replies of a second or
-more. Add a pool before running more than one API process. The model is the limit: on a CPU-only machine about one
-reply every 3 seconds needs it. A GPU, or a model server with `OLLAMA_NUM_PARALLEL` above 1 and `MODEL_CONCURRENCY` set
-to match, is the next step for more simultaneous callers.
+**Stand-in model**: one second a request, one at a time (like a CPU-only model), `MODEL_CONCURRENCY=1`, 12 lines.
 
-Not done yet, and needed before real patient data: HTTPS for the staff desk and caller page, taking `DEV_NO_PASSWORD`
-out of `compose.override.yaml`, a database connection pool once there is more than one API process, keeping a turn's
-database transaction short while it waits for the model or the hospital system, and a hold line for phone callers.
-docs/TECHNICAL_AUDIT.md lists the rest.
+| Callers | Turn p50 / p95 / p99, after (before) | Turns/s | Screens sent to staff | DB connections, peak | Held open in a transaction while waiting |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1.07 / 2.09 / 2.09 s (1.03 / 2.03 / 2.03) | 0.92 (0.96) | 0 (0) | 1 (1) | 0 (1) |
+| 5 | 5.02 / 10.07 / 10.07 s (5.01 / 9.03 / 9.03) | 1.04 (1.04) | 0 (0) | 1 (5) | 0 (5) |
+| 10 | 1.10 / 10.03 / 10.04 s (1.05 / 9.03 / 9.04) | 2.61 (2.82) | 5 (5) | 2 or fewer (10) | 0 (10) |
+| 20 | 1.06 / 10.03 / 10.04 s (1.07 / 9.03 / 9.03) | 3.16 (3.29) | 10 (11) | 2 (12) | 0 (12) |
+
+At 20 callers, 8 waited in line (p50 10.4 s, p95 11.4 s; before 9.4 s and 11.4 s) and none was refused or errored. The
+API process used about 11% of one core and 104 MB. "Held open" counts connections idle inside a transaction for more
+than half a second: before, every caller waiting for the model held one, with its row lock, so 12 callers held 12.
+
+**Real model** (qwen3.5:4b on the CPU, `MODEL_CONCURRENCY` 2): one caller, turn p50 3.6 s, p95 3.8 s (before 3.9 s
+and 4.1 s); five callers, p50 4.2 s, p95 10.1 s (before 4.1 s and 10.8 s), 0.78 turns a second, 0 errors, DB
+connections 2 (before 7), held open 0 (before 5). The model took 3.8 s a request at p50 and 7.6 s at p95 (two requests
+share the CPU). "Thank you" stayed under 0.11 s throughout.
+
+**Two API processes on one database** (check_two_apis.py): only one ran the background jobs; five waiting callers
+asking both processes at once for three free lines got exactly three; when the leading process was killed the other
+took over the jobs in 0.5 to 1.1 s. With the model returning errors, screening turns went to staff in 0.03 to 0.04 s
+each, the breaker opened, urgent words still escalated in 0.02 s, and the breaker closed once the model answered.
+
+What this shows: the model is still the limit, and the changes do not make it faster: on a CPU-only machine about one
+model answer a second or less. What changed is what happens around it. No database connection or row lock waits for
+the model, so the database is no longer what runs out first; a turn never waits more than 10 seconds for the model;
+and overload sends screening to staff instead of leaving callers in silence. The p95 under overload is about one
+second longer than before (10 s against 9 s) because the budget is now 10 s for the whole turn rather than 4 s of
+waiting for each request; set `MODEL_TURN_SECONDS` lower to trade model answers for speed. The load test found that
+turns cut short by that budget were opening the breaker; they no longer count against the model.
+
+Not pooling database connections is still deliberate: two connections served 20 callers above, and opening one costs
+about 6 ms. Redis, Kafka and PgBouncer are not used: the queue, the limits and the leader lock are a few rows and
+advisory locks in the Postgres that already holds the calls, at well under a hundred writes a second. Revisit when
+several API hosts share one database or the connection count nears the role limits above.
+
+Not done yet, and needed before real patient data: HTTPS for the staff desk, caller page and phone bridge; removing
+`DEV_NO_PASSWORD` from `compose.override.yaml`; encrypting the backup folder; a proxy that forwards caller addresses
+(for per-address limits); an SMS gateway sending the hospital's messages and reporting delivery; and agreements with
+the speech, phone and hosting providers. docs/TECHNICAL_AUDIT.md lists the rest.
 
 ## Staff accounts and consent
 
@@ -347,7 +420,11 @@ audio when interrupted. Staff accept in Vocura and speak to the caller on the sa
 Returning callers ask for a report, billing status, or another permitted task and speak their patient
 number and reception-issued one-time code. Caller ID grants no record access. For a registry lookup
 that normally uses the web form, reception joins the call to assist. The existing capacity limits,
-15-minute call limit and urgent alerts to every desk apply to phone calls.
+15-minute call limit and urgent alerts to every desk apply to phone calls. When every line is busy the caller is held:
+the bridge reads out their place, offers 1 for a call back and 9 for urgent, and connects them when a line frees.
+Also point the number's **Call status changes** callback at `https://phone.example.org/phone/status`, so a caller who
+hangs up while held leaves the line at once. Hold messages use the carrier's own text-to-speech (`<Say>`), because
+no Sarvam speech session exists until a line is free.
 
 **Local phone-audio test.** On a disposable stack with the speech service configured, pass a test
 receptionist login to the voice container and supply the repository's prerecorded request.

@@ -113,6 +113,7 @@ def mount(app: FastAPI, operator):
         with psycopg.connect() as db:
             made = hospital(lambda: outreach.plan(db))
             sent = outreach.send_due(db)
+            hospital(lambda: outreach.refresh_delivery(db))
         return {"written": made, "sent": sent}
 
     @app.post("/api/staff/outreach/{draft}/send")

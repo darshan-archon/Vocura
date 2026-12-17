@@ -1,23 +1,34 @@
-"""A line for browser callers when every reception line is busy, instead of turning them away.
+"""A line for callers when every reception line is busy, instead of turning them away.
 
 A call takes a line when it is admitted; MAX_ACTIVE_CALLS lines (default 12) and MAX_CALLS_PER_MINUTE new
-conversations a minute (default 20) are the limits, as before. Over either limit, or while anyone is already
-waiting, a new browser caller is put in line: the call is created but gets no room yet. The caller's page asks every
-few seconds (POST /api/calls/{id}/wait); each ask shows the caller is still there, returns the place in line and a
-rough wait, and admits the caller when the first place is theirs and a line is free. Admission runs under the same
-lock as call creation (advisory 870041), so two callers never take the last line.
+conversations a minute (default 20) are the limits. Over either limit, or while anyone is already waiting, a new caller
+is put in line: the call is created but gets no room yet. Browser callers' pages ask every few seconds
+(POST /api/calls/{id}/wait); the phone bridge (services/voice/phone.py) asks the same way between hold messages. Each
+ask shows the caller is still there, returns the place in line and a rough wait, and admits the caller when the first
+place is theirs and a line is free.
 
-Waiting ends when the caller is admitted, hangs up, stops asking for HEARTBEAT seconds (the page closed), or has
-waited QUEUE_MAX_WAIT_MINUTES (default 5): then the page says to try again later. At most QUEUE_MAX callers (default
-20) wait; past that a caller is turned away as before. Phone callers are not held: the phone bridge has no hold audio
-yet, so they still hear that reception is busy.
+Admission is atomic: it runs under the same lock as call creation (advisory 870041), so two callers never take the last
+line and no caller is admitted twice. The line lives in the database, so an API restart loses no one: a caller simply
+asks again.
 
-The waiting page always says to call 112 in an emergency: a place in this line is not a medical service.
+Order: a caller who says it is urgent (the waiting page's button, or 9 on the phone) goes to the front, may use one of
+URGENT_RESERVE_LINES lines (default 2) kept beyond MAX_ACTIVE_CALLS and skips the per-minute limit, and is handed to
+staff the moment the call opens (main.wait_in_line). Everyone else is first come, first served.
+
+Leaving: a caller is taken out of line when admitted, when they hang up (end of call, or the phone network's status
+callback), when they ask for a call back (callbacks.py), when they stop asking for HEARTBEAT seconds (HEARTBEAT_PHONE for
+the phone hold loop), or after QUEUE_MAX_WAIT_MINUTES (default 5). At most QUEUE_MAX callers (default 20) wait; past
+that a caller is turned away with a message that says to call 112 in an emergency.
+
+Waiting for the virtual receptionist is not a medical service, and nothing here says otherwise: every waiting message
+says to call 112 in an emergency.
 """
 import math
 import os
 
-HEARTBEAT = 20  # seconds without an ask before a waiting caller is taken out of line
+HEARTBEAT = 20  # seconds without an ask before a waiting browser caller is taken out of line
+HEARTBEAT_PHONE = 45  # the phone hold loop asks after each hold message (about 20 s)
+URGENT, ROUTINE = 0, 1
 
 
 def limits():
@@ -25,13 +36,18 @@ def limits():
             int(os.getenv("QUEUE_MAX", "20")), int(os.getenv("QUEUE_MAX_WAIT_MINUTES", "5")))
 
 
+def urgent_reserve():
+    return int(os.getenv("URGENT_RESERVE_LINES", "2"))
+
+
 def tidy(db):
     """Take callers who stopped asking, or waited too long, out of line, and close their calls."""
-    gone = db.execute("""UPDATE call_queue SET state=CASE WHEN heartbeat_at < now() - make_interval(secs => %s)
-                THEN 'left' ELSE 'expired' END
-            WHERE state='waiting' AND (heartbeat_at < now() - make_interval(secs => %s)
-                OR enqueued_at < now() - make_interval(mins => %s))
-            RETURNING call_id""", (HEARTBEAT, HEARTBEAT, limits()[3])).fetchall()
+    gone = db.execute("""UPDATE call_queue q SET state=CASE WHEN q.heartbeat_at < now() - make_interval(secs =>
+                CASE WHEN c.channel='phone' THEN %s ELSE %s END) THEN 'left' ELSE 'expired' END, left_at=now()
+            FROM calls c WHERE c.id=q.call_id AND q.state='waiting'
+              AND (q.heartbeat_at < now() - make_interval(secs => CASE WHEN c.channel='phone' THEN %s ELSE %s END)
+                OR q.enqueued_at < now() - make_interval(mins => %s))
+            RETURNING q.call_id""", (HEARTBEAT_PHONE, HEARTBEAT, HEARTBEAT_PHONE, HEARTBEAT, limits()[3])).fetchall()
     if gone:
         db.execute("UPDATE calls SET closed_at=coalesce(closed_at, now()) WHERE id = ANY(%s)", ([g[0] for g in gone],))
 
@@ -63,7 +79,9 @@ def full(db):
 def place(db, call):
     """Place in line (1 = next) and a rough wait in minutes, from how long recent calls lasted."""
     position = db.execute("""SELECT count(*) FROM call_queue w, call_queue me
-        WHERE me.call_id=%s AND w.state='waiting' AND w.enqueued_at <= me.enqueued_at""", (call,)).fetchone()[0]
+        WHERE me.call_id=%s AND w.state='waiting'
+          AND (w.priority, w.enqueued_at, w.call_id) <= (me.priority, me.enqueued_at, me.call_id)""",
+                          (call,)).fetchone()[0]
     typical = db.execute("""SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM closed_at - opened_at))
         FROM calls WHERE closed_at > now() - interval '2 hours' AND closed_at > opened_at
           AND NOT EXISTS (SELECT 1 FROM call_queue q WHERE q.call_id = calls.id AND q.admitted_at IS NULL)""").fetchone()[0]
@@ -77,8 +95,25 @@ def join(db, call):
     return place(db, call)
 
 
+def mark_urgent(db, call):
+    """The caller says it is urgent: to the front of the line. True the first time."""
+    return bool(db.execute("""UPDATE call_queue SET priority=%s, urgent_at=now(), heartbeat_at=now()
+        WHERE call_id=%s AND state='waiting' AND priority<>%s RETURNING call_id""", (URGENT, call, URGENT)).fetchone())
+
+
+def leave(db, call, state="left"):
+    """Out of line (hung up, or chose a call back). True when the caller was still waiting."""
+    gone = db.execute("""UPDATE call_queue SET state=%s, left_at=now() WHERE call_id=%s AND state='waiting'
+        RETURNING call_id""", (state, call)).fetchone()
+    if gone:
+        db.execute("UPDATE calls SET closed_at=coalesce(closed_at, now()) WHERE id=%s", (call,))
+    return bool(gone)
+
+
 def check(db, call):
-    """One ask from a waiting caller: admitted, still waiting (with place), or out of line."""
+    """One ask from a waiting caller: admitted, still waiting (with place), or out of line.
+
+    Must run under advisory lock 870041 (main.wait_in_line), which makes admission atomic."""
     state = db.execute("SELECT state FROM call_queue WHERE call_id=%s", (call,)).fetchone()[0]
     if state == "admitted":
         return {"admitted": True}
@@ -88,13 +123,30 @@ def check(db, call):
         state = db.execute("SELECT state FROM call_queue WHERE call_id=%s", (call,)).fetchone()[0]
     if state != "waiting":
         return {"ended": True, "reason": state}
-    first = db.execute("""SELECT call_id FROM call_queue WHERE state='waiting'
-        ORDER BY enqueued_at, call_id LIMIT 1""").fetchone()[0]
+    first, priority = db.execute("""SELECT call_id, priority FROM call_queue WHERE state='waiting'
+        ORDER BY priority, enqueued_at, call_id LIMIT 1""").fetchone()
     lines, per_minute = limits()[:2]
     active, recent = busy(db)
-    if str(first) == str(call) and active < lines and recent < per_minute:
+    urgent = priority == URGENT
+    free = active < lines + urgent_reserve() if urgent else (active < lines and recent < per_minute)
+    if str(first) == str(call) and free:
         db.execute("UPDATE call_queue SET state='admitted', admitted_at=now() WHERE call_id=%s", (call,))
         # The conversation starts now: the 15-minute call limit counts from here, not from joining the line.
         db.execute("UPDATE calls SET opened_at=now() WHERE id=%s", (call,))
-        return {"admitted": True}
+        return {"admitted": True, "urgent": urgent}
     return {"waiting": True, **place(db, call)}
+
+
+def stats(db):
+    """For /internal/metrics: who is waiting now, and how long admitted callers waited in the last hour."""
+    row = db.execute("""SELECT count(*) FILTER (WHERE state='waiting'),
+            count(*) FILTER (WHERE state='waiting' AND priority=0),
+            percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM admitted_at - enqueued_at))
+                FILTER (WHERE admitted_at > now() - interval '1 hour'),
+            percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM admitted_at - enqueued_at))
+                FILTER (WHERE admitted_at > now() - interval '1 hour'),
+            count(*) FILTER (WHERE state IN ('left','expired','callback') AND left_at > now() - interval '1 hour')
+        FROM call_queue""").fetchone()
+    return {"waiting": row[0], "urgent_waiting": row[1],
+            "admitted_wait_p50_s": round(row[2], 2) if row[2] is not None else None,
+            "admitted_wait_p95_s": round(row[3], 2) if row[3] is not None else None, "left_last_hour": row[4]}

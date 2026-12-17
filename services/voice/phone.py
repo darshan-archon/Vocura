@@ -116,33 +116,181 @@ async def bridge(ws, sid, admission):
         await source.aclose()
 
 
+# What a caller hears while no reception line is free. The phone network speaks these (<Say>): no speech session exists
+# before a line is free. Every message says to dial 112 in an emergency; none promises when staff will answer.
+HOLD_TEXT={
+    "en-IN":("All our reception lines are busy. You are number {position} in line, about {minutes} minutes. "
+             "Press 1 to be called back on this number instead. Press 9 if this is urgent. "
+             "If this is an emergency, hang up and dial 112."),
+    "hi-IN":("हमारी सभी रिसेप्शन लाइनें व्यस्त हैं। कतार में आपका नंबर {position} है, लगभग {minutes} मिनट। "
+             "इसी नंबर पर वापस कॉल के लिए 1 दबाएँ। ज़रूरी हो तो 9 दबाएँ। आपातकाल हो तो फ़ोन रखकर 112 डायल करें।"),
+}
+BUSY_TEXT={
+    "en-IN":"Reception is at capacity. Please call again in a few minutes. If this is an emergency, hang up and dial 112.",
+    "hi-IN":"रिसेप्शन अभी व्यस्त है। कृपया कुछ मिनट बाद फिर कॉल करें। आपातकाल हो तो फ़ोन रखकर 112 डायल करें।",
+}
+URGENT_TEXT={
+    "en-IN":"If this is an emergency, hang up and dial 112 now. You are next in line for hospital staff.",
+    "hi-IN":"आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें। आप अस्पताल स्टाफ के लिए कतार में सबसे आगे हैं।",
+}
+LOST_TEXT={
+    "en-IN":"We could not keep your place in line. Please call again. If this is an emergency, hang up and dial 112.",
+    "hi-IN":"हम कतार में आपकी जगह नहीं रख सके। कृपया फिर कॉल करें। आपातकाल हो तो फ़ोन रखकर 112 डायल करें।",
+}
+ENDED={"completed","canceled","failed","busy","no-answer"}
+MAX_HOLD=600  # seconds: past this the bridge stops holding even if Vocura cannot be asked (the line's own limit is 5 min)
+
+
+def twiml(*parts):
+    response=ET.Element("Response")
+    for build in parts:
+        build(response)
+    return web.Response(body=ET.tostring(response),content_type="application/xml")
+
+
+def say(text,language):
+    def build(parent):
+        ET.SubElement(parent,"Say",language=language).text=text
+    return build
+
+
+def hangup(parent):
+    ET.SubElement(parent,"Hangup")
+
+
+def redirect(url):
+    def build(parent):
+        ET.SubElement(parent,"Redirect",method="POST").text=url
+    return build
+
+
 def application():
     origin=os.environ["PHONE_PUBLIC_ORIGIN"].rstrip("/")
     if not origin.startswith("https://") or not os.environ["TWILIO_AUTH_TOKEN"]:
         raise ValueError("Configure the public HTTPS origin and Twilio auth token")
     stream_url="wss://"+origin.removeprefix("https://")+"/phone/media"
-    tickets={}
+    hold_url=origin+"/phone/hold"
+    language=os.getenv("PHONE_LANGUAGE","en-IN")
+    # CallSid -> {"ticket", "expires", "admission"}. The admission (call id, close secret, room token) is made when the
+    # call comes in; the media stream uses it once its ticket matches.
+    calls={}
     app=web.Application(client_max_size=16384)
+    timeout=ClientTimeout(total=10)
+    api_url=os.getenv("PHONE_API_URL","http://api:8000")
+
+    async def api(path,body):
+        async with ClientSession(base_url=api_url,timeout=timeout) as client:
+            async with client.post(path,json=body) as res:
+                return res.status,(await res.json() if res.content_type=="application/json" else {})
+
+    async def end(admission):
+        try:
+            await api("/api/calls/"+admission["call"]+"/end",{"secret":admission["close_secret"]})
+        except (OSError,TimeoutError,ValueError):
+            pass  # the call closes at its 15-minute limit anyway
+
+    def tidy():
+        now=time.monotonic()
+        for sid,entry in list(calls.items()):
+            if entry["expires"]<now:
+                del calls[sid]
+                if not entry.get("streaming") and entry.get("admission"):
+                    asyncio.ensure_future(end(entry["admission"]))
+
+    def connect(sid,entry):
+        """TwiML that joins the caller to their room: a one-use ticket the media stream must show."""
+        entry.update(ticket=secrets.token_urlsafe(32),expires=time.monotonic()+60,queued=False)
+        def build(response):
+            stream=ET.SubElement(ET.SubElement(response,"Connect"),"Stream",url=stream_url)
+            ET.SubElement(stream,"Parameter",name="ticket",value=entry["ticket"])
+            ET.SubElement(response,"Say").text="The reception call has ended. Goodbye."
+        return twiml(build)
+
+    def hold(entry,place):
+        entry.update(queued=True,expires=time.monotonic()+120,**place)  # the loop comes back every 20 s or so
+        def build(response):
+            gather=ET.SubElement(response,"Gather",numDigits="1",action=hold_url,method="POST",timeout="6")
+            ET.SubElement(gather,"Say",language=language).text=HOLD_TEXT[language].format(**place)
+            redirect(hold_url)(response)
+        return twiml(build)
 
     async def incoming(request):
         fields=await request.post()
         if not signed(request,[origin+"/phone/incoming"],fields) or fields.get("Direction")!="inbound":
             raise web.HTTPForbidden()
-        call=fields.get("CallSid","")
-        if not call:
+        sid=fields.get("CallSid","")
+        if not sid:
             raise web.HTTPBadRequest()
-        now=time.monotonic()
-        for key in list(tickets):
-            if tickets[key][1]<now:
-                del tickets[key]
-        ticket,_=tickets.setdefault(call,(secrets.token_urlsafe(32),now+60))
-        if not ticket:
+        tidy()
+        entry=calls.get(sid)
+        if entry and entry.get("streaming"):
             raise web.HTTPConflict()
-        response=ET.Element("Response")
-        stream=ET.SubElement(ET.SubElement(response,"Connect"),"Stream",url=stream_url)
-        ET.SubElement(stream,"Parameter",name="ticket",value=ticket)
-        ET.SubElement(response,"Say").text="The reception call has ended. Goodbye."
-        return web.Response(body=ET.tostring(response),content_type="application/xml")
+        if entry and entry.get("queued"):
+            return hold(entry,{"position":entry["position"],"minutes":entry["minutes"]})
+        if entry is None:
+            try:
+                status,admission=await api("/api/calls",{"channel":"phone","language":language,
+                                                          "caller":fields.get("From","")})
+            except (OSError,TimeoutError,ValueError):
+                status,admission=503,{}
+            if status==429:
+                return twiml(say(BUSY_TEXT[language],language),hangup)
+            if status!=200:
+                return twiml(say(LOST_TEXT[language],language),hangup)
+            entry=calls[sid]={"ticket":None,"expires":time.monotonic()+60,"admission":admission,
+                              "since":time.monotonic()}
+            if admission.get("queued"):
+                return hold(entry,{"position":admission["position"],"minutes":admission["minutes"]})
+        return connect(sid,entry)
+
+    async def held(request):
+        """The hold loop: a key the caller pressed, or the next turn of the loop."""
+        fields=await request.post()
+        if not signed(request,[hold_url],fields):
+            raise web.HTTPForbidden()
+        entry=calls.get(fields.get("CallSid",""))
+        if not entry or not entry.get("admission") or time.monotonic()-entry["since"]>MAX_HOLD:
+            if entry:
+                calls.pop(fields["CallSid"],None)
+                await end(entry["admission"])
+            return twiml(say(LOST_TEXT[language],language),hangup)
+        admission=entry["admission"]
+        secret={"secret":admission["close_secret"]}
+        digit=fields.get("Digits","")
+        try:
+            if digit=="1":
+                status,body=await api(f"/api/calls/{admission['call']}/callback",{**secret,"phone":fields.get("From","")})
+                if status==200:
+                    calls.pop(fields["CallSid"],None)
+                    return twiml(say(body["message"],language),hangup)
+            if digit=="9":
+                status,body=await api(f"/api/calls/{admission['call']}/urgent",secret)
+                if status==200 and body.get("admitted"):
+                    return connect(fields["CallSid"],entry)  # the receptionist's first words say staff are alerted
+                if status==200:
+                    return twiml(say(URGENT_TEXT[language],language),redirect(hold_url))
+            status,body=await api(f"/api/calls/{admission['call']}/wait",secret)
+        except (OSError,TimeoutError,ValueError,KeyError):
+            # Vocura did not answer this time: keep the caller's place and ask again on the next turn of the loop.
+            return hold(entry,{"position":entry.get("position","?"),"minutes":entry.get("minutes","?")})
+        if status==200 and body.get("admitted"):
+            return connect(fields["CallSid"],entry)
+        if status==200 and body.get("waiting"):
+            return hold(entry,{"position":body["position"],"minutes":body["minutes"]})
+        calls.pop(fields.get("CallSid",""),None)
+        return twiml(say(LOST_TEXT[language],language),hangup)
+
+    async def status(request):
+        """The phone network's status callback: a caller who hangs up on hold leaves the line at once."""
+        fields=await request.post()
+        if not signed(request,[origin+"/phone/status"],fields):
+            raise web.HTTPForbidden()
+        entry=calls.get(fields.get("CallSid",""))
+        if entry and fields.get("CallStatus") in ENDED and not entry.get("streaming"):
+            calls.pop(fields["CallSid"],None)
+            if entry.get("admission"):
+                await end(entry["admission"])
+        return web.Response(status=204)
 
     async def media(request):
         urls=[stream_url,origin+"/phone/media"]
@@ -150,6 +298,7 @@ def application():
             raise web.HTTPForbidden()
         ws=web.WebSocketResponse(max_msg_size=16384,heartbeat=20)
         await ws.prepare(request)
+        admission=None
         try:
             async with asyncio.timeout(10):
                 packet=await ws.receive_json()
@@ -158,23 +307,20 @@ def application():
                 start=packet["start"]
                 sid=start["streamSid"]
                 call=start["callSid"]
-                ticket,expires=tickets.get(call,("",0))
-                if (packet.get("event")!="start" or not ticket or expires<time.monotonic()
+                entry=calls.get(call) or {}
+                ticket=entry.get("ticket") or ""
+                if (packet.get("event")!="start" or not ticket or entry["expires"]<time.monotonic()
                     or not secrets.compare_digest(ticket,start.get("customParameters",{}).get("ticket",""))
                     or start["mediaFormat"]!={"encoding":"audio/x-mulaw","sampleRate":8000,"channels":1}):
                     raise ValueError("Invalid stream")
-                tickets[call]=("",time.monotonic()+900)
-            async with ClientSession(base_url=os.getenv("PHONE_API_URL","http://api:8000"),
-                                     timeout=ClientTimeout(total=10)) as client:
-                async with client.post("/api/calls",json={"channel":"phone","language":os.getenv("PHONE_LANGUAGE","en-IN")}) as res:
-                    res.raise_for_status()
-                    admission=await res.json()
-                try:
-                    async with asyncio.timeout(900):
-                        await bridge(ws,sid,admission)
-                finally:
-                    async with client.post("/api/calls/"+admission["call"]+"/end",json={"secret":admission["close_secret"]}) as res:
-                        res.raise_for_status()
+                entry.update(ticket="",streaming=True,expires=time.monotonic()+900)
+                admission=entry["admission"]
+            try:
+                async with asyncio.timeout(900):
+                    await bridge(ws,sid,admission)
+            finally:
+                calls.pop(call,None)
+                await end(admission)
         except (ValueError,KeyError,TypeError,TimeoutError,binascii.Error):
             await ws.close(code=1008)
         finally:
@@ -182,6 +328,8 @@ def application():
         return ws
 
     app.router.add_post("/phone/incoming",incoming)
+    app.router.add_post("/phone/hold",held)
+    app.router.add_post("/phone/status",status)
     app.router.add_get("/phone/media",media)
     return app
 

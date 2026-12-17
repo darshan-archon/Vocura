@@ -1,5 +1,6 @@
 import asyncio
 import audit
+import contextvars
 import staff_stream
 import triage
 import registry
@@ -14,7 +15,10 @@ import call_queue
 import model_gate
 import model_memory
 import calls
+import callbacks
 import day_wait
+import leader
+import limits
 import resume
 import retention
 from redact import redact
@@ -88,38 +92,31 @@ async def run_demo_delivery():
 @asynccontextmanager
 async def lifespan(app):
     with psycopg.connect() as db:
+        leader.migration_lock(db)  # several API processes may start at once: one migrates, the others wait
         db.execute(Path("schema.sql").read_text())
         db.execute(Path("registry.sql").read_text())
         bootstrap(db)
         migrate_callbacks(db)
         seed_knowledge(db)
         hospital_link.prepare(db)
-    tasks = []
+    if DEV_NO_PASSWORD:
+        logging.warning("DEV_NO_PASSWORD is on: staff screens open without a password. Local development only.")
     if hospital_link.connected():
         try:
             await asyncio.to_thread(hospital_link.step, True)
         except psycopg.Error:
             logging.exception("First hospital sync failed")
-        tasks.append(asyncio.create_task(hospital_link.follow()))
-        tasks.append(asyncio.create_task(outreach.worker()))
-        tasks.append(asyncio.create_task(day_wait.worker()))
-    tasks.append(asyncio.create_task(pager.worker()))
-    tasks.append(asyncio.create_task(retention.worker()))
+    # Every job below loops forever and must run in one API process at a time (leader.py).
+    jobs = [pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, delivery_worker]
+    if hospital_link.connected():
+        jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
     threading.Thread(target=model_gate.warm, daemon=True).start()
-    worker = asyncio.create_task(reminder_worker())
-    delivery = asyncio.create_task(run_demo_delivery())
-    routing = asyncio.create_task(triage.monitor())
-    mail = asyncio.create_task(delivery_worker())
+    background = asyncio.create_task(leader.run(jobs))
     try:
         yield
     finally:
-        worker.cancel()
-        delivery.cancel()
-        routing.cancel()
-        mail.cancel()
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(mail, routing, delivery, worker, *tasks, return_exceptions=True)
+        background.cancel()
+        await asyncio.gather(background, return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -128,6 +125,9 @@ basic = HTTPBasic(auto_error=False)
 HANDOFF_TIMEOUT = timedelta(seconds=90)
 # LOCAL DEV ONLY: DEV_NO_PASSWORD=1 in .env skips staff passwords. No sign-in = the reception login;
 # any password works for a named account (e.g. mira.demo). Remove the line from .env to restore.
+# Refused outright when VOCURA_ENV=production (or pilot): a deployment can never run without staff passwords.
+if os.environ.get("DEV_NO_PASSWORD") == "1" and os.environ.get("VOCURA_ENV", "development") in ("production", "pilot"):
+    raise SystemExit("DEV_NO_PASSWORD=1 is not allowed when VOCURA_ENV is production or pilot. Remove it from .env.")
 DEV_NO_PASSWORD = os.environ.get("DEV_NO_PASSWORD") == "1"
 
 
@@ -179,6 +179,7 @@ class Intake(BaseModel):
     alias: str = Field(default="",max_length=80)
     reason: Literal["","New visit","Follow-up"] = ""
     device: str = Field(default="", max_length=64, repr=False)
+    caller: str = Field(default="", max_length=32, repr=False)  # the phone network's caller number (phone bridge)
 
 
 @app.get("/api/health")
@@ -313,17 +314,22 @@ def staff_waitlist():
         return [dict(patient=p,clinic=c,doctor=d,slot=s,expires=e) for p,c,d,s,e in rows]
 
 
+AT_CAPACITY = "Reception is at capacity. Please try again shortly. If this is an emergency, call 112."
+
+
 @app.post("/api/calls")
-def join(intake: Intake = Intake(), language: Literal["en-IN","hi-IN"] | None = None):
+def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN","hi-IN"] | None = None):
     language = language or intake.language
     call = str(uuid4())
     close_secret = secrets.token_urlsafe(32)
     with psycopg.connect() as db:
+        # Per browser, address and phone number (limits.py); a refusal still points to 112.
+        limits.calls_allowed(db, request, intake.device, intake.caller)
         db.execute("SELECT pg_advisory_xact_lock(870041)")
-        # All lines busy: a browser caller waits in line (call_queue.py); the phone bridge cannot hold a caller yet.
+        # All lines busy: the caller waits in line (call_queue.py), on the web page or on the phone's hold loop.
         queued = call_queue.must_wait(db)
-        if queued and (intake.channel != "web" or call_queue.full(db)):
-            raise HTTPException(429, "Reception is at capacity. Please try again shortly.", headers={"Retry-After":"60"})
+        if queued and call_queue.full(db):
+            raise HTTPException(429, AT_CAPACITY, headers={"Retry-After":"60"})
         # A clinic id, or a department code ("general") answered by its first doctor on duty in connected mode.
         clinic = db.execute("""SELECT id FROM clinics WHERE active AND (id=%s OR department_code=%s)
             ORDER BY id=%s DESC, his_doctor LIMIT 1""",(intake.clinic,intake.clinic,intake.clinic)).fetchone()
@@ -370,7 +376,7 @@ def end_call(call: UUID, body: CloseCall):
             (call,hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
         if not row:
             raise HTTPException(404)
-        db.execute("UPDATE call_queue SET state='left' WHERE call_id=%s AND state='waiting'", (call,))
+        db.execute("UPDATE call_queue SET state='left', left_at=now() WHERE call_id=%s AND state='waiting'", (call,))
         # A hang-up before staff joined fails the open handoff, once; the row update gates the event.
         ended = db.execute("""UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL
                 AND ended_at IS NULL RETURNING joined_at""", (call,)).fetchone()
@@ -390,9 +396,182 @@ def wait_in_line(call: UUID, body: CloseCall):
         if not row:
             raise HTTPException(404)
         place = call_queue.check(db, call)
+        if place.get("urgent"):
+            # Said it was urgent while waiting: staff are alerted the moment the call opens, before any conversation.
+            db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (URGENT_WELCOME[row[0]], call))
+            request_handoff(db, call, "Urgency or distress")
     if place.get("admitted"):
         return {"admitted": True, "token": room_token(str(call), row[0], row[1]), "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL")}
     return place
+
+
+URGENT_WELCOME = {
+    "en-IN": "You told us this is urgent, so I have alerted the hospital staff to join this call. Please stay on the line. "
+             "If this is an emergency, hang up and dial 112 now.",
+    "hi-IN": "आपने बताया कि यह ज़रूरी है, इसलिए मैंने अस्पताल स्टाफ को इस कॉल पर जुड़ने के लिए सूचित किया है। कृपया लाइन पर "
+             "बने रहें। आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें।",
+}
+
+
+def waiting_call(db, call, secret):
+    """The caller's language and channel, if this secret belongs to a call that is (or was) in line."""
+    row = db.execute("""SELECT c.language, c.channel FROM calls c JOIN call_queue q ON q.call_id=c.id
+        WHERE c.id=%s AND c.close_digest=%s""", (call, hashlib.sha256(secret.encode()).hexdigest())).fetchone()
+    if not row:
+        raise HTTPException(404)
+    return row
+
+
+@app.post("/api/calls/{call}/urgent")
+def urgent_in_line(call: UUID, body: CloseCall):
+    """A waiting caller says it is urgent: to the front of the line, on a line kept for urgent callers, and handed to
+    staff as soon as the call opens. The answer always says to call 112 in an emergency."""
+    with psycopg.connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(870041)")
+        language, channel = waiting_call(db, call, body.secret)
+        if call_queue.mark_urgent(db, call):
+            audit.record(db, call, "queue.urgent")
+            if pager.configured():
+                threading.Thread(target=pager.send, args=("handoff.paged",), daemon=True).start()
+        place = call_queue.check(db, call)
+        if place.get("urgent"):
+            db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (URGENT_WELCOME[language], call))
+            request_handoff(db, call, "Urgency or distress")
+    message = ("If this is an emergency, hang up and dial 112 now. You are next in line for hospital staff."
+               if language == "en-IN" else "आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें। आप अस्पताल स्टाफ के लिए कतार में सबसे आगे हैं।")
+    if place.get("admitted"):
+        return {"admitted": True, "message": message, "token": room_token(str(call), language, channel),
+                "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL")}
+    return {**place, "message": message}
+
+
+class CallMeBack(BaseModel):
+    secret: str = Field(max_length=128)
+    phone: str = Field(min_length=10, max_length=20)
+
+
+@app.post("/api/calls/{call}/callback")
+def call_me_back(call: UUID, body: CallMeBack):
+    """A waiting caller would rather be called back: out of line, and a call-back request for staff (callbacks.py)."""
+    with psycopg.connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(870041)")
+        language, _ = waiting_call(db, call, body.secret)
+        state = db.execute("SELECT state FROM call_queue WHERE call_id=%s FOR UPDATE", (call,)).fetchone()[0]
+        if state not in ("waiting", "callback"):
+            raise HTTPException(409, "This caller is no longer waiting")
+        request_id = callbacks.request(db, call, body.phone, "queue", language, "Asked for a call back while waiting")
+        if call_queue.leave(db, call, "callback"):
+            audit.record(db, call, "queue.callback", request=request_id)
+    return {"callback": request_id, "message": callbacks.CONFIRM[language]}
+
+
+class CallbackAttempt(BaseModel):
+    result: Literal["reached", "no_answer", "busy", "left_message", "wrong_number"]
+    note: str = Field(default="", max_length=500)
+
+
+class CallbackNote(BaseModel):
+    note: str = Field(min_length=1, max_length=500)
+
+
+class CallbackClaim(BaseModel):
+    to: str | None = Field(default=None, max_length=80)
+
+
+class NewCallback(BaseModel):
+    phone: str = Field(min_length=10, max_length=20)
+    reason: str = Field(default="", max_length=200)
+    language: Literal["en-IN", "hi-IN"] = "en-IN"
+
+
+@app.get("/api/staff/callbacks", dependencies=[Depends(operator)])
+def callback_list(view: Literal["open", "closed"] = "open"):
+    with psycopg.connect() as db:
+        return JSONResponse(callbacks.listing(db, view), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/staff/callbacks")
+def callback_new(body: NewCallback, user=Depends(operator)):
+    with psycopg.connect() as db:
+        request_id = callbacks.request(db, None, body.phone, "staff", body.language, body.reason.strip())
+        callbacks.claim(db, request_id, user["username"])
+    return {"id": request_id}
+
+
+@app.post("/api/staff/callbacks/{request_id}/claim")
+def callback_claim(request_id: int, body: CallbackClaim = CallbackClaim(), user=Depends(operator)):
+    with psycopg.connect() as db:
+        return {"owner": callbacks.claim(db, request_id, user["username"], body.to)}
+
+
+@app.post("/api/staff/callbacks/{request_id}/attempts")
+def callback_attempt(request_id: int, body: CallbackAttempt, user=Depends(operator)):
+    with psycopg.connect() as db:
+        return callbacks.attempt(db, request_id, user["username"], body.result, body.note.strip() or None)
+
+
+@app.post("/api/staff/callbacks/{request_id}/notes")
+def callback_note(request_id: int, body: CallbackNote, user=Depends(operator)):
+    with psycopg.connect() as db:
+        callbacks.add_note(db, request_id, user["username"], body.note.strip())
+    return {"noted": True}
+
+
+@app.post("/api/staff/callbacks/{request_id}/cancel")
+def callback_cancel(request_id: int, body: CallbackNote, user=Depends(operator)):
+    with psycopg.connect() as db:
+        callbacks.cancel(db, request_id, user["username"], body.note.strip())
+    return {"state": "cancelled"}
+
+
+def process_usage():
+    """CPU seconds and resident memory of this API process (Linux /proc; None elsewhere)."""
+    try:
+        fields = Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()
+        ticks = os.sysconf("SC_CLK_TCK")
+        rss = int(Path("/proc/self/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+        return {"cpu_s": round((int(fields[11]) + int(fields[12])) / ticks, 2), "rss_mb": round(rss / 2**20, 1)}
+    except (OSError, ValueError, IndexError, AttributeError):
+        return {"cpu_s": None, "rss_mb": None}
+
+
+@app.get("/internal/metrics")
+def metrics(x_service_token: str = Header()):
+    """For load tests and monitoring: the model gate, the waiting line, database connections and this process."""
+    if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
+        raise HTTPException(403)
+    with psycopg.connect() as db:
+        connections = dict(db.execute("""SELECT coalesce(state, 'other'), count(*) FROM pg_stat_activity
+            WHERE datname = current_database() GROUP BY 1""").fetchall())
+        queue = call_queue.stats(db)
+    return {"model": model_gate.snapshot(), "queue": queue, "db_connections": connections,
+            "process": process_usage(), "leader": leader.state["leading"]}
+
+
+@app.get("/api/staff/system", dependencies=[Depends(operator)])
+def system_status():
+    """What each part of the service is doing, for the desk: the database, the hospital system, the model, LiveKit,
+    and whether this process runs the background jobs. Never secrets or addresses."""
+    status = {"database": True, "devNoPassword": DEV_NO_PASSWORD}
+    try:
+        with psycopg.connect(connect_timeout=3) as db:
+            db.execute("SELECT 1")
+    except psycopg.Error:
+        status["database"] = False
+    model = model_gate.snapshot()
+    status["model"] = {"breaker": model["breaker"], "inUse": model["in_use"], "places": model["places"],
+                       "queued": model["queued"], "busy": model["busy"], "failed": model["failed"]}
+    try:
+        status["hospital"] = (not hospital_link.connected()) or httpx.get(
+            os.environ["HOSPITAL_API_URL"].rstrip("/") + "/health", timeout=2).status_code == 200
+    except httpx.HTTPError:
+        status["hospital"] = False
+    try:
+        status["livekit"] = httpx.get(os.getenv("LIVEKIT_API_URL", "http://livekit:7880"), timeout=2).status_code < 500
+    except httpx.HTTPError:
+        status["livekit"] = False
+    status["backgroundJobsHere"] = leader.state["leading"]
+    return JSONResponse(status, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/internal/calls/{call}/language")
@@ -598,6 +777,9 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
             triage.assign(db, turn.call_id)
             return ""
         return request_handoff(db, turn.call_id, "Urgency or distress")
+    if not paused and turn_limited.get():
+        # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
+        return SLOW_DOWN
     if not paused and (asks_if_automated(turn.text) or asks_if_automated(words)):
         # Asked directly, the receptionist says what it is; the call goes on, and staff are one word away.
         return AUTOMATED
@@ -882,11 +1064,53 @@ def handle(turn: Turn, x_service_token: str = Header()):
 
 
 def run_turn(turn):
+    """One caller turn. The language model is never asked inside the turn's transaction: when the turn needs an answer
+    the model has not given before, its transaction is rolled back (releasing the call's row lock and the connection),
+    the model is asked, and the turn runs again with that answer ready (model_memory.NeedModel). A turn that has already
+    asked the hospital to change something asks the model in place instead, so that change is never made twice.
+
+    Per call: more than TURNS_PER_MINUTE turns a minute are answered from the rules only (the urgent screen still runs
+    first); after MODEL_CALLS_PER_CALL model answers, free speech the rules cannot place goes to staff."""
+    started = time.monotonic()
+    fetched = {}
+    ready = model_memory.ready.set(fetched)
+    try:
+        with model_gate.turn_budget():
+            for _ in range(3):
+                hospital_link.wrote.set(False)
+                try:
+                    return turn_once(turn, started)
+                except model_memory.NeedModel as need:
+                    if model_capped.get():
+                        fetched[(need.purpose, need.digest)] = model_gate.Busy("This call has used its model answers")
+                        continue
+                    try:
+                        fetched[(need.purpose, need.digest)] = need.model()
+                    except Exception as exc:  # seen by the turn where it asked, as if asked in place
+                        fetched[(need.purpose, need.digest)] = exc
+            model_memory.ready.set(None)  # a turn that keeps needing new answers asks in place
+            return turn_once(turn, started)
+    finally:
+        model_memory.ready.reset(ready)
+
+
+TURNS_PER_MINUTE = int(os.environ.get("TURNS_PER_MINUTE", "20"))
+MODEL_CALLS_PER_CALL = int(os.environ.get("MODEL_CALLS_PER_CALL", "40"))
+SLOW_DOWN = "Sorry, I am getting a lot at once. Please say that again, one request at a time."
+turn_limited = contextvars.ContextVar("turn_limited", default=False)
+model_capped = contextvars.ContextVar("model_capped", default=False)
+
+
+def turn_once(turn, started):
     with psycopg.connect() as db:
         state = db.execute("""SELECT offered,paused,language FROM calls WHERE id=%s AND closed_at IS NULL
             AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
         if not state:
             raise HTTPException(404)
+        recent, used = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
+            count(*) FILTER (WHERE decided_by = 'model') FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
+        turn_limited.set(recent >= TURNS_PER_MINUTE)
+        model_capped.set(used >= MODEL_CALLS_PER_CALL)
         fingerprint=hmac.digest(os.environ["SERVICE_TOKEN"].encode(), turn.text.strip().encode(), "sha256").hex()
         if state[1] and db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s
                 AND (joined_at IS NOT NULL OR resolved_at IS NOT NULL)""",(turn.call_id,)).fetchone():
@@ -906,7 +1130,6 @@ def run_turn(turn):
             if stale:
                 reply = "This request requires current verification."
         else:
-            started = time.monotonic()
             model_memory.decided.set("rules")
             reply = reply_for(db, turn, *state)
             # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
@@ -1065,8 +1288,7 @@ class CallbackResult(BaseModel):
 @app.post("/api/staff/visits/{ref}/callback/close")
 def finish_callback(ref: str, result: CallbackResult, user=Depends(operator)):
     with psycopg.connect() as db:
-        close_callback(db, ref, user, result.outcome)
-    return {"followUp": "Handled"}
+        return close_callback(db, ref, user, result.outcome)
 
 
 @app.post("/api/staff/visits/{ref}/records", dependencies=[Depends(operator)])
@@ -1123,8 +1345,10 @@ HANDOFF_PHASES = {"Queued":"requested","Accepted":"accepted","Staff accepted":"a
 
 def transfer_state(db,call):
     status = call_triage_state(db,call)
-    first, welcome = db.execute("SELECT first_time, welcome FROM calls WHERE id=%s", (call,)).fetchone() or (None, None)
-    return {"status":status,"phase":HANDOFF_PHASES.get(status),"firstTime":bool(first),"welcome":welcome}
+    first, welcome, urgent_line = db.execute("""SELECT c.first_time, c.welcome, coalesce(q.priority = 0, false)
+        FROM calls c LEFT JOIN call_queue q ON q.call_id = c.id WHERE c.id=%s""", (call,)).fetchone() or (None, None, False)
+    return {"status":status,"phase":HANDOFF_PHASES.get(status),"firstTime":bool(first),"welcome":welcome,
+            "urgentLine":urgent_line}
 
 
 def iso(value):

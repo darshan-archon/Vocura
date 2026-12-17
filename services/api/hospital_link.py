@@ -48,6 +48,9 @@ def connected():
 # patient messages, "sync" for the catalogue and change feed, "desk" for staff screens. The hospital keeps its own log
 # of what Vocura did (its Integrations page); desk reads are left out of it, as the screens poll every few seconds.
 source = contextvars.ContextVar("hospital_source", default="sync")
+# Set once this context has sent the hospital anything but a read. A caller turn that has asked the hospital to change
+# something keeps its transaction for the rest of the turn (main.run_turn), so that change is never made twice.
+wrote = contextvars.ContextVar("hospital_wrote", default=False)
 
 
 def request(method, path, key=None, **kwargs):
@@ -77,6 +80,8 @@ def patient_card(patient):
 
 
 def send(method, path, key=None, origin=None, **kwargs):
+    if method != "GET":
+        wrote.set(True)
     headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", ""), "X-Vocura-Source": origin or source.get()}
     if key:
         headers["Idempotency-Key"] = str(key)

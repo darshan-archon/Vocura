@@ -29,6 +29,19 @@ SAFE_AT_ONCE = {"intent": {"staff"}}
 AGREE = 2
 
 decided = contextvars.ContextVar("decided_by", default="rules")
+# Set by main.run_turn: model answers already fetched for this turn, keyed by (purpose, key). While it is set, a question
+# the memory cannot answer raises NeedModel instead of asking the model inside the caller's database transaction.
+ready = contextvars.ContextVar("model_ready", default=None)
+
+
+class NeedModel(BaseException):
+    """The turn needs the model. The caller rolls its transaction back, asks `model()` with no lock or connection held,
+    puts the answer (or the error) in `ready`, and runs the turn again. A BaseException, so that no `except Exception`
+    on the way out mistakes it for a failure."""
+
+    def __init__(self, purpose, digest, model):
+        super().__init__(purpose)
+        self.purpose, self.digest, self.model = purpose, digest, model
 
 
 def normalise(text):
@@ -74,11 +87,25 @@ def ask(db, purpose, text, model, evidence=None):
     if known is not None:
         decided.set("memory")
         return known
-    answer = model()
+    fetched = ready.get()
+    if fetched is not None and (purpose, digest) in fetched:
+        answer = fetched[(purpose, digest)]
+        if isinstance(answer, Exception):
+            raise answer
+    elif fetched is None or deferral_unsafe():
+        answer = model()
+    else:
+        raise NeedModel(purpose, digest, model)
     decided.set("model")
     with db.transaction():
         learn(db, purpose, digest, answer)
     return answer
+
+
+def deferral_unsafe():
+    """A turn that already asked the hospital to change something must not be rolled back and run again."""
+    import hospital_link
+    return hospital_link.wrote.get()
 
 
 def summary(db):

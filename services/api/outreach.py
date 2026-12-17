@@ -10,6 +10,11 @@ Messages are not sent between 9 pm and 8 am; they wait for the morning. Staff ca
 or stop one message. Just before sending, the visit is read again from the hospital: a message whose visit moved, was
 cancelled or changed state is expired instead of sent. The SMS goes out through the hospital system under an
 idempotency key, so a retry sends it once.
+
+Two separate facts are kept per message. `status` says what Vocura did: waiting, sent (the hospital system accepted it
+for sending), skipped, expired, or failed (the hospital refused it, or MAX_ATTEMPTS hand-overs failed; each failed
+hand-over waits longer before the next, RETRY_AFTER). `delivery` says what became of it: "queued at hospital" until the
+hospital's SMS gateway reports "delivered" or "failed" (read back by refresh_delivery). Sent is never shown as delivered.
 """
 import asyncio
 import logging
@@ -139,11 +144,41 @@ def send(db, draft, by, body=None):
         db.execute("UPDATE outreach SET status='expired', decided_at=now() WHERE id=%s", (draft,))
         return None
     text = " ".join((body or drafted).split())
-    hospital_link.send("POST", "/messages", key=f"outreach-{draft}", origin="messages",
-                       json={"patient_id": patient, "kind": HOSPITAL_KIND[kind], "body": text})
-    db.execute("""UPDATE outreach SET status='sent', body=%s, decided_by=%s, decided_at=now(), problem=NULL
-        WHERE id=%s""", (text, by, draft))
+    made = hospital_link.send("POST", "/messages", key=f"outreach-{draft}", origin="messages",
+                              json={"patient_id": patient, "kind": HOSPITAL_KIND[kind], "body": text})
+    db.execute("""UPDATE outreach SET status='sent', body=%s, decided_by=%s, decided_at=now(), problem=NULL,
+            delivery=%s, hospital_message=%s, attempts=attempts+1 WHERE id=%s""",
+               (text, by, DELIVERY.get(made.get("status"), "queued at hospital"), made.get("message_id"), draft))
     return text
+
+
+MAX_ATTEMPTS = 5
+RETRY_AFTER = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=15), timedelta(hours=1))
+DELIVERY = {"queued": "queued at hospital", "delivered": "delivered", "failed": "delivery failed"}
+
+
+def failed_attempt(db, draft, problem, final=False):
+    """Count one failed hand-over; the next waits longer, and after MAX_ATTEMPTS (or a refusal) the message fails."""
+    attempts = db.execute("""UPDATE outreach SET attempts=attempts+1, problem=%s,
+            retry_at=now() + CASE least(attempts, 3) WHEN 0 THEN %s WHEN 1 THEN %s WHEN 2 THEN %s ELSE %s END
+        WHERE id=%s RETURNING attempts""", (problem, *RETRY_AFTER, draft)).fetchone()[0]
+    if final or attempts >= MAX_ATTEMPTS:
+        db.execute("UPDATE outreach SET status='failed', decided_by='Vocura', decided_at=now() WHERE id=%s", (draft,))
+
+
+def refresh_delivery(db):
+    """Ask the hospital what became of messages it accepted in the last two days (its SMS gateway reports there)."""
+    rows = db.execute("""SELECT id, hospital_message FROM outreach WHERE status='sent' AND hospital_message IS NOT NULL
+        AND delivery='queued at hospital' AND decided_at > now() - interval '2 days' ORDER BY id LIMIT 200""").fetchall()
+    changed = 0
+    for draft, message in rows:
+        try:
+            status = hospital_link.read(f"/messages/{message}", origin="messages").get("status")
+        except hospital_link.Refused:
+            continue
+        if status in ("delivered", "failed"):
+            changed += db.execute("UPDATE outreach SET delivery=%s WHERE id=%s", (DELIVERY[status], draft)).rowcount
+    return changed
 
 
 def skip(db, draft, by):
@@ -158,7 +193,8 @@ def send_due(db, at=None):
     at = at or now()
     sent = 0
     rows = db.execute("""SELECT o.id, o.kind, o.visit_at, (o.drafted_at AT TIME ZONE 'Asia/Kolkata') FROM outreach o
-            JOIN outreach_rules r USING(kind) WHERE o.status='waiting' AND NOT r.paused ORDER BY o.visit_at, o.id""").fetchall()
+            JOIN outreach_rules r USING(kind) WHERE o.status='waiting' AND NOT r.paused
+              AND (o.retry_at IS NULL OR o.retry_at <= now()) ORDER BY o.visit_at, o.id""").fetchall()
     for draft, kind, visit_at, drafted in rows:
         if due_at(kind, visit_at, drafted) > at:
             continue
@@ -167,9 +203,11 @@ def send_due(db, at=None):
                 sent += send(db, draft, "Vocura") is not None
         except Gone:
             pass
-        except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused) as exc:
-            db.execute("UPDATE outreach SET problem=%s WHERE id=%s", (str(exc) or type(exc).__name__, draft))
-            break
+        except hospital_link.Refused as exc:  # this message cannot go (unknown patient...): fail it, carry on
+            failed_attempt(db, draft, str(exc) or "Refused", final=True)
+        except (hospital_link.Unreachable, hospital_link.Disabled) as exc:
+            failed_attempt(db, draft, str(exc) or type(exc).__name__)
+            break  # the hospital is down for everyone: try the rest next round
     return sent
 
 
@@ -177,6 +215,7 @@ def check():
     with psycopg.connect() as db:
         plan(db)
         send_due(db)
+        refresh_delivery(db)
 
 
 async def worker():
@@ -192,12 +231,13 @@ def listing(db, view, patient=None):
     """Messages still to go ("due", soonest first, each with the time it goes) or recently sent or stopped."""
     due = view == "due"
     rows = db.execute(f"""SELECT id, kind, reference, patient, patient_name, mrn, language, visit_at, doctor, department,
-            body, status, drafted_at AT TIME ZONE 'Asia/Kolkata', decided_by, decided_at, problem FROM outreach
+            body, status, drafted_at AT TIME ZONE 'Asia/Kolkata', decided_by, decided_at, problem, delivery, attempts
+        FROM outreach
         WHERE {"status='waiting'" if due else "status<>'waiting' AND decided_at>now()-interval '7 days'"}
           AND (%(patient)s::bigint IS NULL OR patient=%(patient)s)
         ORDER BY {"visit_at, id" if due else "decided_at DESC, id DESC"} LIMIT 400""", {"patient": patient}).fetchall()
     keys = ("id", "kind", "reference", "patient", "name", "mrn", "language", "visitAt", "doctor", "department", "body",
-            "status", "draftedAt", "decidedBy", "decidedAt", "problem")
+            "status", "draftedAt", "decidedBy", "decidedAt", "problem", "delivery", "attempts")
     items = [dict(zip(keys, row)) for row in rows]
     for item in items:
         if due:

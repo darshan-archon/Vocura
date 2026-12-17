@@ -2,6 +2,8 @@ import re
 
 from fastapi import HTTPException
 
+import audit
+
 from intake import CONFIRM
 
 
@@ -113,12 +115,41 @@ def update_visit(db, ref, target):
         WHERE ref=%s""", (target, target, ref))
 
 
+NOT_REACHED = {"Left message", "Unable to reach patient"}
+PASSED_ON = {"Referred to reception", "Passed to another staff member"}
+MAX_TRIES = 3
+
+
 def close_callback(db, ref, user, outcome):
+    """Record what came of a post-visit call-back. Only "Reached patient" handles it. A try that did not reach the
+    patient is counted (after MAX_TRIES it closes as not reached); passing it on gives it another owner. Each step is
+    on the booking's call trail (audit)."""
     db.execute("SELECT ref FROM visits WHERE ref=%s FOR UPDATE",(ref,))
-    item = db.execute("SELECT owner,outcome FROM followups WHERE ref=%s FOR UPDATE",(ref,)).fetchone()
+    item = db.execute("SELECT owner,outcome,attempts FROM followups WHERE ref=%s FOR UPDATE",(ref,)).fetchone()
     if not item or item[1] not in (None,outcome):
         raise HTTPException(409,"No matching callback is available to close.")
-    if item[1] is None:
-        db.execute("UPDATE followups SET outcome=%s,closed_by=%s,closed_at=now() WHERE ref=%s",
-                   (outcome,user["username"],ref))
-        db.execute("UPDATE visits SET follow_up='Handled' WHERE ref=%s AND status='Completed'",(ref,))
+    if item[1] is not None:
+        return {"followUp": "Handled", "attempts": item[2]}
+    call = db.execute("SELECT call_id FROM bookings WHERE ref=%s", (ref,)).fetchone()
+    trail = (lambda kind, **data: audit.record(db, call[0], kind, ref=ref, by=user["username"], **data)) if call and call[0] \
+        else (lambda kind, **data: None)
+    if outcome in NOT_REACHED:
+        tries = item[2] + 1
+        db.execute("UPDATE followups SET attempts=%s,last_attempt=%s,last_attempt_at=now(),owner=%s WHERE ref=%s",
+                   (tries, outcome, user["username"], ref))
+        trail("followup.attempted", result=outcome, attempt=tries)
+        if tries < MAX_TRIES:
+            return {"followUp": "Requested", "attempts": tries}
+        outcome = f"Not reached after {tries} tries"
+    elif outcome in PASSED_ON:
+        other = db.execute("""SELECT a.username FROM staff_accounts a WHERE active AND a.username<>%s
+            ORDER BY (SELECT count(*) FROM followups f WHERE f.owner=a.username AND f.outcome IS NULL),a.username
+            LIMIT 1""", (item[0] or user["username"],)).fetchone()
+        if other:
+            db.execute("UPDATE followups SET owner=%s WHERE ref=%s", (other[0], ref))
+            trail("followup.reassigned", to=other[0])
+            return {"followUp": "Requested", "attempts": item[2], "owner": other[0]}
+    db.execute("UPDATE followups SET outcome=%s,closed_by=%s,closed_at=now() WHERE ref=%s",
+               (outcome,user["username"],ref))
+    db.execute("UPDATE visits SET follow_up='Handled' WHERE ref=%s AND status='Completed'",(ref,))
+    return {"followUp": "Handled", "attempts": item[2]}

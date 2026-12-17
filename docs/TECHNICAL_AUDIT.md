@@ -21,6 +21,29 @@ run; no number here is a measured capacity.**
 > parking, pharmacy hours) now skip the safety screen. The README's "Measured on the development laptop" has the
 > figures and the reason connection pooling is deferred.
 
+> **Update, 18 Dec 2026: backend, queue and scale work.** Each earlier finding was re-checked against the code, then
+> fixed or measured. Details and figures are in the README ("Safeguards for running with real staff", "Measured on the
+> development laptop").
+>
+> | Earlier finding | Re-checked | Now |
+> |---|---|---|
+> | CPU-only model is the bottleneck | Confirmed by measurement: 3.8 s a request at p50, 7.6 s at p95 with two in flight | Unchanged (hardware). Turn budget of 10 s, priority for the safety screen, circuit breaker |
+> | Stand-in concurrency test passed | Confirmed; it did not test a serial model or the database | `check_load.py` (stand-in or real, before/after) and `check_two_apis.py` |
+> | Real model runs one request at a time | Confirmed by measurement (requests queue inside the model host) | Gate matches it; overload goes to staff in under 10 s |
+> | Some model calls already removed | Confirmed (everyday lines, urgent words) | Plus per-call caps: 20 turns a minute, 40 model answers a call |
+> | Pooling not needed yet | Confirmed: 2 connections served 20 callers | Still no pool; role connection caps 60 and 25 |
+> | Phone callers have no hold queue | Confirmed: refused with 429, then hung up | Held with spoken place, 1 for a call back, 9 for urgent |
+> | Turn transactions are long | Confirmed: row lock and transaction held through every model call | Model calls run outside the transaction; 12 → 0 held at 12 callers |
+> | Security hardening incomplete | Confirmed | Password bypass refused in production or pilot; DB timeouts; still no TLS |
+> | End-to-end capacity unknown | Still true beyond one laptop | Measured on this laptop only; not a capacity figure |
+>
+> Also fixed: background jobs ran in every API process (now one leader, with take-over); call-back requests had no
+> owner, tries or states, and "Unable to reach patient" closed a follow-up; a reminder the hospital accepted was shown
+> as sent with no delivery state; no per-caller, per-device or per-number limits; urgent callers waited behind routine
+> ones. Still open: TLS; per-address limits behind the web proxy (it does not forward addresses); an SMS gateway and
+> its delivery receipts; the hospital API's own calls inside a turn transaction (bounded at 5 s each, with idempotency
+> keys); one voice worker host; one Postgres with no replica; encrypted backups.
+
 Status words used throughout:
 
 | Word | Meaning |
@@ -712,10 +735,11 @@ GPU server.
 
 ### What this audit could not verify
 
-- The real capacity of anything: no load test has been run.
-- Postgres `max_connections` and memory settings of the running container (run `SHOW max_connections;`).
+- The real capacity of a deployment. Load was measured on one development laptop only (README); re-run
+  `check_load.py` on the target machine.
+- Postgres memory settings of the running container (`max_connections` is 100; the app roles are capped at 60 and 25).
 - Ollama's host configuration (`OLLAMA_NUM_PARALLEL`, GPU/CPU, memory).
 - Sarvam's concurrency and rate limits for these keys.
 - LiveKit Agents' default load threshold and crash re-dispatch behaviour in version 1.9.1 (check the framework docs or test L6).
-- Whether lock 870042 is actually held across an LLM call in common turns. That depends on whether an audit event is
-  recorded before the model call in that turn's path. Measure with `pg_locks` under L2.
+- Sarvam's and Twilio's behaviour under many simultaneous calls; no real phone number or speech session was used in
+  the load tests. (Lock 870042 is no longer held across a model call: model calls now run outside the transaction.)

@@ -155,11 +155,18 @@ class Hospital:
             if body["kind"] not in ("verification", "reminder", "follow-up", "no-show"):
                 return self.reply(422, {"detail": "kind"})
             def write():
-                self.messages.append({"patient_id": body["patient_id"], "kind": body["kind"], "body": body["body"]})
-                return 201, {"sent": True}
+                self.messages.append({"patient_id": body["patient_id"], "kind": body["kind"], "body": body["body"],
+                                      "status": "queued"})
+                return 201, {"sent": True, "message_id": len(self.messages), "status": "queued"}
             if key:
                 return self.once(key, write)
             return self.reply(*write())
+        if parts[0] == "messages" and len(parts) == 2 and request.method == "GET":
+            number = int(parts[1])
+            if not 1 <= number <= len(self.messages):
+                return self.reply(404, {"error": "unknown_message"})
+            return self.reply(200, {"id": number, "kind": self.messages[number - 1]["kind"],
+                                    "status": self.messages[number - 1].get("status", "queued")})
         if path == "/messages":
             rows = [m for m in self.messages if query.get("patient") in (None, str(m["patient_id"]))]
             return self.reply(200, [{"id": i, "at": now.isoformat(), "kind": m["kind"], "body": m.get("body", ""),

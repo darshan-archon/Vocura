@@ -511,3 +511,77 @@ CREATE TABLE IF NOT EXISTS call_queue (
   admitted_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS call_queue_waiting ON call_queue(enqueued_at) WHERE state = 'waiting';
+
+-- Dec 2026, backend hardening. Every change below only adds (columns with defaults, new tables, indexes, a wider
+-- CHECK), so an older API version keeps working on this schema and nothing is lost going back.
+
+-- The waiting line takes phone callers too, puts a caller who says it is urgent first, and lets a caller leave the
+-- line for a call back (call_queue.py, callbacks.py).
+ALTER TABLE call_queue ADD COLUMN IF NOT EXISTS priority smallint NOT NULL DEFAULT 1;  -- 0 urgent, 1 everyone else
+ALTER TABLE call_queue ADD COLUMN IF NOT EXISTS urgent_at timestamptz;
+ALTER TABLE call_queue ADD COLUMN IF NOT EXISTS left_at timestamptz;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'call_queue'::regclass AND conname = 'call_queue_state_check'
+                 AND pg_get_constraintdef(oid) LIKE '%callback%') THEN
+    ALTER TABLE call_queue DROP CONSTRAINT IF EXISTS call_queue_state_check;
+    ALTER TABLE call_queue ADD CONSTRAINT call_queue_state_check
+      CHECK (state IN ('waiting', 'admitted', 'left', 'expired', 'callback'));
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS call_queue_order ON call_queue(priority, enqueued_at) WHERE state = 'waiting';
+
+-- Call-back requests with an owner, a state, tries and a trail (callbacks.py). Only "completed" means the caller was
+-- reached; a note never changes the state. The phone number is cleared when the request closes.
+CREATE TABLE IF NOT EXISTS callback_requests (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  call_id uuid REFERENCES calls ON DELETE SET NULL,
+  source text NOT NULL CHECK (source IN ('queue', 'handoff', 'staff')),
+  phone text,
+  language text NOT NULL DEFAULT 'en-IN',
+  reason text NOT NULL DEFAULT '',
+  urgent boolean NOT NULL DEFAULT false,
+  state text NOT NULL DEFAULT 'queued'
+    CHECK (state IN ('queued', 'assigned', 'attempted', 'completed', 'unreachable', 'cancelled')),
+  owner text REFERENCES staff_accounts(username),
+  attempts integer NOT NULL DEFAULT 0,
+  next_attempt_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz, closed_by text, outcome text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS callback_one_open_per_call ON callback_requests(call_id)
+  WHERE state IN ('queued', 'assigned', 'attempted');
+CREATE INDEX IF NOT EXISTS callback_open ON callback_requests(urgent DESC, next_attempt_at)
+  WHERE state IN ('queued', 'assigned', 'attempted');
+CREATE TABLE IF NOT EXISTS callback_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  request_id bigint NOT NULL REFERENCES callback_requests ON DELETE CASCADE,
+  at timestamptz NOT NULL DEFAULT now(), by text, action text NOT NULL, result text, note text
+);
+CREATE INDEX IF NOT EXISTS callback_events_by_request ON callback_events(request_id, id);
+
+-- Post-visit follow-ups (visits.py): a try that did not reach the patient is counted, not taken as handled.
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS last_attempt text;
+ALTER TABLE followups ADD COLUMN IF NOT EXISTS last_attempt_at timestamptz;
+
+-- Patient messages (outreach.py): "sent" means the hospital system accepted it for sending; whether the phone got it
+-- is `delivery`, which only the hospital's SMS gateway can confirm. Failed hand-overs are retried with a growing wait.
+ALTER TABLE outreach ADD COLUMN IF NOT EXISTS delivery text NOT NULL DEFAULT 'not sent';
+ALTER TABLE outreach ADD COLUMN IF NOT EXISTS hospital_message bigint;
+ALTER TABLE outreach ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
+ALTER TABLE outreach ADD COLUMN IF NOT EXISTS retry_at timestamptz;
+UPDATE outreach SET delivery = 'queued at hospital' WHERE status = 'sent' AND delivery = 'not sent';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'outreach'::regclass AND conname = 'outreach_status_check'
+                 AND pg_get_constraintdef(oid) LIKE '%failed%') THEN
+    ALTER TABLE outreach DROP CONSTRAINT IF EXISTS outreach_status_check;
+    ALTER TABLE outreach ADD CONSTRAINT outreach_status_check
+      CHECK (status IN ('waiting', 'sent', 'skipped', 'expired', 'failed'));
+  END IF;
+END $$;
+
+-- Request limits shared by every API process (limits.py): one row per key and minute window.
+CREATE TABLE IF NOT EXISTS rate_counters (
+  key text NOT NULL, window_start timestamptz NOT NULL, hits integer NOT NULL DEFAULT 1,
+  PRIMARY KEY (key, window_start)
+);

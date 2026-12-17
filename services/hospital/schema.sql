@@ -97,3 +97,13 @@ CREATE INDEX IF NOT EXISTS patients_phone_trgm ON patients USING gin (phone publ
 -- The date-of-birth lockout counts recent failures per patient; bill and report status read orders per visit.
 CREATE INDEX IF NOT EXISTS verification_failures_recent ON verification_failures(patient_id, at);
 CREATE INDEX IF NOT EXISTS lab_orders_by_appointment ON lab_orders(appointment_id);
+
+-- Dec 2026: an SMS is "queued" when written here; only the SMS gateway can say "delivered" or "failed"
+-- (POST /api/v1/messages/{id}/delivery). This mock has no gateway, so its messages stay queued.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'queued';
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS status_at timestamptz;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'messages'::regclass AND conname = 'messages_status_check') THEN
+    ALTER TABLE messages ADD CONSTRAINT messages_status_check CHECK (status IN ('queued', 'delivered', 'failed'));
+  END IF;
+END $$;

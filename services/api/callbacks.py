@@ -1,0 +1,153 @@
+"""Call-back requests: a caller who would rather be called back than wait in line, with an owner and a trail.
+
+A request comes from the waiting line (a browser caller asks on the waiting page; a phone caller presses 1) or from staff.
+States, and the only ways between them:
+
+    queued ──claim──> assigned ──try──> attempted ──try──> ... ──> completed      (reached the caller: the only "done")
+       │                  │                 │                 └──> unreachable    (MAX_ATTEMPTS tries, or a wrong number)
+       └──────────────────┴─────────────────┴──cancel──> cancelled               (the caller withdrew, or staff closed it)
+
+A try that does not reach the caller (no answer, busy, a message left) counts, and the next try is due after a growing
+wait (BACKOFF). A note is only a note: it never changes the state, so writing "called, no answer" cannot close a request.
+Every change is a row in callback_events (who, when, what, the note), and an audit event on the call it came from.
+
+The phone number is kept only while the request is open, and is cleared when it closes. Nothing here promises the caller
+medical help: the waiting line and the call-back confirmation both say to call 112 in an emergency.
+"""
+import re
+from datetime import timedelta
+
+from fastapi import HTTPException
+
+import audit
+
+OPEN = ("queued", "assigned", "attempted")
+RESULTS = {"reached": "completed", "no_answer": "attempted", "busy": "attempted", "left_message": "attempted",
+           "wrong_number": "unreachable"}
+BACKOFF = (timedelta(minutes=30), timedelta(hours=2), timedelta(hours=6))
+MAX_ATTEMPTS = 3
+CONFIRM = {
+    "en-IN": "We will call you back on this number. If this is an emergency, hang up and dial 112 now.",
+    "hi-IN": "हम आपको इसी नंबर पर वापस कॉल करेंगे। आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें।",
+}
+
+
+def phone_digits(value):
+    """A ten-digit Indian mobile number from what a caller typed or the phone network gave, else None."""
+    digits = re.sub(r"\D", "", value or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    return digits if len(digits) == 10 and digits[0] in "6789" else None
+
+
+def event(db, request_id, action, by=None, result=None, note=None):
+    db.execute("INSERT INTO callback_events(request_id, by, action, result, note) VALUES (%s,%s,%s,%s,%s)",
+               (request_id, by, action, result, note))
+    call = db.execute("SELECT call_id FROM callback_requests WHERE id=%s", (request_id,)).fetchone()
+    if call and call[0]:
+        audit.record(db, call[0], "callback." + action, request=request_id,
+                     **({"by": by} if by else {}), **({"result": result} if result else {}))
+
+
+def request(db, call_id, phone, source="queue", language="en-IN", reason="", urgent=False):
+    """Open a request (or return the call's open one). Returns its id."""
+    digits = phone_digits(phone)
+    if not digits:
+        raise HTTPException(422, "A 10-digit mobile number is needed for a call back")
+    row = db.execute("""INSERT INTO callback_requests(call_id, source, phone, language, reason, urgent)
+        VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (call_id) WHERE state IN ('queued','assigned','attempted') DO NOTHING
+        RETURNING id""", (call_id, source, digits, language, reason, urgent)).fetchone()
+    if row:
+        event(db, row[0], "requested")
+        return row[0]
+    return db.execute("""SELECT id FROM callback_requests WHERE call_id=%s
+        AND state IN ('queued','assigned','attempted')""", (call_id,)).fetchone()[0]
+
+
+def locked(db, request_id):
+    row = db.execute("SELECT state, owner, attempts FROM callback_requests WHERE id=%s FOR UPDATE",
+                     (request_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "No such call-back request")
+    if row[0] not in OPEN:
+        raise HTTPException(409, "This call-back request is already closed")
+    return row
+
+
+def claim(db, request_id, user, to=None):
+    """Take a request (or pass it to `to`). One owner at a time: someone else's request is passed on, not taken."""
+    state, owner, _ = locked(db, request_id)
+    target = to or user
+    if owner not in (None, user) and to is None:
+        raise HTTPException(409, f"{owner} owns this call-back. Ask them to pass it to you.")
+    if to and not db.execute("SELECT 1 FROM staff_accounts WHERE username=%s AND active", (to,)).fetchone():
+        raise HTTPException(422, "Unknown staff member")
+    db.execute("UPDATE callback_requests SET owner=%s, state=CASE WHEN state='queued' THEN 'assigned' ELSE state END "
+               "WHERE id=%s", (target, request_id))
+    event(db, request_id, "assigned", by=user, note=None if target == user else "passed to " + target)
+    return target
+
+
+def attempt(db, request_id, user, result, note=None):
+    """Record one try. Only `reached` completes the request."""
+    if result not in RESULTS:
+        raise HTTPException(422, "Unknown result")
+    state, owner, attempts = locked(db, request_id)
+    if owner not in (None, user):
+        raise HTTPException(409, f"{owner} owns this call-back")
+    attempts += 1
+    after = RESULTS[result]
+    if after == "attempted" and attempts >= MAX_ATTEMPTS:
+        after = "unreachable"
+    closing = after in ("completed", "unreachable")
+    db.execute("""UPDATE callback_requests SET owner=%s, attempts=%s, state=%s,
+            next_attempt_at=now() + %s, closed_at=CASE WHEN %s THEN now() END, closed_by=CASE WHEN %s THEN %s END,
+            outcome=CASE WHEN %s THEN %s END, phone=CASE WHEN %s THEN NULL ELSE phone END
+        WHERE id=%s""", (user, attempts, after, BACKOFF[min(attempts, len(BACKOFF)) - 1], closing, closing, user,
+                        closing, result, closing, request_id))
+    event(db, request_id, after if closing else "attempted", by=user, result=result, note=note)
+    return {"state": after, "attempts": attempts}
+
+
+def add_note(db, request_id, user, note):
+    """A note on an open request. It never changes the state."""
+    locked(db, request_id)
+    event(db, request_id, "noted", by=user, note=note)
+
+
+def cancel(db, request_id, user, reason):
+    locked(db, request_id)
+    db.execute("""UPDATE callback_requests SET state='cancelled', closed_at=now(), closed_by=%s, outcome=%s, phone=NULL
+        WHERE id=%s""", (user, reason, request_id))
+    event(db, request_id, "cancelled", by=user, note=reason)
+
+
+def listing(db, view="open"):
+    """Open requests (urgent first, then the next due) or those closed in the last seven days, each with its trail."""
+    open_view = view == "open"
+    rows = db.execute(f"""SELECT id, call_id, source, phone, language, reason, urgent, state, owner, attempts,
+            next_attempt_at, created_at, closed_at, closed_by, outcome, next_attempt_at <= now() FROM callback_requests
+        WHERE {"state IN ('queued','assigned','attempted')" if open_view else
+               "state NOT IN ('queued','assigned','attempted') AND closed_at > now() - interval '7 days'"}
+        ORDER BY {"urgent DESC, next_attempt_at, id" if open_view else "closed_at DESC"} LIMIT 300""").fetchall()
+    keys = ("id", "call", "source", "phone", "language", "reason", "urgent", "state", "owner", "attempts",
+            "nextAttemptAt", "createdAt", "closedAt", "closedBy", "outcome", "due")
+    items = [{k: (v.isoformat() if hasattr(v, "isoformat") else str(v) if k == "call" and v else v)
+              for k, v in zip(keys, row)} for row in rows]
+    trail = {}
+    for request_id, at, by, action, result, note in db.execute("""SELECT request_id, at, by, action, result, note
+            FROM callback_events WHERE request_id = ANY(%s) ORDER BY id""", ([i["id"] for i in items],)):
+        trail.setdefault(request_id, []).append({"at": at.isoformat(), "by": by, "action": action, "result": result,
+                                                 "note": note})
+    for item in items:
+        item["trail"] = trail.get(item["id"], [])
+    return items
+
+
+def forget(db, keep_days):
+    """Retention: notes on requests closed more than keep_days ago lose their words (what happened stays)."""
+    return db.execute("""UPDATE callback_events e SET note = NULL FROM callback_requests r
+        WHERE r.id = e.request_id AND e.note IS NOT NULL AND r.closed_at < now() - make_interval(days => %s)""",
+                      (keep_days,)).rowcount

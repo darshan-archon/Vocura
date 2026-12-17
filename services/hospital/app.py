@@ -145,8 +145,8 @@ def when(starts, language):
 
 def send(db, patient_id, kind, body, source):
     phone = db.execute("SELECT phone FROM patients WHERE id=%s", (patient_id,)).fetchone()[0]
-    db.execute("INSERT INTO messages(patient_id,phone,kind,body,source) VALUES (%s,%s,%s,%s,%s)",
-               (patient_id, phone, kind, body, source))
+    return db.execute("INSERT INTO messages(patient_id,phone,kind,body,source) VALUES (%s,%s,%s,%s,%s) RETURNING id",
+                      (patient_id, phone, kind, body, source)).fetchone()[0]
 
 
 def notify(db, appointment_id, kind, source):
@@ -580,8 +580,9 @@ def message(body: Message, key: str | None = Header(None, alias="Idempotency-Key
         def write():
             if not db.execute("SELECT 1 FROM patients WHERE id=%s", (body.patient_id,)).fetchone():
                 raise ApiError(404, "unknown_patient")
-            send(db, body.patient_id, body.kind, body.body, "voice reception")
-            return 201, {"sent": True, "patient_id": body.patient_id}
+            made = send(db, body.patient_id, body.kind, body.body, "voice reception")
+            # "sent" is kept for older clients; it means accepted for sending. Delivery is reported by the gateway.
+            return 201, {"sent": True, "patient_id": body.patient_id, "message_id": made, "status": "queued"}
         if key:
             return attempt(db, "messages:" + key, "message", write)
         status, data = write()
@@ -724,14 +725,41 @@ def today_counts():
     return dict(zip(("booked_by_voice", "booked_at_desk", "registered_by_voice", "messages_by_voice"), row))
 
 
+@api.get("/messages/{message_id}")
+def message_status(message_id: int):
+    """Whether one SMS was delivered: queued until the SMS gateway reports delivered or failed."""
+    with connect() as db:
+        row = db.execute("SELECT id, kind, status, status_at, created_at FROM messages WHERE id=%s", (message_id,)).fetchone()
+    if not row:
+        raise ApiError(404, "unknown_message")
+    return {"id": row[0], "kind": row[1], "status": row[2], "status_at": row[3] and row[3].isoformat(),
+            "created_at": row[4].isoformat()}
+
+
+class Delivery(BaseModel):
+    status: Literal["delivered", "failed"]
+
+
+@api.post("/messages/{message_id}/delivery")
+def message_delivery(message_id: int, body: Delivery):
+    """The SMS gateway's delivery receipt. A final state is never changed again."""
+    with connect() as db:
+        row = db.execute("""UPDATE messages SET status=%s, status_at=now() WHERE id=%s AND status='queued'
+            RETURNING id""", (body.status, message_id)).fetchone()
+        if not row and not db.execute("SELECT 1 FROM messages WHERE id=%s", (message_id,)).fetchone():
+            raise ApiError(404, "unknown_message")
+    return {"id": message_id, "status": body.status if row else "unchanged"}
+
+
 @api.get("/messages")
 def sent_messages(limit: int = Query(60, ge=1, le=200), patient: int | None = None):
     with connect() as db:
-        rows = db.execute("""SELECT m.id, m.created_at, m.kind, m.body, m.source, p.id, p.full_name, p.mrn
+        rows = db.execute("""SELECT m.id, m.created_at, m.kind, m.body, m.source, p.id, p.full_name, p.mrn, m.status
             FROM messages m LEFT JOIN patients p ON p.id=m.patient_id
             WHERE %s::bigint IS NULL OR m.patient_id=%s ORDER BY m.id DESC LIMIT %s""", (patient, patient, limit)).fetchall()
     return [{"id": i, "at": at.isoformat(), "kind": kind, "body": shown(kind, body), "source": source,
-             "patient": card(p, name, mrn) if p else None} for i, at, kind, body, source, p, name, mrn in rows]
+             "patient": card(p, name, mrn) if p else None, "status": status}
+            for i, at, kind, body, source, p, name, mrn, status in rows]
 
 
 @api.get("/activity")
