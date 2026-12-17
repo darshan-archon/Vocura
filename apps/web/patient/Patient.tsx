@@ -9,6 +9,7 @@ import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identi
 import Microphone from './Microphone'
 import FreeTimes from './FreeTimes'
 import Prepare from './Prepare'
+import Wayfinding from '../ui/Wayfinding'
 import {STATE, T, type Lang} from './copy'
 
 type Access = {call: string, secret: string}
@@ -182,14 +183,18 @@ export default function Patient() {
     </header>
     <p className="emergency-band" role="note"><Icon name="alert"/><span>{t.emergency999}</span></p>
 
+    {!active && !ended && <section className="pt-hero" aria-labelledby="pt-title">
+      <div className="pt-hero-text">
+        <h1 id="pt-title">{t.title}</h1>
+        <p className="lede">{t.lede}</p>
+        <p className="disclosure"><Icon name="info"/>{t.disclosure}</p>
+      </div>
+      <Wayfinding labels className="hero-lines"/>
+    </section>}
+
     <main className="pt-main" inert={sheet}>
       <div className="call-col">
       <section className={'call stage' + (active ? ' on' : '') + ' s-' + state} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
-        {!active && !ended && <div className="call-intro">
-          <h1>{t.title}</h1>
-          <p className="lede">{t.lede}</p>
-          <p className="disclosure"><Icon name="info"/>{t.disclosure}</p>
-        </div>}
         {(active || ended) && <h1 className="sr">{t.title}</h1>}
 
         <div className="line">
@@ -231,7 +236,6 @@ export default function Patient() {
         {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}
         {!hospital?.connected && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
         <p className="fine">{t.consent}</p>
-        <p className="fine credit">{lang === 'hi' ? 'रिसेप्शन सेवा: Vocura' : 'Reception by Vocura'}</p>
       </aside>
     </main>
 

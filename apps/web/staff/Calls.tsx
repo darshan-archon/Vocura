@@ -107,7 +107,7 @@ function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () =
 export function TranscriptPanel({call, close}: {call: string, close?: () => void}) {
   const found = usePoll<Transcript>('/api/staff/calls/' + call + '/transcript', 5000)
   const t = found.data
-  return <Panel title="What was said" className="transcript" aside={close && <button className="icon-btn" aria-label="Close the transcript" onClick={close}><Icon name="x"/></button>}>
+  return <Panel title="What was said" icon="text" tone="t-calls" className="transcript" aside={close && <button className="icon-btn" aria-label="Close the transcript" onClick={close}><Icon name="x"/></button>}>
     {found.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{found.error}</p>
       : !t ? <p className="muted" role="status">Loading the conversation…</p> : <>
       <div className="transcript-head">
@@ -129,7 +129,7 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
 }
 
 function Unanswered({items, open}: {items: History['unanswered'] | null, open: (call: string) => void}) {
-  return <Panel title="Questions not answered" count={items?.length || null}>
+  return <Panel title="Questions not answered" icon="info" tone="t-depts" count={items?.length || null}>
     <p className="muted">Last 7 days. Add these to the hospital guide.</p>
     {items === null ? <p className="muted">Loading…</p> : items.length ? <ul className="asked-list">{items.map(item => <li key={item.call + item.at}>
       <p>“{item.said}”</p><button className="linkish" onClick={() => open(item.call)}>Open the call</button><time className="muted num">{stamp(item.at)}</time></li>)}</ul>

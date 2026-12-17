@@ -100,7 +100,7 @@ export function MessageSwitches() {
     try { rules.setData(await act<Rule[]>('/api/staff/outreach/rules', {kind, paused}, 'PUT')); setNote({ok: true, text: KIND[kind].title + (paused ? ' messages are paused.' : ' messages go out again.')}) }
     catch (e) { setNote({ok: false, text: (e as Error).message}) }
   }
-  return <Panel title="Texts to patients">
+  return <Panel title="Texts to patients" icon="send" tone="t-msgs">
     <ul className="rules">{KINDS.map(kind => {
       const rule = rules.data?.find(r => r.kind === kind)
       return <li key={kind}>

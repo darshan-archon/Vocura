@@ -25,16 +25,25 @@ installStaffFetch()
 export type LinkState = {connected: boolean, enabled?: boolean, problem?: string | null}
 export type Desk = {link: LinkState | null, phones: boolean | null, go: (view: string, query?: string) => void}
 
-type View = {id: string, label: string, icon: IconName}
+// Each page keeps one colour, on its menu tile and its page title, so the eye learns where it is.
+type View = {id: string, label: string, icon: IconName, group: string, tone: string, hint: string}
 const VIEWS: View[] = [
-  {id: 'live', label: 'Live', icon: 'wave'},
-  {id: 'calls', label: 'Calls', icon: 'phone'},
-  {id: 'appointments', label: 'Appointments', icon: 'cal'},
-  {id: 'departments', label: 'Departments', icon: 'stetho'},
-  {id: 'patients', label: 'Patients', icon: 'people'},
-  {id: 'messages', label: 'Messages', icon: 'send'},
-  {id: 'settings', label: 'Settings', icon: 'sliders'},
+  {id: 'live', label: 'Live', icon: 'wave', group: 'Right now', tone: 't-live', hint: 'Who needs you, who is on the line, and the day so far'},
+  {id: 'calls', label: 'Calls', icon: 'phone', group: 'Right now', tone: 't-calls', hint: 'Every call and what was said'},
+  {id: 'appointments', label: 'Appointments', icon: 'cal', group: 'Hospital', tone: 't-appts', hint: 'The hospital appointment book'},
+  {id: 'departments', label: 'Departments', icon: 'stetho', group: 'Hospital', tone: 't-depts', hint: 'Each department, its doctors and their day'},
+  {id: 'patients', label: 'Patients', icon: 'people', group: 'Hospital', tone: 't-people', hint: 'Find anyone in the hospital records'},
+  {id: 'messages', label: 'Messages', icon: 'send', group: 'Desk', tone: 't-msgs', hint: 'Texts to patients'},
+  {id: 'settings', label: 'Settings', icon: 'sliders', group: 'Desk', tone: 't-settings', hint: 'Alerts, texts and connected screens'},
 ]
+const GROUPS = [...new Set(VIEWS.map(v => v.group))]
+
+// A clock that ticks once a minute, in hospital time.
+function useClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t) }, [])
+  return now
+}
 // Old bookmarks keep working.
 const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', followups: 'messages', visits: 'messages', 'callback-desk': 'messages',
   records: 'patients', verify: 'patients', registry: 'patients', link: 'settings', coverage: 'settings', guides: 'settings'}
@@ -48,7 +57,7 @@ function resolve(hash: string) {
 export function linkWords(link: LinkState | null): {tone: 'ok' | 'bad' | 'off', text: string, more?: string} | null {
   if (!link) return null
   if (!link.connected) return {tone: 'off', text: 'Vocura bookings only', more: 'No hospital system is connected, so Vocura keeps its own appointment book.'}
-  if (link.enabled === false) return {tone: 'bad', text: 'Phone booking off', more: 'The hospital has switched off booking by Vocura. Callers who want an appointment are passed to staff.'}
+  if (link.enabled === false) return {tone: 'bad', text: 'Phone booking off', more: 'The hospital has switched off booking on calls. Callers who want an appointment are passed to staff.'}
   if (link.problem) return {tone: 'bad', text: 'Hospital system not answering', more: 'Vocura keeps answering calls. Callers who want to book are passed to staff until the hospital system is back.'}
   return {tone: 'ok', text: 'Hospital records connected'}
 }
@@ -114,7 +123,10 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const go = (id: string, q?: string) => { location.hash = id + (q ? '?' + q : '') }
   const desk: Desk = {link, phones, go}
   const people = waitingOn(handoffs).length
-  const count: Record<string, number | null> = {live: people || null}
+  const count: Record<string, number | null> = {live: people || null, calls: calls?.length || null}
+  const now = useClock()
+  const day = now.toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short'})
+  const time = now.toLocaleTimeString('en-IN', {timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit'})
   const first_urgent = alerts.waiting[0]
   const linked = linkWords(link)
 
@@ -122,31 +134,49 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     <a className="skip" href="#main">Skip to content</a>
     <aside className={'rail' + (menu ? ' open' : '')}>
       <div className="rail-top">
-        <a href="#live" className="rail-brand" aria-label="Vocura desk, Live"><Brand/></a>
+        <a href="#live" className="rail-brand" aria-label="Vocura desk, Live"><Brand sub="Nivara Hospital"/></a>
         <button className="icon-btn rail-menu" aria-expanded={menu} aria-controls="staff-nav" aria-label="Menu" onClick={() => setMenu(m => !m)}><Icon name={menu ? 'x' : 'text'}/></button>
       </div>
       <nav id="staff-nav" className="rail-nav" aria-label="Desk pages">
-        {VIEWS.map(item => <a key={item.id} href={'#' + item.id} aria-current={item.id === view.id ? 'page' : undefined}>
-          <Icon name={item.icon}/><span>{item.label}</span>
-          {count[item.id] != null && <span className={'count num' + (item.id === 'live' && alerts.waiting.length ? ' hot' : '')}>{count[item.id]}<span className="sr"> need a person</span></span>}
-        </a>)}
+        {GROUPS.map(group => <div className="rail-group" key={group}>
+          <p className="rail-group-name">{group}</p>
+          {VIEWS.filter(item => item.group === group).map(item => <a key={item.id} href={'#' + item.id} className={item.tone} aria-current={item.id === view.id ? 'page' : undefined}>
+            <span className="rail-tile" aria-hidden="true"><Icon name={item.icon}/></span><span className="rail-label">{item.label}</span>
+            {count[item.id] != null && <span className={'count num' + (item.id === 'live' ? alerts.waiting.length ? ' hot' : ' warm' : '')}>{count[item.id]}<span className="sr">{item.id === 'live' ? ' need a person' : ' on the line'}</span></span>}
+          </a>)}
+        </div>)}
       </nav>
       <div className="rail-foot">
         <div className="alert-set" role="group" aria-label="Urgent call alerts">
+          <p className="rail-group-name">Urgent call alerts</p>
           <button className={'chip' + (alerts.sound ? ' on' : '')} aria-pressed={alerts.sound} onClick={() => alerts.setSound(!alerts.sound)} title="Ring this computer for urgent callers">
-            <Icon name={alerts.sound ? 'bell' : 'bellOff'}/>{alerts.sound ? (alerts.soundReady ? 'Alert sound on' : 'Click to allow sound') : 'Alert sound off'}</button>
+            <Icon name={alerts.sound ? 'bell' : 'bellOff'}/>{alerts.sound ? (alerts.soundReady ? 'Sound on' : 'Click to allow sound') : 'Sound off'}</button>
           {alerts.permission === 'default' ? <button className="chip" onClick={() => void alerts.askDesktop()}><Icon name="alert"/>Allow pop-ups</button>
             : alerts.permission === 'granted' && <button className={'chip' + (alerts.desktop ? ' on' : '')} aria-pressed={alerts.desktop} onClick={() => alerts.setDesktop(!alerts.desktop)}><Icon name="alert"/>Pop-ups {alerts.desktop ? 'on' : 'off'}</button>}
         </div>
-        <p className={'rail-status' + (live !== 'live' || linked?.tone === 'bad' ? ' bad' : '')} role="status" title={linked?.more}>
-          <i className={'link-dot ' + (live !== 'live' ? 'bad' : linked?.tone ?? 'ok')} aria-hidden="true"/>
-          {live !== 'live' ? 'Reconnecting…' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records connected' : 'Connected'}</p>
         <div className="who"><span className="who-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span><b>{user.username}</b></span>
+          <span><b>{user.username}</b><small>Hospital staff</small></span>
           <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onSignOut}><Icon name="out"/></button></div>
       </div>
     </aside>
-    <main id="main" className="stage" ref={main}>
+    <main id="main" className={'stage ' + view.tone} ref={main}>
+      <header className="topbar">
+        {link?.connected ? <form className="topbar-search" role="search" onSubmit={e => {
+          e.preventDefault()
+          const q = String(new FormData(e.currentTarget).get('q') ?? '').trim()
+          if (q) { go('patients', 'q=' + encodeURIComponent(q)); e.currentTarget.reset() }
+        }}>
+          <Icon name="search"/><label className="sr" htmlFor="find-anyone">Find a patient</label>
+          <input id="find-anyone" name="q" type="search" minLength={2} placeholder="Find a patient by name, MRN or phone" autoComplete="off"/>
+          <kbd aria-hidden="true">Enter</kbd>
+        </form> : <span className="topbar-hint">{view.hint}</span>}
+        <div className="topbar-right">
+          <p className={'conn' + (live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
+            <i className="conn-dot" aria-hidden="true"/>
+            <span className="conn-text">{live !== 'live' ? 'Reconnecting…' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>
+          <p className="topbar-clock"><b className="num">{time}</b><small>{day}</small></p>
+        </div>
+      </header>
       {linked && linked.tone === 'bad' && <p className="link-band" role="status"><Icon name="alert"/><b>{linked.text}.</b> {linked.more}</p>}
       {first_urgent && <section className="urgent-band" aria-labelledby="urgent-title">
         <div className="urgent-who">

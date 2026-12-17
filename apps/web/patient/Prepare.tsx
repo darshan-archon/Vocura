@@ -8,7 +8,7 @@ export default function Prepare({lang, connected}: {lang: Lang, connected: boole
   return <section className="prepare" aria-labelledby="prepare-title">
     <h2 id="prepare-title">{t.canTitle}</h2>
     <ul className="can">
-      {t.can.map(([icon, title, say]) => <li key={title}>
+      {t.can.map(([icon, title, say], i) => <li key={title} className={['t-appts', 't-depts', 't-live', 't-calls'][i]}>
         <span className="can-icon" aria-hidden="true"><Icon name={icon}/></span>
         <div><b>{title}</b><q lang={lang}>{say}</q></div>
       </li>)}

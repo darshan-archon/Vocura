@@ -146,7 +146,7 @@ function WaitlistOffers() {
     const timer = setInterval(refresh, 5000)
     return () => { stopped = true; clearInterval(timer) }
   }, [])
-  return <Panel title="Waitlist offers" aside={<span className="muted">Openings offered to waiting patients, held until they answer.</span>}>
+  return <Panel title="Waitlist offers" icon="clock" tone="t-depts" aside={<span className="muted">Openings offered to waiting patients, held until they answer.</span>}>
     {error ? <p className="notice warn">Offers are unavailable right now.</p>
       : rows === null ? <p className="muted">Loading…</p>
       : rows.length ? <ul className="offers">{rows.map(r => <li key={r.patient}>

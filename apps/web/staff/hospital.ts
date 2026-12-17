@@ -25,6 +25,10 @@ export const SMS_KIND: Record<string, string> = {
 
 export const byVocura = (visit: Visit) => visit.source === 'voice reception'
 
+// Each department's line colour (styles/tokens.css), the same on every page.
+const DEPT_CLASS: Record<string, string> = {general: 'd-general', eye: 'd-eye', child: 'd-child', bone: 'd-bone', ent: 'd-ent', skin: 'd-skin'}
+export const deptClass = (code?: string) => (code && DEPT_CLASS[code]) || ''
+
 export function counts(book: DayBook | null) {
   const visits = (book?.doctors ?? []).flatMap(d => d.slots.map(s => s.appointment).filter((v): v is Visit => Boolean(v)))
   const open = (book?.doctors ?? []).flatMap(d => d.slots).filter(s => s.status === 'open' && s.starts > (book?.now ?? '')).length

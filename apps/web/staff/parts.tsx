@@ -6,11 +6,12 @@ import {usePoll} from './poll'
 import type {FrontDesk} from './hospital'
 import {LANGUAGE, say, type Actor} from './words'
 
-export function Panel({title, aside, children, id, className, count}: {title: string, aside?: React.ReactNode, children: React.ReactNode,
-  id?: string, className?: string, count?: number | null}) {
+// tone is one of the page colours (t-live, t-calls...) or a department line (d-general...); icon sits in a tile in it.
+export function Panel({title, aside, children, id, className, count, icon, tone}: {title: string, aside?: React.ReactNode, children: React.ReactNode,
+  id?: string, className?: string, count?: number | null, icon?: IconName, tone?: string}) {
   const heading = (id ?? title.toLowerCase().replace(/[^a-z]+/g, '-')) + '-title'
-  return <section className={'panel' + (className ? ' ' + className : '')} aria-labelledby={heading} id={id}>
-    <header className="panel-head"><h2 id={heading}>{title}{count != null && <span className="panel-count num">{count}</span>}</h2>
+  return <section className={'panel' + (tone ? ' ' + tone : '') + (className ? ' ' + className : '')} aria-labelledby={heading} id={id}>
+    <header className="panel-head"><h2 id={heading}>{icon && <span className="panel-tile" aria-hidden="true"><Icon name={icon}/></span>}{title}{count != null && <span className="panel-count num">{count}</span>}</h2>
       {aside && <div className="panel-aside">{aside}</div>}</header>
     {children}
   </section>

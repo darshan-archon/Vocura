@@ -1,56 +1,78 @@
-/* Vocura design tokens.
-   Calm and clinical: soft grey-blue paper, white surfaces, and one surgical-teal accent for actions and the current
-   selection. Status colours mean status only: green is seen or done, amber is waiting for a person, red is urgent,
-   always with words beside it. The dark teal frame is kept for the wall screen and the sign-in art. */
+/* Nivara Hospital · Vocura design tokens.
+
+   "Follow the coloured line." Indian hospitals paint a line on the floor for each department so a patient can walk to
+   it without asking. The desk and the caller page use the same six line colours wherever a department appears, so a
+   colour always means a place. Status keeps its own colours and always has words beside it: green is seen or done,
+   amber is waiting for a person, red is urgent. Violet is Vocura, the automated receptionist. Light paper and
+   white carry everything; colour is used only where it means something. */
 :root {
-  --paper: #F3F6F7;
+  --paper: #F6F7FB;
+  --paper-2: #E9EDF7;
   --surface: #FFFFFF;
-  --sunk: #EDF1F2;
-  --line: #E2E8EA;
-  --line-strong: #C9D3D6;
+  --sunk: #EDF0F7;
+  --line: #E1E5F0;
+  --line-strong: #C7CEDF;
 
-  --ink: #15232A;
-  --ink-2: #4A5961;
-  --ink-3: #7B8990;
-  --ink-wash: #E7EEF0;
-  --ink-hover: #1E3530;
+  --ink: #121A33;
+  --ink-2: #48526B;
+  --ink-3: #737D96;
+  --ink-wash: #E7EBF5;
+  --ink-hover: #1D2850;
 
-  /* the dark frame: wall screen, sign-in art, dark bands */
-  --rail: #0F2A2C;
-  --rail-2: #173A3C;
-  --rail-line: #24494B;
-  --rail-text: #D3E6E1;
-  --rail-dim: #8EAEA7;
+  /* night navy: the desk rail, the wall screen, dark bands */
+  --rail: #0E1630;
+  --rail-2: #17214A;
+  --rail-line: #26315E;
+  --rail-text: #DCE2F7;
+  --rail-dim: #8F9AC2;
 
-  /* the accent: actions and what is selected */
-  --brand: #0B7A75;
-  --brand-hover: #08635F;
-  --brand-ink: #075955;
-  --brand-wash: #DFF1EF;
-  --brand-soft: #F0F8F7;
-  --brand-deep: #053F3C;
-  --hero: radial-gradient(110% 120% at 100% 0%, #2F8A84 0%, rgb(47 138 132 / 0) 55%),
-          linear-gradient(150deg, #0D2C2E 0%, #134244 55%, #1B5653 100%);
+  /* the action colour: buttons and what is selected */
+  --brand: #0A7D72;
+  --brand-hover: #07665D;
+  --brand-ink: #075A52;
+  --brand-wash: #DDF2EE;
+  --brand-soft: #EFF8F6;
+  --brand-deep: #04403A;
+  --hero: linear-gradient(160deg, #F4FBF9 0%, #EEF6FB 55%, #F3F1FD 100%);
+
+  /* Vocura, the automated receptionist */
+  --ai: #6B4EFF;
+  --ai-ink: #4B32C9;
+  --ai-wash: #EDE9FF;
+
+  /* the department lines */
+  --d-general: #0FA38F;
+  --d-eye: #2F7FEA;
+  --d-child: #F08A2C;
+  --d-bone: #5B5FE0;
+  --d-ent: #A24FE0;
+  --d-skin: #E4467F;
+  --d-general-wash: #DDF5F1;
+  --d-eye-wash: #E1EDFD;
+  --d-child-wash: #FDEEDF;
+  --d-bone-wash: #E6E7FB;
+  --d-ent-wash: #F2E6FB;
+  --d-skin-wash: #FCE4ED;
 
   /* seen, done, connected */
-  --scrub: #1D8A57;
-  --scrub-ink: #136B42;
-  --scrub-wash: #E0F3E8;
+  --scrub: #1C8A55;
+  --scrub-ink: #126A40;
+  --scrub-wash: #DFF3E7;
 
   /* waiting for a person */
   --marigold: #D08A0A;
   --marigold-ink: #865300;
-  --marigold-wash: #FFF3DA;
+  --marigold-wash: #FFF2D6;
 
   /* urgent */
-  --sindoor: #D2392B;
-  --sindoor-ink: #A3241A;
-  --sindoor-wash: #FDE8E5;
+  --sindoor: #D9342A;
+  --sindoor-ink: #A3221A;
+  --sindoor-wash: #FDE7E4;
 
-  /* quiet information */
-  --slate: #4F6B7D;
-  --slate-ink: #34505F;
-  --slate-wash: #E6EEF3;
+  /* quiet information, the hospital system */
+  --slate: #4E6A8E;
+  --slate-ink: #334E70;
+  --slate-wash: #E4ECF6;
 
   --display: 'Anek Latin Variable', 'Anek Devanagari Variable', system-ui, sans-serif;
   --text: 'Mukta', 'Anek Devanagari Variable', system-ui, sans-serif;
@@ -66,14 +88,24 @@
   --t-4xl: 3.375rem;   /* 54 */
 
   /* radius follows hierarchy: controls are crisp, containers soften, sheets are softest */
-  --r-control: 8px;
-  --r-card: 16px;
-  --r-sheet: 20px;
+  --r-control: 10px;
+  --r-card: 18px;
+  --r-sheet: 24px;
   --r-pill: 999px;
 
-  --lift: 0 1px 2px rgb(16 35 42 / 4%), 0 6px 20px -10px rgb(16 35 42 / 12%);
-  --float: 0 2px 6px rgb(15 42 44 / 8%), 0 28px 56px -18px rgb(15 42 44 / 32%);
+  --lift: 0 1px 2px rgb(18 26 51 / 5%), 0 8px 24px -14px rgb(18 26 51 / 18%);
+  --lift-hover: 0 2px 4px rgb(18 26 51 / 6%), 0 16px 32px -14px rgb(18 26 51 / 26%);
+  --float: 0 2px 6px rgb(14 22 48 / 10%), 0 28px 56px -18px rgb(14 22 48 / 38%);
 
   --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand);
   --ease: cubic-bezier(.2, .7, .2, 1);
 }
+
+/* A department's line colour, set once on any element that belongs to a department. --d-ink is dark enough for text. */
+.d-general { --d: var(--d-general); --d-wash: var(--d-general-wash); --d-ink: #08695C; }
+.d-eye { --d: var(--d-eye); --d-wash: var(--d-eye-wash); --d-ink: #1A5BB5; }
+.d-child { --d: var(--d-child); --d-wash: var(--d-child-wash); --d-ink: #9A4A06; }
+.d-bone { --d: var(--d-bone); --d-wash: var(--d-bone-wash); --d-ink: #3A3DB0; }
+.d-ent { --d: var(--d-ent); --d-wash: var(--d-ent-wash); --d-ink: #74299F; }
+.d-skin { --d: var(--d-skin); --d-wash: var(--d-skin-wash); --d-ink: #A8255A; }
+.d-general, .d-eye, .d-child, .d-bone, .d-ent, .d-skin { --tone: var(--d); --tone-wash: var(--d-wash); --tone-ink: var(--d-ink); }

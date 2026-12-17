@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {dayName, shiftDay, slotTime, todayIST} from '../lib/time'
 import {usePoll} from './poll'
-import {counts, VISIT_STATE, type DayBook, type Doctor, type Slot} from './hospital'
+import {counts, deptClass, VISIT_STATE, type DayBook, type Doctor, type Slot} from './hospital'
 import {Empty, Person} from './parts'
 import {LocalAppointments} from './views'
 import type {Desk} from './Console'
@@ -72,7 +72,7 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
     <div className="book-wrap" tabIndex={0} aria-label="Appointment book. Scroll sideways for more doctors.">
       <table className="book">
         <thead><tr><th scope="col" className="t">Time</th>
-          {book.doctors.map(d => <th key={d.id} scope="col"><b>{d.name}</b><small>{d.department}, room {d.room}</small></th>)}</tr></thead>
+          {book.doctors.map(d => <th key={d.id} scope="col" className={deptClass(d.department_code)}><b><i className="dept-dot" aria-hidden="true"/>{d.name}</b><small>{d.department}, room {d.room}</small></th>)}</tr></thead>
         <tbody>{times.map((time, i) => {
           const gap = i > 0 && minutes(time) - minutes(times[i - 1]) > 60
           return <tr key={time} className={(time === current ? 'now' : '') + (gap ? ' after-gap' : '')}>
@@ -82,8 +82,8 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
       </table>
     </div>
     <ul className="legend-row" aria-label="Key">
-      <li><i className="key booked" aria-hidden="true"/>Expected</li><li><i className="key arrived" aria-hidden="true"/>In waiting room</li>
-      <li><i className="key completed" aria-hidden="true"/>Seen</li><li><i className="key no-show" aria-hidden="true"/>Missed</li>
+      {[...new Map(book.doctors.map(d => [d.department_code, d.department])).entries()].map(([code, name]) =>
+        <li key={code} className={deptClass(code)}><i className="key dept" aria-hidden="true"/>{name}</li>)}
       <li><i className="key open" aria-hidden="true"/>Free</li><li><i className="key blocked" aria-hidden="true"/>Blocked</li>
     </ul>
   </>
@@ -97,13 +97,13 @@ function Cell({slot, past, doctor, desk}: {slot?: Slot, past: boolean, doctor: D
     return <td className={past ? 'past' : 'open'}>{past ? '' : <span>Free</span>}</td>
   }
   const state = VISIT_STATE[visit.status]
-  return <td className={'taken is-' + visit.status}>
+  return <td className={'taken is-' + visit.status + ' ' + deptClass(doctor.department_code)}>
     <button className="cell-who" onClick={() => desk.go('patients', 'id=' + visit.patient.id)} title={'Open ' + visit.patient.name}>
       <b>{visit.patient.name}</b>
       <small>MRN <span className="num">{visit.patient.mrn}</span>, {VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</small>
     </button>
     <span className="cell-tags">
-      {visit.status === 'arrived' && <span className={'tag ' + (state?.tone ?? '')}>{state?.label}{visit.token ? ' · token ' + visit.token : ''}</span>}
+      {visit.status !== 'booked' && <span className={'tag ' + (state?.tone ?? '')}>{state?.label}{visit.status === 'arrived' && visit.token ? ' · token ' + visit.token : ''}</span>}
     </span>
   </td>
 }
@@ -117,7 +117,7 @@ function List({book, desk}: {book: DayBook, desk: Desk}) {
       <tbody>{rows.map(({doctor, slot, visit}) => <tr key={visit.id} className={'is-' + visit.status}>
         <td className="num"><b>{slotTime(slot.starts)}</b></td>
         <td><button className="rowlink" onClick={() => desk.go('patients', 'id=' + visit.patient.id)}><Person who={visit.patient}/></button></td>
-        <td>{doctor.name}<small className="sub">{doctor.department}, room {doctor.room}</small></td>
+        <td className={deptClass(doctor.department_code)}><i className="dept-dot" aria-hidden="true"/>{doctor.name}<small className="sub">{doctor.department}, room {doctor.room}</small></td>
         <td>{VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</td>
         <td><span className={'tag ' + (VISIT_STATE[visit.status]?.tone ?? '')}>{VISIT_STATE[visit.status]?.label ?? visit.status}</span>{visit.token && <small className="sub">Token <span className="num">{visit.token}</span></small>}</td>
       </tr>)}</tbody>

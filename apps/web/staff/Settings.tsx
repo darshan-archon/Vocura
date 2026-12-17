@@ -26,7 +26,7 @@ function Urgent({desk}: {desk: Desk}) {
     try { await act('/api/staff/pager/test'); setNote({ok: true, text: 'Test sent to staff phones.'}) }
     catch (e) { setNote({ok: false, text: (e as Error).message}) }
   }
-  return <Panel title="Urgent callers">
+  return <Panel title="Urgent callers" icon="alert" tone="t-people">
     <ul className="settings-list">
       <li><div><b>Every open desk rings</b><span>Until someone accepts.</span></div><span className="tag live">On</span></li>
       <li><div><b>Staff phones</b><span>{desk.phones ? 'If nobody accepts within a minute.' : 'Not set up.'}</span></div>
@@ -40,7 +40,7 @@ function Urgent({desk}: {desk: Desk}) {
 function Hospital({desk}: {desk: Desk}) {
   const words = linkWords(desk.link)
   const connected = Boolean(desk.link?.connected)
-  return <Panel title="Hospital system">
+  return <Panel title="Hospital system" icon="hospital" tone="t-live">
     {words && <p className={'link-state big ' + words.tone}><i className={'link-dot ' + words.tone} aria-hidden="true"/>{words.text}</p>}
     {words?.tone === 'bad' && <p className="muted">{words.more}</p>}
     {connected && <a className="btn sm" href={hospitalSite()} target="_blank" rel="noreferrer"><Icon name="hospital"/>Open the hospital system</a>}
@@ -48,7 +48,7 @@ function Hospital({desk}: {desk: Desk}) {
 }
 
 function Screens() {
-  return <Panel title="Other screens">
+  return <Panel title="Other screens" icon="tv" tone="t-appts">
     <ul className="settings-list">
       <li><div><b>Wall screen</b><span>For a TV at the nursing station. Turns red for urgent callers.</span></div>
         <a className="btn sm" href="/wall" target="_blank" rel="noreferrer"><Icon name="tv"/>Open</a></li>

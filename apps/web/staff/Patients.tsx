@@ -29,11 +29,12 @@ export default function Patients({desk, query}: {desk: Desk, query: URLSearchPar
       {tab === 'codes' ? <Verify/> : <Registry/>}
     </>
   </div>
-  return <Find desk={desk} opened={Number(query.get('id')) || null}/>
+  return <Find desk={desk} opened={Number(query.get('id')) || null} initial={query.get('q') ?? ''}/>
 }
 
-function Find({desk, opened}: {desk: Desk, opened: number | null}) {
-  const [text, setText] = useState('')
+function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initial: string}) {
+  const [text, setText] = useState(initial)
+  useEffect(() => { if (initial) setText(initial) }, [initial])
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<number | null>(opened)
   useEffect(() => { setPicked(opened) }, [opened])
@@ -82,7 +83,7 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
           {r.age != null && <span>{r.age} years</span>}{r.sex && <span>{SEX[r.sex] ?? r.sex}</span>}<Lang code={r.language}/>
           {r.phone && <span className="num">{r.phone}</span>}</p></div>
     </section>
-    <Panel title="Visits" count={r.appointments.length || null}>
+    <Panel title="Visits" icon="cal" tone="t-appts" count={r.appointments.length || null}>
       {r.appointments.length ? <ul className="visits">{[...upcoming, ...past].map(({appointment: a, bill, lab}) => <li key={a.id} className={upcoming.some(u => u.appointment.id === a.id) ? 'next' : ''}>
         <time className="num">{slotFull(a.starts)}</time>
         <div><b>{a.doctor}</b><span>{a.department}, room {a.room}</span></div>
@@ -91,14 +92,14 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
       </li>)}</ul> : <Empty icon="cal" title="No visits on record"/>}
     </Panel>
     <div className="split">
-      <Panel title="Calls" count={r.calls.length || null}>
+      <Panel title="Calls" icon="phone" tone="t-calls" count={r.calls.length || null}>
         {r.calls.length ? <ul className="mini-list">{r.calls.map(c => <li key={c.call}>
           <span>{stamp(c.at)}</span><span className={'tag ' + (TONE[c.tone] ?? '')}>{c.outcome}</span>
           {c.asked && <small className="muted">“{c.asked}”</small>}
           <button className="linkish" onClick={() => desk.go('calls', 'day=' + slotDate(new Date(c.at).toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'})) + '&call=' + c.call)}>Read the call</button></li>)}</ul>
           : <Empty icon="phone" title="No calls yet"/>}
       </Panel>
-      <Panel title="Messages" count={r.messages.length || null}>
+      <Panel title="Messages" icon="send" tone="t-msgs" count={r.messages.length || null}>
         {r.messages.length || r.due.length ? <ul className="mini-list">
           {r.due.map(f => <li key={'d' + f.id}><span>{FOLLOW[f.kind] ?? f.kind}</span>
             <span className="tag wait">Goes out {slotFull(f.dueAt)}</span></li>)}

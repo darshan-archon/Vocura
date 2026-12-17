@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {Icon, type IconName} from '../ui/Icons'
 import {dayName, shiftDay, slotDay, slotFull, slotTime, todayIST} from '../lib/time'
 import {usePoll} from './poll'
+import {deptClass} from './hospital'
 import {Empty, Panel, Person} from './parts'
 import type {Desk} from './Console'
 
@@ -65,7 +66,7 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
           <li key={d.code}><DepartmentCard dept={d} on={d.code === department?.code} today={today} pick={() => pick(d.code)}/></li>)}</ul>
 
         {department && <div className="dept-detail">
-          <Panel title={department.name + ' doctors'} className="doctors">
+          <Panel title={department.name + ' doctors'} icon="stetho" tone={deptClass(department.code)} className="doctors">
             {working.length ? <ul className="doc-list">{working.map(d => <li key={d.id}>
               <button className={'doc' + (chosen === d.id ? ' on' : '')} aria-pressed={chosen === d.id} onClick={() => setDoctor(d.id)}>
                 <span className="doc-name"><b>{d.name}</b><small>Room {d.room}</small></span>
@@ -85,8 +86,8 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
 
 function DepartmentCard({dept, on, today, pick}: {dept: Department, on: boolean, today: boolean, pick: () => void}) {
   const fill = dept.weekFill
-  return <button className={'dept-card' + (on ? ' on' : '')} aria-pressed={on} onClick={pick}>
-    <span className="dept-card-name"><b>{dept.name}</b><small>{dept.location}</small></span>
+  return <button className={'dept-card ' + deptClass(dept.code) + (on ? ' on' : '')} aria-pressed={on} onClick={pick}>
+    <span className="dept-card-name"><b><i className="dept-dot" aria-hidden="true"/>{dept.name}</b><small>{dept.location}</small></span>
     <span className="dept-card-big"><b className="num">{dept.booked}</b>{dept.booked === 1 ? 'patient' : 'patients'}</span>
     <span className="dept-card-parts">{dept.slots === 0 ? 'No clinic' : <>{dept.seen} seen · {dept.waiting_room} waiting{today && <> · {dept.free_left} free</>}</>}</span>
     {fill != null && <span className={'fill' + (fill >= 85 ? ' hot' : fill >= 60 ? ' warm' : '')}>
@@ -138,7 +139,7 @@ function WaitingList({rows, desk, refresh}: {rows: Waiting[], desk: Desk, refres
     setProblem(response.ok ? null : ((await response.json().catch(() => null))?.detail ?? 'That did not work. Try again.'))
     refresh()
   }
-  return <Panel title="Waiting for a day" count={shown.filter(r => r.status === 'waiting').length || null} className="waitlist"
+  return <Panel title="Waiting for a day" icon="clock" tone="t-depts" count={shown.filter(r => r.status === 'waiting').length || null} className="waitlist"
     aside={<span className="muted">Moved and texted when a time opens</span>}>
     {problem && <p className="notice warn" role="alert"><Icon name="alert"/>{problem}</p>}
     <ul className="wait-list">{shown.map(r => <li key={r.id} className={'is-' + r.status}>
