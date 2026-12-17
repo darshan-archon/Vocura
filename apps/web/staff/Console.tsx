@@ -122,7 +122,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     <a className="skip" href="#main">Skip to content</a>
     <aside className={'rail' + (menu ? ' open' : '')}>
       <div className="rail-top">
-        <a href="#live" className="rail-brand" aria-label="Vocura desk, Live"><Brand sub="Desk"/></a>
+        <a href="#live" className="rail-brand" aria-label="Vocura desk, Live"><Brand/></a>
         <button className="icon-btn rail-menu" aria-expanded={menu} aria-controls="staff-nav" aria-label="Menu" onClick={() => setMenu(m => !m)}><Icon name={menu ? 'x' : 'text'}/></button>
       </div>
       <nav id="staff-nav" className="rail-nav" aria-label="Desk pages">
@@ -134,20 +134,16 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       <div className="rail-foot">
         <div className="alert-set" role="group" aria-label="Urgent call alerts">
           <button className={'chip' + (alerts.sound ? ' on' : '')} aria-pressed={alerts.sound} onClick={() => alerts.setSound(!alerts.sound)} title="Ring this computer for urgent callers">
-            <Icon name={alerts.sound ? 'bell' : 'bellOff'}/>{alerts.sound ? (alerts.soundReady ? 'Sound on' : 'Click to allow sound') : 'Sound off'}</button>
+            <Icon name={alerts.sound ? 'bell' : 'bellOff'}/>{alerts.sound ? (alerts.soundReady ? 'Alert sound on' : 'Click to allow sound') : 'Alert sound off'}</button>
           {alerts.permission === 'default' ? <button className="chip" onClick={() => void alerts.askDesktop()}><Icon name="alert"/>Allow pop-ups</button>
             : alerts.permission === 'granted' && <button className={'chip' + (alerts.desktop ? ' on' : '')} aria-pressed={alerts.desktop} onClick={() => alerts.setDesktop(!alerts.desktop)}><Icon name="alert"/>Pop-ups {alerts.desktop ? 'on' : 'off'}</button>}
         </div>
-        <p className={'live-state ' + live} role="status"><span className="live-dot" aria-hidden="true"></span>{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting' : 'Reconnecting'}
-          {calls && <span className="rail-calls num">{calls.length} on the line</span>}</p>
-        {linked && <p className={'link-state ' + linked.tone} title={linked.more}><i className={'link-dot ' + linked.tone} aria-hidden="true"/>{linked.text}</p>}
+        <p className={'rail-status' + (live !== 'live' || linked?.tone === 'bad' ? ' bad' : '')} role="status" title={linked?.more}>
+          <i className={'link-dot ' + (live !== 'live' ? 'bad' : linked?.tone ?? 'ok')} aria-hidden="true"/>
+          {live !== 'live' ? 'Reconnecting…' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records connected' : 'Connected'}</p>
         <div className="who"><span className="who-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span><b>{user.username}</b><small>Hospital staff</small></span>
+          <span><b>{user.username}</b></span>
           <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onSignOut}><Icon name="out"/></button></div>
-        <div className="rail-links">
-          <a href="/wall" target="_blank" rel="noreferrer"><Icon name="tv"/>Wall screen</a>
-          <a href="/" target="_blank" rel="noreferrer"><Icon name="phone"/>Call page</a>
-        </div>
       </div>
     </aside>
     <main id="main" className="stage" ref={main}>

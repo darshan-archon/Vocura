@@ -1,56 +1,56 @@
 /* Vocura design tokens.
-   The desk borrows from an Indian OPD: mint ward walls (paper), a deep teal-ink frame (the rail), and the violet of the
-   front desk's rubber stamp for Vocura itself. Colour says who acted: violet is Vocura (the AI), green is staff, slate
-   is the hospital system. Amber means waiting for a person; red is urgent only, always with an icon and words. */
+   Calm and clinical: soft grey-blue paper, white surfaces, and one surgical-teal accent for actions and the current
+   selection. Status colours mean status only: green is seen or done, amber is waiting for a person, red is urgent,
+   always with words beside it. The dark teal frame is kept for the wall screen and the sign-in art. */
 :root {
-  --paper: #EEF3F1;
+  --paper: #F3F6F7;
   --surface: #FFFFFF;
-  --sunk: #E4EBE8;
-  --line: #D8E2DE;
-  --line-strong: #BBC9C3;
+  --sunk: #EDF1F2;
+  --line: #E2E8EA;
+  --line-strong: #C9D3D6;
 
-  --ink: #14231F;
-  --ink-2: #43554F;
-  --ink-3: #687A74;
-  --ink-wash: #E6EEEB;
+  --ink: #15232A;
+  --ink-2: #4A5961;
+  --ink-3: #7B8990;
+  --ink-wash: #E7EEF0;
   --ink-hover: #1E3530;
 
-  /* the frame: rail, wall screen, dark bands */
+  /* the dark frame: wall screen, sign-in art, dark bands */
   --rail: #0F2A2C;
   --rail-2: #173A3C;
   --rail-line: #24494B;
   --rail-text: #D3E6E1;
   --rail-dim: #8EAEA7;
 
-  /* Vocura: the stamp-pad violet of a front-desk stamp; primary actions and anything the AI did */
-  --brand: #4C3DB0;
-  --brand-hover: #3E3097;
-  --brand-ink: #3A2C8E;
-  --brand-wash: #ECE9FA;
-  --brand-soft: #F5F3FD;
-  --brand-deep: #261C66;
-  --hero: radial-gradient(110% 120% at 100% 0%, #3F7F7A 0%, rgb(63 127 122 / 0) 55%),
-          linear-gradient(150deg, #0F2A2C 0%, #173A3C 55%, #1E4A47 100%);
+  /* the accent: actions and what is selected */
+  --brand: #0B7A75;
+  --brand-hover: #08635F;
+  --brand-ink: #075955;
+  --brand-wash: #DFF1EF;
+  --brand-soft: #F0F8F7;
+  --brand-deep: #053F3C;
+  --hero: radial-gradient(110% 120% at 100% 0%, #2F8A84 0%, rgb(47 138 132 / 0) 55%),
+          linear-gradient(150deg, #0D2C2E 0%, #134244 55%, #1B5653 100%);
 
-  /* staff, done, live */
-  --scrub: #13865A;
-  --scrub-ink: #0C6A45;
-  --scrub-wash: #DFF3E8;
+  /* seen, done, connected */
+  --scrub: #1D8A57;
+  --scrub-ink: #136B42;
+  --scrub-wash: #E0F3E8;
 
-  /* waiting for a person, needs approval */
-  --marigold: #D98806;
-  --marigold-ink: #845100;
-  --marigold-wash: #FFF0D3;
+  /* waiting for a person */
+  --marigold: #D08A0A;
+  --marigold-ink: #865300;
+  --marigold-wash: #FFF3DA;
 
   /* urgent */
-  --sindoor: #D7362A;
-  --sindoor-ink: #A2231A;
-  --sindoor-wash: #FDE6E3;
+  --sindoor: #D2392B;
+  --sindoor-ink: #A3241A;
+  --sindoor-wash: #FDE8E5;
 
-  /* the hospital system */
-  --slate: #3D5A6C;
-  --slate-ink: #2B4555;
-  --slate-wash: #E3ECF1;
+  /* quiet information */
+  --slate: #4F6B7D;
+  --slate-ink: #34505F;
+  --slate-wash: #E6EEF3;
 
   --display: 'Anek Latin Variable', 'Anek Devanagari Variable', system-ui, sans-serif;
   --text: 'Mukta', 'Anek Devanagari Variable', system-ui, sans-serif;
@@ -67,11 +67,11 @@
 
   /* radius follows hierarchy: controls are crisp, containers soften, sheets are softest */
   --r-control: 8px;
-  --r-card: 14px;
+  --r-card: 16px;
   --r-sheet: 20px;
   --r-pill: 999px;
 
-  --lift: 0 1px 2px rgb(15 42 44 / 6%), 0 8px 24px -14px rgb(15 42 44 / 22%);
+  --lift: 0 1px 2px rgb(16 35 42 / 4%), 0 6px 20px -10px rgb(16 35 42 / 12%);
   --float: 0 2px 6px rgb(15 42 44 / 8%), 0 28px 56px -18px rgb(15 42 44 / 32%);
 
   --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand);

@@ -197,6 +197,17 @@ it moves the appointment through the hospital's reschedule API and the hospital 
 cancelling the backup on a call ends the wait. The desk's Departments page lists who is waiting and who was moved.
 While a caller asks about times, the caller page shows the doctor and free times as Vocura says them.
 
+### A call that drops, and first-time callers
+
+The caller page keeps a random id for the browser (only its digest is stored). A first call hears, after the
+greeting, what the receptionist can do. If a call drops part way through a booking or a change and the caller calls
+back from the same browser within 30 minutes, the receptionist says "Welcome back. Your last call ended before we
+finished booking General Medicine for Friday. Shall we carry on?" A yes picks up with the same department, day and
+time of day. Identity carries over only for a new booking; changing, cancelling, bills and reports ask for the mobile
+number (and the code) again. Anything other than yes clears what was carried. A call that already booked, changed,
+cancelled, joined the waiting list or asked for staff is not carried on. The Calls page tags these "Called again".
+The phone line is not covered: the phone bridge does not pass the caller's number (`services/api/resume.py`).
+
 ### Visit reminders and waitlist delivery
 
 The verified patient Appointments panel shows the booked time, document checklist, preparation and

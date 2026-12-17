@@ -12,6 +12,15 @@ import {STATE, T, type Lang} from './copy'
 
 type Access = {call: string, secret: string}
 
+// A random id for this browser, so a call that drops can be picked up again on the next call. Only its digest is kept.
+function deviceId() {
+  try {
+    let id = localStorage.getItem('vocura.device')
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem('vocura.device', id) }
+    return id
+  } catch { return '' }
+}
+
 export default function Patient() {
   const current = useRef<Room | null>(null)
   const [hospital, setHospital] = useState<{name: string, name_hi: string, connected?: boolean} | null>(null)
@@ -96,7 +105,7 @@ export default function Patient() {
     room.on(RoomEvent.Disconnected, () => { if (current.current === room) { current.current = null; reset('Call ended') } })
     try {
       const res = await fetch('/api/calls', {method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({...admissionIdentity(), language})})
+        body: JSON.stringify({...admissionIdentity(), language, device: deviceId()})})
       if (!res.ok) throw Error(res.status === 429 ? t.capacity : t.unavailable)
       const {token, rtc_url, call, close_secret} = await res.json()
       const release = () => { releaseRegistry(call); void fetch('/api/calls/' + call + '/end', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: close_secret})}).catch(() => {}) }

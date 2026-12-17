@@ -54,7 +54,7 @@ function Find({desk, opened}: {desk: Desk, opened: number | null}) {
       <section className="panel people-find" aria-label="Find a patient">
         <label className="search big"><Icon name="search"/><span className="sr">Find a patient</span>
           <input type="search" autoFocus placeholder="Name, MRN or last 4 digits of phone" value={text} onChange={e => setText(e.target.value)}/></label>
-        <p className="people-hint">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : 'Called Vocura today'}</p>
+        <p className="people-hint">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : 'Called today'}</p>
         {found.error && q.length >= 2 && <p className="notice warn">{found.error}</p>}
         {list && list.length ? <ul className="people-list">{[...new Map(list.map(p => [p.id, p])).values()].map(p => <li key={p.id}>
           <button className={picked === p.id ? 'on' : ''} aria-current={picked === p.id ? 'true' : undefined} onClick={() => pick(p.id)}>
@@ -62,7 +62,7 @@ function Find({desk, opened}: {desk: Desk, opened: number | null}) {
             {p.called && <span className="muted">{clock(p.called.at).replace(/:\d\d(?= )/, '')} · {p.called.outcome}</span>}</button></li>)}</ul>
           : list && <Empty icon="search" title={q.length >= 2 ? 'Nobody matches' : 'Nobody identified on a call yet today'}>{q.length >= 2 ? 'Try the MRN, or the last four digits of their phone.' : 'Search above to find anyone else.'}</Empty>}
       </section>
-      {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="person" title="Pick a patient">Their visits, messages and calls with Vocura show here.</Empty></section>}
+      {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="person" title="Pick a patient to see their visits, calls and messages"/></section>}
     </div>
   </div>
 }
@@ -80,24 +80,23 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
       <div><h2>{r.name}</h2>
         <p className="record-facts"><span className="mrn">MRN <span className="num">{r.mrn}</span></span>
           {r.age != null && <span>{r.age} years</span>}{r.sex && <span>{SEX[r.sex] ?? r.sex}</span>}<Lang code={r.language}/>
-          {r.phone && <span className="num">{r.phone}</span>}{r.registered_via && <span className="muted">Registered by {r.registered_via === 'voice reception' ? 'Vocura' : 'hospital staff'}</span>}</p></div>
+          {r.phone && <span className="num">{r.phone}</span>}</p></div>
     </section>
     <Panel title="Visits" count={r.appointments.length || null}>
       {r.appointments.length ? <ul className="visits">{[...upcoming, ...past].map(({appointment: a, bill, lab}) => <li key={a.id} className={upcoming.some(u => u.appointment.id === a.id) ? 'next' : ''}>
         <time className="num">{slotFull(a.starts)}</time>
         <div><b>{a.doctor}</b><span>{a.department}, room {a.room}</span></div>
         <span className={'tag ' + (VISIT_STATE[a.status]?.tone ?? (a.status === 'cancelled' ? 'alert' : ''))}>{VISIT_STATE[a.status]?.label ?? 'Cancelled'}</span>
-        <span className={'tag noDot ' + (a.source === 'voice reception' ? 'ai' : 'hos')}>{a.source === 'voice reception' ? 'Vocura' : 'Hospital staff'}</span>
         {(bill || lab.length > 0) && <small className="muted">{bill ? 'Bill: ' + bill.status : ''}{bill && lab.length ? '. ' : ''}{lab.length ? 'Reports: ' + lab.map(l => l.status).join(', ') : ''}</small>}
       </li>)}</ul> : <Empty icon="cal" title="No visits on record"/>}
     </Panel>
     <div className="split">
-      <Panel title="Calls with Vocura" count={r.calls.length || null}>
+      <Panel title="Calls" count={r.calls.length || null}>
         {r.calls.length ? <ul className="mini-list">{r.calls.map(c => <li key={c.call}>
           <span>{stamp(c.at)}</span><span className={'tag ' + (TONE[c.tone] ?? '')}>{c.outcome}</span>
           {c.asked && <small className="muted">“{c.asked}”</small>}
           <button className="linkish" onClick={() => desk.go('calls', 'day=' + slotDate(new Date(c.at).toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'})) + '&call=' + c.call)}>Read the call</button></li>)}</ul>
-          : <Empty icon="phone" title="Has not called Vocura"/>}
+          : <Empty icon="phone" title="No calls yet"/>}
       </Panel>
       <Panel title="Messages" count={r.messages.length || null}>
         {r.messages.length || r.due.length ? <ul className="mini-list">

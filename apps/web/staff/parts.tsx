@@ -75,7 +75,7 @@ export function CallList({controls, limit}: {controls?: boolean, limit?: number}
   const {calls, callsUnavailable} = useLive()
   if (callsUnavailable) return <p className="notice warn" role="status"><Icon name="refresh"/>Live call status is unavailable. Reconnecting…</p>
   if (calls === null) return <p className="muted" role="status">Checking for callers on the line…</p>
-  if (!calls.length) return <Empty icon="phone" title="No one is on the line">Calls appear here the moment a caller connects.</Empty>
+  if (!calls.length) return <Empty icon="phone" title="No one is on the line"/>
   return <ul className="calllist">{calls.slice(0, limit).map(item => <CallRow key={item.call} item={item} controls={controls}/>)}</ul>
 }
 

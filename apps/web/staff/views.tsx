@@ -29,11 +29,11 @@ export function Handoffs({phones = null}: {phones?: boolean | null}) {
   const gone = ordered.filter(item => item.ended)
   return <>
     {handoffs === null ? <p className="muted" role="status">Loading the queue…</p>
-      : rows.length === 0 ? <Empty icon="check" title="Nobody is waiting">Callers who ask for a person, or sound urgent, appear here with a timer.</Empty>
+      : rows.length === 0 ? <Empty icon="check" title="Nobody needs you right now"/>
       : <ul className="hlist" data-held={held ? 'true' : undefined} onPointerMove={hold} onPointerLeave={release}>
         {rows.map(item => <HandoffCard key={item.call} item={item} phones={phones}/>)}</ul>}
     {gone.length > 0 && <details className="writeups" open={gone.some(item => item.canResolve) && gone.length <= 2}>
-      <summary><b>Hung up before staff answered</b><span className="count num">{gone.length}</span><span className="muted">Write down what happened</span></summary>
+      <summary><b>Hung up before staff answered</b><span className="count num">{gone.length}</span><span className="muted">Call back</span></summary>
       <ul>{gone.map(item => <WriteUp key={item.call} item={item}/>)}</ul></details>}
   </>
 }

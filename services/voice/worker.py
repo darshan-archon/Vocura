@@ -94,6 +94,7 @@ class Receptionist(Agent):
                 self.session.say("स्टाफ का एक सदस्य बातचीत में शामिल हुआ है।" if self.hindi else "A staff member has joined the conversation.")
 
     async def monitor_transfer(self,greeting):
+        """greeting(first_time, welcome) builds the opening line from what the API knows about this caller."""
         last = None
         first_status = True
         messages = {
@@ -119,7 +120,7 @@ class Receptionist(Agent):
                 if first_status:
                     # A replacement worker may start in the middle of a human or urgent call.
                     if state is None and not self.human_in_control():
-                        self.session.say(greeting, allow_interruptions=True)
+                        self.session.say(greeting(data.get("firstTime"), data.get("welcome")), allow_interruptions=True)
                     first_status = False
                 # An urgent request starts open to every desk; the reply already told the caller staff are coming.
                 opening = state == "Waiting for staff" and last in (None, "Queued")
@@ -225,14 +226,22 @@ async def entry(ctx: agents.JobContext):
     # One honest line says this is the hospital's virtual receptionist; after that it simply works like the desk.
     hospital = os.environ.get("HOSPITAL_NAME_HI" if language == "hi-IN" else "HOSPITAL_NAME") or (
         "अस्पताल" if language == "hi-IN" else "the hospital")
-    greeting = (f"{hospital} में कॉल करने के लिए धन्यवाद। मैं अस्पताल की वर्चुअल रिसेप्शनिस्ट हूँ। "
-                "बताइए, आज मैं आपकी क्या मदद कर सकती हूँ? यह कॉल अस्पताल स्टाफ सुन सकता है। स्टाफ से बात करनी हो तो कभी भी कहें, स्टाफ से बात कराएँ।"
-                if language == "hi-IN" else
-                f"Thank you for calling {hospital}. I'm the hospital's virtual receptionist. How can I help you today? "
-                "Hospital staff may listen to this call, and you can ask to speak to staff at any time.")
-    if phone:
-        greeting += (" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if language == "hi-IN" else
-                     " A short tone signals that a staff member has joined the call.")
+    hi = language == "hi-IN"
+
+    def greeting(first_time=False, welcome=None):
+        # A caller whose last call dropped mid-request is offered to carry on; a first-time caller hears what the
+        # receptionist can do. The disclosure and the staff line are always said.
+        intro = (f"{hospital} में कॉल करने के लिए धन्यवाद। मैं अस्पताल की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else
+                 f"Thank you for calling {hospital}. I'm the hospital's virtual receptionist.")
+        hint = ("मैं अपॉइंटमेंट बुक करने, बदलने या रद्द करने में और अस्पताल के बारे में जानकारी देने में मदद कर सकती हूँ। " if hi else
+                "I can book, change or cancel an appointment, and answer questions about the hospital. ") if first_time else ""
+        ask = welcome or hint + ("बताइए, आज मैं आपकी क्या मदद कर सकती हूँ?" if hi else "How can I help you today?")
+        staff = ("यह कॉल अस्पताल स्टाफ सुन सकता है। स्टाफ से बात करनी हो तो कभी भी कहें, स्टाफ से बात कराएँ।" if hi else
+                 "Hospital staff may listen to this call, and you can ask to speak to staff at any time.")
+        tone = ((" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if hi else
+                 " A short tone signals that a staff member has joined the call.") if phone else "")
+        # Carrying on is a question, so it is asked last.
+        return f"{intro} {staff}{tone} {ask}" if welcome else f"{intro} {ask} {staff}{tone}"
     receptionist.monitor_task = asyncio.create_task(receptionist.monitor_transfer(greeting))
 
 

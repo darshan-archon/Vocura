@@ -120,7 +120,7 @@ const doctorDay = {day: '2026-12-17', doctor: {id: 2, name: 'Dr Kavita Iyer', ro
   patients: [{starts: '2026-12-17T09:30:00', appointment: 41, reference: 'APT-41', status: 'booked', visit_type: 'follow-up', source: 'voice',
     patient: {id: 311, name: 'Sunita Rao', mrn: '2410311', language: 'hi'}, age: 34, sex: 'F', calls: [{call: callA, at: '2026-12-16T10:00:00'}],
     notes: [{tone: 'plain', text: 'Last seen 2 Dec by Dr Anil Rao (General Medicine)'}, {tone: 'lab', text: 'CBC from the last visit is ready'},
-      {tone: 'watch', text: 'Missed 1 earlier visit'}, {tone: 'vocura', text: 'Booked by phone with Vocura'}]}],
+      {tone: 'watch', text: 'Missed 1 earlier visit'}, {tone: 'plain', text: 'Moved up from the waiting list'}]}],
   counts: {total: 1, new: 0, followUp: 1, hindi: 1, labs: 1, missedBefore: 1, owed: 0}}
 
 const ended = []
@@ -179,7 +179,7 @@ try {
     await said.filter({hasText: 'Your appointment is confirmed.'}).waitFor()
     const order = await said.evaluateAll(items => items.map(item => item.className))
     assert.deepEqual(order, ['convo-caller', 'convo-vocura', 'convo-caller', 'convo-step', 'convo-vocura'], 'transcript in order')
-    await page.locator('.transcript').getByText('Answered at once').waitFor()
+    assert.equal(await page.locator('.transcript').getByText(/Answered at once|Replied in/).count(), 0, 'no reply timings for staff')
     if (shots) await page.screenshot({path: shots + '/desk-calls.png', fullPage: true})
 
     // Messages go out on their own; staff can send one early or pause a kind.
@@ -189,6 +189,8 @@ try {
     assert.equal(await page.getByRole('button', {name: /Approve/}).count(), 0, 'nothing to approve')
     await due.getByRole('button', {name: 'Send now'}).click()
     assert.deepEqual(sent, ['7'], 'Send now posts that one message')
+    assert.equal(await page.getByRole('switch').count(), 0, 'the on/off switches live in Settings')
+    await nav.getByRole('link', {name: 'Settings'}).click()
     await page.getByRole('switch', {name: 'Reminder messages'}).click()
     await page.getByText('Reminder messages are paused.').waitFor()
     assert.deepEqual(paused, ['reminder'])
@@ -199,9 +201,10 @@ try {
     const book = page.locator('table.book')
     await book.getByRole('columnheader', {name: /Dr Anil Rao/}).waitFor()
     await book.getByRole('rowheader', {name: '9:30 am'}).waitFor()
-    const cell = book.locator('td.taken.vocura')
+    assert.equal(await page.getByText(/Booked by Vocura|by Vocura/).count(), 0, 'no who-booked wording')
+    const cell = book.locator('td.taken').filter({hasText: 'Sunita Patel'})
     await cell.getByText('Sunita Patel').waitFor()
-    await cell.getByText(/MRN 2410311, First visit/).waitFor()
+    await cell.getByText(/MRN 2410311, New/).waitFor()
     await book.locator('td.blocked').first().waitFor()
     if (shots) await page.screenshot({path: shots + '/desk-appointments.png', fullPage: true})
     // The patient's record lists their calls, each a link back to its transcript.
@@ -223,7 +226,7 @@ try {
     const {page} = await desk(browser, 'mira.demo')
     await page.goto(base + 'staff#departments')
     await page.getByRole('heading', {level: 1, name: 'Departments'}).waitFor()
-    await page.locator('.day-story').getByText(/took/).waitFor()
+    await page.locator('.dept-card[aria-pressed="true"]').getByText('General Medicine').waitFor()
     await page.getByText('General Medicine is 89% booked for the next 7 days.').waitFor()
     await page.getByRole('button', {name: /Dr Kavita Iyer/}).waitFor()
     const waitlist = page.locator('.waitlist')
@@ -236,7 +239,7 @@ try {
     const brief = page.locator('.brief')
     await brief.getByRole('heading', {name: "Dr Kavita Iyer's patients"}).waitFor()
     await brief.getByText('Sunita Rao').waitFor()
-    for (const note of ['CBC from the last visit is ready', 'Missed 1 earlier visit', 'Booked by phone with Vocura']) await brief.getByText(note).waitFor()
+    for (const note of ['CBC from the last visit is ready', 'Missed 1 earlier visit', 'Moved up from the waiting list']) await brief.getByText(note).waitFor()
     assert.equal(await brief.locator('.brief-list').getByText(/date of birth|diagnos|••/i).count(), 0, 'nothing private or clinical')
     await brief.getByRole('button', {name: 'Last call'}).click()
     await page.waitForURL(/#calls\?call=/)

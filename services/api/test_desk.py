@@ -97,7 +97,7 @@ class MessageTests(DeskCase):
         self.assertEqual((done["status"], done["decidedBy"]), ("sent", "Vocura"))
         self.assertEqual(self.drafts(), [])
         self.assertEqual(self.client.post(f"/api/staff/outreach/{done['id']}/send", auth=self.desk).status_code, 409)
-        self.assertEqual(self.hospital.sources[-1][2], "messages")
+        self.assertEqual([s for s in self.hospital.sources if s[2] != "sync"][-1][2], "messages")  # a background sync may land after
 
     def test_nothing_is_sent_in_quiet_hours(self):
         self.visit(1)

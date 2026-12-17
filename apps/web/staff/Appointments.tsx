@@ -2,18 +2,18 @@ import {useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {dayName, shiftDay, slotTime, todayIST} from '../lib/time'
 import {usePoll} from './poll'
-import {byVocura, counts, VISIT_STATE, type DayBook, type Doctor, type Slot} from './hospital'
+import {counts, VISIT_STATE, type DayBook, type Doctor, type Slot} from './hospital'
 import {Empty, Person} from './parts'
 import {LocalAppointments} from './views'
 import type {Desk} from './Console'
 
-const VISIT_TYPE: Record<string, string> = {new: 'First visit', 'follow-up': 'Follow-up', referral: 'Referral'}
+const VISIT_TYPE: Record<string, string> = {new: 'New', 'follow-up': 'Follow-up', referral: 'Referral'}
 
 export default function Appointments({desk}: {desk: Desk}) {
   const connected = desk.link?.connected
   return <div className="view">
     <header className="view-head"><div><h1>Appointments</h1>
-      <p className="lede">{connected ? 'The hospital\'s appointment book, live. Every booking, whoever made it.' : 'Bookings Vocura made on calls, updated live.'}</p></div></header>
+      <p className="lede">{connected ? 'The hospital\'s appointment book, live.' : 'Bookings made on calls, live.'}</p></div></header>
     {desk.link === null ? <p className="muted" role="status">Checking the hospital connection…</p> : connected ? <DayBookView desk={desk}/> : <LocalAppointments/>}
   </div>
 }
@@ -22,7 +22,6 @@ function DayBookView({desk}: {desk: Desk}) {
   const [day, setDay] = useState(todayIST)
   const [mode, setMode] = useState<'grid' | 'list'>('grid')
   const [department, setDepartment] = useState('')
-  const [only, setOnly] = useState(false)
   const book = usePoll<DayBook>('/api/staff/desk/day?day=' + day, 10000)
   const departments = [...new Map((book.data?.doctors ?? []).map(d => [d.department_code, d.department])).entries()]
   const doctors = (book.data?.doctors ?? []).filter(d => !department || d.department_code === department)
@@ -49,14 +48,14 @@ function DayBookView({desk}: {desk: Desk}) {
       </div>
     </div>
     {shown && <p className="daysum">
-      <span><b className="num">{totals.booked}</b> booked</span><span className="by-ai"><b className="num">{totals.byVocura}</b> by Vocura</span>
-      <span><b className="num">{totals.arrived}</b> checked in</span><span><b className="num">{totals.seen}</b> seen</span>
-      {totals.missed > 0 && <span className="warn-text"><b className="num">{totals.missed}</b> missed</span>}<span><b className="num">{totals.open}</b> open slots left</span></p>}
+      <span><b className="num">{totals.booked}</b> patients</span><span><b className="num">{totals.seen}</b> seen</span>
+      <span><b className="num">{totals.arrived}</b> in waiting room</span>
+      {totals.missed > 0 && <span className="warn-text"><b className="num">{totals.missed}</b> missed</span>}<span><b className="num">{totals.open}</b> free times left</span></p>}
     {book.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{book.error}</p>
       : !shown ? <p className="muted" role="status">Reading the appointment book…</p>
       : !shown.doctors.length ? <Empty icon="cal" title="No clinics on this day">The hospital has no outpatient sessions on this date. Pick another day.</Empty>
       : mode === 'grid' ? <Book book={shown} desk={desk}/>
-      : <List book={shown} only={only} setOnly={setOnly} desk={desk}/>}
+      : <List book={shown} desk={desk}/>}
   </>
 }
 
@@ -82,8 +81,9 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
       </table>
     </div>
     <ul className="legend-row" aria-label="Key">
-      <li><i className="key vocura" aria-hidden="true"/>Booked by Vocura</li><li><i className="key staff" aria-hidden="true"/>Booked by hospital staff</li>
-      <li><i className="key open" aria-hidden="true"/>Open</li><li><i className="key blocked" aria-hidden="true"/>Blocked</li>
+      <li><i className="key booked" aria-hidden="true"/>Expected</li><li><i className="key arrived" aria-hidden="true"/>In waiting room</li>
+      <li><i className="key completed" aria-hidden="true"/>Seen</li><li><i className="key no-show" aria-hidden="true"/>Missed</li>
+      <li><i className="key open" aria-hidden="true"/>Free</li><li><i className="key blocked" aria-hidden="true"/>Blocked</li>
     </ul>
   </>
 }
@@ -93,38 +93,33 @@ function Cell({slot, past, doctor, desk}: {slot?: Slot, past: boolean, doctor: D
   const visit = slot.appointment
   if (!visit) {
     if (slot.status === 'blocked') return <td className="blocked"><span>Blocked</span></td>
-    return <td className={past ? 'past' : 'open'}>{past ? '' : <span>Open</span>}</td>
+    return <td className={past ? 'past' : 'open'}>{past ? '' : <span>Free</span>}</td>
   }
   const state = VISIT_STATE[visit.status]
-  return <td className={'taken ' + (byVocura(visit) ? 'vocura' : 'staff') + ' is-' + visit.status}>
+  return <td className={'taken is-' + visit.status}>
     <button className="cell-who" onClick={() => desk.go('patients', 'id=' + visit.patient.id)} title={'Open ' + visit.patient.name}>
       <b>{visit.patient.name}</b>
       <small>MRN <span className="num">{visit.patient.mrn}</span>, {VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</small>
     </button>
     <span className="cell-tags">
-      {visit.status !== 'booked' && <span className={'tag ' + (state?.tone ?? '')}>{state?.label ?? visit.status}{visit.token ? ' · ' + visit.token : ''}</span>}
-      {byVocura(visit) && <span className="tag ai noDot">Vocura</span>}
+      {visit.status === 'arrived' && <span className={'tag ' + (state?.tone ?? '')}>{state?.label}{visit.token ? ' · token ' + visit.token : ''}</span>}
     </span>
   </td>
 }
 
-function List({book, only, setOnly, desk}: {book: DayBook, only: boolean, setOnly: (value: boolean) => void, desk: Desk}) {
-  const rows = book.doctors.flatMap(doctor => doctor.slots.filter(slot => slot.appointment && (!only || byVocura(slot.appointment))).map(slot => ({doctor, slot, visit: slot.appointment!})))
+function List({book, desk}: {book: DayBook, desk: Desk}) {
+  const rows = book.doctors.flatMap(doctor => doctor.slots.filter(slot => slot.appointment).map(slot => ({doctor, slot, visit: slot.appointment!})))
     .sort((a, b) => a.slot.starts.localeCompare(b.slot.starts) || a.doctor.name.localeCompare(b.doctor.name))
   return <section className="panel flush" aria-label="Booked visits">
-    <div className="list-head"><label className="toggle"><input type="checkbox" role="switch" checked={only} onChange={e => setOnly(e.target.checked)}/><span>Only bookings made by Vocura</span></label>
-      <span className="muted num">{rows.length} visits</span></div>
     {rows.length ? <table className="table">
-      <thead><tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Visit</th><th scope="col">Booked by</th><th scope="col">Status</th><th scope="col">Reference</th></tr></thead>
+      <thead><tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Visit</th><th scope="col">Status</th></tr></thead>
       <tbody>{rows.map(({doctor, slot, visit}) => <tr key={visit.id} className={'is-' + visit.status}>
         <td className="num"><b>{slotTime(slot.starts)}</b></td>
         <td><button className="rowlink" onClick={() => desk.go('patients', 'id=' + visit.patient.id)}><Person who={visit.patient}/></button></td>
         <td>{doctor.name}<small className="sub">{doctor.department}, room {doctor.room}</small></td>
         <td>{VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</td>
-        <td>{byVocura(visit) ? <span className="tag ai noDot">Vocura</span> : <span className="tag hos noDot">Hospital staff</span>}</td>
         <td><span className={'tag ' + (VISIT_STATE[visit.status]?.tone ?? '')}>{VISIT_STATE[visit.status]?.label ?? visit.status}</span>{visit.token && <small className="sub">Token <span className="num">{visit.token}</span></small>}</td>
-        <td><code className="ref">{visit.reference}</code></td>
       </tr>)}</tbody>
-    </table> : <Empty icon="cal" title={only ? 'Vocura booked nothing on this day' : 'No bookings on this day'}>{only ? 'Switch the filter off to see every booking.' : 'Open slots are on the Book view.'}</Empty>}
+    </table> : <Empty icon="cal" title="No bookings on this day"/>}
   </section>
 }

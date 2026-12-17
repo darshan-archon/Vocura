@@ -13,8 +13,14 @@ let browser
 try {
   browser = await chromium.launch({channel: 'chrome', headless: true})
   const page = await browser.newPage()
-  await page.route('**/api/**', route => route.fulfill({json: route.request().url().endsWith('/session')
-    ? {username: 'desk', role: 'receptionist'} : []}))
+  // Two callers waiting for a person; the desk opens each one's timeline from the Needs you list.
+  const waiting = call => ({call, reason: 'Asked for a person', state: 'waiting', urgency: 'Routine', summary: '', owner: null, context: {},
+    canAccept: true, canResolve: false, history: [{kind: 'handoff.requested', at: new Date().toISOString()}]})
+  await page.route('**/api/**', route => {
+    const url = route.request().url()
+    return route.fulfill({json: url.endsWith('/session') ? {username: 'desk', role: 'receptionist'}
+      : url.endsWith('/api/staff/handoffs') ? [waiting('aaaaaaaa'), waiting('bbbbbbbb')] : []})
+  })
   await page.addInitScript(() => {
     sessionStorage.setItem('vocura.console.credentials', JSON.stringify({username: 'desk', password: ''}))
     const holds = new Map()
@@ -49,7 +55,7 @@ try {
   await page.waitForFunction(() => window.fixture.ready())
   const a = 'aaaaaaaa', b = 'bbbbbbbb'
   const panel = page.getByRole('complementary', {name: 'Call timeline'})
-  const select = call => page.locator(`.feed li[data-call="${call}"]`).first().getByRole('button', {name: 'Call details'}).dispatchEvent('click')  // the open drawer covers the feed
+  const select = call => page.locator(`.hlist li[data-call="${call}"]`).first().getByRole('button', {name: /What happened on the call/}).dispatchEvent('click')  // the open drawer covers the list
   const hasVersion = (call, seq) => panel.getByText(call + '-' + seq, {exact: true}).waitFor()
   await page.evaluate(([a, b]) => { window.fixture.emit(a); window.fixture.emit(b) }, [a, b])
   await select(a)

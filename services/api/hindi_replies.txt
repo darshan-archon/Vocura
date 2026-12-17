@@ -244,3 +244,4 @@ If a time opens that day, I will move your appointment and send you a text. | �
 You are also on the waiting list for {day}. | आप {day} की प्रतीक्षा सूची में भी हैं।
 Tell me the day you would like. | बताइए आप किस दिन दिखाना चाहते हैं।
 If that day is full, I will book the nearest free time and keep you on the waiting list for your day. | अगर उस दिन जगह नहीं है, तो मैं सबसे नज़दीकी खाली समय बुक करके आपको उस दिन की प्रतीक्षा सूची में रख दूँगी।
+No problem. | कोई बात नहीं।

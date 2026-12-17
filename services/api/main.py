@@ -13,6 +13,7 @@ import pager
 import model_memory
 import calls
 import day_wait
+import resume
 from redact import redact
 from returning import spoken
 from registry_mail import delivery_worker
@@ -168,6 +169,7 @@ class Intake(BaseModel):
     period: Literal["any","morning","afternoon"] = "any"
     alias: str = Field(default="",max_length=80)
     reason: Literal["","New visit","Follow-up"] = ""
+    device: str = Field(default="", max_length=64, repr=False)
 
 
 @app.get("/api/hospital")
@@ -317,6 +319,14 @@ def join(intake: Intake = Intake(), language: Literal["en-IN","hi-IN"] | None = 
                 registry.link_call(cur,intake.registry_ref,intake.registry_token,UUID(call),close_secret)
         elif intake.registry_mode:
             db.execute("UPDATE calls SET registry_mode=%s WHERE id=%s",(intake.registry_mode,call))
+        if (device := resume.digest(intake.device.strip())) and intake.channel == "web":
+            # A caller from the same browser: a first call hears what the receptionist can do; one whose last call
+            # dropped mid-request is offered to carry on (resume.py).
+            db.execute("UPDATE calls SET device_digest=%s, first_time=%s WHERE id=%s",
+                       (device, resume.first_time(db, device, call), call))
+            unfinished = resume.earlier(db, device, call) if hospital_link.connected() else None
+            if unfinished:
+                db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (resume.carry(db, call, unfinished, language), call))
     token = (api.AccessToken().with_identity("demo-" + call).with_metadata("phone:"+language if intake.channel=="phone" else language)
              .with_grants(api.VideoGrants(room_join=True, room=call))
              .with_ttl(timedelta(minutes=10)).to_jwt())
@@ -553,6 +563,16 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, reason)
     if not paused and HUMAN.search(words):
         return request_handoff(db, turn.call_id, "Caller requested staff")
+    if not paused and (carried := resume.pending(db, turn.call_id)):
+        purpose, request, patient = carried
+        accepted = hospital_desk.agreed(words) or bool(re.fullmatch(r"(?:yes |ok |okay )?(?:please )?(?:carry on|continue|go on|go ahead)(?: please)?", words))
+        resume.settle(db, turn.call_id, accepted)
+        if accepted and purpose == "book" and patient:
+            return reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language)
+        if accepted:
+            return hospital_desk.begin(db, turn.call_id, purpose, request)
+        if hospital_desk.answer_words(words) == "no":
+            return resume.FRESH[0]
     if offered:
         # A natural reply to the offer just read out ("yes", "okay book it", "the second one") becomes the matching
         # command, so the usual confirmation, expiry and option checks below still decide what happens.
@@ -1047,7 +1067,8 @@ HANDOFF_PHASES = {"Queued":"requested","Accepted":"accepted","Staff accepted":"a
 
 def transfer_state(db,call):
     status = call_triage_state(db,call)
-    return {"status":status,"phase":HANDOFF_PHASES.get(status)}
+    first, welcome = db.execute("SELECT first_time, welcome FROM calls WHERE id=%s", (call,)).fetchone() or (None, None)
+    return {"status":status,"phase":HANDOFF_PHASES.get(status),"firstTime":bool(first),"welcome":welcome}
 
 
 def iso(value):

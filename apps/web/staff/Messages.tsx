@@ -14,9 +14,9 @@ type Message = {id: number, kind: Kind, reference: string, patient: number, name
 type Rule = {kind: Kind, paused: boolean, changedBy: string | null, changedAt: string | null}
 
 const KIND: Record<Kind, {title: string, when: string}> = {
-  reminder: {title: 'Reminder', when: '24 hours before the visit, with the department\'s preparation and where to check in.'},
-  'after-visit': {title: 'After the visit', when: 'When the doctor marks the visit seen. Says to call the hospital if they feel worse.'},
-  'missed-visit': {title: 'Missed visit', when: 'When a visit is marked missed. Asks them to call for a new time.'},
+  reminder: {title: 'Reminder', when: 'The day before the visit: what to bring and where to go.'},
+  'after-visit': {title: 'After the visit', when: 'Once the doctor has seen them.'},
+  'missed-visit': {title: 'Missed visit', when: 'Asks them to call for a new time.'},
 }
 const KINDS = Object.keys(KIND) as Kind[]
 const RESULT: Record<string, [string, string]> = {sent: ['Sent', 'live'], skipped: ['Stopped', ''], expired: ['Not sent: visit changed', 'wait']}
@@ -28,44 +28,24 @@ export default function Messages({desk}: {desk: Desk}) {
   if (desk.link && !desk.link.connected) return <VisitDesk/>
   return <div className="view">
     <header className="view-head"><div><h1>Messages</h1>
-      <p className="lede">Reminders and after-visit messages go out on their own. They only say what to bring, where to go and when to call; never anything about medicines or treatment.</p></div></header>
-    <div className="split wide-left msgs">
-      <div className="col">
-        <div className="tabs" role="tablist" aria-label="Messages">
-          {([['due', 'Going out'], ['sent', 'Sent this week']] as [Tab, string][]).map(([id, label]) =>
-            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}
-        </div>
-        {tab === 'due' ? <Due/> : <Sent/>}
-      </div>
-      <div className="col"><Kinds/></div>
+      <p className="lede">Texts to patients go out on their own.</p></div></header>
+    <div className="tabs" role="tablist" aria-label="Messages">
+      {([['due', 'Going out'], ['sent', 'Sent']] as [Tab, string][]).map(([id, label]) =>
+        <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}
     </div>
+    {tab === 'due' ? <Due/> : <Sent/>}
   </div>
 }
 
 function Due() {
   const due = usePoll<Message[]>('/api/staff/outreach?view=due', 10000)
   const rules = usePoll<Rule[]>('/api/staff/outreach/rules', 15000).data
-  const [note, setNote] = useState<{ok: boolean, text: string} | null>(null)
-  const [busy, setBusy] = useState(false)
-  async function check() {
-    setBusy(true)
-    try {
-      const r = await act<{written: number, sent: number}>('/api/staff/outreach/check')
-      setNote({ok: true, text: r.written || r.sent ? [r.written && r.written + ' new from the day book', r.sent && r.sent + ' sent'].filter(Boolean).join(', ') + '.' : 'Up to date with the day book.'})
-      due.refresh()
-    } catch (e) { setNote({ok: false, text: (e as Error).message}) } finally { setBusy(false) }
-  }
   const paused = new Set((rules ?? []).filter(r => r.paused).map(r => r.kind))
   const list = due.data ?? []
   return <>
-    <div className="toolbar">
-      <p className="muted">Nothing goes between 9 p.m. and 8 a.m. Each visit is checked again just before its message goes.</p>
-      <button className="btn sm" disabled={busy} onClick={() => void check()}><Icon name="refresh"/>Check the day book now</button>
-    </div>
-    <Note value={note}/>
     {due.error && <p className="notice warn" role="alert"><Icon name="alert"/>{due.error}</p>}
     {due.data === null ? <p className="muted" role="status">Loading messages…</p>
-      : !list.length ? <Empty icon="check" title="Nothing waiting to go">Reminders are written the day before each visit; after-visit and missed-visit messages as visits are updated.</Empty>
+      : !list.length ? <Empty icon="check" title="Nothing waiting to go"/>
       : <section className="panel flush"><table className="table msg-table">
         <thead><tr><th scope="col">Goes out</th><th scope="col">Patient</th><th scope="col">Message</th><th scope="col">Visit</th><th scope="col"><span className="sr">Actions</span></th></tr></thead>
         <tbody>{list.map(m => <DueRow key={m.id} item={m} paused={paused.has(m.kind)} done={due.refresh}/>)}</tbody>
@@ -102,35 +82,25 @@ function DueRow({item, paused, done}: {item: Message, paused: boolean, done: () 
 }
 
 function Sent() {
-  const decided = usePoll<Message[]>('/api/staff/outreach?view=sent', 15000)
   const sms = usePoll<Sms[]>('/api/staff/desk/messages', 15000)
-  return <>
-    <Panel title="Reminders and follow-ups" count={decided.data?.length || null}>
-      {decided.data === null ? <p className="muted">Loading…</p> : decided.data.length ? <ul className="decisions">{decided.data.map(d => <li key={d.id}>
-        <div><Person who={{name: d.name, mrn: d.mrn}}/><span className="muted">{KIND[d.kind].title}, visit {slotFull(d.visitAt)}</span></div>
-        <span className={'tag ' + RESULT[d.status][1]}>{RESULT[d.status][0]}</span>
-        <small className="muted">{d.decidedBy === 'Vocura' || d.decidedBy === 'automatic' ? 'On schedule' : 'By ' + d.decidedBy}{d.decidedAt ? ', ' + stamp(d.decidedAt) : ''}</small>
-        {d.problem && <small className="why">{d.problem}</small>}
-      </li>)}</ul> : <Empty icon="send" title="Nothing sent this week">Messages appear here once they go out.</Empty>}
-    </Panel>
-    <Panel title="Every SMS the hospital sent" aside={<span className="muted">Including booking confirmations</span>}>
-      {sms.error ? <p className="notice warn"><Icon name="alert"/>{sms.error}</p> : sms.data === null ? <p className="muted">Loading…</p>
-        : sms.data.length ? <ul className="smslog">{sms.data.map(m => <li key={m.id}>
-          <div className="smslog-top">{m.patient ? <Person who={m.patient}/> : <span className="muted">Patient</span>}<span className="tag noDot">{SMS_KIND[m.kind] ?? m.kind}</span><time className="muted">{stamp(m.at)}</time></div>
-          <p className="sms small">{m.body}</p></li>)}</ul>
-        : <Empty icon="send" title="No messages yet">Booking confirmations, codes and reminders appear here once the hospital sends them.</Empty>}
-    </Panel>
-  </>
+  return <section className="panel">
+    {sms.error ? <p className="notice warn"><Icon name="alert"/>{sms.error}</p> : sms.data === null ? <p className="muted">Loading…</p>
+      : sms.data.length ? <ul className="smslog">{sms.data.map(m => <li key={m.id}>
+        <div className="smslog-top">{m.patient ? <Person who={m.patient}/> : <span className="muted">Patient</span>}<span className="tag noDot">{SMS_KIND[m.kind] ?? m.kind}</span><time className="muted">{stamp(m.at)}</time></div>
+        <p className="sms small">{m.body}</p></li>)}</ul>
+      : <Empty icon="send" title="Nothing sent yet"/>}
+  </section>
 }
 
-function Kinds() {
+// The three kinds of text and their on/off switches; shown on Settings.
+export function MessageSwitches() {
   const rules = usePoll<Rule[]>('/api/staff/outreach/rules')
   const [note, setNote] = useState<{ok: boolean, text: string} | null>(null)
   async function set(kind: Kind, paused: boolean) {
     try { rules.setData(await act<Rule[]>('/api/staff/outreach/rules', {kind, paused}, 'PUT')); setNote({ok: true, text: KIND[kind].title + (paused ? ' messages are paused.' : ' messages go out again.')}) }
     catch (e) { setNote({ok: false, text: (e as Error).message}) }
   }
-  return <Panel title="What goes out">
+  return <Panel title="Texts to patients">
     <ul className="rules">{KINDS.map(kind => {
       const rule = rules.data?.find(r => r.kind === kind)
       return <li key={kind}>

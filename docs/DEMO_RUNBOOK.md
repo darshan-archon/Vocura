@@ -221,11 +221,16 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
    3 seconds Vocura moves the appointment there, releases the backup time, and the hospital texts the patient:
    "Good news! A time opened on the day you asked for." The call's steps show the move, and the
    Departments page lists the request as "Moved and texted".
-4. **Departments.** The desk's Departments page shows the day in one sentence, what is worth doing (a department over
-   85% booked this week, doctors with free times for walk-ins, questions the guide could not answer, callers to call
-   back), every doctor's booked, seen and free times, and their week's fill. Choose a doctor for their patients with
-   front-office notes: first visit, last visit and doctor, lab work from it, missed visits, money owed, preferred
-   language, booked by Vocura or moved from the waiting list. **Print the list** prints only that list.
+4. **Departments.** The desk's Departments page reads left to right: up to three things worth doing (a department
+   over 85% booked this week, doctors with free times for walk-ins, callers to call back), one card per department
+   (patients, seen, waiting, free and the week's fill), then that department's doctors, then the chosen doctor's
+   patients with notes: new to the hospital, last visit and doctor, lab work from it, missed visits, money owed,
+   preferred language, moved up from the waiting list. **Print** prints only that list.
+5. **A dropped call.** On the caller page, ask to book General Medicine for Friday, give the mobile number and date
+   of birth, then hang up before choosing a time. Call again from the same browser: the receptionist says "Welcome
+   back, ... Your last call ended before we finished booking General Medicine for Friday. Shall we carry on?" Say yes
+   and it offers the next free time on that day. Say no instead and it starts afresh. The Calls page tags the second
+   call "Called again".
 
 ## Failure branches that can be induced
 

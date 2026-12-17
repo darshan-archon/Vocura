@@ -482,3 +482,13 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS wants_day date;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS slots_asked boolean NOT NULL DEFAULT false;
 -- Earlier calls added for a demo by seed_calls.py, so they can be taken out again.
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS seeded boolean NOT NULL DEFAULT false;
+
+-- A call that dropped is remembered for a short while: the caller page sends a random browser id, kept only as a digest.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS device_digest text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS first_time boolean;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS welcome text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS resumed_from uuid;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS resume_pending boolean NOT NULL DEFAULT false;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS resume_purpose text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS resume_request text;
+CREATE INDEX IF NOT EXISTS calls_device ON calls(device_digest, opened_at DESC) WHERE device_digest IS NOT NULL;

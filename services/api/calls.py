@@ -72,6 +72,8 @@ def step(event):
             return f"A time opened on the day they wanted: moved to {short_time(d.get('slot'))} and texted"
         case "waitlist.ended":
             return f"Taken off the waiting list for {short_day(d.get('wanted'))} by {d.get('by')}"
+        case "call.resumed":
+            return "Called back after the last call dropped; offered to carry on"
         case "knowledge.answered":
             return f"Answered from the hospital guide: {d.get('heading')}"
         case "knowledge.abstained":
@@ -169,6 +171,8 @@ def history(db, day=None, patient=None, limit=200):
             flags.append("unanswered")
         if {"booking.failed", "booking.unknown"} & kinds:
             flags.append("booking problem")
+        if "call.resumed" in kinds:
+            flags.append("called again")
         items.append({
             "call": call, "at": opened.isoformat(), "seconds": round((closed - opened).total_seconds()) if closed else None,
             "live": closed is None, "language": "hi" if language == "hi-IN" else "en", "channel": channel,

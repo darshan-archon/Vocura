@@ -48,26 +48,25 @@ def suggestions(db, groups, summary):
         fill, waiting = group["weekFill"], group["waiting"]
         if fill is not None and fill >= 85:
             found.append({"tone": "act", "text": f"{group['name']} is {fill}% booked for the next 7 days.",
-                          "why": (f"{waiting} caller{'s are' if waiting != 1 else ' is'} waiting for a fuller day. " if waiting else "")
-                                 + "An extra session would take the pressure off.", "go": "appointments"})
+                          "why": "An extra session would take the pressure off.", "go": "appointments"})
         elif waiting:
             found.append({"tone": "info", "text": f"{waiting} caller{'s' if waiting != 1 else ''} waiting for a day in {group['name']}.",
-                          "why": "Vocura moves them on its own as soon as a time opens on their day, and texts them.",
+                          "why": "They are moved and texted as soon as a time opens.",
                           "go": "departments"})
         idle = [d for d in group["doctors"] if d["slots"] and d["booked"] * 2 < d["slots"] and d["free_left"] >= 4]
         for doctor in idle:
             found.append({"tone": "info", "text": f"{doctor['name']} has {doctor['free_left']} free times left today.",
-                          "why": "Walk-in patients for " + group["name"] + " can be booked into them.", "go": "appointments"})
+                          "why": "Good for walk-ins.", "go": "appointments"})
     if summary:
         if summary["unanswered"]:
-            found.append({"tone": "act", "text": f"Vocura could not answer {summary['unanswered']} question{'s' if summary['unanswered'] != 1 else ''} today.",
-                          "why": "Adding the answer to the hospital guide lets Vocura answer it next time.", "go": "calls"})
+            found.append({"tone": "act", "text": f"{summary['unanswered']} question{'s' if summary['unanswered'] != 1 else ''} today had no answer in the hospital guide.",
+                          "why": "Add the answers to the guide.", "go": "calls"})
         missed = [i for i in calls.history(db, limit=400) if "call back" in i["flags"]]
         if missed:
             found.append({"tone": "act", "text": f"{len(missed)} caller{'s' if len(missed) != 1 else ''} hung up waiting for staff.",
-                          "why": "Call them back from the Calls page.", "go": "calls"})
+                          "why": "Call them back.", "go": "calls"})
     order = {"act": 0, "info": 1}
-    return sorted(found, key=lambda item: order[item["tone"]])[:8]
+    return sorted(found, key=lambda item: order[item["tone"]])[:4]
 
 
 def brief(db, doctor, day=None):
@@ -75,9 +74,6 @@ def brief(db, doctor, day=None):
     data = hospital_link.read(f"/doctors/{doctor}/day", day=day.isoformat() if day else None)
     appointments = [p["appointment"] for p in data["patients"]]
     patients = list({p["patient"]["id"] for p in data["patients"]})
-    reminders = {appointment: (status, decided) for appointment, status, decided in db.execute(
-        """SELECT appointment, status, decided_at FROM outreach WHERE kind='reminder' AND appointment=ANY(%s)""",
-        (appointments,))} if appointments else {}
     moved = {row[0] for row in db.execute("""SELECT his_appointment FROM day_requests WHERE status='moved'
         AND his_appointment=ANY(%s)""", (appointments,))} if appointments else set()
     recent = {}
@@ -115,12 +111,7 @@ def brief(db, doctor, day=None):
             notes.append({"tone": "plain", "text": "Prefers Hindi"})
             counts["hindi"] += 1
         if visit["appointment"] in moved:
-            notes.append({"tone": "vocura", "text": "Moved here from the waiting list by Vocura"})
-        elif visit["source"] == "voice reception":
-            notes.append({"tone": "vocura", "text": "Booked by phone with Vocura"})
-        reminder = reminders.get(visit["appointment"])
-        if reminder and reminder[0] == "sent":
-            notes.append({"tone": "plain", "text": "Reminder sent " + reminder[1].astimezone(INDIA).strftime("%-d %b, %-I:%M %p")})
+            notes.append({"tone": "plain", "text": "Moved up from the waiting list"})
         visit["notes"] = notes
         visit["calls"] = recent.get(visit["patient"]["id"], [])[:3]
     return {**data, "counts": counts}
