@@ -70,6 +70,26 @@ class MediaTests(IsolatedAsyncioTestCase):
         transport.get.assert_not_awaited()
         self.session.say.assert_not_called()
 
+    async def reply_after(self, seconds, text="Where can I park?"):
+        async def post(*args, **kwargs):
+            await asyncio.sleep(seconds)
+            return httpx.Response(200, json={"reply": "Visitor parking is outside the main lobby."},
+                                  request=httpx.Request("POST", "http://api/"))
+        with patch.dict("os.environ", SERVICE_TOKEN="fixture"), patch("worker.httpx.AsyncClient") as client, \
+                patch("worker.HOLD_AFTER", 0.05):
+            client.return_value.__aenter__.return_value.post = post
+            with self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content=text))
+        return [c.args[0] for c in self.session.say.call_args_list]
+
+    async def test_a_slow_reply_is_preceded_by_a_short_hold_phrase(self):
+        said = await self.reply_after(0.2)
+        self.assertEqual(said, ["One moment, please.", "Visitor parking is outside the main lobby."])
+        self.assertFalse(self.session.say.call_args_list[0].kwargs["add_to_chat_ctx"])
+
+    async def test_a_quick_reply_has_no_hold_phrase(self):
+        self.assertEqual(await self.reply_after(0), ["Visitor parking is outside the main lobby."])
+
     def test_observers_notify_and_do_not_interrupt(self):
         for mode in ("listen","join"):
             person = self.person(mode)
@@ -109,6 +129,6 @@ class MediaTests(IsolatedAsyncioTestCase):
                     "worker.asyncio.sleep",new=AsyncMock(side_effect=asyncio.CancelledError)):
                 client.return_value.__aenter__.return_value.get = AsyncMock(return_value=response)
                 with self.assertRaises(asyncio.CancelledError):
-                    await self.agent.monitor_transfer("Synthetic greeting")
+                    await self.agent.monitor_transfer(lambda first_time, welcome: "Synthetic greeting")
             greetings = [c.args[0] for c in self.session.say.call_args_list if c.args[0]=="Synthetic greeting"]
             self.assertEqual(len(greetings),int(phase is None))

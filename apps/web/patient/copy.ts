@@ -1,4 +1,5 @@
 import type {OrbState} from '../orbState'
+import type {IconName} from '../ui/Icons'
 
 export type Lang = 'en' | 'hi'
 
@@ -33,6 +34,16 @@ export const T = {
     language: 'Call language',
     start: 'Start voice call', end: 'End call', mic: 'Microphone',
     sayTitle: 'Try saying',
+    disclosure: 'You will speak with the hospital’s automated receptionist. Say “staff” at any time to reach a person.',
+    emergency999: 'Medical emergency? Do not use this line. Call 112 or come straight to the Emergency department.',
+    canTitle: 'What you can do on this call',
+    can: [
+      ['cal', 'Book a visit', 'I need to see a skin doctor on Monday'],
+      ['refresh', 'Move or cancel a visit', 'Move my appointment to next week'],
+      ['info', 'Ask about the hospital', 'Is the pharmacy open on Sunday?'],
+      ['person', 'Speak to a person', 'Staff, please'],
+    ] as [IconName, string, string][],
+    ready: 'Keep your registered mobile number and date of birth ready. Reception uses them to find your record.',
     say: ['Book an eye appointment for tomorrow morning', 'I need to see a general physician', 'I am a new patient', 'Reschedule my appointment', 'Where is the parking?', 'Speak to staff'],
     tip: 'Use headphones if you can. The receptionist reads the time back, then you say yes to book.',
     reception: 'Reception',
@@ -54,6 +65,16 @@ export const T = {
     language: 'कॉल की भाषा',
     start: 'कॉल शुरू करें', end: 'कॉल समाप्त करें', mic: 'माइक्रोफ़ोन',
     sayTitle: 'ऐसे कहकर देखें',
+    disclosure: 'आप अस्पताल की स्वचालित रिसेप्शनिस्ट से बात करेंगे। किसी व्यक्ति से बात करने के लिए कभी भी “स्टाफ” कहें।',
+    emergency999: 'आपात स्थिति है? इस लाइन का उपयोग न करें। 112 पर कॉल करें या सीधे इमरजेंसी विभाग आएँ।',
+    canTitle: 'इस कॉल पर आप क्या कर सकते हैं',
+    can: [
+      ['cal', 'विज़िट बुक करें', 'सोमवार को त्वचा के डॉक्टर से मिलना है'],
+      ['refresh', 'विज़िट बदलें या रद्द करें', 'मेरा अपॉइंटमेंट अगले हफ़्ते कर दें'],
+      ['info', 'अस्पताल के बारे में पूछें', 'क्या रविवार को फार्मेसी खुली है?'],
+      ['person', 'किसी व्यक्ति से बात करें', 'स्टाफ से बात कराएँ'],
+    ] as [IconName, string, string][],
+    ready: 'अपना पंजीकृत मोबाइल नंबर और जन्मतिथि तैयार रखें। रिसेप्शन इन्हीं से आपका रिकॉर्ड ढूँढती है।',
     say: ['कल सुबह आँखों के डॉक्टर से मिलना है', 'मुझे अपॉइंटमेंट बुक करना है', 'मैं नया मरीज हूँ', 'मेरा अपॉइंटमेंट बदलें', 'पार्किंग कहाँ है', 'स्टाफ से बात कराएँ'],
     tip: 'हो सके तो हेडफ़ोन लगाएँ। रिसेप्शनिस्ट समय दोहराएँगी, फिर बुक करने के लिए हाँ कहें।',
     reception: 'रिसेप्शन',

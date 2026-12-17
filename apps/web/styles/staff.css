@@ -39,7 +39,7 @@ a.btn { text-decoration: none; }
 .mrn { font-size: var(--t-xs); color: var(--ink-3); font-weight: 500; white-space: nowrap; }
 .mrn .num { font-family: var(--display); font-stretch: 105%; font-weight: 600; color: var(--ink-2); letter-spacing: .02em; }
 .mrn.new { color: var(--brand-ink); }
-.lang { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--line-strong); font-size: var(--t-xs); color: var(--ink-2); line-height: 1; }
+.lang-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--line-strong); font-size: var(--t-xs); color: var(--ink-2); line-height: 1; }
 
 /* ================= sign in ================= */
 .signin { min-height: 100vh; display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; }
@@ -178,11 +178,11 @@ a.btn { text-decoration: none; }
 
 /* ================= Live: three numbers, read at a glance ================= */
 .glance { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-.glance-item { display: grid; gap: 4px; padding: 18px 20px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--lift);
+.glance-item { display: grid; gap: 4px; padding: 14px 18px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--lift);
   transition: background .2s var(--ease); }
 .glance-item dt { display: flex; align-items: center; gap: 8px; font-size: var(--t-sm); color: var(--ink-2); font-weight: 600; }
 .glance-item dt svg.i { width: 17px; height: 17px; color: var(--ink-3); }
-.glance-item dd { margin: 0; font-family: var(--display); font-size: var(--t-4xl); font-weight: 650; font-stretch: 112%; line-height: 1; color: var(--ink); }
+.glance-item dd { margin: 0; font-family: var(--display); font-size: var(--t-3xl); font-weight: 650; font-stretch: 112%; line-height: 1; color: var(--ink); }
 .glance-item small { font-size: var(--t-sm); color: var(--ink-3); }
 .glance-parts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .glance-parts b { color: var(--ink); font-family: var(--display); font-stretch: 110%; }
@@ -190,6 +190,9 @@ a.btn { text-decoration: none; }
 .glance-item.wait dd, .glance-item.wait dt, .glance-item.wait dt svg.i { color: var(--marigold-ink); }
 .glance-item.on dd { color: var(--brand-ink); }
 .glance-item.on dt svg.i { color: var(--brand); }
+/* nothing happening: the count steps back so a live number elsewhere on the page wins the eye */
+.glance-item.idle { box-shadow: none; border: 1px solid var(--line); background: transparent; }
+.glance-item.idle dd { color: var(--ink-3); }
 .live-split { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 
 /* ---- handoff cards ---- */

@@ -643,6 +643,10 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
           and not hospital_desk.identifying(db, turn.call_id)
           and hospital_desk.about(db, turn.call_id, words, turn.text, language)):
         pass  # a plain question the hospital's own records answer (where, what to bring, which doctors): answered below
+    elif text and natural.plain_reply(words):
+        pass  # thanks, an acknowledgement, a time, a day or a number: no free speech to screen
+    elif text and not paused and natural.facility_question(words):
+        intent = "facility"  # parking, toilets, pharmacy hours...: closed words, answered from the guide below
     elif text and words not in WAIT_COMMANDS | OPTIONS.keys() | ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
             # The same words screened before give the same decision without waiting (model_memory.py).
@@ -660,7 +664,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         about = hospital_desk.about(db, turn.call_id, words, turn.text, language)
         if about:
             return about
-    if PUBLIC_DIRECTIONS.fullmatch(inquiry) or PUBLIC_PROCEDURE.fullmatch(inquiry):
+    if intent == "facility" or PUBLIC_DIRECTIONS.fullmatch(inquiry) or PUBLIC_PROCEDURE.fullmatch(inquiry):
         return answer_question(db, turn, language)
     connected = hospital_link.connected()
     if (intent in {"availability", "book"} or offered) and hospital_link.switched_off(db):

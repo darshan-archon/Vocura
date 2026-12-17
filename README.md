@@ -155,9 +155,39 @@ These are on by default. Each is covered by tests; none is a measured capacity f
 - **Patient search** in the hospital system uses trigram indexes, so a search by part of a name or the last digits of a
   phone number does not read the whole patients table.
 
+- **Everyday lines skip the language model.** "Thank you", "11 AM", a mobile number read out, "Where can I park?",
+  "Is the pharmacy open on Sunday?" and lines like them are made only of known words, so they are answered without
+  waiting for the safety screen (natural.plain_reply, natural.facility_question). One word outside those lists, such
+  as "dizzy", "bleeding" or "pain", sends the line through the screen as before, and urgent words are still checked
+  first. Facility questions still go to the approved hospital guide, which may use the model to pick a passage.
+- **The caller hears that the line is alive.** If a reply takes longer than 1.8 seconds, the receptionist says "One
+  moment, please" ("एक पल रुकिए") once, then the reply.
+
+### Measured on the development laptop (17 Dec 2026)
+
+These are measurements on one Windows laptop with the model on its CPU, not capacity figures. Re-measure on the
+machine you deploy to: `docker compose exec api python check_concurrency.py --sizes 1,5,10,20` (a stand-in model that
+takes one second; add `--gate 2` to use the real limit, `--kind guide` for guide questions).
+
+| What | Result |
+| --- | --- |
+| 20 callers speaking at once, stand-in model, no model limit | each reply 1.3 s or less (1 caller: 1.0 s). Turns do not wait for one another in the API or database. |
+| The real model (qwen3.5:4b, CPU only) | about 3 s per request; requests run one after another (8 at once took 26 s) |
+| Replies that used the model on real test calls, before the change above | 8 replies, 6.2 s on average, slowest 11 s |
+| The same everyday lines after the change | "Thank you", "11 AM": 0.03 s; pharmacy hours 0.4 s; parking 2.8 s; "ओपीडी का समय" 7.5 s (the guide still asks the model which passage) |
+| Replies handled by rules (no model) on real test calls | 36 replies, 47 ms on average |
+| Opening a database connection and running a query | 6.4 ms median; on an open connection 0.2 ms |
+
+Not pooling database connections yet is deliberate: one API process handles at most 40 requests at once (its thread
+pool), well under Postgres's 100 connections, and opening a connection costs about 6 ms against replies of a second or
+more. Add a pool before running more than one API process. The model is the limit: on a CPU-only machine about one
+reply every 3 seconds needs it. A GPU, or a model server with `OLLAMA_NUM_PARALLEL` above 1 and `MODEL_CONCURRENCY` set
+to match, is the next step for more simultaneous callers.
+
 Not done yet, and needed before real patient data: HTTPS for the staff desk and caller page, taking `DEV_NO_PASSWORD`
-out of `compose.override.yaml`, a database connection pool, and keeping a turn's database transaction short while it
-waits for the model or the hospital system. docs/TECHNICAL_AUDIT.md lists the rest.
+out of `compose.override.yaml`, a database connection pool once there is more than one API process, keeping a turn's
+database transaction short while it waits for the model or the hospital system, and a hold line for phone callers.
+docs/TECHNICAL_AUDIT.md lists the rest.
 
 ## Staff accounts and consent
 

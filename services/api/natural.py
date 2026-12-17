@@ -159,6 +159,63 @@ def plain_question(words):
     return bool(tokens) and all(t in QUESTION_VOCAB for t in tokens) and any(t in QUESTION_SIGNAL for t in tokens)
 
 
+# A short reply with nothing in it to screen: thanks or an acknowledgement, a time or a day, or a number. Measured on
+# real calls (Dec 2026), lines like "Thank you", "11 AM" and a spoken mobile number each waited 4 to 11 seconds for
+# the safety model although they contain no free speech. Every word must come from this closed list.
+REPLY_VOCAB = frozenset(spelling(w) for w in """
+thank thanks you very much so ok okay alright all right fine great good nice perfect bye goodbye that's thats that
+is it all nothing else no not now sir madam ma'am ji please and hmm hm um uh accha acha achha theek thik hai haan han
+shukriya dhanyavad dhanyavaad bas yes yeah sure
+at on the in around about by or maybe how what this next coming after day today tomorrow morning afternoon evening noon
+am pm a m p m o'clock oclock half past quarter to
+one two three four five six seven eight nine ten eleven twelve fifteen thirty forty fifty zero oh double triple
+monday tuesday wednesday thursday friday saturday sunday
+baje sadhe saadhe subah shaam dopahar aaj kal parson
+धन्यवाद शुक्रिया ठीक है अच्छा बस जी हाँ हां नहीं ओके बाय बहुत
+बजे साढ़े सवा पौने सुबह दोपहर शाम आज कल परसों को पर
+एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह शून्य
+सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार
+""".split())
+
+
+def plain_reply(words):
+    """True for thanks, an acknowledgement, a time, a day or a number, and nothing else."""
+    tokens = re.sub(r"(\d)(am|pm)\b", r"\1 \2", fold(words)).split()
+    return bool(tokens) and all(t in REPLY_VOCAB or t.isdigit() or re.fullmatch(r"\d{1,2}[:.]\d{2}", t) for t in tokens)
+
+
+# A question about the hospital's facilities and opening times: where to park, whether the pharmacy is open on
+# Sunday, is there an ATM. Closed words only, and it must name a facility, so "where do I go for chest pain" or
+# "what should I take for fever" still goes to screening. The approved guide answers it (knowledge.py).
+FACILITY_VOCAB = QUESTION_VOCAB | REPLY_VOCAB | frozenset(spelling(w) for w in """
+can i we leave keep put stand get buy use pay find there any an inside outside near nearby around close closest open opens
+opened closed close closes timings hours hour time times working days holiday holidays sunday sundays weekend
+parking park car cars vehicle vehicles bike scooter two wheeler auto taxi cab toilet toilets washroom washrooms restroom
+restrooms bathroom bathrooms water drinking canteen cafeteria cafe food tea coffee atm cash machine pharmacy chemist
+lift lifts elevator elevators stairs wheelchair wheelchairs ramp entrance entry exit gate main lobby visiting visitor
+visitors opd reception counter desk billing wifi charging mobile phone prayer room
+gaadi gadi parking toilet pani paani canteen khana chai lift kahan kidhar khula khuli band milega milegi hai kya
+पार्किंग गाड़ी गाडी कार बाइक शौचालय टॉयलेट वॉशरूम पानी पीने कैंटीन खाना चाय एटीएम फार्मेसी केमिस्ट लिफ्ट सीढ़ी
+व्हीलचेयर रैंप गेट प्रवेश लॉबी ओपीडी रिसेप्शन काउंटर खुला खुली खुलता खुलती बंद मिलेगा मिलेगी रविवार छुट्टी
+""".split())
+FACILITY_SIGNAL = frozenset(spelling(w) for w in """
+parking park car cars vehicle bike scooter toilet toilets washroom washrooms restroom restrooms bathroom bathrooms water
+canteen cafeteria cafe food tea coffee atm pharmacy chemist lift lifts elevator elevators stairs wheelchair ramp
+entrance exit gate lobby visiting opd wifi charging prayer timings hours open opens closed
+gaadi gadi pani paani khana chai khula khuli
+पार्किंग गाड़ी गाडी कार बाइक शौचालय टॉयलेट वॉशरूम पानी कैंटीन खाना चाय एटीएम फार्मेसी केमिस्ट लिफ्ट सीढ़ी व्हीलचेयर
+रैंप गेट लॉबी ओपीडी खुला खुली खुलता खुलती
+""".split())
+
+
+def facility_question(words):
+    """True for a question about a hospital facility or its opening times, every word from a closed vocabulary."""
+    tokens = fold(words).split()
+    return (bool(tokens) and all(t in FACILITY_VOCAB for t in tokens) and any(t in FACILITY_SIGNAL for t in tokens)
+            and (any(t in QUESTION_SIGNAL for t in tokens) or any(t in {"is", "are", "can", "does", "do", "क्या", "kya"} for t in tokens)
+                 or len(tokens) <= 3))
+
+
 def routine_booking(words):
     """True for a plain request to book or see a doctor, every word of it from the closed booking vocabulary."""
     tokens = fold(words).split()

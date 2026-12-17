@@ -11,9 +11,15 @@ run; no number here is a measured capacity.**
 > 8-second model budget with at most 2 model requests at once, instead of 45 seconds; a staff sign-in lockout; 30-day
 > transcript retention; trigram indexes for patient search, plus indexes on `verification_failures`, `lab_orders` and
 > `calls.his_patient`. The web container now serves the built site instead of the development server.
-> Still open: TLS, the password bypass in the local override, connection pooling, the long turn transaction, the
-> global audit lock, and everything under "50–100 callers" and "multi-hospital". The sections below describe the code
-> as it was audited.
+> Still open: TLS, the password bypass in the local override, connection pooling, the long turn transaction, and
+> everything under "50–100 callers" and "multi-hospital". The sections below describe the code as it was audited.
+>
+> **Measured, 17 Dec 2026.** `services/api/check_concurrency.py` ran 1 to 20 simultaneous callers against a real API and
+> database with a one-second stand-in model: 20 at once took 1.3 s each against 1.0 s alone, so the suspected
+> serialisation of turns through audit lock 870042 does not show on the screening or guide paths. The real bottleneck
+> is the model on a CPU-only machine: about 3 s per request, one at a time. Everyday lines (thanks, times, numbers,
+> parking, pharmacy hours) now skip the safety screen. The README's "Measured on the development laptop" has the
+> figures and the reason connection pooling is deferred.
 
 Status words used throughout:
 

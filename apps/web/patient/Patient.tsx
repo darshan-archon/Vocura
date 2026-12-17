@@ -8,6 +8,7 @@ import VisitSlip, {type Progress} from './VisitSlip'
 import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identify'
 import Microphone from './Microphone'
 import FreeTimes from './FreeTimes'
+import Prepare from './Prepare'
 import {STATE, T, type Lang} from './copy'
 
 type Access = {call: string, secret: string}
@@ -179,6 +180,7 @@ export default function Patient() {
               onChange={() => { setLanguage(value); setCaption(null) }}/>{label}</label>)}
       </div>
     </header>
+    <p className="emergency-band" role="note"><Icon name="alert"/><span>{t.emergency999}</span></p>
 
     <main className="pt-main" inert={sheet}>
       <div className="call-col">
@@ -186,6 +188,7 @@ export default function Patient() {
         {!active && !ended && <div className="call-intro">
           <h1>{t.title}</h1>
           <p className="lede">{t.lede}</p>
+          <p className="disclosure"><Icon name="info"/>{t.disclosure}</p>
         </div>}
         {(active || ended) && <h1 className="sr">{t.title}</h1>}
 
@@ -215,14 +218,15 @@ export default function Patient() {
         {!active && !ended && <p className="tip"><Icon name="info"/>{t.tip}</p>}
       </section>
 
-      {active && progress?.times ? <FreeTimes times={progress.times} lang={lang}/> : <div className="say">
+      {active && progress?.times ? <FreeTimes times={progress.times} lang={lang}/> : (active || ended) && <div className="say">
         <h2>{t.sayTitle}</h2>
         <ul>{t.say.map(line => <li key={line} lang={lang}>“{line}”</li>)}</ul>
       </div>}
       </div>
 
       <aside className="side">
-        <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>
+        {active || ended || progress ? <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>
+          : <Prepare lang={lang} connected={Boolean(hospital?.connected)}/>}
         {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear the slip for a new call'}</button>}
         {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}
         {!hospital?.connected && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}

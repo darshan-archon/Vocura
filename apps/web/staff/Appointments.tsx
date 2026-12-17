@@ -20,7 +20,8 @@ export default function Appointments({desk}: {desk: Desk}) {
 
 function DayBookView({desk}: {desk: Desk}) {
   const [day, setDay] = useState(todayIST)
-  const [mode, setMode] = useState<'grid' | 'list'>('grid')
+  // Eight doctors side by side do not fit a phone: small screens open on the list, the book is one tap away.
+  const [mode, setMode] = useState<'grid' | 'list'>(() => matchMedia('(max-width: 720px)').matches ? 'list' : 'grid')
   const [department, setDepartment] = useState('')
   const book = usePoll<DayBook>('/api/staff/desk/day?day=' + day, 10000)
   const departments = [...new Map((book.data?.doctors ?? []).map(d => [d.department_code, d.department])).entries()]

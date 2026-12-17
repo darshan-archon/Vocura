@@ -32,7 +32,7 @@ export function Person({who, fallback = 'Caller not identified yet', size}: {who
 export function Lang({code}: {code?: string}) {
   if (!code) return null
   const hindi = code.startsWith('hi')
-  return <span className="lang" lang={hindi ? 'hi' : 'en'}>{LANGUAGE[code] ?? code}</span>
+  return <span className="lang-tag" lang={hindi ? 'hi' : 'en'}>{LANGUAGE[code] ?? code}</span>
 }
 
 // Where the call is in its journey, from the API's stage label. Purely a reading aid for the stage text beside it.

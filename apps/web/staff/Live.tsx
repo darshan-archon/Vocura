@@ -29,10 +29,10 @@ export default function Live({desk}: {desk: Desk}) {
     <header className="view-head"><div><h1>Live</h1><p className="lede">{date}</p></div></header>
 
     <dl className="glance" aria-label="Right now">
-      <div className={'glance-item' + (people ? ' wait' : '')}>
+      <div className={'glance-item' + (people ? ' wait' : ' idle')}>
         <dt><Icon name="person"/>Waiting for you</dt><dd className="num">{people}</dd>
         <small>{people ? 'Callers asking for a person' : 'Nobody is waiting'}</small></div>
-      <div className={'glance-item' + (calls?.length ? ' on' : '')}>
+      <div className={'glance-item' + (calls?.length ? ' on' : inLine ? '' : ' idle')}>
         <dt><Icon name="wave"/>On calls now</dt><dd className="num">{calls?.length ?? '–'}</dd>
         <small>{inLine ? <span className="warn-text">{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</span>
           : calls?.length ? 'Listen or take over below' : 'No one on the line'}</small></div>

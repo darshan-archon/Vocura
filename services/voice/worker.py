@@ -16,6 +16,9 @@ from providers import ProviderError, check_startup
 # Loading the trust store on the audio loop can stall takeover callbacks.
 # Share only TLS configuration. Each request still has its own client.
 SERVICE_TLS = httpx.create_ssl_context()
+HOLD_AFTER = 1.8  # seconds of silence before the caller hears HOLD while a reply is worked out
+HOLD = ("One moment, please.", "एक पल रुकिए।")
+
 server = agents.AgentServer(num_idle_processes=1)
 
 
@@ -159,24 +162,35 @@ class Receptionist(Agent):
             return self.takeovers != before or self.human_in_control()
 
         async with httpx.AsyncClient(timeout=55, verify=SERVICE_TLS) as client:
-            for attempt in range(2):
-                if interrupted():
-                    raise StopResponse()
-                try:
-                    result = await client.post("http://api:8000/internal/turn", json=body, headers=headers)
-                    result.raise_for_status()
+            async def send():
+                reply = ""
+                for attempt in range(2):
                     if interrupted():
                         raise StopResponse()
-                    data = result.json()
-                    reply = data["reply"]
-                    # Callers pause between their patient number and one-time code.
-                    self.pause_detector.update_options(min_silence_duration=1.6 if data.get("awaiting_digits") else 0.55)
-                    break
-                except httpx.HTTPError:
-                    if interrupted():
-                        raise StopResponse()
-                    if attempt:  # both sends failed: ask the API what became of this turn instead of guessing
-                        reply = await recovered_reply(client, body["call_id"], body["turn_id"], headers, self.hindi)
+                    try:
+                        result = await client.post("http://api:8000/internal/turn", json=body, headers=headers)
+                        result.raise_for_status()
+                        if interrupted():
+                            raise StopResponse()
+                        data = result.json()
+                        reply = data["reply"]
+                        # Callers pause between their patient number and one-time code.
+                        self.pause_detector.update_options(min_silence_duration=1.6 if data.get("awaiting_digits") else 0.55)
+                        break
+                    except httpx.HTTPError:
+                        if interrupted():
+                            raise StopResponse()
+                        if attempt:  # both sends failed: ask the API what became of this turn instead of guessing
+                            reply = await recovered_reply(client, body["call_id"], body["turn_id"], headers, self.hindi)
+                return reply
+
+            # Most replies take well under a second. One that needs the language model can take several seconds on a
+            # small machine (measured: 3 to 7 s on a CPU-only laptop), so the caller hears that the line is alive.
+            reply_task = asyncio.create_task(send())
+            done, _ = await asyncio.wait({reply_task}, timeout=HOLD_AFTER)
+            if not done and not interrupted():
+                self.session.say(HOLD[int(self.hindi)], allow_interruptions=False, add_to_chat_ctx=False)
+            reply = await reply_task
         if reply and not interrupted():
             self.session.say(reply, allow_interruptions=True)
         raise StopResponse()

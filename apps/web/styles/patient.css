@@ -75,6 +75,29 @@
 .controls .btn.lg svg.i { width: 20px; height: 20px; }
 .tip { display: flex; gap: 8px; align-items: flex-start; color: rgb(255 255 255 / 74%); font-size: var(--t-sm); margin-top: -6px; }
 .tip svg.i { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.disclosure { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; max-width: 52ch;
+  color: rgb(255 255 255 / 86%); font-size: var(--t-sm); }
+.disclosure svg.i { flex: none; width: 18px; height: 18px; margin-top: 1px; color: #8DF2C9; }
+
+/* Always on screen: this line is not for emergencies. Quiet, but never hidden. */
+.emergency-band { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 18px;
+  padding: 9px clamp(16px, 4vw, 48px); background: var(--sindoor-wash, #FBE9E7); color: var(--sindoor-ink, #9A2A1F);
+  font-size: var(--t-sm); font-weight: 600; text-align: center; }
+.emergency-band svg.i { flex: none; width: 18px; height: 18px; }
+
+/* Before the call: what the line can do, each with something to say */
+.prepare { display: grid; gap: 16px; padding: 24px; border-radius: var(--r-card); background: var(--surface);
+  border: 1px solid var(--line); box-shadow: var(--lift); }
+.prepare h2 { font-size: var(--t-xl); font-stretch: 112%; }
+.can { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.can li { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; padding: 10px 0; }
+.can li + li { border-top: 1px solid var(--line); }
+.can-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--brand-wash); color: var(--brand); }
+.can b { display: block; font-weight: 600; }
+.can q { display: block; margin-top: 2px; color: var(--ink-2); font-size: var(--t-sm); quotes: '“' '”'; }
+.ready { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-control);
+  background: var(--paper); color: var(--ink-2); font-size: var(--t-sm); }
+.ready svg.i { flex: none; margin-top: 2px; color: var(--brand); }
 
 /* example phrases: speech bubbles, because they are things to say */
 .say { padding: 0 4px; }
