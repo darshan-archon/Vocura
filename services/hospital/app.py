@@ -23,6 +23,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+import simulate
 from seed import extend_slots, seed
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -74,17 +75,31 @@ async def open_new_days():
             pass
 
 
+async def run_the_day():
+    """The demo front office (simulate.py): today's earlier visits checked in, seen or missed, once a minute."""
+    while True:
+        try:
+            with connect() as db:
+                simulate.step(db, now())
+        except psycopg.Error:
+            pass
+        await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(app):
     if not os.environ.get("PGOPTIONS"):  # tests run in their own schema of an existing database
         ensure_database()
     with connect() as db:
         prepare(db)
-    task = asyncio.create_task(open_new_days())
+    tasks = [asyncio.create_task(open_new_days())]
+    if not os.environ.get("PGOPTIONS") and os.environ.get("SIMULATE_DAY", "1") != "0":
+        tasks.append(asyncio.create_task(run_the_day()))
     try:
         yield
     finally:
-        task.cancel()
+        for task in tasks:
+            task.cancel()
 
 
 app = FastAPI(title="Hospital system", lifespan=lifespan)

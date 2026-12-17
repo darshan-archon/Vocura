@@ -190,6 +190,37 @@ class AppointmentTests(HospitalCase):
         self.assertEqual(self.client.post("/api/v1/messages", json={**message, "kind": "marketing"}).status_code, 422)
 
 
+class DayClockTests(HospitalCase):
+    def test_the_demo_clock_checks_patients_in_sees_them_and_marks_a_few_missed(self):
+        import simulate
+        from app import now
+        slot = self.db.execute("""SELECT id, starts FROM slots WHERE status='open' AND starts::date=%s ORDER BY starts LIMIT 1""",
+                               ((now() + timedelta(days=1)).date(),)).fetchone()
+        patient, _ = self.patient()
+        appointment = self.book(slot[0], patient).json()["id"]
+        missed, early, seen_after = simulate.timing(appointment)
+        status = lambda: self.db.execute("SELECT status FROM appointments WHERE id=%s", (appointment,)).fetchone()[0]
+        starts = slot[1]
+        simulate.step(self.db, starts - timedelta(minutes=30))
+        self.assertEqual(status(), "booked", "nothing happens before the patient is due")
+        simulate.step(self.db, starts + timedelta(minutes=40))
+        self.assertEqual(status(), "no-show" if missed else "completed")
+        if not missed:
+            self.assertEqual(self.db.execute("SELECT status FROM bills WHERE appointment_id=%s", (appointment,)).fetchone()[0], "payment due")
+        actors = {a for (a,) in self.db.execute("SELECT actor FROM desk_activity WHERE detail=%s", (f"APT-{appointment}",))}
+        self.assertEqual(actors, {"demo clock"})
+        before = status()
+        simulate.step(self.db, starts + timedelta(hours=2))
+        self.assertEqual(status(), before, "a finished visit is left alone")
+        self.assertEqual(simulate.step(self.db, starts + timedelta(hours=2)), 0, "the day is up to date")
+
+    def test_about_one_visit_in_fourteen_is_missed_and_timings_stay_in_range(self):
+        import simulate
+        timings = [simulate.timing(n) for n in range(1, 1401)]
+        self.assertTrue(60 <= sum(m for m, _, _ in timings) <= 140)
+        self.assertTrue(all(5 <= e <= 25 and 10 <= s <= 25 for _, e, s in timings))
+
+
 class FrontOfficeReadTests(HospitalCase):
     def test_a_move_from_the_waiting_list_sends_its_own_text(self):
         patient, _ = self.patient()
