@@ -23,56 +23,59 @@
 .lang label:has(input:disabled):not(.on) { opacity: .45; }
 
 .pt-main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 8px clamp(16px, 4vw, 48px) 48px;
-  display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: clamp(24px, 4vw, 56px); align-items: start; }
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: clamp(20px, 3vw, 40px); align-items: start; }
 
-/* ---------- the call column ----------
-   One light stage holds everything about the live call: headline, the voice line, captions and the buttons. The
-   hospital's floor lines sit beside the headline before a call; once the call starts, the voice line takes their place. */
+/* ---------- the call ----------
+   The first thing on the page: the receptionist's round voice presence beside the title and the one button that
+   starts the call. During the call the status line becomes the headline and what is said appears below as text. */
 .call-col { display: grid; gap: 22px; }
-.call.stage { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 20px;
-  padding: clamp(20px, 3vw, 32px); border-radius: 24px; background: var(--hero); color: var(--ink);
-  border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(18 26 51 / 4%), 0 24px 48px -32px rgb(18 26 51 / 22%); }
-.pt-hero { width: 100%; max-width: 1280px; margin: 0 auto; padding: 18px clamp(16px, 4vw, 48px) 10px;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: center; }
-.pt-hero h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); font-stretch: 114%; font-weight: 650; line-height: 1; letter-spacing: -0.03em; max-width: 14ch; }
-.pt-hero .lede { margin-top: 14px; font-size: var(--t-lg); color: var(--ink-2); max-width: 44ch; }
-:lang(hi) .pt-hero h1 { font-stretch: 100%; line-height: 1.2; letter-spacing: 0; max-width: 18ch; }
-.hero-lines { max-height: 280px; }
-.line { position: relative; display: grid; gap: 6px; padding: 16px 22px 20px; border-radius: 20px;
-  background: var(--surface); border: 1px solid var(--line); transition: border-color .25s var(--ease), box-shadow .25s var(--ease); }
-.trace { width: 100%; height: 104px; }
-.call.on .trace { height: 168px; }
-.line-state { display: grid; justify-items: start; gap: 6px; }
+.call.stage { position: relative; display: grid; gap: 22px; padding: clamp(22px, 3vw, 36px); border-radius: 28px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgb(18 26 51 / 4%), 0 28px 56px -36px rgb(18 26 51 / 28%); }
+.line { display: grid; grid-template-columns: clamp(200px, 24vw, 280px) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: center; }
+.line-state { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+
+.orb { position: relative; aspect-ratio: 1; width: 100%; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--paper) 0 70%, transparent 100%); }
+.orb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.orb-icon { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; pointer-events: none; }
+.orb-icon svg.i { width: 15%; height: 15%; min-width: 26px; min-height: 26px; stroke-width: 2; }
+
+.line-state h1 { font-size: clamp(2rem, 3.3vw, 2.7rem); font-stretch: 112%; font-weight: 650; line-height: 1.02; letter-spacing: -0.025em; }
+:lang(hi) .line-state h1 { font-stretch: 100%; line-height: 1.25; letter-spacing: 0; }
+.line-state .lede { font-size: var(--t-lg); color: var(--ink-2); max-width: 42ch; margin-bottom: 6px; }
 .headline { font-family: var(--display); font-size: var(--t-2xl); font-weight: 600; font-stretch: 108%; line-height: 1.1; color: var(--ink); }
 :lang(hi) .headline { font-stretch: 100%; line-height: 1.35; }
 .helper { color: var(--ink-2); max-width: 52ch; }
+/* before a call the status is a small "ready" line under the title, not a second headline */
+.pre .headline { display: inline-flex; align-items: center; gap: 8px; font-family: var(--text); font-size: var(--t-sm); font-weight: 600; font-stretch: 100%;
+  color: #08695C; padding: 4px 12px 4px 10px; border-radius: var(--r-pill); background: var(--brand-wash); }
+.pre .headline::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--scrub); }
+.pre .helper { font-size: var(--t-sm); color: var(--ink-3); }
 .s-listening .headline, .s-staff-on .headline { color: #08695C; }
 .s-speaking .headline, .s-processing .headline { color: var(--ai-ink); }
 .s-staff-wait .headline { color: var(--marigold-ink); }
-.call.s-listening .line, .call.s-staff-on .line { border-color: rgb(15 163 143 / 55%); box-shadow: 0 0 0 4px rgb(15 163 143 / 12%); }
-.call.s-speaking .line, .call.s-processing .line { border-color: rgb(107 78 255 / 45%); box-shadow: 0 0 0 4px rgb(107 78 255 / 10%); }
-.call.s-staff-wait .line { border-color: rgb(208 138 10 / 55%); box-shadow: 0 0 0 4px rgb(208 138 10 / 12%); }
 
-.caption { margin: 0; display: grid; gap: 6px; padding: 0 4px; }
+.caption { margin: 0; display: grid; gap: 6px; padding: 18px 20px; border-radius: 18px; background: var(--paper); }
 .caption figcaption { font-size: var(--t-sm); font-weight: 600; color: var(--ink-3); }
-.caption blockquote { margin: 0; font-size: clamp(1.25rem, 2.2vw, 1.6rem); line-height: 1.4; color: var(--ink); max-width: 40ch; }
+.caption blockquote { margin: 0; font-size: clamp(1.2rem, 2.1vw, 1.5rem); line-height: 1.4; color: var(--ink); max-width: 44ch; }
 .caption blockquote.w-you { color: #08695C; }
 .caption blockquote.empty { color: var(--ink-3); font-size: var(--t-lg); }
 .caption .btn { justify-self: start; margin-left: -10px; }
 
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
+.call-start { min-width: 220px; }
+.controls .btn.lg svg.i { width: 20px; height: 20px; }
 .stage .btn.ghost { background: var(--surface); }
 .stage .call-start { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 10px 24px -12px rgb(10 125 114 / 70%); }
 .stage .call-start:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); color: #fff; transform: translateY(-1px); }
 .stage .call-start svg.i { color: #fff; }
 
-.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.call-start { min-width: 220px; }
-.controls .btn.lg svg.i { width: 20px; height: 20px; }
-.tip { display: flex; gap: 8px; align-items: flex-start; color: var(--ink-3); font-size: var(--t-sm); margin-top: -6px; }
-.tip svg.i { flex: none; width: 18px; height: 18px; margin-top: 1px; }
-.disclosure { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; max-width: 52ch; padding: 10px 12px; border-radius: 12px;
-  background: rgb(255 255 255 / 70%); border: 1px solid var(--line); color: var(--ink-2); font-size: var(--t-sm); }
-.disclosure svg.i { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--ai); }
+.stage-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.disclosure, .tip { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--ink-2); font-size: var(--t-sm); }
+.disclosure svg.i, .tip svg.i { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.disclosure svg.i { color: var(--ai); }
+.tip { color: var(--ink-3); }
 
 /* Always on screen: this line is not for emergencies. Quiet, but never hidden. */
 .emergency-band { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 18px;
@@ -222,9 +225,7 @@
 }
 @media (max-width: 560px) {
   .brand-sub { display: none; }
-  .line { padding: 12px 14px 16px; }
   .call.stage { border-radius: 22px; }
-  .trace, .call.on .trace { height: 110px; }
   .controls .btn.lg { flex: 1; }
   .pair { grid-template-columns: 1fr; }
   .slip-rows > div { grid-template-columns: 1fr; gap: 0; }
@@ -263,8 +264,11 @@
   .times-day h3 { padding-top: 0; }
   .times-day li { min-width: 78px; }
 }
-@media (max-width: 860px) {
-  .pt-hero { grid-template-columns: 1fr; }
-  .hero-lines { display: none; }
-  .pt-hero { padding-bottom: 0; }
+@media (max-width: 720px) {
+  .line { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 8px; }
+  .orb { width: min(200px, 56vw); }
+  .line-state { justify-items: center; }
+  .controls { justify-content: center; }
+  .call-start { width: 100%; }
+  .stage-foot { grid-template-columns: 1fr; }
 }

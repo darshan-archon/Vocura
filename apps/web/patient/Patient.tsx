@@ -9,7 +9,6 @@ import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identi
 import Microphone from './Microphone'
 import FreeTimes from './FreeTimes'
 import Prepare from './Prepare'
-import Wayfinding from '../ui/Wayfinding'
 import {STATE, T, type Lang} from './copy'
 
 type Access = {call: string, secret: string}
@@ -183,28 +182,25 @@ export default function Patient() {
     </header>
     <p className="emergency-band" role="note"><Icon name="alert"/><span>{t.emergency999}</span></p>
 
-    {!active && !ended && <section className="pt-hero" aria-labelledby="pt-title">
-      <div className="pt-hero-text">
-        <h1 id="pt-title">{t.title}</h1>
-        <p className="lede">{t.lede}</p>
-        <p className="disclosure"><Icon name="info"/>{t.disclosure}</p>
-      </div>
-      <Wayfinding labels className="hero-lines"/>
-    </section>}
-
     <main className="pt-main" inert={sheet}>
       <div className="call-col">
-      <section className={'call stage' + (active ? ' on' : '') + ' s-' + state} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
-        {(active || ended) && <h1 className="sr">{t.title}</h1>}
-
+      <section className={'call stage' + (active ? ' on' : '') + (!active && !ended ? ' pre' : '') + ' s-' + state} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
         <div className="line">
           <VoiceTrace state={failure ? 'ended' : state} getLevel={getLevel}/>
           <div className="line-state">
+            <h1 className={active || ended ? 'sr' : ''}>{t.title}</h1>
+            {!active && !ended && <p className="lede">{t.lede}</p>}
             <p className="headline" role="status" aria-live="polite">{headline}</p>
             <p className="helper">{helper}</p>
             {queue && <p className="tag wait emergency" role="note"><Icon name="info"/>{t.emergency}</p>}
             {staffNote && active && <p className={'tag ' + (STAFF_ON.has(transfer) ? 'live' : 'wait')}><Icon name="person"/>{staffNote}</p>}
             {active && observed && <p className="tag ai" role="status"><Icon name="ear"/>{t.observer}</p>}
+            <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
+              {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening'}/>}
+              {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{queue ? t.leave : t.end}</button>
+                : <button className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
+              {ended && history.length > 0 && <button type="button" className="btn lg ghost" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
+            </div>
           </div>
         </div>
 
@@ -214,13 +210,10 @@ export default function Patient() {
           {active && history.length > 0 && <button type="button" className="btn quiet sm" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
         </figure>}
 
-        <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
-          {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening'}/>}
-          {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{queue ? t.leave : t.end}</button>
-            : <button className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
-          {ended && history.length > 0 && <button type="button" className="btn lg ghost" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
-        </div>
-        {!active && !ended && <p className="tip"><Icon name="info"/>{t.tip}</p>}
+        {!active && !ended && <footer className="stage-foot">
+          <p className="disclosure"><Icon name="info"/>{t.disclosure}</p>
+          <p className="tip"><Icon name="info"/>{t.tip}</p>
+        </footer>}
       </section>
 
       {active && progress?.times ? <FreeTimes times={progress.times} lang={lang}/> : (active || ended) && <div className="say">
