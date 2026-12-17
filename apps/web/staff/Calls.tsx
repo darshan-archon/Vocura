@@ -11,7 +11,7 @@ export type CallItem = {call: string, at: string, seconds: number | null, live: 
   handledBy: string, reason: string | null, turns: number, instant: number, ms: number | null}
 type Totals = {calls: number, byVocura: number, booked: number, answered: number, toStaff: number, urgent: number, unanswered: number,
   hindi: number, answerMs: number | null, byHour: {hour: number, calls: number}[]}
-type History = {calls: CallItem[], today: Totals | null, unanswered: {call: string, at: string, said: string}[]}
+type History = {more?:boolean, calls: CallItem[], today: Totals | null, unanswered: {call: string, at: string, said: string}[]}
 type Line = {at: string, who: 'caller' | 'vocura' | 'step', text: string, english?: string | null, instant?: boolean, ms?: number | null, kind?: string}
 type Transcript = {call: string, at: string | null, endedAt: string | null, language: 'en' | 'hi', channel: string | null, patient?: Caller,
   recorded: boolean, lines: Line[]}
@@ -33,7 +33,9 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
   const asked = query.get('call'), askedDay = query.get('day')
   useEffect(() => { if (asked) setOpen(asked) }, [asked])
   useEffect(() => { if (askedDay) setDay(askedDay) }, [askedDay])
-  const history = usePoll<History>('/api/staff/calls?day=' + day, day === todayIST() ? 8000 : 0)
+  const [page,setPage] = useState(1)
+  useEffect(() => setPage(1),[day])
+  const history = usePoll<History>('/api/staff/calls?day=' + day + '&page=' + page, day === todayIST() ? 8000 : 0)
   const all = history.data?.calls ?? []
   const q = text.trim().toLowerCase()
   const rows = all.filter(c => (filter === 'all' || (filter === 'staff' ? Boolean(c.reason) : c.flags.includes(filter)))
@@ -53,6 +55,11 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
       <label className="search"><Icon name="search"/><span className="sr">Search calls</span>
         <input type="search" placeholder="Name, MRN or what they asked" value={text} onChange={e => setText(e.target.value)}/></label>
     </div>
+    {(page>1 || history.data?.more) && <div className="toolbar">
+      <button className="btn sm" disabled={page===1} onClick={() => {setOpen(null);setPage(page-1)}}>Newer calls</button>
+      <span>Page {page} · search and counts apply to this page</span>
+      <button className="btn sm" disabled={!history.data?.more} onClick={() => {setOpen(null);setPage(page+1)}}>Older calls</button>
+    </div>}
     {history.data && all.length > 0 && <dl className="daysum calls-sum">
       <div><dt>Calls</dt><dd className="num">{totals.calls}</dd></div>
       <div><dt>Booked or changed</dt><dd className="num">{totals.booked}</dd></div>
@@ -75,7 +82,7 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
             {all.length ? 'Clear the search or pick another filter.' : 'Calls appear here as soon as a caller connects.'}</Empty>}
       </section>
       <aside className="calls-side">
-        {open ? <TranscriptPanel call={open} close={() => setOpen(null)}/>
+        {open && ((!q && filter === 'all') || rows.some(c => c.call === open)) ? <TranscriptPanel call={open} close={() => setOpen(null)}/>
           : <Unanswered items={history.data?.unanswered ?? null} open={setOpen}/>}
       </aside>
     </div>
@@ -120,7 +127,7 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
         <span className="muted">{t.at ? clock(t.at) : ''}{t.at && t.endedAt ? ', ' + duration(Math.round((Date.parse(t.endedAt) - Date.parse(t.at)) / 1000)) : t.endedAt ? '' : ', still on the line'}</span>
         <Lang code={t.language}/>
       </div>
-      {!t.recorded && <p className="notice"><Icon name="info"/>This call was taken before Vocura kept transcripts. Only its steps are shown.</p>}
+      {!t.recorded && <p className="notice"><Icon name="info"/>No caller transcript is available for this call.</p>}
       {t.lines.length ? <ol className="convo">{t.lines.map((line, i) => line.who === 'step'
         ? <li key={i} className="convo-step"><span>{line.text}</span><time className="num">{clock(line.at)}</time></li>
         : <li key={i} className={'convo-' + line.who}>
@@ -128,7 +135,7 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
           <p lang={t.language === 'hi' && line.who === 'vocura' ? 'hi' : undefined}>{line.text}</p>
           {line.english && line.english !== line.text && <p className="convo-english">{line.english}</p>}
         </li>)}</ol>
-        : <Empty icon="text" title="Nothing said yet">The caller's words and Vocura's replies appear here as they talk.</Empty>}
+        : <Empty icon="text" title="No recorded lines">Conversation and workflow updates appear here.</Empty>}
     </>}
   </Panel>
 }

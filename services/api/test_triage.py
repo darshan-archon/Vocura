@@ -37,7 +37,7 @@ class UrgentRoutingTests(ControlledMediaCase):
         self.assertEqual((refused.status_code, refused.json()["detail"]), (403, "Someone else has already taken this call"))
         seen = next(i for i in self.client.get("/api/staff/handoffs", auth=self.second).json() if i["call"] == str(self.call))
         self.assertFalse(seen["canAccept"])
-        self.client.post(self.accept, auth=self.first).raise_for_status()  # the one who took it may get a fresh grant
+        self.assertEqual(self.client.post(self.accept, auth=self.first).status_code, 409)  # unbound second tab
         self.assertEqual(self.client.post(f"/api/calls/{self.call}/transfer", json={"secret":"wrong"}).status_code, 404)
         self.assertEqual(self.client.post(self.resolve, auth=self.first, json={"note":"early"}).status_code, 409)
 
@@ -45,6 +45,14 @@ class UrgentRoutingTests(ControlledMediaCase):
         self.turn("I have chest pain")
         self.client.post(self.accept, auth=self.desk).raise_for_status()
         self.check_audio(False, self.desk[0])
+        self.assertEqual(self.client.post(self.resolve, auth=self.desk, json={"note":"Mic only"}).status_code, 409)
+        def phase():
+            return self.client.get(f"/internal/calls/{self.call}/transfer",
+                                   headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]}).json()["phase"]
+        self.assertEqual(phase(), "checking_audio")
+        self.client.post(self.accept.replace("/accept", "/communication"), auth=self.desk,
+                         json={"attempt": self.packet()["attempt"], "action":"confirmed"}).raise_for_status()
+        self.assertEqual(phase(), "connected")
         self.client.post(self.resolve, auth=self.desk, json={"note":"Reached caller"}).raise_for_status()
         self.assertEqual(self.client.post(self.accept, auth=self.second).status_code, 404)
 
@@ -97,3 +105,14 @@ class UrgentRoutingTests(ControlledMediaCase):
         self.assertEqual(reason, "timeout")
         self.client.post(self.accept, auth=self.second).raise_for_status()
         self.assertEqual(self.packet()["owner"], self.second[0])
+
+    def test_reconnect_after_long_conversation_requires_new_confirmation(self):
+        self.turn("I have chest pain")
+        self.client.post(self.accept,auth=self.first).raise_for_status()
+        self.check_audio(False)
+        self.db.execute("""UPDATE handoffs SET joined_at=now()-interval '4 minutes',
+            confirmed_at=now()-interval '3 minutes' WHERE call_id=%s""",(self.call,))
+        self.check_audio(True)
+        self.check_audio(False)
+        self.assertEqual(self.packet()["state"],"Staff joined")
+        self.assertFalse(self.packet()["confirmed"])

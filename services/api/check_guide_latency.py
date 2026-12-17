@@ -40,12 +40,15 @@ class Profile(ReceptionApiCase):
     def measure(self, question):
         row = dict(retrieval_ms=0, preparation_ms=0, intent_ms=0, select_ms=0,
                    prompt_ms=0, decode_ms=0, load_ms=0, prompt_tokens=0, generated_tokens=0)
-        original_answer, post, send = knowledge._answer, httpx.post, httpx.Client.send
-        started = None
+        original_answer, send = knowledge._answer, httpx.Client.send
+        selecting = False
 
         class TimedDB:
             def __init__(self, db):
                 self.db = db
+
+            def transaction(self):
+                return self.db.transaction()
 
             def execute(self, sql, *args):
                 t = perf_counter_ns()
@@ -54,30 +57,42 @@ class Profile(ReceptionApiCase):
                     row["retrieval_ms"] += (perf_counter_ns() - t) / 1e6
                 return cursor
 
+        # The orchestrator can defer a model request and re-enter retrieval
+        # after the network call. Count both passes without timing intent as selection.
+        pick = knowledge.pick
+
         def answer(db, *args):
-            nonlocal started
+            before = row["retrieval_ms"] + row["select_ms"]
             started = perf_counter_ns()
-            return original_answer(TimedDB(db), *args)
+            try:
+                return original_answer(TimedDB(db), *args)
+            finally:
+                elapsed = (perf_counter_ns() - started) / 1e6
+                row["preparation_ms"] += elapsed - (row["retrieval_ms"] + row["select_ms"] - before)
 
         def selector(*args, **kwargs):
-            row["preparation_ms"] = (perf_counter_ns() - started) / 1e6 - row["retrieval_ms"]
-            return post(*args, **kwargs)
+            nonlocal selecting
+            selecting = True
+            try:
+                return pick(*args, **kwargs)
+            finally:
+                selecting = False
 
         def measured_send(client, request, **kwargs):
             if request.url.path != "/api/chat":
                 return send(client, request, **kwargs)
             t = perf_counter_ns()
             response = send(client, request, **kwargs)
-            row["intent_ms" if started is None else "select_ms"] += (perf_counter_ns() - t) / 1e6
+            row["select_ms" if selecting else "intent_ms"] += (perf_counter_ns() - t) / 1e6
             stats = response.json()
             for metric, field in (("prompt_ms", "prompt_eval"), ("decode_ms", "eval"), ("load_ms", "load")):
                 row[metric] += stats[field + "_duration"] / 1e6
-            row["prompt_tokens"] += stats["prompt_eval_count"]
+            row["prompt_tokens"] += stats.get("prompt_eval_count", 0)
             row["generated_tokens"] += stats["eval_count"]
             return response
 
         with patch("main.booking_intent", booking_intent), patch.object(knowledge, "_answer", answer), \
-                patch.object(httpx, "post", selector), patch.object(httpx.Client, "send", measured_send):
+                patch.object(knowledge, "pick", selector), patch.object(httpx.Client, "send", measured_send):
             t = perf_counter_ns()
             self.turn(question)
             row["turn_ms"] = (perf_counter_ns() - t) / 1e6

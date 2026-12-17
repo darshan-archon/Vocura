@@ -62,7 +62,7 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
   const page = await browser.newPage({viewport: {width, height: 860}})
   const claimed = [], paused = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
-  await page.addInitScript(name => sessionStorage.setItem('vocura.console.credentials', JSON.stringify({username: name, password: ''})), username)
+  await page.addInitScript(name => sessionStorage.setItem('vocura.console.ticket','fixture-ticket'), username)
   await page.route('**/api/**', route => json(route, []))
   await page.route('**/api/staff/session', route => json(route, {username, role: 'receptionist'}))
   await page.route('**/api/staff/events*', route => route.fulfill({status: 200, contentType: 'text/event-stream', body: ': open\n\n'}))
@@ -150,7 +150,7 @@ try {
     await band.getByText('Chest pain and breathlessness').waitFor()
     await band.getByRole('button', {name: 'Accept and talk'}).waitFor()
     await page.getByText('My father has chest pain since morning.').first().waitFor()
-    await page.getByRole('list', {name: 'Who has been alerted'}).first().getByText('Every desk alerted').waitFor()
+    await page.getByRole('list', {name: 'Who has been alerted'}).first().getByText('Available to desks').waitFor()
 
     const row = page.locator('.calllist li').filter({hasText: 'Sunita Patel'})
     await row.getByText('MRN 2410311').waitFor()
@@ -159,7 +159,7 @@ try {
 
     // The caller who hung up is not waiting: it sits in its own folded list, written up on demand by anyone.
     const writeups = page.locator('details.writeups')
-    await writeups.getByText('Hung up before staff answered').waitFor()
+    await writeups.getByText('Ended calls to review').waitFor()
     assert.equal(await page.locator(`.hlist li[data-call="${gone}"]`).count(), 0, 'hung-up caller is not in the waiting list')
     if (!await writeups.evaluate(element => element.open)) await writeups.locator('summary').click()
     await writeups.getByRole('button', {name: 'Write up'}).click()
@@ -289,12 +289,28 @@ try {
     await page.close()
   }
 
-  // The wall screen: big name, MRN and reason while someone urgent waits.
+  // Failed feeds must not look empty. A reopened attempt is current even after a prior join.
   {
     const {page} = await desk(browser, 'mira.demo')
+    let outage = true
+    await page.route('**/api/staff/handoffs', route => {
+      if (outage) return route.abort()
+      const source = handoffs(null).find(i => i.call === urgent)
+      return route.fulfill({json: [1,2,3].map(n => ({...source,call:urgent+n, waiting:true,
+        history: ['requested','accepted','joined','connection_lost','fallback'].map(kind =>
+          ({kind,at:new Date().toISOString(),detail:{}}))}))})
+    })
     await page.goto(base + 'wall')
-    await page.locator('.wall.red').getByRole('heading', {name: /Ramesh Iyer/}).waitFor()
-    await page.getByText('MRN 2410118').first().waitFor()
+    await page.getByText(/Staff queue offline/).waitFor()
+    assert.equal(await page.getByText(/No urgent callers/).count(),0)
+    outage = false
+    await page.locator('.wall.red').getByRole('heading',{name:/3 waiting/}).waitFor()
+    assert.equal(await page.getByText(/Ramesh Iyer|MRN 2410118|Chest pain/).count(),0)
+    await page.goto(base + 'staff#settings')
+    await page.locator('#staff-nav').waitFor()
+    await page.locator('.skip').focus()
+    await page.keyboard.press('Enter')
+    assert.ok(page.url().endsWith('#settings'))
     await page.close()
   }
 

@@ -1,0 +1,69 @@
+# Disposable Chrome integration test. Only the signaling and web ports are
+# published on localhost. RTC needs a reachable interface for the test machine.
+name: vocura-recovery
+x-db: &db
+  PGHOST: db
+  PGUSER: postgres
+  PGPASSWORD: ${VOCURA_TEST_SECRET:?Generate a random test secret for this run}
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: vocura
+      POSTGRES_PASSWORD: ${VOCURA_TEST_SECRET}
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1", "-d", "vocura"]
+      interval: 2s
+      retries: 25
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/rtc.yaml", "--node-ip", "${VOCURA_MEDIA_IP:?Set a reachable media IP}"]
+    volumes: ["./recovery-media.yaml:/rtc.yaml:ro"]
+    environment:
+      LIVEKIT_KEYS: "recovery: ${VOCURA_TEST_SECRET}"
+    ports:
+      - "127.0.0.1:17880:7880"
+      - "${VOCURA_MEDIA_IP}:17881:17881"
+      - "${VOCURA_MEDIA_IP}:17882:17882/udp"
+  hospital:
+    build: ../../services/hospital
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      <<: *db
+      HOSPITAL_DB: hospital
+      INTEGRATION_KEY: ${VOCURA_TEST_SECRET}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8100/health', timeout=4)"]
+      interval: 3s
+      retries: 25
+  api:
+    build: ../../services/api
+    depends_on:
+      hospital: {condition: service_healthy}
+      livekit: {condition: service_started}
+    environment:
+      <<: *db
+      DEV_NO_PASSWORD: "1"
+      PGDATABASE: vocura
+      RECEPTION_LOGIN: trial1
+      SUPERVISOR_LOGIN: trial2
+      RECEPTION_PASSWORD: ${VOCURA_TEST_SECRET}
+      SUPERVISOR_PASSWORD: ${VOCURA_TEST_SECRET}
+      SERVICE_TOKEN: ${VOCURA_TEST_SECRET}
+      HOSPITAL_API_URL: http://hospital:8100
+      HOSPITAL_API_KEY: ${VOCURA_TEST_SECRET}
+      LIVEKIT_API_KEY: recovery
+      LIVEKIT_API_SECRET: ${VOCURA_TEST_SECRET}
+      PUBLIC_LIVEKIT_URL: ws://127.0.0.1:17880
+      OLLAMA_URL: http://127.0.0.1:11434
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 3s
+      retries: 25
+  web:
+    build: ../../apps/web
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:15173:5173"]

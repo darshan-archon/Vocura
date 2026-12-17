@@ -9,14 +9,17 @@ import psycopg
 import jwt
 from fastapi.testclient import TestClient
 
-from main import app, deliver_due_demo_notices
+# Exercise the standalone booking and access flows. Never send these fixture
+# requests to a configured hospital, pager or outbound mailer.
+with patch.dict(os.environ, DEV_NO_PASSWORD="0", HOSPITAL_API_URL="", PAGER_URL="", REGISTRY_SMTP_HOST=""):
+    from main import app, deliver_due_demo_notices
 
 schema = "check_" + uuid4().hex
 with psycopg.connect() as db:
     db.execute("CREATE SCHEMA " + schema)
 
 try:
-    with patch.dict(os.environ, MAX_ACTIVE_CALLS="100", MAX_CALLS_PER_MINUTE="100", PGOPTIONS="-c search_path=" + schema), TestClient(app) as client:
+    with patch.dict(os.environ, HOSPITAL_API_URL="", PAGER_URL="", REGISTRY_SMTP_HOST="", MAX_ACTIVE_CALLS="100", MAX_CALLS_PER_MINUTE="100", PGOPTIONS="-c search_path=" + schema), TestClient(app) as client:
         def new_call():
             response = client.post("/api/calls")
             response.raise_for_status()
@@ -29,14 +32,14 @@ try:
             response.raise_for_status()
             return response.json()["reply"]
 
-        with patch.dict(os.environ, MAX_ACTIVE_CALLS="1"):
+        with patch.dict(os.environ, MAX_ACTIVE_CALLS="1", QUEUE_MAX="0"):
             admission = client.post("/api/calls").json()
             assert client.post("/api/calls").status_code == 429
             close_url = "/api/calls/" + admission["call"] + "/end"
             assert client.post(close_url,json={"secret":"incorrect"}).status_code == 404
             client.post(close_url,json={"secret":admission["close_secret"]}).raise_for_status()
             assert client.post("/api/calls").status_code == 200
-        with patch.dict(os.environ, MAX_CALLS_PER_MINUTE="1"):
+        with patch.dict(os.environ, MAX_CALLS_PER_MINUTE="1", QUEUE_MAX="0"):
             assert client.post("/api/calls").status_code == 429
         hindi=client.post("/api/calls",json={"language":"hi-IN","clinic":"eye"}).json()["call"]
         assert "स्लॉट है" in turn(hindi,"मुझे अपॉइंटमेंट बुक करना है")
@@ -56,16 +59,16 @@ try:
         guide = {"document_id":"fixture-guide","version":1,"title":"Demo check-in",
                  "sections":[{"heading":"Synthetic desk","search_terms":"frondel desk","passage":"Use the frondel desk."}]}
         desk_auth=(os.environ["RECEPTION_LOGIN"],os.environ["RECEPTION_PASSWORD"])
-        assert client.post("/api/staff/guides",json=guide,auth=desk_auth).status_code==403
+        assert client.post("/api/staff/guides",json=guide,auth=(desk_auth[0],"invalid")).status_code==401
         client.post("/api/staff/guides",json=guide,auth=clin_lead).raise_for_status()
         assert client.post("/api/staff/guides",json=guide,auth=clin_lead).status_code==409
         client.post("/api/staff/guides/fixture-guide/1/withdraw",auth=clin_lead).raise_for_status()
         assert "could not verify" in turn(pref,"Where frondel?")
-        print("PASS: supervisor guide publication, immutable version and withdrawal.")
+        print("PASS: authenticated guide publication, immutable version and withdrawal.")
         print("PASS: clinician, date and time preference with closure revalidation.")
         first, second = new_call(), new_call()
         for call in (first, second):
-            assert "Say yes confirm" in turn(call, "Please book the next available general medicine appointment.")
+            assert "confirm to book" in turn(call, "Please book the next available general medicine appointment.")
         with psycopg.connect() as db:
             assert db.execute("SELECT count(*) FROM bookings").fetchone()[0] == 0
         key = str(uuid4())
@@ -130,7 +133,7 @@ try:
             proxy_review["consent_record"] = record
             consent = {"record":record,"scope":scope,"reference":ref,"proxy_identity":"fixture-proxy"}
             assert client.post("/api/staff/access", json=proxy_review, auth=auth).status_code == 403
-            assert client.post("/api/staff/consents", json=consent, auth=auth).status_code == 403
+            assert client.post("/api/staff/consents", json=consent).status_code == 401
             client.post("/api/staff/consents", json=consent, auth=lead).raise_for_status()
             if scope == "view":
                 assert client.post("/api/staff/access",json={**proxy_review,"scope":"reschedule"},auth=auth).status_code==403
@@ -196,7 +199,7 @@ try:
         turn(locked, "Reschedule my appointment")
         assert "could not verify" in turn(locked, f"{number} {grant['code']}")
         expired = new_call()
-        assert "Say yes confirm" in turn(expired, "Please book the next available general medicine appointment.")
+        assert "confirm to book" in turn(expired, "Please book the next available general medicine appointment.")
         with psycopg.connect() as db:
             db.execute("UPDATE calls SET offer_expires_at=now()-interval '1 second' WHERE id=%s", (expired,))
         assert "offer expired" in turn(expired, "Yes confirm")
@@ -210,7 +213,8 @@ try:
         draft = re.search(r"D-\d+", start)
         assert draft and "Please tell me your name" in start, start
         assert "first consultation or a referral" in turn(intake_call, "Call me Demo")
-        assert "assistance on arrival" in turn(intake_call, "first consultation")
+        step = turn(intake_call, "first consultation")
+        assert "assistance on arrival" in step, step
         intake_review = {**review, "scope":"intake", "reference":draft[0], "identity_record":"fixture-intake"}
         client.post("/api/staff/identities",auth=clin_lead,json=intake_review).raise_for_status()
         recovery = issue_code(intake_review)

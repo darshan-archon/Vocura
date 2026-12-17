@@ -6,7 +6,7 @@ from test_escalation import ReceptionApiCase
 
 class PhoneTests(ReceptionApiCase):
     def dial(self,language="en-IN"):
-        response=self.client.post("/api/calls",json={"channel":"phone","language":language})
+        response=self.client.post("/api/calls",headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},json={"channel":"phone","language":language})
         response.raise_for_status()
         admission=response.json()
         self.call=admission["call"]

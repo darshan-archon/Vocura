@@ -10,7 +10,7 @@ Once identified, the same call can book (the offer flow in main.py continues), h
 to another free time with the same doctor, or cancel it.
 """
 import difflib
-import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -82,7 +82,7 @@ class _Answer:
 
 
 YES, NO = _Answer("yes"), _Answer("no")
-SENSITIVE = {"cancel", "bill", "report"}
+SENSITIVE = {"reschedule", "cancel", "bill", "report"}
 WORD_DIGITS = {"zero": "0", "oh": "0", "o": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
                "six": "6", "seven": "7", "eight": "8", "nine": "9"}
 MONTHS = {name: number for number, names in enumerate([
@@ -309,7 +309,7 @@ def begin(db, call, purpose, request=None):
     """Start identifying the caller; the request that started it ("move my appointment to Friday") is kept for after."""
     db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,request) VALUES (%s,'phone',%s,%s)
         ON CONFLICT (call_id) DO UPDATE SET stage='phone', purpose=excluded.purpose, phone=NULL, candidates=NULL,
-        patient=NULL, name=NULL, born=NULL, failures=0, target=NULL, new_slot=NULL, request=excluded.request,
+        patient=NULL, name=NULL, born=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, request=excluded.request,
         updated_at=now()""", (call, purpose, request))
     db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (call,))
     return ASK_PHONE
@@ -399,7 +399,7 @@ def turn(db, call_turn, words, language, handoff):
         return "The patient is already identified on this call. Ask for the next available appointment."
     if not patient:
         return begin(db, call, asked, words)
-    save(db, call, purpose=asked)
+    save(db, call, purpose=asked, request=words, code_digest=None, code_until=None)
     try:
         return act(db, call_turn, words, language, handoff, asked, patient)
     except hospital_link.Disabled:
@@ -506,7 +506,7 @@ def converse(db, call_turn, words, language, handoff, row):
         audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=made["created"])
         save(db, call, patient=made["id"])
         lead = ("The patient is now registered. " if made["created"] else "The patient already has a record. ") + \
-            f"The patient number is {spaced(made['mrn'])}. It has been sent to your phone."
+            f"The patient number is {spaced(made['mrn'])}. Please keep this number."
         reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)
         if reply is READY:
             save(db, call, intro=lead)
@@ -514,14 +514,18 @@ def converse(db, call_turn, words, language, handoff, row):
         return lead + " " + reply
     if stage == "code":
         said = digits(words)
-        if hashlib.sha256(said.encode()).hexdigest() != code:
+        valid, request = db.execute("SELECT code_until>now(),request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+        if not valid:
+            save(db,call,stage="failed",code_digest=None)
+            return handoff(db,call,"Patient verification failed")
+        if not hmac.compare_digest(code_hash(call,patient,purpose,said), code or ""):
             if failures >= 2:
                 save(db, call, stage="failed")
                 return "I could not verify the code. " + handoff(db, call, "Patient verification failed")
             save(db, call, failures=failures + 1)
             return "That code does not match. " + ASK_CODE
         save(db, call, stage="done", failures=0, code_digest="verified")
-        return act(db, call_turn, words, language, handoff, purpose, patient)
+        return act(db, call_turn, request or words, language, handoff, purpose, patient)
     if stage == "move":
         return moving(db, call_turn, words, purpose, patient, target, new_slot, language)
     if stage == "cancel":
@@ -554,15 +558,22 @@ def greeting(db, call):
     return f"Thank you, {first}." if first else "Thank you."
 
 
+def code_hash(call,patient,purpose,code):
+    return hmac.digest(os.environ["SERVICE_TOKEN"].encode(),
+                       f"verify:{call}:{patient}:{purpose}:{code}".encode(),"sha256").hex()
+
+
 def send_code(db, call, patient, language):
     code = f"{secrets.randbelow(10 ** 6):06d}"
     hospital_name = os.environ.get("HOSPITAL_NAME_HI" if language == "hi-IN" else "HOSPITAL_NAME") or ""
     body = (f"{hospital_name}: आपका सत्यापन कोड {code} है। यह कोड किसी को न बताएँ।" if language == "hi-IN"
             else f"{hospital_name}: your verification code is {code}. Do not share it with anyone.")
     hospital_link.request("POST", "/messages", json={"patient_id": patient, "kind": "verification", "body": body.strip(": ")})
-    save(db, call, stage="code", code_digest=hashlib.sha256(code.encode()).hexdigest(), failures=0)
+    purpose = db.execute("""UPDATE hospital_sessions SET code_until=now()+interval '5 minutes'
+        WHERE call_id=%s RETURNING purpose""",(call,)).fetchone()[0]
+    save(db, call, stage="code", code_digest=code_hash(call,patient,purpose,code), failures=0)
     audit.record(db, call, "hospital.code_sent")
-    return ("For your security, I have sent a six digit code to the mobile number on the patient's record. " + ASK_CODE)
+    return ("For your security, I requested a six digit code for the mobile number on the patient's record. " + ASK_CODE)
 
 
 def upcoming(patient):
@@ -667,7 +678,13 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
             save(db, call, stage="done")
             return ("You have no upcoming appointments." if purpose == "check"
                     else "You have no upcoming appointment to change.")
+        if purpose != "check" and len(found) > 1:
+            # Avoid guessing which appointment the caller intended.
+            save(db,call,stage="done")
+            return handoff(db,call,"Multiple appointments need staff selection")
         first = found[0]
+        if purpose != "check":
+            save(db,call,original_slot=first["slot_id"])
         _, department, doctor = clinic_of(db, first)
         if purpose == "check":
             more = f" You have {len(found) - 1} more after that." if len(found) > 1 else ""
@@ -715,23 +732,28 @@ def propose_move(db, call, words, appointment):
 def moving(db, call_turn, words, purpose, patient, target, new_slot, language="en-IN"):
     call = call_turn.call_id
     appointment = next((a for a in upcoming(patient) if a["id"] == target), None)
-    if not appointment:
+    verified = db.execute("""SELECT original_slot, code_until>now() AND code_digest='verified'
+        FROM hospital_sessions WHERE call_id=%s""",(call,)).fetchone()
+    if not appointment or not verified[1] or verified[0] != appointment["slot_id"]:
         save(db, call, stage="done")
         return "That appointment can no longer be changed. Say speak to staff for help."
     if agreed(words):
         try:
             moved = hospital_link.request("POST", f"/appointments/{target}/reschedule", key=call_turn.turn_id,
-                                          json={"slot_id": new_slot})
-        except hospital_link.Refused:
+                                          json={"slot_id": new_slot, "expected_slot": appointment["slot_id"]})
+        except hospital_link.Refused as refused:
+            if str(refused) != "slot_taken":
+                save(db,call,stage="done")
+                return "That appointment can no longer be changed. Say speak to staff for help."
             db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (new_slot,))
             return "That time was just taken. " + propose_move(db, call, words, appointment)
         db.execute("UPDATE slots SET his_status=CASE his_id WHEN %s THEN 'open' ELSE 'booked' END WHERE his_id IN (%s,%s)",
                    (appointment["slot_id"], appointment["slot_id"], new_slot))
         db.execute("UPDATE bookings SET starts=%s::timestamp WHERE his_appointment=%s", (moved["starts"], target))
-        save(db, call, stage="done")
+        save(db, call, stage="done", change_ref=moved["reference"], changed_to=starts(moved),cancelled=False)
         day_wait.end_for(db, target, "moved on a call")
         audit.record(db, call, "hospital.rescheduled", appointment=moved["reference"])
-        return (f"Your appointment is moved to {spoken(starts(moved))}. The details are in a text message to your phone."
+        return (f"Your appointment is moved to {spoken(starts(moved))}."
                 + visit_day(db, appointment["doctor_id"], language))
     if NO.fullmatch(words) and not natural.when(words, date.today())[0]:
         save(db, call, stage="done")
@@ -743,16 +765,19 @@ def cancelling(db, call_turn, words, patient, target):
     call = call_turn.call_id
     appointment = next((a for a in upcoming(patient) if a["id"] == target), None)
     save(db, call, stage="done")
-    if not appointment:
+    verified = db.execute("""SELECT original_slot, code_until>now() AND code_digest='verified'
+        FROM hospital_sessions WHERE call_id=%s""",(call,)).fetchone()
+    if not appointment or not verified[1] or verified[0] != appointment["slot_id"]:
         return "That appointment can no longer be changed. Say speak to staff for help."
     if not agreed(words):
         return "Your appointment is not cancelled."
     try:
-        hospital_link.request("POST", f"/appointments/{target}/cancel", key=call_turn.turn_id)
+        hospital_link.request("POST", f"/appointments/{target}/cancel", key=call_turn.turn_id, json={"expected_slot":appointment["slot_id"]})
     except hospital_link.Refused:
         return "That appointment can no longer be changed. Say speak to staff for help."
     db.execute("UPDATE slots SET his_status='open' WHERE his_id=%s", (appointment["slot_id"],))
     db.execute("UPDATE bookings SET cancelled_at=now() WHERE his_appointment=%s AND cancelled_at IS NULL", (target,))
+    save(db,call,change_ref=appointment["reference"],cancelled=True,changed_to=None)
     day_wait.end_for(db, target, "cancelled on a call")
     audit.record(db, call, "hospital.cancelled", appointment=appointment["reference"])
-    return "Your appointment is cancelled. A text message confirms it."
+    return "Your appointment is cancelled."

@@ -1,28 +1,11 @@
-"""A caller whose call dropped picks up where they left off when they call back, without saying it all again.
-
-Who "the same caller" is: the caller page keeps a random id for the browser, and the phone network gives the caller's
-number; only a digest of either is stored (calls.device_digest), and a browser and a phone number never match each other.
-A call back is then one of four things, checked in this order:
-
-1. They were waiting for staff and hung up before anyone joined (within 2 hours, still unresolved): the new call goes
-   straight to staff with the same urgency, the earlier request is closed as "called back", and any open call-back
-   request for it is withdrawn so nobody rings a caller who is already on the line. Urgent stays urgent, with 112.
-2. Their last call finished something (booked, moved, cancelled, joined the waiting list) and ended within a minute of
-   it, so they may not have heard the end: the receptionist says it went through, with the day and time.
-3. Their last call dropped mid-request (within 30 minutes): the request carries over (department, day, time of day,
-   what they wanted) and the receptionist offers to carry on. Identity carries over only for a new booking; changing,
-   cancelling or anything behind a code asks for the mobile number (and the code) again. Anything but yes clears it.
-   Times on offer are never carried: they are looked up again, so a time someone else took is never promised.
-4. Otherwise a normal start.
-
-An earlier call that is still connected (two tabs, or a second line from the same phone) is not "dropped" and carries
-nothing. On the phone line the caller's name is never said: a family phone is shared, and caller ids can be wrong.
+"""A device match is a continuity hint only. Require a closed call, consent and fresh identity.
+Keep unresolved callbacks until staff review them. Matching a shared phone cannot settle a duty of care.
 """
-import hashlib
+import hmac
+import os
 from datetime import datetime
 
 import audit
-import callbacks
 import hindi
 
 WINDOW = "30 minutes"
@@ -38,7 +21,8 @@ FRESH = ("No problem. How can I help you today?",)  # Hindi calls hear it throug
 
 
 def digest(device):
-    return hashlib.sha256(("vocura-device:" + device).encode()).hexdigest() if device else None
+    key = os.getenv("RESUME_KEY") or os.environ["SERVICE_TOKEN"]
+    return hmac.digest(key.encode(), ("resume:v2:" + device).encode(), "sha256").hex() if device else None
 
 
 def caller_key(channel, device="", number=""):
@@ -46,12 +30,11 @@ def caller_key(channel, device="", number=""):
     if channel == "phone":
         digits = "".join(ch for ch in number or "" if ch.isdigit())[-10:]
         return digest("tel:" + digits) if len(digits) == 10 and digits[0] in "6789" else None
-    return digest(device.strip()) if device and device.strip() else None
+    return digest("web:" + device.strip()) if device and device.strip() else None
 
 
-# An earlier call counts as over when it was closed, or when nothing has been heard on it for a minute and a half.
-OVER = """(k.closed_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM call_events x WHERE x.call_id=k.id
-    AND x.at > now()-interval '90 seconds') AND k.opened_at < now()-interval '90 seconds')"""
+# No inference from quiet audio or an idle event log.
+OVER = "k.closed_at IS NOT NULL"
 
 STAFF_AGAIN = {
     ("en-IN", False): "Welcome back. Your last call ended while you were waiting for a member of staff, so I have asked "
@@ -70,23 +53,16 @@ def waiting_for_staff(db, key, call):
     within 2 hours: (call, reason, urgent, summary), or None."""
     return db.execute(f"""SELECT h.call_id, h.reason, h.triage_at IS NOT NULL OR h.reason='Urgency or distress', h.summary
         FROM handoffs h JOIN calls k ON k.id=h.call_id
-        WHERE k.device_digest=%s AND k.id<>%s AND NOT k.seeded AND h.resolved_at IS NULL AND h.joined_at IS NULL
+        WHERE k.device_digest=%s AND k.id<>%s AND NOT k.seeded AND h.resolved_at IS NULL AND h.confirmed_at IS NULL
           AND h.requested_at > now()-interval '2 hours' AND (h.ended_at IS NOT NULL OR {OVER})
-        ORDER BY h.requested_at DESC LIMIT 1""", (key, call)).fetchone()
+        AND NOT EXISTS (SELECT 1 FROM calls newer WHERE newer.resumed_from=k.id
+              AND newer.resume_purpose='staff' AND newer.closed_at IS NULL)
+        ORDER BY h.requested_at DESC LIMIT 1 FOR UPDATE OF h""", (key, call)).fetchone()
 
 
 def staff_again(db, call, row, language):
-    """Close the earlier unanswered request and its call-back (the caller is on the line now), note it on this call, and
-    return what the receptionist says first. The caller asks main.request_handoff for the new request itself."""
+    """Link attempts without resolving an unverified caller's previous obligations."""
     previous, reason, urgent, summary = row
-    db.execute("""UPDATE handoffs SET resolved_at=now(), resolved_by='vocura', resolution='Caller called back'
-        WHERE call_id=%s AND resolved_at IS NULL""", (previous,))
-    for (request,) in db.execute("""SELECT id FROM callback_requests WHERE call_id=%s
-            AND state IN ('queued','assigned','attempted')""", (previous,)).fetchall():
-        db.execute("""UPDATE callback_requests SET state='cancelled', closed_at=now(), closed_by='vocura',
-            outcome='Caller called back', phone=NULL WHERE id=%s""", (request,))
-        callbacks.event(db, request, "cancelled", by="vocura", note="Caller called back")
-    audit.record(db, previous, "handoff.resolved", by="vocura", resolution="Caller called back")
     db.execute("UPDATE calls SET resumed_from=%s, resume_purpose='staff' WHERE id=%s", (previous, call))
     audit.record(db, call, "call.resumed", purpose="staff", urgent=bool(urgent))
     return STAFF_AGAIN[(language, bool(urgent))], reason, summary
@@ -128,24 +104,10 @@ def slot_words(value, hi):
 
 
 def finished_words(row, language):
-    """What the receptionist says first when the last call finished something just before it ended."""
-    kind, operation, slot, department, department_hi = row
-    hi = language == "hi-IN"
-    what = {"booking.succeeded": operation or "book", "hospital.rescheduled": "reschedule", "hospital.cancelled": "cancel",
-            "waitlist.joined": "waitlist"}[kind]
-    when = slot_words(slot, hi) if what != "waitlist" else ""
-    dept = (department_hi or department) if hi else department
-    if hi:
-        lines = {"book": f"आपकी पिछली कॉल अपॉइंटमेंट बुक होने के ठीक बाद कट गई थी। आपकी अपॉइंटमेंट बुक हो गई है" + (f": {dept}, {when}" if when and dept else "") + "।",
-                 "reschedule": f"आपकी पिछली कॉल अपॉइंटमेंट बदलने के ठीक बाद कट गई थी। आपकी अपॉइंटमेंट बदल दी गई है" + (f": {when}" if when else "") + "।",
-                 "cancel": "आपकी पिछली कॉल अपॉइंटमेंट रद्द होने के ठीक बाद कट गई थी। आपकी अपॉइंटमेंट रद्द हो गई है।",
-                 "waitlist": "आपकी पिछली कॉल प्रतीक्षा सूची में नाम जुड़ने के ठीक बाद कट गई थी। आप प्रतीक्षा सूची में हैं, और समय खुलते ही हम आपको संदेश भेजेंगे।"}
-        return "दोबारा कॉल करने के लिए धन्यवाद। " + lines[what] + " मैं और क्या मदद कर सकती हूँ?"
-    lines = {"book": "Your last call ended just after your appointment was booked. It is booked" + (f": {dept}, {when}" if when and dept else "") + ".",
-             "reschedule": "Your last call ended just after your appointment was moved. It is now" + (f" on {when}" if when else " changed") + ".",
-             "cancel": "Your last call ended just after your appointment was cancelled. It is cancelled.",
-             "waitlist": "Your last call ended just after you joined the waiting list. You are on it, and we will text you as soon as a time opens."}
-    return "Welcome back. " + lines[what] + " How else can I help?"
+    # The old event may be stale, and the phone may be shared.
+    return ("दोबारा कॉल करने के लिए धन्यवाद। पिछली जानकारी जाँचने के लिए स्टाफ से बात करें। मैं कैसे मदद कर सकती हूँ?"
+            if language == "hi-IN" else
+            "Welcome back. If your last call was interrupted, ask staff to check before repeating a request. How can I help?")
 
 
 def earlier(db, device_digest, call):
@@ -179,27 +141,13 @@ def day_words(day, hi):
 
 
 def carry(db, call, row, language, say_name=True):
-    """Copy the unfinished request onto the new call and return what the receptionist says after the greeting."""
-    previous, patient, clinic, day, period, wants, asked, purpose, request, name, department, department_hi = row
-    purpose = purpose if purpose in CARRIED else "book"
-    keep_identity = purpose == "book" and patient is not None
-    db.execute("""UPDATE calls SET clinic=coalesce(%s, clinic), preferred_date=%s, period=%s, wants_day=%s, slots_asked=%s, his_patient=%s,
-        resumed_from=%s, resume_purpose=%s, resume_request=%s, resume_pending=true WHERE id=%s""",
-               (clinic, day, period, wants, asked, patient if keep_identity else None, previous, purpose, request, call))
-    if keep_identity:
-        db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,patient,name) VALUES (%s,'done','book',%s,%s)
-            ON CONFLICT (call_id) DO NOTHING""", (call, patient, name))
+    """Keep only a pointer until consent. Never copy the patient, name, offer or raw request."""
+    previous, purpose = row[0], row[7] if row[7] in CARRIED else "book"
+    db.execute("""UPDATE calls SET resumed_from=%s, resume_purpose=%s, resume_pending=true WHERE id=%s""",
+               (previous, purpose, call))
     audit.record(db, call, "call.resumed", purpose=purpose)
-    hi = language == "hi-IN"
-    first = name.split()[0] if keep_identity and name and say_name else ""
-    what = DOING[purpose][int(hi)]
-    if purpose == "book" and department:
-        dept = (department_hi or department) if hi else department
-        when = f" for {day_words(day, False)}" if day and not hi else f" {day_words(day, True)} के लिए" if day else ""
-        what = f"{dept}{when} की अपॉइंटमेंट बुक करने" if hi else f"booking {dept}{when}"
-    if hi:
-        return f"दोबारा कॉल करने के लिए धन्यवाद{', ' + first if first else ''}। पिछली कॉल {what} से पहले कट गई थी। क्या हम वहीं से आगे बढ़ें?"
-    return f"Welcome back{', ' + first if first else ''}. Your last call ended before we finished {what}. Shall we carry on?"
+    return ("दोबारा कॉल करने के लिए धन्यवाद। पिछला अनुरोध जारी रखें या नई शुरुआत करें?"
+            if language == "hi-IN" else "Welcome back. Shall we continue the previous request, or start fresh?")
 
 
 def pending(db, call):
@@ -211,8 +159,10 @@ def pending(db, call):
 def settle(db, call, accepted):
     """The caller answered the offer to carry on. Without a yes, nothing carried over stays on this call."""
     if accepted:
-        db.execute("UPDATE calls SET resume_pending=false WHERE id=%s", (call,))
+        db.execute("""UPDATE calls c SET resume_pending=false,clinic=p.clinic,
+            preferred_date=CASE WHEN p.preferred_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date THEN p.preferred_date END,
+            period=p.period FROM calls p WHERE c.id=%s AND c.resumed_from=p.id""",(call,))
         return
-    db.execute("""UPDATE calls SET resume_pending=false, his_patient=NULL, slots_asked=false, wants_day=NULL,
-        preferred_date=NULL, period='any', offered=NULL WHERE id=%s""", (call,))
+    db.execute("""UPDATE calls SET resume_pending=false, resume_purpose=NULL, resume_request=NULL, resumed_from=NULL,
+        welcome=NULL WHERE id=%s""", (call,))
     db.execute("DELETE FROM hospital_sessions WHERE call_id=%s", (call,))

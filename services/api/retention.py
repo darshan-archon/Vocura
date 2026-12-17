@@ -32,6 +32,14 @@ def sweep(db, keep_days=None):
             resolution = CASE WHEN resolution IS NULL THEN NULL ELSE %s END WHERE call_id = ANY(%s)""",
                    (REMOVED, REMOVED, old))
         db.execute("UPDATE calls SET welcome = NULL, resume_request = NULL, intake_alias = '' WHERE id = ANY(%s)", (old,))
+    # Expire short-lived identity material independently of transcript retention.
+    db.execute("""DELETE FROM hospital_sessions s USING calls c WHERE s.call_id=c.id
+        AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
+    db.execute("""UPDATE calls SET device_digest=NULL WHERE device_digest IS NOT NULL
+        AND coalesce(closed_at,opened_at)<now()-interval '2 hours'""")
+    db.execute("""UPDATE handoff_archive SET episode=episode - ARRAY['summary','resolution','context','claim_session']
+        WHERE handed_back_at < now()-make_interval(days=>%s)
+        AND episode ?| ARRAY['summary','resolution','context','claim_session']""",(keep_days,))
     return len(old)
 
 

@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {act} from './poll'
+import {act, usePoll} from './poll'
 import {Note, Panel} from './parts'
 import {Closures, Guides} from './admin'
 import {MessageSwitches} from './Messages'
@@ -9,11 +9,22 @@ import {linkWords, type Desk} from './Console'
 export const hospitalSite = () => location.protocol + '//' + location.hostname + ':8100'
 
 export default function Settings({desk}: {desk: Desk}) {
+  const ops = usePoll<{workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
+  const o = ops.data
   const connected = Boolean(desk.link?.connected)
   return <div className="view settings-view">
     <header className="view-head"><div><h1>Settings</h1></div></header>
     <div className="split">
-      <div className="col"><Urgent desk={desk}/>{connected ? <MessageSwitches/> : <Guides/>}</div>
+      <div className="col"><Urgent desk={desk}/>
+        <Panel title="Service checks" icon="wave" tone="t-calls">
+          {!o || ops.error ? <p role="status">{ops.error || 'Checking services…'}</p> : <ul className="settings-list">
+            {o.localLogin && <li><b>Local demo · passwords disabled</b></li>}
+            <li><div><b>Staff audio</b><span>Join within {o.joinSeconds}s · reconnect within {o.graceSeconds}s</span></div></li>
+            <li><div><b>Pager</b><span>{desk.phones ? 'First alert after ' + o.pageAfter + 's' : 'External alerts disabled'}</span></div>
+              <span className="tag">{o.pendingPages} pending</span></li>
+            <li><div><b>Background jobs on this server</b><span>{o.leading ? 'Running here' : 'Standby'} · {o.workerRestarts} restarts</span></div></li>
+          </ul>}
+        </Panel>{connected ? <MessageSwitches/> : <Guides/>}</div>
       <div className="col"><Hospital desk={desk}/><Screens/>{!connected && <Closures/>}</div>
     </div>
   </div>
@@ -23,13 +34,13 @@ export default function Settings({desk}: {desk: Desk}) {
 function Urgent({desk}: {desk: Desk}) {
   const [note, setNote] = useState<{ok: boolean, text: string} | null>(null)
   async function test() {
-    try { await act('/api/staff/pager/test'); setNote({ok: true, text: 'Test sent to staff phones.'}) }
+    try { await act('/api/staff/pager/test'); setNote({ok: true, text: 'Test accepted by the paging service. Check the receiving device.'}) }
     catch (e) { setNote({ok: false, text: (e as Error).message}) }
   }
   return <Panel title="Urgent callers" icon="alert" tone="t-people">
     <ul className="settings-list">
-      <li><div><b>Every open desk rings</b><span>Until someone accepts.</span></div><span className="tag live">On</span></li>
-      <li><div><b>Staff phones</b><span>{desk.phones ? 'If nobody accepts within a minute.' : 'Not set up.'}</span></div>
+      <li><div><b>Desk alerts</b><span>Check sound permissions on each desk.</span></div><span className="tag live">On</span></li>
+      <li><div><b>Staff phones</b><span>{desk.phones ? 'After the configured wait or a failed connection.' : 'Not set up.'}</span></div>
         {desk.phones ? <button className="btn sm" onClick={() => void test()}><Icon name="send"/>Send a test</button> : <span className="tag">Off</span>}</li>
       <li><div><b>Callers are told to call 112</b><span>In an emergency, always.</span></div><span className="tag live">On</span></li>
     </ul>
@@ -39,6 +50,8 @@ function Urgent({desk}: {desk: Desk}) {
 
 function Hospital({desk}: {desk: Desk}) {
   const words = linkWords(desk.link)
+  const ops = usePoll<{workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
+  const o = ops.data
   const connected = Boolean(desk.link?.connected)
   return <Panel title="Hospital system" icon="hospital" tone="t-live">
     {words && <p className={'link-state big ' + words.tone}><i className={'link-dot ' + words.tone} aria-hidden="true"/>{words.text}</p>}

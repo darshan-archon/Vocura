@@ -272,3 +272,24 @@
   .call-start { width: 100%; }
   .stage-foot { grid-template-columns: 1fr; }
 }
+
+.orb-start { display:block; width:100%; padding:0; background:transparent; border:0; border-radius:50%; cursor:pointer; }
+.orb-start:hover { box-shadow:0 0 0 6px var(--brand-wash); }
+.assistance { display:grid; gap:12px; padding-block:14px; border-block:1px solid var(--line); }
+.assist-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.assist-actions .btn { min-height:44px; background:var(--paper); color:var(--ink); }
+.assist-actions .help-urgent { margin-inline-start:auto; color:#9b212e; background:#fff1ef; border:1px solid #efbcbd; }
+.assistance form { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
+.assistance label { min-width:0; flex:1 1 200px; }
+.assistance input { width:100%; min-width:0; }
+.caption blockquote { overflow-wrap:anywhere; }
+@media (max-width: 720px) {
+  .line .orb-start, .line > .orb { width:min(32vw, 135px); }
+  .line .orb-start .orb { width:100%; }
+  .line-state h1 { font-size:1.65rem; }
+  .line-state .lede { font-size:1rem; }
+  .call.stage { padding:16px; gap:14px; }
+  .pt-main { padding-top:12px; }
+  .pre .controls { order:-1; width:100%; }
+  .assist-actions .help-urgent { margin-inline-start:0; }
+}

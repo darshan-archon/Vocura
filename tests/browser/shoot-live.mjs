@@ -4,7 +4,9 @@ import {chromium} from 'playwright-core'
 const [out, user = 'arun.demo', width = '1440'] = process.argv.slice(2)
 const browser = await chromium.launch({channel: 'chrome', headless: true})
 const page = await browser.newPage({viewport: {width: Number(width), height: 900}})
-await page.addInitScript(u => sessionStorage.setItem('vocura.console.credentials', JSON.stringify({username: u, password: ''})), user)
+await page.goto('http://localhost:5173/staff')
+await page.locator('button.desk').filter({hasText:user}).first().click()
+await page.locator('#staff-nav').waitFor()
 const pages = (process.env.PAGES || 'live,appointments,followups,patients?id=96,link,settings').split(',')
 for (const view of pages) {
   await page.goto('http://localhost:5173/staff#' + view)

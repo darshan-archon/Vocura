@@ -14,9 +14,9 @@ const dayLabel = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString
 
 // How each department has been doing: a column per day (times on offer behind, patients in front: seen, missed, still to
 // come), then the numbers that say how the clinic is running. All rows share one scale, so a taller column is a busier day.
-export default function DeptHistory({pick, picked}: {pick: (code: string) => void, picked?: string}) {
+export default function DeptHistory({pick, picked, until}: {until: string, pick: (code: string) => void, picked?: string}) {
   const [days, setDays] = useState(14)
-  const history = usePoll<History>('/api/staff/desk/departments/history?days=' + days, 120000)
+  const history = usePoll<History>('/api/staff/desk/departments/history?days=' + days + '&until=' + until, 120000)
   const today = todayIST()
   const data = history.data && Array.isArray(history.data.departments) ? history.data : null
   const top = Math.max(1, ...(data?.departments ?? []).flatMap(d => d.days.map(x => Math.max(x.slots, x.booked))))

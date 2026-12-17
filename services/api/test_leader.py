@@ -44,3 +44,20 @@ class LeaderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(runs, ["first", "second"])
         second.cancel()
         await asyncio.gather(second, return_exceptions=True)
+
+    async def test_crashed_job_restarts_while_leader_stays_alive(self):
+        running = asyncio.Event()
+        starts = []
+        async def flaky():
+            starts.append(True)
+            if len(starts) == 1:
+                raise RuntimeError("synthetic crash")
+            running.set()
+            await asyncio.Event().wait()
+        task = asyncio.create_task(leader.hold_and_run([flaky,asyncio.Event().wait]))
+        try:
+            await asyncio.wait_for(running.wait(), 3)
+            self.assertEqual(len(starts), 2)
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)

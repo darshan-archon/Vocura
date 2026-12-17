@@ -112,7 +112,7 @@ def outcome(kinds, handoff):
     """(outcome, tone) for a call: what came of it, in one or two words."""
     urgent, accepted, joined, ended, resolved = handoff or (False, None, False, False, False)
     if handoff and urgent:
-        return ("Urgent: staff answered" if joined or accepted else "Urgent: hung up" if ended else "Urgent"), "urgent"
+        return ("Urgent: staff answered" if joined else "Urgent: hung up" if ended else "Urgent: accepted" if accepted else "Urgent"), "urgent"
     for kind, words in (("book", "Booked"), ("reschedule", "Moved"), ("cancel", "Cancelled")):
         if kind in kinds:
             return words, "done"
@@ -121,7 +121,7 @@ def outcome(kinds, handoff):
     if "hospital.cancelled" in kinds:
         return "Cancelled", "done"
     if handoff:
-        return ("Staff answered" if joined or accepted else "Hung up waiting" if ended else "Waiting for staff"), "staff"
+        return ("Staff answered" if joined else "Hung up waiting" if ended else "Staff accepted" if accepted else "Waiting for staff"), "staff"
     if "hospital.registered" in kinds:
         return "Registered", "done"
     if "knowledge.answered" in kinds:
@@ -133,11 +133,11 @@ def outcome(kinds, handoff):
     return "No request", "quiet"
 
 
-def history(db, day=None, patient=None, limit=200):
+def history(db, day=None, patient=None, limit=200, offset=0):
     """Calls, newest first: on one India-time day, or for one hospital patient."""
     # A caller who gave up waiting for a free line never reached reception (call_queue.py): not a call here.
     where, params = ["c.opened_at IS NOT NULL", """NOT EXISTS (SELECT 1 FROM call_queue q
-        WHERE q.call_id=c.id AND q.admitted_at IS NULL)"""], {"limit": limit}
+        WHERE q.call_id=c.id AND q.admitted_at IS NULL)"""], {"limit": limit,"offset":offset}
     if patient is not None:
         where.append("c.his_patient=%(patient)s")
         params["patient"] = patient
@@ -146,7 +146,7 @@ def history(db, day=None, patient=None, limit=200):
         where.append("c.opened_at >= %(start)s AND c.opened_at < %(end)s")
         params.update(start=start, end=start + timedelta(days=1))
     rows = db.execute(f"""SELECT c.id::text, c.opened_at, c.closed_at, c.language, c.channel,
-            h.call_id IS NOT NULL, h.triage_at IS NOT NULL, h.accepted_by, h.joined_at IS NOT NULL,
+            h.call_id IS NOT NULL, h.triage_at IS NOT NULL, h.accepted_by, h.confirmed_at IS NOT NULL,
             h.ended_at IS NOT NULL, h.resolved_at IS NOT NULL, h.reason,
             coalesce((SELECT array_agg(DISTINCT e.kind) FROM call_events e WHERE e.call_id=c.id), '{{}}'),
             coalesce((SELECT array_agg(DISTINCT e.data->>'operation') FROM call_events e
@@ -156,7 +156,7 @@ def history(db, day=None, patient=None, limit=200):
             (SELECT count(*) FROM turns t WHERE t.call_id=c.id AND t.decided_by IN ('rules', 'memory')),
             (SELECT round(avg(t.ms)) FROM turns t WHERE t.call_id=c.id AND t.ms IS NOT NULL)
         FROM calls c LEFT JOIN handoffs h ON h.call_id=c.id
-        WHERE {' AND '.join(where)} ORDER BY c.opened_at DESC LIMIT %(limit)s""", params).fetchall()
+        WHERE {' AND '.join(where)} ORDER BY c.opened_at DESC,c.id DESC LIMIT %(limit)s OFFSET %(offset)s""", params).fetchall()
     who = callers.names([r[0] for r in rows])
     items = []
     for (call, opened, closed, language, channel, handed, urgent, accepted, joined, ended, resolved, reason,
@@ -167,7 +167,7 @@ def history(db, day=None, patient=None, limit=200):
         flags = []
         if urgent:
             flags.append("urgent")
-        if handed and ended and not (accepted or joined) and not resolved:
+        if handed and ended and not joined and not resolved:
             flags.append("call back")
         if "knowledge.abstained" in kinds or "knowledge.conflict" in kinds:
             flags.append("unanswered")
@@ -187,7 +187,7 @@ def history(db, day=None, patient=None, limit=200):
 
 def today(db):
     """Today's totals and calls by hour, India time."""
-    items = history(db, limit=1000)
+    items = history(db, limit=None)
     by_hour = {}
     for item in items:
         hour = datetime.fromisoformat(item["at"]).astimezone(INDIA).hour
@@ -196,15 +196,18 @@ def today(db):
     timed = [i["ms"] for i in items if i["ms"] is not None]
     return {
         "calls": len(items),
-        "byVocura": sum(1 for i in done if i["handledBy"] == "Vocura" and i["tone"] in ("done", "quiet")),
-        "booked": sum(1 for i in items if i["outcome"] in ("Booked", "Moved", "Cancelled")),
+        "byVocura": sum(1 for i in done if i["handledBy"] == "Vocura" and i["tone"] == "done" and not i["reason"]),
+        "booked": sum(1 for i in items if i["outcome"] == "Booked"),
+        "moved": sum(1 for i in items if i["outcome"] == "Moved"),
+        "cancelled": sum(1 for i in items if i["outcome"] == "Cancelled"),
+        "quiet": sum(1 for i in items if i["tone"] == "quiet"),
         "answered": sum(1 for i in items if i["outcome"] == "Answered"),
         "toStaff": sum(1 for i in items if i["reason"]),
         "urgent": sum(1 for i in items if "urgent" in i["flags"]),
         "unanswered": sum(1 for i in items if "unanswered" in i["flags"]),
         "hindi": sum(1 for i in items if i["language"] == "hi"),
         "answerMs": sorted(timed)[len(timed) // 2] if timed else None,
-        "byHour": [{"hour": h, "calls": by_hour.get(h, 0)} for h in range(7, 22)],
+        "byHour": [{"hour": h, "calls": by_hour.get(h, 0)} for h in range(24)],
     }
 
 

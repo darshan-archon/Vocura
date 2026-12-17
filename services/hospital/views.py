@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import os
 import secrets
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -21,20 +22,33 @@ SECRET = (os.environ.get("DESK_PASSWORD") or secrets.token_hex(16)).encode()
 NO_PASSWORD = os.environ.get("DEV_NO_PASSWORD") == "1"  # local testing only, as in Vocura
 
 
-def signed(name):
-    return name + "." + hmac.new(SECRET, name.encode(), hashlib.sha256).hexdigest()
+if NO_PASSWORD and os.getenv("VOCURA_ENV") in ("production","pilot"):
+    raise SystemExit("Password-free hospital sign-in is restricted to development")
+
+
+SESSION_SECONDS = 8 * 60 * 60
+
+
+def signed(name, expires=None):
+    payload = name + "." + str(expires if expires is not None else int(time.time()) + SESSION_SECONDS)
+    return payload + "." + hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()
 
 
 def staff(request):
     cookie = request.cookies.get("desk", "")
-    name = cookie.rsplit(".", 1)[0]
-    return name if cookie and hmac.compare_digest(cookie, signed(name)) else None
+    try:
+        name, deadline, _ = cookie.rsplit(".", 2)
+        if int(deadline) > time.time() and hmac.compare_digest(cookie.encode(), signed(name, deadline).encode()):
+            return name
+    except ValueError:
+        pass
+    return None
 
 
 def page(request, template, **context):
     context.update(request=request, user=staff(request), hospital=hospital.hospital_name(),
                    today=hospital.now().date(), path=request.url.path)
-    return templates.TemplateResponse(request, template, context)
+    return templates.TemplateResponse(request, template, context, headers={"Cache-Control":"no-store"})
 
 
 def log(db, request, action, detail):
@@ -68,7 +82,7 @@ def mount(app: FastAPI):
         if not allowed:
             return RedirectResponse("/sign-in?failed=1", 303)
         response = RedirectResponse("/", 303)
-        response.set_cookie("desk", signed(username.strip() or "front.desk"), httponly=True, samesite="lax")
+        response.set_cookie("desk", signed(username.strip() or "front.desk"), httponly=True, samesite="strict", max_age=SESSION_SECONDS, secure=os.getenv("VOCURA_TLS")=="1")
         return response
 
     @app.post("/sign-out")

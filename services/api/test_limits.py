@@ -18,7 +18,7 @@ class CallLimitTests(ReceptionApiCase):
         self.enterContext(patch.dict(os.environ, MAX_ACTIVE_CALLS="100", MAX_CALLS_PER_MINUTE="100"))
 
     def dial(self, **intake):
-        return self.client.post("/api/calls", json={"language": "en-IN", **intake})
+        return self.client.post("/api/calls",headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]}, json={"language": "en-IN", **intake})
 
     def test_one_browser_starting_call_after_call_is_slowed_down(self):
         for _ in range(4):

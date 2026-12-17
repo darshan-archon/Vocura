@@ -134,6 +134,8 @@ class AppointmentTests(HospitalCase):
         first, second = self.book(slot, patient, key), self.book(slot, patient, key)
         self.assertEqual((first.status_code, second.status_code), (201, 201))
         self.assertEqual(first.json(), second.json())
+        other = self.open_slot()["id"]
+        self.assertEqual(self.book(other,patient,key).status_code,422)
         self.assertEqual(self.db.execute("SELECT count(*) FROM appointments WHERE slot_id=%s", (slot,)).fetchone()[0], 1)
         self.assertEqual(self.client.get("/api/v1/appointments", params={"idempotency_key": key}).json()[0]["id"],
                          first.json()["id"])
@@ -159,6 +161,9 @@ class AppointmentTests(HospitalCase):
         self.assertEqual(statuses, {first: "open", later: "booked"})
         upcoming = self.client.get(f"/api/v1/patients/{patient}/appointments").json()
         self.assertEqual([a["id"] for a in upcoming], [appointment])
+        stale = self.client.post(f"/api/v1/appointments/{appointment}/cancel", json={"expected_slot":first},
+                                 headers={"Idempotency-Key":str(uuid4())})
+        self.assertEqual(stale.status_code,409)
         cancelled = self.client.post(f"/api/v1/appointments/{appointment}/cancel", headers={"Idempotency-Key": str(uuid4())})
         self.assertEqual(cancelled.json()["status"], "cancelled")
         self.assertEqual(self.db.execute("SELECT status FROM slots WHERE id=%s", (later,)).fetchone()[0], "open")

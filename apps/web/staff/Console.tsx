@@ -44,7 +44,7 @@ function useClock() {
   return now
 }
 // Old bookmarks keep working.
-const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', followups: 'messages', visits: 'messages', 'callback-desk': 'messages',
+const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', followups: 'messages', visits: 'messages', 'callback-desk': 'live',
   records: 'patients', verify: 'patients', registry: 'patients', link: 'settings', coverage: 'settings', guides: 'settings'}
 function resolve(hash: string) {
   const [id, query = ''] = hash.split('?')
@@ -85,9 +85,9 @@ function useAnnouncements(handoffs: Handoff[] | null) {
   useEffect(() => {
     if (!handoffs) return
     const known = seen.current
-    seen.current = new Set(handoffs.map(item => item.call))
+    seen.current = new Set(handoffs.map(item => item.call + item.attempt + item.urgency))
     if (!known) return
-    const fresh = handoffs.filter(item => !known.has(item.call))
+    const fresh = handoffs.filter(item => !known.has(item.call + item.attempt + item.urgency))
     const text = (list: Handoff[]) => list.map(item => (item.urgency === 'Urgent' ? 'Urgent: ' : 'Needs a person: ') + (item.patient?.name ?? 'a caller') + ', ' + item.reason).join('. ')
     const urgent = fresh.filter(item => item.urgency === 'Urgent'), other = fresh.filter(item => item.urgency !== 'Urgent')
     if (fresh.length) setSay(old => ({urgent: urgent.length ? text(urgent) : old.urgent, polite: other.length ? text(other) : old.polite}))
@@ -96,7 +96,7 @@ function useAnnouncements(handoffs: Handoff[] | null) {
 }
 
 function Console({onSignOut}: {onSignOut: () => void}) {
-  const {user, live, handoffs, calls, connection, joining, accept} = useLive()
+  const {user, live, queueStatus, handoffs, calls, connection, joining, accept} = useLive()
   const [hash, setHash] = useState(() => location.hash.slice(1))
   const [menu, setMenu] = useState(false)
   const main = useRef<HTMLElement>(null)
@@ -138,7 +138,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const linked = linkWords(link)
 
   return <div className={'console' + (connection.joined ? ' has-dock' : '')}>
-    <a className="skip" href="#main">Skip to content</a>
+    <a className="skip" href="#main" onClick={e => {e.preventDefault(); main.current?.focus()}}>Skip to content</a>
     <header className="appbar">
       <a href="#live" className="appbar-brand" aria-label="Vocura desk, Live"><Brand/></a>
       <nav id="staff-nav" className="appnav" aria-label="Desk pages">
@@ -148,9 +148,9 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         </a>)}
       </nav>
       <div className="appbar-right">
-        <p className={'conn' + (live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
+        <p className={'conn' + (queueStatus || live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
           <i className="conn-dot" aria-hidden="true"/>
-          <span className="conn-text">{live !== 'live' ? 'Reconnecting…' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>
+          <span className="conn-text">{queueStatus || live !== 'live' ? 'Reconnecting…' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>
         <p className="topbar-clock"><b className="num">{time}</b><small>{day}</small></p>
         <div className="account">
           <button className="account-btn" aria-expanded={menu} aria-controls="account-menu" onClick={() => setMenu(m => !m)}>
@@ -172,8 +172,9 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         </div>
       </div>
     </header>
-    <main id="main" className={'stage ' + view.tone} ref={main}>
+    <main tabIndex={-1} id="main" className={'stage ' + view.tone} ref={main}>
       {linked && linked.tone === 'bad' && <p className="link-band" role="status"><Icon name="alert"/><b>{linked.text}.</b> {linked.more}</p>}
+      {queueStatus && <p className="dock-error" role="alert">{queueStatus}</p>}
       {first_urgent && <section className="urgent-band" aria-labelledby="urgent-title">
         <div className="urgent-who">
           <span className="urgent-icon" aria-hidden="true"><Icon name="alert"/></span>
@@ -183,7 +184,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         <Ladder item={first_urgent} phones={phones}/>
         <div className="urgent-acts">
           {first_urgent.canAccept ? <button className="btn lg on-urgent" disabled={connection.joined || joining !== null} onClick={() => void accept(first_urgent.call)}><Icon name="phone"/>Accept and talk</button>
-            : <p className="urgent-note">{first_urgent.owner ? first_urgent.owner + ' has taken this call.' : 'Another desk is answering.'}</p>}
+            : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? first_urgent.owner + ' has taken this call.' : 'Another desk is answering.'}</p>}
         </div>
       </section>}
       {view.id === 'live' && <Live desk={desk}/>}

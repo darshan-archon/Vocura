@@ -180,7 +180,8 @@ def application():
 
     async def api(path,body):
         async with ClientSession(base_url=api_url,timeout=timeout) as client:
-            async with client.post(path,json=body) as res:
+            headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]} if path == "/api/calls" else {}
+            async with client.post(path,json=body,headers=headers) as res:
                 return res.status,(await res.json() if res.content_type=="application/json" else {})
 
     async def end(admission):

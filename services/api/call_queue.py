@@ -49,6 +49,7 @@ def tidy(db):
                 OR q.enqueued_at < now() - make_interval(mins => %s))
             RETURNING q.call_id""", (HEARTBEAT_PHONE, HEARTBEAT, HEARTBEAT_PHONE, HEARTBEAT, limits()[3])).fetchall()
     if gone:
+        db.execute("UPDATE handoffs SET ended_at=now() WHERE call_id=ANY(%s) AND resolved_at IS NULL AND ended_at IS NULL",([g[0] for g in gone],))
         db.execute("UPDATE calls SET closed_at=coalesce(closed_at, now()) WHERE id = ANY(%s)", ([g[0] for g in gone],))
 
 
@@ -106,6 +107,7 @@ def leave(db, call, state="left"):
     gone = db.execute("""UPDATE call_queue SET state=%s, left_at=now() WHERE call_id=%s AND state='waiting'
         RETURNING call_id""", (state, call)).fetchone()
     if gone:
+        db.execute("UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL AND ended_at IS NULL",(call,))
         db.execute("UPDATE calls SET closed_at=coalesce(closed_at, now()) WHERE id=%s", (call,))
     return bool(gone)
 

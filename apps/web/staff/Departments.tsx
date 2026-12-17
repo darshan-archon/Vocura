@@ -58,7 +58,7 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
         <ul className="dept-grid" aria-label="Departments">{data.departments.map(d =>
           <li key={d.code}><DepartmentCard dept={d} on={d.code === department?.code} today={today} pick={() => pick(d.code)}/></li>)}</ul>
 
-        <DeptHistory pick={pick} picked={department?.code}/>
+        <DeptHistory until={day} pick={pick} picked={department?.code}/>
 
         {department && <div className="dept-detail">
           <Panel title={department.name + ' doctors'} icon="stetho" tone={deptClass(department.code)} className="doctors">

@@ -6,6 +6,7 @@ import {transferText, STAFF_ON, STAFF_WAIT} from '../orbState'
 import VoiceTrace from './VoiceTrace'
 import VisitSlip, {type Progress} from './VisitSlip'
 import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identify'
+import Assistance from './Assistance'
 import Microphone from './Microphone'
 import FreeTimes from './FreeTimes'
 import Prepare from './Prepare'
@@ -24,8 +25,16 @@ function deviceId() {
 
 export default function Patient() {
   const current = useRef<Room | null>(null)
+  const generation = useRef(0)
+  const cleanup = useRef<(() => void) | null>(null)
   const [hospital, setHospital] = useState<{name: string, name_hi: string, connected?: boolean} | null>(null)
-  const [language, setLanguage] = useState('en-IN')
+  const [language, setLanguage] = useState(() => navigator.language.toLowerCase().startsWith('hi') ? 'hi-IN' : 'en-IN')
+  const [waitingAccess, setWaitingAccess] = useState<Access | null>(null)
+  const [attempt, setAttempt] = useState<string>()
+  const [confirmed, setConfirmed] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [offline, setOffline] = useState(false)
+  const [statusLost, setStatusLost] = useState(false)
   const [status, setStatus] = useState('Ready to call')
   const [failure, setFailure] = useState('')
   const [active, setActive] = useState(false)
@@ -41,10 +50,17 @@ export default function Patient() {
   const lang: Lang = language === 'hi-IN' ? 'hi' : 'en'
   const t = T[lang]
 
-  useEffect(() => { fetch('/api/hospital').then(r => r.ok ? r.json() : null).then(setHospital).catch(() => {}) }, [])
+  useEffect(() => { fetch('/api/hospital', {signal:AbortSignal.timeout(6000)}).then(r => { if (!r.ok) throw Error(); return r.json() }).then(setHospital).catch(() => setOffline(true)) }, [])
   const hospitalName = (lang === 'hi' ? hospital?.name_hi : hospital?.name) || ''
   useEffect(() => { document.documentElement.lang = lang; document.title = (hospitalName ? hospitalName + ' · ' : '') + (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception') }, [lang, hospitalName])
-  useEffect(() => () => { void current.current?.disconnect() }, [])
+  useEffect(() => {
+    const leave = () => {
+      cleanup.current?.()
+      void current.current?.disconnect()
+    }
+    window.addEventListener('pagehide', leave)
+    return () => { window.removeEventListener('pagehide', leave); leave() }
+  }, [])
 
   // Transfer status, registry mode and the visit-slip progress, every two seconds while the call is open.
   useEffect(() => {
@@ -53,12 +69,16 @@ export default function Patient() {
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
       try {
-        const response = await fetch('/api/calls/' + access!.call + '/transfer', {method: 'POST',
+        const response = await fetch('/api/calls/' + access!.call + '/transfer', {method: 'POST', signal: AbortSignal.timeout(6000),
           headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: access!.secret})})
         if (!response.ok) throw Error()
         const data = await response.json()
-        if (!stopped) { setTransfer(data.status || ''); setIdentityMode(data.registry_mode || null); if (data.progress) setProgress(data.progress) }
-      } catch { if (!stopped) setTransfer(previous => previous ? 'Transfer status unavailable' : '') }
+        if (!stopped) {
+          setStatusLost(false); setTransfer(data.status || ''); setConfirmed(Boolean(data.confirmed))
+          setAttempt(['connected','connection_lost','accepted'].includes(data.phase) ? data.attempt : undefined)
+          setIdentityMode(data.registry_mode || null); setProgress(data.progress ?? null)
+        }
+      } catch { if (!stopped) setStatusLost(true) }
       finally { if (!stopped) timer = setTimeout(refresh, 2000) }
     }
     void refresh()
@@ -66,14 +86,17 @@ export default function Patient() {
   }, [access])
 
   function reset(message: string) {
+    cleanup.current = null
+    setWaitingAccess(null); setConfirmed(false); setAttempt(undefined); setStatusLost(false)
     setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setQueue(null); setStatus(message)
   }
 
   async function start() {
     if (current.current) return
+    const generationId = ++generation.current
     const room = new Room()
     current.current = room
-    setProgress(null); setFailure('')
+    setProgress(null); setFailure(''); setNotice('')
     const syncObservers = () => setObserved([...room.remoteParticipants.values()].some(p =>
       (p.identity.startsWith('listen-') || p.identity.startsWith('join-')) && p.identity.endsWith('-' + room.name)))
     room.on(RoomEvent.ParticipantConnected, syncObservers)
@@ -111,9 +134,12 @@ export default function Patient() {
       if (!res.ok) throw Error(res.status === 429 ? t.capacity : t.unavailable)
       let admission = await res.json()
       if (admission.queued) {
+        if (current.current === room) setWaitingAccess({call:admission.call, secret:admission.close_secret})
         // Every line is busy: wait in line, asking every few seconds (call_queue.py). Asking keeps the place.
         const leave = () => void fetch('/api/calls/' + admission.call + '/end', {method: 'POST', keepalive: true,
           headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: admission.close_secret})}).catch(() => {})
+        if (current.current !== room) { leave(); return }
+        cleanup.current = leave
         setQueue({position: admission.position, minutes: admission.minutes}); setStatus('Waiting for a free line')
         for (let misses = 0; ;) {
           await new Promise(resolve => setTimeout(resolve, 3000))
@@ -130,17 +156,29 @@ export default function Patient() {
           if (place.ended) throw Error(t.waitEnded)
           setQueue({position: place.position, minutes: place.minutes})
         }
-        setQueue(null); setStatus('Joining reception…')
+        setQueue(null); setWaitingAccess(null); setStatus('Joining reception…')
       }
       const {token, rtc_url, call, close_secret} = admission
-      const release = () => { releaseRegistry(call); void fetch('/api/calls/' + call + '/end', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: close_secret})}).catch(() => {}) }
+      let released = false
+      const release = () => {
+        if (released) return
+        released = true
+        releaseRegistry(call)
+        void fetch('/api/calls/' + call + '/end', {method:'POST', keepalive:true,
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify({secret:close_secret})})
+          .then(r => r.ok ? r.json() : null).then(result => {
+            if (generation.current === generationId && result?.progress) setProgress(result.progress)
+          }).catch(() => {})
+      }
       if (current.current !== room) { release(); return }
+      cleanup.current = release
       room.once(RoomEvent.Disconnected, release)
       await room.connect(rtc_url || (location.protocol === 'https:' ? 'wss://' + location.host + '/media' : 'ws://' + location.hostname + ':7880'), token)
       if (current.current !== room) { await room.disconnect(); return }
       await room.startAudio()
       if (current.current !== room) { await room.disconnect(); return }
-      await room.localParticipant.setMicrophoneEnabled(true)
+      try { await room.localParticipant.setMicrophoneEnabled(true) }
+      catch { setNotice(lang === 'hi' ? 'माइक उपलब्ध नहीं है। इसी कॉल पर लिखें।' : 'Microphone unavailable. You can type on this call.') }
       if (current.current !== room) { await room.disconnect(); return }
       syncObservers()
       markLinked(call)
@@ -149,6 +187,7 @@ export default function Patient() {
     } catch (e) {
       if (current.current === room) {
         current.current = null
+        cleanup.current?.()
         const message = (e as Error).message
         setFailure(/permission|NotAllowed|denied/i.test(message)
           ? (lang === 'hi' ? 'माइक्रोफ़ोन की अनुमति नहीं मिली। ब्राउज़र के पता बार में माइक आइकन से अनुमति दें।' : 'The microphone was blocked. Allow it from the mic icon in the address bar, then start again.')
@@ -158,14 +197,28 @@ export default function Patient() {
       await room.disconnect()
     }
   }
-  async function end() { const room = current.current; current.current = null; await room?.disconnect(); reset('Call ended') }
-  function newCall() { setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
+  async function end() { const room = current.current; current.current = null; cleanup.current?.(); await room?.disconnect(); reset('Call ended') }
+  function newCall() {
+    ++generation.current
+    try { localStorage.removeItem('vocura.device') } catch { /* private browsing */ }
+    setNotice(''); setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
 
   const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
-  const [headline, helper] = failure ? [t.failed, failure] : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
-  const staffNote = transfer && (STAFF_ON.has(transfer) || STAFF_WAIT.has(transfer) || transfer === 'Resolved') ? transferText(lang, transfer) : ''
+  const [headline, helper] = !confirmed && state === 'staff-on'
+    ? (lang === 'hi' ? ['आवाज़ जाँच रहे हैं', 'क्या आपको स्टाफ सुनाई दे रहा है?'] : ['Checking audio', 'Can you hear the staff member?'])
+    : failure ? [t.failed, failure] : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
+  const staffNote = !confirmed && STAFF_ON.has(transfer) ? headline : transfer && (STAFF_ON.has(transfer) || STAFF_WAIT.has(transfer) || transfer === 'Resolved') ? transferText(lang, transfer) : ''
   const connected = active && status.startsWith('Microphone on')
   const ended = !active && (status === 'Call ended' || status === 'Call failed')
+  useEffect(() => {
+    if (!ended) return
+    const timer = setTimeout(() => {
+      ++generation.current
+      setProgress(null); setHistory([]); setCaption(null); setSheet(false); setStatus('Ready to call')
+      setNotice(''); setFailure('')
+    }, 120000)
+    return () => clearTimeout(timer)
+  }, [ended])
   // After the call, show the last finished line rather than a half-streamed one.
   const shown = !active && history.length ? history[history.length - 1] : caption
 
@@ -186,7 +239,8 @@ export default function Patient() {
       <div className="call-col">
       <section className={'call stage' + (active ? ' on' : '') + (!active && !ended ? ' pre' : '') + ' s-' + state} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
         <div className="line">
-          <VoiceTrace state={failure ? 'ended' : state} getLevel={getLevel}/>
+          {!active && !ended ? <label className="orb-start" htmlFor="start-voice" aria-hidden="true">
+            <VoiceTrace state={state} getLevel={getLevel}/></label> : <VoiceTrace state={failure ? 'ended' : state} getLevel={getLevel}/>}
           <div className="line-state">
             <h1 className={active || ended ? 'sr' : ''}>{t.title}</h1>
             {!active && !ended && <p className="lede">{t.lede}</p>}
@@ -198,21 +252,29 @@ export default function Patient() {
             <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
               {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening'}/>}
               {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{queue ? t.leave : t.end}</button>
-                : <button className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
+                : <button id="start-voice" aria-label={t.start} className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
               {ended && history.length > 0 && <button type="button" className="btn lg ghost" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
             </div>
           </div>
         </div>
 
+        {notice && <p role="status">{notice}</p>}
+        {statusLost && <p className="notice warn" role="alert">{lang === 'hi' ? 'स्थिति की पुष्टि नहीं हो सकी।' : 'Call updates unavailable. Displayed details may be out of date.'}</p>}
+        {offline && <p className="notice warn">{lang === 'hi' ? 'अस्पताल का कनेक्शन जाँच नहीं पाए।' : 'Unable to verify the hospital connection.'}</p>}
+        {active && current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'}
+          access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
+          attempt={attempt} transfer={transfer} activity={caption?.text ?? ''}
+          onCallback={message => {setNotice(message); void end()}}
+          onLine={(id,who,text) => {setCaption({who,text}); setHistory(old => [...old,{id,who,text}])}}/>}
         {(shown || (active && connected)) && <figure className="caption" aria-live="polite">
           <figcaption>{shown ? (shown.who === 'you' ? (lang === 'hi' ? 'आप' : 'You') : shown.who === 'staff' ? (lang === 'hi' ? 'स्टाफ' : 'Staff') : t.reception) : t.caption}</figcaption>
           <blockquote className={shown ? 'w-' + shown.who : 'empty'}>{shown?.text ?? (lang === 'hi' ? 'बातचीत यहाँ लिखी दिखेगी।' : 'What is said appears here as text.')}</blockquote>
           {active && history.length > 0 && <button type="button" className="btn quiet sm" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
         </figure>}
 
-        {!active && !ended && <footer className="stage-foot">
+        {!ended && <footer className="stage-foot">
           <p className="disclosure"><Icon name="info"/>{t.disclosure}</p>
-          <p className="tip"><Icon name="info"/>{t.tip}</p>
+          {!active && <p className="tip"><Icon name="info"/>{t.tip}</p>}
         </footer>}
       </section>
 
@@ -225,9 +287,9 @@ export default function Patient() {
       <aside className="side">
         {active || ended || progress ? <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>
           : <Prepare lang={lang} connected={Boolean(hospital?.connected)}/>}
-        {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear the slip for a new call'}</button>}
+        {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear this session · new caller'}</button>}
         {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}
-        {!hospital?.connected && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
+        {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
         <p className="fine">{t.consent}</p>
       </aside>
     </main>

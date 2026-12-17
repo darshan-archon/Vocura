@@ -37,6 +37,26 @@ class HospitalGuideTests(ReceptionApiCase):
                         USING(doc_id,version,heading) WHERE a.call_id=%s""", (self.call,)).fetchone()
                     self.assertEqual(source, (key,language[:2]))
 
+    def test_public_information_skips_only_the_redundant_intent_pass(self):
+        with patch("knowledge.httpx.post", side_effect=Model()):
+            for phrase in ("Aankh ka clinic kab khulta hai?", "Which doctors specialize in ophthalmology?",
+                           "क्या फिर से पंजीकरण जरूरी है?", "Where can I park?"):
+                self.turn(phrase)
+        self.intent.assert_not_called()
+        self.intent.return_value = "staff"
+        with patch("main.answer_question") as guide:
+            self.turn("Which doctors specialize in ophthalmology? My eyes are unusually blurry")
+            self.intent.assert_called_once()
+            guide.assert_not_called()
+
+    def test_selector_normalizes_roman_hindi_without_removing_unknown_words(self):
+        from knowledge import selection_question
+        text = "Netra vibhag kab khulta hai aur biopsy?"
+        self.assertEqual(selection_question(text, "hi"), text)
+        self.assertEqual(selection_question("Netra vibhag kab khulta hai?", "hi"), "नेत्र विभाग कब खुलता है?")
+        self.assertEqual(selection_question(text, "en"), text)
+        self.assertEqual(selection_question("Where is registration?", "hi"), "Where is registration?")
+
     def test_mixed_request_keeps_protected_billing_and_urgent_interrupt_out_of_guide(self):
         with patch("main.answer_question") as guide:
             self.assertIn("patient number", self.turn("Where is parking and what is my bill status?"))

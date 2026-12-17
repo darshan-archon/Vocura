@@ -79,6 +79,16 @@ def patient_card(patient):
     return card
 
 
+# HTTPX clients are thread-safe. Reuse the connection pool for the configured hospital.
+# Keep injected test transports scoped to their fixture.
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def hospital_client(url, timeout):
+    return httpx.Client(base_url=url,timeout=timeout,limits=httpx.Limits(max_connections=24,max_keepalive_connections=8))
+
+
 def send(method, path, key=None, origin=None, **kwargs):
     if method != "GET":
         wrote.set(True)
@@ -86,9 +96,13 @@ def send(method, path, key=None, origin=None, **kwargs):
     if key:
         headers["Idempotency-Key"] = str(key)
     try:
-        with httpx.Client(base_url=os.environ["HOSPITAL_API_URL"].rstrip("/") + "/api/v1", transport=transport,
-                          timeout=float(os.environ.get("HOSPITAL_TIMEOUT", "5"))) as client:
-            response = client.request(method, path, headers=headers, **kwargs)
+        url = os.environ["HOSPITAL_API_URL"].rstrip("/") + "/api/v1"
+        timeout = float(os.environ.get("HOSPITAL_TIMEOUT","5"))
+        if transport is None:
+            response = hospital_client(url,timeout).request(method,path,headers=headers,**kwargs)
+        else:
+            with httpx.Client(base_url=url,transport=transport,timeout=timeout) as client:
+                response = client.request(method,path,headers=headers,**kwargs)
     except httpx.HTTPError as exc:
         raise Unreachable(type(exc).__name__) from exc
     try:

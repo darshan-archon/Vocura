@@ -50,8 +50,8 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
       {visit && <div><dt>{t.visit}</dt><dd>{visit}</dd></div>}
       {progress?.intake && progress.intake.stage !== 'complete' && <div><dt>{t.draftRef}</dt><dd><span className="ref">{progress.intake.draft}</span> <small>{t.stages[progress.intake.stage]}</small></dd></div>}
       {progress?.intake?.arrivalSupport != null && <div><dt>{t.arrival}</dt><dd>{progress.intake.arrivalSupport ? t.yes : t.no}</dd></div>}
-      {progress?.offer && !booking && <div className="slip-offer"><dt>{t.offered}</dt><dd><When value={progress.offer} lang={lang} big/><small>{t.offeredHint}</small></dd></div>}
-      {progress?.change?.proposed && !progress.change.changedTo && <div className="slip-offer"><dt>{t.proposed}</dt><dd><When value={progress.change.proposed} lang={lang} big/><small>{t.offeredHint}</small></dd></div>}
+      {active && progress?.offer && !booking && <div className="slip-offer"><dt>{t.offered}</dt><dd><When value={progress.offer} lang={lang} big/><small>{t.offeredHint}</small></dd></div>}
+      {active && progress?.change?.proposed && !progress.change.changedTo && <div className="slip-offer"><dt>{t.proposed}</dt><dd><When value={progress.change.proposed} lang={lang} big/><small>{t.offeredHint}</small></dd></div>}
       {booked && <div className="slip-appt"><dt>{t.appointment}</dt><dd><When value={booking.slot!} lang={lang} big/></dd></div>}
       {progress?.change?.changedTo && <div className="slip-appt"><dt>{t.change}</dt><dd><When value={progress.change.changedTo} lang={lang} big/></dd></div>}
       {progress?.waiting && <div className={'slip-wait is-' + progress.waiting.status}><dt>{WAITLIST[lang].label}</dt><dd>{
@@ -59,7 +59,7 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
       {(booking || progress?.change) && <div><dt>{t.reference}</dt><dd className="ref big">{booking?.reference ?? progress?.change?.reference}</dd></div>}
       {booking?.patient && <div><dt>{t.patient}</dt><dd className="ref">{booking.patient}</dd></div>}
       {staff && <div className="slip-staff"><dt>{t.staff}</dt><dd><Icon name="person"/>{staff}</dd></div>}
-      {!active && !booking && !progress?.change && <div className="slip-empty"><dd>{lang === 'hi' ? 'इस कॉल पर कोई बुकिंग नहीं हुई।' : 'No booking was made on this call.'}</dd></div>}
+      {!active && !booking && !progress?.change && <div className="slip-empty"><dd>{lang === 'hi' ? 'बुकिंग की पुष्टि यहाँ उपलब्ध नहीं है। दोबारा बुक करने से पहले स्टाफ से पूछें।' : 'No booking confirmation here. Check with staff before booking again.'}</dd></div>}
     </dl>}
 
     {booking && <div className={'stamp' + (booking.cancelled ? ' void' : '')} aria-hidden="true"><span>{booking.cancelled ? t.stampCancel : t.stampOk}</span><small className="num">{booking.reference}</small></div>}

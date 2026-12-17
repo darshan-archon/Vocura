@@ -22,7 +22,7 @@ try {
       : url.endsWith('/api/staff/handoffs') ? [waiting('aaaaaaaa'), waiting('bbbbbbbb')] : []})
   })
   await page.addInitScript(() => {
-    sessionStorage.setItem('vocura.console.credentials', JSON.stringify({username: 'desk', password: ''}))
+    sessionStorage.setItem('vocura.console.ticket','fixture-ticket')
     const holds = new Map()
     let id = 0
     let feed

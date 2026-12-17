@@ -16,14 +16,18 @@ from livekit.api.twirp_client import TwirpErrorCode
 import audit
 
 
-TIMEOUT_SECONDS = 90
-RECONNECT_SECONDS = 15
+TIMEOUT_SECONDS = max(5, int(os.getenv("STAFF_JOIN_SECONDS", "90")))
+RECONNECT_SECONDS = max(2, int(os.getenv("STAFF_GRACE_SECONDS", "15")))
+
+
+RELEASE = """fallback_at=clock_timestamp(), joined_at=NULL, lost_at=NULL, accepted_at=NULL,
+             accepted_by=NULL, media_identity=NULL, claim_session=NULL, confirmed_at=NULL, attempt=gen_random_uuid()"""
 
 
 def assign(db, call):
     """Mark the handoff urgent exactly once, including on a routine-to-urgent upgrade, and alert every desk."""
     row = db.execute("""UPDATE handoffs SET reason='Urgency or distress', triage_at=clock_timestamp(),
-        assigned_nurse=NULL, media_identity=NULL, accepted_at=NULL, accepted_by=NULL, joined_at=NULL, lost_at=NULL,
+        attempt=gen_random_uuid(), confirmed_at=NULL, claim_session=NULL, assigned_nurse=NULL, media_identity=NULL, accepted_at=NULL, accepted_by=NULL, joined_at=NULL, lost_at=NULL,
         fallback_at=clock_timestamp()
         WHERE call_id=%s AND triage_at IS NULL AND resolved_at IS NULL
         RETURNING call_id""", (call,)).fetchone()
@@ -78,27 +82,27 @@ async def inspect_connection(livekit, call, owner, urgent, fallback):
     async with await psycopg.AsyncConnection.connect(autocommit=True) as db:
         row = await (await db.execute("""SELECT xmin::text, joined_at IS NOT NULL, lost_at IS NOT NULL,
             lost_at <= now() - %s * interval '1 second',
-            coalesce(CASE WHEN fallback_at IS NOT NULL THEN accepted_at END,triage_at,requested_at)
+            coalesce(joined_at,accepted_at,triage_at,requested_at)
                 <= now() - %s * interval '1 second',
             (accepted_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM staff_accounts WHERE username=accepted_by AND active)),
-            media_identity
+            media_identity,confirmed_at IS NOT NULL
             FROM handoffs WHERE call_id=%s AND ended_at IS NULL AND resolved_at IS NULL
             AND accepted_by IS NOT DISTINCT FROM %s AND (triage_at IS NOT NULL)=%s
             AND (fallback_at IS NOT NULL)=%s""",
             (RECONNECT_SECONDS,TIMEOUT_SECONDS,call,owner,urgent,fallback))).fetchone()
         if not row:
             return False
-        version, joined, lost, grace_elapsed, overdue, disabled, identity = row
+        version, joined, lost, grace_elapsed, overdue, disabled, identity, confirmed = row
         identity = identity or (participant_id(call,fallback) if urgent else "staff-"+str(call))
         connected = owner and await microphone_connected(livekit,call,identity)
-        if connected and not disabled and (not joined or lost) and not grace_elapsed and (joined or not overdue):
+        if connected and not disabled and (not joined or lost) and not grace_elapsed and (lost or confirmed or not overdue):
             update,kind,data = "joined_at=clock_timestamp(),lost_at=NULL","joined",{"identity":identity}
         elif not connected and joined and not lost:
-            update,kind,data = "lost_at=clock_timestamp()","connection_lost",{"reason":"presence_unavailable" if connected is None else "microphone_unavailable"}
-        elif (not fallback or owner) and ((lost and grace_elapsed) or (not joined and overdue)
+            update,kind,data = "lost_at=clock_timestamp(),confirmed_at=NULL","connection_lost",{"reason":"presence_unavailable" if connected is None else "microphone_unavailable"}
+        elif (not fallback or owner) and ((lost and grace_elapsed) or (not confirmed and overdue and not lost)
                                           or disabled):
             reason = "connection_lost" if lost else "responder_unavailable" if disabled else "timeout"
-            update = "fallback_at=clock_timestamp(),joined_at=NULL,lost_at=NULL,accepted_at=NULL,accepted_by=NULL,media_identity=NULL"
+            update = RELEASE
             kind,data = "fallback",{"reason":reason}
         else:
             return bool(connected)

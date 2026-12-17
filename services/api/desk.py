@@ -57,8 +57,8 @@ def mount(app: FastAPI, operator):
             return hospital(lambda: departments.overview(db, day))
 
     @app.get("/api/staff/desk/departments/history")
-    def department_history(days: int = Query(14, ge=7, le=60), user=Depends(operator)):
-        return hospital(lambda: hospital_link.read("/departments/history", days=days))
+    def department_history(until: date | None = None, days: int = Query(14, ge=7, le=60), user=Depends(operator)):
+        return hospital(lambda: hospital_link.read("/departments/history", days=days, **({"until":until.isoformat()} if until else {})))
 
     @app.get("/api/staff/desk/doctors/{doctor}/day")
     def doctor_day(doctor: int, day: date | None = None, user=Depends(operator)):

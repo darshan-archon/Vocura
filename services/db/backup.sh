@@ -12,29 +12,52 @@ KEEP="${BACKUP_KEEP:-14}"
 EVERY="${BACKUP_EVERY_HOURS:-24}"
 DATABASES="vocura ${HOSPITAL_DB:-hospital}"
 
+# A manifest is the commit marker. A failed pair never rotates a previous complete set.
+umask 077
+cd "$DIR"
 dump() {
-  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)-$$
   for db in $DATABASES; do
-    pg_dump -Fc -d "$db" -f "$DIR/.$db-$stamp.partial"
-    mv "$DIR/.$db-$stamp.partial" "$DIR/$db-$stamp.dump"   # a dump only appears once it is complete
-    ls -1t "$DIR/$db"-*.dump | tail -n +"$((KEEP + 1))" | xargs -r rm --
-    echo "Backed up $db to $db-$stamp.dump"
+    pg_dump -Fc -d "$db" -f ".$db-$stamp.partial" || return 1
+    pg_restore --list ".$db-$stamp.partial" >/dev/null || return 1
+  done
+  for db in $DATABASES; do
+    mv ".$db-$stamp.partial" "$db-$stamp.dump" || return 1
+  done
+  sha256sum ./*-"$stamp.dump" > ".$stamp.partial" || return 1
+  mv ".$stamp.partial" "pair-$stamp.sha256" || return 1
+  echo "Both databases backed up ($stamp)"
+  [ "$KEEP" -ge 1 ] || return 1
+  ls -1t pair-*.sha256 | tail -n +"$((KEEP+1))" | while read -r old; do
+    tag=${old#pair-}
+    tag=${tag%.sha256}
+    for db in $DATABASES; do rm -f -- "$db-$tag.dump"; done
+    rm -f -- "$old"
   done
 }
 
 verify() {
+  manifest=$(ls -1t pair-*.sha256 2>/dev/null | head -n 1)
+  [ -n "$manifest" ] || { echo "No complete pair. Run once first."; exit 1; }
+  sha256sum -c "$manifest"
+  tag=${manifest#pair-}
+  tag=${tag%.sha256}
   for db in $DATABASES; do
-    latest=$(ls -1t "$DIR/$db"-*.dump 2>/dev/null | head -n 1)
-    [ -n "$latest" ] || { echo "No backup of $db yet"; exit 1; }
-    scratch="restore_check_$db"
-    dropdb --if-exists "$scratch"
+    # Never drop a pre-existing database. Install cleanup only after successful creation.
+    scratch="restore_check_$(date +%s)_$$"
     createdb "$scratch"
-    pg_restore --no-owner --exit-on-error -d "$scratch" "$latest"
-    tables=$(psql -X -At -d "$scratch" -c "SELECT count(*) FROM pg_tables WHERE schemaname='public'")
-    live=$(psql -X -At -d "$db" -c "SELECT count(*) FROM pg_tables WHERE schemaname='public'")
+    trap 'dropdb "$scratch"' EXIT
+    pg_restore --no-owner --exit-on-error -d "$scratch" "$db-$tag.dump"
+    if [ "$db" = vocura ]; then
+      check="SELECT count(*) FROM handoffs h LEFT JOIN calls c ON c.id=h.call_id WHERE c.id IS NULL"
+    else
+      check="SELECT count(*) FROM appointments a LEFT JOIN slots s ON s.id=a.slot_id LEFT JOIN patients p ON p.id=a.patient_id WHERE s.id IS NULL OR p.id IS NULL"
+    fi
+    broken=$(psql -X -v ON_ERROR_STOP=1 -At -d "$scratch" -c "$check")
+    [ "$broken" = 0 ] || { echo "$db inconsistent"; exit 1; }
     dropdb "$scratch"
-    [ "$tables" = "$live" ] || { echo "$db: restored $tables tables, live has $live"; exit 1; }
-    echo "$db: $(basename "$latest") restores cleanly ($tables tables)"
+    trap - EXIT
+    echo "$db: restored and checked $tag"
   done
 }
 

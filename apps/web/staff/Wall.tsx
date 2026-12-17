@@ -9,32 +9,36 @@ import {waitingOn} from './views'
 // For a TV or spare monitor where staff sit: calm when all is well, impossible to miss when an urgent caller
 // waits. Read-only: staff accept on their own desk, where their microphone is.
 export default function Wall() {
-  const {handoffs, calls, live} = useLive()
+  const {queueStatus, handoffs, calls, live} = useLive()
   const alerts = useUrgentAlerts(handoffs, false, 'Vocura · Wall screen')
   const phones = usePoll<{configured: boolean}>('/api/staff/pager').data?.configured ?? null
   const [now, setNow] = useState(new Date())
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(timer) }, [])
-  const urgent = urgentWaiting(handoffs)
+  const waiting = urgentWaiting(handoffs)
+  const urgent = (handoffs ?? []).filter(i => i.urgency === 'Urgent' && !i.ended && !i.confirmed)
+  const review = (handoffs ?? []).filter(i => i.urgency === 'Urgent' && i.ended).length
+  const first = waiting[0] ?? urgent[0]
   const others = waitingOn(handoffs).filter(item => item.urgency !== 'Urgent')
   const time = now.toLocaleTimeString('en-IN', {timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit'})
 
   return <div className={'wall' + (urgent.length ? ' red' : '')}>
     <header className="wall-top"><Brand sub="Wall screen"/>
-      <span className={'live-state ' + live}><span className="live-dot" aria-hidden="true"/>{live === 'live' ? 'Live' : 'Reconnecting'}</span>
+      <span className={'live-state ' + (queueStatus ? 'reconnecting' : live)}><span className="live-dot" aria-hidden="true"/>{queueStatus ? 'Queue unavailable' : live === 'live' ? 'Live' : 'Reconnecting'}</span>
       {!alerts.soundReady && alerts.sound && <button className="wall-sound"><Icon name="bell"/>Click once so this screen can ring</button>}
       <time className="num">{time}</time></header>
     <main className="wall-main">
-      {urgent.length ? urgent.slice(0, 2).map(item => <section key={item.call} className="wall-urgent" aria-live="assertive">
-        <p className="wall-kicker"><Icon name="alert"/>Urgent caller waiting <Ticker since={item.history[0]?.at}/></p>
-        <h1>{item.patient?.name ?? 'Caller not identified yet'}{item.patient?.mrn && <span className="num"> MRN {item.patient.mrn}</span>}</h1>
-        <p className="wall-reason">{item.reason}</p>
-        <Ladder item={item} phones={phones}/>
-        <p className="wall-do">{item.owner ? item.owner + ' has taken this call.' : 'Accept on any Vocura desk.'}</p>
-      </section>) : <section className="wall-calm">
+      {queueStatus && <h2 role="alert">{queueStatus}</h2>}
+      {first ? <section className="wall-urgent" aria-live="assertive">
+        <p className="wall-kicker"><Icon name="alert"/>{waiting.length ? 'Urgent caller waiting' : 'Checking staff connection'} <Ticker since={first.history[0]?.at}/></p>
+        <h1>{waiting.length} waiting · {urgent.length - waiting.length} connecting</h1>
+        <p className="wall-reason">{first.state === 'Priority line pending' ? 'Waiting for a free priority line.' : waiting.length ? 'Accept on a Vocura desk.' : 'Two-way communication still unconfirmed.'}</p>
+        <Ladder item={first} phones={phones} privateScreen/>
+      </section> : !queueStatus && <section className="wall-calm">
         <span className="wall-ok" aria-hidden="true"><Icon name="check"/></span>
-        <h1>No urgent callers</h1>
-        <p>This screen turns red and rings the moment one comes in.</p>
+        <h1>{review ? 'Urgent follow-up pending' : 'No urgent callers waiting'}</h1>
+        <p>Open a staff desk to review call details.</p>
       </section>}
+      {review > 0 && <h2>{review} ended urgent {review === 1 ? 'call needs' : 'calls need'} review</h2>}
     </main>
     <footer className="wall-foot">
       <div><b className="num">{calls?.length ?? '–'}</b><span>on the line with Vocura</span></div>

@@ -19,6 +19,18 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
 
+    def test_quiet_check_in_is_once_and_never_over_staff(self):
+        self.session.agent_state = "listening"
+        away = SimpleNamespace(new_state="away")
+        self.agent.check_in(away)
+        self.agent.check_in(away)
+        self.session.say.assert_called_once()
+        self.assertIn("type",self.session.say.call_args.args[0])
+        self.agent.checked_in = False
+        self.agent.update_transfer("accepted")
+        self.agent.check_in(away)
+        self.session.say.assert_called_once()
+
     def person(self,mode,muted=False):
         identity = (mode+"-"+self.call if mode.startswith("staff") else mode+"-"+str(uuid4())+"-"+self.call)
         pub = SimpleNamespace(muted=muted,source=rtc.TrackSource.SOURCE_MICROPHONE)
@@ -41,6 +53,8 @@ class MediaTests(IsolatedAsyncioTestCase):
 
     async def test_pending_turn_cannot_speak_after_takeover_and_handback(self):
         async def post(*args, **kwargs):
+            self.agent.update_transfer("checking_audio")
+            self.assertTrue(self.agent.human_in_control())
             self.agent.update_transfer("connected")
             self.agent.update_transfer("resolved")
             self.agent.update_transfer(None)

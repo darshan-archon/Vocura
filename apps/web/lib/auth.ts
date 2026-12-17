@@ -1,20 +1,23 @@
-// Staff sign-in for the console. Credentials live in this tab's sessionStorage, so two staff members can be
-// signed in side by side in two tabs, and closing the tab signs out. Every same-origin /api/staff request gets the
-// Basic header plus a marker that tells the API not to answer with the browser's native password prompt.
-
+// Only an expiring, revocable ticket survives a reload. Never persist a staff password.
 export type Credentials = {username: string, password: string}
 export type Operator = {username: string, role: 'receptionist' | 'supervisor' | 'triage_nurse' | string}
 
-const KEY = 'vocura.console.credentials'
-
-export function storedCredentials(): Credentials | null {
-  try { return JSON.parse(sessionStorage.getItem(KEY) || 'null') } catch { return null }
-}
-export function storeCredentials(value: Credentials | null) {
+const KEY = 'vocura.console.ticket'
+let current: string | null = null
+try {
+  sessionStorage.removeItem('vocura.console.credentials')
+  current = sessionStorage.getItem(KEY)
+} catch { /* in-memory session */ }
+export function storedCredentials() { return current }
+export function storeCredentials(ticket: string | null) {
+  const previous = current
+  current = ticket
+  if (previous && !ticket) void fetch('/api/staff/session', {method:'DELETE',
+    headers:{'X-Desk-Ticket':previous},keepalive:true}).catch(() => {})
   try {
-    if (value) sessionStorage.setItem(KEY, JSON.stringify(value))
+    if (ticket) sessionStorage.setItem(KEY,ticket)
     else sessionStorage.removeItem(KEY)
-  } catch { /* private mode: the session lasts until reload */ }
+  } catch { /* in-memory session */ }
 }
 
 function basic({username, password}: Credentials) {
@@ -25,7 +28,7 @@ export function staffHeaders(extra?: HeadersInit): Headers {
   const headers = new Headers(extra)
   headers.set('X-Vocura-Client', 'console')
   const credentials = storedCredentials()
-  if (credentials && !headers.has('Authorization')) headers.set('Authorization', basic(credentials))
+  if (credentials && !headers.has('Authorization')) headers.set('X-Desk-Ticket',credentials)
   return headers
 }
 
@@ -44,13 +47,16 @@ export function installStaffFetch() {
   }
 }
 
-export async function checkSession(credentials?: Credentials): Promise<Operator | null> {
+export async function checkSession(credentials?: Credentials | string): Promise<Operator | null> {
   const headers = new Headers({'X-Vocura-Client': 'console'})
-  if (credentials) headers.set('Authorization', basic(credentials))
+  if (typeof credentials === 'string') headers.set('X-Desk-Ticket',credentials)
+  else if (credentials) headers.set('Authorization', basic(credentials))
   const response = await fetch('/api/staff/session', {headers, cache: 'no-store'})
   if (response.status === 401) return null
   if (response.status === 429) throw Error('Too many wrong passwords for this account. Try again in 15 minutes.')
   if (!response.ok) throw Error('The staff service did not answer. Check that the stack is running, then retry.')
+  const issued = response.headers.get('X-Desk-Ticket')
+  if (issued) storeCredentials(issued)
   return response.json()
 }
 

@@ -107,3 +107,5 @@ DO $$ BEGIN
     ALTER TABLE messages ADD CONSTRAINT messages_status_check CHECK (status IN ('queued', 'delivered', 'failed'));
   END IF;
 END $$;
+
+ALTER TABLE idempotent_writes ADD COLUMN IF NOT EXISTS fingerprint text;

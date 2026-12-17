@@ -1,0 +1,80 @@
+// Requires an isolated synthetic stack with password-free demo accounts, LiveKit and no paid voice worker.
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright-core'
+const base = process.env.VOCURA_ISOLATED_URL
+assert.ok(base && /^http:\/\/(localhost|127\.0\.0\.1):[0-9]+$/.test(base), 'Supply VOCURA_ISOLATED_URL for a disposable stack')
+const browser = await chromium.launch({channel:'chrome',headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+const errors = []
+async function tab(path, width=1280, height=900) {
+  const page = await browser.newPage({viewport:{width,height}})
+  page.setDefaultTimeout(16000)
+  page.on('pageerror',e => errors.push(e.message))
+  await page.goto(base+path)
+  return page
+}
+const button = (p,name) => p.getByRole('button',{name,exact:true}).first()
+async function signIn(path, index) {
+  const page = await tab(path)
+  await page.locator('button.desk').nth(index).click()
+  await page.locator(path==='/wall'?'.wall':'#staff-nav').waitFor()
+  assert.equal(await page.evaluate(() => !!sessionStorage.getItem('vocura.console.credentials')), false)
+  return page
+}
+let patient
+try {
+  patient = await tab('/',320,568)
+  await patient.locator('.call-start').waitFor()
+  await patient.locator('.lang label').last().click()
+  await patient.evaluate(() => document.fonts.ready)
+  const box = await patient.locator('.call-start').boundingBox()
+  assert.ok(box.y+box.height<=568, 'Hindi primary action below fold')
+  await patient.locator('.lang label').first().click()
+  await patient.setViewportSize({width:390,height:844})
+  const desk = await signIn('/staff',0)
+  const second = await signIn('/staff',1)
+  const wall = await signIn('/wall',0)
+  await patient.locator('.call-start').click()
+  await button(patient,'Type instead').click()
+  await patient.locator('.assistance input').fill('I have chest pain')
+  await button(patient,'Send').click()
+  await wall.locator('.wall.red').waitFor()
+  await desk.locator('.urgent-band button').first().click()
+  await button(desk,'We can hear each other').waitFor()
+  await patient.locator('audio[data-speaker^="staff"]').first().waitFor({state:'attached'})
+  await desk.locator('audio[data-speaker^="demo-"]').first().waitFor({state:'attached'})
+  await button(desk,'Audio failed · requeue').click()
+  await second.locator('.urgent-band button').first().waitFor()
+  await wall.getByRole('heading',{name:/1 waiting/}).waitFor()
+  await second.locator('.urgent-band button').first().click()
+  await button(second,'We can hear each other').waitFor()
+  for(const page of [second,patient]) {
+    await page.waitForFunction(() => [...document.querySelectorAll('audio[data-speaker]')].some(a=>!a.paused && a.currentTime>0.2 && a.srcObject?.getAudioTracks().some(t=>t.readyState==='live')))
+  }
+  // Synthetic stand-in for staff reporting the result of a verbal check.
+  await button(second,'We can hear each other').click()
+  await second.getByText('Two-way communication confirmed').waitFor()
+  await wall.locator('.wall:not(.red)').waitFor()
+  await second.locator('.resolve input').first().fill('Synthetic contact confirmed')
+  await button(second,'Mark resolved').click()
+  await second.locator('.resolve input').first().waitFor({state:'hidden'})
+  await patient.locator('.controls .danger').click()
+  await patient.close()
+  patient = await browser.newPage({viewport:{width:390,height:844}})
+  patient.setDefaultTimeout(12000)
+  await patient.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied','NotAllowedError') }
+  })
+  await patient.goto(base+'/')
+  await patient.locator('.call-start').click()
+  await patient.locator('.assistance input').waitFor()
+  const check = patient.waitForResponse(response => response.url().endsWith('/text'))
+  await patient.locator('.assistance input').fill('Hello')
+  await button(patient,'Send').click()
+  assert.equal((await check).status(),200)
+  console.log('PASS: microphone denied, text still accepted on the admitted call')
+  assert.deepEqual(errors,[])
+  console.log('PASS: 320px Hindi, typed escalation, real LiveKit tracks in both directions, failed audio, second desk, simulated human confirmation and resolution')
+} finally {
+  await patient?.locator('.controls .danger').first().click({timeout:1000}).catch(()=>{})
+  await browser.close()
+}

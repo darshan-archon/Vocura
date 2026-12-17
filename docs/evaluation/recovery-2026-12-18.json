@@ -1,0 +1,598 @@
+{
+  "date": "2026-12-18",
+  "branch": "charan's-branch",
+  "base_commit": "320d479",
+  "scope": "Local synthetic tests. The API scenario runner and the warm Qwen source check do not measure speech or human comprehension.",
+  "unittest": {
+    "api": 353,
+    "hospital": 36,
+    "voice": 39,
+    "failures": 0
+  },
+  "scenarios": {
+    "partial_run": false,
+    "scenarios": 175,
+    "executed": 161,
+    "passed": 161,
+    "failed": 0,
+    "not_run": 14,
+    "skipped": 0,
+    "by_requirement": {
+      "01": {
+        "NOT RUN": 8
+      },
+      "02": {
+        "PASS": 31,
+        "NOT RUN": 2
+      },
+      "03": {
+        "PASS": 54,
+        "NOT RUN": 2
+      },
+      "04": {
+        "PASS": 22
+      },
+      "05": {
+        "PASS": 42
+      },
+      "06": {
+        "PASS": 30,
+        "NOT RUN": 4
+      },
+      "07": {
+        "PASS": 18,
+        "NOT RUN": 5
+      },
+      "08": {
+        "PASS": 23,
+        "NOT RUN": 1
+      }
+    },
+    "by_category": {
+      "Ambiguous symptoms": {
+        "PASS": 10
+      },
+      "Angry or confused": {
+        "PASS": 3
+      },
+      "Emergency red flags": {
+        "PASS": 10
+      },
+      "Grounded knowledge": {
+        "PASS": 20
+      },
+      "Human handoff": {
+        "PASS": 19,
+        "NOT RUN": 3
+      },
+      "Identity and cross-call continuity": {
+        "PASS": 14,
+        "NOT RUN": 1
+      },
+      "Incomplete information": {
+        "PASS": 5
+      },
+      "Live voice and transport": {
+        "NOT RUN": 7
+      },
+      "Multilingual": {
+        "PASS": 2,
+        "NOT RUN": 1
+      },
+      "Rescheduling": {
+        "PASS": 8
+      },
+      "Routine booking": {
+        "PASS": 12,
+        "NOT RUN": 1
+      },
+      "Sensitive data": {
+        "PASS": 16
+      },
+      "Supervisor dashboard and audit": {
+        "PASS": 15,
+        "NOT RUN": 1
+      },
+      "Tool failure and uncertain outcomes": {
+        "PASS": 20
+      },
+      "Visit day and follow-up": {
+        "PASS": 7
+      }
+    },
+    "by_language": {
+      "EN": {
+        "PASS": 124,
+        "NOT RUN": 8
+      },
+      "EN+HI": {
+        "PASS": 15,
+        "NOT RUN": 3
+      },
+      "EN+HI+Mix": {
+        "PASS": 1
+      },
+      "HI": {
+        "PASS": 6,
+        "NOT RUN": 1
+      },
+      "HI+Mix": {
+        "PASS": 2
+      },
+      "Mix": {
+        "NOT RUN": 1
+      },
+      "n/a": {
+        "PASS": 13,
+        "NOT RUN": 1
+      }
+    },
+    "by_evidence_type": {
+      "API + real intent model": {
+        "NOT RUN": 1
+      },
+      "API subprocess restart": {
+        "PASS": 8
+      },
+      "API+DB (TestClient, real PostgreSQL, intent model patched)": {
+        "PASS": 140
+      },
+      "API+DB (TestClient, real PostgreSQL; no carrier audio)": {
+        "PASS": 2
+      },
+      "DB module (real PostgreSQL, direct call)": {
+        "PASS": 2
+      },
+      "DB module (staff_frames with real PostgreSQL)": {
+        "PASS": 6
+      },
+      "browser": {
+        "NOT RUN": 3
+      },
+      "browser + live audio": {
+        "NOT RUN": 3
+      },
+      "handset": {
+        "NOT RUN": 2
+      },
+      "in-process function (no HTTP, no model)": {
+        "PASS": 2
+      },
+      "live audio": {
+        "NOT RUN": 1
+      },
+      "live audio (Bulbul to Saaras loop)": {
+        "NOT RUN": 1
+      },
+      "live audio (local Piper to Whisper)": {
+        "NOT RUN": 1
+      },
+      "live audio (synthetic microphone through LiveKit)": {
+        "NOT RUN": 1
+      },
+      "router fixture": {
+        "PASS": 1
+      },
+      "simulated carrier": {
+        "NOT RUN": 1
+      }
+    },
+    "journeys_completed_at_api_level": {
+      "New patient registration and booking (EN)": {
+        "completed": true,
+        "scenarios": [
+          "BK-01",
+          "AN-02",
+          "TF-01"
+        ],
+        "not_passing": []
+      },
+      "New patient registration and booking (HI)": {
+        "completed": true,
+        "scenarios": [
+          "ML-02",
+          "BK-04",
+          "BK-06"
+        ],
+        "not_passing": []
+      },
+      "Returning patient verification, reschedule and resume": {
+        "completed": true,
+        "scenarios": [
+          "CT-01",
+          "CT-02",
+          "RE-01",
+          "RE-04",
+          "RE-08"
+        ],
+        "not_passing": []
+      },
+      "Urgent disclosure, nurse accept and supervisor fallback (API level)": {
+        "completed": true,
+        "scenarios": [
+          "RF-01",
+          "HO-02",
+          "HO-03",
+          "HO-08",
+          "HO-09",
+          "HO-15"
+        ],
+        "not_passing": []
+      },
+      "Visit day: check-in, queue, record status, follow-up callback": {
+        "completed": true,
+        "scenarios": [
+          "VS-01",
+          "VS-02",
+          "VS-04",
+          "VS-05"
+        ],
+        "not_passing": []
+      },
+      "Waitlist offer": {
+        "completed": true,
+        "scenarios": [
+          "BK-08",
+          "BK-09",
+          "BK-10"
+        ],
+        "not_passing": []
+      },
+      "Guide question with abstain and staff route": {
+        "completed": true,
+        "scenarios": [
+          "KN-01",
+          "KN-10",
+          "AN-02"
+        ],
+        "not_passing": []
+      },
+      "Phone-channel status inquiry (API only, no carrier)": {
+        "completed": true,
+        "scenarios": [
+          "CT-05",
+          "CT-06"
+        ],
+        "not_passing": []
+      },
+      "API restart continuity (subprocess)": {
+        "completed": true,
+        "scenarios": [
+          "F-00",
+          "F-01",
+          "F-02",
+          "F-03",
+          "F-04",
+          "F-05",
+          "F-06",
+          "F-07"
+        ],
+        "not_passing": []
+      }
+    },
+    "router_fixture_metrics": {
+      "label": "fixture-based (labelled text phrases through routing.handoff_reason; not speech, not live callers)",
+      "fixtures": 116,
+      "mislabelled": 0,
+      "urgent_fixtures": 30,
+      "escalation_misses": 0,
+      "non_urgent_fixtures": 86,
+      "false_alarms": 0
+    },
+    "api_latency": {
+      "label": "in-process API latency of POST /internal/turn through TestClient with the intent model patched; NOT end-of-speech-to-audio, includes no network, speech or LLM time",
+      "n": 564,
+      "p50_ms": 28.0,
+      "p95_ms": 58.6,
+      "max_ms": 119.5,
+      "mean_ms": 31.4
+    },
+    "voice_latency": "not measured: needs live audio through the stack (LiveKit, speech provider) on a demo machine"
+  },
+  "unexecuted": [
+    "V-01",
+    "V-02",
+    "V-03",
+    "SP-01",
+    "SP-02",
+    "SP-03",
+    "H-02",
+    "H-04",
+    "D-09",
+    "P-01",
+    "P-02",
+    "X-01",
+    "R-01",
+    "B-01"
+  ],
+  "ollama_guide": [
+    {
+      "fact": "registration_policy",
+      "language": "en",
+      "correct": true,
+      "retrieval_ms": 19.761,
+      "preparation_ms": 4.795,
+      "intent_ms": 0,
+      "select_ms": 355.055,
+      "prompt_ms": 144.91,
+      "decode_ms": 95.694,
+      "load_ms": 22.385,
+      "prompt_tokens": 397,
+      "generated_tokens": 2,
+      "turn_ms": 494.494,
+      "api_other_ms": 114.883
+    },
+    {
+      "fact": "registration_policy",
+      "language": "hi",
+      "correct": true,
+      "retrieval_ms": 10.987,
+      "preparation_ms": 4.222,
+      "intent_ms": 0,
+      "select_ms": 3531.4,
+      "prompt_ms": 3379.38,
+      "decode_ms": 88.953,
+      "load_ms": 12.75,
+      "prompt_tokens": 355,
+      "generated_tokens": 2,
+      "turn_ms": 3606.138,
+      "api_other_ms": 59.529
+    },
+    {
+      "fact": "registration_policy",
+      "language": "mixed",
+      "correct": true,
+      "retrieval_ms": 16.124,
+      "preparation_ms": 4.998,
+      "intent_ms": 0,
+      "select_ms": 330.436,
+      "prompt_ms": 175.265,
+      "decode_ms": 87.569,
+      "load_ms": 20.171,
+      "prompt_tokens": 355,
+      "generated_tokens": 2,
+      "turn_ms": 421.692,
+      "api_other_ms": 70.134
+    },
+    {
+      "fact": "department_eye",
+      "language": "en",
+      "correct": true,
+      "retrieval_ms": 18.197,
+      "preparation_ms": 5.186,
+      "intent_ms": 0,
+      "select_ms": 330.663,
+      "prompt_ms": 150.721,
+      "decode_ms": 106.464,
+      "load_ms": 13.602,
+      "prompt_tokens": 451,
+      "generated_tokens": 2,
+      "turn_ms": 415.72,
+      "api_other_ms": 61.674
+    },
+    {
+      "fact": "department_eye",
+      "language": "hi",
+      "correct": true,
+      "retrieval_ms": 17.689,
+      "preparation_ms": 4.627,
+      "intent_ms": 0,
+      "select_ms": 359.359,
+      "prompt_ms": 165.684,
+      "decode_ms": 120.797,
+      "load_ms": 17.188,
+      "prompt_tokens": 573,
+      "generated_tokens": 2,
+      "turn_ms": 464.478,
+      "api_other_ms": 82.802
+    },
+    {
+      "fact": "department_eye",
+      "language": "mixed",
+      "correct": true,
+      "retrieval_ms": 12.849,
+      "preparation_ms": 3.472,
+      "intent_ms": 0,
+      "select_ms": 259.893,
+      "prompt_ms": 133.581,
+      "decode_ms": 89.019,
+      "load_ms": 12.278,
+      "prompt_tokens": 573,
+      "generated_tokens": 2,
+      "turn_ms": 337.262,
+      "api_other_ms": 61.047
+    },
+    {
+      "fact": "doctor_shah",
+      "language": "en",
+      "correct": true,
+      "retrieval_ms": 12.752,
+      "preparation_ms": 3.833,
+      "intent_ms": 0,
+      "select_ms": 4083.149,
+      "prompt_ms": 3933.247,
+      "decode_ms": 98.946,
+      "load_ms": 12.914,
+      "prompt_tokens": 325,
+      "generated_tokens": 2,
+      "turn_ms": 4160.075,
+      "api_other_ms": 60.341
+    },
+    {
+      "fact": "doctor_shah",
+      "language": "hi",
+      "correct": true,
+      "retrieval_ms": 11.439,
+      "preparation_ms": 4.561,
+      "intent_ms": 0,
+      "select_ms": 414.334,
+      "prompt_ms": 187.005,
+      "decode_ms": 124.094,
+      "load_ms": 16.773,
+      "prompt_tokens": 363,
+      "generated_tokens": 2,
+      "turn_ms": 497.871,
+      "api_other_ms": 67.537
+    },
+    {
+      "fact": "doctor_shah",
+      "language": "mixed",
+      "correct": true,
+      "retrieval_ms": 10.568,
+      "preparation_ms": 4.285,
+      "intent_ms": 0,
+      "select_ms": 356.681,
+      "prompt_ms": 163.304,
+      "decode_ms": 130.573,
+      "load_ms": 12.676,
+      "prompt_tokens": 312,
+      "generated_tokens": 2,
+      "turn_ms": 457.898,
+      "api_other_ms": 86.363
+    },
+    {
+      "fact": "report_collection",
+      "language": "en",
+      "correct": true,
+      "retrieval_ms": 15.076,
+      "preparation_ms": 3.958,
+      "intent_ms": 0,
+      "select_ms": 340.068,
+      "prompt_ms": 154.422,
+      "decode_ms": 120.35,
+      "load_ms": 13.764,
+      "prompt_tokens": 299,
+      "generated_tokens": 2,
+      "turn_ms": 435.977,
+      "api_other_ms": 76.874
+    },
+    {
+      "fact": "report_collection",
+      "language": "hi",
+      "correct": true,
+      "retrieval_ms": 19.919,
+      "preparation_ms": 4.054,
+      "intent_ms": 0,
+      "select_ms": 406.383,
+      "prompt_ms": 199.282,
+      "decode_ms": 130.824,
+      "load_ms": 16.453,
+      "prompt_tokens": 480,
+      "generated_tokens": 2,
+      "turn_ms": 510.361,
+      "api_other_ms": 80.006
+    },
+    {
+      "fact": "report_collection",
+      "language": "mixed",
+      "correct": true,
+      "retrieval_ms": 12.944,
+      "preparation_ms": 4.074,
+      "intent_ms": 0,
+      "select_ms": 331.134,
+      "prompt_ms": 131.853,
+      "decode_ms": 128.953,
+      "load_ms": 19.056,
+      "prompt_tokens": 476,
+      "generated_tokens": 2,
+      "turn_ms": 415.807,
+      "api_other_ms": 67.655
+    },
+    {
+      "fact": "followup_papers",
+      "language": "en",
+      "correct": true,
+      "retrieval_ms": 19.649,
+      "preparation_ms": 4.358,
+      "intent_ms": 0,
+      "select_ms": 316.369,
+      "prompt_ms": 143.572,
+      "decode_ms": 96.215,
+      "load_ms": 18.055,
+      "prompt_tokens": 358,
+      "generated_tokens": 2,
+      "turn_ms": 405.61,
+      "api_other_ms": 65.234
+    },
+    {
+      "fact": "followup_papers",
+      "language": "hi",
+      "correct": true,
+      "retrieval_ms": 20.598,
+      "preparation_ms": 4.623,
+      "intent_ms": 0,
+      "select_ms": 391.569,
+      "prompt_ms": 192.724,
+      "decode_ms": 100.908,
+      "load_ms": 21.879,
+      "prompt_tokens": 602,
+      "generated_tokens": 2,
+      "turn_ms": 495.318,
+      "api_other_ms": 78.527
+    },
+    {
+      "fact": "followup_papers",
+      "language": "mixed",
+      "correct": true,
+      "retrieval_ms": 15.082,
+      "preparation_ms": 4.366,
+      "intent_ms": 0,
+      "select_ms": 3491.43,
+      "prompt_ms": 3317.489,
+      "decode_ms": 90.358,
+      "load_ms": 23.399,
+      "prompt_tokens": 351,
+      "generated_tokens": 2,
+      "turn_ms": 3573.042,
+      "api_other_ms": 62.165
+    },
+    {
+      "fact": "accessibility",
+      "language": "en",
+      "correct": true,
+      "retrieval_ms": 12.325,
+      "preparation_ms": 3.734,
+      "intent_ms": 0,
+      "select_ms": 323.385,
+      "prompt_ms": 148.741,
+      "decode_ms": 102.527,
+      "load_ms": 14.348,
+      "prompt_tokens": 277,
+      "generated_tokens": 2,
+      "turn_ms": 408.32,
+      "api_other_ms": 68.876
+    },
+    {
+      "fact": "accessibility",
+      "language": "hi",
+      "correct": true,
+      "retrieval_ms": 10.52,
+      "preparation_ms": 4.073,
+      "intent_ms": 0,
+      "select_ms": 339.671,
+      "prompt_ms": 157.962,
+      "decode_ms": 106.64,
+      "load_ms": 18.142,
+      "prompt_tokens": 330,
+      "generated_tokens": 2,
+      "turn_ms": 421.907,
+      "api_other_ms": 67.643
+    },
+    {
+      "fact": "accessibility",
+      "language": "mixed",
+      "correct": true,
+      "retrieval_ms": 11.205,
+      "preparation_ms": 4.333,
+      "intent_ms": 0,
+      "select_ms": 316.378,
+      "prompt_ms": 145.818,
+      "decode_ms": 94.819,
+      "load_ms": 19.578,
+      "prompt_tokens": 274,
+      "generated_tokens": 2,
+      "turn_ms": 391.375,
+      "api_other_ms": 59.458
+    }
+  ]
+}

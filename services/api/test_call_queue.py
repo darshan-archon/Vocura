@@ -14,7 +14,7 @@ class CallQueueTests(ReceptionApiCase):
         self.db.execute("UPDATE calls SET closed_at=now() WHERE closed_at IS NULL")
 
     def dial(self, channel="web"):
-        return self.client.post("/api/calls", json={"language": "en-IN", "channel": channel})
+        return self.client.post("/api/calls",headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]}, json={"language": "en-IN", "channel": channel})
 
     def ask(self, made):
         response = self.client.post(f"/api/calls/{made['call']}/wait", json={"secret": made["close_secret"]})

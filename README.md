@@ -1,4 +1,6 @@
-# Vocura | First voice booking
+# Vocura | Hospital reception
+
+See the [18 December recovery and verification notes](docs/RECOVERY_PASS.md) for the current handoff protocol, deployment steps, test boundaries and outstanding checks.
 
 Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to hospital staff at once: every staff desk is alerted, and the first to accept takes the call. FastAPI, PostgreSQL and a deterministic safety precedence decide everything; the language model only proposes an intent. Synthetic data only, not clinically validated.
 
@@ -19,7 +21,7 @@ Local Windows demo for a synthetic outpatient. The patient chooses the next avai
 2. Start Ollama. Run `ollama pull qwen3.5:4b` and `ollama run qwen3.5:4b "Reply with OK"`. Keep Ollama running.
 3. Run `powershell -ExecutionPolicy Bypass -File .\Configure.ps1`. Enter your Sarvam key in the hidden prompt. Use the account with Saaras streaming and Bulbul access. This creates a local ignored .env and random service credentials. Protect that file as a password file.
 4. Run `docker compose up --build -d` and `docker compose ps`. The worker downloads its VAD assets during the build.
-5. Run `docker compose exec -T api python check_booking.py` for the booking, roles, consent, scheduling and visit integration checks in an isolated schema. Explicit booking requests use deterministic routing. Ambiguous requests use Ollama. If Ollama is unreachable, verify Docker Desktop host networking, Ollama's listen address and Windows firewall scope.
+5. Run `docker compose exec -T api python check_booking.py` for the booking, staff authentication, consent, scheduling and visit integration checks in an isolated schema. Explicit booking requests use deterministic routing. Ambiguous requests use Ollama. If Ollama is unreachable, verify Docker Desktop host networking, Ollama's listen address and Windows firewall scope.
 6. Open http://localhost:5173/staff in one tab. The console has its own sign-in screen: enter RECEPTION_LOGIN and RECEPTION_PASSWORD from .env (with `DEV_NO_PASSWORD=1`, pick the Reception desk card instead). Each tab keeps its own sign-in, so a supervisor and a nurse can work side by side. Then open http://localhost:5173/ in another tab. Use the microphone permission prompt and headphones. Say “Book the next available appointment.” Listen to the offered date and time. The staff view should still be empty on a new database. Say “Yes, confirm.” Match the spoken reference with the new staff row. Repeat the confirmation and reload the staff tab. The same reference should appear once.
 7. Run `docker compose stop` when finished. Appointments persist in the named PostgreSQL volume.
 
@@ -272,9 +274,9 @@ For an existing installation created with the old shared staff password, run Con
 
 Sign in at `/staff` in two browser profiles (any two staff logins; every desk is the same).
 
-1. Start a synthetic patient call. Interrupt booking with the urgent phrase above. Both desks turn red and chime. On one, choose **Accept and talk** and enable the microphone; the other stops ringing and shows who has the call. The patient status changes from **Staff accepted** to **Staff joined** when LiveKit confirms an active, unmuted microphone. Verify both people can hear one another, then record the outcome under **Record what happened**.
-2. Repeat and accept without granting microphone access. Within one monitor cycle of 90 seconds the call goes back to every desk as **Waiting for staff** and the caller receives a transfer update. The other desk can join the call and record an outcome with **Mark resolved**. The API checks the deadline even when every desk is closed.
-3. Repeat without accepting. After a minute, phones subscribed to `PAGER_URL` get a push without patient details, and again at three minutes.
+1. Start a synthetic patient call. Interrupt booking with the urgent phrase above. Both desks turn red and chime. On one, choose **Accept and talk** and enable the microphone; the other stops ringing and shows who has the call. The patient status changes from **Staff accepted** to **Staff joined** when LiveKit confirms an active, unmuted microphone. Check both people can hear one another. Confirm the exchange in the audio dock before recording the outcome. If either side cannot hear, report failed audio to return the caller to every desk.
+2. Repeat and accept without granting microphone access. After the join deadline and a monitor cycle the call goes back to every desk as **Waiting for staff** and the caller receives a transfer update. The other desk can join the call and record an outcome with **Mark resolved**. The API checks the deadline even when every desk is closed.
+3. Repeat without accepting. With `PAGER_URL` configured, check for a page without patient details after a minute and another at three minutes. Check receipt on a real device separately.
 
 For the automated urgent browser or voice harness, set `TEST_NURSE_LOGIN` and `TEST_NURSE_PASSWORD` to a disposable second staff login (the names are kept from earlier versions). Pass both with `-e` when using Compose, along with the `TEST_SUPERVISOR_*` login. The browser urgent check accepts from one desk, leaves the room token unused, waits for fallback, and exercises pickup by another desk. A physical audio test requires two devices with a reachable media address.
 
@@ -341,25 +343,17 @@ While a caller asks about times, the caller page shows the doctor and free times
 
 ### A call that drops, and first-time callers
 
-Vocura remembers a caller who calls back, so they do not have to say it all again (`services/api/resume.py`). The
-same caller is the same browser (the caller page keeps a random id) or the same phone number (from the phone
-network); only a digest of either is stored, and a browser never matches a phone number. A first call hears, after
-the greeting, what the receptionist can do. A call back is then, in this order:
+A returning browser or a phone number reported by the authenticated phone bridge can suggest continuity.
+The server uses separate keyed digests for those channels. A match never verifies a person. A quiet call
+does not count as a hang-up. Use the fresh-start control on a shared browser.
 
-- **Hung up waiting for staff** (within 2 hours, nobody joined): the new call goes straight to staff with the same
-  urgency ("Welcome back. Your last call ended while you were waiting for a member of staff, so I have asked them to
-  join this call now."). Urgent stays urgent, goes to the front of the line, and says 112. The earlier request is
-  closed as "Caller called back" and any open call-back for it is withdrawn, so nobody rings a caller already on the line.
-- **Finished something just before the line dropped** (booked, moved, cancelled or joined the waiting list, within a
-  minute of the end, call back within 30 minutes): the receptionist says it went through, with the day and time.
-- **Dropped mid-request** (within 30 minutes): "Welcome back. Your last call ended before we finished booking General
-  Medicine for Friday. Shall we carry on?" A yes picks up with the same department, day and time of day. Identity
-  carries over only for a new booking; changing, cancelling, bills and reports ask for the mobile number (and the code)
-  again. Anything other than yes clears what was carried. Times are looked up again, never carried, so a time someone
-  else took is never promised.
-
-An earlier call that is still connected (a second tab, a second line) carries nothing. On the phone line the caller's
-name is never said: phones are shared in families and caller ids can be wrong. The Calls page tags these "Called again".
+- An unresolved request that ended before communication was confirmed can alert staff again for up to two hours.
+  Staff must review the original callback separately. Multiple people may share a device.
+- For a recent completed action, the greeting asks the caller to check with staff before trying again.
+  It does not read back an appointment, patient name or result.
+- For an unfinished request within 30 minutes, the caller can choose whether to continue.
+  Only after agreement can the clinic, a still-valid date and time preference carry over.
+  Identity and live availability are checked again.
 
 ### Visit reminders and waitlist delivery
 

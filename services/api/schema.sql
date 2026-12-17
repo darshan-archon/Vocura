@@ -585,3 +585,26 @@ CREATE TABLE IF NOT EXISTS rate_counters (
   key text NOT NULL, window_start timestamptz NOT NULL, hits integer NOT NULL DEFAULT 1,
   PRIMARY KEY (key, window_start)
 );
+
+-- Additive upgrade. Existing claims stay visible until released by the monitor.
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS claim_session uuid;
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS confirmed_at timestamptz;
+ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS attempt uuid DEFAULT gen_random_uuid();
+CREATE TABLE IF NOT EXISTS alert_delivery (
+    call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+    attempt uuid NOT NULL, kind text NOT NULL, tries integer NOT NULL DEFAULT 0,
+    retry_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz,
+    PRIMARY KEY (call_id, attempt, kind)
+);
+
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS code_until timestamptz;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS original_slot bigint;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS change_ref text;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS changed_to timestamp;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS cancelled boolean;
+
+CREATE TABLE IF NOT EXISTS desk_sessions (
+    digest text PRIMARY KEY, username text NOT NULL REFERENCES staff_accounts(username) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL DEFAULT now()+interval '8 hours'
+);
+CREATE INDEX IF NOT EXISTS desk_sessions_expiry ON desk_sessions(expires_at);

@@ -1,6 +1,6 @@
 import {FormEvent, useEffect, useState} from 'react'
 import {Brand, Icon} from '../ui/Icons'
-import {checkSession, signInOptions, storeCredentials, type Operator, type SignInOptions} from '../lib/auth'
+import {checkSession, signInOptions, type Operator, type SignInOptions} from '../lib/auth'
 
 export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: Operator) => void, notice?: string, wall?: boolean}) {
   const [options, setOptions] = useState<SignInOptions | null>(null)
@@ -13,7 +13,6 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
     try {
       const user = await checkSession({username, password})
       if (!user) { setError('That username and password did not match an active staff account.'); return }
-      storeCredentials({username, password})
       onSignedIn(user)
     } catch (e) { setError((e as Error).message) } finally { setBusy('') }
   }
@@ -26,7 +25,7 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
   return <div className="signin">
     <section className="signin-art" aria-hidden="true">
       <Brand sub="Nivara Hospital"/>
-      <p className="signin-quote">Every caller gets an answer. Every urgent caller gets a person.</p>
+      <p className="signin-quote">See who’s waiting. Step in when someone needs help.</p>
       <p className="signin-foot">For hospital staff. Administrative support only, not for clinical decisions.</p>
     </section>
     <main className="signin-main">

@@ -185,7 +185,7 @@ def book(db, slot_id, patient_id, visit_type, source, key=None):
         raise ApiError(404, "unknown_slot")
     if slot[0] != "open" or slot[1] <= now():
         raise ApiError(409, "slot_taken")
-    if not db.execute("SELECT 1 FROM patients WHERE id=%s", (patient_id,)).fetchone():
+    if not db.execute("SELECT 1 FROM patients WHERE id=%s FOR UPDATE", (patient_id,)).fetchone():
         raise ApiError(404, "unknown_patient")
     clash = db.execute("""SELECT 1 FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.patient_id=%s
         AND a.status IN ('booked','arrived') AND s.starts=%s""", (patient_id, slot[1])).fetchone()
@@ -199,7 +199,7 @@ def book(db, slot_id, patient_id, visit_type, source, key=None):
 
 
 def move(db, appointment_id, slot_id, source, reason="patient"):
-    row = db.execute("""SELECT a.status, a.slot_id, s.starts FROM appointments a JOIN slots s ON s.id=a.slot_id
+    row = db.execute("""SELECT a.status, a.slot_id, s.starts, a.patient_id FROM appointments a JOIN slots s ON s.id=a.slot_id
         WHERE a.id=%s FOR UPDATE OF a""", (appointment_id,)).fetchone()
     if not row:
         raise ApiError(404, "unknown_appointment")
@@ -210,6 +210,11 @@ def move(db, appointment_id, slot_id, source, reason="patient"):
         raise ApiError(404, "unknown_slot")
     if target[0] != "open" or target[1] <= now():
         raise ApiError(409, "slot_taken")
+    db.execute("SELECT id FROM patients WHERE id=%s FOR UPDATE", (row[3],))
+    if db.execute("""SELECT 1 FROM appointments a JOIN slots s ON s.id=a.slot_id
+        WHERE a.patient_id=%s AND a.id<>%s AND a.status IN ('booked','arrived') AND s.starts=%s""",
+        (row[3],appointment_id,target[1])).fetchone():
+        raise ApiError(409,"patient_double_booked")
     db.execute("UPDATE appointments SET slot_id=%s, updated_at=now() WHERE id=%s", (slot_id, appointment_id))
     set_slot(db, row[1], "open", appointment_id)
     set_slot(db, slot_id, "booked", appointment_id)
@@ -217,7 +222,7 @@ def move(db, appointment_id, slot_id, source, reason="patient"):
 
 
 def cancel(db, appointment_id, source):
-    row = db.execute("""SELECT a.status, a.slot_id, s.starts FROM appointments a JOIN slots s ON s.id=a.slot_id
+    row = db.execute("""SELECT a.status, a.slot_id, s.starts, a.patient_id FROM appointments a JOIN slots s ON s.id=a.slot_id
         WHERE a.id=%s FOR UPDATE OF a""", (appointment_id,)).fetchone()
     if not row:
         raise ApiError(404, "unknown_appointment")
@@ -362,22 +367,27 @@ def replay(db, key, action):
     return row and JSONResponse(row[2], row[1])
 
 
-def answer(db, key, action, status, body):
-    db.execute("INSERT INTO idempotent_writes(key,action,status,body) VALUES (%s,%s,%s,%s)", (key, action, status, Jsonb(body)))
+def answer(db, key, action, status, body, fingerprint):
+    db.execute("INSERT INTO idempotent_writes(key,action,status,body,fingerprint) VALUES (%s,%s,%s,%s,%s)", (key, action, status, Jsonb(body),fingerprint))
     return JSONResponse(body, status)
 
 
-def attempt(db, key, action, write):
+def attempt(db, key, action, write, payload):
     """Run a write under an idempotency key; a refusal (slot taken) is remembered too, so a retry gets it again."""
+    encoded = json.dumps(payload,sort_keys=True,separators=(",",":"),default=str).encode()
+    fingerprint = hashlib.sha256(encoded).hexdigest()
     done = replay(db, key, action)
     if done:
+        previous = db.execute("SELECT fingerprint FROM idempotent_writes WHERE key=%s",(key,)).fetchone()[0]
+        if previous is not None and previous != fingerprint:
+            raise ApiError(422, "idempotency_key_reused")
         return done
     try:
         with db.transaction():
             status, body = write()
     except ApiError as refused:
-        return answer(db, key, action, refused.status, refused.body)
-    return answer(db, key, action, status, body)
+        return answer(db, key, action, refused.status, refused.body, fingerprint)
+    return answer(db, key, action, status, body, fingerprint)
 
 
 @api.get("/departments")
@@ -485,7 +495,7 @@ def new_patient(body: NewPatient, key: str | None = Header(None, alias="Idempote
                                                 body.language, "voice reception")
             return (201 if created else 200), {"id": patient_id, "mrn": mrn, "created": created}
         if key:
-            return attempt(db, "patients:" + key, "register", write)
+            return attempt(db, "patients:" + key, "register", write, body.model_dump())
         status, data = write()
         return JSONResponse(data, status)
 
@@ -502,7 +512,7 @@ def new_appointment(body: NewAppointment, key: str | None = Header(None, alias="
         def write():
             made = book(db, body.slot_id, body.patient_id, body.visit_type, "voice reception", key)
             return 201, appointment(db, made)
-        return attempt(db, key and "appointments:" + key, "book", write)
+        return attempt(db, key and "appointments:" + key, "book", write, body.model_dump())
 
 
 @api.get("/appointments")
@@ -521,7 +531,19 @@ def patient_appointments(patient_id: int, upcoming: bool = True):
         return [appointment(db, i) for (i,) in ids]
 
 
+def check_target(db, appointment_id, expected_slot):
+    if expected_slot is not None:
+        row = db.execute("SELECT slot_id FROM appointments WHERE id=%s FOR UPDATE",(appointment_id,)).fetchone()
+        if not row or row[0] != expected_slot:
+            raise ApiError(409,"appointment_changed")
+
+
+class Cancel(BaseModel):
+    expected_slot: int
+
+
 class Move(BaseModel):
+    expected_slot: int | None = None
     slot_id: int
     # waitlist: the patient asked for an earlier day and was booked later as a backup; a time on that day opened.
     reason: Literal["patient", "waitlist"] = "patient"
@@ -531,18 +553,20 @@ class Move(BaseModel):
 def reschedule(appointment_id: int, body: Move, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
         def write():
+            check_target(db, appointment_id, body.expected_slot)
             move(db, appointment_id, body.slot_id, "voice reception", body.reason)
             return 200, appointment(db, appointment_id)
-        return attempt(db, key and "reschedule:" + key, "reschedule", write)
+        return attempt(db, key and "reschedule:" + key, "reschedule", write, [appointment_id,body.model_dump()])
 
 
 @api.post("/appointments/{appointment_id}/cancel")
-def cancel_appointment(appointment_id: int, key: str | None = Header(None, alias="Idempotency-Key")):
+def cancel_appointment(appointment_id: int, body: Cancel | None = None, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
         def write():
+            check_target(db, appointment_id, body.expected_slot if body else None)
             cancel(db, appointment_id, "voice reception")
             return 200, appointment(db, appointment_id)
-        return attempt(db, key and "cancel:" + key, "cancel", write)
+        return attempt(db, key and "cancel:" + key, "cancel", write, [appointment_id,body.model_dump() if body else None])
 
 
 @api.get("/appointments/{appointment_id}/status")
@@ -584,7 +608,7 @@ def message(body: Message, key: str | None = Header(None, alias="Idempotency-Key
             # "sent" is kept for older clients; it means accepted for sending. Delivery is reported by the gateway.
             return 201, {"sent": True, "patient_id": body.patient_id, "message_id": made, "status": "queued"}
         if key:
-            return attempt(db, "messages:" + key, "message", write)
+            return attempt(db, "messages:" + key, "message", write, body.model_dump())
         status, data = write()
         return JSONResponse(data, status)
 

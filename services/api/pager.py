@@ -18,11 +18,11 @@ import psycopg
 
 import audit
 
-PHONE_AFTER = 60
-REPAGE_AFTER = 180
+PHONE_AFTER = max(1,int(os.getenv("PAGER_AFTER_SECONDS","60")))
+REPAGE_AFTER = max(PHONE_AFTER+1,int(os.getenv("PAGER_REPEAT_SECONDS","180")))
 TEXT = {
-    "handoff.paged": ("Urgent caller waiting", "Nobody has accepted for a minute. Open the Vocura desk and accept the call."),
-    "handoff.repaged": ("Urgent caller still waiting", "Still not accepted after three minutes. Open the Vocura desk now."),
+    "handoff.paged": ("Urgent caller waiting", "Nobody has accepted by the first deadline. Open the Vocura desk and accept the call."),
+    "handoff.repaged": ("Urgent caller still waiting", "Still not accepted after the second deadline. Open the Vocura desk now."),
     "handoff.fallback": ("Urgent caller needs someone again", "The staff connection failed. Open the Vocura desk and accept the call."),
 }
 
@@ -37,62 +37,65 @@ def page(title, text):
     response.raise_for_status()
 
 
-def send(kind):
-    try:
-        page(*TEXT[kind])
-    except httpx.HTTPError:
-        logging.getLogger(__name__).warning("Phone alert not delivered")
-
-
-def escalate(db):
-    """Record (and return) the phone alerts now due for urgent callers nobody has accepted."""
-    due = db.execute("""SELECT h.call_id,
-            CASE WHEN NOT EXISTS (SELECT 1 FROM call_events e WHERE e.call_id=h.call_id AND e.kind='handoff.paged'
-                                  AND e.at>=h.fallback_at) THEN 'handoff.paged' ELSE 'handoff.repaged' END
-        FROM handoffs h JOIN calls c ON c.id=h.call_id
-        WHERE h.triage_at IS NOT NULL AND h.fallback_at IS NOT NULL AND h.accepted_by IS NULL
-          AND h.ended_at IS NULL AND h.resolved_at IS NULL AND c.closed_at IS NULL
-          AND h.fallback_at <= now() - %s * interval '1 second'
-          AND NOT EXISTS (SELECT 1 FROM call_events e WHERE e.call_id=h.call_id AND e.kind='handoff.repaged'
-                          AND e.at>=h.fallback_at)
-          AND (NOT EXISTS (SELECT 1 FROM call_events e WHERE e.call_id=h.call_id AND e.kind='handoff.paged'
-                           AND e.at>=h.fallback_at)
-               OR h.fallback_at <= now() - %s * interval '1 second')
-        FOR UPDATE OF h SKIP LOCKED""", (PHONE_AFTER, REPAGE_AFTER)).fetchall()
-    for call, kind in due:
-        audit.record(db, call, kind, after=PHONE_AFTER if kind == "handoff.paged" else REPAGE_AFTER)
-    return [kind for _, kind in due]
-
-
-def failed_connections(db, after):
-    """Urgent responders whose connection failed since event `after`: (new position, count)."""
-    rows = db.execute("""SELECT e.seq FROM call_events e JOIN handoffs h ON h.call_id=e.call_id
-        WHERE e.seq>%s AND e.kind='handoff.fallback' AND h.triage_at IS NOT NULL ORDER BY e.seq""", (after,)).fetchall()
-    return (rows[-1][0] if rows else after), len(rows)
-
-
 def latest(db):
     return db.execute("SELECT coalesce(max(seq), 0) FROM call_events").fetchone()[0]
 
 
-def check(after):
-    with psycopg.connect() as db:
-        kinds = escalate(db)
-        db.commit()
-        after, failed = failed_connections(db, after)
-    for kind in kinds + ["handoff.fallback"] * failed:
-        send(kind)
+def reserve(db):
+    # The attempt changes on every fallback. A lease survives crashes between commit and HTTP.
+    rows = db.execute("""SELECT h.call_id,h.attempt,
+        CASE WHEN NOT EXISTS (SELECT 1 FROM alert_delivery d WHERE d.call_id=h.call_id AND d.attempt=h.attempt
+                         AND d.kind='handoff.paged' AND sent_at IS NOT NULL)
+             THEN 'handoff.paged' ELSE 'handoff.repaged' END,
+        EXISTS (SELECT 1 FROM call_events e WHERE e.call_id=h.call_id AND e.kind='handoff.fallback'
+                     AND e.at >= h.fallback_at - interval '1 second'),
+        extract(epoch from now()-h.fallback_at)
+        FROM handoffs h JOIN calls c ON c.id=h.call_id
+        WHERE h.triage_at IS NOT NULL AND h.fallback_at IS NOT NULL AND h.accepted_by IS NULL
+          AND h.ended_at IS NULL AND h.resolved_at IS NULL AND c.closed_at IS NULL
+        FOR UPDATE OF h SKIP LOCKED""").fetchall()
+    for call, attempt, kind, fallback, age in rows:
+        if age < (REPAGE_AFTER if kind == "handoff.repaged" else 0 if fallback else PHONE_AFTER):
+            continue
+        lease = db.execute("""INSERT INTO alert_delivery(call_id,attempt,kind,tries,retry_at)
+            VALUES (%s,%s,%s,1,now()+interval '30 seconds')
+            ON CONFLICT(call_id,attempt,kind) DO UPDATE SET tries=alert_delivery.tries+1,retry_at=now()+interval '30 seconds'
+            WHERE alert_delivery.sent_at IS NULL AND alert_delivery.retry_at<=now() RETURNING tries""",
+            (call,attempt,kind)).fetchone()
+        if lease:
+            audit.record(db, call, "handoff.page_attempt", number=lease[0])
+            return call,attempt,kind,fallback,lease[0]
+
+
+def check(after=0):
+    # At-least-once delivery. HTTP success means provider acceptance only.
+    for _ in range(10):
+        with psycopg.connect() as db:
+            job = reserve(db)
+        if not job:
+            break
+        call,attempt,kind,fallback,number = job
+        try:
+            page(*TEXT["handoff.fallback" if fallback and kind=="handoff.paged" else kind])
+            ok = True
+        except httpx.HTTPError:
+            ok = False
+            logging.warning("Pager unavailable. Retry scheduled.")
+        with psycopg.connect() as db:
+            db.execute("""UPDATE alert_delivery SET sent_at=CASE WHEN %s THEN now() END,
+                retry_at=now()+%s*interval '1 second' WHERE call_id=%s AND attempt=%s AND kind=%s""",
+                (ok,min(60,2**min(number,6)),call,attempt,kind))
+            if db.execute("SELECT 1 FROM handoffs WHERE call_id=%s AND attempt=%s FOR UPDATE",(call,attempt)).fetchone():
+                audit.record(db,call,kind if ok else "handoff.page_failed",number=number)
     return after
 
 
 async def worker():
     if not configured():
         return
-    with psycopg.connect() as db:
-        after = latest(db)  # page only what happens from now on
     while True:
         try:
-            after = await asyncio.to_thread(check, after)
+            await asyncio.to_thread(check)
         except psycopg.Error:
-            logging.getLogger(__name__).warning("Phone alerts paused; database unavailable")
+            logging.warning("Phone alerts paused, database unavailable")
         await asyncio.sleep(2)

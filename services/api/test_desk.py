@@ -330,10 +330,26 @@ class PagerTests(DeskCase):
             self.age(call, 300)
             after = pager.check(after)
             self.assertEqual(post.call_count, 0)
+            self.db.execute("UPDATE handoffs SET accepted_by=NULL,accepted_at=NULL,fallback_at=now(),attempt=gen_random_uuid() WHERE call_id=%s",(call,))
             audit.record(self.db, call, "handoff.fallback", reason="timeout")
             pager.check(after)
             self.assertEqual(post.call_count, 1)
             self.assertIn("connection failed", post.call_args.kwargs["content"].decode())
+
+    def test_page_failure_is_retried_after_restart_without_false_success(self):
+        import httpx
+        call = self.urgent()
+        self.age(call, 65)
+        with patch("pager.page", side_effect=httpx.ConnectError("offline")):
+            pager.check()
+        self.assertIsNone(self.db.execute("SELECT sent_at FROM alert_delivery WHERE call_id=%s",(call,)).fetchone()[0])
+        self.assertFalse(self.db.execute("SELECT 1 FROM call_events WHERE kind='handoff.paged' AND call_id=%s",(call,)).fetchone())
+        self.db.execute("UPDATE alert_delivery SET retry_at=now() WHERE call_id=%s",(call,))
+        with patch("pager.page") as post:
+            pager.check()
+            pager.check()
+            self.assertEqual(post.call_count,1)
+        self.db.execute("UPDATE handoffs SET ended_at=now() WHERE call_id=%s",(call,))
 
     def test_without_a_pager_nothing_rings_and_any_desk_can_test_it(self):
         self.assertEqual(self.client.post("/api/staff/pager/test", auth=self.other).status_code, 404)

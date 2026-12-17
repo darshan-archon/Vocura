@@ -54,6 +54,9 @@ class NaturalPhrasingTests(ReceptionApiCase):
         day = self.db.execute("SELECT preferred_date FROM calls WHERE id=%s", (self.call,)).fetchone()[0]
         mornings = self.db.execute("""SELECT starts FROM slots WHERE clinic='general' AND starts::date=%s
             AND starts::time<'12:00'""", (day,)).fetchall()
+        if not mornings:  # tomorrow can be a weekend with no seeded clinic hours
+            self.db.execute("INSERT INTO slots(clinic,starts) VALUES ('general',%s::date + time '09:30')", (day,))
+            mornings = self.db.execute("SELECT starts FROM slots WHERE clinic='general' AND starts::date=%s AND starts::time<'12:00'", (day,)).fetchall()
         self.assertTrue(mornings, first)
         for (starts,) in mornings:  # fill tomorrow morning with other callers' bookings
             other = uuid4()

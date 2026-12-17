@@ -71,6 +71,23 @@ class Receptionist(Agent):
         self.transfer_phase = None
         self.media_paused = False
         self.takeovers = 0
+        self.checked_in = False
+
+    def check_in(self, event, phone=False):
+        # One gentle prompt per quiet stretch. Silence alone never determines urgency.
+        if (event.new_state != "away" or self.checked_in or self.transfer_phase is not None
+                or self.human_in_control() or self.session.agent_state != "listening"):
+            return
+        self.checked_in = True
+        if self.hindi:
+            words = "क्या आप लाइन पर हैं? स्टाफ से बात करने के लिए स्टाफ कहें।"
+            if not phone:
+                words += " आप यहाँ लिख भी सकते हैं।"
+        else:
+            words = "Are you still there? Say staff to ask for a person."
+            if not phone:
+                words += " You can also type on this call."
+        self.session.say(words,allow_interruptions=True,add_to_chat_ctx=False)
 
     def takeover_mic(self):
         return any(room_role(person.identity,self.room.name) == "takeover" and
@@ -139,7 +156,7 @@ class Receptionist(Agent):
     def update_transfer(self,phase):
         previous = self.transfer_phase
         self.transfer_phase = phase
-        if phase == "connected":
+        if phase in ("checking_audio", "connected"):
             self.suspend_reception()
         if phase is None and not self.takeover_mic():
             if self.media_paused or previous == "resolved":
@@ -152,11 +169,12 @@ class Receptionist(Agent):
             await asyncio.gather(self.monitor_task, return_exceptions=True)
 
     def human_in_control(self):
-        return self.media_paused or self.takeover_mic() or self.transfer_phase in ("connected","connection_lost","resolved")
+        return self.media_paused or self.takeover_mic() or self.transfer_phase in ("checking_audio","connected","connection_lost","resolved")
 
     async def on_user_turn_completed(self, turn_ctx, new_message):
         if self.human_in_control():
             raise StopResponse()
+        self.checked_in = False
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
         # An old response cannot re-enter a call even after explicit hand-back.
@@ -217,10 +235,12 @@ async def entry(ctx: agents.JobContext):
         # hesitation ("I want to book an appointment ... for tomorrow morning") split one request into two turns
         # and each half got its own, wrong, reply.
         min_endpointing_delay=1.1,
+        user_away_timeout=18.0,
         **({"aec_warmup_duration":0.0} if phone else {}),
     )
     receptionist = Receptionist(ctx.room, language, vad)
     ctx.add_shutdown_callback(receptionist.shutdown)
+    session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:
         @session.on("conversation_item_added")
         def clear_interrupted_playback(event):

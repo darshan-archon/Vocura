@@ -35,29 +35,33 @@ export function Steps({item, stage}: {item: Handoff, stage: string}) {
 // events, so it shows what really happened rather than what should have. Every desk is alerted at once; phones are
 // alerted when nobody has accepted after `phonesAfter` seconds, and again later.
 const REPAGE_AFTER = 180
-export function Ladder({item, phones}: {item: Handoff, phones: boolean | null}) {
+export function Ladder({item, phones, privateScreen}: {item: Handoff, phones: boolean | null, privateScreen?: boolean}) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
-  const find = (kind: string) => [...item.history].reverse().find(event => event.kind === kind)
+  const events = [...item.history].reverse()
+  const reset = events.findIndex(e => e.kind === 'fallback' || e.kind === 'alerted')
+  const find = (kind: string) => events.slice(0,reset < 0 ? undefined : reset + 1).find(event => event.kind === kind)
   const asked = item.history[0], alerted = find('alerted'), paged = find('paged'), repaged = find('repaged')
   const back = find('fallback'), answered = find('joined') ?? find('accepted')
-  const start = Date.parse((alerted ?? asked)?.at ?? '')
+  const start = Date.parse((back ?? alerted ?? asked)?.at ?? '')
   const due = (seconds: number) => Number.isNaN(start) ? null : Math.max(0, start + seconds * 1000 - now)
   const left = item.phonesAfter != null ? due(item.phonesAfter) : null
-  const leftAgain = due(REPAGE_AFTER)
+  const leftAgain = due(item.repeatAfter ?? REPAGE_AFTER)
   const steps: {label: string, note: string, state: 'done' | 'now' | 'next' | 'off'}[] = [
     {label: 'Vocura asked for staff', note: asked ? clock(asked.at) : '', state: 'done'},
-    {label: 'Every desk alerted', note: alerted ? clock(alerted.at) : 'now', state: answered ? 'done' : alerted ? 'now' : 'next'},
+    {label: 'Available to desks', note: alerted ? clock(alerted.at) : 'now', state: answered ? 'done' : alerted ? 'now' : 'next'},
   ]
   if (!phones) steps.push({label: 'Phone alerts off', note: 'set up in Settings', state: 'off'})
   else {
-    steps.push({label: 'Staff phones alerted', note: paged ? clock(paged.at) : answered ? 'not needed' : left !== null ? 'in ' + elapsed(now - left, now) : 'if nobody answers',
+    steps.push({label: 'Pager accepted alert', note: paged ? clock(paged.at) : answered ? 'not needed' : left !== null ? 'in ' + elapsed(now - left, now) : 'if nobody answers',
       state: paged ? 'done' : answered ? 'off' : 'next'})
-    if (paged && !answered) steps.push({label: 'Phones alerted again', note: repaged ? clock(repaged.at) : leftAgain !== null ? 'in ' + elapsed(now - leftAgain, now) : '',
+    if (paged && !answered) steps.push({label: 'Repeat alert accepted', note: repaged ? clock(repaged.at) : leftAgain !== null ? 'in ' + elapsed(now - leftAgain, now) : '',
       state: repaged ? 'done' : 'next'})
   }
   if (back) steps.push({label: 'Back to every desk', note: clock(back.at), state: answered && Date.parse(answered.at) > Date.parse(back.at) ? 'done' : 'now'})
-  if (answered && (!back || Date.parse(answered.at) > Date.parse(back.at))) steps.push({label: (item.owner ?? 'Staff') + ' answered', note: clock(answered.at), state: 'done'})
+  if (answered && (!back || Date.parse(answered.at) > Date.parse(back.at))) steps.push({label: (privateScreen ? 'Staff' : item.owner ?? 'Staff') + (item.confirmed ? ' confirmed contact' : ' accepted'), note: clock(answered.at), state: 'done'})
+  if (find('page_failed') && !answered && events.find(e => ['page_failed','paged','repaged'].includes(e.kind))?.kind === 'page_failed')
+    steps.push({label:'Pager unavailable', note:'retry pending', state:'now'})
   return <ol className="ladder" aria-label="Who has been alerted">{steps.map(step => <li key={step.label} className={step.state}>
     <i aria-hidden="true">{step.state === 'done' ? <Icon name="check"/> : step.state === 'off' ? <Icon name="x"/> : null}</i>
     <b>{step.label}</b><small className="num">{step.note}</small></li>)}</ol>

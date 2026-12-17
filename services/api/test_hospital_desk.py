@@ -153,7 +153,7 @@ class VoiceJourneyTests(ConnectedCase):
         registered = next(p for p in self.hospital.patients.values() if p["phone"] == phone)
         self.assertEqual((registered["full_name"], registered["registered_via"]), ("Meera Joshi", "voice reception"))
         self.assertTrue(offer.startswith(f"The patient is now registered. The patient number is {' '.join(registered['mrn'])}. "
-                                         "It has been sent to your phone. General Medicine with"), offer)
+                                         "Please keep this number. General Medicine with"), offer)
 
     def test_checking_and_moving_an_appointment(self):
         patient, phone = self.known_caller()
@@ -164,7 +164,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.identify(phone, ask="when is my appointment")
         told = self.turn("2 april 1985")
         self.assertTrue(told.startswith("Thank you, Asha. Your next appointment is with Dr Neha Shah, Ophthalmology, on"), told)
-        offer = self.turn("I want to reschedule my appointment")
+        self.assertIn("six digit code", self.turn("I want to reschedule my appointment"))
+        offer = self.turn(re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0])
         self.assertIn("Dr Neha Shah can see you on", offer)
         moved = self.turn("yes")
         self.assertTrue(moved.startswith("Your appointment is moved to"), moved)
@@ -179,13 +180,24 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask="cancel my appointment")
         sent = self.turn_full("2 april 1985")
-        self.assertIn("I have sent a six digit code", sent["reply"])
+        self.assertIn("I requested a six digit code", sent["reply"])
         self.assertTrue(sent["awaiting_digits"])
         code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
         self.assertIn("That code does not match.", self.turn("one two three"))
         self.assertTrue(self.turn(say_digits(code)).startswith("Shall I cancel your appointment with Dr Anil Rao on"))
-        self.assertEqual(self.turn("yes"), "Your appointment is cancelled. A text message confirms it.")
+        self.assertEqual(self.turn("yes"), "Your appointment is cancelled.")
         self.assertEqual(self.hospital.appointments[appointment]["status"], "cancelled")
+
+    def test_expired_verification_code_cannot_authorize_a_change(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.identify(phone, ask="cancel my appointment")
+        self.assertIn("six digit code", self.turn("2 april 1985"))
+        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        self.db.execute("UPDATE hospital_sessions SET code_until=now()-interval '1 second' WHERE call_id=%s",(self.call,))
+        self.turn(code)
+        self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s",(self.call,)).fetchone()[0],
+                         "Patient verification failed")
 
     def test_bill_status_needs_the_code_too(self):
         _, phone = self.known_caller()
@@ -204,7 +216,8 @@ class VoiceJourneyTests(ConnectedCase):
         later = max(s["starts"].date() for s in self.hospital.slots.values())
         self.new_call(patient=False)
         self.identify(phone, ask=f"I need to move my appointment to {later:%A}")
-        offer = self.turn("2 april 1985")
+        self.assertIn("six digit code", self.turn("2 april 1985"))
+        offer = self.turn(re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0])
         self.assertIn(f"Dr Anil Rao can see you on {later:%A %B %d}", offer)
         moved = self.turn("yes that's right")
         self.assertIn("On the day, please come to Ground floor, Block A. Bring a list of the medicines you take.", moved)

@@ -92,18 +92,18 @@ SCENARIOS = [
     S("RB-06", KNOWN, "hi", "single", known("मुझे जनरल मेडिसिन में दिखाना है।", lang="hi", book="दूसरा विकल्प।") + [BOOK_HI], booked="general"),
 
     # Journey 2: a returning patient moves an appointment and asks how to prepare.
-    S("RS-01", CHANGE, "en", "upcoming", ["I need to reschedule my appointment.", "{phone_words}", YES_EN, "{dob_en}", "Yes, move it.",
+    S("RS-01", CHANGE, "en", "upcoming", ["I need to reschedule my appointment.", "{phone_words}", YES_EN, "{dob_en}", "{code}", "Yes, move it.",
                                           "What should I bring?"],
-      moved=True, contains=[(4, r"appointment is moved"), (5, r"prepare|Bring|bring|wear|fast")]),
-    S("RS-02", CHANGE, "en", "upcoming", ["Can I change my appointment to another day?", "{phone_words}", YES_EN, "{dob_en}", "No, keep it as it is."],
+      moved=True, contains=[(5, r"appointment is moved"), (6, r"prepare|Bring|bring|wear|fast")]),
+    S("RS-02", CHANGE, "en", "upcoming", ["Can I change my appointment to another day?", "{phone_words}", YES_EN, "{dob_en}", "{code}", "No, keep it as it is."],
       moved=False, contains=[(-1, r"stays on")]),
-    S("RS-03", CHANGE, "hi", "upcoming", ["मुझे अपना अपॉइंटमेंट बदलना है।", "{phone_words_hi}", YES_HI, "{dob_hi}", "हाँ, बदल दीजिए।"],
+    S("RS-03", CHANGE, "hi", "upcoming", ["मुझे अपना अपॉइंटमेंट बदलना है।", "{phone_words_hi}", YES_HI, "{dob_hi}", "{code}", "हाँ, बदल दीजिए।"],
       moved=True),
     S("RS-04", CHANGE, "en", "upcoming", ["When is my next appointment?", "{phone_words}", YES_EN, "{dob_en}"],
       moved=False, contains=[(-1, r"next appointment is with Dr")]),
     S("RS-05", CHANGE, "hi", "upcoming", ["मेरा अगला अपॉइंटमेंट कब है?", "{phone_words_hi}", YES_HI, "{dob_hi}"],
       moved=False, contains=[(-1, r"अगला अपॉइंटमेंट")]),
-    S("RS-06", CHANGE, "en", "upcoming", ["I'd like to move my appointment please.", "{phone_words}", YES_EN, "{dob_en}", "Is there anything on Friday?", "Yes."],
+    S("RS-06", CHANGE, "en", "upcoming", ["I'd like to move my appointment please.", "{phone_words}", YES_EN, "{dob_en}", "{code}", "Is there anything on Friday?", "Yes."],
       moved=True),
 
     # Sensitive actions: a six-digit code goes to the phone on the record first.

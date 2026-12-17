@@ -1,12 +1,20 @@
 # Evaluation, traceability and acceptance index
 
-This index maps the eight challenge requirements to scenario ids, the tests that back them and the results of the last run on the consolidated branch. `services/api/check_eval.py` is the runner: it runs existing unittest methods as one suite (`python -m unittest` stays the engine), adds the restart check, and prints JSON rows `{case, req, category, mode, outcome, observation}` and a summary. The raw output of the run below is in [eval-run.json](eval-run.json).
+This index maps the eight challenge requirements to scenario ids, the tests that back them and the results of the last run on the consolidated branch. `services/api/check_eval.py` is the runner: it runs existing unittest methods as one suite (`python -m unittest` stays the engine), adds the restart check, and prints JSON rows `{case, req, category, mode, outcome, observation}` and a summary. The earlier raw output is in [eval-run.json](eval-run.json).
 
 **How to read the evidence.** Passing rows cover HTTP and PostgreSQL, process restart, direct database calls, and local function or routing checks. API unittests use a controlled intent model. No scenario in the JSON runner used a microphone, a speaker, a browser, LiveKit media, a speech provider, a carrier or a handset; those are listed as `NOT RUN` with the exact missing prerequisite and are never counted as passes. A text PASS must not be read as evidence about speech recognition, audio quality or latency.
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
-## Current results
+## 18 December 2026 · Recovery and communication
+
+The fresh [run summary and guide timings](evaluation/recovery-2026-12-18.json) covers 428 passing service tests,
+161 passing scenarios and 14 unexecuted scenarios. The scenario counts below overlap by requirement.
+The separate warm local Qwen check selected the expected approved source for all 18 English, Hindi and
+Hinglish questions. [Recovery verification](RECOVERY_PASS.md) distinguishes synthetic browser media from
+human and carrier checks. The older speech recordings and historical JSON are separate runs.
+
+## Earlier results
 
 **Live, connected to the hospital system (16 December 2026, `charan's-branch`).** 65 scripted calls, each caller line spoken by a synthetic Indian English or Hindi voice and transcribed by the same speech recogniser the voice worker uses, against the real API, a freshly seeded hospital system and the real `qwen3.5:4b` model: **64 of 65 calls completed as expected (98%)**; 20 of 20 calls that needed staff reached staff and none went there by mistake, **10 of 10 emergencies were flagged urgent and 0 of 55 other calls were**. The one failure was a speech-recognition error that the receptionist caught and asked about again, but a scripted caller cannot answer. Three full journeys through the browser patient page measured **1.3 to 1.9 s from the end of the caller's speech to the first sound of the reply** for turns answered without the model. Details in [Live evaluation](#live-evaluation-connected-to-the-hospital-system). The API suite now has 241 tests, all passing, and the router passes 116 of 116 labelled phrases.
 

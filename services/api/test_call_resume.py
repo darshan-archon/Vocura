@@ -43,13 +43,13 @@ class CallBackTests(ConnectedCase):
         earlier, patient = self.dropped(device)
         self.call_from(device)
         welcome = self.opening()["welcome"]
-        self.assertTrue(welcome.startswith("Welcome back, Asha. Your last call ended before we finished booking "), welcome)
-        self.assertTrue(welcome.endswith("Shall we carry on?"))
+        self.assertNotIn("Asha", welcome)
+        self.assertIn("start fresh", welcome)
         self.assertEqual(self.db.execute("SELECT resumed_from::text, his_patient FROM calls WHERE id=%s", (self.call,)).fetchone(),
-                         (earlier, patient))
+                         (earlier, None))
         self.assertTrue(self.db.execute("SELECT 1 FROM call_events WHERE call_id=%s AND kind='call.resumed'", (self.call,)).fetchone())
         reply = self.turn("yes please")
-        self.assertIsNotNone(self.offered(), reply)
+        self.assertEqual(reply, hospital_desk.ASK_PHONE)
         self.assertFalse(self.db.execute("SELECT resume_pending FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
 
     def test_saying_no_starts_afresh_and_forgets_who_called(self):
@@ -66,11 +66,11 @@ class CallBackTests(ConnectedCase):
         self.dropped(device, purpose="reschedule")
         self.call_from(device)
         self.assertEqual(self.opening()["welcome"],
-                         "Welcome back. Your last call ended before we finished changing your appointment. Shall we carry on?")
+                         "Welcome back. Shall we continue the previous request, or start fresh?")
         self.assertIsNone(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
         self.assertEqual(self.turn("yes"), hospital_desk.ASK_PHONE)
         self.assertEqual(self.db.execute("SELECT purpose, request FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone(),
-                         ("reschedule", "move my appointment"))
+                         ("reschedule", None))
 
     def test_a_finished_or_old_call_is_not_carried_on(self):
         device = str(uuid4())
@@ -85,17 +85,16 @@ class CallBackTests(ConnectedCase):
         self.call_from(other)
         self.assertIsNone(self.opening()["welcome"])
 
-    def test_a_booking_made_just_before_the_line_dropped_is_confirmed_on_the_call_back(self):
+    def test_a_completed_action_is_not_disclosed_on_a_shared_device(self):
         device = str(uuid4())
         earlier, _ = self.dropped(device)
         audit.record(self.db, earlier, "booking.succeeded", operation="book", slot="2026-12-21T10:30:00", ref="APT-2")
         self.db.execute("UPDATE call_events SET at=now()-interval '2 minutes 20 seconds' WHERE call_id=%s AND kind='booking.succeeded'", (earlier,))
         self.call_from(device)
         welcome = self.opening()["welcome"]
-        self.assertTrue(welcome.startswith("Welcome back. Your last call ended just after your appointment was booked. It is booked"), welcome)
-        self.assertIn("Monday, 21 December at 10:30 AM", welcome)
+        self.assertIn("ask staff to check", welcome)
+        self.assertNotIn("10:30", welcome)
         self.assertNotIn("Asha", welcome)
-        self.assertTrue(welcome.endswith("How else can I help?"))
         self.assertFalse(self.db.execute("SELECT resume_pending FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
 
     def test_a_call_still_connected_is_not_a_dropped_call(self):
@@ -104,12 +103,17 @@ class CallBackTests(ConnectedCase):
         live = self.call_from(device)["call"]
         self.db.execute("INSERT INTO hospital_sessions(call_id,stage,purpose) VALUES (%s,'done','book')", (live,))
         self.db.execute("UPDATE calls SET slots_asked=true, opened_at=now()-interval '5 minutes' WHERE id=%s", (live,))
-        audit.record(self.db, live, "turn.received")
+        # No recent events: quiet is not disconnected.
         self.call_from(device)
         self.assertIsNone(self.opening()["welcome"])
 
+    def test_browser_cannot_impersonate_bridge(self):
+        self.assertEqual(self.client.post("/api/calls", json={"channel":"phone","caller":"9876543210"}).status_code,403)
+        import resume
+        self.assertNotEqual(resume.caller_key("web","tel:9876543210"),resume.caller_key("phone",number="9876543210"))
+
     def phone_call(self, number):
-        made = self.client.post("/api/calls", json={"language": "en-IN", "channel": "phone", "caller": number})
+        made = self.client.post("/api/calls", headers=SERVICE, json={"language": "en-IN", "channel": "phone", "caller": number})
         self.assertEqual(made.status_code, 200, made.text)
         body = made.json()
         self.call = body["call"]
@@ -121,12 +125,12 @@ class CallBackTests(ConnectedCase):
         earlier = self.call
         patient = self.hospital.register("Asha Verma", "1985-04-02", number[-10:])
         self.db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,patient,name) VALUES (%s,'done','book',%s,'Asha Verma')""",
-                        (earlier, patient))
+                        (earlier, None))
         self.db.execute("UPDATE calls SET his_patient=%s, slots_asked=true WHERE id=%s", (patient, earlier))
         self.client.post(f"/api/calls/{earlier}/end", json={"secret": body["close_secret"]}).raise_for_status()
         self.phone_call("0" + number[-10:])  # the same number, written another way
         welcome = self.opening()["welcome"]
-        self.assertTrue(welcome.startswith("Welcome back. Your last call ended before we finished booking"), welcome)
+        self.assertIn("start fresh", welcome)
         self.assertEqual(self.db.execute("SELECT resumed_from::text FROM calls WHERE id=%s", (self.call,)).fetchone()[0], earlier)
         self.phone_call("+91 97" + str(uuid4().int)[:8])  # another number: a new caller
         self.assertIsNone(self.opening()["welcome"])
@@ -154,12 +158,12 @@ class CallBackTests(ConnectedCase):
                          "of staff, so I have asked them to join this call now. Please stay on the line.")
         reason, summary = self.db.execute("SELECT reason, summary FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()
         self.assertEqual(reason, "Caller requested staff")
-        self.assertEqual(summary, "Called back after hanging up while waiting for staff. Earlier: Caller was asking about a bill.")
+        self.assertIn("Verify identity", summary)
         self.assertEqual(self.db.execute("SELECT resolved_by, resolution FROM handoffs WHERE call_id=%s", (earlier,)).fetchone(),
-                         ("vocura", "Caller called back"))
+                         (None, None))
         self.assertEqual(self.db.execute("SELECT state, outcome, phone FROM callback_requests WHERE id=%s", (request,)).fetchone(),
-                         ("cancelled", "Caller called back", None))
-        # A third call does not go to staff again: the earlier request was settled by the second call.
+                         ("queued", None, "9876543210"))
+        # A third call does not go to staff again: a linked call is already active.
         self.call_from(device)
         self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 
@@ -176,7 +180,7 @@ class CallBackTests(ConnectedCase):
     def test_staff_who_already_answered_are_not_asked_again(self):
         device = str(uuid4())
         earlier, _ = self.hung_up_waiting(device)
-        self.db.execute("UPDATE handoffs SET joined_at=now()-interval '1 minute' WHERE call_id=%s", (earlier,))
+        self.db.execute("UPDATE handoffs SET confirmed_at=now(),joined_at=now()-interval '1 minute' WHERE call_id=%s", (earlier,))
         self.call_from(device)
         self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 

@@ -31,7 +31,7 @@ class TakeoverBindingTests(ControlledMediaCase):
                          json={"call_id": str(call), "turn_id": str(uuid4()), "text": "I have chest pain"}).raise_for_status()
 
     def accept(self, call, auth):
-        return self.client.post(f"/api/staff/handoffs/{call}/accept", auth=auth)
+        return self.client.post(f"/api/staff/handoffs/{call}/accept", auth=auth, headers={"X-Desk-Session":str(call)})
 
     def state(self, call):
         return (self.db.execute("SELECT * FROM handoffs WHERE call_id=%s", (call,)).fetchone(),
@@ -91,10 +91,13 @@ class TakeoverBindingTests(ControlledMediaCase):
             state=api.ParticipantInfo.ACTIVE, tracks=[track])))
         asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], True))
         asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], True))
-        self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.nurse, json={"note": "Took over"}).raise_for_status()
+        headers = {"X-Desk-Session": str(self.call)}
+        self.client.post(f"/api/staff/handoffs/{self.call}/communication", auth=self.nurse, headers=headers,
+                         json={"attempt":self.packet()["attempt"],"action":"confirmed"}).raise_for_status()
+        self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.nurse, headers=headers, json={"note": "Took over"}).raise_for_status()
         kinds = [k for k, _ in self.state(self.call)[1]]
         self.assertEqual(kinds, ["handoff.requested", "handoff.alerted", "handoff.accepted", "handoff.token_issued",
-                                 "handoff.joined", "handoff.resolved"])
+                                 "handoff.joined", "handoff.confirmed", "handoff.resolved"])
 
     def test_timeout_records_fallback_reason(self):
         self.urgent(self.call)
@@ -104,7 +107,7 @@ class TakeoverBindingTests(ControlledMediaCase):
         asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], True))
         history = self.history(self.call, self.lead)
         self.assertEqual(history[-1], {"kind": "fallback", "at": history[-1]["at"], "detail": {"reason": "timeout"}})
-        self.assertEqual(self.client.get("/api/staff/handoffs", auth=self.lead).json()[0]["state"], "Waiting for staff")
+        self.assertEqual(self.packet()["state"], "Waiting for staff")
 
     def probe(self, **kwargs):
         room = SimpleNamespace(get_participant=AsyncMock(**kwargs))
@@ -147,6 +150,7 @@ class TakeoverBindingTests(ControlledMediaCase):
         with patch("main.api.LiveKitAPI") as lk:
             lk.return_value.__aenter__.return_value.room.get_participant = AsyncMock(return_value=person)
             for _ in range(2):
+                asyncio.run(triage.inspect_routine(SimpleNamespace(room=lk.return_value.__aenter__.return_value.room), self.call, self.desk()[0]))
                 item = self.packet()
                 self.assertEqual(item["state"], "Staff microphone connected")
                 self.assertEqual([h["kind"] for h in item["history"]].count("joined"), 1)
@@ -182,6 +186,7 @@ class TakeoverBindingTests(ControlledMediaCase):
         self.turn("A human please")
         self.db.execute("UPDATE handoffs SET requested_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
         for _ in range(2):
+            asyncio.run(triage.inspect_routine(None,self.call,None))
             self.assertEqual(self.packet()["state"], "Waiting for staff")
         history = self.history(self.call, self.lead)
         self.assertEqual([(h["kind"], h["detail"]) for h in history],

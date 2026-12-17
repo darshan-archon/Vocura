@@ -65,9 +65,10 @@ def answer_question(db, turn, language="en-IN"):
 
 
 def _answer(db, turn, lang):
+    question = selection_question(turn.text, lang)
     # OR across lexemes lets a natural-language question match a short passage.
     if lang == "hi" or re.search(r"[\u0900-\u097f]", turn.text):
-        terms = [t for t in clean(turn.text).split() if t not in HINDI_STOP][:64]
+        terms = [t for t in clean(question).split() if t not in HINDI_STOP][:64]
         search, config = "indexed_simple", "simple"
     else:
         terms = re.findall(r"[a-z0-9]+", turn.text.lower())[:64]
@@ -107,7 +108,7 @@ def _answer(db, turn, lang):
     try:
         # The same question over the same approved passages gets the same pick: remembered (model_memory.py).
         evidence = [[r[0], r[1], r[2]] for r in candidates]
-        answer = model_memory.ask(db, "passage", turn.text, lambda: pick(turn.text, options), evidence)
+        answer = model_memory.ask(db, "passage", question, lambda: pick(question, options), evidence)
     except (ValueError, KeyError, TypeError, httpx.HTTPError):
         return ABSTAIN, "knowledge.abstained", {}
     if type(answer) is int and 1 <= answer <= len(candidates):
@@ -115,6 +116,26 @@ def _answer(db, turn, lang):
         # The source stays in answer_sources and the audit log (shown on the staff console), not in what the caller hears.
         return passage, "knowledge.answered", {"doc_id": doc_id, "version": version, "heading": heading}
     return ABSTAIN, "knowledge.abstained", {}
+
+
+# Canonical Hindi for closed administrative questions from the Romanized
+# recognizer. Use the same words for retrieval and selection. Never normalize
+# a partial match or change the original safety screen or transcript.
+HINDI_QUERIES = (
+    (re.compile(r"(?:aankh|aankhon|eye|netra) (?:ka )?(?:clinic|department|vibhag) kab (?:khulta|khulega) hai"),
+     "नेत्र विभाग कब खुलता है?"),
+    (re.compile(r"(?:dobara|dubara|phir se) (?:registration|panjikaran) (?:karna padega|zaruri hai|jaruri hai)(?: kya)?"),
+     "क्या दोबारा पंजीकरण जरूरी है?"),
+)
+
+
+def selection_question(text, lang):
+    if lang == "hi":
+        normalized = clean(text)
+        for pattern, query in HINDI_QUERIES:
+            if pattern.fullmatch(normalized):
+                return query
+    return text
 
 
 def pick(question, options):

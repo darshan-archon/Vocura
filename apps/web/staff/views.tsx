@@ -7,13 +7,13 @@ import {Empty, Panel, Person, VISIT_TONE, VisitActions} from './parts'
 
 const order = (a: Handoff, b: Handoff) => (b.urgency === 'Urgent' ? 1 : 0) - (a.urgency === 'Urgent' ? 1 : 0)
 // Callers still on the line and waiting for staff.
-export const waitingOn = (items: Handoff[] | null) => (items ?? []).filter(item => !item.ended && !item.history.some(event => event.kind === 'joined'))
+export const waitingOn = (items: Handoff[] | null) => (items ?? []).filter(item => !item.ended && !item.confirmed)
 
 // ---------------------------------------------------------------- Handoffs
 // The queue keeps its order while the pointer is over it, so a card never jumps from under a click. The hold lifts
 // on leave or after three seconds; calls that arrive meanwhile are appended.
 export function Handoffs({phones = null}: {phones?: boolean | null}) {
-  const {handoffs} = useLive()
+  const {queueStatus, handoffs} = useLive()
   const items = useMemo(() => [...(handoffs ?? [])].sort(order), [handoffs])
   const [held, setHeld] = useState<string[] | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -28,12 +28,12 @@ export function Handoffs({phones = null}: {phones?: boolean | null}) {
   const rows = ordered.filter(item => !item.ended)
   const gone = ordered.filter(item => item.ended)
   return <>
-    {handoffs === null ? <p className="muted" role="status">Loading the queue…</p>
-      : rows.length === 0 ? <Empty icon="check" title="Nobody needs you right now"/>
+    {queueStatus && !rows.length ? null : handoffs === null ? <p className="muted" role="status">Loading the queue…</p>
+      : rows.length === 0 ? <Empty icon="check" title="No callers waiting on the line"/>
       : <ul className="hlist" data-held={held ? 'true' : undefined} onPointerMove={hold} onPointerLeave={release}>
         {rows.map(item => <HandoffCard key={item.call} item={item} phones={phones}/>)}</ul>}
     {gone.length > 0 && <details className="writeups" open={gone.some(item => item.canResolve) && gone.length <= 2}>
-      <summary><b>Hung up before staff answered</b><span className="count num">{gone.length}</span><span className="muted">Call back</span></summary>
+      <summary><b>Ended calls to review</b><span className="count num">{gone.length}</span><span className="muted">Review outcome</span></summary>
       <ul>{gone.map(item => <WriteUp key={item.call} item={item}/>)}</ul></details>}
   </>
 }

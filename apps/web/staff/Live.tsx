@@ -128,8 +128,8 @@ function CallsToday({data, error}: {data: History | null, error: string}) {
     <h2 id="ct-title" className="today-title">Calls today <a className="btn quiet sm" href="#calls">All calls<Icon name="right"/></a></h2>
     {error && !t ? <p className="notice warn" role="status"><Icon name="refresh"/>{error}</p> : !t ? <p className="muted" role="status">Loading calls…</p> : <div className="ct-grid">
       <dl className="ct-nums">
-        <div><dt>Answered</dt><dd className="num"><Count value={t.calls}/></dd></div>
-        <div><dt>Finished on the call</dt><dd className="num"><Count value={t.byVocura}/></dd></div>
+        <div><dt>Calls received</dt><dd className="num"><Count value={t.calls}/></dd></div>
+        <div><dt>Completed by AI</dt><dd className="num"><Count value={t.byVocura}/></dd></div>
         <div><dt>Passed to staff</dt><dd className="num"><Count value={t.toStaff}/></dd></div>
         <div><dt>Booked</dt><dd className="num"><Count value={t.booked}/></dd></div>
       </dl>
@@ -142,7 +142,7 @@ function CallsToday({data, error}: {data: History | null, error: string}) {
           </div> })}
       </div>
       <div className="reasons">
-        <p className="reasons-title">What callers wanted</p>
+        <p className="reasons-title">Recent call outcomes</p>
         {reasons.length ? <ul>{reasons.map(([why, n]) => <li key={why}><span>{why}</span><b className="num">{n}</b><i style={{width: (n / most) * 100 + '%'}} aria-hidden="true"/></li>)}</ul>
           : <p className="muted">No calls yet today.</p>}
       </div>

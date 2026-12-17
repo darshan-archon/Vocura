@@ -41,8 +41,15 @@ async def hold_and_run(jobs, connect=psycopg.AsyncConnection.connect):
         log.info("This API process runs the background jobs")
         tasks = [asyncio.create_task(job()) for job in jobs]
         try:
-            while not all(task.done() for task in tasks):
+            # Disabled jobs can exit normally. Restart crashed jobs independently.
+            while not all(task.done() and not task.cancelled() and task.exception() is None for task in tasks):
                 await asyncio.sleep(CHECK)
+                for index, task in enumerate(tasks):
+                    if task.done() and (task.cancelled() or task.exception() is not None):
+                        job = jobs[index]
+                        log.error("Restarting failed background job %s.%s", job.__module__, job.__name__)
+                        state["restarts"] = state.get("restarts", 0) + 1
+                        tasks[index] = asyncio.create_task(job())
                 try:
                     await conn.execute("SELECT 1")
                 except psycopg.Error:
