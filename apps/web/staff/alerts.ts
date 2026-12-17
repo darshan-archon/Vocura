@@ -3,7 +3,7 @@ import type {Handoff} from './data'
 
 // An urgent caller must reach a person even when nobody is looking at this screen. Every open desk (and the wall
 // screen) rings until someone accepts: a repeating chime, a desktop notification, and a flashing tab title.
-// Phones are rung by the API (PAGER_URL), so a nurse away from the desk is reached too.
+// Phones are rung by the API (PAGER_URL), so staff away from a desk are reached too.
 
 export const urgentWaiting = (handoffs: Handoff[] | null) => (handoffs ?? []).filter(item => item.urgency === 'Urgent' && !item.ended
   && !item.history.some(event => event.kind === 'accepted' || event.kind === 'joined') && item.state !== 'Staff microphone connected')

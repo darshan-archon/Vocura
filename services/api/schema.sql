@@ -441,3 +441,27 @@ CREATE TABLE IF NOT EXISTS outreach_rules (
     automatic boolean NOT NULL DEFAULT false, changed_by text, changed_at timestamptz
 );
 INSERT INTO outreach_rules(kind) VALUES ('reminder'),('after-visit'),('missed-visit') ON CONFLICT DO NOTHING;
+
+-- One desk role (Dec 2026): every staff account has the full desk and nobody is on triage duty. Urgent callers ring
+-- every desk at once (triage.assign).
+UPDATE staff_accounts SET on_duty=false WHERE on_duty;
+UPDATE staff_accounts SET role='receptionist' WHERE role<>'receptionist';
+
+-- The call transcript: what the caller said on each turn (codes, phone numbers and dates of birth hidden by
+-- redact.py before it is stored), when, and how the turn was decided (rules, remembered model answer, or the model).
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS said text;
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS at timestamptz DEFAULT now();
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS decided_by text;
+
+-- Model answers remembered by a hash of the exact question (model_memory.py). No caller text is kept.
+CREATE TABLE IF NOT EXISTS model_memory (
+    purpose text NOT NULL, key text NOT NULL, answer jsonb NOT NULL,
+    agreed integer NOT NULL DEFAULT 1, conflicted boolean NOT NULL DEFAULT false,
+    hits bigint NOT NULL DEFAULT 0, learned_at timestamptz NOT NULL DEFAULT now(), used_at timestamptz,
+    PRIMARY KEY (purpose, key)
+);
+
+-- Messages send themselves (Dec 2026); staff can pause a kind. `automatic` is no longer read.
+ALTER TABLE outreach_rules ADD COLUMN IF NOT EXISTS paused boolean NOT NULL DEFAULT false;
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS ms integer;
+CREATE INDEX IF NOT EXISTS turns_by_call ON turns(call_id, at);

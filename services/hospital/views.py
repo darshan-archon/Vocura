@@ -254,7 +254,7 @@ def mount(app: FastAPI):
         return page(request, "messages.html", rows=rows)
 
     @app.get("/integrations", response_class=HTMLResponse)
-    def integrations(request: Request):
+    def integrations(request: Request, show: str = ""):
         with hospital.connect(row_factory=dict_row) as db:
             link = db.execute("SELECT * FROM integrations WHERE name='vocura'").fetchone()
             today = db.execute("""SELECT
@@ -265,7 +265,17 @@ def mount(app: FastAPI):
                 (SELECT count(*) FROM idempotent_writes WHERE action IN ('reschedule','cancel') AND (at AT TIME ZONE 'Asia/Kolkata')::date=(now() AT TIME ZONE 'Asia/Kolkata')::date) AS changed""").fetchone()
             history = db.execute("""SELECT * FROM desk_activity WHERE action IN ('integration on','integration off')
                 ORDER BY id DESC LIMIT 8""").fetchall()
-        return page(request, "integrations.html", link=link, counts=today, history=history)
+            # What Vocura did for callers and patient messages, newest first; timetable syncs are summarised.
+            log = db.execute("""SELECT l.*, p.full_name, p.mrn FROM api_log l LEFT JOIN patients p ON p.id=l.patient_id
+                WHERE l.source<>'sync' AND l.at>now()-interval '2 days' ORDER BY l.id DESC LIMIT %s""",
+                (120 if show == "all" else 40,)).fetchall()
+            sync = db.execute("""SELECT max(at) FILTER (WHERE path='/slots') AS full_read, count(*) FILTER (WHERE status>=300) AS failed
+                FROM api_log WHERE source='sync' AND at>now()-interval '1 day'""").fetchone()
+            usage = db.execute("""SELECT count(*) FILTER (WHERE source='call') AS calls, count(*) FILTER (WHERE source='messages') AS messages,
+                count(*) FILTER (WHERE status>=300) AS refused, round(avg(ms)) AS ms FROM api_log
+                WHERE (at AT TIME ZONE 'Asia/Kolkata')::date=(now() AT TIME ZONE 'Asia/Kolkata')::date AND source<>'sync'""").fetchone()
+        return page(request, "integrations.html", link=link, counts=today, history=history, log=log, sync=sync,
+                    usage=usage, show=show)
 
     @app.post("/integrations/vocura")
     def switch(request: Request, enabled: str = Form(...)):

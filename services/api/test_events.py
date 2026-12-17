@@ -49,8 +49,8 @@ class EventStreamTests(VisitCase):
         self.call = call
         return ref
 
-    def frames(self, cursor, role="supervisor"):
-        return staff_stream.staff_frames(self.db, cursor, role)
+    def frames(self, cursor):
+        return staff_stream.staff_frames(self.db, cursor)
 
     def read(self, header=None, chunks=1, user=None):
         """Drive the real handler until `chunks` chunks arrive, then close it."""
@@ -162,38 +162,37 @@ class EventStreamTests(VisitCase):
                 pass
         asyncio.run(run())
 
-    def test_nurses_share_the_desk_stream_and_strangers_get_none(self):
-        # One staff desk for every role: a triage nurse sees the same live activity as reception.
-        nurse = ("nurse-" + uuid4().hex, "fixture-password")
-        create(self.db, nurse[0], "triage_nurse", nurse[1])
-        frames, _ = staff_stream.tick(nurse[0], None)
+    def test_every_desk_shares_the_stream_and_strangers_get_none(self):
+        other = ("desk-" + uuid4().hex, "fixture-password")
+        create(self.db, other[0], "receptionist", other[1])
+        frames, _ = staff_stream.tick(other[0], None)
         self.assertIsNotNone(frames)
         self.assertEqual(staff_stream.tick("nobody-" + uuid4().hex, None)[0], None)
         self.assertEqual(self.client.get("/api/staff/events").status_code, 401)
 
-    def test_supervisor_sees_the_handoff_alert(self):
+    def test_every_desk_sees_the_urgent_alert(self):
         call = self.urgent()
-        frames, _ = self.frames(None, "supervisor")
+        frames, _ = self.frames(None)
         alert = next(d for e, _, d in frames if e == "call" and d["kind"] == "handoff.alerted" and d["call"] == str(call))
-        self.assertEqual(alert["detail"], {"nurse": None, "fallback": True})
+        self.assertEqual(alert["detail"], {"desks": True})
 
     def test_receptionist_frames_hide_identity_tokens_and_internal_text(self):
         call = self.urgent()
-        audit.record(self.db, call, "handoff.token_issued", identity="staff-nurse-" + str(call))
-        audit.record(self.db, call, "handoff.joined", identity="staff-nurse-" + str(call))
+        audit.record(self.db, call, "handoff.token_issued", identity="staff-desk-" + str(call))
+        audit.record(self.db, call, "handoff.joined", identity="staff-desk-" + str(call))
         audit.record(self.db, call, "booking.unknown", op=str(uuid4()), operation="book", reason="connection reset by peer")
         audit.record(self.db, call, "booking.failed", op=str(uuid4()), operation="book", slot="s", reason="slot unavailable")
         audit.record(self.db, call, "notification.queued", ref="V-1", message="private reminder text")
         audit.record(self.db, call, "knowledge.answered", lang="en", doc_id="HOSP-GUIDE-X-en", version=1, heading="Parking")
-        desk, _ = self.frames(None, "receptionist")
-        lead, _ = self.frames(None, "supervisor")
+        desk, _ = self.frames(None)
+        lead = desk
         text = json.dumps([d for e, _, d in desk if e == "call"])
-        for hidden in ("staff-nurse-", "connection reset", "private reminder", "identity", '"op"', "message"):
+        for hidden in ("staff-desk-", "connection reset", "private reminder", "identity", '"op"', "message"):
             self.assertNotIn(hidden, text)
         calls = {d["kind"]: d for e, _, d in desk if e == "call"}
         self.assertEqual(calls["knowledge.answered"]["detail"]["heading"], "Parking")
         self.assertEqual(calls["booking.failed"]["detail"]["reason"], "slot unavailable")
-        self.assertNotIn("reason", calls["booking.unknown"]["detail"])
+        self.assertEqual(calls["booking.unknown"]["detail"]["reason"], "booking_transaction_failed")
         self.assertNotIn("notification.queued", calls)
         # the urgent handoff reason label is what /api/staff/handoffs already shows a receptionist
         shown = self.client.get("/api/staff/handoffs", auth=self.auth).json()
@@ -206,11 +205,11 @@ class EventStreamTests(VisitCase):
             response = self.client.get(f"/api/staff/calls/{call}/timeline", auth=auth)
             response.raise_for_status()
             self.assertNotIn("connection reset", response.text)
-        self.assertNotIn("staff-nurse-", json.dumps(lead))
+        self.assertNotIn("staff-desk-", json.dumps(lead))
 
-    def test_timeline_is_ordered_masked_and_role_gated(self):
+    def test_timeline_is_ordered_and_masked(self):
         call = self.urgent()
-        audit.record(self.db, call, "handoff.token_issued", identity="staff-nurse-" + str(call))
+        audit.record(self.db, call, "handoff.token_issued", identity="staff-desk-" + str(call))
         self.db.execute("""INSERT INTO intake(call_id,stage,preferred_name,visit_type) VALUES (%s,'visit','Asha','referral')""", (call,))
         url = f"/api/staff/calls/{call}/timeline"
         body = self.client.get(url, auth=self.auth).json()
@@ -222,13 +221,13 @@ class EventStreamTests(VisitCase):
         lead = self.client.get(url, auth=self.lead).json()
         self.assertEqual(lead["fields"]["intake"], {"stage": "visit", "name": "Asha", "visitType": "referral"})
         self.assertEqual(body["fields"]["returnPurpose"], None)
-        self.assertNotIn("staff-nurse-", json.dumps(body))
+        self.assertNotIn("staff-desk-", json.dumps(body))
         self.assertEqual(lead["events"], body["events"])
         self.assertEqual(self.client.get(f"/api/staff/calls/{uuid4()}/timeline", auth=self.auth).status_code, 404)
         self.assertEqual(self.client.get(url).status_code, 401)
-        nurse = ("nurse-" + uuid4().hex, "fixture-password")
-        create(self.db, nurse[0], "triage_nurse", nurse[1])
-        self.assertEqual(self.client.get(url, auth=nurse).json()["events"], body["events"])
+        other = ("desk-" + uuid4().hex, "fixture-password")
+        create(self.db, other[0], "receptionist", other[1])
+        self.assertEqual(self.client.get(url, auth=other).json()["events"], body["events"])
 
     def test_timeline_keeps_latest_500_visible_events_in_order(self):
         last = self.db.execute("""INSERT INTO call_events(call_id,kind,data)

@@ -12,7 +12,7 @@ export const waitingOn = (items: Handoff[] | null) => (items ?? []).filter(item 
 // ---------------------------------------------------------------- Handoffs
 // The queue keeps its order while the pointer is over it, so a card never jumps from under a click. The hold lifts
 // on leave or after three seconds; calls that arrive meanwhile are appended.
-export function Handoffs({nurse, phones = null}: {nurse?: boolean, phones?: boolean | null}) {
+export function Handoffs({phones = null}: {phones?: boolean | null}) {
   const {handoffs} = useLive()
   const items = useMemo(() => [...(handoffs ?? [])].sort(order), [handoffs])
   const [held, setHeld] = useState<string[] | null>(null)
@@ -31,7 +31,7 @@ export function Handoffs({nurse, phones = null}: {nurse?: boolean, phones?: bool
     {handoffs === null ? <p className="muted" role="status">Loading the queue…</p>
       : rows.length === 0 ? <Empty icon="check" title="Nobody is waiting">Callers who ask for a person, or sound urgent, appear here with a timer.</Empty>
       : <ul className="hlist" data-held={held ? 'true' : undefined} onPointerMove={hold} onPointerLeave={release}>
-        {rows.map(item => <HandoffCard key={item.call} item={item} nurse={nurse} phones={phones}/>)}</ul>}
+        {rows.map(item => <HandoffCard key={item.call} item={item} phones={phones}/>)}</ul>}
     {gone.length > 0 && <details className="writeups" open={gone.some(item => item.canResolve) && gone.length <= 2}>
       <summary><b>Hung up before staff answered</b><span className="count num">{gone.length}</span><span className="muted">Write down what happened</span></summary>
       <ul>{gone.map(item => <WriteUp key={item.call} item={item}/>)}</ul></details>}
@@ -48,8 +48,7 @@ function WriteUp({item}: {item: Handoff}) {
       <Person who={item.patient} fallback="Caller not identified"/>
       <span className="muted">{item.reason}{item.history[0] ? ', ' + clock(item.history[0].at) : ''}</span>
       <button className="linkish" onClick={() => setTimeline(item.call)}>Call details</button>
-      {item.canResolve ? !open && <button className="btn sm" onClick={() => setOpen(true)}>Write up</button>
-        : <span className="muted small">A supervisor writes this up</span>}
+      {!open && <button className="btn sm" onClick={() => setOpen(true)}>Write up</button>}
     </div>
     {open && <form className="inline-form" onSubmit={e => { e.preventDefault(); void resolve(item.call, new FormData(e.currentTarget).get('note')) }}>
       <label className="field"><span>What happened</span><input name="note" required maxLength={500} autoFocus placeholder="For example: called back, no answer; SMS sent"/></label>
@@ -74,8 +73,8 @@ function History({reference}: {reference: string}) {
 
 // Vocura's own bookings, used until a hospital system is connected.
 export function LocalAppointments() {
-  const {bookings, user} = useLive()
-  const desk = user.role !== 'triage_nurse'  // visit updates and waitlist offers are reception work
+  const {bookings} = useLive()
+  const desk = true
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('upcoming')
   const [open, setOpen] = useState('')

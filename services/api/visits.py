@@ -17,9 +17,8 @@ def callback_summary(db,ref):
 
 
 def request_callback(db, ref):
-    owner = db.execute("""SELECT a.username FROM staff_accounts a WHERE active AND role IN ('receptionist','supervisor')
-        ORDER BY (role='receptionist') DESC,
-        (SELECT count(*) FROM followups f WHERE f.owner=a.username AND f.outcome IS NULL),a.username LIMIT 1""").fetchone()
+    owner = db.execute("""SELECT a.username FROM staff_accounts a WHERE active
+        ORDER BY (SELECT count(*) FROM followups f WHERE f.owner=a.username AND f.outcome IS NULL),a.username LIMIT 1""").fetchone()
     if not owner:
         return False
     db.execute("""INSERT INTO followups(ref,owner) VALUES(%s,%s) ON CONFLICT(ref) DO UPDATE SET
@@ -32,8 +31,7 @@ def migrate_callbacks(db):
     db.execute("""INSERT INTO followups(ref,outcome) SELECT ref,CASE WHEN follow_up='Handled'
         THEN 'Previously handled; outcome unrecorded' END FROM visits WHERE follow_up IN ('Requested','Handled')
         ON CONFLICT DO NOTHING""")
-    db.execute("""UPDATE followups SET owner=(SELECT username FROM staff_accounts WHERE active AND
-        role IN ('receptionist','supervisor') ORDER BY (role='receptionist') DESC,username LIMIT 1)
+    db.execute("""UPDATE followups SET owner=(SELECT username FROM staff_accounts WHERE active ORDER BY username LIMIT 1)
         WHERE owner IS NULL""")
 
 
@@ -45,7 +43,7 @@ def follow_up_turn(db, ref, state, words):
         return "Reception has marked your callback as handled. You can say speak to staff for further help."
     if words in {"request callback", "request a callback", "call me back"}:
         if not request_callback(db,ref):
-            return "No reception staff account is available. Please contact the front desk."
+            return "I cannot arrange this right now. Please say speak to staff."
         summary = callback_summary(db,ref)
         if summary!="Requested":
             db.execute("UPDATE visits SET follow_up='Handled' WHERE ref=%s",(ref,))
@@ -120,8 +118,6 @@ def close_callback(db, ref, user, outcome):
     item = db.execute("SELECT owner,outcome FROM followups WHERE ref=%s FOR UPDATE",(ref,)).fetchone()
     if not item or item[1] not in (None,outcome):
         raise HTTPException(409,"No matching callback is available to close.")
-    if user["role"]!="supervisor" and item[0]!=user["username"]:
-        raise HTTPException(403,"Only the assigned owner or a supervisor can close this callback.")
     if item[1] is None:
         db.execute("UPDATE followups SET outcome=%s,closed_by=%s,closed_at=now() WHERE ref=%s",
                    (outcome,user["username"],ref))

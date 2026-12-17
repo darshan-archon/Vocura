@@ -10,7 +10,7 @@
   <div>
     <h2>Vocura voice reception</h2>
     <p>{% if link.enabled %}<b>On.</b> Callers talk to the virtual receptionist. It books, registers and changes appointments in this system.
-       {% else %}<b>Off.</b> Calls go to the front desk team, who book by hand in the appointment book.{% endif %}</p>
+       {% else %}<b>Off.</b> Vocura still answers calls but books nothing. Callers who want an appointment are passed to staff.{% endif %}</p>
     <p class="hint">Last request {{ (link.last_used_at | ist).strftime("%d %b %H:%M:%S") if link.last_used_at else "never" }}
       {% if link.changed_by %}· switched {{ "on" if link.enabled else "off" }} by {{ link.changed_by }}{% endif %}</p>
   </div>
@@ -22,17 +22,46 @@
 <section class="panel">
   <h2>Today</h2>
   <dl class="counts">
-    <div><dt>Booked by voice reception</dt><dd>{{ counts.booked }}</dd></div>
-    <div><dt>Booked at the front desk</dt><dd>{{ counts.desk }}</dd></div>
-    <div><dt>Patients registered by voice</dt><dd>{{ counts.registered }}</dd></div>
-    <div><dt>Changes and cancellations by voice</dt><dd>{{ counts.changed }}</dd></div>
-    <div><dt>SMS sent for voice reception</dt><dd>{{ counts.messages }}</dd></div>
+    <div><dt>Booked by Vocura</dt><dd>{{ counts.booked }}</dd></div>
+    <div><dt>Booked by hospital staff</dt><dd>{{ counts.desk }}</dd></div>
+    <div><dt>Patients registered by Vocura</dt><dd>{{ counts.registered }}</dd></div>
+    <div><dt>Moved or cancelled by Vocura</dt><dd>{{ counts.changed }}</dd></div>
+    <div><dt>SMS sent by Vocura</dt><dd>{{ counts.messages }}</dd></div>
+    <div><dt>Requests on calls</dt><dd>{{ usage.calls }}</dd></div>
+    <div><dt>Refused or failed</dt><dd>{{ usage.refused }}</dd></div>
+    <div><dt>Average answer time</dt><dd>{{ usage.ms|int if usage.ms is not none else "–" }}<small> ms</small></dd></div>
   </dl>
+</section>
+<section class="panel">
+  <div class="panel-title">
+    <h2>What Vocura did</h2>
+    <p class="hint">Timetable kept in step: last full read {{ (sync.full_read | ist).strftime("%H:%M") if sync.full_read else "not yet" }},
+      changes checked {{ (link.changes_read_at | ist).strftime("%H:%M:%S") if link.changes_read_at else "not yet" }}{% if sync.failed %}, {{ sync.failed }} failed reads today{% endif %}.
+      Staff screen reads are not listed.</p>
+  </div>
+  <table class="list api-log">
+    <thead><tr><th>Time</th><th>What</th><th>Patient</th><th>Why</th><th>Result</th><th class="num">Took</th></tr></thead>
+    <tbody>
+    {% for r in log %}
+    <tr class="{{ 'refused' if r.status >= 300 else '' }}">
+      <td class="when">{{ (r.at | ist).strftime("%H:%M:%S") }}</td>
+      <td>{{ r.action }}{% if r.appointment_id %} <small>APT-{{ r.appointment_id }}</small>{% endif %}</td>
+      <td>{% if r.patient_id and r.full_name %}<a href="/patients/{{ r.patient_id }}">{{ r.full_name }}</a> <small>{{ r.mrn }}</small>{% else %}<span class="hint">–</span>{% endif %}</td>
+      <td>{{ {"call": "On a call", "messages": "Patient message", "other": "Other"}.get(r.source, r.source) }}</td>
+      <td>{% if r.status < 300 %}Done{% else %}<b>{{ (r.error or "error").replace("_", " ") | capitalize }}</b>{% endif %}
+        <details class="tech"><summary>Details</summary><code>{{ r.method }} /api/v1{{ r.path }} → {{ r.status }}</code></details></td>
+      <td class="num">{{ r.ms }} ms</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="empty">Nothing yet. Requests appear here as Vocura answers calls and sends messages.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if show != "all" and log|length >= 40 %}<p><a href="/integrations?show=all">Show more</a></p>{% endif %}
 </section>
 <section class="panel">
   <h2>What the connection can do</h2>
   <p>Read departments, doctors and open slots. Find a patient by mobile number and check the date of birth. Register a patient,
-     book, move or cancel an appointment, and read bill and lab status. Send a verification code by SMS. It cannot read clinical notes.</p>
+     book, move or cancel an appointment, and read bill and lab status. Send an SMS to a patient. It cannot read clinical notes.</p>
 </section>
 {% endif %}
 {% endblock %}

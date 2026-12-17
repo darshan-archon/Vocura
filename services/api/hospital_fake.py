@@ -37,6 +37,7 @@ class Hospital:
                                         "starts": datetime.combine(today + timedelta(days=day), at), "status": "open"}
         self.patients, self.appointments, self.messages, self.changes = {}, {}, [], []
         self.writes = {}  # idempotency key -> (status, body)
+        self.sources = []  # (method, path, X-Vocura-Source) of every request, newest last
         self.failures = {}
         self.enabled = True
         self.timeout_after_write = False
@@ -90,6 +91,7 @@ class Hospital:
         if not self.enabled:
             return self.reply(403, {"error": "integration_disabled"})
         path, query = request.url.path.removeprefix("/api/v1"), request.url.params
+        self.sources.append((request.method, path, request.headers.get("X-Vocura-Source")))
         body = json.loads(request.content) if request.content else {}
         key = request.headers.get("Idempotency-Key")
         now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)

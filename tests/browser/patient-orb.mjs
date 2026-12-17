@@ -27,12 +27,12 @@ assert.equal(o.deriveOrbState(base), 'listening', 'agent present, no attribute, 
 assert.equal(o.deriveOrbState({...base, agentPresent: false}), 'connecting', 'connected but no agent yet')
 assert.equal(o.deriveOrbState({...base, agentPresent: false, agentSpeaking: true}), 'connecting', 'no agent participant, nothing to listen')
 assert.equal(o.deriveOrbState({...base, agentPresent: false, transfer: 'Queued'}), 'staff-wait', 'staff beats a missing agent')
-assert.equal(o.deriveOrbState({...base, agentPresent: false, transfer: 'Triage nurse joined'}), 'staff-on', 'staff beats a missing agent')
+assert.equal(o.deriveOrbState({...base, agentPresent: false, transfer: 'Staff joined'}), 'staff-on', 'staff beats a missing agent')
 assert.equal(o.deriveOrbState({...base, agentSpeaking: true}), 'speaking', 'no attribute, isSpeaking')
 assert.equal(o.deriveOrbState({...base, agentAttribute: 'listening', agentSpeaking: true}), 'listening', 'attribute wins over isSpeaking')
-for (const t of ['Queued', 'Accepted', 'Waiting for triage nurse', 'Nurse accepted', 'Fallback open', 'Supervisor accepted', 'Connection lost'])
+for (const t of ['Queued', 'Accepted', 'Waiting for staff', 'Staff accepted', 'Connection lost'])
   assert.equal(o.deriveOrbState({...base, transfer: t, agentAttribute: 'speaking'}), 'staff-wait', t)
-for (const t of ['Staff microphone connected', 'Triage nurse joined', 'Supervisor joined'])
+for (const t of ['Staff microphone connected', 'Staff joined'])
   assert.equal(o.deriveOrbState({...base, transfer: t, agentAttribute: 'speaking'}), 'staff-on', t)
 assert.equal(o.deriveOrbState({...base, transfer: 'Resolved', agentAttribute: 'thinking'}), 'processing', 'Resolved returns to agent state')
 assert.equal(o.deriveOrbState({...base, phase: 'connecting', transfer: 'Queued'}), 'connecting', 'transfer ignored before connect')
@@ -54,7 +54,7 @@ try {
   const orbAnimations = () => page.evaluate(() => document.getAnimations()
     .filter(a => a.playState === 'running' && a.effect?.target?.closest?.('.orb-wrap')).length)
   await page.goto(server.resolvedUrls.local[0])
-  await page.getByRole('heading', {level: 1, name: 'Talk to reception'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'Talk to the hospital'}).waitFor()
 
   const language = page.getByLabel('Call language')
   assert.equal(await language.evaluate(el => el.tagName), 'SELECT')
@@ -109,8 +109,8 @@ try {
     const scenes = [
       ['listening', {orb: 'listening'}, 'Listening'],
       ['speaking', {orb: 'speaking', level: 0.8}, 'Vocura is speaking'],
-      ['staff-wait', {orb: 'staff-wait', transfer: 'Waiting for triage nurse', observed: true}, 'Connecting you to staff'],
-      ['staff-on', {orb: 'staff-on', transfer: 'Triage nurse joined', observed: true, identityMode: 'lookup'}, 'Triage nurse joined'],
+      ['staff-wait', {orb: 'staff-wait', transfer: 'Waiting for staff', observed: true}, 'Connecting you to staff'],
+      ['staff-on', {orb: 'staff-on', transfer: 'Staff joined', observed: true, identityMode: 'lookup'}, 'Staff joined'],
     ]
     for (const [name, props, want] of scenes) {
       for (const width of [1440, 548]) {

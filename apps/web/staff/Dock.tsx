@@ -4,7 +4,7 @@ import {useLive} from './data'
 // Fixed at the bottom of every view while this tab is on, or just left, a call. It is the one place to mute, leave or
 // hand the caller back to Vocura, so those controls never depend on which view is open.
 export default function Dock() {
-  const {connection, joining, error, clearError, clearConnection, toggleMicrophone, leave, handback, calls, handoffs, user, callerOf} = useLive()
+  const {connection, joining, error, clearError, clearConnection, toggleMicrophone, leave, handback, calls, handoffs, callerOf} = useLive()
   const show = connection.state || connection.joined || joining
   const lost = connection.state !== 'You left the call' && connection.call && handoffs?.some(item => item.call === connection.call && item.state === 'Connection lost')
   const trouble = /failed|Disconnected/i.test(connection.state) || lost
@@ -21,7 +21,7 @@ export default function Dock() {
       <div className="dock-acts">
         {connection.joined && connection.microphone !== null && <button className={'btn sm' + (connection.microphone ? '' : ' warnish')} onClick={() => void toggleMicrophone()}>
           <Icon name={connection.microphone ? 'mic' : 'micoff'}/>{connection.microphone ? 'Mute my microphone' : 'Unmute my microphone'}</button>}
-        {user.role === 'supervisor' && resolved && connection.call && <button className="btn sm go" onClick={() => void handback(connection.call!)}><Icon name="back"/>Hand back to Vocura</button>}
+        {resolved && connection.call && <button className="btn sm go" onClick={() => void handback(connection.call!)}><Icon name="back"/>Hand back to Vocura</button>}
         {connection.joined && <button className="btn sm danger" onClick={leave}><Icon name="end"/>Leave the call</button>}
         {settled && <button className="btn sm quiet" onClick={clearConnection}>Clear status</button>}
       </div>

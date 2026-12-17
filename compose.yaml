@@ -42,7 +42,7 @@ services:
       REGISTRY_MAIL_FROM: ${REGISTRY_MAIL_FROM:-}
       RECEPTION_LOGIN: ${RECEPTION_LOGIN:?Configure a named receptionist}
       RECEPTION_PASSWORD: ${RECEPTION_PASSWORD:?Set receptionist password}
-      SUPERVISOR_LOGIN: ${SUPERVISOR_LOGIN:?Configure a named supervisor}
+      SUPERVISOR_LOGIN: ${SUPERVISOR_LOGIN:?Configure a second staff login}
       SUPERVISOR_PASSWORD: ${SUPERVISOR_PASSWORD:?Set supervisor password}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}

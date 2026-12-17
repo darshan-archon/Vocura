@@ -108,7 +108,7 @@ VALUES = {
     "Eye clinic":"नेत्र क्लिनिक", "Dr Shah":"डॉ शाह",
     "General medicine":"जनरल मेडिसिन", "Dr Rao":"डॉ राव",
     "Reached patient":"मरीज से बात हुई","Left message":"संदेश छोड़ा गया",
-    "Unable to reach patient":"मरीज से संपर्क नहीं हो सका","Referred to reception":"रिसेप्शन को भेजा गया",
+    "Unable to reach patient":"मरीज से संपर्क नहीं हो सका","Referred to reception":"रिसेप्शन को भेजा गया","Passed to another staff member":"स्टाफ के दूसरे सदस्य को सौंपा गया",
     "Photo ID and appointment confirmation":"फोटो पहचान पत्र और अपॉइंटमेंट की पुष्टि",
     "Photo ID, appointment confirmation and referral letter":"फोटो पहचान पत्र, अपॉइंटमेंट की पुष्टि और रेफरल पत्र",
     "Photo ID, appointment confirmation and previous visit summary":"फोटो पहचान पत्र, अपॉइंटमेंट की पुष्टि और पिछली मुलाकात का सारांश",

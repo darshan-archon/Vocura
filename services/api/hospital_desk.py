@@ -389,7 +389,7 @@ def turn(db, call_turn, words, language, handoff):
         try:
             return converse(db, call_turn, words, language, handoff, row)
         except hospital_link.Disabled:
-            return handoff(db, call, "Front desk booking")
+            return handoff(db, call, "Voice booking switched off")
         except (hospital_link.Unreachable, hospital_link.Refused):
             return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
     if not asked:
@@ -402,7 +402,7 @@ def turn(db, call_turn, words, language, handoff):
     try:
         return act(db, call_turn, words, language, handoff, asked, patient)
     except hospital_link.Disabled:
-        return handoff(db, call, "Front desk booking")
+        return handoff(db, call, "Voice booking switched off")
     except (hospital_link.Unreachable, hospital_link.Refused):
         return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
 

@@ -15,14 +15,14 @@ export type CallEvent = {seq: number, call: string, kind: string, at: string, de
 export type Caller = {name: string, mrn?: string, id?: number, new?: boolean} | null
 export type HandoffEvent = {kind: string, at: string, detail: Record<string, string | boolean>}
 export type Handoff = {call: string, reason: string, state: string, urgency: string, summary: string, owner: string | null,
-  context: Record<string, string>, assignedNurse?: string, destination?: string, canAccept: boolean, canResolve: boolean,
-  history: HandoffEvent[], ended?: boolean, patient?: Caller, escalatesAt?: number}
+  context: Record<string, string>, canAccept: boolean, canResolve: boolean, history: HandoffEvent[], ended?: boolean,
+  patient?: Caller, lastSaid?: string[], phonesAfter?: number}
 export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean, patient?: Caller}
 export type Mode = 'listen' | 'join' | 'takeover'
 export type Connection = {call: string | null, mode: Mode | 'handoff' | null, state: string, microphone: boolean | null, joined: boolean}
 
 // Staff-facing stage of one handoff: the latest server event wins, plus this tab's own join attempt.
-export const STAGES: Record<string, string> = {requested: 'Queued', alerted: 'Alert delivered', accepted: 'Accepted', joined: 'Joined',
+export const STAGES: Record<string, string> = {requested: 'Queued', alerted: 'Queued', accepted: 'Accepted', joined: 'Joined',
   connection_lost: 'Connection lost', fallback: 'Failed or timed out', failed: 'Failed or timed out'}
 export function takeoverStage(item: Handoff, joining: string | null, failed: string | undefined) {
   if (item.ended) return item.history.some(event => event.kind === 'joined') ? 'Joined' : 'Failed or timed out'
@@ -31,7 +31,7 @@ export function takeoverStage(item: Handoff, joining: string | null, failed: str
   const stage = last ? STAGES[last.kind] : 'Queued'
   if (joining === item.call && stage !== 'Joined') return 'Joining'
   if (stage === 'Queued' && item.state === 'Staff microphone connected') return 'Joined'
-  if (stage === 'Queued' && item.state.startsWith('Fallback')) return 'Failed or timed out'
+  if (stage === 'Queued' && item.state === 'Waiting for staff' && item.history.some(event => event.kind === 'fallback')) return 'Failed or timed out'
   return stage
 }
 export function grantRoom(token: string) {

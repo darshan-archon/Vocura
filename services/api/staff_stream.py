@@ -21,11 +21,10 @@ BACKLOG = 20
 CURSOR = re.compile(r"b(\d{1,18})\.e(\d{1,18})", re.ASCII)
 
 # Fields each audit kind may show to staff. Identity, token and op fields are not listed, so they never leave the API.
-# Parity: /api/staff/handoffs already shows receptionists the handoff reason label, nurse and owner, so those stay.
 SHOWN = {
     "supervision.connected": ("mode","by"), "supervision.left": ("mode","by"), "supervision.failed": ("mode","by"),
     "supervision.granted": ("mode","by"), "handoff.connection_lost": ("reason",), "handoff.handback": ("by",),
-    "handoff.requested": ("reason",), "handoff.alerted": ("nurse", "fallback"), "handoff.fallback": ("reason",),
+    "handoff.requested": ("reason",), "handoff.alerted": ("desks",), "handoff.paged": ("after",), "handoff.repaged": ("after",), "handoff.fallback": ("reason",),
     "handoff.failed": ("reason",), "handoff.accepted": ("by",), "handoff.token_issued": (), "handoff.joined": (),
     "handoff.resolved": ("by",),
     "knowledge.answered": ("lang", "doc_id", "version", "heading"), "knowledge.abstained": ("lang",),
@@ -39,10 +38,10 @@ SHOWN = {
 }
 
 
-def visible(row, role):
+def visible(row):
     seq, call, kind, at, data = row
     detail = {key: data[key] for key in SHOWN[kind] if key in data}
-    if role == "supervisor" and kind == "booking.unknown":
+    if kind == "booking.unknown":
         # Older rows contain arbitrary dependency error text. Expose the category only.
         detail["reason"] = BOOKING_TRANSACTION_FAILED
     return {"seq": seq, "call": str(call), "kind": kind, "at": at.isoformat(), "detail": detail}
@@ -74,13 +73,13 @@ def booking_rows(db, refs):
                 WHERE b.ref=ANY(%s) ORDER BY array_position(%s::text[],b.ref)""", (refs, refs)).fetchall()]
 
 
-def call_frames(rows, role, booking, end):
+def call_frames(rows, booking, end):
     """Call frames; the last carries `end` (the drained position), earlier ones their own seq."""
-    return [("call", cursor_id(booking, end if i == len(rows) - 1 else row[0]), visible(row, role))
+    return [("call", cursor_id(booking, end if i == len(rows) - 1 else row[0]), visible(row))
             for i, row in enumerate(rows)]
 
 
-def staff_frames(db, cursor, role):
+def staff_frames(db, cursor):
     """-> ([(event, id, data)], next cursor). cursor None = first connect (snapshot); next None = stream is over.
 
     A frame with data None is an id-only frame: it moves the browser's Last-Event-ID without dispatching."""
@@ -92,7 +91,7 @@ def staff_frames(db, cursor, role):
         rows = db.execute("""SELECT seq,call_id,kind,at,data FROM call_events WHERE seq<=%s AND kind=ANY(%s)
             ORDER BY seq DESC LIMIT %s""", (head[1], kinds, BACKLOG)).fetchall()[::-1]
         start = rows[0][0] - 1 if rows else head[1]
-        return ([(None, cursor_id(head[0], start), booking_rows(db, refs))] + call_frames(rows, role, head[0], head[1]),
+        return ([(None, cursor_id(head[0], start), booking_rows(db, refs))] + call_frames(rows, head[0], head[1]),
                 cursor_id(*head))
     have = parse(cursor)
     if not have or have[0] > head[0] or have[1] > head[1] or have[0] < head[0] - WINDOW or have[1] < head[1] - WINDOW:
@@ -108,7 +107,7 @@ def staff_frames(db, cursor, role):
     if changes:
         refs = list(dict.fromkeys(ref for _, ref in changes))
         frames.append(("changes", cursor_id(booking, have[1]), booking_rows(db, refs)))
-    frames += call_frames(rows, role, booking, call)
+    frames += call_frames(rows, booking, call)
     if not frames and (booking, call) != have:
         frames.append((None, cursor_id(booking, call), None))
     return frames, cursor_id(booking, call)
@@ -125,10 +124,9 @@ async def pause():
 
 def tick(username, cursor):
     with psycopg.connect() as db:
-        row = db.execute("SELECT role FROM staff_accounts WHERE username=%s AND active", (username,)).fetchone()
-        if not row:
+        if not db.execute("SELECT 1 FROM staff_accounts WHERE username=%s AND active", (username,)).fetchone():
             return None, cursor
-        return staff_frames(db, cursor, row[0])
+        return staff_frames(db, cursor)
 
 
 async def stream(username, cursor):
@@ -146,8 +144,8 @@ async def stream(username, cursor):
         await pause()
 
 
-def timeline(db, call, role):
-    """Ordered, role-masked events plus the fields extracted so far; None if the call is unknown."""
+def timeline(db, call):
+    """Ordered, masked events plus the fields extracted so far; None if the call is unknown."""
     if not db.execute("SELECT 1 FROM calls WHERE id=%s", (call,)).fetchone():
         return None
     rows = db.execute("""SELECT seq,call_id,kind,at,data FROM call_events WHERE call_id=%s AND kind=ANY(%s)
@@ -155,6 +153,6 @@ def timeline(db, call, role):
     intake = db.execute("""SELECT stage,preferred_name,visit_type FROM intake
         WHERE (call_id=%s AND handling_call IS NULL) OR handling_call=%s""", (call, call)).fetchone()
     purpose = db.execute("SELECT purpose FROM return_sessions WHERE call_id=%s", (call,)).fetchone()
-    return {"call": str(call), "events": [visible(row, role) for row in reversed(rows)],
+    return {"call": str(call), "events": [visible(row) for row in reversed(rows)],
             "fields": {"intake": intake and {"stage": intake[0], "visitType": intake[2], "name": intake[1]},
                        "returnPurpose": purpose and purpose[0]}}

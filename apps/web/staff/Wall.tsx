@@ -6,7 +6,7 @@ import {usePoll} from './poll'
 import {Ladder, Ticker} from './HandoffCard'
 import {waitingOn} from './views'
 
-// For a TV or spare monitor at the nurse station: calm when all is well, impossible to miss when an urgent caller
+// For a TV or spare monitor where staff sit: calm when all is well, impossible to miss when an urgent caller
 // waits. Read-only: staff accept on their own desk, where their microphone is.
 export default function Wall() {
   const {handoffs, calls, live} = useLive()
@@ -19,7 +19,7 @@ export default function Wall() {
   const time = now.toLocaleTimeString('en-IN', {timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit'})
 
   return <div className={'wall' + (urgent.length ? ' red' : '')}>
-    <header className="wall-top"><Brand sub="Nurse station"/>
+    <header className="wall-top"><Brand sub="Wall screen"/>
       <span className={'live-state ' + live}><span className="live-dot" aria-hidden="true"/>{live === 'live' ? 'Live' : 'Reconnecting'}</span>
       {!alerts.soundReady && alerts.sound && <button className="wall-sound"><Icon name="bell"/>Click once so this screen can ring</button>}
       <time className="num">{time}</time></header>
@@ -29,7 +29,7 @@ export default function Wall() {
         <h1>{item.patient?.name ?? 'Caller not identified yet'}{item.patient?.mrn && <span className="num"> MRN {item.patient.mrn}</span>}</h1>
         <p className="wall-reason">{item.reason}</p>
         <Ladder item={item} phones={phones}/>
-        <p className="wall-do">{item.destination === 'Supervisor' || !item.assignedNurse ? 'Supervisors' : item.assignedNurse}: accept on your Vocura desk.</p>
+        <p className="wall-do">{item.owner ? item.owner + ' has taken this call.' : 'Accept on any Vocura desk.'}</p>
       </section>) : <section className="wall-calm">
         <span className="wall-ok" aria-hidden="true"><Icon name="check"/></span>
         <h1>No urgent callers</h1>
@@ -38,7 +38,7 @@ export default function Wall() {
     </main>
     <footer className="wall-foot">
       <div><b className="num">{calls?.length ?? '–'}</b><span>on the line with Vocura</span></div>
-      <div className={others.length ? 'wait' : ''}><b className="num">{others.length}</b><span>waiting for reception</span></div>
+      <div className={others.length ? 'wait' : ''}><b className="num">{others.length}</b><span>waiting for staff</span></div>
     </footer>
   </div>
 }

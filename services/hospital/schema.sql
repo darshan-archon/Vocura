@@ -79,3 +79,11 @@ CREATE TABLE IF NOT EXISTS desk_activity (
     id bigserial PRIMARY KEY, actor text NOT NULL, action text NOT NULL, detail text NOT NULL,
     at timestamptz NOT NULL DEFAULT now()
 );
+-- What connected systems asked, for the Integrations screen (app.log_api). Kept 14 days.
+CREATE TABLE IF NOT EXISTS api_log (
+    id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), source text NOT NULL, method text NOT NULL,
+    path text NOT NULL, action text NOT NULL, status int NOT NULL, ms int NOT NULL,
+    patient_id bigint, appointment_id bigint, error text
+);
+CREATE INDEX IF NOT EXISTS api_log_recent ON api_log (at DESC);
+ALTER TABLE integrations ADD COLUMN IF NOT EXISTS changes_read_at timestamptz;

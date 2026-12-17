@@ -180,10 +180,10 @@ class KnowledgeTests(ReceptionApiCase):
         self.assertIn(f"{self.word} is ten.", reply)
 
     def test_missing_topic_abstains_with_staff_route_in_both_languages(self):
-        reply, model = self.ask("Where is the cafeteria?", "none")
+        reply, model = self.ask("Is there an ATM?", "none")
         self.assertEqual(reply, "I could not verify that in the approved hospital guide. Say staff to speak with reception.")
         self.assertEqual(self.events(), [("knowledge.abstained", {"lang": "en"})])
-        reply, _ = self.ask("कैंटीन कहाँ है?", None, "hi-IN")
+        reply, _ = self.ask("एटीएम कहाँ है?", None, "hi-IN")
         self.assertIn("स्टाफ", reply)
         self.assertNotIn("हिंदी भाषा में पुष्टि", reply)
         self.assertEqual(self.events(), [("knowledge.abstained", {"lang": "hi"})])

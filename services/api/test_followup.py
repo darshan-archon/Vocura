@@ -26,13 +26,15 @@ class FollowUpTests(VisitCase):
         self.assertEqual(self.client.post(f"/api/staff/visits/{self.ref}/callback/close").status_code, 401)
         rows=self.client.get("/api/staff/followups",auth=self.auth).json()
         item=next(r for r in rows if r["reference"]==self.ref)
-        self.assertEqual((item["owner"],item["outcome"]),(self.auth[0],None))
+        owner = item["owner"]  # one desk role: the desk account with the fewest open callbacks
+        self.assertEqual((item["outcome"], self.db.execute("SELECT active FROM staff_accounts WHERE username=%s",
+                                                           (owner,)).fetchone()), (None, (True,)))
         self.assertEqual(self.client.post(f"/api/staff/visits/{self.ref}/callback/close",auth=self.auth).status_code,422)
         self.close().raise_for_status()
         self.close().raise_for_status()
         self.assertIn("Reached patient", self.turn("follow up status"))
         self.assertEqual(self.db.execute("SELECT owner,outcome,closed_by FROM followups WHERE ref=%s",
-            (self.ref,)).fetchone(),(self.auth[0],"Reached patient",self.auth[0]))
+            (self.ref,)).fetchone(),(owner,"Reached patient",self.auth[0]))
 
     def test_visitdesk_status_does_not_request_callback(self):
         self.finish_visit()

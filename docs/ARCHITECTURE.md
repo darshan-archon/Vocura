@@ -1,6 +1,6 @@
 # Architecture
 
-Vocura answers a hospital's outpatient phone line in English and Hindi. It works inside the hospital's own system: patients, doctors, slots and appointments live there, and Vocura reads and writes them through the hospital's API, the way the front desk does through its screens. This page shows the parts, how one caller turn is decided, and where the AI is and is not.
+Vocura answers a hospital's outpatient phone line in English and Hindi. It works inside the hospital's own system: patients, doctors, slots and appointments live there, and Vocura reads and writes them through the hospital's API, the way hospital staff do through its screens. This page shows the parts, how one caller turn is decided, and where the AI is and is not.
 
 The hospital system in this repository (`services/hospital`) is a realistic stand-in for a hospital's existing software, built by us with fictional records (see [HOSPITAL_SYSTEM.md](HOSPITAL_SYSTEM.md)). Vocura talks to it only over its REST API, so a real hospital system with the same calls could take its place.
 
@@ -17,7 +17,7 @@ flowchart LR
     api[Vocura API<br/>decides every reply]
     vdb[(Vocura database<br/>calls, events, handoffs)]
     llm[Ollama qwen3.5:4b<br/>screens free speech]
-    console[Staff desk<br/>live calls, handoffs, day book,<br/>follow-ups, request log]
+    console[Staff desk<br/>live calls, urgent alerts, call history,<br/>appointment book, messages]
   end
   subgraph speech [Speech provider]
     sarvam[Sarvam saaras:v3 recognition<br/>Sarvam bulbul:v3 voices]
@@ -34,8 +34,8 @@ flowchart LR
   api -- "intent and urgency only" --> llm
   api -- "REST + Idempotency-Key" --> his --> hdb
   desk --> hdb
-  staff([Nurse, reception, supervisor]) --> console --> api
-  frontdesk([Hospital front desk]) --> desk
+  staff([Hospital staff at any Vocura desk]) --> console --> api
+  hstaff([Hospital staff]) --> desk
 ```
 
 | Part | Code | Job |
@@ -44,11 +44,12 @@ flowchart LR
 | Voice worker | `services/voice/worker.py` | Joins the call, turns speech into text (Sarvam saaras:v3, streaming), sends each finished sentence to the API, speaks the reply (Sarvam bulbul:v3). Waits longer at the end of speech while digits are expected (`awaiting_digits`), so a caller can pause between groups of a phone number. Says the one-line greeting that discloses the virtual receptionist. With a second Sarvam key (`SARVAM_API_KEY_2`), a key that runs out of credit mid-call hands over to the other without dropping the call (`sarvam_keys.py`, LiveKit fallback adapters). |
 | Vocura API | `services/api/main.py` | The only part that decides anything. Every reply is a fixed sentence from code, filled in with values from the hospital system, then put into Hindi from a reviewed catalogue (`hindi_replies.txt`) for Hindi calls. |
 | Hospital connector | `services/api/hospital_link.py` | Copies the hospital's departments, doctors and slots into Vocura's working copy (full sync every 5 minutes, change feed every 2 seconds), books through the hospital with an idempotency key, and notices when the hospital switches voice reception off. |
-| Voice front desk | `services/api/hospital_desk.py` | Finds the caller in the hospital's records by mobile number and date of birth, registers new patients by voice, sends a six-digit code before sensitive actions, and checks, moves or cancels appointments. Answers questions about departments, doctors, locations and preparation from the hospital's catalogue. |
+| Voice reception | `services/api/hospital_desk.py` | Finds the caller in the hospital's records by mobile number and date of birth, registers new patients by voice, sends a six-digit code before sensitive actions, and checks, moves or cancels appointments. Answers questions about departments, doctors, locations and preparation from the hospital's catalogue. |
 | Hospital system | `services/hospital` | Its own database, seed, API and front-office screens. The source of truth for who the patient is and which slots are free. |
-| Staff desk | `apps/web/staff` | One desk for reception, nurses and supervisors: live calls and the urgent queue by patient name and MRN, takeover, the per-call audit timeline, the hospital's day book, patient records, follow-up approvals and the log of every request Vocura made to the hospital. `/wall` is a full-screen urgent view for a TV. |
-| Desk reads and follow-ups | `services/api/desk.py`, `outreach.py` | Passes the hospital's day book, patients and SMS log to signed-in staff. Drafts reminders, after-visit and missed-visit messages from the day book in the patient's language; nothing is sent until a supervisor approves it, and the visit is checked again just before sending. |
-| Pager | `services/api/pager.py` | Pushes an urgent-caller alert to phones through an ntfy topic (`PAGER_URL`), without patient details. |
+| Staff desk | `apps/web/staff` | One desk, the same for every member of staff: live calls and urgent callers by patient name and MRN (any desk can accept, listen, join or take over), the call history with transcripts, the hospital's appointment book laid out time by doctor, patient records, and the messages going out. `/wall` is a full-screen urgent view for a TV. |
+| Desk reads and messages | `services/api/desk.py`, `outreach.py`, `calls.py` | Passes the hospital's day book, patients and SMS log to signed-in staff, and builds the call history and transcripts (private answers masked by `redact.py`). Writes reminders (24 hours before), after-visit and missed-visit messages from the day book in the patient's language and sends them on their own outside quiet hours; they hold no medical advice. Staff can stop one, send one early or pause a kind; the visit is checked again just before sending. |
+| Pager | `services/api/pager.py` | If no desk accepts an urgent caller within a minute, pushes an alert to phones through an ntfy topic (`PAGER_URL`), and again at three minutes, without patient details. |
+| Instant answers | `services/api/model_memory.py` | Remembers the model's decision for a question by a fingerprint of its normalised words (never the words themselves). Once the model has decided the same way twice, the answer is reused at once; a question it answered differently is never reused. Warm it with `python model_memory.py warm common_questions.txt`. |
 
 ## How one caller turn is decided
 
@@ -57,18 +58,20 @@ Each sentence the caller finishes goes through the same ordered checks. The firs
 ```mermaid
 flowchart TD
   t([Caller sentence]) --> red{Emergency words?<br/>chest pain, can't breathe, collapsed,<br/>seizure, stroke signs, self-harm, heavy bleeding}
-  red -- yes --> urgent[Urgent handoff to the nurse queue<br/>nothing is booked]
+  red -- yes --> urgent[Urgent: every staff desk alerted<br/>nothing is booked]
   red -- no --> ai{Asks if it is a person or a machine?}
   ai -- yes --> disclose[Says it is the hospital's virtual receptionist<br/>and that staff are one word away]
   ai -- no --> asked{Asks for a person,<br/>or a clinical question?}
-  asked -- person --> staffq[Handoff to reception]
+  asked -- person --> staffq[Handoff to staff]
   asked -- clinical --> deflect[No advice. Asks staff to help]
   asked -- no --> closed{Every word from a closed list?<br/>a department, a plain booking request,<br/>digits, a date, yes or no}
-  closed -- no --> model[Language model screens the sentence:<br/>book, other, or needs staff]
+  closed -- no --> remembered{Decided the same way twice before?}
+  remembered -- yes --> off
+  remembered -- no --> model[Language model screens the sentence:<br/>book, other, or needs staff]
   model -- needs staff / model down --> urgent
   closed -- yes --> off
   model -- book / other --> off{Hospital switched voice<br/>reception off?}
-  off -- yes --> fd[Front desk takes the call]
+  off -- yes --> fd[Staff take the booking]
   off -- no --> info{About the hospital?<br/>departments, doctors, where, what to bring}
   info -- yes --> cat[Answer from the hospital's catalogue]
   info -- no --> who{Caller identified?}
@@ -81,8 +84,8 @@ flowchart TD
 
 Two consequences of this order:
 
-- **Urgent beats everything.** A caller halfway through giving their date of birth who says "my husband's face is drooping" is handed to the nurse queue at once; the half-finished booking is dropped.
-- **Most turns never reach the model.** Phone numbers, dates, yes/no answers, department names and plain booking requests use closed word lists, so they answer in tens of milliseconds. Free speech, which could hide a symptom, is always screened by the model first; if the model is down, the call fails closed to staff.
+- **Urgent beats everything.** A caller halfway through giving their date of birth who says "my husband's face is drooping" rings every staff desk at once; the half-finished booking is dropped.
+- **Most turns never reach the model.** Phone numbers, dates, yes/no answers, department names and plain booking requests use closed word lists, and common questions the model has already settled twice come from memory, so they answer in tens of milliseconds. Other free speech, which could hide a symptom, is screened by the model first; if the model is down, the call fails closed to staff. Emergency words are always checked before memory.
 
 ## Where the AI is, and where it is not
 
@@ -117,7 +120,7 @@ sequenceDiagram
     V-->>C: next free time
   else voice reception switched off
     H-->>V: 403 integration_disabled
-    V-->>C: front desk takes the call
+    V-->>C: a staff member takes the booking
   else no answer
     V-->>C: outcome unknown; the voice worker asks again and Vocura looks the key up (GET /appointments?idempotency_key=)
   end
@@ -130,7 +133,7 @@ sequenceDiagram
 | Patients, appointments, bills, lab orders, messages | Hospital system | The hospital patient id on the call, and the hospital appointment id on each booking |
 | Departments, doctors, slots, locations, preparation | Hospital system | A working copy, refreshed every 2 seconds from the change feed |
 | Calls, turns, handoffs, audit events, guide content | Vocura | Everything; the hospital never sees transcripts |
-| Follow-up drafts and who approved them | Vocura | The draft, the visit it is for, and the decision; the SMS itself is sent by the hospital |
+| Reminders and follow-up messages | Vocura | The message, the visit it is for, and whether it went out, was stopped or paused; the SMS itself is sent by the hospital, which logs every request Vocura made on its Integrations screen |
 
 ## Running it
 

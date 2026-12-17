@@ -24,7 +24,7 @@ def spoken(slot):
 
 def offer_cancellation(db, call_id, patient, actor, scope):
     if actor != "patient" or scope != "visit":
-        return "This request requires patient visit management permission. Please contact the front desk."
+        return "This request requires patient visit management permission. Please say speak to staff."
     row = db.execute("""SELECT b.ref,b.starts FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id
         WHERE p.patient_no=%s AND b.starts>now() AT TIME ZONE 'Asia/Kolkata'
         AND NOT EXISTS(SELECT 1 FROM visits WHERE ref=b.ref)""", (patient,)).fetchone()
@@ -63,7 +63,7 @@ def return_turn(db, turn, words):
         AND used_by=%s AND NOT revoked AND expires_at>clock_timestamp() FOR UPDATE""",(access_id,turn.call_id)).fetchone()
     if access is None:
         if failures >= 3:
-            return "Verification is locked for this call. Please contact the front desk."
+            return "Verification is locked for this call. Please say speak to staff."
         digits = "".join(DIGITS.get(w, w if w.isdigit() else "") for w in words.split())
         number, code = digits[:-6], digits[-6:]
         identity = None
@@ -98,7 +98,7 @@ def return_turn(db, turn, words):
                             expires_at=CASE WHEN demo_verification_limits.expires_at>now() THEN demo_verification_limits.expires_at ELSE excluded.expires_at END""", candidate)
         if not identity:
             db.execute("UPDATE return_sessions SET failures=failures+1 WHERE call_id=%s", (turn.call_id,))
-            return "I could not verify those details. " + VERIFY if failures < 2 else "Verification is locked for this call. Please contact the front desk."
+            return "I could not verify those details. " + VERIFY if failures < 2 else "Verification is locked for this call. Please say speak to staff."
         patient = identity[0]
         access_id, actor, scope = grant
         db.execute("""UPDATE return_sessions SET patient_no=%s,access_id=%s,
@@ -166,7 +166,7 @@ def return_turn(db, turn, words):
             return reminder_status(db, patient)
         if scope == "visit" and purpose == "visitdesk" and VISIT_REQUEST.search(words):
             if scope!="visit" or actor!="patient":
-                return "This request requires patient visit management permission. Please contact the front desk."
+                return "This request requires patient visit management permission. Please say speak to staff."
             data = db.execute("""SELECT b.ref,b.starts,b.cancelled_at,v.queue_status,v.billing_status,v.report_status
                 FROM bookings b JOIN demo_patients p ON p.origin_call=b.call_id LEFT JOIN visit_status v USING(ref)
                 WHERE p.patient_no=%s""",(patient,)).fetchone()
@@ -180,7 +180,7 @@ def return_turn(db, turn, words):
                 if words != "follow up":
                     return "Post-visit follow-up opens when staff mark the visit completed."
                 if not request_callback(db,reference):
-                    return "No reception staff account is available. Please contact the front desk."
+                    return "I cannot arrange this right now. Please say speak to staff."
                 summary = callback_summary(db,reference)
                 if summary!="Requested":
                     return "Your callback was handled. Outcome: "+summary+"."
@@ -211,7 +211,7 @@ def return_turn(db, turn, words):
         if resume:
             return "Start a new call with an intake recovery code to continue registration."
         if scope=="view" and (re.search(r"\b(reschedule|re schedule|move|change)\b",words) or words in CONFIRM):
-            return "Your access allows appointment viewing only. Contact the front desk to request a change."
+            return "Your access allows appointment viewing only. Say speak to staff to request a change."
         if ref and words in CONFIRM:
             waitlist.refresh(db)
             db.execute("SELECT ref FROM bookings WHERE ref=%s FOR UPDATE", (ref,))

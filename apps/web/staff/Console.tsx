@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {Brand, Icon, type IconName} from '../ui/Icons'
-import {checkSession, installStaffFetch, ROLE_LABEL, storeCredentials, storedCredentials, type Operator} from '../lib/auth'
+import {checkSession, installStaffFetch, storeCredentials, storedCredentials, type Operator} from '../lib/auth'
 import {StaffProvider, useLive, type Handoff} from './data'
 import {useUrgentAlerts} from './alerts'
 import {usePoll} from './poll'
@@ -11,9 +11,9 @@ import {Ladder, Ticker} from './HandoffCard'
 import {Person} from './parts'
 import Live from './Live'
 import Appointments from './Appointments'
-import FollowUps from './FollowUps'
+import Calls from './Calls'
+import Messages from './Messages'
 import Patients from './Patients'
-import LinkView from './LinkView'
 import Settings from './Settings'
 import Wall from './Wall'
 import {waitingOn} from './views'
@@ -22,24 +22,33 @@ installStaffFetch()
 
 // What the desk knows about the hospital connection, shared by every page.
 export type LinkState = {connected: boolean, enabled?: boolean, problem?: string | null}
-export type Desk = {link: LinkState | null, phones: boolean | null, waiting: number | null, go: (view: string, query?: string) => void}
+export type Desk = {link: LinkState | null, phones: boolean | null, go: (view: string, query?: string) => void}
 
-type View = {id: string, label: string, icon: IconName, supervisor?: boolean}
+type View = {id: string, label: string, icon: IconName}
 const VIEWS: View[] = [
   {id: 'live', label: 'Live', icon: 'wave'},
+  {id: 'calls', label: 'Calls', icon: 'phone'},
   {id: 'appointments', label: 'Appointments', icon: 'cal'},
-  {id: 'followups', label: 'Follow-ups', icon: 'stamp'},
   {id: 'patients', label: 'Patients', icon: 'people'},
-  {id: 'link', label: 'Hospital link', icon: 'link'},
-  {id: 'settings', label: 'Settings', icon: 'sliders', supervisor: true},
+  {id: 'messages', label: 'Messages', icon: 'send'},
+  {id: 'settings', label: 'Settings', icon: 'sliders'},
 ]
 // Old bookmarks keep working.
-const MOVED: Record<string, string> = {overview: 'live', calls: 'live', handoffs: 'live', visits: 'followups', 'callback-desk': 'followups',
-  records: 'patients', verify: 'patients', registry: 'patients', coverage: 'settings', guides: 'settings'}
-function resolve(hash: string, supervisor: boolean) {
+const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', followups: 'messages', visits: 'messages', 'callback-desk': 'messages',
+  records: 'patients', verify: 'patients', registry: 'patients', link: 'settings', coverage: 'settings', guides: 'settings'}
+function resolve(hash: string) {
   const [id, query = ''] = hash.split('?')
-  const view = VIEWS.find(item => item.id === (MOVED[id] ?? id) && (supervisor || !item.supervisor)) ?? VIEWS[0]
+  const view = VIEWS.find(item => item.id === (MOVED[id] ?? id)) ?? VIEWS[0]
   return {view, query: new URLSearchParams(query)}
+}
+
+// The hospital connection in words staff act on; nothing about APIs.
+export function linkWords(link: LinkState | null): {tone: 'ok' | 'bad' | 'off', text: string, more?: string} | null {
+  if (!link) return null
+  if (!link.connected) return {tone: 'off', text: 'Vocura bookings only', more: 'No hospital system is connected, so Vocura keeps its own appointment book.'}
+  if (link.enabled === false) return {tone: 'bad', text: 'Phone booking off', more: 'The hospital has switched off booking by Vocura. Callers who want an appointment are passed to staff.'}
+  if (link.problem) return {tone: 'bad', text: 'Hospital system not answering', more: 'Vocura keeps answering calls. Callers who want to book are passed to staff until the hospital system is back.'}
+  return {tone: 'ok', text: 'Hospital records connected'}
 }
 
 export default function Staff({wall}: {wall?: boolean}) {
@@ -78,7 +87,6 @@ function useAnnouncements(handoffs: Handoff[] | null) {
 
 function Console({onSignOut}: {onSignOut: () => void}) {
   const {user, live, handoffs, calls, connection, joining, accept} = useLive()
-  const supervisor = user.role === 'supervisor'
   const [hash, setHash] = useState(() => location.hash.slice(1))
   const [menu, setMenu] = useState(false)
   const main = useRef<HTMLElement>(null)
@@ -88,7 +96,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     addEventListener('hashchange', sync)
     return () => removeEventListener('hashchange', sync)
   }, [])
-  const {view, query} = resolve(hash, supervisor)
+  const {view, query} = resolve(hash)
   // Move focus to the new page's title, as a page change would; not on first load.
   useEffect(() => {
     if (first.current) { first.current = false; return }
@@ -99,14 +107,14 @@ function Console({onSignOut}: {onSignOut: () => void}) {
 
   const link = usePoll<LinkState>('/api/staff/desk/link?brief=1', 10000).data
   const phones = usePoll<{configured: boolean}>('/api/staff/pager').data?.configured ?? null
-  const drafts = usePoll<unknown[]>(link?.connected ? '/api/staff/outreach' : null, 15000).data
   const alerts = useUrgentAlerts(handoffs, connection.joined, 'Vocura · ' + view.label)
   const say = useAnnouncements(handoffs)
   const go = (id: string, q?: string) => { location.hash = id + (q ? '?' + q : '') }
-  const desk: Desk = {link, phones, waiting: drafts?.length ?? null, go}
+  const desk: Desk = {link, phones, go}
   const people = waitingOn(handoffs).length
-  const count: Record<string, number | null> = {live: people || null, followups: desk.waiting || null}
+  const count: Record<string, number | null> = {live: people || null}
   const first_urgent = alerts.waiting[0]
+  const linked = linkWords(link)
 
   return <div className={'console' + (connection.joined ? ' has-dock' : '')}>
     <a className="skip" href="#main">Skip to content</a>
@@ -116,10 +124,9 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         <button className="icon-btn rail-menu" aria-expanded={menu} aria-controls="staff-nav" aria-label="Menu" onClick={() => setMenu(m => !m)}><Icon name={menu ? 'x' : 'text'}/></button>
       </div>
       <nav id="staff-nav" className="rail-nav" aria-label="Desk pages">
-        {VIEWS.filter(item => supervisor || !item.supervisor).map(item => <a key={item.id} href={'#' + item.id} aria-current={item.id === view.id ? 'page' : undefined}>
+        {VIEWS.map(item => <a key={item.id} href={'#' + item.id} aria-current={item.id === view.id ? 'page' : undefined}>
           <Icon name={item.icon}/><span>{item.label}</span>
-          {item.id === 'link' && link && <i className={'link-dot ' + (!link.connected ? 'off' : link.enabled === false || link.problem ? 'bad' : 'ok')} aria-hidden="true"/>}
-          {count[item.id] != null && <span className={'count num' + (item.id === 'live' && alerts.waiting.length ? ' hot' : '')}>{count[item.id]}<span className="sr">{item.id === 'live' ? ' need a person' : ' to approve'}</span></span>}
+          {count[item.id] != null && <span className={'count num' + (item.id === 'live' && alerts.waiting.length ? ' hot' : '')}>{count[item.id]}<span className="sr"> need a person</span></span>}
         </a>)}
       </nav>
       <div className="rail-foot">
@@ -131,8 +138,9 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         </div>
         <p className={'live-state ' + live} role="status"><span className="live-dot" aria-hidden="true"></span>{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting' : 'Reconnecting'}
           {calls && <span className="rail-calls num">{calls.length} on the line</span>}</p>
+        {linked && <p className={'link-state ' + linked.tone} title={linked.more}><i className={'link-dot ' + linked.tone} aria-hidden="true"/>{linked.text}</p>}
         <div className="who"><span className="who-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span><b>{user.username}</b><small>{ROLE_LABEL[user.role] ?? user.role}</small></span>
+          <span><b>{user.username}</b><small>Hospital staff</small></span>
           <button className="icon-btn" aria-label="Sign out" title="Sign out" onClick={onSignOut}><Icon name="out"/></button></div>
         <div className="rail-links">
           <a href="/wall" target="_blank" rel="noreferrer"><Icon name="tv"/>Wall screen</a>
@@ -141,6 +149,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       </div>
     </aside>
     <main id="main" className="stage" ref={main}>
+      {linked && linked.tone === 'bad' && <p className="link-band" role="status"><Icon name="alert"/><b>{linked.text}.</b> {linked.more}</p>}
       {first_urgent && <section className="urgent-band" aria-labelledby="urgent-title">
         <div className="urgent-who">
           <span className="urgent-icon" aria-hidden="true"><Icon name="alert"/></span>
@@ -150,14 +159,14 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         <Ladder item={first_urgent} phones={phones}/>
         <div className="urgent-acts">
           {first_urgent.canAccept ? <button className="btn lg on-urgent" disabled={connection.joined || joining !== null} onClick={() => void accept(first_urgent.call)}><Icon name="phone"/>Accept and talk</button>
-            : <p className="urgent-note">{first_urgent.assignedNurse && first_urgent.destination !== 'Supervisor' ? first_urgent.assignedNurse + ' is being called.' : 'Supervisors are being called.'}</p>}
+            : <p className="urgent-note">{first_urgent.owner ? first_urgent.owner + ' has taken this call.' : 'Another desk is answering.'}</p>}
         </div>
       </section>}
       {view.id === 'live' && <Live desk={desk}/>}
+      {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk}/>}
-      {view.id === 'followups' && <FollowUps desk={desk}/>}
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
-      {view.id === 'link' && <LinkView desk={desk}/>}
+      {view.id === 'messages' && <Messages desk={desk}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}
     </main>
     <Timeline/>

@@ -46,7 +46,7 @@ class BookTests(DeskCase):
         cell = re.search(r'<td class="taken voice[^"]*"[^>]*>(.*?)</td>', page, re.S)
         self.assertIsNotNone(cell)
         self.assertIn("Test Patient", cell.group(1))
-        self.assertIn("Voice reception", cell.group(1))
+        self.assertIn("Vocura", cell.group(1))
 
     def test_the_desk_books_by_hand_and_the_patient_gets_a_text(self):
         self.sign_in()
@@ -88,13 +88,16 @@ class QueueTests(DeskCase):
             WHERE s.starts::date=(now() AT TIME ZONE 'Asia/Kolkata')::date AND a.status='booked' ORDER BY s.starts LIMIT 2""").fetchall()
         if len(today) < 2:
             self.skipTest("no OPD today")
+        # The seeded day fills in as the clock moves, so count those already seen rather than assume none.
+        seen = self.db.execute("""SELECT count(*) FROM appointments a JOIN slots s ON s.id=a.slot_id
+            WHERE s.starts::date=(now() AT TIME ZONE 'Asia/Kolkata')::date AND a.status='completed'""").fetchone()[0]
         for (appointment,) in today:
             self.client.post(f"/queue/{appointment}/arrive")
         tokens = [self.db.execute("SELECT token FROM appointments WHERE id=%s", (a,)).fetchone()[0] for (a,) in today]
         self.assertEqual(tokens[1], tokens[0] + 1)
         self.client.post(f"/queue/{today[0][0]}/complete")
         self.assertEqual(self.db.execute("SELECT status FROM bills WHERE appointment_id=%s", (today[0][0],)).fetchone()[0], "payment due")
-        self.assertIn("1 seen", self.client.get("/queue").text)
+        self.assertIn(f"{seen + 1} seen", self.client.get("/queue").text)
 
 
 class IntegrationSwitchTests(DeskCase):
@@ -113,3 +116,29 @@ class IntegrationSwitchTests(DeskCase):
         for path in ("/book", "/queue", "/patients", f"/patients/{patient}", "/billing", "/messages", "/integrations",
                      f"/book/new?slot={self.open_slot()['id']}&q=Test"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
+
+
+class IntegrationLogTests(DeskCase):
+    def test_the_integrations_screen_shows_what_vocura_did_and_why_but_not_desk_reads(self):
+        self.sign_in()
+        slot = self.open_slot()
+        patient, _ = self.patient()
+        self.db.execute("TRUNCATE api_log")
+        self.client.headers["X-Vocura-Source"] = "call"
+        self.assertEqual(self.book(slot["id"], patient).status_code, 201)
+        self.assertEqual(self.book(slot["id"], patient, key="another").status_code, 409)  # the slot is taken now
+        self.client.headers["X-Vocura-Source"] = "desk"
+        self.client.get("/api/v1/schedule")
+        self.client.headers["X-Vocura-Source"] = "sync"
+        self.client.get("/api/v1/changes", params={"after": 0})
+        del self.client.headers["X-Vocura-Source"]
+        rows = self.db.execute("SELECT source, action, status, patient_id, error FROM api_log ORDER BY id").fetchall()
+        self.assertEqual(rows, [("call", "Booked an appointment", 201, patient, None),
+                                ("call", "Booked an appointment", 409, None, "slot_taken")])
+        page = self.client.get("/integrations").text
+        self.assertIn("What Vocura did", page)
+        self.assertIn("Test Patient", page)
+        self.assertIn("On a call", page)
+        self.assertIn("Slot taken", page)
+        self.assertIn("POST /api/v1/appointments → 409", page)
+        self.assertNotIn("Read the day", page)

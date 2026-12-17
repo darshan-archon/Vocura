@@ -1,4 +1,7 @@
-"""Persistent nurse assignments and microphone-confirmed urgent handoffs."""
+"""Urgent handoffs, open to every staff desk at once, and confirmed by the responder's live microphone.
+
+The columns keep their first names: `fallback_at` marks a handoff open to every desk (once it meant the nurse had not
+answered); `assigned_nurse` is no longer set. There is one desk role, so whoever accepts first takes the call."""
 import asyncio
 import os
 import logging
@@ -18,22 +21,19 @@ RECONNECT_SECONDS = 15
 
 
 def assign(db, call):
-    """Snapshot the duty roster exactly once, including on a routine-to-urgent upgrade."""
+    """Mark the handoff urgent exactly once, including on a routine-to-urgent upgrade, and alert every desk."""
     row = db.execute("""UPDATE handoffs SET reason='Urgency or distress', triage_at=clock_timestamp(),
-        assigned_nurse=d.nurse, media_identity=NULL, accepted_at=NULL, accepted_by=NULL, joined_at=NULL, lost_at=NULL,
-        fallback_at=CASE WHEN d.nurse IS NULL THEN clock_timestamp() END
-        FROM (SELECT (SELECT username FROM staff_accounts WHERE active AND on_duty
-                       AND role='triage_nurse') AS nurse) d
+        assigned_nurse=NULL, media_identity=NULL, accepted_at=NULL, accepted_by=NULL, joined_at=NULL, lost_at=NULL,
+        fallback_at=clock_timestamp()
         WHERE call_id=%s AND triage_at IS NULL AND resolved_at IS NULL
-        RETURNING assigned_nurse""", (call,)).fetchone()
+        RETURNING call_id""", (call,)).fetchone()
     if row:
-        audit.record(db, call, "handoff.alerted", nurse=row[0], fallback=row[0] is None)
-        if row[0] is None:
-            audit.record(db, call, "handoff.fallback", reason="no_coverage")
+        audit.record(db, call, "handoff.alerted", desks=True)
 
 
-def participant_id(call, fallback):
-    return ("staff-supervisor-" if fallback else "staff-nurse-") + str(call)
+def participant_id(call, fallback=True):
+    """The responder's identity in the call's media room for an urgent handoff."""
+    return "staff-desk-" + str(call)
 
 
 def claim_media(db,call,default_identity):
@@ -52,17 +52,12 @@ def claim_media(db,call,default_identity):
 def status(accepted, joined, fallback, resolved):
     if resolved:
         return "Resolved"
-    if fallback:
-        return "Supervisor joined" if joined else "Supervisor accepted" if accepted else "Fallback open"
-    if joined:
-        return "Triage nurse joined"
-    return "Nurse accepted" if accepted else "Waiting for triage nurse"
+    return "Staff joined" if joined else "Staff accepted" if accepted else "Waiting for staff"
 
 
-def may_accept(user, assigned, fallback, owner):
-    if fallback:
-        return user["role"] == "supervisor" and owner in (None, user["username"])
-    return user["role"] == "triage_nurse" and user["username"] == assigned
+def may_accept(user, owner):
+    """Any desk may take a handoff nobody has taken yet, and the one who took it may join again."""
+    return owner in (None, user["username"])
 
 
 async def microphone_connected(livekit, call, identity):
@@ -85,10 +80,8 @@ async def inspect_connection(livekit, call, owner, urgent, fallback):
             lost_at <= now() - %s * interval '1 second',
             coalesce(CASE WHEN fallback_at IS NOT NULL THEN accepted_at END,triage_at,requested_at)
                 <= now() - %s * interval '1 second',
-            ((triage_at IS NOT NULL AND fallback_at IS NULL AND assigned_nurse IS NOT NULL
-                AND NOT EXISTS (SELECT 1 FROM staff_accounts WHERE username=assigned_nurse AND active AND role='triage_nurse'))
-             OR (accepted_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM staff_accounts WHERE username=accepted_by AND active
-                AND (fallback_at IS NULL OR role='supervisor')))),media_identity
+            (accepted_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM staff_accounts WHERE username=accepted_by AND active)),
+            media_identity
             FROM handoffs WHERE call_id=%s AND ended_at IS NULL AND resolved_at IS NULL
             AND accepted_by IS NOT DISTINCT FROM %s AND (triage_at IS NOT NULL)=%s
             AND (fallback_at IS NOT NULL)=%s""",
@@ -104,7 +97,7 @@ async def inspect_connection(livekit, call, owner, urgent, fallback):
             update,kind,data = "lost_at=clock_timestamp()","connection_lost",{"reason":"presence_unavailable" if connected is None else "microphone_unavailable"}
         elif (not fallback or owner) and ((lost and grace_elapsed) or (not joined and overdue)
                                           or disabled):
-            reason = "connection_lost" if lost else ("nurse_unavailable" if urgent and not fallback else "responder_unavailable") if disabled else "timeout"
+            reason = "connection_lost" if lost else "responder_unavailable" if disabled else "timeout"
             update = "fallback_at=clock_timestamp(),joined_at=NULL,lost_at=NULL,accepted_at=NULL,accepted_by=NULL,media_identity=NULL"
             kind,data = "fallback",{"reason":reason}
         else:
@@ -185,7 +178,7 @@ async def refresh(livekit):
                  AND g.checked_at<now()-interval '1 second'))""")).fetchall()
         observers = await (await db.execute("""SELECT s.identity,s.call_id,s.mode,s.username,s.connected_at IS NOT NULL,
             s.issued_at<now()-interval '60 seconds',c.closed_at IS NOT NULL OR NOT EXISTS(
-                SELECT 1 FROM staff_accounts a WHERE a.username=s.username AND a.active AND a.role='supervisor'),s.ended_at IS NOT NULL
+                SELECT 1 FROM staff_accounts a WHERE a.username=s.username AND a.active),s.ended_at IS NOT NULL
             FROM supervision_sessions s JOIN calls c ON c.id=s.call_id
             WHERE s.ended_at IS NULL OR s.issued_at>now()-interval '60 seconds' OR (s.connected_at IS NOT NULL AND c.closed_at IS NULL
                 AND s.issued_at>now()-interval '16 minutes')""")).fetchall()

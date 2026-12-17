@@ -197,6 +197,85 @@
       ],
       "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
+    },
+    {
+      "document_id": "HOSP-GUIDE-VISIT-en",
+      "title": "Hospital Guide: Visiting the Hospital",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "visit",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
+      "scope": "Outpatient front office",
+      "effective_date": "2026-01-01",
+      "sections": [
+        {
+          "heading": "Outpatient hours",
+          "fact_key": "opd_hours",
+          "search_terms": "timings timing hours open opening closed closing OPD outpatient sunday saturday weekend holiday evening morning khulta band ravivar",
+          "passage": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday."
+        },
+        {
+          "heading": "Arriving for an appointment",
+          "fact_key": "arrival",
+          "search_terms": "early arrive arrival minutes late jaldi pehle",
+          "passage": "Please arrive 15 minutes before your appointment time and check in at outpatient reception in the main lobby."
+        },
+        {
+          "heading": "Consultation fee",
+          "fact_key": "consultation_fee",
+          "search_terms": "fee fees charge charges cost price consultation rupees paisa kitna shulk",
+          "passage": "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit."
+        },
+        {
+          "heading": "Ways to pay",
+          "fact_key": "payment_methods",
+          "search_terms": "payment card cards UPI cash credit debit online gpay phonepe paytm",
+          "passage": "The billing counter accepts cash, debit and credit cards, and UPI."
+        },
+        {
+          "heading": "Insurance",
+          "fact_key": "insurance",
+          "search_terms": "insurance cashless TPA claim mediclaim beema",
+          "passage": "Insurance and cashless claims are handled at the insurance desk beside the billing counter. Bring your insurance card and photo ID."
+        },
+        {
+          "heading": "Pharmacy",
+          "fact_key": "pharmacy",
+          "search_terms": "pharmacy chemist medical store medicine shop dawai dukaan",
+          "passage": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m."
+        },
+        {
+          "heading": "Canteen",
+          "fact_key": "canteen",
+          "search_terms": "canteen cafeteria food tea coffee eat snacks khana nashta",
+          "passage": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m."
+        },
+        {
+          "heading": "Lifts",
+          "fact_key": "lifts",
+          "search_terms": "lift lifts elevator stairs",
+          "passage": "Lifts are beside the main lobby in every block. Ask at outpatient reception if you need a wheelchair."
+        },
+        {
+          "heading": "Coming with someone",
+          "fact_key": "companions",
+          "search_terms": "companion companions attendant accompany guardian saath",
+          "passage": "One companion may come with each patient. Children must come with a parent or guardian."
+        },
+        {
+          "heading": "When reports are ready",
+          "fact_key": "report_timing",
+          "search_terms": "report reports ready lab result results blood urine milegi",
+          "passage": "Most routine blood and urine reports are ready by 5 p.m. on the day of the test. Verified callers can ask on this call whether a report is ready."
+        },
+        {
+          "heading": "Getting here",
+          "fact_key": "directions",
+          "search_terms": "directions address route taxi auto bus reach pahunche rasta",
+          "passage": "Taxis and autos can drop you at the main lobby entrance. The hospital address is in your appointment confirmation SMS."
+        }
+      ]
     }
   ]
 }

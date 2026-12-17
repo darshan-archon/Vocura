@@ -197,6 +197,85 @@
       ],
       "scope": "Outpatient front office",
       "effective_date": "2026-01-01"
+    },
+    {
+      "document_id": "HOSP-GUIDE-VISIT-hi",
+      "title": "अस्पताल गाइड: अस्पताल आना",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "visit",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
+      "scope": "Outpatient front office",
+      "effective_date": "2026-01-01",
+      "sections": [
+        {
+          "heading": "ओपीडी का समय",
+          "fact_key": "opd_hours",
+          "search_terms": "समय टाइमिंग खुलता खुला बंद ओपीडी रविवार शनिवार छुट्टी timing open sunday khulta samay ravivar",
+          "passage": "ओपीडी क्लिनिक सोमवार से शनिवार सुबह साढ़े नौ से दोपहर एक बजे तक चलते हैं, और कुछ क्लिनिक शाम चार से छह बजे तक भी खुलते हैं। रविवार को ओपीडी बंद रहती है।"
+        },
+        {
+          "heading": "अपॉइंटमेंट पर पहुँचना",
+          "fact_key": "arrival",
+          "search_terms": "पहले कितना जल्दी मिनट देर early arrive jaldi pehle",
+          "passage": "कृपया अपॉइंटमेंट के समय से 15 मिनट पहले पहुँचें और मुख्य लॉबी में ओपीडी रिसेप्शन पर चेक इन करें।"
+        },
+        {
+          "heading": "परामर्श शुल्क",
+          "fact_key": "consultation_fee",
+          "search_terms": "शुल्क फीस कितना पैसा खर्च रुपये परामर्श fee kitna shulk charge",
+          "passage": "ओपीडी परामर्श शुल्क 500 रुपये है, जो मुलाकात के बाद बिलिंग काउंटर पर दिया जाता है।"
+        },
+        {
+          "heading": "भुगतान के तरीके",
+          "fact_key": "payment_methods",
+          "search_terms": "भुगतान कार्ड यूपीआई नकद कैश ऑनलाइन payment card upi cash",
+          "passage": "बिलिंग काउंटर पर नकद, डेबिट और क्रेडिट कार्ड, और यूपीआई से भुगतान होता है।"
+        },
+        {
+          "heading": "बीमा",
+          "fact_key": "insurance",
+          "search_terms": "बीमा इंश्योरेंस कैशलेस क्लेम मेडिक्लेम insurance cashless beema claim",
+          "passage": "बीमा और कैशलेस क्लेम बिलिंग काउंटर के पास बीमा डेस्क पर होते हैं। अपना बीमा कार्ड और फोटो पहचान पत्र साथ लाएँ।"
+        },
+        {
+          "heading": "दवाई की दुकान",
+          "fact_key": "pharmacy",
+          "search_terms": "दवाई दवा दुकान फार्मेसी केमिस्ट मेडिकल स्टोर pharmacy dawai dukaan chemist",
+          "passage": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।"
+        },
+        {
+          "heading": "कैंटीन",
+          "fact_key": "canteen",
+          "search_terms": "कैंटीन खाना चाय नाश्ता कॉफी भोजन canteen khana chai nashta",
+          "passage": "कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है।"
+        },
+        {
+          "heading": "लिफ्ट",
+          "fact_key": "lifts",
+          "search_terms": "लिफ्ट एलिवेटर सीढ़ी lift elevator",
+          "passage": "हर ब्लॉक में मुख्य लॉबी के पास लिफ्ट है। व्हीलचेयर चाहिए तो ओपीडी रिसेप्शन पर बताएँ।"
+        },
+        {
+          "heading": "साथ में कोई",
+          "fact_key": "companions",
+          "search_terms": "साथी अभिभावक attendant companion",
+          "passage": "हर मरीज के साथ एक व्यक्ति आ सकता है। बच्चों के साथ माता-पिता या अभिभावक का आना ज़रूरी है।"
+        },
+        {
+          "heading": "रिपोर्ट कब मिलेगी",
+          "fact_key": "report_timing",
+          "search_terms": "रिपोर्ट मिलेगी तैयार नतीजा खून पेशाब report milegi ready result",
+          "passage": "खून और पेशाब की ज़्यादातर सामान्य रिपोर्ट जाँच वाले दिन शाम पाँच बजे तक तैयार हो जाती हैं। पहचान की पुष्टि के बाद आप इसी कॉल पर पूछ सकते हैं कि रिपोर्ट तैयार है या नहीं।"
+        },
+        {
+          "heading": "अस्पताल कैसे पहुँचें",
+          "fact_key": "directions",
+          "search_terms": "पहुँचें पहुंचें पहुँचना पता रास्ता टैक्सी ऑटो बस address rasta pahunche",
+          "passage": "टैक्सी और ऑटो आपको मुख्य लॉबी के प्रवेश पर छोड़ सकते हैं। अस्पताल का पता आपके अपॉइंटमेंट की पुष्टि वाले एसएमएस में है।"
+        }
+      ]
     }
   ]
 }

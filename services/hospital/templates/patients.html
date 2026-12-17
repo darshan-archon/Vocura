@@ -14,7 +14,7 @@
   {% for p in rows %}
   <tr><td><a href="/patients/{{ p.id }}">{{ p.full_name }}</a></td><td>{{ p.mrn }}</td><td>{{ p.date_of_birth | age }}</td>
     <td>{{ p.sex or "" }}</td><td>{{ p.phone }}</td>
-    <td>{% if p.registered_via == 'voice reception' %}<span class="badge voice">Voice reception</span>{% else %}Front desk{% endif %}</td></tr>
+    <td>{% if p.registered_via == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

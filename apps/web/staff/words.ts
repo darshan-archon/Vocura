@@ -9,8 +9,8 @@ const OPERATION: Record<string, string> = {book: 'Booked an appointment', resche
 const PURPOSE: Record<string, string> = {book: 'to book', reschedule: 'to reschedule', cancel: 'to cancel', status: 'about bills and reports',
   identify: '', visit: 'about a visit'}
 const MODE: Record<string, string> = {listen: 'is listening in', join: 'joined the call', takeover: 'took over the call'}
-const REASON: Record<string, string> = {slot_taken: 'the time was just taken', no_coverage: 'no nurse on duty', timeout: 'nobody accepted in time',
-  connection_lost: 'staff connection dropped', nurse_unavailable: 'the nurse signed out', responder_unavailable: 'the responder signed out'}
+const REASON: Record<string, string> = {slot_taken: 'the time was just taken', timeout: 'staff did not join in time',
+  connection_lost: 'staff connection dropped', responder_unavailable: 'the staff member signed out', nurse_unavailable: 'the staff member signed out'}
 
 const text = (value: unknown) => typeof value === 'string' ? value.replace(/_/g, ' ') : ''
 const when = (value: unknown) => typeof value === 'string' && /^\d{4}-\d\d-\d\d[T ]\d/.test(value) ? slotFull(value.replace(' ', 'T')) : ''
@@ -34,17 +34,19 @@ export function say(event: CallEvent): [Actor, string] | null {
     case 'knowledge.abstained': return ['ai', 'Had no approved answer and offered a person']
     case 'knowledge.conflict': return ['system', 'Two guide sources disagree']
     case 'handoff.requested': return ['ai', 'Asked for a person: ' + (text(d.reason) || 'staff help').toLowerCase()]
-    case 'handoff.alerted': return ['system', d.fallback ? 'Alerted the supervisors' : 'Alerted ' + (text(d.nurse) || 'the nurse on duty')]
-    case 'handoff.fallback': return d.reason === 'no_coverage' ? null : ['system', 'Moved to supervisors: ' + (REASON[String(d.reason)] ?? text(d.reason))]
+    case 'handoff.alerted': return ['system', 'Alerted every desk']
+    case 'handoff.paged': return ['system', 'Nobody answered yet, so staff phones were alerted']
+    case 'handoff.repaged': return ['system', 'Still waiting, so staff phones were alerted again']
+    case 'handoff.fallback': return d.reason === 'no_coverage' ? null : ['system', 'Back to every desk: ' + (REASON[String(d.reason)] ?? text(d.reason))]
     case 'handoff.accepted': return ['staff', (text(d.by) || 'Staff') + ' accepted']
     case 'handoff.joined': return ['staff', 'Staff is talking to the caller']
     case 'handoff.resolved': return ['staff', (text(d.by) || 'Staff') + ' closed the handoff']
     case 'handoff.handback': return ['staff', 'Handed the caller back to Vocura']
     case 'handoff.connection_lost': return ['system', 'Staff connection dropped']
     case 'handoff.failed': return ['system', 'Handoff failed']
-    case 'supervision.connected': return ['staff', (text(d.by) || 'A supervisor') + ' ' + (MODE[String(d.mode)] ?? 'joined')]
-    case 'supervision.left': return ['staff', (text(d.by) || 'A supervisor') + ' left the call']
-    case 'supervision.failed': return ['system', 'Supervisor could not connect']
+    case 'supervision.connected': return ['staff', (text(d.by) || 'Staff') + ' ' + (MODE[String(d.mode)] ?? 'joined')]
+    case 'supervision.left': return ['staff', (text(d.by) || 'Staff') + ' left the call']
+    case 'supervision.failed': return ['system', 'Staff could not connect']
     default: return null
   }
 }

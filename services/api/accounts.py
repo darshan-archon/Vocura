@@ -23,10 +23,11 @@ def create(db, username, role, password):
 
 
 def bootstrap(db):
+    # Two named desk logins from the environment. There is one desk role, so both get the same rights.
     if os.environ["RECEPTION_LOGIN"].strip() == os.environ["SUPERVISOR_LOGIN"].strip():
-        raise RuntimeError("Use distinct named logins for the two roles")
-    for prefix, role in (("RECEPTION", "receptionist"), ("SUPERVISOR", "supervisor")):
-        create(db, os.environ[prefix+"_LOGIN"], role, os.environ[prefix+"_PASSWORD"])
+        raise RuntimeError("Use two distinct named desk logins")
+    for prefix in ("RECEPTION", "SUPERVISOR"):
+        create(db, os.environ[prefix+"_LOGIN"], "receptionist", os.environ[prefix+"_PASSWORD"])
 
 
 def authenticate(username, password):
@@ -41,13 +42,13 @@ def authenticate(username, password):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("username")
-    parser.add_argument("action", choices=["receptionist", "supervisor", "triage_nurse", "disable"])
+    parser.add_argument("action", choices=["create", "disable"])
     args = parser.parse_args()
     with psycopg.connect() as db:
         if args.action == "disable":
             result = db.execute("UPDATE staff_accounts SET active=false,on_duty=false WHERE username=%s RETURNING username",
                                 (args.username,)).fetchone()
         else:
-            result = create(db, args.username, args.action, getpass.getpass("New staff password: "))
+            result = create(db, args.username, "receptionist", getpass.getpass("New staff password: "))
         if not result:
             raise SystemExit("No account changed. Check the username.")

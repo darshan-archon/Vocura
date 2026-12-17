@@ -1,8 +1,8 @@
 """Recover what a turn became when its HTTP response never reached the worker."""
 import httpx
 
-FALLBACK = ("I could not verify the booking status. Please ask the front desk to check.",
-            "बुकिंग की स्थिति सत्यापित नहीं हो सकी। कृपया रिसेप्शन से संपर्क करें।")
+FALLBACK = ("I could not verify the booking status. Please say speak to staff and they will check.",
+            "बुकिंग की स्थिति सत्यापित नहीं हो सकी। कृपया कहें, स्टाफ से बात कराएँ, वे जाँच कर देंगे।")
 
 
 async def recovered_reply(client, call_id, turn_id, headers, hindi):

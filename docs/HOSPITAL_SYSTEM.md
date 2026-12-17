@@ -23,9 +23,9 @@ flowchart LR
   api --> conn[Hospital connector<br/>hospital_link.py, hospital_desk.py]
   conn -- "REST + API key" --> his[Hospital system API]
   his --> hdb[(Hospital database)]
-  hstaff([Hospital front desk]) --> hui[Hospital system screens]
+  hstaff([Hospital staff]) --> hui[Hospital system screens]
   hui --> his
-  vstaff([Vocura supervisor]) --> console[Vocura staff console]
+  vstaff([Hospital staff at a Vocura desk]) --> console[Vocura staff desk]
   console --> api
   api --> vdb[(Vocura database)]
 ```
@@ -94,12 +94,12 @@ Reads for the staff desk (Vocura's `/api/staff/desk/*` passes them on, signed-in
 | `GET /schedule?day=` | The day book: every doctor's slots with who is booked, the state of the visit and who booked it |
 | `GET /today` | Vocura's share of today: bookings, registrations and messages |
 | `GET /messages?patient=` | The SMS log; phone numbers masked |
-| `GET /activity` | What the front desk did in the hospital system (check-in, seen, missed, blocked slots), with the patient |
+| `GET /activity` | What hospital staff did in the hospital system (check-in, seen, missed, blocked slots), with the patient |
 | `GET /patients?q=`, `GET /patients/{id}` | Find a patient by name, MRN or last four phone digits; one patient's visits, bills and reports |
 
 ## The connector inside Vocura
 
-`services/api/hospital_link.py` wraps the API above; `services/api/hospital_desk.py` holds the voice front desk (identification, registration, codes, check, move, cancel, bill and report). Vocura keeps its local tables as a working copy; the hospital system decides. Connected mode is on when `HOSPITAL_API_URL` is set, which `compose.yaml` does for the running API (`http://hospital:8100`); set `HOSPITAL_API_URL=` (empty) in `.env` to run stand-alone.
+`services/api/hospital_link.py` wraps the API above; `services/api/hospital_desk.py` holds the voice reception (identification, registration, codes, check, move, cancel, bill and report). Vocura keeps its local tables as a working copy; the hospital system decides. Connected mode is on when `HOSPITAL_API_URL` is set, which `compose.yaml` does for the running API (`http://hospital:8100`); set `HOSPITAL_API_URL=` (empty) in `.env` to run stand-alone.
 
 **Catalogue sync.** At start and every 5 minutes the connector reads departments, doctors and slots into `clinics` and `slots` (each doctor becomes a clinic `h-<code>`; Vocura's own two demo clinics are switched off). Every 2 seconds it follows `/changes`, so a slot booked or blocked at the front desk stops being offered within seconds.
 
@@ -130,22 +130,26 @@ sequenceDiagram
 
 The idempotency key makes a retry of the same turn book once, which is the guarantee the current outcome check (`/internal/calls/{call}/outcome`) already gives inside Vocura.
 
-**When the switch is off.** The connector gets `integration_disabled`. Vocura answers, says the front desk will take the call, and opens a routine handoff, which is how the hospital works without Vocura.
+**When the switch is off.** The connector gets `integration_disabled`. Vocura still answers and still answers questions, but books nothing: a caller who wants an appointment hears that a staff member will take the call, and Vocura opens a routine handoff, which is how the hospital works without Vocura.
+
+**The hospital's own record of Vocura.** Every request Vocura makes carries an `X-Vocura-Source` header (`call`, `messages`, `sync`). The hospital keeps them for 14 days in `api_log` and shows them on its Integrations screen in plain words: what Vocura did, for which patient, why (on a call or a patient message), the result and how long it took, with the raw request under Details. Background timetable reads are summarised in one line rather than listed.
 
 ## The staff desk
 
-One desk at `/staff` for reception, triage nurses and supervisors; what each can do depends on the role. Every caller and patient is shown by name and MRN.
+One desk at `/staff`, the same for every member of hospital staff who signs in. There are no roles: whoever is at a desk can accept an urgent caller, listen in, join or take over a call, and record what happened. Every caller and patient is shown by name and MRN.
 
 | Page | What it shows |
 |---|---|
-| Live | Who is on the line, who needs a person, the next visits in the hospital and one feed of what Vocura, staff and the front desk did |
-| Appointments | The hospital's day book as a slot grid per doctor, Vocura's bookings in violet; or as a list |
-| Follow-ups | Reminders, after-visit and missed-visit messages that Vocura drafts from the day book, in the patient's language. A supervisor approves each one (or all of a kind); the visit is checked again just before sending. A supervisor can set a kind to send automatically later |
-| Patients | Search the hospital's records; one patient's visits, calls with Vocura and messages |
-| Hospital link | Whether the link is on, how the two systems connect, and every request Vocura made, for which patient, with result and time |
-| Settings (supervisor) | The nurse on duty and how urgent callers reach a person |
+| Live | Who is on the line, who needs a person (with what the caller last said), today's call count, the next visits in the hospital and one feed of what Vocura and staff did |
+| Calls | Every call by day: who rang, what they asked, what came of it (booked, moved, answered, passed to staff, urgent), language and length. Open one to read the transcript in order, with the steps Vocura took (a booking, a guide answer, a handoff) between the lines, and how fast each reply came. Private answers (phone numbers, dates of birth, codes) are masked. A side panel lists questions Vocura could not answer this week, so the hospital guide can be extended |
+| Appointments | The hospital's appointment book laid out like the hospital's own: time down the side, a column per doctor, each booked cell with the patient's name, MRN and visit type; Vocura's bookings carry a violet edge. Or a plain list |
+| Patients | Search the hospital's records; one patient's visits, calls with Vocura (each opens its transcript) and messages, including the ones about to go out |
+| Messages | Reminders (24 hours before), after-visit and missed-visit messages go out on their own, in the patient's language. They only say what to bring, where to go and when to call: never anything about medicines or treatment. Staff can read, stop or send one early, and pause a whole kind. Nothing goes out between 9 p.m. and 8 a.m.; each visit is checked again just before its message is sent |
+| Settings | How urgent callers reach a person, how many questions Vocura answers instantly, and the state of the hospital connection |
 
-**Urgent callers when nobody is looking.** An urgent caller rings the nurse on duty first, then supervisors after 90 seconds. Every open desk shows a red band on every page with a timer and who has been alerted, plays a chime every few seconds, flashes the tab title and, if allowed, shows a pop-up (reason only, no patient details). `/wall` is a full-screen view for a TV at the nurse station that turns red and rings. Set `PAGER_URL` to an [ntfy](https://ntfy.sh) topic address and phones subscribed to it get a push, again without patient details.
+**Urgent callers when nobody is looking.** An urgent caller alerts every open desk at once; the first to accept takes the call and the others stop ringing. Each desk shows a red band on every page with a timer, what the caller said and who has been alerted, plays a chime every few seconds, flashes the tab title and, if allowed, shows a pop-up (reason only, no patient details). `/wall` is a full-screen view for a TV that turns red and rings. If nobody accepts within a minute, staff phones get a push (set `PAGER_URL` to an [ntfy](https://ntfy.sh) topic address; again without patient details), and again at three minutes. If the person who accepted has not joined after 90 seconds, the caller goes back to every desk. Callers are always told to ring 112 in an emergency.
+
+**Instant answers.** Common questions (timings, parking, documents, fees, pharmacy, canteen and the like, in English and Hindi) are answered from Vocura's own memory once the language model has given the same answer twice, so they skip the language model's wait (about 1.5 seconds on a fast machine, several seconds on a laptop) and come back in tens of milliseconds. Only a fingerprint of the question is stored, never the caller's words; answers the model gave differently are never reused; urgent wording is always checked first.
 
 ## Identifying callers by voice
 
@@ -163,7 +167,7 @@ This replaces the "Already a patient? Verify online" panel, the staff-issued ret
 2. Switch the integration on.
 3. Browser call in Hindi: "मुझे कल सुबह आँखों के डॉक्टर को दिखाना है". The receptionist asks for the mobile number and date of birth, offers a time, the caller says yes.
 4. Back in the hospital system: the appointment is in the book with the voice-reception badge, and the confirmation SMS is in Messages.
-5. An urgent call ("my chest hurts and I can't breathe") goes straight to the nurse handoff in the Vocura console, and nothing is booked.
+5. An urgent call ("my chest hurts and I can't breathe") rings every Vocura desk at once, and nothing is booked. Afterwards, the call's transcript is on the Calls page.
 
 ## Build order
 

@@ -1,4 +1,4 @@
-// Staff sign-in for the console. Credentials live in this tab's sessionStorage, so a supervisor and a nurse can be
+// Staff sign-in for the console. Credentials live in this tab's sessionStorage, so two staff members can be
 // signed in side by side in two tabs, and closing the tab signs out. Every same-origin /api/staff request gets the
 // Basic header plus a marker that tells the API not to answer with the browser's native password prompt.
 
@@ -62,6 +62,5 @@ export async function signInOptions(): Promise<SignInOptions> {
   return {passwordRequired: true, accounts: []}
 }
 
-export const ROLE_LABEL: Record<string, string> = {
-  receptionist: 'Reception desk', supervisor: 'Supervisor', triage_nurse: 'Triage nurse',
-}
+// Every account is the same desk role now; older role names read the same.
+export const ROLE_LABEL: Record<string, string> = {receptionist: 'Hospital staff', supervisor: 'Hospital staff', triage_nurse: 'Hospital staff'}

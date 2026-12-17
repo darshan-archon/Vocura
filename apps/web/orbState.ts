@@ -6,8 +6,8 @@ export type CallPhase = 'idle' | 'connecting' | 'connected' | 'ended' | 'failed'
 
 // Transfer statuses reported by /api/calls/<id>/transfer. Staff (transfer) takes precedence over the agent state;
 // anything else, including 'Resolved', returns the orb to the agent state.
-export const STAFF_WAIT = new Set(['Queued', 'Accepted', 'Waiting for triage nurse', 'Nurse accepted', 'Fallback open', 'Supervisor accepted', 'Connection lost'])
-export const STAFF_ON = new Set(['Staff microphone connected', 'Triage nurse joined', 'Supervisor joined'])
+export const STAFF_WAIT = new Set(['Queued', 'Accepted', 'Waiting for staff', 'Staff accepted', 'Connection lost'])
+export const STAFF_ON = new Set(['Staff microphone connected', 'Staff joined'])
 
 // Patient status strings come from Patient's own state machine (see app.tsx). Any other text is a start-up error.
 export function callPhase(active: boolean, status: string): CallPhase {
@@ -71,19 +71,18 @@ const FAILED: Record<Lang, string> = {en: 'Could not start the call', hi: 'क�
 // Existing patient-facing Hindi for the transfer statuses (unchanged wording).
 export const TRANSFER_HI: Record<string, string> = {
   'Queued': 'कर्मचारी को बुलाया गया है।', 'Accepted': 'कर्मचारी ने अनुरोध स्वीकार किया है।', 'Staff microphone connected': 'कर्मचारी का माइक्रोफ़ोन जुड़ा है।',
-  'Connection lost': 'कर्मचारी से संपर्क टूट गया है। कॉल पर बने रहें।', 'Waiting for triage nurse': 'ट्रायाज नर्स को बुलाया गया है।',
-  'Nurse accepted': 'नर्स ने अनुरोध स्वीकार किया है। माइक्रोफ़ोन की प्रतीक्षा है।', 'Triage nurse joined': 'ट्रायाज नर्स कॉल पर जुड़ गई हैं।',
-  'Fallback open': 'अनुरोध सुपरवाइज़र के पास है। कॉल पर बने रहें।', 'Supervisor accepted': 'सुपरवाइज़र ने अनुरोध स्वीकार किया है।',
-  'Supervisor joined': 'सुपरवाइज़र कॉल पर जुड़ गए हैं।', 'Resolved': 'हैंडऑफ़ पूरा हुआ।', 'Transfer status unavailable': 'ट्रांसफ़र की स्थिति उपलब्ध नहीं है।',
+  'Connection lost': 'कर्मचारी से संपर्क टूट गया है। कॉल पर बने रहें।', 'Waiting for staff': 'अनुरोध हमारे स्टाफ के पास है। कॉल पर बने रहें।',
+  'Staff accepted': 'स्टाफ ने अनुरोध स्वीकार किया है।', 'Staff joined': 'स्टाफ कॉल पर जुड़ गए हैं।', 'Resolved': 'हैंडऑफ़ पूरा हुआ।',
+  'Transfer status unavailable': 'ट्रांसफ़र की स्थिति उपलब्ध नहीं है।',
 }
 
 export function transferText(lang: Lang, transfer: string): string {
   if (lang === 'hi') return TRANSFER_HI[transfer] ?? transfer
-  return transfer === 'Fallback open' ? 'Waiting for the supervisor to join' : transfer
+  return transfer === 'Waiting for staff' ? 'Waiting for staff to join' : transfer
 }
 
-// Label and hint for the orb. Staff states use the precise transfer text as the hint, so a receptionist is never
-// described as a nurse; the failed start-up case reuses the ended orb colour with its own label.
+// Label and hint for the orb. Staff states use the precise transfer text as the hint; the failed start-up case reuses
+// the ended orb colour with its own label.
 export function orbText(lang: Lang, state: OrbState, transfer = '', failed = false): {label: string, hint: string} {
   const [label, hint] = TEXT[lang][state]
   if (failed && state === 'ended') return {label: FAILED[lang], hint: TEXT[lang].idle[1]}
@@ -91,8 +90,7 @@ export function orbText(lang: Lang, state: OrbState, transfer = '', failed = fal
     return {label: lang === 'hi' ? 'स्टाफ से संपर्क टूटा' : 'Staff connection lost', hint: transferText(lang, transfer)}
   if (state === 'staff-wait' && transfer) return {label, hint: transferText(lang, transfer)}
   if (state === 'staff-on') {
-    if (transfer === 'Triage nurse joined') return {label: lang === 'hi' ? TRANSFER_HI[transfer].replace(/।$/, '') : 'Triage nurse joined', hint}
-    if (transfer === 'Supervisor joined') return {label: lang === 'hi' ? TRANSFER_HI[transfer].replace(/।$/, '') : 'Supervisor joined', hint}
+    if (transfer === 'Staff joined') return {label: lang === 'hi' ? TRANSFER_HI[transfer].replace(/।$/, '') : 'Staff joined', hint}
   }
   return {label, hint}
 }

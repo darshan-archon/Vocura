@@ -1,7 +1,6 @@
 import {FormEvent, useEffect, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {stamp} from '../lib/time'
-import {useLive} from './data'
 import {Empty, Note, Panel} from './parts'
 
 async function send(url: string, method: string, body?: unknown) {
@@ -16,9 +15,8 @@ type Result = {ok: boolean, text: string} | null
 
 // ---------------------------------------------------------------- Visit desk
 type Callback = {reference: string, requested_at: string, owner: string, outcome: string | null, closed_by: string | null, closed_at: string | null}
-const OUTCOMES = ['Reached patient', 'Left message', 'Unable to reach patient', 'Referred to reception']
+const OUTCOMES = ['Reached patient', 'Left message', 'Unable to reach patient', 'Passed to another staff member']
 export function VisitDesk() {
-  const {user} = useLive()
   const [requests, setRequests] = useState<Callback[] | null>(null)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<Result>(null)
@@ -56,10 +54,9 @@ export function VisitDesk() {
           {error && <p className="notice bad" role="alert">{error}</p>}
           {requests === null ? <p className="muted">Loading…</p> : open.length ? <ul className="cb-list">{open.map(c => <li key={c.reference}>
             <div className="cb-top"><code className="ref">{c.reference}</code><span className="muted">Asked {stamp(c.requested_at)}</span><span className="tag wait">Owner {c.owner}</span></div>
-            {(user.username === c.owner || user.role === 'supervisor') ? <form className="inline-form" onSubmit={e => void close(e, c.reference)}>
+            <form className="inline-form" onSubmit={e => void close(e, c.reference)}>
               <label className="field"><span>Callback outcome</span><select required name="outcome" defaultValue=""><option value="" disabled>Choose what happened</option>{OUTCOMES.map(o => <option key={o}>{o}</option>)}</select></label>
               <button className="btn primary sm">Record outcome and close</button></form>
-              : <p className="muted">Assigned to {c.owner}.</p>}
           </li>)}</ul> : <Empty icon="phone" title="No callbacks waiting">When a caller asks the hospital to call back, the request lands here with an owner.</Empty>}
           {done.length > 0 && <details className="done-list"><summary>{done.length} closed callback{done.length === 1 ? '' : 's'}</summary>
             <ul>{done.map(c => <li key={c.reference}><code className="ref">{c.reference}</code><span>{c.outcome}</span><span className="muted">{c.closed_by}{c.closed_at ? ', ' + stamp(c.closed_at) : ''}</span></li>)}</ul></details>}
@@ -104,8 +101,6 @@ function Countdown({until}: {until: number}) {
   return left ? <span className="num">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} left</span> : <span>Expired</span>
 }
 export function Verify() {
-  const {user} = useLive()
-  const supervisor = user.role === 'supervisor'
   const [actor, setActor] = useState('patient')
   const [grants, setGrants] = useState<Grant[]>([])
   const [issued, setIssued] = useState<{patient: number, code: string, until: number} | null>(null)
@@ -159,7 +154,7 @@ export function Verify() {
             <button className="btn quiet sm" onClick={() => void revoke(g.id)}>Revoke access</button></li>)}</ul>
             : <Empty icon="lock" title="No active codes">Issued codes show here until they expire or you revoke them.</Empty>}
         </Panel>
-        {supervisor && <Panel title="Supervisor records">
+        <Panel title="Patient records">
           <details className="disclose"><summary>Link a reviewed patient identity</summary>
             <form className="stack" onSubmit={e => void form(e, () => '/api/staff/identities', 'Patient identity linked.', 'Unable to link this patient and record.')}>
               <label className="field"><span>Booking or draft reference</span><input name="reference" required/></label>
@@ -176,7 +171,7 @@ export function Verify() {
             <form className="stack" onSubmit={e => void form(e, d => '/api/staff/consents/' + encodeURIComponent(String(d.record)) + '/withdraw', 'Consent withdrawn.', 'Could not withdraw consent.', false)}>
               <label className="field"><span>Consent record to withdraw</span><input name="record" required/></label>
               <button className="btn sm danger">Withdraw consent</button></form></details>
-        </Panel>}
+        </Panel>
       </div>
     </div>
   </>
@@ -186,8 +181,6 @@ export function Verify() {
 type Candidate = {patient_no: number, full_name: string, birth_date: string | null, email: string | null}
 type Review = {id: string, mode: string, full_name: string, birth_date: string, email: string, supplied_number: number | null, candidates: Candidate[]}
 export function Registry() {
-  const {user} = useLive()
-  const supervisor = user.role === 'supervisor'
   const [rows, setRows] = useState<Review[] | null>(null)
   const [note, setNote] = useState<Result>(null)
   const [mail, setMail] = useState('')
@@ -212,7 +205,7 @@ export function Registry() {
           <div className="review-who"><b>{row.full_name}</b><span>Born {row.birth_date}</span><span className="tag">{row.mode === 'register' ? 'New registration' : 'Record lookup'}</span>
             <span className="muted">{row.email}{row.supplied_number ? ', gave patient number ' + row.supplied_number : ''}</span></div>
           <table className="table mini"><thead><tr><th scope="col">Existing record</th><th scope="col">Name</th><th scope="col">Born</th><th scope="col">Contact</th></tr></thead>
-            <tbody>{row.candidates.map(c => <tr key={c.patient_no}><td className="num">{c.patient_no}</td><td>{c.full_name || 'Name unavailable'}</td><td>{c.birth_date || '—'}</td><td>{c.email || <span className="warn-text">Needs supervisor review</span>}</td></tr>)}</tbody></table>
+            <tbody>{row.candidates.map(c => <tr key={c.patient_no}><td className="num">{c.patient_no}</td><td>{c.full_name || 'Name unavailable'}</td><td>{c.birth_date || '—'}</td><td>{c.email || <span className="warn-text">Needs a staff review</span>}</td></tr>)}</tbody></table>
           <div className="pair">
             <label className="field"><span>Review decision</span><select name="choice" required defaultValue=""><option value="" disabled>Select a decision</option>
               {row.candidates.filter(c => c.email).map(c => <option key={c.patient_no} value={'use-' + c.patient_no}>Use existing patient {c.patient_no}</option>)}
@@ -224,7 +217,7 @@ export function Registry() {
         </form></li>)}</ul>
         : <Empty icon="people" title="No requests awaiting review">Clear matches are verified automatically. Only uncertain ones come here.</Empty>}
     </Panel>
-    {supervisor && <div className="split">
+    <div className="split">
       <Panel title="Add details to a legacy patient">
         <form className="stack" onSubmit={async e => {
           e.preventDefault(); const f = e.currentTarget
@@ -249,6 +242,6 @@ export function Registry() {
           <button className="btn sm">Show code</button></form>
         {mail && <p className="notice" aria-live="polite"><Icon name="key"/>{mail}</p>}
       </Panel>
-    </div>}
+    </div>
   </>
 }

@@ -123,3 +123,14 @@ table.list { width: 100%; border-collapse: collapse; background: var(--surface);
   main { padding: 14px; }
   input[name=q] { min-width: 0; width: 100%; }
 }
+
+/* Integrations: what Vocura did */
+.panel-title { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.panel-title h2 { margin: 0; }
+.api-log td.when, .api-log td.num, .api-log th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.api-log td.num, .api-log th.num { text-align: right; }
+.api-log tr.refused td { background: #FDF6F3; }
+.api-log details.tech { display: inline-block; margin-left: 8px; }
+.api-log details.tech summary { cursor: pointer; color: var(--ink-3); font-size: 12px; }
+.api-log details.tech code { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+.counts dd small { font-size: 13px; font-weight: 500; color: var(--ink-3); }

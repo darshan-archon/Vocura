@@ -5,7 +5,10 @@ hospital's software, and it can be switched off on the Integrations screen."""
 import asyncio
 import hashlib
 import hmac
+import json
 import os
+import re
+import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -14,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -66,6 +69,7 @@ async def open_new_days():
         try:
             with connect() as db:
                 extend_slots(db)
+                db.execute("DELETE FROM api_log WHERE at < now() - interval '14 days'")
         except psycopg.Error:
             pass
 
@@ -242,6 +246,90 @@ def integration(authorization: str | None = Header(None)):
 
 
 api = APIRouter(prefix="/api/v1", dependencies=[Depends(integration)])
+
+
+# ---------------------------------------------------------------- the log of what connected systems did
+
+# Each request is kept for 14 days with what it was for, in words staff understand, so hospital IT can see what Vocura
+# did and why, on the Integrations screen. A connected system says why it asked (X-Vocura-Source): "call" while a caller
+# is on the line, "messages" for patient messages, "sync" to keep its copy of the timetable current, "desk" for its
+# staff screens. Desk reads repeat every few seconds and are not kept; the change feed is only timestamped.
+ACTIONS = [
+    ("GET", r"/(departments|doctors)", "Read departments and doctors"),
+    ("GET", r"/slots", "Read open slots"),
+    ("GET", r"/patients/lookup", "Looked up a mobile number"),
+    ("POST", r"/patients/\d+/verify", "Checked a date of birth"),
+    ("POST", r"/patients", "Registered a patient"),
+    ("GET", r"/appointments", "Checked a booking outcome"),
+    ("POST", r"/appointments", "Booked an appointment"),
+    ("GET", r"/patients/\d+/appointments", "Read a patient's appointments"),
+    ("POST", r"/appointments/\d+/reschedule", "Moved an appointment"),
+    ("POST", r"/appointments/\d+/cancel", "Cancelled an appointment"),
+    ("GET", r"/appointments/\d+/status", "Read bill and report status"),
+    ("GET", r"/patients/\d+/visits", "Read recent visits"),
+    ("POST", r"/messages", "Sent an SMS"),
+    ("GET", r"/schedule", "Read the day's book"),
+    ("GET", r"/today", "Read today's totals"),
+    ("GET", r"/messages", "Read sent SMS"),
+    ("GET", r"/activity", "Read staff activity"),
+    ("GET", r"/patients", "Searched patients"),
+    ("GET", r"/patients/\d+", "Read a patient's record"),
+]
+SOURCES = ("call", "messages", "sync", "desk")
+
+
+def action_of(method, path):
+    return next((words for verb, pattern, words in ACTIONS if verb == method and re.fullmatch(pattern, path)), None)
+
+
+def ids_in(path, body):
+    """(patient id, appointment id) a request was about, from its path or its answer."""
+    patient = re.match(r"/patients/(\d+)", path)
+    visit = re.match(r"/appointments/(\d+)", path)
+    patient, visit = (int(patient[1]) if patient else None), (int(visit[1]) if visit else None)
+    if isinstance(body, dict):
+        patient = patient or body.get("patient_id") or (body.get("id") if path == "/patients" else None)
+        visit = visit or (body.get("id") if path == "/appointments" else None)
+        found = body.get("patients")
+        if isinstance(found, list) and len(found) == 1:
+            patient = found[0].get("id")
+    return patient, visit
+
+
+def remember(source, method, path, status, ms, body):
+    with connect() as db:
+        if path == "/changes":
+            db.execute("UPDATE integrations SET changes_read_at=now() WHERE name='vocura'")
+            return
+        patient, visit = ids_in(path, body)
+        error = body.get("error") if isinstance(body, dict) and status >= 300 else None
+        db.execute("""INSERT INTO api_log(source, method, path, action, status, ms, patient_id, appointment_id, error)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""", (source, method, re.sub(r"\d+", "{id}", path),
+            action_of(method, path) or f"{method} {path}", status, ms, patient, visit, error))
+
+
+@app.middleware("http")
+async def log_api(request: Request, call_next):
+    if not request.url.path.startswith("/api/v1/"):
+        return await call_next(request)
+    started = time.monotonic()
+    response = await call_next(request)
+    source = request.headers.get("x-vocura-source")
+    source = source if source in SOURCES else "other"
+    if source == "desk" or response.status_code == 401:
+        return response
+    content = b"".join([chunk async for chunk in response.body_iterator])
+    try:
+        body = json.loads(content) if content else None
+    except ValueError:
+        body = None
+    path = request.url.path.removeprefix("/api/v1")
+    try:
+        await asyncio.to_thread(remember, source, request.method, path, response.status_code,
+                                round((time.monotonic() - started) * 1000), body)
+    except psycopg.Error:
+        pass  # the log never stops a request
+    return Response(content, response.status_code, headers=dict(response.headers), media_type=response.media_type)
 
 
 def replay(db, key, action):
@@ -472,7 +560,7 @@ def message(body: Message, key: str | None = Header(None, alias="Idempotency-Key
             if not db.execute("SELECT 1 FROM patients WHERE id=%s", (body.patient_id,)).fetchone():
                 raise ApiError(404, "unknown_patient")
             send(db, body.patient_id, body.kind, body.body, "voice reception")
-            return 201, {"sent": True}
+            return 201, {"sent": True, "patient_id": body.patient_id}
         if key:
             return attempt(db, "messages:" + key, "message", write)
         status, data = write()

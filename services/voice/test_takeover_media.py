@@ -27,7 +27,7 @@ class MediaTests(IsolatedAsyncioTestCase):
         return person
 
     async def test_takeover_interrupts_and_blocks_turn_after_disconnect(self):
-        person = self.person("staff-nurse",True)
+        person = self.person("staff-desk",True)
         self.agent.sync_media()
         self.session.interrupt.assert_not_called()
         person.track_publications["mic"].muted=False
@@ -56,7 +56,7 @@ class MediaTests(IsolatedAsyncioTestCase):
 
     async def test_timeout_during_takeover_cannot_retry_the_turn(self):
         async def post(*args, **kwargs):
-            self.person("staff-nurse")
+            self.person("staff-desk")
             self.agent.sync_media()
             raise httpx.ReadTimeout("delayed")
 
@@ -99,7 +99,7 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.assertIsNone(room_role("staff-other-"+self.call,self.call))
 
     async def test_restarted_worker_checks_transfer_before_greeting(self):
-        for phase,status in ((None,None),("fallback","Fallback open"),("connected","Triage nurse joined"),("resolved","Resolved")):
+        for phase,status in ((None,None),("fallback","Waiting for staff"),("connected","Staff joined"),("resolved","Resolved")):
             self.agent.transfer_phase = None
             self.agent.media_paused = False
             self.session.reset_mock()

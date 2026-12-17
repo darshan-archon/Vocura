@@ -34,6 +34,6 @@ export async function act<T = unknown>(url: string, body?: unknown, method = 'PO
   const response = await fetch(url, {method, cache: 'no-store', headers: body === undefined ? undefined : {'Content-Type': 'application/json'},
     body: body === undefined ? undefined : JSON.stringify(body)})
   const answer = await response.json().catch(() => ({}))
-  if (!response.ok) throw Error(typeof answer.detail === 'string' ? answer.detail : response.status === 403 ? 'Only a supervisor can do this.' : 'That did not go through. Try again.')
+  if (!response.ok) throw Error(typeof answer.detail === 'string' ? answer.detail : response.status === 403 ? 'Someone else is already handling this.' : 'That did not go through. Try again.')
   return answer as T
 }

@@ -89,24 +89,20 @@ class Receptionist(Agent):
         mode = room_role(person.identity,self.room.name)
         if mode in ("listen","join") and not self.takeover_mic():
             if mode == "listen":
-                self.session.say("सुपरवाइज़र अब कॉल सुन रहे हैं।" if self.hindi else "A supervisor is now listening.")
+                self.session.say("स्टाफ का एक सदस्य अब कॉल सुन रहा है।" if self.hindi else "A staff member is now listening.")
             else:
-                self.session.say("सुपरवाइज़र बातचीत में शामिल हुए हैं।" if self.hindi else "A supervisor has joined the conversation.")
+                self.session.say("स्टाफ का एक सदस्य बातचीत में शामिल हुआ है।" if self.hindi else "A staff member has joined the conversation.")
 
     async def monitor_transfer(self,greeting):
         last = None
         first_status = True
         messages = {
-            "Supervisor accepted": ("The supervisor accepted and is connecting.", "सुपरवाइज़र ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
+            "Staff accepted": ("A staff member has accepted and is connecting.", "कर्मचारी ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
             "Accepted": ("A staff member has accepted and is connecting.", "कर्मचारी ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
             "Connection lost": ("The staff connection was lost. Please stay on the call while staff reconnect.",
                                 "कर्मचारी से संपर्क टूट गया है। कृपया कॉल पर बने रहें।"),
-            "Waiting for triage nurse": ("The on-duty triage nurse has been requested.",
-                                       "ड्यूटी पर तैनात ट्रायाज नर्स को बुलाया गया है।"),
-            "Nurse accepted": ("The triage nurse has accepted your request. Please stay on the call while they connect.",
-                               "ट्रायाज नर्स ने आपका अनुरोध स्वीकार कर लिया है। उनके जुड़ने तक कॉल पर बने रहें।"),
-            "Fallback open": ("Your request is still open with the supervisor. Stay on the call or contact the front desk directly.",
-                              "आपका अनुरोध खुला है और सुपरवाइज़र के पास है। कॉल पर बने रहें या सीधे रिसेप्शन से संपर्क करें।"),
+            "Waiting for staff": ("Your request is still open with our staff. Please stay on the call.",
+                                  "आपका अनुरोध अभी भी हमारे स्टाफ के पास खुला है। कृपया कॉल पर बने रहें।"),
         }
         url = f"http://api:8000/internal/calls/{self.room.name}/transfer"
         async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS) as client:
@@ -125,7 +121,9 @@ class Receptionist(Agent):
                     if state is None and not self.human_in_control():
                         self.session.say(greeting, allow_interruptions=True)
                     first_status = False
-                if state != last and state in messages and not self.takeover_mic():
+                # An urgent request starts open to every desk; the reply already told the caller staff are coming.
+                opening = state == "Waiting for staff" and last in (None, "Queued")
+                if state != last and state in messages and not opening and not self.takeover_mic():
                     self.session.say(messages[state][int(self.hindi)])
                 last = state
                 await asyncio.sleep(2)

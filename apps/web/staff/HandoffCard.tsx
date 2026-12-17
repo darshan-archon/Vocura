@@ -12,10 +12,10 @@ export function Ticker({since, prefix = ''}: {since?: string, prefix?: string}) 
   return <span className="ticker num" title="Time since the caller asked for staff">{prefix}{elapsed(start, now)}</span>
 }
 
-const STEPS = ['Queued', 'Alert delivered', 'Accepted', 'Joining', 'Joined']
-const REACHED: Record<string, number> = {requested: 0, alerted: 1, accepted: 2, joined: 4}
+const STEPS = ['Queued', 'Accepted', 'Joining', 'Joined']
+const REACHED: Record<string, number> = {requested: 0, accepted: 1, joined: 3}
 export function Steps({item, stage}: {item: Handoff, stage: string}) {
-  const steps = STEPS.filter(step => step !== 'Alert delivered' || item.destination || stage === 'Alert delivered')
+  const steps = STEPS
   const bad = stage === 'Failed or timed out' || stage === 'Connection lost'
   const reachedFull = Math.max(-1, ...item.history.map(event => REACHED[event.kind] ?? -1))
   // the last shown step the server has confirmed (-1: none yet)
@@ -32,40 +32,47 @@ export function Steps({item, stage}: {item: Handoff, stage: string}) {
 }
 
 // Who has been told about an urgent caller, and what happens next if nobody answers. Read from the handoff's own
-// events, so it shows what really happened rather than what should have.
+// events, so it shows what really happened rather than what should have. Every desk is alerted at once; phones are
+// alerted when nobody has accepted after `phonesAfter` seconds, and again later.
+const REPAGE_AFTER = 180
 export function Ladder({item, phones}: {item: Handoff, phones: boolean | null}) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
-  const find = (kind: string) => item.history.find(event => event.kind === kind)
-  const alerted = find('alerted'), fallback = find('fallback'), answered = find('joined') ?? find('accepted')
-  const nurse = alerted && !alerted.detail.fallback ? String(alerted.detail.nurse || item.assignedNurse || 'Nurse on duty') : null
-  const toSupervisors = Boolean(fallback || alerted?.detail.fallback)
-  const due = alerted && item.escalatesAt ? Date.parse(alerted.at) + item.escalatesAt * 1000 : NaN
-  const left = Number.isNaN(due) ? null : Math.max(0, due - now)
+  const find = (kind: string) => [...item.history].reverse().find(event => event.kind === kind)
+  const asked = item.history[0], alerted = find('alerted'), paged = find('paged'), repaged = find('repaged')
+  const back = find('fallback'), answered = find('joined') ?? find('accepted')
+  const start = Date.parse((alerted ?? asked)?.at ?? '')
+  const due = (seconds: number) => Number.isNaN(start) ? null : Math.max(0, start + seconds * 1000 - now)
+  const left = item.phonesAfter != null ? due(item.phonesAfter) : null
+  const leftAgain = due(REPAGE_AFTER)
   const steps: {label: string, note: string, state: 'done' | 'now' | 'next' | 'off'}[] = [
-    {label: 'Vocura asked for a person', note: item.history[0] ? clock(item.history[0].at) : '', state: 'done'},
-    nurse ? {label: nurse + ' alerted', note: phones ? 'every desk and phone' : 'every open desk', state: answered || toSupervisors ? 'done' : 'now'}
-      : {label: 'No nurse on duty', note: 'went straight to supervisors', state: 'off'},
-    {label: 'Supervisors alerted', note: toSupervisors ? (fallback ? clock(fallback.at) : 'now') : left !== null ? 'in ' + elapsed(now - left, now) : 'if nobody answers',
-      state: toSupervisors ? (answered ? 'done' : 'now') : 'next'},
-    {label: phones ? 'Phones rang' : 'Phone alerts off', note: phones ? 'every alert above' : 'set up in Settings', state: phones ? (alerted ? 'done' : 'next') : 'off'},
+    {label: 'Vocura asked for staff', note: asked ? clock(asked.at) : '', state: 'done'},
+    {label: 'Every desk alerted', note: alerted ? clock(alerted.at) : 'now', state: answered ? 'done' : alerted ? 'now' : 'next'},
   ]
-  if (answered) steps.push({label: (item.owner ?? 'Staff') + ' answered', note: clock(answered.at), state: 'done'})
+  if (!phones) steps.push({label: 'Phone alerts off', note: 'set up in Settings', state: 'off'})
+  else {
+    steps.push({label: 'Staff phones alerted', note: paged ? clock(paged.at) : answered ? 'not needed' : left !== null ? 'in ' + elapsed(now - left, now) : 'if nobody answers',
+      state: paged ? 'done' : answered ? 'off' : 'next'})
+    if (paged && !answered) steps.push({label: 'Phones alerted again', note: repaged ? clock(repaged.at) : leftAgain !== null ? 'in ' + elapsed(now - leftAgain, now) : '',
+      state: repaged ? 'done' : 'next'})
+  }
+  if (back) steps.push({label: 'Back to every desk', note: clock(back.at), state: answered && Date.parse(answered.at) > Date.parse(back.at) ? 'done' : 'now'})
+  if (answered && (!back || Date.parse(answered.at) > Date.parse(back.at))) steps.push({label: (item.owner ?? 'Staff') + ' answered', note: clock(answered.at), state: 'done'})
   return <ol className="ladder" aria-label="Who has been alerted">{steps.map(step => <li key={step.label} className={step.state}>
     <i aria-hidden="true">{step.state === 'done' ? <Icon name="check"/> : step.state === 'off' ? <Icon name="x"/> : null}</i>
     <b>{step.label}</b><small className="num">{step.note}</small></li>)}</ol>
 }
 
-export default function HandoffCard({item, compact, nurse, phones = null}: {item: Handoff, compact?: boolean, nurse?: boolean, phones?: boolean | null}) {
+export default function HandoffCard({item, compact, phones = null}: {item: Handoff, compact?: boolean, phones?: boolean | null}) {
   const {accept, resolve, connection, joining, failed, setTimeline, stageOf} = useLive()
   const stage = stageOf(item)
   const urgent = item.urgency === 'Urgent'
   const review = item.urgency === 'Needs review'
   const tone = urgent ? 'urgent' : review ? 'review' : 'routine'
   const busy = connection.joined || joining !== null
-  const context = [...Object.entries(item.context), ...(item.assignedNurse ? [['Assigned nurse', item.assignedNurse]] : []), ...(item.owner ? [['Taken by', item.owner]] : [])]
-  const nurseOutcome = item.destination === 'Triage nurse'
+  const context = [...Object.entries(item.context), ...(item.owner ? [['Taken by', item.owner]] : [])]
   const acceptable = item.canAccept && !item.ended && stage !== 'Joined'
+  const said = item.lastSaid ?? []
   return <li className={'hcard ' + tone + (item.ended ? ' ended' : '')} data-call={item.call} data-stage={stage}>
     <div className="hcard-band">
       <span className={'tag ' + (urgent ? 'urgent' : review ? 'wait' : 'ai')}>{(urgent || review) && <Icon name="alert"/>}{item.urgency}</span>
@@ -75,21 +82,20 @@ export default function HandoffCard({item, compact, nurse, phones = null}: {item
     <div className="hcard-body">
       <p className="hcard-reason">{item.reason}</p>
       {item.summary && item.summary !== item.reason && <p className="hcard-summary">{item.summary}</p>}
+      {said.length > 0 && <figure className="hcard-said"><figcaption>Caller said</figcaption>
+        <ol>{said.map((line, i) => <li key={i}>“{line}”</li>)}</ol></figure>}
       {!compact && context.length > 0 && <dl className="facts">{context.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
-      <div className="hcard-state">
-        {item.destination && !compact && <span className="route"><Icon name="right"/>Routed to {item.destination}</span>}
-        <span className="state-text">{item.ended ? 'Caller hung up' : item.state}</span>
-      </div>
+      <div className="hcard-state"><span className="state-text">{item.ended ? 'Caller hung up' : item.owner && !item.canAccept ? item.owner + ' has this call' : item.state}</span></div>
       {urgent && !item.ended && !compact ? <Ladder item={item} phones={phones}/> : <Steps item={item} stage={stage}/>}
       {failed[item.call] && <p className="why"><Icon name="alert"/>Last attempt: {failed[item.call]}</p>}
       {item.canResolve && <form className="resolve" onSubmit={e => { e.preventDefault(); void resolve(item.call, new FormData(e.currentTarget).get('note')) }}>
-        <p className="resolve-head" role="alert"><Icon name="flag"/>{nurseOutcome ? 'Record the handoff outcome' : 'Supervisor follow-up required'}</p>
-        <label className="field"><span>Outcome</span><input name="note" required maxLength={500} placeholder={nurseOutcome ? 'What you advised or arranged' : 'What happened and who followed up'}/></label>
-        <button className="btn primary sm">{nurseOutcome ? 'Complete handoff' : 'Resolve fallback'}</button>
+        <p className="resolve-head" role="alert"><Icon name="flag"/>Record what happened</p>
+        <label className="field"><span>Outcome</span><input name="note" required maxLength={500} placeholder="What you arranged, or who will follow up"/></label>
+        <button className="btn primary sm">Mark resolved</button>
       </form>}
       <div className="hcard-acts">
-        {acceptable && <button className={'btn ' + (urgent ? 'danger' : 'primary') + (nurse ? ' lg' : '')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and join</button>}
-        {acceptable && nurse && <span className="muted">Joins with your microphone on.</span>}
+        {acceptable && <button className={'btn ' + (urgent ? 'danger lg' : 'primary')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and talk</button>}
+        {acceptable && urgent && <span className="muted">Joins with your microphone on.</span>}
         <button className="btn quiet sm" aria-label={'What happened on the call with ' + (item.patient?.name ?? 'this caller')} onClick={() => setTimeline(item.call)}><Icon name="clock"/>Call details</button>
       </div>
     </div>

@@ -34,19 +34,8 @@ try{
   const lead=await leadContext.newPage()
   await lead.goto('http://localhost:5173/staff')
   await lead.getByText('Live',{exact:true}).waitFor()
-  assert.equal((await (await lead.request.get('http://localhost:5173/api/staff/session')).json()).role,'supervisor')
+  assert.equal((await (await lead.request.get('http://localhost:5173/api/staff/session')).json()).username,config.SUPERVISOR_LOGIN)
   assert.equal((await (await staff.request.get('http://localhost:5173/api/staff/session')).json()).username,config.RECEPTION_LOGIN)
-  let nurse
-  if(process.env.CHECK_URGENT==='1'){
-    const username=process.env.TEST_NURSE_LOGIN,password=process.env.TEST_NURSE_PASSWORD
-    assert.ok(username&&password,'Supply disposable TEST_NURSE_LOGIN and TEST_NURSE_PASSWORD')
-    const duty=await (await lead.request.get('http://localhost:5173/api/staff/triage-duty')).json()
-    assert.equal(duty.assigned,username,'Select the test nurse under Triage coverage')
-    const nurseContext=await browser.newContext({httpCredentials:{username,password,origin:'http://localhost:5173'}})
-    nurse=await nurseContext.newPage()
-    await nurse.goto('http://localhost:5173/staff')
-    await nurse.getByRole('heading',{name:'Needs a person'}).waitFor()
-  }
   const callerContext=await browser.newContext()
   const patient=await callerContext.newPage()
   await callerContext.grantPermissions(['microphone','local-network-access'],{origin:'http://localhost:5173'})
@@ -133,7 +122,7 @@ try{
     await hear(/स्लॉट है/)
     await speakHindi('मेरे सीने में दर्द है।')
     await hear(/कॉल पर जुड़ने के लिए बुलाया/)
-    await staff.locator('li').filter({hasText:'Urgency or distress'}).first().getByText(/Waiting for triage nurse|Fallback open/).waitFor()
+    await staff.locator('li').filter({hasText:'Urgency or distress'}).first().getByText(/Queued|Waiting for staff/).waitFor()
     assert.equal(await count(),before)
     console.log('PASS: Hindi synthetic voice reached booking offer and urgent staff queue.')
     await browser.close()
@@ -157,25 +146,25 @@ try{
     const request=responder.locator('li').filter({hasText:urgent?'Urgency or distress':'Caller requested staff'}).first()
     let fallbackCall
     if(urgent){
-      await request.getByText(/Waiting for triage nurse|Fallback open/).waitFor()
+      await request.getByText(/Queued|Waiting for staff/).waitFor()
       const queue=await (await staff.request.get('http://localhost:5173/api/staff/handoffs')).json()
       const added=queue.filter(item=>!existingCalls.has(item.call)&&item.reason==='Urgency or distress')
       assert.equal(added.length,1)
       fallbackCall=added[0].call
-      // Accept the request, then leave the issued room token unused to simulate failed transport.
-      const accepted=await nurse.request.post('http://localhost:5173/api/staff/handoffs/'+added[0].call+'/accept')
+      // Another desk accepts, then leaves the issued room token unused to simulate failed transport.
+      const accepted=await staff.request.post('http://localhost:5173/api/staff/handoffs/'+added[0].call+'/accept')
       assert.ok(accepted.ok())
-      await request.getByText(/Nurse accepted/).waitFor()
+      await request.getByText(/staff accepted|has this call/i).waitFor()
       await say('yes.wav')
-      await request.getByText(/Fallback open/).waitFor({timeout:105000})
+      await request.getByText(/Waiting for staff/).waitFor({timeout:105000})
       const elapsed=Date.now()-sent
       assert.ok(elapsed>=90000)
       await hear(/your request is still open/i)
       assert.equal(await count(),before)
       console.log('Urgent booking interrupted. Accepted without transport. Fallback observed after',Math.round(elapsed/1000),'seconds from spoken request. Caller received the fallback message.')
     }
-    await request.getByRole('button',{name:'Accept and join'}).click()
-    await request.getByText(/Staff microphone connected|Supervisor joined/i).waitFor({timeout:35000})
+    await request.getByRole('button',{name:'Accept and talk'}).click()
+    await request.getByText(/Staff microphone connected|Staff joined/i).waitFor({timeout:35000})
     await patient.locator('audio').nth(1).waitFor({state:'attached'})
     await responder.locator('audio').first().waitFor({state:'attached'})
     async function verifyAudio(sender,receiver,peerPrefix,hz){
@@ -208,12 +197,13 @@ try{
     await request.getByText(/Connection lost/i).first().waitFor({timeout:12000})
     if(fallbackCall){
       const endpoint='http://localhost:5173/api/staff/handoffs/'+fallbackCall+'/resolve'
-      assert.equal((await staff.request.post(endpoint,{data:{note:'role check'}})).status(),403)
-      const item=lead.locator('li').filter({hasText:'Urgency or distress'}).first()
+      // Any desk can record what happened; here the desk that did not take the call writes it up.
+      const item=staff.locator('li').filter({hasText:'Urgency or distress'}).first()
       await item.getByLabel('Outcome').fill('Synthetic caller reached by staff after timeout')
-      await item.getByRole('button',{name:'Resolve fallback'}).click()
-      await lead.waitForFunction(async id=>(await (await fetch('/api/staff/handoffs')).json()).every(h=>h.call!==id),fallbackCall)
-      console.log('PASS: supervisor saw the overdue alert and resolved it after pickup; receptionist resolution denied.')
+      await item.getByRole('button',{name:'Mark resolved'}).click()
+      await staff.waitForFunction(async id=>(await (await fetch('/api/staff/handoffs')).json()).every(h=>h.call!==id),fallbackCall)
+      assert.equal((await staff.request.post(endpoint,{data:{note:'again'}})).status(),409)
+      console.log('PASS: every desk saw the overdue alert; it was resolved after pickup and cannot be resolved twice.')
     }
     process.exitCode=0
     await browser.close()

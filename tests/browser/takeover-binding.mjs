@@ -3,9 +3,9 @@ import fs from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {chromium} from 'playwright-core'
 
-// Several urgent callers, a nurse queue that gains rows under the pointer, and an "Accept and join" action that must
-// stay bound to the call the nurse clicked. Needs the local stack (docker compose up) and a disposable nurse on duty:
-// set TEST_NURSE_LOGIN/TEST_NURSE_PASSWORD and pick that nurse under Triage coverage, as for check.mjs CHECK_URGENT.
+// Several urgent callers, a queue that gains rows under the pointer, and an "Accept and talk" action that must stay bound
+// to the call that was clicked. Needs the local stack (docker compose up) and a disposable staff login in
+// TEST_NURSE_LOGIN/TEST_NURSE_PASSWORD (any desk can accept).
 const url = 'http://localhost:5173'
 const root = new URL('../../', import.meta.url)
 const env = Object.fromEntries(fs.readFileSync(new URL('.env', root), 'utf8').split(/\r?\n/)
@@ -35,62 +35,62 @@ const fakeGrant = (room, call) => ({json: {
 
 try {
   const context = await browser.newContext({httpCredentials: {username, password, origin: url}})
-  const nurse = await context.newPage()
-  const a = await urgentCaller(nurse.request)
-  const b = await urgentCaller(nurse.request)
-  await nurse.goto(url + '/staff')
-  await nurse.getByRole('heading', {name: 'Needs a person'}).waitFor()
-  const row = call => nurse.locator(`li[data-call="${call}"]`)
+  const desk = await context.newPage()
+  const a = await urgentCaller(desk.request)
+  const b = await urgentCaller(desk.request)
+  await desk.goto(url + '/staff')
+  await desk.getByRole('heading', {name: 'Needs a person'}).waitFor()
+  const row = call => desk.locator(`li[data-call="${call}"]`)
   await row(b).waitFor()
-  const queue = nurse.locator('section').filter({has: nurse.getByRole('heading', {name: 'Needs a person'})})
+  const queue = desk.locator('section').filter({has: desk.getByRole('heading', {name: 'Needs a person'})})
   const order = async () => queue.locator('li[data-call]').evaluateAll(items => items.map(item => item.dataset.call))
 
   // Hold: while the pointer moves over the queue a new urgent call must wait at the end instead of shifting rows.
   const box = await row(a).boundingBox()
   let moving = true
-  const jiggle = (async () => { for (let i = 0; moving; i++) { await nurse.mouse.move(box.x + 30 + (i % 2) * 6, box.y + 12); await nurse.waitForTimeout(300) } })()
+  const jiggle = (async () => { for (let i = 0; moving; i++) { await desk.mouse.move(box.x + 30 + (i % 2) * 6, box.y + 12); await desk.waitForTimeout(300) } })()
   await queue.locator('ul[data-held="true"]').waitFor()
   const before = await order()
-  const c = await urgentCaller(nurse.request)
+  const c = await urgentCaller(desk.request)
   await row(c).waitFor()
   const during = await order()
   moving = false
   await jiggle
   assert.deepEqual(during.slice(0, before.length), before, 'Rows moved under the pointer during the hold')
   assert.equal(during.at(-1), c, 'The new urgent call should wait at the end while the order is held')
-  await nurse.mouse.move(5, 5)
+  await desk.mouse.move(5, 5)
   await queue.locator('ul[data-held="true"]').waitFor({state: 'detached'})
   assert.equal((await order())[0], c, 'The queue should return to server order once the hold lifts')
 
   // Accept A while D arrives: one request, for A, every Accept button disabled meanwhile, and a grant for another
   // call (B's room) must be refused without joining.
   const requests = []
-  await nurse.route('**/api/staff/handoffs/*/accept', async route => {
+  await desk.route('**/api/staff/handoffs/*/accept', async route => {
     requests.push(route.request().url())
-    await nurse.waitForTimeout(1500)
+    await desk.waitForTimeout(1500)
     await route.fulfill(fakeGrant(b, a))
   })
-  const d = urgentCaller(nurse.request)
-  await row(a).getByRole('button', {name: 'Accept and join'}).click()
-  for (const button of await queue.getByRole('button', {name: 'Accept and join'}).all()) assert.ok(await button.isDisabled())
-  await nurse.getByText('This grant does not match the selected call').first().waitFor()
+  const d = urgentCaller(desk.request)
+  await row(a).getByRole('button', {name: 'Accept and talk'}).click()
+  for (const button of await queue.getByRole('button', {name: 'Accept and talk'}).all()) assert.ok(await button.isDisabled())
+  await desk.getByText('This grant does not match the selected call').first().waitFor()
   await d
   assert.deepEqual(requests.map(r => r.split('/api/')[1]), [`staff/handoffs/${a}/accept`])
   assert.equal(await row(a).getAttribute('data-stage'), 'Failed or timed out')
   assert.notEqual(await row(b).getAttribute('data-stage'), 'Failed or timed out')
 
   // A grant whose call field names another call is refused too.
-  await nurse.unroute('**/api/staff/handoffs/*/accept')
-  await nurse.route('**/api/staff/handoffs/*/accept', route => route.fulfill(fakeGrant(a, b)))
-  await row(a).getByRole('button', {name: 'Accept and join'}).click()
-  await nurse.getByText('This grant does not match the selected call').first().waitFor()
+  await desk.unroute('**/api/staff/handoffs/*/accept')
+  await desk.route('**/api/staff/handoffs/*/accept', route => route.fulfill(fakeGrant(a, b)))
+  await row(a).getByRole('button', {name: 'Accept and talk'}).click()
+  await desk.getByText('This grant does not match the selected call').first().waitFor()
 
   // The real grant joins A only; "Joined" appears from the server's microphone evidence, and B is untouched.
-  await nurse.unroute('**/api/staff/handoffs/*/accept')
-  await row(a).getByRole('button', {name: 'Accept and join'}).click()
-  await nurse.locator(`li[data-call="${a}"][data-stage="Joined"]`).waitFor({timeout: 35000})
+  await desk.unroute('**/api/staff/handoffs/*/accept')
+  await row(a).getByRole('button', {name: 'Accept and talk'}).click()
+  await desk.locator(`li[data-call="${a}"][data-stage="Joined"]`).waitFor({timeout: 35000})
   assert.equal(await row(b).getAttribute('data-stage'), 'Alert delivered')
-  await nurse.getByText('Leave the call').click()
+  await desk.getByText('Leave the call').click()
   console.log('PASS: queue held under pointer; accept bound to the selected call; mismatched grants refused; B unchanged.')
 } finally {
   for (const {call, secret} of callers) await fetch(`${url}/api/calls/${call}/end`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret})}).catch(() => {})

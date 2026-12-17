@@ -63,10 +63,8 @@ class AuditTests(ReceptionApiCase):
         requested, alerted = events[0][1], events[1][1]
         self.assertEqual([k for k, _ in events[:2]], ["handoff.requested", "handoff.alerted"])
         self.assertEqual(requested, {"reason": "Urgency or distress"})
-        self.assertEqual(set(alerted), {"nurse", "fallback"})
-        self.assertEqual(alerted["fallback"], alerted["nurse"] is None)
-        # With no nurse on duty the same turn also records why the supervisor fallback opened.
-        self.assertEqual(events[2:], [("handoff.fallback", {"reason": "no_coverage"})] if alerted["fallback"] else [])
+        self.assertEqual(alerted, {"desks": True})  # every desk rings at once
+        self.assertEqual(events[2:], [])
         self.assertEqual(kinds(self.db, other), [])
 
     def test_guide_answer_and_abstain_are_recorded(self):

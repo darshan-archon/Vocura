@@ -1,6 +1,5 @@
 I have requested a staff member. | मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है।
 Please stay on the call. | कृपया कॉल पर बने रहें।
-If nobody joins, contact the front desk directly. | अगर कोई नहीं जुड़ता है तो सीधे रिसेप्शन से संपर्क करें।
 I can register you for an outpatient visit. | मैं ओपीडी में आपकी मुलाकात के लिए पंजीकरण कर सकती हूँ।
 Your draft reference is {reference}. | आपके अधूरे पंजीकरण का संदर्भ है {reference}।
 Please tell me your name. | कृपया अपना नाम बताइए।
@@ -15,7 +14,7 @@ Your patient number is {number}. | आपका मरीज नंबर है
 Ask for the next available general medicine appointment. | अगला समय लेने के लिए कहें, अगला अपॉइंटमेंट बुक करें।
 Your general medicine appointment is confirmed. | जनरल मेडिसिन में आपके अपॉइंटमेंट की पुष्टि हो गई है।
 Your reference is {reference}. | आपका बुकिंग संदर्भ है {reference}।
-For a return call, your patient number is {number} Contact the front desk for a one-time verification code. | अगली कॉल के लिए आपका मरीज नंबर है {number}। एक बार उपयोग होने वाला कोड रिसेप्शन से लें।
+For a return call, your patient number is {number} Ask staff for a one-time verification code. | अगली कॉल के लिए आपका मरीज नंबर है {number}। एक बार उपयोग होने वाला कोड स्टाफ से लें।
 General medicine has an appointment on {slot} India time. | जनरल मेडिसिन में {slot} भारतीय समय पर अपॉइंटमेंट उपलब्ध है।
 Say yes confirm to book this slot. | इसे बुक करने के लिए कहें, पुष्टि करें।
 Please confirm the offered time by saying yes confirm, or say cancel. | समय की पुष्टि के लिए कहें, हाँ पुष्टि करें। समय नहीं चाहिए तो कहें, रद्द करें।
@@ -48,7 +47,7 @@ On a later call say resume my intake. | अगली कॉल पर कहे�
 Please say your patient number, followed by your six digit return code, one digit at a time. | अपना मरीज नंबर, फिर छह अंकों का कोड बोलें। हर अंक अलग बोलें।
 I could not verify those details. | इन जानकारियों का सत्यापन नहीं हो पाया।
 Verification is locked for this call. | इस कॉल पर सत्यापन बंद हो गया है।
-Please contact the front desk. | कृपया रिसेप्शन से संपर्क करें।
+Please say speak to staff. | कृपया कहें, स्टाफ से बात कराएँ।
 Identity verified. | आपकी पहचान सत्यापित हो गई है।
 Proxy verified. | प्रतिनिधि की पहचान सत्यापित हो गई है।
 Let's continue your intake. | आपका अधूरा पंजीकरण जारी रखते हैं।
@@ -59,7 +58,7 @@ Your appointment has been rescheduled to {new} India time. | आपका नय
 Your authorized appointment is {slot} India time. | आपका अधिकृत अपॉइंटमेंट {slot} भारतीय समय पर है।
 You have view only access. | आपको केवल जानकारी देखने की अनुमति है।
 Your access allows appointment viewing only. | आप केवल अपॉइंटमेंट की जानकारी ले सकते हैं।
-Contact the front desk to request a change. | बदलाव के लिए रिसेप्शन से संपर्क करें।
+Say speak to staff to request a change. | बदलाव के लिए कहें, स्टाफ से बात कराएँ।
 Your original appointment is unchanged. | आपका मूल अपॉइंटमेंट वही है।
 There is no pending change to confirm. | पुष्टि के लिए कोई बदलाव लंबित नहीं है।
 There is no upcoming appointment to reschedule. | समय बदलने के लिए कोई आगामी अपॉइंटमेंट नहीं है।
@@ -143,7 +142,7 @@ I have asked staff to help you. | मैंने स्टाफ से आप�
 I could not confirm the outcome of that request. | उस अनुरोध के परिणाम की पुष्टि नहीं हो सकी।
 Your request is still being processed. | आपका अनुरोध अभी प्रक्रिया में है।
 I will not make another booking on my own. | अपने आप कोई दूसरी बुकिंग नहीं की जाएगी।
-Say speak to staff, or ask the front desk to check. | कहें, स्टाफ से बात कराएँ, या रिसेप्शन से जाँच करवाएँ।
+Say speak to staff and they will check. | कहें, स्टाफ से बात कराएँ, वे जाँच कर देंगे।
 How can I help you today? | आज मैं आपकी क्या मदद कर सकती हूँ?
 Please choose General medicine with Dr Rao or Eye clinic with Dr Shah. | कृपया डॉ राव के साथ जनरल मेडिसिन या डॉ शाह के साथ नेत्र क्लिनिक चुनें।
 There are no available slots for those preferences. | आपकी पसंद के अनुसार कोई समय उपलब्ध नहीं है।
@@ -158,8 +157,8 @@ This request requires patient visit management permission. | यह अनुर
 There is no upcoming reminder. | कोई आगामी रिमाइंडर नहीं है।
 Your reminder is pending. | आपका रिमाइंडर अभी भेजा जाना है।
 Your reminder is in your messages. | आपका रिमाइंडर आपके संदेशों में है।
-Appointments are being booked at the front desk right now. | इस समय अपॉइंटमेंट फ्रंट डेस्क पर बुक हो रहे हैं।
-I have asked the front desk to take your call. | मैंने फ्रंट डेस्क से आपकी कॉल लेने के लिए कहा है।
+I cannot book appointments by phone right now. | मैं अभी फ़ोन पर अपॉइंटमेंट बुक नहीं कर सकती।
+I have asked a staff member to take your call. | मैंने स्टाफ के एक सदस्य से आपकी कॉल लेने के लिए कहा है।
 Please stay on the line. | कृपया लाइन पर बने रहें।
 Which department would you like: {departments}? | आप किस विभाग में दिखाना चाहेंगे: {departments}?
 Your {clinic} appointment is confirmed. | {clinic} में आपके अपॉइंटमेंट की पुष्टि हो गई है।
@@ -236,3 +235,5 @@ Which one would you like? | आप किसमें दिखाना चा�
 Here is how to prepare for {clinic}. | {clinic} के लिए तैयारी इस तरह करें।
 That is not a ten digit mobile number. | यह दस अंकों का मोबाइल नंबर नहीं है।
 Please say it again, one digit at a time. | कृपया इसे फिर से एक-एक अंक करके बोलें।
+If it is an emergency, call 112. | आपात स्थिति हो तो 112 पर कॉल करें।
+I cannot arrange this right now. | मैं अभी यह व्यवस्था नहीं कर सकती।

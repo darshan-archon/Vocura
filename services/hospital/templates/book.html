@@ -15,7 +15,7 @@
     <button class="btn">Show</button>
   </form>
   <p class="summary"><b>{{ day | day }}</b> · {{ booked }} of {{ total }} slots booked ·
-    <span class="badge voice">Voice reception</span> {{ voice_today }} booked today</p>
+    <span class="badge voice">Vocura</span> {{ voice_today }} booked today</p>
 </div>
 {% if not times %}
 <p class="empty">No OPD sessions on this day. Pick another day.</p>
@@ -35,7 +35,7 @@
         {{ 'fresh' if c.source == 'voice reception' and c.fresh }}" id="apt-{{ c.appointment }}">
         <a href="/patients/{{ c.patient }}"><b>{{ c.full_name }}</b></a>
         <small>MRN {{ c.mrn }} · {{ c.visit_type }}{% if c.visit_status != 'booked' %} · {{ c.visit_status }}{% endif %}</small>
-        {% if c.source == 'voice reception' %}<span class="badge voice">Voice reception</span>{% endif %}
+        {% if c.source == 'voice reception' %}<span class="badge voice">Vocura</span>{% endif %}
       </td>
     {% elif c.status == 'blocked' %}
       <td class="blocked"><span>Blocked</span>

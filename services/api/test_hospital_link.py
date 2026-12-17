@@ -37,6 +37,7 @@ class ConnectedCase(unittest.TestCase):
         self.hospital.enabled = True
         self.hospital.timeout_after_write = False
         self.db = self.enterContext(psycopg.connect(autocommit=True))
+        self.db.execute("TRUNCATE model_memory")  # each test decides what the model says
         self.intent = self.enterContext(patch("main.booking_intent", return_value="book"))
         hospital_link.step(full=True)
 
@@ -133,7 +134,7 @@ class BookingTests(ConnectedCase):
         self.new_call()
         self.turn("general medicine")
         clinic, starts, slot = self.offered()
-        self.hospital.desk_book(slot)  # the front desk books it before the caller says yes
+        self.hospital.desk_book(slot)  # hospital staff book it before the caller says yes
         reply = self.turn("yes confirm")
         self.assertIn("another patient has taken that slot", reply)
         self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
@@ -171,14 +172,15 @@ class BookingTests(ConnectedCase):
 
 
 class SwitchTests(ConnectedCase):
-    def test_switched_off_calls_go_to_the_front_desk(self):
+    def test_switched_off_calls_go_to_staff(self):
         self.hospital.enabled = False
         hospital_link.step()
         self.new_call()
         reply = self.turn("I want to book an appointment")
-        self.assertIn("front desk", reply)
+        self.assertIn("asked a staff member to take your call", reply)
+        self.assertNotIn("front desk", reply)
         reason = self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0]
-        self.assertEqual(reason, "Front desk booking")
+        self.assertEqual(reason, "Voice booking switched off")
         self.hospital.enabled = True
         hospital_link.step()
         self.assertFalse(hospital_link.switched_off(self.db))
@@ -188,7 +190,7 @@ class SwitchTests(ConnectedCase):
         self.turn("general medicine")
         self.hospital.enabled = False
         reply = self.turn("yes confirm")
-        self.assertIn("front desk", reply)
+        self.assertIn("asked a staff member to take your call", reply)
         self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
 
 

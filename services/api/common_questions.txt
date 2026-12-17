@@ -1,0 +1,38 @@
+# Questions callers ask most often. `python model_memory.py warm` asks the model about each twice, so the next
+# caller who says one of these gets an answer without waiting. Add a line, run it again; nothing here is a call.
+What are your timings?
+What time does the OPD open?
+Is the hospital open on Sunday?
+Where can I park my car?
+Is there parking at the hospital?
+What documents should I bring?
+What should I bring for my first visit?
+Do I need to bring my old reports?
+Where do I collect my reports?
+When will my lab report be ready?
+Is there a pharmacy in the hospital?
+Is there a canteen?
+Do you have wheelchairs?
+Where is the emergency department?
+What is the consultation fee?
+Do you accept insurance?
+Is cashless treatment available?
+How do I reach the hospital?
+Can I bring someone with me?
+What are the visiting hours?
+How early should I come before my appointment?
+Can I pay by card or UPI?
+Is there a lift?
+Where do I register as a new patient?
+आपका समय क्या है?
+अस्पताल कब खुलता है?
+क्या रविवार को अस्पताल खुला है?
+गाड़ी कहाँ पार्क करूँ?
+मुझे क्या दस्तावेज़ लाने हैं?
+रिपोर्ट कहाँ मिलेगी?
+क्या अस्पताल में दवाई की दुकान है?
+क्या कैंटीन है?
+इमरजेंसी विभाग कहाँ है?
+परामर्श शुल्क कितना है?
+क्या आप बीमा स्वीकार करते हैं?
+अस्पताल कैसे पहुँचें?

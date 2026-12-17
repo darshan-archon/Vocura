@@ -7,10 +7,11 @@ import {useLive, type CallEvent} from './data'
 type Detail = {call: string, events: CallEvent[], fields: {intake: {stage: string, name?: string | null, visitType: string | null} | null, returnPurpose: string | null}}
 
 export const EVENT_LABEL: Record<string, string> = {
-  'supervision.granted': 'Supervisor access granted', 'supervision.connected': 'Supervisor connected',
-  'supervision.left': 'Supervisor left', 'supervision.failed': 'Supervisor did not connect',
+  'supervision.granted': 'Staff access granted', 'supervision.connected': 'Staff connected',
+  'supervision.left': 'Staff left', 'supervision.failed': 'Staff could not connect',
   'handoff.connection_lost': 'Staff connection lost', 'handoff.handback': 'Returned to Vocura',
-  'handoff.requested': 'Staff requested', 'handoff.alerted': 'Triage nurse alerted', 'handoff.fallback': 'Moved to supervisor',
+  'handoff.requested': 'Staff requested', 'handoff.alerted': 'Every desk alerted', 'handoff.paged': 'Phones alerted',
+  'handoff.repaged': 'Phones alerted again', 'handoff.fallback': 'Back to every desk',
   'handoff.failed': 'Handoff failed', 'handoff.accepted': 'Staff accepted', 'handoff.token_issued': 'Audio access granted',
   'handoff.joined': 'Staff joined the call', 'handoff.resolved': 'Handoff resolved', 'knowledge.answered': 'Answered from the hospital guide',
   'knowledge.abstained': 'Guide had no answer', 'knowledge.conflict': 'Guide sources disagree',
@@ -20,7 +21,7 @@ export const EVENT_LABEL: Record<string, string> = {
   'booking.succeeded': 'Booking confirmed', 'booking.failed': 'Booking refused', 'booking.unknown': 'Booking outcome unconfirmed',
   'booking.reconciled': 'Booking outcome reconciled',
 }
-const DETAIL_LABEL: Record<string, string> = {by: 'By', mode: 'Mode', reason: 'Reason', nurse: 'Nurse', fallback: 'Fallback',
+const DETAIL_LABEL: Record<string, string> = {by: 'By', mode: 'Mode', reason: 'Reason', after: 'After (seconds)', desks: 'Desks',
   lang: 'Language', doc_id: 'Guide', version: 'Version', heading: 'Section', fact_key: 'Fact', doc_ids: 'Guides',
   operation: 'Action', slot: 'Time', ref: 'Reference', purpose: 'Wants to', matches: 'Records found', mrn: 'MRN', created: 'New record',
   appointment: 'Appointment', op: 'Operation'}

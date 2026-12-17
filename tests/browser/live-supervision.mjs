@@ -1,4 +1,5 @@
-// Run on a disposable stack with an assigned nurse. The urgent disclosure enters as text.
+// Run on a disposable stack with two staff logins (TEST_SUPERVISOR_* and TEST_NURSE_* are just the first and second
+// desk). The urgent disclosure enters as text.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
@@ -75,14 +76,15 @@ async function tone(sender,receiver,identity,hz,label){
 }
 const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
 try {
-  const caller=await device(null,990), lead=await device('SUPERVISOR',770), nurse=await device('NURSE',660)
+  const caller=await device(null,990), lead=await device('SUPERVISOR',770), other=await device('NURSE',660)
   const admission=caller.waitForResponse(r=>r.url()===web+'/api/calls' && r.request().method()==='POST')
   await click(caller,'Start voice call')
   const {call}=await (await admission).json()
   await caller.waitForFunction(() => [...document.querySelectorAll('audio')].some(
     el => el.srcObject?.getAudioTracks().some(track => track.readyState === 'live')))
   const active=lead.locator('.calllist li[data-call="'+call+'"]')
-  const progress=caller.getByRole('group',{name:'Call progress'})
+  // The caller page shows the handoff state as a status line.
+  const progress=caller
   const state=async text=>progress.getByText(text,{exact:true}).waitFor()
   const turn=async text=>{
     const body=JSON.stringify({call_id:call,turn_id:randomUUID(),text})
@@ -94,43 +96,43 @@ try {
     return (await res.json()).reply
   }
   await click(active,'Listen')
-  await caller.getByText('A supervisor is on this call.',{exact:true}).waitFor()
-  await tone(caller,lead,'demo-',990,'listen patient to supervisor')
+  await caller.getByText('A staff member is listening to this call.',{exact:true}).waitFor()
+  await tone(caller,lead,'demo-',990,'listen patient to staff')
   assert.equal(await lead.evaluate(()=>window.micGains.length),0)
   await click(lead,'Leave the call')
-  await caller.getByText('A supervisor is on this call.',{exact:true}).waitFor({state:'hidden'})
+  await caller.getByText('A staff member is listening to this call.',{exact:true}).waitFor({state:'hidden'})
   await click(active,'Join')
-  await tone(lead,caller,'join-',770,'consult supervisor to patient')
-  await tone(caller,lead,'demo-',990,'consult patient to supervisor')
+  await tone(lead,caller,'join-',770,'consult staff to patient')
+  await tone(caller,lead,'demo-',990,'consult patient to staff')
   await click(lead,'Leave the call')
   const ack=await turn('Mujhe saans nahi aa rahi')
   assert.match(ack,/urgent/i)
-  const row=nurse.locator('li[data-call="'+call+'"]')
-  await click(row,'Accept and join')
-  await state('Triage nurse joined')
+  const row=other.locator('li[data-call="'+call+'"]')
+  await click(row,'Accept and talk')
+  await state('Staff joined')
   assert.equal(await turn('Book a general medicine appointment'),'')
-  await tone(nurse,caller,'staff-',660,'takeover nurse to patient')
-  await tone(caller,nurse,'demo-',990,'takeover patient to nurse')
+  await tone(other,caller,'staff-',660,'takeover second desk to patient')
+  await tone(caller,other,'demo-',990,'takeover patient to second desk')
   let start=performance.now()
-  await click(nurse,'Mute my microphone')
+  await click(other,'Mute my microphone')
   await state('Connection lost')
   status('mute to caller loss indicator',performance.now()-start)
   start=performance.now()
-  await click(nurse,'Unmute my microphone')
-  await state('Triage nurse joined')
+  await click(other,'Unmute my microphone')
+  await state('Staff joined')
   status('unmute to caller reconnection indicator',performance.now()-start)
   start=performance.now()
-  await click(nurse,'Leave the call')
+  await click(other,'Leave the call')
   await state('Connection lost')
-  await progress.getByText('Waiting for the supervisor to join',{exact:true}).waitFor({timeout:30000})
+  await progress.getByText('Waiting for staff to join',{exact:true}).waitFor({timeout:30000})
   status('leave to caller fallback indicator',performance.now()-start)
   await click(active,'Take over')
-  await state('Supervisor joined')
-  await tone(lead,caller,'staff-',770,'fallback supervisor to patient')
-  await tone(caller,lead,'demo-',990,'fallback patient to supervisor')
+  await state('Staff joined')
+  await tone(lead,caller,'staff-',770,'fallback staff to patient')
+  await tone(caller,lead,'demo-',990,'fallback patient to staff')
   const item=lead.locator('li[data-call="'+call+'"]')
   await item.getByLabel('Outcome').fill('Synthetic two-way media confirmed')
-  await click(item,'Resolve fallback')
+  await click(item,'Mark resolved')
   await state('Resolved')
   assert.equal(await turn('book an appointment'),'')
   await click(lead,'Leave the call')

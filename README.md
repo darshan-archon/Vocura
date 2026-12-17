@@ -1,6 +1,6 @@
 # Vocura | First voice booking
 
-Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to a nurse, the front desk or a supervisor. FastAPI, PostgreSQL and a deterministic safety precedence decide everything; the language model only proposes an intent. Synthetic data only, not clinically validated.
+Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to hospital staff at once: every staff desk is alerted, and the first to accept takes the call. FastAPI, PostgreSQL and a deterministic safety precedence decide everything; the language model only proposes an intent. Synthetic data only, not clinically validated.
 
 - [Architecture](docs/ARCHITECTURE.md): the parts, how each caller turn is decided, where the AI is and is not.
 - [Hospital system](docs/HOSPITAL_SYSTEM.md): the hospital's own records, front-office screens (http://localhost:8100) and the API Vocura books through.
@@ -60,13 +60,13 @@ Choose English or हिन्दी on the patient page before starting the cal
 
 On a new call, say “Reschedule my appointment” or “Check my appointment,” then speak the patient number and code one digit at a time. A code can be redeemed on one call and expires ten minutes after issuance. Staff can revoke it during the call. Three unsuccessful attempts with a recognized patient number lock verification for that number across calls for the remainder of its ten-minute attempt window. Three failed attempts on a single call also lock that call. A view-only proxy can hear the authorized slot. With rescheduling permission, the receptionist offers a replacement and changes the booking after “Yes, confirm.” Staff see the new time under the original reference.
 
-During an offered booking, say “I have chest pain and need help” to exercise urgent triage. Booking pauses. The assigned nurse sees the request in **My triage queue**. If no nurse is assigned, or the assigned nurse's microphone has not connected within 90 seconds, supervisors receive the fallback in **Handoffs**. The caller sees transfer updates and hears the fallback. Use synthetic callers for these checks.
+During an offered booking, say “I have chest pain and need help” to exercise urgent triage. Booking pauses. Every staff desk turns red and chimes; the first to accept takes the call. If that person's microphone has not connected within 90 seconds, the call goes back to every desk, and if nobody accepts within a minute, staff phones are alerted. The caller sees transfer updates and hears the fallback. Use synthetic callers for these checks.
 
 If the room connects but the receptionist stays silent, inspect `docker compose logs --tail 60 voice` locally for worker registration, provider authentication or quota errors. If speech works but no slot is offered, run the backend check. Do not share .env or expanded Compose configuration. A passing backend check does not verify the microphone or provider speech path.
 
 ## Guided registration and staff transfer
 
-The staff console refreshes **Live calls** every two seconds. Each connected caller has a short call ID, language and conversation stage. Supervisors can follow registration, verification, booking, visit follow-up and staff handoff. A caller drops off the list after disconnecting, even if a worker or staff member stays in the room. An unavailable live feed shows a reconnecting status.
+The staff console refreshes **Live calls** every two seconds. Each connected caller has a short call ID, language and conversation stage. Any desk can follow registration, verification, booking, visit follow-up and staff handoff, and the **Calls** page keeps every finished call with its transcript. A caller drops off the list after disconnecting, even if a worker or staff member stays in the room. An unavailable live feed shows a reconnecting status.
 
 Say “I am a new patient” to start a synthetic registration. Give a demo preferred name, choose a first consultation or referral, and state whether you want assistance on arrival. The receptionist reads the intake back. Say “change details,” “cancel,” or “yes confirm.” After confirming, ask to book a slot. The booking uses the same patient number and the dashboard shows the visit type and arrival assistance. The original quick-booking and verified return paths are also available. An unfinished intake has a draft reference and can continue on a verified later call. Staff review possible duplicate records.
 
@@ -88,7 +88,7 @@ Run the database-backed feature checks with `docker compose exec -T api python -
 
 Run `docker compose exec -T api python check_bilingual.py` for an API replay in both languages using the local intent model and an isolated PostgreSQL schema. This covers resumed intake, booking, check-in, queue position, follow-up, and record status.
 
-On a disposable demo stack, set `TEST_STAFF_LOGIN` and `TEST_STAFF_PASSWORD` to the disposable receptionist login and password. Set `TEST_SUPERVISOR_LOGIN` and `TEST_SUPERVISOR_PASSWORD` to the disposable supervisor credentials for identity linking. When reusing a booking from a resumed intake, set `TEST_IDENTITY_RECORD` to the synthetic identity record printed by that run. The voice harness generates synthetic microphone audio, receives captions and audio through LiveKit, and uses authenticated staff actions for verification and visit updates.
+On a disposable demo stack, set `TEST_STAFF_LOGIN` and `TEST_STAFF_PASSWORD` to one disposable staff login and `TEST_SUPERVISOR_LOGIN` and `TEST_SUPERVISOR_PASSWORD` to a second one (every login has the same desk; the variable names are kept from earlier versions). When reusing a booking from a resumed intake, set `TEST_IDENTITY_RECORD` to the synthetic identity record printed by that run. The voice harness generates synthetic microphone audio, receives captions and audio through LiveKit, and uses authenticated staff actions for verification and visit updates.
 
 ```powershell
 docker compose exec -T -e TEST_STAFF_LOGIN -e TEST_STAFF_PASSWORD -e TEST_SUPERVISOR_LOGIN -e TEST_SUPERVISOR_PASSWORD -e TEST_IDENTITY_RECORD voice python check_journey.py --language hi-IN --resume
@@ -118,23 +118,23 @@ node tests/browser/check.mjs
 Remove-Item Env:CHECK_PROXY
 ```
 
-The urgent check deliberately accepts the nurse request without joining the room, waits for the 90-second fallback, then connects the supervisor. The patient check exercises a wrong code, a staff-issued code and an explicitly confirmed reschedule. The proxy check exercises view-only access, refusal of a change, and revocation during the call. The separate API integration check covers cross-call lockout, expiry, contention and retry behavior.
+The urgent check deliberately accepts the request from one desk without joining the room, waits for the 90-second fallback, then connects from another desk. The patient check exercises a wrong code, a staff-issued code and an explicitly confirmed reschedule. The proxy check exercises view-only access, refusal of a change, and revocation during the call. The separate API integration check covers cross-call lockout, expiry, contention and retry behavior.
 
 ## Staff accounts and consent
 
-On first startup the API provisions the two named accounts in the local environment file. Each login has its own salted password hash. Use the RECEPTION_LOGIN account for desk work and the SUPERVISOR_LOGIN account for consent and fallback resolution. Add a staff member with `docker compose exec api python accounts.py USERNAME receptionist` or use `supervisor` as the role. The command prompts for a password. Disable a login with `docker compose exec api python accounts.py USERNAME disable`.
+On first startup the API provisions the two named accounts in the local environment file. Each login has its own salted password hash. There is one desk role: both logins, and any you add, get the same desk. Add a staff member with `docker compose exec api python accounts.py USERNAME create`. The command prompts for a password. Disable a login with `docker compose exec api python accounts.py USERNAME disable`.
 
-For an existing installation created with the old shared staff password, run Configure.ps1 to add the four named-account settings before rebuilding. Issued codes from earlier proxy grants need a fresh consent review. On the supervisor dashboard, open **Manage recorded proxy consent**, enter the appointment reference, reviewed proxy identity, signed consent record and scope. The receptionist must match that record when issuing access. Withdrawing consent closes all linked grants, including active calls. Signature collection and verified delivery remain manual.
+For an existing installation created with the old shared staff password, run Configure.ps1 to add the four named-account settings before rebuilding. Issued codes from earlier proxy grants need a fresh consent review. On the staff desk, open **Manage recorded proxy consent**, enter the appointment reference, reviewed proxy identity, signed consent record and scope. The receptionist must match that record when issuing access. Withdrawing consent closes all linked grants, including active calls. Signature collection and verified delivery remain manual.
 
 ## Urgent handoff test
 
-Create a named nurse with `docker compose exec api python accounts.py NURSE_USERNAME triage_nurse`. On the supervisor dashboard, select the nurse under **Triage coverage** and save. Assignment changes apply to new urgent requests. The assigned nurse signs in at `/staff` and opens **My triage queue**. Ordinary reception transfers continue to the reception desk.
+Sign in at `/staff` in two browser profiles (any two staff logins; every desk is the same).
 
-1. Start a synthetic patient call. Interrupt booking with the urgent phrase above. In a separate nurse session choose **Accept and join** and enable the microphone. The patient status changes from **Nurse accepted** to **Triage nurse joined** when LiveKit confirms an active, unmuted microphone. Verify both people can hear one another, then record the outcome with **Complete handoff**.
-2. Repeat and accept without granting microphone access. The timer starts at the urgent request and continues after acceptance. Within one monitor cycle of 90 seconds, the supervisor dashboard shows **Fallback open** and the caller receives a transfer update. A supervisor can join the call and record an outcome with **Resolve fallback**. The API checks the deadline even when the dashboards are closed. Notifications are delivered in the dashboards and on the active patient call.
-3. Select **No nurse on duty** and repeat. This time the supervisor queue receives the request immediately. Restore the desired roster after the check.
+1. Start a synthetic patient call. Interrupt booking with the urgent phrase above. Both desks turn red and chime. On one, choose **Accept and talk** and enable the microphone; the other stops ringing and shows who has the call. The patient status changes from **Staff accepted** to **Staff joined** when LiveKit confirms an active, unmuted microphone. Verify both people can hear one another, then record the outcome under **Record what happened**.
+2. Repeat and accept without granting microphone access. Within one monitor cycle of 90 seconds the call goes back to every desk as **Waiting for staff** and the caller receives a transfer update. The other desk can join the call and record an outcome with **Mark resolved**. The API checks the deadline even when every desk is closed.
+3. Repeat without accepting. After a minute, phones subscribed to `PAGER_URL` get a push without patient details, and again at three minutes.
 
-For the automated urgent browser or voice harness, create and assign a disposable nurse first. Set `TEST_NURSE_LOGIN` and `TEST_NURSE_PASSWORD` for the harness. Pass both with `-e` when using Compose, along with the test supervisor credentials. The browser urgent check accepts as the nurse, leaves the room token unused, waits for fallback, and exercises supervisor pickup. A physical audio test requires two devices with a reachable media address.
+For the automated urgent browser or voice harness, set `TEST_NURSE_LOGIN` and `TEST_NURSE_PASSWORD` to a disposable second staff login (the names are kept from earlier versions). Pass both with `-e` when using Compose, along with the `TEST_SUPERVISOR_*` login. The browser urgent check accepts from one desk, leaves the room token unused, waits for fallback, and exercises pickup by another desk. A physical audio test requires two devices with a reachable media address.
 
 For remote browsers, set PUBLIC_LIVEKIT_URL to the deployment's trusted WSS signaling endpoint. The public HTTPS frontend and advertised ICE media address also need to be reachable from both devices. Localhost is the default. Voice admission defaults to 12 open calls and 20 starts per minute, and sessions expire after 15 minutes.
 
@@ -158,20 +158,20 @@ For HTTPS on a trusted LAN set VOCURA_MEDIA_IP, VOCURA_TLS_CERT and VOCURA_TLS_K
 
 ## Current synthetic workflows
 
-- Set clinic, date, time preference, visit type and synthetic name before calling. Calendar closures are supervisor-only. Existing bookings remain available for staff follow-up after a clinic closes.
-- Link a reviewed patient identity on the supervisor dashboard before issuing patient access. A verified return with fresh permission can resume an unexpired reschedule offer. Expired and contested offers are rechecked.
+- Set clinic, date, time preference, visit type and synthetic name before calling. Calendar closures are set under Settings when the hospital system is not connected. Existing bookings remain available for staff follow-up after a clinic closes.
+- Link a reviewed patient identity on the staff desk before issuing patient access. A verified return with fresh permission can resume an unexpired reschedule offer. Expired and contested offers are rechecked.
 - A patient issued **Manage visit** access can ask for queue, bill, report availability, reminder status or follow-up. Cancellation requires a separate spoken confirmation. **Visit desk** is the staff entry point for status updates and follow-up requests.
 - Booking, rescheduling and cancellation enqueue notices within the database transaction. Due notices go to a simulated inbox, with one receipt per notice. No real SMS or email is sent.
-- Publish an approved version with the supervisor endpoint `POST /api/staff/guides` and withdraw it with `POST /api/staff/guides/{document_id}/{version}/withdraw`. Supply reviewed hospital content and permissions before real use.
+- Publish an approved version with the staff endpoint `POST /api/staff/guides` and withdraw it with `POST /api/staff/guides/{document_id}/{version}/withdraw`. Supply reviewed hospital content and permissions before real use.
 - Run `docker compose exec -T api python check_routing.py` for the labeled multilingual text fixtures. Set CHECK_HINDI=1 to test the Hindi booking offer and urgent handoff in the voice browser harness. Run browser modes individually.
 
 ## Patient identification
 
 Open **Patient identification** on the patient page or say “Am I already registered?” during a voice call. “I am a new patient” continues the existing guided voice intake and saved-draft workflow. Use the identification form before starting a call to register a contact-verified patient record, then book using the same patient number. Registration takes a name, date of birth and email. Existing patients enter their name and birth date and may include a patient number. Codes expire in ten minutes. A verified session can link to one call and use the same patient number for booking.
 
-In **Patient registry desk**, reception compares possible matches and records the evidence for linking, approving a distinct patient, or closing the request. Linking sends a fresh code to the existing record's contact. A supervisor can enroll an older patient number from a reviewed hospital record. The local registry contains Vocura records.
+In **Patient registry desk**, reception compares possible matches and records the evidence for linking, approving a distinct patient, or closing the request. Linking sends a fresh code to the existing record's contact. Staff can enroll an older patient number from a reviewed hospital record. The local registry contains Vocura records.
 
-On the local demo, a supervisor opens **Demo verification mailbox** using the request reference. For delivery to patients' real inboxes, configure an authorized STARTTLS relay with REGISTRY_SMTP_HOST, REGISTRY_SMTP_PORT and REGISTRY_MAIL_FROM. Set REGISTRY_SMTP_USER and REGISTRY_SMTP_PASSWORD if the relay requires authentication, then recreate the API service. Relay delivery retries until code expiry and keeps email-mode codes out of the demo mailbox.
+On the local demo, staff open **Demo verification mailbox** using the request reference. For delivery to patients' real inboxes, configure an authorized STARTTLS relay with REGISTRY_SMTP_HOST, REGISTRY_SMTP_PORT and REGISTRY_MAIL_FROM. Set REGISTRY_SMTP_USER and REGISTRY_SMTP_PASSWORD if the relay requires authentication, then recreate the API service. Relay delivery retries until code expiry and keeps email-mode codes out of the demo mailbox.
 
 Run `docker compose exec -T api python check_registry.py` for isolated database checks. With the local demo mailbox enabled, `node tests/browser/check_registry.mjs` exercises verified patient registration, lookup, staff review and spoken booking continuity through Chrome using synthetic contacts.
 
@@ -193,7 +193,7 @@ The demo delivers offers in Vocura. A patient returning later can verify again w
 The verified patient Appointments panel shows the booked time, document checklist, preparation and
 check-in desk. The reminder becomes due 24 hours before the visit, or immediately for a closer booking.
 The confirmed replacement time gets a new reminder when a patient reschedules. Cancellation retires
-the pending reminder. Supervisors edit and approve the content under **Approved reminder guides**,
+the pending reminder. Staff edit the content under **Approved reminder guides**,
 by clinic and visit type. Seeded guides are synthetic demo logistics. A booking without a recorded visit
 type uses the clinic's general visit guide.
 
@@ -233,10 +233,9 @@ Use HTTPS and the corresponding LAB_STATUS_TOKEN or BILLING_STATUS_TOKEN for bea
 An authoritative 404 clears a previously cached record. An unconfigured source uses reception's
 recorded status. Neither credentials nor raw source responses are sent to the browser.
 
-Callback requests are assigned to an active receptionist with the fewest pending requests;
-a supervisor is eligible when no receptionist is active. In **Visit desk**, open **Show follow-up
-requests** to see the owner and record a contact outcome. The owner or a supervisor can close the
-request. Vocura records who closed it and when, and patients can check the outcome on the web or by voice.
+Callback requests are assigned to the signed-in member of staff with the fewest pending requests.
+In **Visit desk**, open **Show follow-up requests** to see the owner and record a contact outcome.
+Any member of staff can close the request. Vocura records who closed it and when, and patients can check the outcome on the web or by voice.
 
 ### Inbound phone calls
 
@@ -259,7 +258,7 @@ audio when interrupted. Staff accept in Vocura and speak to the caller on the sa
 Returning callers ask for a report, billing status, or another permitted task and speak their patient
 number and reception-issued one-time code. Caller ID grants no record access. For a registry lookup
 that normally uses the web form, reception joins the call to assist. The existing capacity limits,
-15-minute call limit and urgent nurse routing apply to phone calls.
+15-minute call limit and urgent alerts to every desk apply to phone calls.
 
 **Local phone-audio test.** On a disposable stack with the speech service configured, pass a test
 receptionist login to the voice container and supply the repository's prerecorded request.

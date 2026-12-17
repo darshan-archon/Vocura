@@ -77,17 +77,12 @@ try {
 
   const call = '44444444-4444-4444-8444-444444444444'
   const actions = []
-  let role = 'receptionist'
-  await page.route('**/api/staff/session', route => route.fulfill({json: {username: 'demo', role}}))
+  await page.route('**/api/staff/session', route => route.fulfill({json: {username: 'demo', role: 'receptionist'}}))
   await page.route('**/api/staff/active-calls', route => route.fulfill({json: [{call, language: 'en-IN', stage: 'Reception',
     patient: {id: 44, name: 'Leela Das', mrn: '2410044'}}]}))
   await page.reload()
   const row = page.locator('.calllist li').filter({hasText: 'Leela Das'})
   await row.waitFor()
-  assert.equal(await row.getByRole('button', {name: 'Listen', exact: true}).count(), 0)
-  await page.route('**/api/staff/triage-duty', route => route.fulfill({json: {nurses: [], assigned: null}}))
-  role = 'supervisor'
-  await page.reload()
   await page.route('**/api/staff/calls/*/supervision', route => {
     actions.push([route.request().url().split('/').at(-2), route.request().postDataJSON().mode])
     return route.fulfill({json: {call, token: 'mismatched', rtc_url: 'ws://127.0.0.1:1'}})
@@ -98,7 +93,7 @@ try {
     assert.deepEqual(actions.at(-1), [call, mode])
     await page.getByRole('button', {name: 'Dismiss'}).click()
   }
-  console.log('PASS: supervisor controls target the selected call, reject mismatched grants, and stay hidden for reception')
+  console.log('PASS: every desk has the call controls; they target the selected call and reject mismatched grants')
   console.log('PASS: delayed selection, late response and refresh after the 50-event window')
 } finally {
   await browser?.close()

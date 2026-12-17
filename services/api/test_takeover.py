@@ -18,12 +18,12 @@ from test_escalation import ControlledMediaCase
 class TakeoverBindingTests(ControlledMediaCase):
     def setUp(self):
         super().setUp()
-        self.nurse = ("nurse-" + uuid4().hex, "fixture-password")
+        # Three desks with the same rights: whoever accepts an urgent caller first takes the call.
+        self.nurse = ("desk-" + uuid4().hex, "fixture-password")
         self.other = ("other-" + uuid4().hex, "fixture-password")
         self.lead = (os.environ["SUPERVISOR_LOGIN"], os.environ["SUPERVISOR_PASSWORD"])
         for name, _ in (self.nurse, self.other):
-            create(self.db, name, "triage_nurse", "fixture-password")
-        self.client.put("/api/staff/triage-duty", auth=self.lead, json={"nurse": self.nurse[0]}).raise_for_status()
+            create(self.db, name, "receptionist", "fixture-password")
 
     def urgent(self, call):
         self.db.execute("INSERT INTO calls(id) VALUES (%s) ON CONFLICT DO NOTHING", (call,))
@@ -54,7 +54,7 @@ class TakeoverBindingTests(ControlledMediaCase):
         claims = jwt.decode(body["token"], options={"verify_signature": False})
         self.assertEqual(body["call"], str(self.call))
         self.assertEqual(claims["video"]["room"], str(self.call))
-        self.assertEqual(claims["sub"], "staff-nurse-" + str(self.call))
+        self.assertEqual(claims["sub"], "staff-desk-" + str(self.call))
         self.assertLessEqual(claims["exp"] - time.time(), 60)
         self.assertIs(claims["video"]["canPublishData"], False)
         self.assertTrue(claims["video"]["canSubscribe"])
@@ -62,9 +62,8 @@ class TakeoverBindingTests(ControlledMediaCase):
         row, events = self.state(call_b)
         self.assertEqual((row[row_cols(self.db, "accepted_by")], row[row_cols(self.db, "joined_at")]), (None, None))
         self.assertEqual([k for k, _ in events], ["handoff.requested", "handoff.alerted"])
-        self.assertEqual(self.accept(call_b, self.other).status_code, 403)
-        self.assertEqual(self.state(call_b), (row, events))
-        self.assertEqual(self.accept(call_b, self.nurse).json()["call"], str(call_b))
+        self.assertEqual(self.accept(call_b, self.other).json()["call"], str(call_b))
+        self.assertEqual(self.accept(call_b, self.nurse).status_code, 403)  # someone else has already taken it
 
     def test_closed_call_refuses_grant(self):
         self.urgent(self.call)
@@ -80,7 +79,7 @@ class TakeoverBindingTests(ControlledMediaCase):
         self.assertEqual([h["kind"] for h in history],
                          ["requested", "alerted", "accepted", "token_issued", "token_issued"])
         self.assertEqual(history[2]["detail"], {"by": self.nurse[0]})
-        self.assertEqual(history[3]["detail"], {"identity": "staff-nurse-" + str(self.call)})
+        self.assertEqual(history[3]["detail"], {"identity": "staff-desk-" + str(self.call)})
         self.assertNotIn(token, repr(history))
         self.assertEqual(self.history(self.call, self.lead), history)
 
@@ -90,8 +89,8 @@ class TakeoverBindingTests(ControlledMediaCase):
         track = SimpleNamespace(type=api.TrackType.AUDIO, source=api.TrackSource.MICROPHONE, muted=False)
         room = SimpleNamespace(get_participant=AsyncMock(return_value=SimpleNamespace(
             state=api.ParticipantInfo.ACTIVE, tracks=[track])))
-        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], False))
-        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], False))
+        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], True))
+        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], True))
         self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.nurse, json={"note": "Took over"}).raise_for_status()
         kinds = [k for k, _ in self.state(self.call)[1]]
         self.assertEqual(kinds, ["handoff.requested", "handoff.alerted", "handoff.accepted", "handoff.token_issued",
@@ -100,16 +99,16 @@ class TakeoverBindingTests(ControlledMediaCase):
     def test_timeout_records_fallback_reason(self):
         self.urgent(self.call)
         self.accept(self.call, self.nurse).raise_for_status()
-        self.db.execute("UPDATE handoffs SET triage_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
+        self.db.execute("UPDATE handoffs SET accepted_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
         room = SimpleNamespace(get_participant=AsyncMock(side_effect=TimeoutError))
-        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], False))
+        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], True))
         history = self.history(self.call, self.lead)
         self.assertEqual(history[-1], {"kind": "fallback", "at": history[-1]["at"], "detail": {"reason": "timeout"}})
-        self.assertEqual(self.client.get("/api/staff/handoffs", auth=self.lead).json()[0]["state"], "Fallback open")
+        self.assertEqual(self.client.get("/api/staff/handoffs", auth=self.lead).json()[0]["state"], "Waiting for staff")
 
     def probe(self, **kwargs):
         room = SimpleNamespace(get_participant=AsyncMock(**kwargs))
-        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], False))
+        asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, self.nurse[0], self.nurse[0], True))
 
     def hang_up(self, call=None):
         call = call or self.call
@@ -119,19 +118,21 @@ class TakeoverBindingTests(ControlledMediaCase):
     def kinds(self, call=None):
         return [k for k, _ in self.state(call or self.call)[1]]
 
-    def test_no_coverage_records_fallback_after_alert(self):
-        self.client.put("/api/staff/triage-duty", auth=self.lead, json={"nurse": None}).raise_for_status()
+    def test_urgent_callers_alert_every_desk_at_once(self):
         self.urgent(self.call)
         history = self.history(self.call, self.lead)
-        self.assertEqual([h["kind"] for h in history], ["requested", "alerted", "fallback"])
-        self.assertEqual(history[2]["detail"], {"reason": "no_coverage"})
+        self.assertEqual([h["kind"] for h in history], ["requested", "alerted"])
+        self.assertEqual(history[1]["detail"], {"desks": True})
+        for desk in (self.nurse, self.other, self.lead, self.desk()):
+            item = next(i for i in self.client.get("/api/staff/handoffs", auth=desk).json() if i["call"] == str(self.call))
+            self.assertEqual((item["state"], item["canAccept"]), ("Waiting for staff", True))
 
-    def test_deactivated_nurse_records_nurse_unavailable(self):
+    def test_deactivated_responder_puts_the_caller_back_on_every_desk(self):
         self.urgent(self.call)
         self.accept(self.call, self.nurse).raise_for_status()
         self.db.execute("UPDATE staff_accounts SET active=false WHERE username=%s", (self.nurse[0],))
         self.probe(side_effect=TimeoutError)
-        self.assertEqual(self.history(self.call, self.lead)[-1]["detail"], {"reason": "nurse_unavailable"})
+        self.assertEqual(self.history(self.call, self.lead)[-1]["detail"], {"reason": "responder_unavailable"})
         self.assertEqual(self.kinds().count("handoff.fallback"), 1)
 
     def routine_call(self):
@@ -181,7 +182,7 @@ class TakeoverBindingTests(ControlledMediaCase):
         self.turn("A human please")
         self.db.execute("UPDATE handoffs SET requested_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
         for _ in range(2):
-            self.assertEqual(self.packet()["state"], "Fallback open")
+            self.assertEqual(self.packet()["state"], "Waiting for staff")
         history = self.history(self.call, self.lead)
         self.assertEqual([(h["kind"], h["detail"]) for h in history],
                          [("requested", {"reason": "Caller requested staff"}), ("fallback", {"reason": "timeout"})])
@@ -191,7 +192,7 @@ class TakeoverBindingTests(ControlledMediaCase):
         self.accept(self.call, self.nurse).raise_for_status()
         self.hang_up().raise_for_status()
         self.hang_up().raise_for_status()  # ending twice records nothing more
-        self.db.execute("UPDATE handoffs SET triage_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
+        self.db.execute("UPDATE handoffs SET accepted_at=now()-interval '2 minutes' WHERE call_id=%s", (self.call,))
         self.probe(side_effect=TimeoutError)  # the monitor must not call a hang-up a timeout
         self.assertEqual(self.kinds(), ["handoff.requested", "handoff.alerted", "handoff.accepted",
                                          "handoff.token_issued", "handoff.failed"])
@@ -200,9 +201,8 @@ class TakeoverBindingTests(ControlledMediaCase):
             item = next(i for i in self.client.get("/api/staff/handoffs", auth=who).json() if i["call"] == str(self.call))
             self.assertEqual((item["state"], item["ended"], item["canAccept"], item["canResolve"]), ("Call ended", True, False, True))
         self.assertEqual(self.accept(self.call, self.nurse).status_code, 409)
-        self.assertEqual(self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.desk(),
-                                          json={"note": "x"}).status_code, 403)
-        self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.nurse, json={"note": "Caller left"}).raise_for_status()
+        # Any desk can write up a caller who hung up.
+        self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.desk(), json={"note": "Caller left"}).raise_for_status()
         self.assertEqual(self.kinds()[-1], "handoff.resolved")
 
     def test_hang_up_after_staff_joined_is_not_a_failure(self):
@@ -213,12 +213,11 @@ class TakeoverBindingTests(ControlledMediaCase):
         self.hang_up().raise_for_status()
         self.assertNotIn("handoff.failed", self.kinds())
 
-    def test_supervisor_pickup_after_fallback_is_accepted_not_failed(self):
-        self.client.put("/api/staff/triage-duty", auth=self.lead, json={"nurse": None}).raise_for_status()
+    def test_any_desk_pickup_is_accepted_not_failed(self):
         self.urgent(self.call)
         self.accept(self.call, self.lead).raise_for_status()
         self.assertEqual([h["kind"] for h in self.history(self.call, self.lead)],
-                         ["requested", "alerted", "fallback", "accepted", "token_issued"])
+                         ["requested", "alerted", "accepted", "token_issued"])
 
     def desk(self):
         return os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"]

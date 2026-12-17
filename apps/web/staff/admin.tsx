@@ -5,33 +5,11 @@ import {Empty, Note, Panel} from './parts'
 
 type Result = {ok: boolean, text: string} | null
 
-// ---------------------------------------------------------------- Coverage: nurse on duty, clinic closures
-export function Coverage({closures = true}: {closures?: boolean}) {
-  const [nurses, setNurses] = useState<string[] | null>(null)
-  const [assigned, setAssigned] = useState('')
-  const [selected, setSelected] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<Result>(null)
+// ---------------------------------------------------------------- Clinic closures (before a hospital system is connected)
+export function Closures() {
   const [clinics, setClinics] = useState<{id: string, label: string}[]>([])
   const [closure, setClosure] = useState<Result>(null)
-  async function load() {
-    try {
-      const response = await fetch('/api/staff/triage-duty', {cache: 'no-store'})
-      if (!response.ok) throw Error()
-      const roster = await response.json()
-      setNurses(roster.nurses); setAssigned(roster.assigned || ''); setSelected(roster.assigned || '')
-    } catch { setNote({ok: false, text: 'Could not load the duty roster.'}) }
-  }
-  useEffect(() => { void load(); fetch('/api/clinics').then(r => r.json()).then(setClinics).catch(() => {}) }, [])
-  async function save(nurse: string) {
-    setBusy(true)
-    try {
-      const response = await fetch('/api/staff/triage-duty', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({nurse: nurse || null})})
-      if (!response.ok) throw Error()
-      setAssigned(nurse); setSelected(nurse)
-      setNote({ok: true, text: nurse ? 'New urgent calls will go to ' + nurse + '.' : 'New urgent calls will go directly to supervisors.'})
-    } catch { setNote({ok: false, text: 'Could not save the assignment. Reload the roster and retry.'}) } finally { setBusy(false) }
-  }
+  useEffect(() => { fetch('/api/clinics').then(r => r.json()).then(setClinics).catch(() => {}) }, [])
   async function close(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -42,39 +20,15 @@ export function Coverage({closures = true}: {closures?: boolean}) {
       setClosure({ok: true, text: (clinics.find(c => c.id === clinic)?.label ?? clinic) + ' is closed on ' + day + '. Vocura stops offering times that day.'})
     } catch { setClosure({ok: false, text: 'Could not close that day. Check the clinic and date.'}) }
   }
-  return <>
-      <Panel title="Triage nurse on duty">
-        <p className="muted">Urgent callers ring the nurse on duty first, on every open desk and on their phone. If nobody accepts within 90 seconds, supervisors are called too.</p>
-        {nurses === null ? <p className="muted">Loading the roster…</p> : <>
-          <div className="route-map" aria-hidden="true">
-            <span><Icon name="phone"/>Urgent caller</span><Icon name="right"/>
-            <span className={assigned ? 'on' : 'off'}><Icon name="person"/>{assigned || 'No nurse'}</span><Icon name="right"/>
-            <span><Icon name="shield"/>Supervisors</span>
-          </div>
-          <fieldset className="roster" disabled={busy}>
-            <legend className="sr">On-duty nurse</legend>
-            {[...nurses, ''].map(name => <label key={name || 'none'} className={'roster-opt' + (selected === name ? ' on' : '')}>
-              <input type="radio" name="nurse" checked={selected === name} onChange={() => setSelected(name)}/>
-              <span className="roster-avatar" aria-hidden="true">{name ? name.slice(0, 1).toUpperCase() : <Icon name="x"/>}</span>
-              <span><b>{name || 'No nurse on duty'}</b><small>{name ? (assigned === name ? 'On duty now' : 'Available') : 'Urgent calls go straight to supervisors'}</small></span>
-            </label>)}
-          </fieldset>
-          {!nurses.length && <p className="notice warn"><Icon name="alert"/>No triage nurse accounts exist yet. Create one with <code>accounts.py</code>.</p>}
-          <div className="row"><button className="btn primary" disabled={busy || selected === assigned} onClick={() => void save(selected)}>Save assignment</button>
-            <button className="btn quiet" onClick={() => void load()}><Icon name="refresh"/>Reload roster</button></div>
-          <Note value={note}/>
-        </>}
-      </Panel>
-      {closures && <Panel title="Close a clinic day">
-        <p className="muted">For leave, holidays or a doctor called away. Existing bookings stay; Vocura stops offering new times.</p>
-        <form className="stack" onSubmit={close}>
-          <label className="field"><span>Clinic</span><select name="clinic" required>{clinics.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
-          <label className="field"><span>Day</span><input type="date" name="day" required min={todayIST()}/></label>
-          <button className="btn danger"><Icon name="lock"/>Close this day</button>
-          <Note value={closure}/>
-        </form>
-      </Panel>}
-  </>
+  return <Panel title="Close a clinic day">
+    <p className="muted">For leave, holidays or a doctor called away. Existing bookings stay; Vocura stops offering new times.</p>
+    <form className="stack" onSubmit={close}>
+      <label className="field"><span>Clinic</span><select name="clinic" required>{clinics.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+      <label className="field"><span>Day</span><input type="date" name="day" required min={todayIST()}/></label>
+      <button className="btn danger"><Icon name="lock"/>Close this day</button>
+      <Note value={closure}/>
+    </form>
+  </Panel>
 }
 
 // ---------------------------------------------------------------- Reminder guides

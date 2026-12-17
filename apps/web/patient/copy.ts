@@ -28,7 +28,7 @@ export const STATE: Record<Lang, Record<OrbState, [string, string]>> = {
 
 export const T = {
   en: {
-    title: 'Talk to the hospital front desk',
+    title: 'Talk to the hospital',
     lede: 'Book, change or check an outpatient visit by voice. Speak the way you would to a receptionist.',
     language: 'Call language',
     start: 'Start voice call', end: 'End call', mic: 'Microphone',
@@ -37,7 +37,7 @@ export const T = {
     tip: 'Use headphones if you can. The receptionist reads the time back, then you say yes to book.',
     reception: 'Reception',
     caption: 'Live captions', transcript: 'Full transcript', closeTranscript: 'Close transcript', noTranscript: 'Nothing said yet.',
-    observer: 'A supervisor is on this call.',
+    observer: 'A staff member is listening to this call.',
     failed: 'The call could not start',
     consent: 'Hospital staff may listen to calls for your safety and to improve the service.',
     capacity: 'Reception is at capacity. Try again in a minute.',
@@ -53,7 +53,7 @@ export const T = {
     tip: 'हो सके तो हेडफ़ोन लगाएँ। रिसेप्शनिस्ट समय दोहराएँगी, फिर बुक करने के लिए हाँ कहें।',
     reception: 'रिसेप्शन',
     caption: 'लाइव कैप्शन', transcript: 'पूरा ट्रांसक्रिप्ट', closeTranscript: 'ट्रांसक्रिप्ट बंद करें', noTranscript: 'अभी कुछ नहीं कहा गया।',
-    observer: 'एक सुपरवाइज़र इस कॉल पर हैं।',
+    observer: 'स्टाफ का एक सदस्य यह कॉल सुन रहा है।',
     failed: 'कॉल शुरू नहीं हो सकी',
     consent: 'आपकी सुरक्षा और बेहतर सेवा के लिए अस्पताल स्टाफ कॉल सुन सकता है।',
     capacity: 'रिसेप्शन अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें।',

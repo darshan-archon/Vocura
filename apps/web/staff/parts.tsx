@@ -61,7 +61,7 @@ export function CallRow({item, controls}: {item: ActiveCall, controls?: boolean}
     </div>
     <div className="callrow-acts">
       {controls && <>
-        <button className="btn sm" disabled={busy} title="Hear the call. The caller is told a supervisor is on the line." onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen</button>
+        <button className="btn sm" disabled={busy} title="Hear the call. The caller is told a staff member is listening." onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen</button>
         <button className="btn sm" disabled={busy} title="Speak alongside Vocura" onClick={() => void accept(item.call, 'join')}><Icon name="join"/>Join</button>
         <button className="btn sm" disabled={busy || item.resolved} title="Vocura goes quiet and you handle the caller" onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Take over</button>
         {item.resolved && <button className="btn sm go" disabled={busy && !mine} onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to Vocura</button>}
@@ -81,7 +81,7 @@ export function CallList({controls, limit}: {controls?: boolean, limit?: number}
 
 type Line = {key: string, at: string, actor: Actor, text: string, who?: Caller | FrontDesk['patient'], call?: string, by?: string}
 
-// One feed for the whole hospital: what Vocura did on calls, what staff did, and what the front desk did in the
+// One feed for the whole hospital: what Vocura did on calls, what staff did here, and what hospital staff did in the
 // hospital system. The colour of each line says who acted.
 export function Activity({limit = 12, front}: {limit?: number, front?: FrontDesk[] | null}) {
   const {events, setTimeline} = useLive()
@@ -94,14 +94,14 @@ export function Activity({limit = 12, front}: {limit?: number, front?: FrontDesk
   const lines = [...vocura, ...desk].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, limit)
   const calls = [...new Set(lines.map(line => line.call).filter(Boolean))].sort()
   const names = usePoll<Record<string, Caller>>(calls.length ? '/api/staff/desk/callers?' + calls.map(c => 'call=' + c).join('&') : null)
-  if (!lines.length) return <Empty icon="wave" title="Nothing has happened yet">Bookings, answers, handoffs and front-desk changes appear here as they happen.</Empty>
+  if (!lines.length) return <Empty icon="wave" title="Nothing has happened yet">Bookings, answers, handoffs and changes made in the hospital system appear here as they happen.</Empty>
   return <ol className="feed">{lines.map(line => {
     const who = line.who ?? (line.call ? names.data?.[line.call] : undefined)
     return <li key={line.key} className={'by-' + line.actor} data-call={line.call}>
       <time className="num" dateTime={line.at}>{clock(line.at)}</time>
       <div><p className="feed-text">{line.text}</p>
         <p className="feed-who">{who && <Person who={who}/>}
-          <span className="feed-actor">{line.actor === 'ai' ? 'Vocura' : line.actor === 'hospital' ? 'Front desk' + (line.by ? ', ' + line.by : '') : line.actor === 'staff' ? 'Staff' : 'Routing'}</span>
+          <span className="feed-actor">{line.actor === 'ai' ? 'Vocura' : line.actor === 'hospital' ? 'Hospital staff' + (line.by ? ', ' + line.by : '') : line.actor === 'staff' ? 'Staff' : 'Routing'}</span>
           {line.call && <button className="linkish" onClick={() => setTimeline(line.call!)}>Call details</button>}</p></div>
     </li>})}</ol>
 }

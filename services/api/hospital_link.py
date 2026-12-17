@@ -3,17 +3,14 @@
 With HOSPITAL_API_URL set, Vocura runs connected: the hospital's doctors are its clinics, the hospital's open slots
 are the only times it offers, and each booking is written to the hospital system inside the caller's turn, under
 an idempotency key, before Vocura commits its own copy. Vocura's clinics and slots tables become a working copy
-that `follow` keeps current from the hospital's change feed, so a slot booked at the front desk stops being
+that `follow` keeps current from the hospital's change feed, so a slot booked in the hospital system stops being
 offered within a few seconds. Without the URL nothing here runs and Vocura uses its own two clinics.
 """
 import asyncio
-import collections
 import contextvars
 import logging
 import os
-import re
 import time
-from datetime import datetime, timezone
 
 import httpx
 import psycopg
@@ -47,68 +44,19 @@ def connected():
     return bool(os.environ.get("HOSPITAL_API_URL"))
 
 
-# What Vocura asked the hospital system, in words a front desk understands, for the staff desk's Hospital link view.
-# Kept in memory (the last 200 requests since the API started): the audit trail of what each call did stays in
-# call_events. The change feed is polled every two seconds, so it is counted rather than listed.
-ACTIONS = [
-    ("GET", r"/(departments|doctors)", "Read departments and doctors"),
-    ("GET", r"/slots", "Read open slots"),
-    ("GET", r"/patients/lookup", "Looked up the caller's phone number"),
-    ("POST", r"/patients/\d+/verify", "Checked a date of birth"),
-    ("POST", r"/patients", "Registered a new patient"),
-    ("GET", r"/appointments", "Checked a booking outcome"),
-    ("POST", r"/appointments", "Booked an appointment"),
-    ("GET", r"/patients/\d+/appointments", "Read the patient's appointments"),
-    ("POST", r"/appointments/\d+/reschedule", "Moved an appointment"),
-    ("POST", r"/appointments/\d+/cancel", "Cancelled an appointment"),
-    ("GET", r"/appointments/\d+/status", "Read bill and report status"),
-    ("GET", r"/patients/\d+/visits", "Read recent visits"),
-    ("POST", r"/messages", "Sent an SMS"),
-]
-LOG = collections.deque(maxlen=200)
-FEED = {"polls": 0, "last": None, "problem": None}
-current_call = contextvars.ContextVar("hospital_call", default=None)  # the call a turn is answering, if any
-current_patient = contextvars.ContextVar("hospital_patient", default=None)  # {id, name, mrn} for desk-initiated requests
-
-
-def action_of(method, path):
-    return next((words for verb, pattern, words in ACTIONS if verb == method and re.fullmatch(pattern, path)), None)
-
-
-def note(method, path, outcome, started, status=None):
-    if path == "/changes":
-        FEED.update(polls=FEED["polls"] + 1, last=datetime.now(timezone.utc).isoformat(),
-                    problem=None if outcome == "ok" else outcome)
-        return
-    words = action_of(method, path)
-    if words:
-        call = current_call.get()
-        LOG.append({"at": datetime.now(timezone.utc).isoformat(), "action": words, "method": method,
-                    "path": re.sub(r"\d+", "{id}", path), "outcome": outcome, "status": status,
-                    "ms": round((time.monotonic() - started) * 1000), "call": str(call) if call else None,
-                    "patient": current_patient.get()})
+# Every request tells the hospital why it was made (X-Vocura-Source): "call" while answering a caller, "messages" for
+# patient messages, "sync" for the catalogue and change feed, "desk" for staff screens. The hospital keeps its own log
+# of what Vocura did (its Integrations page); desk reads are left out of it, as the screens poll every few seconds.
+source = contextvars.ContextVar("hospital_source", default="sync")
 
 
 def request(method, path, key=None, **kwargs):
-    started = time.monotonic()
-    try:
-        body = send(method, path, key, **kwargs)
-    except Refused as exc:
-        note(method, path, "refused: " + exc.error.replace("_", " "), started)
-        raise
-    except Disabled:
-        note(method, path, "switched off by the hospital", started)
-        raise
-    except Unreachable as exc:
-        note(method, path, "no answer (" + str(exc) + ")", started)
-        raise
-    note(method, path, "ok", started)
-    return body
+    return send(method, path, key, **kwargs)
 
 
-def read(path, **params):
-    """A staff-desk read (appointment book, messages, patient search): not listed in the request log."""
-    return send("GET", path, params={k: v for k, v in params.items() if v is not None})
+def read(path, origin="desk", **params):
+    """A read for the staff desk (appointment book, messages, patient search) or for patient messages."""
+    return send("GET", path, params={k: v for k, v in params.items() if v is not None}, origin=origin)
 
 
 CARDS = {}  # hospital patient id -> (expires, {"id", "name", "mrn"})
@@ -128,8 +76,8 @@ def patient_card(patient):
     return card
 
 
-def send(method, path, key=None, **kwargs):
-    headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", "")}
+def send(method, path, key=None, origin=None, **kwargs):
+    headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", ""), "X-Vocura-Source": origin or source.get()}
     if key:
         headers["Idempotency-Key"] = str(key)
     try:
@@ -269,7 +217,7 @@ async def follow():
 
 
 def switched_off(db):
-    """True while the hospital has the Vocura integration switched off: calls go to the front desk."""
+    """True while the hospital has the Vocura integration switched off: booking requests go to staff."""
     return connected() and not db.execute("SELECT coalesce(bool_and(enabled), true) FROM hospital_link").fetchone()[0]
 
 

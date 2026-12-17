@@ -16,19 +16,19 @@ class SupervisionTests(ControlledMediaCase):
         self.lead = (os.environ["SUPERVISOR_LOGIN"],os.environ["SUPERVISOR_PASSWORD"])
         self.desk = (os.environ["RECEPTION_LOGIN"],os.environ["RECEPTION_PASSWORD"])
         self.nurse = ("test-"+uuid4().hex,"fixture-password")
-        create(self.db,self.nurse[0],"triage_nurse",self.nurse[1])
+        create(self.db,self.nurse[0],"receptionist",self.nurse[1])
         self.url = f"/api/staff/calls/{self.call}/supervision"
         self.back = f"/api/staff/calls/{self.call}/handback"
 
     def action(self,mode,auth):
         return self.client.post(self.url,auth=auth,json={"mode":mode})
 
-    def test_grants_and_roles(self):
+    def test_grants_for_every_desk_and_nobody_else(self):
         for mode in ("listen","join","takeover"):
-            for auth in (self.desk,self.nurse,None):
-                self.assertIn(self.action(mode,auth).status_code,(401,403))
-        for mode in ("listen","join"):
-            response=self.action(mode,self.lead)
+            self.assertEqual(self.action(mode,None).status_code,401)
+            self.assertEqual(self.action(mode,("nobody-"+uuid4().hex,"x")).status_code,401)
+        for mode, auth in (("listen",self.desk),("join",self.nurse)):
+            response=self.action(mode,auth)
             response.raise_for_status()
             grant=jwt.decode(response.json()["token"],os.environ["LIVEKIT_API_SECRET"],algorithms=["HS256"])["video"]
             self.assertEqual(grant["room"],str(self.call))
@@ -45,7 +45,7 @@ class SupervisionTests(ControlledMediaCase):
     def test_explicit_resolution_and_handback(self):
         self.action("takeover",self.lead).raise_for_status()
         self.assertTrue(self.db.execute("SELECT paused FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
-        self.assertEqual(self.client.post(self.back,auth=self.desk).status_code,403)
+        self.assertEqual(self.client.post(self.back,auth=self.desk).status_code,409)  # resolve first
         self.assertEqual(self.client.post(self.back,auth=self.lead).status_code,409)
         self.client.post(f"/api/staff/handoffs/{self.call}/resolve",auth=self.lead,json={"note":"Returned to patient reception"}).raise_for_status()
         self.assertTrue(self.db.execute("SELECT paused FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
@@ -90,13 +90,13 @@ class SupervisionTests(ControlledMediaCase):
                          ["supervision.granted","supervision.failed"])
         self.assertFalse(self.db.execute("SELECT paused FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
 
-    def test_takeover_respects_assigned_urgent_nurse(self):
-        self.client.put("/api/staff/triage-duty",auth=self.lead,json={"nurse":self.nurse[0]}).raise_for_status()
+    def test_takeover_respects_whoever_accepted_the_urgent_caller(self):
         self.turn("I have chest pain")
+        self.client.post(f"/api/staff/handoffs/{self.call}/accept",auth=self.nurse).raise_for_status()
         self.assertEqual(self.action("takeover",self.lead).status_code,409)
         self.action("listen",self.lead).raise_for_status()
-        self.assertEqual(self.packet()["phase"],"requested")
-        self.assertEqual(self.client.post(self.back,auth=self.nurse).status_code,403)
+        self.assertEqual(self.packet()["phase"],"accepted")
+        self.assertEqual(self.client.post(self.back,auth=self.lead).status_code,409)
 
     def test_second_episode_retires_old_identity_even_if_it_reconnects(self):
         def identity():
@@ -115,13 +115,13 @@ class SupervisionTests(ControlledMediaCase):
         self.assertIn(old,removed)
         self.assertNotIn(new,removed)
 
-    def test_routine_fallback_is_supervisor_only_and_failed_claim_can_retry(self):
+    def test_routine_fallback_stays_open_to_every_desk_and_failed_claim_can_retry(self):
         self.turn("Speak to staff")
         self.db.execute("UPDATE handoffs SET requested_at=now()-interval '2 minutes' WHERE call_id=%s",(self.call,))
         self.assertEqual(self.packet()["phase"],"fallback")
         accept = f"/api/staff/handoffs/{self.call}/accept"
-        self.assertEqual(self.client.post(accept,auth=self.desk).status_code,403)
         self.client.post(accept,auth=self.lead).raise_for_status()
+        self.assertEqual(self.client.post(accept,auth=self.desk).status_code,403)  # taken by someone else
         self.db.execute("UPDATE handoffs SET accepted_at=now()-interval '2 minutes' WHERE call_id=%s",(self.call,))
         packet = self.packet()
         self.assertEqual(packet["phase"],"fallback")
@@ -129,9 +129,9 @@ class SupervisionTests(ControlledMediaCase):
         self.client.post(accept,auth=self.lead).raise_for_status()
         self.assertEqual(self.packet()["phase"],"accepted")
 
-    def test_disabled_supervisor_loses_live_listening_access(self):
+    def test_disabled_account_loses_live_listening_access(self):
         account = ("observer-"+uuid4().hex,"fixture-password")
-        create(self.db,account[0],"supervisor",account[1])
+        create(self.db,account[0],"receptionist",account[1])
         identity = jwt.decode(self.action("listen",account).json()["token"],options={"verify_signature":False})["sub"]
         room = SimpleNamespace(get_participant=AsyncMock(return_value=SimpleNamespace(state=api.ParticipantInfo.ACTIVE)),
                                remove_participant=AsyncMock())

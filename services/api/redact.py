@@ -1,0 +1,77 @@
+"""What a caller said, made safe to keep in the call transcript staff can read.
+
+Staff screens never show verification codes, dates of birth or full phone numbers, so a turn is cleaned before it is
+stored. The question the caller was answering decides most of it: the answer to "what is the date of birth" is kept
+as "(date of birth)", the answer to "say the code" as "(code)". Anything else is cleaned by shape: a ten digit
+number keeps its last four digits, a six digit number is a code, a date with a year is a date of birth. Seven digit
+patient numbers (MRN) and booking references stay, because staff need them to find the record.
+"""
+import re
+
+from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_PHONE, ASK_PHONE_AGAIN, MONTHS, NOT_TEN
+from returning import VERIFY
+
+HIDDEN = "•"
+DEVANAGARI = str.maketrans("०१२३४५६७८९", "0123456789")
+DIGIT_WORDS = frozenset("""zero oh o one two three four five six seven eight nine double triple
+    शून्य एक दो तीन चार पांच पाँच छह छः सात आठ नौ""".split())
+PHONE_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, NOT_TEN)
+DOB_PROMPTS = (ASK_DOB, ASK_DOB_AGAIN)
+CODE_PROMPTS = (ASK_CODE, VERIFY)
+
+MONTH = "|".join(sorted((re.escape(m) for m in MONTHS), key=len, reverse=True))
+YEAR = r"(?:19|20)\d\d"
+DATES = re.compile(
+    rf"\b\d{{1,2}}\s*[/.-]\s*\d{{1,2}}\s*[/.-]\s*(?:{YEAR}|\d\d)\b"                       # 12/03/1985, 12-3-85
+    rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{MONTH})\.?,?\s+{YEAR}\b"            # 12 March 1985
+    rf"|(?<![\w])(?:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+{YEAR}\b"                # March 12th, 1985
+    rf"|\bborn\b[^.?!]*?\b{YEAR}\b",                                                     # born in 1985
+    re.IGNORECASE)
+RUN = re.compile(r"(?<!\d)\+?\d[\d\s-]{4,}\d(?!\d)")  # digits, possibly spaced or dashed
+
+
+def _number(match):
+    digits = re.sub(r"\D", "", match.group())
+    if len(digits) >= 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) == 10:
+        return HIDDEN * 6 + digits[-4:]
+    if len(digits) == 6:
+        return "(code)"
+    if len(digits) == 8:  # a date of birth said as 12031985
+        return "(date)"
+    return match.group()
+
+
+def _spoken_digits(text):
+    """Six or more digits said as words ('nine eight four ...'): hidden, since they are a phone number or a code."""
+    words, out, run = text.split(" "), [], []
+    for word in words + [""]:
+        if word.strip(",.").lower() in DIGIT_WORDS:
+            run.append(word)
+            continue
+        if len(run) >= 6:
+            out.append("(number)")
+        else:
+            out.extend(run)
+        run = []
+        out.append(word)
+    return " ".join(out[:-1])
+
+
+def redact(said, asked=""):
+    """`said` cleaned for the transcript; `asked` is Vocura's reply the caller was answering (English)."""
+    text = " ".join((said or "").translate(DEVANAGARI).split())
+    if not text:
+        return ""
+    asked = asked or ""
+    if any(prompt in asked for prompt in DOB_PROMPTS):
+        return "(date of birth)"
+    if any(prompt in asked for prompt in CODE_PROMPTS):
+        return "(code)"
+    if any(prompt in asked for prompt in PHONE_PROMPTS):
+        digits = re.sub(r"\D", "", text)
+        return HIDDEN * 6 + digits[-4:] if len(digits) >= 4 else "(phone number)"
+    text = DATES.sub("(date)", text)
+    text = RUN.sub(_number, text)
+    return _spoken_digits(text)

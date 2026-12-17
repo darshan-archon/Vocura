@@ -31,7 +31,7 @@ class PhoneSupervisionTests(IsolatedAsyncioTestCase):
                 for name,identity,kind in (
                     ("agent","agent-demo",agent), ("observer",f"listen-{uuid4()}-{call}",other),
                     ("consult",f"join-{uuid4()}-{call}",other), ("wrong-room",f"join-{uuid4()}-{uuid4()}",other),
-                    ("staff","staff-nurse-"+call,other)):
+                    ("staff","staff-desk-"+call,other)):
                     person = SimpleNamespace(identity=identity,kind=kind)
                     handlers["participant_connected"](person)
                     handlers["track_subscribed"](SimpleNamespace(kind=rtc.TrackKind.KIND_AUDIO,sid=name),

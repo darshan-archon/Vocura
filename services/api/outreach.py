@@ -1,14 +1,15 @@
-"""Follow-up messages Vocura drafts from the hospital's appointment book and sends only once a supervisor approves.
+"""Messages Vocura sends patients on its own, written from the hospital's appointment book.
 
-Three kinds, each from the hospital's own records:
-  reminder      the day before a booked visit, with the department's approved preparation and check-in place
-  after-visit   the day of a completed visit: how to get reports or a follow-up, and where to go if they feel worse
-  missed-visit  the day the front desk marks a no-show: an invitation to book a new time
+Three kinds, each from the hospital's own records and none with clinical advice:
+  reminder      24 hours before a booked visit, with the department's approved preparation and check-in place
+  after-visit   once the visit is marked seen: how to book a follow-up or ask about bills and reports
+  missed-visit  once the visit is marked missed: an invitation to book a new time
 
-Until a supervisor switches a kind to automatic, every draft waits in the staff desk's Follow-ups queue. Just before
-sending, the visit is read again from the hospital: a draft whose visit moved, was cancelled or changed state is
-expired instead of sent, so nobody gets a stale reminder. The SMS goes out through the hospital system under an
-idempotency key, so a retried approval sends it once.
+Nothing waits for approval: the texts are fixed and generic, which keeps them inside what a receptionist may say.
+Messages are not sent between 9 pm and 8 am; they wait for the morning. Staff can pause a kind (a holiday, a strike)
+or stop one message. Just before sending, the visit is read again from the hospital: a message whose visit moved, was
+cancelled or changed state is expired instead of sent. The SMS goes out through the hospital system under an
+idempotency key, so a retry sends it once.
 """
 import asyncio
 import logging
@@ -26,12 +27,30 @@ HOSPITAL_KIND = {"reminder": "reminder", "after-visit": "follow-up", "missed-vis
 VISIT_STATE = {"reminder": "booked", "after-visit": "completed", "missed-visit": "no-show"}
 
 
+QUIET = (21, 8)  # no messages from 9 pm to 8 am, India time
+
+
 class Gone(Exception):
-    """The draft was already decided by someone else, or its visit changed."""
+    """The message was already sent or stopped, or its visit changed."""
+
+
+def now():
+    return datetime.now(INDIA).replace(tzinfo=None)
 
 
 def today():
-    return datetime.now(INDIA).date()
+    return now().date()
+
+
+def due_at(kind, visit_at, drafted_at):
+    """When a message may go: a reminder 24 hours before the visit, the others as soon as they are written; never in
+    quiet hours (moved to 8 am)."""
+    at = max(visit_at - timedelta(hours=24), drafted_at) if kind == "reminder" else drafted_at
+    if at.hour >= QUIET[0]:
+        at = (at + timedelta(days=1)).replace(hour=QUIET[1], minute=0, second=0, microsecond=0)
+    elif at.hour < QUIET[1]:
+        at = at.replace(hour=QUIET[1], minute=0, second=0, microsecond=0)
+    return at
 
 
 def spoken_time(starts, language):
@@ -87,17 +106,18 @@ def plan(db):
     day = today()
     seen, made = set(), 0
     for date, kinds in ((day, ("after-visit", "missed-visit")), (day + timedelta(days=1), ("reminder",))):
-        book = hospital_link.read("/schedule", day=date.isoformat())
+        book = hospital_link.read("/schedule", origin="messages", day=date.isoformat())
         for kind, doctor, slot, visit in due(book, kinds):
             seen.add((kind, visit["id"]))
             starts = datetime.fromisoformat(slot["starts"])
             patient = visit["patient"]
             body = compose(kind, doctor, starts, visit["reference"], patient.get("language") or "en")
             made += db.execute("""INSERT INTO outreach(kind,appointment,reference,patient,patient_name,mrn,language,
-                    visit_at,doctor,department,body) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    visit_at,doctor,department,body,drafted_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (kind,appointment) DO NOTHING""",
                 (kind, visit["id"], visit["reference"], patient["id"], patient["name"], patient["mrn"],
-                 patient.get("language") or "en", starts, doctor["name"], doctor["department"], body)).rowcount
+                 patient.get("language") or "en", starts, doctor["name"], doctor["department"], body,
+                 now().replace(tzinfo=INDIA))).rowcount
     waiting = db.execute("SELECT id, kind, appointment, visit_at FROM outreach WHERE status='waiting'").fetchall()
     for draft, kind, appointment, visit_at in waiting:
         wanted_day = day + timedelta(days=1) if kind == "reminder" else day
@@ -109,41 +129,42 @@ def plan(db):
 def send(db, draft, by, body=None):
     """Send one waiting draft through the hospital system and return the text sent; None when the visit changed (the
     draft is expired instead). Raises Gone if someone already decided it, or hospital_link's errors (nothing sent)."""
-    row = db.execute("""SELECT kind, appointment, patient, visit_at, body, patient_name, mrn FROM outreach
+    row = db.execute("""SELECT kind, appointment, patient, visit_at, body FROM outreach
         WHERE id=%s AND status='waiting' FOR UPDATE""", (draft,)).fetchone()
     if not row:
         raise Gone("This message was already sent or skipped.")
-    kind, appointment, patient, visit_at, drafted, name, mrn = row
-    current = hospital_link.read(f"/appointments/{appointment}/status")["appointment"]
+    kind, appointment, patient, visit_at, drafted = row
+    current = hospital_link.read(f"/appointments/{appointment}/status", origin="messages")["appointment"]
     if current["status"] != VISIT_STATE[kind] or datetime.fromisoformat(current["starts"]) != visit_at:
         db.execute("UPDATE outreach SET status='expired', decided_at=now() WHERE id=%s", (draft,))
         return None
     text = " ".join((body or drafted).split())
-    who = hospital_link.current_patient.set({"id": patient, "name": name, "mrn": mrn})  # names the request in the log
-    try:
-        hospital_link.request("POST", "/messages", key=f"outreach-{draft}",
-                              json={"patient_id": patient, "kind": HOSPITAL_KIND[kind], "body": text})
-    finally:
-        hospital_link.current_patient.reset(who)
+    hospital_link.send("POST", "/messages", key=f"outreach-{draft}", origin="messages",
+                       json={"patient_id": patient, "kind": HOSPITAL_KIND[kind], "body": text})
     db.execute("""UPDATE outreach SET status='sent', body=%s, decided_by=%s, decided_at=now(), problem=NULL
         WHERE id=%s""", (text, by, draft))
     return text
 
 
 def skip(db, draft, by):
+    """Stop one message before it goes."""
     if not db.execute("""UPDATE outreach SET status='skipped', decided_by=%s, decided_at=now()
             WHERE id=%s AND status='waiting' RETURNING id""", (by, draft)).fetchone():
         raise Gone("This message was already sent or skipped.")
 
 
-def send_automatic(db):
-    """Send the waiting drafts of every kind a supervisor switched to automatic."""
+def send_due(db, at=None):
+    """Send every message that is due, of every kind staff have not paused."""
+    at = at or now()
     sent = 0
-    for (draft,) in db.execute("""SELECT o.id FROM outreach o JOIN outreach_rules r USING(kind)
-            WHERE o.status='waiting' AND r.automatic ORDER BY o.visit_at, o.id""").fetchall():
+    rows = db.execute("""SELECT o.id, o.kind, o.visit_at, (o.drafted_at AT TIME ZONE 'Asia/Kolkata') FROM outreach o
+            JOIN outreach_rules r USING(kind) WHERE o.status='waiting' AND NOT r.paused ORDER BY o.visit_at, o.id""").fetchall()
+    for draft, kind, visit_at, drafted in rows:
+        if due_at(kind, visit_at, drafted) > at:
+            continue
         try:
             with db.transaction():
-                sent += send(db, draft, "automatic") is not None
+                sent += send(db, draft, "Vocura") is not None
         except Gone:
             pass
         except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused) as exc:
@@ -155,7 +176,7 @@ def send_automatic(db):
 def check():
     with psycopg.connect() as db:
         plan(db)
-        send_automatic(db)
+        send_due(db)
 
 
 async def worker():
@@ -167,18 +188,27 @@ async def worker():
         await asyncio.sleep(60)
 
 
-def listing(db, view):
-    waiting = view == "waiting"
+def listing(db, view, patient=None):
+    """Messages still to go ("due", soonest first, each with the time it goes) or recently sent or stopped."""
+    due = view == "due"
     rows = db.execute(f"""SELECT id, kind, reference, patient, patient_name, mrn, language, visit_at, doctor, department,
-            body, status, drafted_at, decided_by, decided_at, problem FROM outreach
-        WHERE {"status='waiting'" if waiting else "status<>'waiting' AND decided_at>now()-interval '3 days'"}
-        ORDER BY {"visit_at, id" if waiting else "decided_at DESC, id DESC"} LIMIT 300""").fetchall()
+            body, status, drafted_at AT TIME ZONE 'Asia/Kolkata', decided_by, decided_at, problem FROM outreach
+        WHERE {"status='waiting'" if due else "status<>'waiting' AND decided_at>now()-interval '7 days'"}
+          AND (%(patient)s::bigint IS NULL OR patient=%(patient)s)
+        ORDER BY {"visit_at, id" if due else "decided_at DESC, id DESC"} LIMIT 400""", {"patient": patient}).fetchall()
     keys = ("id", "kind", "reference", "patient", "name", "mrn", "language", "visitAt", "doctor", "department", "body",
             "status", "draftedAt", "decidedBy", "decidedAt", "problem")
-    return [{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in zip(keys, row)} for row in rows]
+    items = [dict(zip(keys, row)) for row in rows]
+    for item in items:
+        if due:
+            item["dueAt"] = due_at(item["kind"], item["visitAt"], item["draftedAt"])
+        item.pop("draftedAt")
+    if due:
+        items.sort(key=lambda item: (item["dueAt"], item["id"]))
+    return [{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in item.items()} for item in items]
 
 
 def rules(db):
-    return [{"kind": k, "automatic": a, "changedBy": by, "changedAt": at.isoformat() if at else None}
-            for k, a, by, at in db.execute("""SELECT kind, automatic, changed_by, changed_at FROM outreach_rules
+    return [{"kind": k, "paused": p, "changedBy": by, "changedAt": at.isoformat() if at else None}
+            for k, p, by, at in db.execute("""SELECT kind, paused, changed_by, changed_at FROM outreach_rules
                 ORDER BY array_position(%s::text[], kind)""", (list(KINDS),))]

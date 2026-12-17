@@ -40,3 +40,21 @@ export function elapsed(since: number, now: number) {
 }
 
 export function shortCall(call: string) { return call.slice(0, 8) }
+
+// A YYYY-MM-DD day moved by whole days, and named the way the desk reads it ("Today, Thursday 17 December").
+export function shiftDay(day: string, by: number) {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10)
+}
+export function dayName(day: string) {
+  const [y, m, d] = day.split('-').map(Number)
+  const label = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'})
+  const today = todayIST()
+  return day === today ? 'Today, ' + label : day === shiftDay(today, 1) ? 'Tomorrow, ' + label : day === shiftDay(today, -1) ? 'Yesterday, ' + label : label
+}
+// Seconds as "3 min 05 s" / "42 s".
+export function duration(seconds: number | null | undefined) {
+  if (seconds == null) return ''
+  const m = Math.floor(seconds / 60), s = seconds % 60
+  return m ? m + ' min ' + String(s).padStart(2, '0') + ' s' : s + ' s'
+}

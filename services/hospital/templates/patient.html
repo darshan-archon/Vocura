@@ -11,7 +11,7 @@
     <div><dt>Mobile</dt><dd>{{ record.phone }}</dd></div>
     <div><dt>SMS language</dt><dd>{{ "Hindi" if record.language == "hi" else "English" }}</dd></div>
     <div><dt>Registered</dt><dd>{{ record.created_at.date() | day }} by
-      {% if record.registered_via == 'voice reception' %}<span class="badge voice">Voice reception</span>{% else %}front desk{% endif %}</dd></div>
+      {% if record.registered_via == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}staff{% endif %}</dd></div>
   </dl>
   {% if family %}<p class="hint">Same mobile number: {% for f in family %}<a href="/patients/{{ f.id }}">{{ f.full_name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
 </section>
@@ -22,7 +22,7 @@
   {% for v in visits %}
   <tr><td>{{ v.starts | day }}, {{ v.starts | time }}</td><td>{{ v.doctor }} <small>{{ v.department }}</small></td><td>{{ v.visit_type }}</td>
     <td><span class="state {{ v.status }}">{{ v.status }}</span></td>
-    <td>{% if v.source == 'voice reception' %}<span class="badge voice">Voice reception</span>{% else %}Front desk{% endif %}</td>
+    <td>{% if v.source == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td>
     <td>{{ v.bill or "" }}</td>
     <td>{% if v.status == 'booked' and v.starts > now %}<form method="post" action="/appointments/{{ v.id }}/cancel"><button class="link">Cancel</button></form>{% endif %}</td></tr>
   {% endfor %}

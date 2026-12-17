@@ -30,6 +30,7 @@ class ReceptionApiCase(unittest.TestCase):
         self.call = uuid4()
         self.db = self.enterContext(psycopg.connect(autocommit=True))
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (self.call,))
+        self.db.execute("TRUNCATE model_memory")  # each test decides what the model says
         self.intent = self.enterContext(patch("main.booking_intent", return_value="other"))
 
     def reviewed_identity(self, reference, record=None):

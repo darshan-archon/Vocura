@@ -64,7 +64,7 @@ async def bridge(ws, sid, admission):
         task.add_done_callback(finished)
 
     @room.on("participant_connected")
-    def supervisor_notice(participant):
+    def staff_notice(participant):
         if room_role(participant.identity,admission["call"]) in ("listen","join","takeover"):
             # A short join tone also reaches the handset while a human is speaking.
             pcm = b"".join(struct.pack("<h",int(4000*math.sin(2*math.pi*660*i/8000))) for i in range(1200))

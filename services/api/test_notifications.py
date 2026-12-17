@@ -94,8 +94,7 @@ class NotificationTests(ReceptionApiCase):
         template = next(g for g in self.client.get(path,auth=lead).json()
                         if g["clinic"]=="general" and g["visit_type"]=="New visit")
         updated = {**template,"preparation":"Fill in the new patient questionnaire"}
-        self.assertEqual(self.client.put(path,json=updated,auth=self.auth).status_code,403)
-        self.client.put(path,json=updated,auth=lead).raise_for_status()
+        self.client.put(path,json=updated,auth=self.auth).raise_for_status()  # any desk keeps the clinic guide
         self.addCleanup(lambda:self.client.put(path,json=template,auth=lead).raise_for_status())
         self.db.execute("UPDATE bookings SET visit_type='New visit' WHERE ref=%s",(self.ref,))
         self.db.execute("UPDATE visit_messages SET due_at=now() WHERE ref=%s AND kind='Reminder'",(self.ref,))

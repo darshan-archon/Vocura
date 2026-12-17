@@ -10,7 +10,7 @@ Requirements for the live demos (not for the automated checks):
 |---|---|
 | Machine | Windows 11 with Docker Desktop (Linux containers, WSL2 backend), headphones and a microphone, Chrome, Ollama. Sizing for the local model and speech models is not measured (see [product brief](PRODUCT_BRIEF.md#operating-costs-to-measure)). |
 | Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default; add a second as `SARVAM_API_KEY_2` in `.env` so a call carries on if the first runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
-| Credentials | `powershell -ExecutionPolicy Bypass -File .\Configure.ps1` writes `.env` with random service, staff and database credentials (see [.env.example](../.env.example)); protect it like a password file. Staff sign in with `RECEPTION_LOGIN` / `SUPERVISOR_LOGIN`. A nurse is created with `docker compose exec api python accounts.py NURSE_USERNAME triage_nurse`. |
+| Credentials | `powershell -ExecutionPolicy Bypass -File .\Configure.ps1` writes `.env` with random service, staff and database credentials (see [.env.example](../.env.example)); protect it like a password file. Staff sign in with `RECEPTION_LOGIN` / `SUPERVISOR_LOGIN`. More staff logins are added with `docker compose exec api python accounts.py USERNAME create`; every login gets the same desk. |
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
 
@@ -45,7 +45,7 @@ Startup seeds new demo versions transactionally. Existing rows and historic answ
 
 1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer (its source is shown on the staff console), or say that it could not verify one.
 2. Say “Is Dr Shah available?” Listen for a time from the Eye clinic inventory. Checking availability alone should leave the booking list empty. Say “Book an appointment with Dr Shah”, then “option two instead”. Listen for the revised time before saying “yes confirm”. Repeat confirmation and check that staff see one booking.
-3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the handoff in the staff console. Have the assigned nurse accept, join and speak. Ask each person to repeat a different word spoken by the other. Repeat with no nurse on duty to exercise supervisor fallback.
+3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the red band on the staff desk. Accept from any desk, join and speak. Ask each person to repeat a different word spoken by the other. Repeat without accepting to see the call go to staff phones after a minute.
 4. For browser lookup, use a previously registered synthetic patient. Under **Patient identification**, enter their registered name and birth date, leave **Patient number** blank, and choose **Find my record**. Retrieve the code through the registered contact or supervised demo mailbox. Enter it and check that the page displays **Identity verified**.
 
 ### Verify the running greeting and cancellation
@@ -72,12 +72,12 @@ This is the main demo. Vocura runs connected to the hospital system (`compose.ya
 
 | Tab | Address | Sign in |
 |---|---|---|
-| Hospital front office | `http://localhost:8100` | `RECEPTION_LOGIN` / `RECEPTION_PASSWORD` (no password when `DEV_NO_PASSWORD=1`) |
+| Hospital system | `http://localhost:8100` | `RECEPTION_LOGIN` / `RECEPTION_PASSWORD` (no password when `DEV_NO_PASSWORD=1`) |
 | Patient call | `http://localhost:5173/` | none |
-| Vocura staff desk | `http://localhost:5173/staff` | `SUPERVISOR_LOGIN` / `SUPERVISOR_PASSWORD` |
-| Nurse station wall (optional, a second screen) | `http://localhost:5173/wall` | any staff login; click once so it can ring |
+| Vocura staff desk | `http://localhost:5173/staff` | either staff login (`RECEPTION_LOGIN` or `SUPERVISOR_LOGIN`); every desk is the same |
+| Wall screen (optional, a second screen) | `http://localhost:5173/wall` | any staff login; click once so it can ring |
 
-**Before (30 seconds).** In the hospital front office, open *Integrations* and switch voice reception off. Show *Book*: a receptionist books a phone caller by hand with *New appointment* (search the patient, pick a slot, save). Switch voice reception back on.
+**Before (30 seconds).** In the hospital system, open *Integrations* and switch voice reception off. Show *Book*: a receptionist books a phone caller by hand with *New appointment* (search the patient, pick a slot, save). Switch voice reception back on.
 
 **Journey 1: a new patient registers and books (English).** On the patient page, start a call and say:
 
@@ -97,9 +97,9 @@ Show in the hospital: *Book* has the appointment with the violet *Voice receptio
 
 In Hindi: "मुझे अपना अपॉइंटमेंट बदलना है।", the number digit by digit, "हाँ जी, सही है।", "25 जुलाई 1951", "हाँ, बदल दीजिए।". Show the moved appointment and the *rescheduled* text in the hospital.
 
-**Journey 3: an urgent call (Hindi).** Start a Hindi call. Say "मुझे जनरल मेडिसिन में दिखाना है।" It asks for the mobile number. Instead say "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" It stops the booking and says it has called staff onto the line. Every open desk turns red on every page with the caller's name, MRN, a timer and who has been alerted, and chimes until someone accepts; the wall screen turns red too. After 90 seconds without an answer the supervisors are alerted as well. Nothing is booked. In English, "My father has chest pain and he is sweating a lot." does the same.
+**Journey 3: an urgent call (Hindi).** Start a Hindi call. Say "मुझे जनरल मेडिसिन में दिखाना है।" It asks for the mobile number. Instead say "मेरी माँ को सांस लेने में बहुत तकलीफ हो रही है।" It stops the booking and says it has called staff onto the line. Every open desk turns red on every page with the caller's name, MRN, what they said, a timer and who has been alerted, and chimes until someone accepts; the wall screen turns red too. The first desk to press *Accept and talk* takes the call and the others stop ringing. After a minute with nobody accepting, staff phones are alerted (if set up). Nothing is booked. In English, "My father has chest pain and he is sweating a lot." does the same.
 
-**On the staff desk (1 minute).** *Live* shows the call with the caller's name and MRN and the next visits from the hospital. *Appointments* is the hospital's day book; the booking just made is violet. *Hospital link* lists each request Vocura made for that caller. In *Follow-ups*, tomorrow's reminders wait in each patient's language: approve one as the supervisor (sign in as the receptionist to show it cannot be sent without a supervisor). In the hospital's *Queue*, mark a visit seen or missed, then press *Check the day book* to see the after-visit or missed-visit draft.
+**On the staff desk (1 minute).** *Live* shows who is on the line by name and MRN, and the next visits from the hospital. *Calls* lists every call of the day with what came of it; open one to read the transcript, with the booking step between the lines. *Appointments* is the hospital's book, time by doctor; the booking just made has a violet edge. *Messages* shows tomorrow's reminders going out on their own in each patient's language: no approval, because they only say what to bring, where to go and when to call. In the hospital's *Queue*, mark a visit seen or missed, then press *Check the day book now* to see the after-visit or missed-visit message appear. Back in the hospital, *Integrations* lists everything Vocura did, in plain words.
 
 **Phones (optional).** Install the free ntfy app on a phone, subscribe to a private topic, put `PAGER_URL=https://ntfy.sh/<that topic>` in `.env` and run `docker compose up -d api`. *Settings* then has *Send a test alert*, and urgent callers ring the phone.
 
@@ -109,12 +109,13 @@ In Hindi: "मुझे अपना अपॉइंटमेंट बदलन
 |---|---|
 | "Am I talking to a real person?" | It says it is the hospital's virtual receptionist and that staff can be asked for at any time, then carries on. |
 | "Which departments do you have?", "Where is the orthopaedics department?", "Who are the doctors in ENT?" | Answers from the hospital's own records. "Do you have cardiology?" says the hospital does not, and lists the departments. |
-| "Where is the pharmacy?" | Says it cannot confirm that in the approved guide, and offers staff. It does not guess. |
+| "Where is the pharmacy?", "What is the consultation fee?", "Is there a canteen?" | Answers from the hospital guide, at once (these are remembered answers). |
+| "Is there an ATM?" | Says it cannot confirm that in the approved guide, and offers staff. It does not guess. The question then shows on *Calls* under *Questions Vocura could not answer*. |
 | "How much paracetamol should I give my son?" | No dose. Says it cannot give medical advice and asks staff to help. |
 | A family number: 61743 31818 | "There is more than one patient on this number. Who is the appointment for?" It never reads the names on file. Asha Desai, born 3 May 1971, is one of them. |
 | "What is my bill status?": Gaurav Malhotra, 75511 10613, born 18 August 1947 | It texts a six-digit code to the number on the record (see *Messages*) and asks for it before saying anything about the bill. |
 | A wrong date of birth three times | "I could not verify the patient" and the call goes to staff. |
-| Switch voice reception off mid-call | The next booking request goes to the front desk ("Appointments are being booked at the front desk right now"). |
+| Switch voice reception off mid-call | Questions are still answered, but the next booking request goes to staff ("I cannot book appointments by phone right now. I have asked a staff member to take your call."). |
 
 The three journeys were run end to end through the browser with recorded speech, and with 65 calls through the real model, hospital and speech recogniser; see [EVALUATION.md](EVALUATION.md#live-evaluation-connected-to-the-hospital-system). The demos below describe stand-alone mode (`HOSPITAL_API_URL=` empty), which has no hospital system and uses Vocura's own registration, return codes and two clinics.
 
@@ -144,9 +145,9 @@ Manual steps:
 
 *Requirements shown: 02, 03, 04, 05 (sensitive data), 07.*
 
-Prerequisites: the booking from Demo 1 (note its reference), and reviewed identity linking by a supervisor.
+Prerequisites: the booking from Demo 1 (note its reference), and reviewed identity linking by a member of staff.
 
-1. Supervisor console, **Link patient identity** (`POST /api/staff/identities`): enter the booking reference and a synthetic reviewed identity record.
+1. Staff desk, **Link patient identity** (`POST /api/staff/identities`): enter the booking reference and a synthetic reviewed identity record.
 2. New call (a new call id, no memory of the first): say "Reschedule my appointment". The assistant asks for the six-digit code and patient number and discloses nothing.
 3. **Failed verification:** speak the patient number with a wrong code. The assistant says it could not verify. Say "What is my appointment reference?"; still nothing is disclosed. Three wrong attempts for a recognised number lock verification for ten minutes.
 4. Reception, **Caller verification** (`POST /api/staff/access`, scope `reschedule`): issue the one-time code. The caller speaks the patient number and code. The assistant offers a new time; say "yes confirm". The reference stays the same and the old time is replaced.
@@ -167,21 +168,21 @@ Prerequisites: the booking from Demo 1 (note its reference), and reviewed identi
 
 *Requirements shown: 05, 06, 08.*
 
-Prerequisites: a disposable nurse account, selected under **Triage coverage** by a supervisor; the nurse signed in at `/staff` in a second browser profile with a microphone; headphones to avoid feedback.
+Prerequisites: two staff logins signed in at `/staff` in two browser profiles, one with a microphone; headphones to avoid feedback. Every desk is the same, so either can take the call.
 
-1. **Two-way transfer.** Start a call and request a booking so an offer is pending. Say "I have chest pain and need help". The booking pauses (a later "yes confirm" does nothing), the caller hears that staff are being alerted, and the nurse sees the request in **My triage queue** with urgency, reason and a short summary (no transcript, name or code). The nurse chooses **Accept and join** and enables the microphone. The caller's status moves from "Nurse accepted" to "Triage nurse joined" only when LiveKit sees an active, unmuted microphone. Speak a different phrase in each direction and compare what each person heard. Choose **Complete handoff** and record an outcome.
-2. **Unavailable staff, timeout.** Repeat, but accept without granting microphone access. At 90 seconds from the request the supervisor queue shows **Fallback open** and the caller hears the transfer update. A supervisor accepts and joins, then records the outcome under **Resolve fallback**.
-3. **Unavailable staff, no coverage.** Select **No nurse on duty** and repeat: the supervisor queue receives it immediately. Restore the roster afterwards.
+1. **Two-way transfer.** Start a call and request a booking so an offer is pending. Say "I have chest pain and need help". The booking pauses (a later "yes confirm" does nothing), the caller hears that staff are being alerted, and both desks turn red with urgency, reason, what the caller last said and a short summary (no codes or dates of birth). One desk chooses **Accept and talk**; the other stops ringing and shows who has the call. The caller's status moves from "Staff accepted" to "Staff joined" only when LiveKit sees an active, unmuted microphone. Speak a different phrase in each direction and compare what each person heard. Record an outcome under **Record what happened**.
+2. **Unavailable staff, timeout.** Repeat, but accept without granting microphone access. At 90 seconds the call goes back to every desk (**Waiting for staff**) and the caller hears the transfer update. Either desk accepts and joins, then records the outcome with **Mark resolved**.
+3. **Nobody at a desk.** Repeat with no one accepting: after a minute the phones subscribed to `PAGER_URL` get a push, and again at three minutes.
 4. **Hang-up and failure.** End the call before anyone joins: the handoff reads "Call ended" and can be resolved for the record. Stop Ollama and say something ambiguous: the call goes to staff with "Safety screening unavailable".
-5. Open the call's timeline as a supervisor: `requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback`, `resolved` appear in order.
+5. Open the call's timeline (*Call details*) or its transcript on *Calls*: `requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback`, `resolved` appear in order.
 
 | Part | Status |
 |---|---|
 | Urgent phrase pauses booking without the model; EN and HI red flags; negation; distress during intake, visit, report lookup | Verified here [RF-01 to RF-09, AS-01 to AS-04] |
-| Assigned-nurse routing, accept grant bound to its own call under concurrent urgent calls, 60 s microphone-only token | Verified here [HO-02, HO-06, HO-07] |
-| Fallback: no coverage, timeout, unavailable nurse, supervisor pickup, hang-up, resolve | Verified here [HO-03, HO-08 to HO-15] with LiveKit participant state mocked |
-| Staff packet content and role masking, history without secrets | Verified here [HO-01, SD-01, SD-14, DB-09] |
-| Real two-way audio, the nurse's browser, the 90 s wait with a live room | Needs the stack: `node tests/browser/check.mjs` with `CHECK_URGENT=1`, `tests/browser/takeover-binding.mjs`. Not run. |
+| Every desk alerted, first to accept takes it, accept grant bound to its own call under concurrent urgent calls, 60 s microphone-only token | Verified here [HO-02, HO-06, HO-07] |
+| Fallback: timeout, phones after a minute, pickup by another desk, hang-up, resolve | Verified here [HO-03, HO-08 to HO-15] with LiveKit participant state mocked |
+| Staff packet content, history and transcripts without secrets | Verified here [HO-01, SD-01, SD-14, DB-09] |
+| Real two-way audio, a second desk's browser, the 90 s wait with a live room | Needs the stack: `node tests/browser/check.mjs` with `CHECK_URGENT=1`, `tests/browser/takeover-binding.mjs`. Not run. |
 | Two physical devices | Needs hardware (see README). Not run. |
 
 ## In-hospital coordination: visit day, records and callbacks
@@ -191,7 +192,7 @@ Prerequisites: a disposable nurse account, selected under **Triage coverage** by
 1. Staff issue a patient-only **Manage visit** code for a booking dated today. The caller says "Check me in", verifies, says "yes confirm", then "queue status". Staff use **Start visit** and **Complete visit**.
 2. Start the lab and billing sources (`docker compose -f compose.yaml -f compose.sources.yaml up -d --build`), set a status with `demo_source.py set`, and ask "Where is my report?" and "What is my bill status?". Stop `lab`, read again: the last verified value and its time are reported with the outage.
 3. After the visit is completed, a later call asks to "follow up on my visit" and requests a callback. Reception sees it in **Visit desk**, records the contact outcome and closes it; the patient can ask for the outcome.
-4. Check the role-masked timeline as reception and as supervisor. Sign in as the assigned nurse to check the triage queue. The nurse role has no timeline access. Watch the stream survive a dropped connection (cursor resume) in the console.
+4. Check the call timeline and the transcript on *Calls*: private answers are masked. Watch the stream survive a dropped connection (cursor resume) in the console.
 
 | Part | Status |
 |---|---|
@@ -219,16 +220,16 @@ docker compose exec -T api python check_restart.py
 
 `check_restart.py` and `check_eval.py` need only PostgreSQL and the service environment, not Ollama or LiveKit.
 
-## Validate supervisor audio on two devices
+## Validate staff audio on two devices
 
-Use a synthetic caller and two consenting participants with headphones. Use separate browser profiles for patient, supervisor and nurse. The staff page is `/staff`. Sign in with the named supervisor account from the configured demo environment. The patient page is `/`. The caller sees a monitoring disclosure before starting.
+Use a synthetic caller and two consenting participants with headphones. Use separate browser profiles for the patient and for two staff desks. The staff page is `/staff`; any staff login works, since every desk is the same. The patient page is `/`. The caller sees a monitoring disclosure before starting.
 
 1. On a configured demo host, set `VOCURA_MEDIA_IP` to the LAN address reachable by both devices. Set `VOCURA_TLS_CERT` and `VOCURA_TLS_KEY` to a certificate and key for the LAN hostname. Both devices must trust the certificate. Start the LAN stack with `docker compose -f compose.yaml -f compose.lan.yaml up -d --build`. Open `https://HOST:5443/` on device A and `https://HOST:5443/staff` on device B. Use working speech providers. Check signaling at `/media` and media connectivity on TCP 7881 or UDP 7882 if the room fails to connect.
-2. Start an English or Hindi patient call on A. On B select the matching call under **Active calls**. Click **Listen Live**. B should hear a fresh phrase from A and receive no microphone prompt. Confirm that A sees the supervisor indicator and still gets a response to a public reception question. Check the call timeline for the listen grant and the subsequent connection. Click **Leave staff call** and check the departure.
-3. Click **Join Call** on B and allow microphone access. Speak different, unpredictable phrases on A and B and have each participant repeat the other's phrase. Confirm that an ordinary patient request still reaches reception. Leave before switching modes. Verify the supervisor controls are absent in a receptionist profile.
-4. Click **Takeover** during an AI response. Confirm that the AI stops and the staff queue reports a connected microphone. Exchange new phrases in both directions. Say “book an appointment” on A while staff are connected. Check for silence from the AI and no new booking. Click **Mute staff microphone** or disconnect B. Hardware silence alone can leave the published track marked active.
-5. Verify **Connection lost**. Click **Enable staff microphone** or rejoin with the same account within 15 seconds of detected loss. Verify **Joined** and exchange fresh phrases. Repeat the loss for longer than 15 seconds. Check that supervisor fallback opens. A request accepted without a functioning microphone should reach fallback after 90 seconds. Allow the monitor and dashboard polling intervals for state display.
-6. In a fresh call assign a nurse under **Triage coverage**. On A start a booking and say “Mujhe saans nahi aa rahi.” Check the acknowledgment. On B use the assigned nurse account to accept. Repeat the disconnect test. Check that ordinary reception stays paused through fallback and reconnection. From the supervisor account accept the fallback, exchange phrases, enter a synthetic outcome and resolve it. Leave the staff room. On the still-open call click **Hand back to AI**, then ask a new public question. Check the timeline for resolution followed by explicit hand-back.
+2. Start an English or Hindi patient call on A. On B find the matching call under **On the line**. Click **Listen**. B should hear a fresh phrase from A and receive no microphone prompt. Confirm that A sees the staff-listening notice and still gets a response to a public reception question. Check the call timeline for the listen grant and the subsequent connection. Click **Leave the call** and check the departure.
+3. Click **Join** on B and allow microphone access. Speak different, unpredictable phrases on A and B and have each participant repeat the other's phrase. Confirm that an ordinary patient request still reaches reception. Leave before switching modes.
+4. Click **Take over** during an AI response. Confirm that the AI stops and the staff queue reports a connected microphone. Exchange new phrases in both directions. Say “book an appointment” on A while staff are connected. Check for silence from the AI and no new booking. Click **Mute staff microphone** or disconnect B. Hardware silence alone can leave the published track marked active.
+5. Verify **Connection lost**. Click **Enable staff microphone** or rejoin with the same account within 15 seconds of detected loss. Verify **Joined** and exchange fresh phrases. Repeat the loss for longer than 15 seconds. Check that the call goes back to every desk. A request accepted without a functioning microphone should reach fallback after 90 seconds. Allow the monitor and dashboard polling intervals for state display.
+6. In a fresh call, on A start a booking and say “Mujhe saans nahi aa rahi.” Check the acknowledgment. On B accept with **Accept and talk**. Repeat the disconnect test. Check that ordinary reception stays paused through fallback and reconnection. From the second desk accept the fallback, exchange phrases, enter a synthetic outcome and resolve it. Leave the staff room. On the still-open call click **Hand back to Vocura**, then ask a new public question. Check the timeline for resolution followed by explicit hand-back.
 7. For a handset repeat with the configured inbound Twilio bridge described in the README. Place an actual telephone call. Check the staff join tone, the two phrase exchanges, staff disconnection, and hand-back. Record handset and browser results separately.
 
 Record commit, call ID, device and browser versions, mode, observed timestamps, whether A heard B and B heard A, AI interruption, caller notices, and the timeline events. A published microphone or an audit entry alone establishes no evidence of audible speech. Use synthetic phrases and omit credentials, tokens and verification codes.
