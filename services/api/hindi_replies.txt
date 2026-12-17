@@ -248,3 +248,5 @@ No problem. | कोई बात नहीं।
 
 Please keep this number. | कृपया यह नंबर संभालकर रखें।
 For your security, I requested a six digit code for the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर छह अंकों का कोड भेजने का अनुरोध किया है।
+Do you want to check or change the time? | आप समय जानना चाहते हैं या बदलना चाहते हैं?
+Say check my appointment or reschedule. | कहें, मेरी बुकिंग बताएं, या मेरा अपॉइंटमेंट बदलना है।

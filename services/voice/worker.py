@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import sys
 from uuid import uuid4
@@ -19,11 +20,18 @@ SERVICE_TLS = httpx.create_ssl_context()
 HOLD_AFTER = 1.8  # seconds of silence before the caller hears HOLD while a reply is worked out
 HOLD = ("One moment, please.", "एक पल रुकिए।")
 
-server = agents.AgentServer(num_idle_processes=1)
+server = agents.AgentServer(num_idle_processes=1, initialize_process_timeout=60)
 
 
 def prewarm(proc):
     # Runs in each job process before a call is assigned, after startup validation: load the local models once per process.
+    if os.getenv("VOCURA_AUDIO_CHECKS") == "1":
+        from acoustics import Classifier
+        from providers import model_directory
+        try:
+            proc.userdata["classifier"] = Classifier(model_directory() / "yamnet.tflite")
+        except Exception:
+            logging.exception("Audio checks unavailable. Verify the pinned model. Continuing with speech.")
     if check_startup() == "local":
         from local_speech import load_models
         proc.userdata["local_models"] = load_models()
@@ -61,6 +69,11 @@ def sarvam_speech(language, keys=None):
     return recognizer, speech
 
 
+def interrupted_assistant(item):
+    # conversation_item_added also carries AgentHandoff and tool records.
+    return getattr(item, "role", None) == "assistant" and bool(getattr(item, "interrupted", False))
+
+
 class Receptionist(Agent):
     def __init__(self, room, language, vad):
         super().__init__(instructions="Speak only the verified booking response.")
@@ -72,6 +85,43 @@ class Receptionist(Agent):
         self.media_paused = False
         self.takeovers = 0
         self.checked_in = False
+        self.audio_monitor = None
+        self.turn_count = 0
+
+    def can_listen(self):
+        return (self.transfer_phase is None and not self.human_in_control()
+                and self.session.agent_state == "listening")
+
+    async def audio_check(self, cue, publication):
+        # The API also checks typed replies, call state, elapsed time and prior actions.
+        url = f"http://api:8000/internal/calls/{self.room.name}/audio-check"
+        headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
+        count = self.turn_count
+        try:
+            async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS, headers=headers) as client:
+                async def post(body):
+                    result = await client.post(url, json=body)
+                    result.raise_for_status()
+                    return result.json()
+                outcome = await post({"cue": cue})
+                if (outcome["action"] != "ask" or count != self.turn_count
+                        or publication.muted or not self.can_listen()):
+                    return
+                self.checked_in = True
+                words = ("क्या आप मुझे सुन पा रहे हैं? कृपया जवाब दें। जवाब नहीं मिला तो मैं स्टाफ को बुलाऊँगी।"
+                         if self.hindi else "Can you hear me? Please respond. If I don't hear back, I'll ask staff to help.")
+                handle = self.session.say(words, allow_interruptions=True, add_to_chat_ctx=False)
+                await handle.wait_for_playout()
+                await asyncio.sleep(12)
+                if (count != self.turn_count or publication.muted or not self.can_listen()
+                        or self.session.user_state == "speaking"):
+                    return
+                outcome = await post({"cue": cue, "check_id": outcome["check_id"]})
+                if outcome["action"] == "review" and not self.human_in_control():
+                    self.session.say("मैंने स्टाफ को मदद के लिए बुलाया है।" if self.hindi else
+                                     "I have asked staff to help. Please stay on the call.")
+        except httpx.HTTPError:
+            logging.warning("Audio check could not be confirmed by the API")
 
     def check_in(self, event, phone=False):
         # One gentle prompt per quiet stretch. Silence alone never determines urgency.
@@ -164,6 +214,8 @@ class Receptionist(Agent):
             self.media_paused = False
 
     async def shutdown(self):
+        if self.audio_monitor:
+            await self.audio_monitor.close()
         if self.monitor_task:
             self.monitor_task.cancel()
             await asyncio.gather(self.monitor_task, return_exceptions=True)
@@ -175,6 +227,7 @@ class Receptionist(Agent):
         if self.human_in_control():
             raise StopResponse()
         self.checked_in = False
+        self.turn_count += 1
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
         # An old response cannot re-enter a call even after explicit hand-back.
@@ -244,11 +297,16 @@ async def entry(ctx: agents.JobContext):
     if phone:
         @session.on("conversation_item_added")
         def clear_interrupted_playback(event):
-            if event.item.role=="assistant" and event.item.interrupted:
+            if interrupted_assistant(event.item):
                 asyncio.create_task(ctx.room.local_participant.publish_data(
                     b"clear",topic="vocura.phone.playback",reliable=True,destination_identities=[patient.identity]))
     await session.start(room=ctx.room, agent=receptionist,
                         room_options=room_io.RoomOptions(participant_identity=patient.identity))
+    if ctx.proc.userdata.get("classifier") is not None:
+        from acoustics import Monitor
+        receptionist.audio_monitor = Monitor(ctx.proc.userdata["classifier"], receptionist.can_listen,
+                                             receptionist.audio_check)
+        receptionist.audio_monitor.start(ctx.room, patient)
     for event in ("track_published","track_unmuted","track_subscribed"):
         ctx.room.on(event,receptionist.sync_media)
     ctx.room.on("participant_connected",receptionist.announce_observer)
@@ -274,6 +332,9 @@ async def entry(ctx: agents.JobContext):
         hint = ("मैं अपॉइंटमेंट बुक करने, बदलने या रद्द करने में और अस्पताल के बारे में जानकारी देने में मदद कर सकती हूँ। " if hi else
                 "I can book, change or cancel an appointment, and answer questions about the hospital. ") if first_time else ""
         ask = welcome or hint + ("बताइए, आज मैं आपकी क्या मदद कर सकती हूँ?" if hi else "How can I help you today?")
+        if receptionist.audio_monitor:
+            intro += (" जवाब देने में दिक्कत के संकेतों के लिए ऑडियो की जाँच होती है।" if hi else
+                      " I check the audio for signs you may need help responding.")
         staff = ("यह कॉल अस्पताल स्टाफ सुन सकता है। स्टाफ से बात करनी हो तो कभी भी कहें, स्टाफ से बात कराएँ।" if hi else
                  "Hospital staff may listen to this call, and you can ask to speak to staff at any time.")
         tone = ((" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if hi else

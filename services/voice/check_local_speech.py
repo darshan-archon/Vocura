@@ -13,7 +13,7 @@ from providers import ProviderError, check_startup
 
 PHRASES = [
     ("en-IN", "Please book the next available appointment.", r"book|appointment"),
-    ("hi-IN", "कृपया अगला उपलब्ध अपॉइंटमेंट बुक करें।", None),  # Hindi Whisper-small is weak: require a non-empty transcript only
+    ("hi-IN", "मेरे सीने में दर्द है।", r"सीने\s+में\s+दर्द"),
 ]
 
 
@@ -42,7 +42,7 @@ async def main():
         event = await recognizer.recognize(frames)
         decoded = time.perf_counter() - started
         text = event.alternatives[0].text
-        ok = bool(re.search(expected, text.lower())) if expected else bool(text.strip())
+        ok = bool(re.search(expected, text.lower()))
         print(f"{'PASS' if ok else 'FAIL'} {language}: said {phrase!r} -> heard {text!r} "
               f"(piper {synthesized:.2f}s for {seconds:.1f}s audio, whisper {decoded:.2f}s, "
               f"language {event.alternatives[0].language}, confidence {event.alternatives[0].confidence:.2f})")

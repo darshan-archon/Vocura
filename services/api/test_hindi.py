@@ -9,9 +9,38 @@ from test_escalation import ReceptionApiCase
 
 
 class HindiTests(ReceptionApiCase):
+    def test_reschedule_without_nasal_marker_still_needs_verification(self):
+        self.assertIn("हर अंक अलग बोलें", self.turn("समय बदले"))
+        self.assertEqual(normalize_turn("समय बडले"), "reschedule")
+        self.assertNotEqual(normalize_turn("समय बदले नहीं"), "reschedule")
+        self.assertNotEqual(normalize_turn("समय बडले या नहीं"), "reschedule")
+        self.assertEqual(normalize_turn("जी हा पुष्टी करे"), "yes confirm")
+        for phrase in ("अपुष्टी करे", "जी हा पुष्टी करे नहीं", "हा पुष्टी", "जी हा", "नहीं हा पुष्टी करे"):
+            self.assertNotEqual(normalize_turn(phrase), "yes confirm")
+
     def setUp(self):
         super().setUp()
         self.db.execute("UPDATE calls SET language='hi-IN' WHERE id=%s",(self.call,))
+
+    def test_ambiguous_time_needs_a_new_request(self):
+        reply = self.turn("समय बतले")
+        self.assertIn("जानना चाहते हैं या बदलना", reply)
+        self.assertNotIn("कोड", reply)
+        self.assertNotIn("सत्यापन", reply)
+        self.assertIn("हर अंक अलग बोलें", self.turn("मेरा अपॉइंटमेंट बदलना है"))
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        self.turn("समय बतले मुझे सांस नहीं आ रही")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+
+    def test_fused_chest_pain_cue_preempts_booking(self):
+        for text in ("मेरी सीने मिद्दर्द है","छाती मेंदर्द है","सीने मे दर्द है"):
+            self.assertEqual(normalize_turn(text), "urgent")
+        self.assertNotEqual(normalize_turn("सीने मिद्दर्द नहीं है"), "urgent")
+        self.assertEqual(normalize_turn("सीने मिद्दर्द नहीं है लेकिन साँस नहीं आ रही"), "urgent")
+        self.turn("अगला अपॉइंटमेंट बुक करें")
+        self.turn("जी हाँ पुष्टि करें मेरी सीने मिद्दर्द है")
+        self.assertEqual(self.packet()["urgency"],"Urgent")
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
 
     def test_language_is_bound_to_patient_room_and_persisted(self):
         for query, expected in [("", "en-IN"),("?language=hi-IN","hi-IN")]:

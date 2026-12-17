@@ -1,5 +1,7 @@
 # Vocura | Hospital reception
 
+[Run the free voice and communication checks](docs/OFFLINE_CHECKS.md) to test English, Hindi, mixed speech, registration, handoff and recovery in an isolated local stack. The optional audio check can ask a caller to respond and request staff review if they cannot. It is experimental and disabled by default. [Latest scenario evidence](docs/EVALUATION.md#offline-verification).
+
 See the [18 December recovery and verification notes](docs/RECOVERY_PASS.md) for the current handoff protocol, deployment steps, test boundaries and outstanding checks.
 
 Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to hospital staff at once: every staff desk is alerted, and the first to accept takes the call. FastAPI, PostgreSQL and a deterministic safety precedence decide everything; the language model only proposes an intent. Synthetic data only, not clinically validated.

@@ -30,6 +30,21 @@ See [deployment and verification](RECOVERY_PASS.md) before upgrading a running i
 
 Booking attempts identify a confirmation by `(call_id, turn_id)`. New rows use a separate UUID primary key, `op_id`. Existing rows retain their original primary keys and use `op_id` as the turn ID when `turn_id` is null. `kind` is `book`, `reschedule` or `waitlist`. `status` is `pending`, `succeeded`, `failed` or `unknown`. A definite rejection (slot taken, no longer available) is recorded `failed` with the spoken reason. A scheduler failure or timeout rolls the whole turn back (booking, notices, attempt row), the API answers 503 and records `booking.unknown` from a fresh connection; retrying the same `turn_id` is safe and books once. A notification-enqueue failure rolls the booking back with it (atomic by design). The registry API (`/api/registry/requests/{ref}/appointments`) writes an attempt with a generated operation id.
 
+### Optional communication check
+
+With `VOCURA_AUDIO_CHECKS=1` and a verified local model, the worker may call
+`POST /internal/calls/{call}/audio-check` using `X-Service-Token`. Send only
+`{"cue":"repeated_sound"}` or `{"cue":"fading_speech"}`. No waveform or score is accepted.
+The API locks a recent open call, ignores handoffs, paused calls, waiting callers and checks
+within the previous 30 seconds, or records `audio.check_in` and returns `action=ask` with
+a numeric `check_id`. After the bilingual worker plays a check-in in the current language,
+it waits 12 seconds. If still eligible and unanswered, repeat the request with the original
+cue and `check_id`. Only the latest check, aged 12 through 45 seconds with no later caller
+turn, can create a staff review. The API records `audio.unanswered` and returns
+`action=review`. An ineligible or stale proposal returns `action=ignore` and an expired
+or closed call returns 404. An audio cue alone cannot assign emergency priority or claim
+a staff connection. See the [local checks and limitations](OFFLINE_CHECKS.md).
+
 ## Staff read and write surfaces
 
 | Path | Contract |

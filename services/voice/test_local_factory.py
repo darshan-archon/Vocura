@@ -26,7 +26,7 @@ class PreloadedModelTests(unittest.TestCase):
         class Proc:
             userdata = {}
         self.assertIs(worker.server.setup_fnc, worker.prewarm)
-        with mock.patch.dict(os.environ, {"STT_PROVIDER": "sarvam", "SARVAM_API_KEY": "dummy"}):
+        with mock.patch.dict(os.environ, {"STT_PROVIDER": "sarvam", "SARVAM_API_KEY": "dummy", "VOCURA_AUDIO_CHECKS": "0"}):
             worker.prewarm(Proc)
         self.assertEqual(Proc.userdata, {})
 

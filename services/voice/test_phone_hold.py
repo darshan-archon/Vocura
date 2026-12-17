@@ -114,6 +114,24 @@ class PhoneHoldTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("112", answer.find("./Say").text)
         self.assertIsNotNone(answer.find("./Hangup"))
 
+    async def test_retried_ring_and_duplicate_disconnect_do_not_double_admit_or_close(self):
+        await self.incoming()
+        duplicate = await self.incoming()
+        self.assertIn("number 2 in line",duplicate.find("./Gather/Say").text)
+        fields = {"CallSid":"CA1","CallStatus":"completed"}
+        for _ in range(2):
+            await self.post("/phone/status",fields)
+        self.assertEqual([path for path,_ in self.api.seen],["/api/calls","/api/calls/c1/end"])
+
+    async def test_unauthorized_disconnect_leaves_caller_on_hold(self):
+        await self.incoming()
+        response = await self.carrier.post("/phone/status",data={"CallSid":"CA1","CallStatus":"completed"})
+        self.assertEqual(response.status,403)
+        self.api.wait_answers = [{"waiting":True,"position":1,"minutes":1}]
+        held = await self.post("/phone/hold",{"CallSid":"CA1"})
+        self.assertIn("number 1 in line",held.find("./Gather/Say").text)
+        self.assertFalse(any(path.endswith("/end") for path,_ in self.api.seen))
+
     async def test_unsigned_requests_are_refused(self):
         response = await self.carrier.post("/phone/hold", data={"CallSid": "CA1", "Digits": "1"})
         self.assertEqual(response.status, 403)

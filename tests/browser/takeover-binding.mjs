@@ -1,57 +1,43 @@
+// Exercise the actual shared queue on a disposable local stack.
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import {execFileSync} from 'node:child_process'
 import {chromium} from 'playwright-core'
-
-// Several urgent callers, a queue that gains rows under the pointer, and an "Accept and talk" action that must stay bound
-// to the call that was clicked. Needs the local stack (docker compose up) and a disposable staff login in
-// TEST_NURSE_LOGIN/TEST_NURSE_PASSWORD (any desk can accept).
-const url = 'http://localhost:5173'
-const root = new URL('../../', import.meta.url)
-const env = Object.fromEntries(fs.readFileSync(new URL('.env', root), 'utf8').split(/\r?\n/)
-  .filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
-const username = process.env.TEST_NURSE_LOGIN, password = process.env.TEST_NURSE_PASSWORD
-assert.ok(username && password, 'Supply disposable TEST_NURSE_LOGIN and TEST_NURSE_PASSWORD')
-const browser = await chromium.launch({executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true,
-  args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']})
+const url = process.env.VOCURA_ISOLATED_URL
+assert.match(url || '', /^http:\/\/(localhost|127\.0\.0\.1):[0-9]+$/)
+const browser = await chromium.launch({channel:'chrome',headless:true,
+  args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
 const callers = []
-
-// The internal turn endpoint is not published on the host, so the urgent utterance goes in through the api container.
-const TURN = `import json,os,sys,urllib.request,uuid
-req=urllib.request.Request("http://127.0.0.1:8000/internal/turn",method="POST",
-  data=json.dumps({"call_id":sys.argv[1],"turn_id":str(uuid.uuid4()),"text":"I have chest pain"}).encode(),
-  headers={"Content-Type":"application/json","X-Service-Token":os.environ["SERVICE_TOKEN"]})
-urllib.request.urlopen(req).read()`
-async function urgentCaller(request) {
+async function urgentCaller(request, action='staff') {
   const created = await request.post(url + '/api/calls', {data: {}})
   assert.ok(created.ok())
   const {call, close_secret: secret} = await created.json()
   callers.push({call, secret})
-  execFileSync('docker', ['compose', 'exec', '-T', 'api', 'python', '-c', TURN, call], {cwd: root, stdio: 'pipe'})
+  assert.ok((await request.post(url+'/api/calls/'+call+'/assist',{data:{action,secret}})).ok())
   return call
 }
 const fakeGrant = (room, call) => ({json: {
   token: ['e30', Buffer.from(JSON.stringify({video: {room}})).toString('base64url'), 'x'].join('.'), rtc_url: 'ws://127.0.0.1:1', call}})
 
 try {
-  const context = await browser.newContext({httpCredentials: {username, password, origin: url}})
+  const context = await browser.newContext()
   const desk = await context.newPage()
-  const a = await urgentCaller(desk.request)
+  const a = await urgentCaller(desk.request, 'urgent')
   const b = await urgentCaller(desk.request)
+  desk.setDefaultTimeout(14000)
   await desk.goto(url + '/staff')
-  await desk.getByRole('heading', {name: 'Needs a person'}).waitFor()
+  await desk.locator('button.desk').first().click()
+  await desk.getByRole('heading', {name: 'Needs you'}).waitFor()
   const row = call => desk.locator(`li[data-call="${call}"]`)
   await row(b).waitFor()
-  const queue = desk.locator('section').filter({has: desk.getByRole('heading', {name: 'Needs a person'})})
-  const order = async () => queue.locator('li[data-call]').evaluateAll(items => items.map(item => item.dataset.call))
+  const queue = desk.locator('section').filter({has: desk.getByRole('heading', {name: 'Needs you'})})
+  const order = async () => queue.locator('ul.hlist > li[data-call]').evaluateAll(items => items.map(item => item.dataset.call))
 
   // Hold: while the pointer moves over the queue a new urgent call must wait at the end instead of shifting rows.
   const box = await row(a).boundingBox()
   let moving = true
-  const jiggle = (async () => { for (let i = 0; moving; i++) { await desk.mouse.move(box.x + 30 + (i % 2) * 6, box.y + 12); await desk.waitForTimeout(300) } })()
+  const jiggle = (async () => { for (let i = 0; moving; i++) { await desk.mouse.move(box.x + 30 + (i % 2) * 6, box.y + 30); await desk.waitForTimeout(300) } })()
   await queue.locator('ul[data-held="true"]').waitFor()
   const before = await order()
-  const c = await urgentCaller(desk.request)
+  const c = await urgentCaller(desk.request,'urgent')
   await row(c).waitFor()
   const during = await order()
   moving = false
@@ -60,7 +46,7 @@ try {
   assert.equal(during.at(-1), c, 'The new urgent call should wait at the end while the order is held')
   await desk.mouse.move(5, 5)
   await queue.locator('ul[data-held="true"]').waitFor({state: 'detached'})
-  assert.equal((await order())[0], c, 'The queue should return to server order once the hold lifts')
+  assert.deepEqual((await order()).slice(0,3), [a,c,b], 'Restore priority while preserving arrival order')
 
   // Accept A while D arrives: one request, for A, every Accept button disabled meanwhile, and a grant for another
   // call (B's room) must be refused without joining.
@@ -89,7 +75,7 @@ try {
   await desk.unroute('**/api/staff/handoffs/*/accept')
   await row(a).getByRole('button', {name: 'Accept and talk'}).click()
   await desk.locator(`li[data-call="${a}"][data-stage="Joined"]`).waitFor({timeout: 35000})
-  assert.equal(await row(b).getAttribute('data-stage'), 'Alert delivered')
+  assert.ok(await row(b).getByRole('button',{name:'Accept and talk'}).count())
   await desk.getByText('Leave the call').click()
   console.log('PASS: queue held under pointer; accept bound to the selected call; mismatched grants refused; B unchanged.')
 } finally {

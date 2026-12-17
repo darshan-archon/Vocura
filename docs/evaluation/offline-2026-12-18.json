@@ -1,0 +1,362 @@
+{
+  "date_local": "2026-12-18",
+  "timezone": "Asia/Kolkata",
+  "base_commit": "760f0c574fe89935c6dae2bede9053844d0c19b8",
+  "scope": "Synthetic local tests across multiple runs and targeted fixes. No patient data, real handset or provider calls.",
+  "service_tests_passed": {
+    "api": 361,
+    "hospital": 36,
+    "voice": 47
+  },
+  "api_only_check_eval": {
+    "scenarios": 175,
+    "passed": 161,
+    "failed": 0,
+    "not_run": 14,
+    "api_latency": {
+      "label": "in-process API latency of POST /internal/turn through TestClient with the intent model patched; NOT end-of-speech-to-audio, includes no network, speech or LLM time",
+      "n": 564,
+      "p50_ms": 28.3,
+      "p95_ms": 78.4,
+      "max_ms": 272.6,
+      "mean_ms": 34.7
+    }
+  },
+  "combined_latest_by_case": {
+    "passed": 172,
+    "failed": 0,
+    "not_run": 3,
+    "by_requirement": {
+      "01": {
+        "passed": 5,
+        "external": 3
+      },
+      "02": {
+        "passed": 33,
+        "external": 0
+      },
+      "03": {
+        "passed": 56,
+        "external": 0
+      },
+      "04": {
+        "passed": 22,
+        "external": 0
+      },
+      "05": {
+        "passed": 42,
+        "external": 0
+      },
+      "06": {
+        "passed": 33,
+        "external": 1
+      },
+      "07": {
+        "passed": 23,
+        "external": 0
+      },
+      "08": {
+        "passed": 24,
+        "external": 0
+      }
+    }
+  },
+  "additional_scenarios": {
+    "V-01": {
+      "outcome": "PASS",
+      "observation": "Spoken English request and confirmation produced a booking visible on the staff appointments page.",
+      "entry": "tests/browser/voice-local.mjs"
+    },
+    "V-02": {
+      "outcome": "PASS",
+      "observation": "Spoken Hindi reschedule request and confirmation. Patient number and code typed on the live call. One persisted time change. Short phrases have been misheard in repeat runs.",
+      "entry": "tests/browser/voice-local.mjs hindi"
+    },
+    "V-03": {
+      "outcome": "PASS",
+      "observation": "A synthetic mixed Hindi and English distress utterance reached urgent staff routing with Hindi captions and remote playback.",
+      "entry": "tests/browser/voice-local.mjs mixed"
+    },
+    "SP-01": {
+      "outcome": "PASS",
+      "observation": "English offer and Hindi urgent response with matching captions and remote audio. Passed on rerun after a missed Hindi cue.",
+      "entry": "services/voice/check_local_room.py"
+    },
+    "SP-02": {
+      "outcome": "NOT RUN",
+      "reason": "Sarvam Bulbul and Saaras require provider access",
+      "observation": "External Sarvam Bulbul to Saaras loop needs provider access. Skipped under the free-only scope.",
+      "entry": "services/voice/check_speech.py"
+    },
+    "SP-03": {
+      "outcome": "PASS",
+      "observation": "English appointment and Hindi chest-pain phrases synthesized with Piper and transcribed by local Whisper.",
+      "entry": "services/voice/check_local_speech.py"
+    },
+    "H-02": {
+      "outcome": "PASS",
+      "observation": "The unconfirmed join timed out at the actual server deadline. A second desk took over with simulated human confirmation. Typing survived microphone denial.",
+      "entry": "tests/browser/recovery.mjs (CHECK_TIMEOUT=1)"
+    },
+    "H-04": {
+      "outcome": "PASS",
+      "observation": "Queue order held under the pointer. Acceptance bound to the selected room. Mismatched grants refused.",
+      "entry": "tests/browser/takeover-binding.mjs"
+    },
+    "D-09": {
+      "outcome": "PASS",
+      "observation": "After a browser event-stream interruption, a new booking appeared once on cursor recovery and remained after reload.",
+      "entry": "tests/browser/reconnect.mjs"
+    },
+    "P-01": {
+      "outcome": "PASS",
+      "observation": "Signed simulated carrier exchanged both tones, interrupted playback and released the call on hangup. Unsigned requests and ticket replay rejected.",
+      "entry": "services/voice/check_phone.py /browser/handoff.wav"
+    },
+    "P-02": {
+      "outcome": "NOT RUN",
+      "reason": "real phone number, signed public webhook and handset",
+      "observation": "Requires a real number, signed public webhook and handset.",
+      "entry": "(real number)"
+    },
+    "X-01": {
+      "outcome": "NOT RUN",
+      "reason": "two physical devices on a shared media network",
+      "observation": "Requires two physical devices. Two independent Chrome processes on this computer exchanged distinct audio tones as a separate proxy.",
+      "entry": "two physical devices (README)"
+    },
+    "R-01": {
+      "outcome": "PASS",
+      "observation": "Browser registration and mailbox verification passed, including an incorrect code and both duplicate-review outcomes.",
+      "entry": "tests/browser/check_registry.mjs"
+    },
+    "B-01": {
+      "outcome": "PASS",
+      "observation": "Both booking scripts exercised real local Qwen, including Hindi interruption and English cross-call recovery.",
+      "entry": "services/api/check_bilingual.py + check_booking.py"
+    }
+  },
+  "runs_in_order": [
+    {
+      "run_utc": "2026-12-17T23:18:10.502083+00:00",
+      "partial": false,
+      "cases": {
+        "SP-02": {
+          "outcome": "NOT RUN",
+          "reason": "Sarvam Bulbul and Saaras require provider access"
+        },
+        "P-02": {
+          "outcome": "NOT RUN",
+          "reason": "real phone number, signed public webhook and handset"
+        },
+        "X-01": {
+          "outcome": "NOT RUN",
+          "reason": "two physical devices on a shared media network"
+        },
+        "B-01": {
+          "outcome": "PASS"
+        },
+        "R-01": {
+          "outcome": "PASS"
+        },
+        "D-09": {
+          "outcome": "PASS"
+        },
+        "H-02": {
+          "outcome": "PASS"
+        },
+        "H-04": {
+          "outcome": "PASS"
+        },
+        "SP-03": {
+          "outcome": "PASS"
+        },
+        "SP-01": {
+          "outcome": "FAIL",
+          "error": "CalledProcessError"
+        },
+        "P-01": {
+          "outcome": "PASS"
+        },
+        "V-01": {
+          "outcome": "PASS"
+        },
+        "V-02": {
+          "outcome": "FAIL",
+          "error": "CalledProcessError"
+        },
+        "V-03": {
+          "outcome": "PASS"
+        },
+        "audio-check": {
+          "outcome": "PASS"
+        }
+      }
+    },
+    {
+      "run_utc": "2026-12-17T23:29:21.802089+00:00",
+      "partial": true,
+      "cases": {
+        "SP-02": {
+          "outcome": "NOT RUN",
+          "reason": "Sarvam Bulbul and Saaras require provider access"
+        },
+        "P-02": {
+          "outcome": "NOT RUN",
+          "reason": "real phone number, signed public webhook and handset"
+        },
+        "X-01": {
+          "outcome": "NOT RUN",
+          "reason": "two physical devices on a shared media network"
+        },
+        "paired-media": {
+          "outcome": "PASS"
+        },
+        "SP-01": {
+          "outcome": "PASS"
+        },
+        "P-01": {
+          "outcome": "PASS"
+        },
+        "V-02": {
+          "outcome": "FAIL",
+          "error": "CalledProcessError"
+        }
+      }
+    },
+    {
+      "run_utc": "2026-12-17T23:36:41.442886+00:00",
+      "partial": true,
+      "cases": {
+        "SP-02": {
+          "outcome": "NOT RUN",
+          "reason": "Sarvam Bulbul and Saaras require provider access"
+        },
+        "P-02": {
+          "outcome": "NOT RUN",
+          "reason": "real phone number, signed public webhook and handset"
+        },
+        "X-01": {
+          "outcome": "NOT RUN",
+          "reason": "two physical devices on a shared media network"
+        },
+        "level-check": {
+          "outcome": "PASS"
+        },
+        "V-02": {
+          "outcome": "PASS"
+        }
+      }
+    }
+  ],
+  "separate_checks": {
+    "paired-media": "Distinct tones decoded in both directions by independent Chrome processes on one host. Does not satisfy X-01.",
+    "audio-check": "ESC-50 2-108017-A-24 prompted a spoken check-in and the unanswered call reached nonurgent staff review.",
+    "level-check": {
+      "wideband": {
+        "steady": [],
+        "quiet": [],
+        "drop_20db": [
+          "fading_speech"
+        ],
+        "silence": [],
+        "brief_drop": []
+      },
+      "mulaw_8khz": {
+        "steady": [],
+        "quiet": [],
+        "drop_20db": [
+          "fading_speech"
+        ],
+        "silence": [],
+        "brief_drop": []
+      }
+    },
+    "public_audio_counts_by_esc50_target": {
+      "wideband": {
+        "30": {
+          "clips": 12
+        },
+        "32": {
+          "clips": 12
+        },
+        "10": {
+          "clips": 12
+        },
+        "26": {
+          "clips": 12,
+          "Cough": 4
+        },
+        "23": {
+          "clips": 12,
+          "Gasp": 9,
+          "Cough": 4,
+          "repeated_sound": 2,
+          "Wheeze": 4
+        },
+        "20": {
+          "clips": 12,
+          "Crying, sobbing": 11,
+          "repeated_sound": 1,
+          "Cough": 1
+        },
+        "24": {
+          "clips": 40,
+          "Cough": 35,
+          "repeated_sound": 16
+        },
+        "21": {
+          "clips": 12,
+          "Cough": 5,
+          "Gasp": 2,
+          "Wheeze": 1
+        }
+      },
+      "mulaw_8khz": {
+        "30": {
+          "clips": 12
+        },
+        "32": {
+          "clips": 12
+        },
+        "10": {
+          "clips": 12
+        },
+        "26": {
+          "clips": 12,
+          "Cough": 4
+        },
+        "23": {
+          "clips": 12,
+          "Gasp": 9,
+          "repeated_sound": 2,
+          "Cough": 1
+        },
+        "20": {
+          "clips": 12,
+          "Crying, sobbing": 10,
+          "repeated_sound": 1,
+          "Cough": 1
+        },
+        "24": {
+          "clips": 40,
+          "Cough": 35,
+          "repeated_sound": 17
+        },
+        "21": {
+          "clips": 12,
+          "Cough": 4,
+          "Gasp": 2
+        }
+      }
+    },
+    "local_demo": "With the free local provider and opt-in check enabled, Chrome received the audio-check disclosure and a live remote audio track. The call ended with HTTP 200. The staff entry page loaded."
+  },
+  "limitations": [
+    "Initial SP-01 and V-02 failures are retained. Hindi recognition varies. One fused chest-pain transcription did not reach urgent priority until the normalization fix.",
+    "Two short Hindi rescheduling requests were misheard. The ambiguous time query now prompts clarification and cannot change a booking.",
+    "A separate recording, 1-53663-A-24, was transcribed as repeated cough words. The independent text screen requested urgent help. This may be a false alert.",
+    "The simulated phone run emitted a LiveKit unknown FFI handle warning at teardown and a Python audioop deprecation warning. The assertions passed.",
+    "Counts on public sounds describe labels and check-ins only. They do not measure health outcomes, sensitivity or emergency detection."
+  ]
+}

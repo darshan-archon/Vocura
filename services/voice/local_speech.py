@@ -37,7 +37,12 @@ class LocalRecognizer(stt.STT):
             frame = rtc.combine_audio_frames(resampler.push(frame) + resampler.flush())
         samples = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
         audio = samples.mean(axis=1, dtype=np.float32) / 32768.0
+        # Bias spelling toward domain nouns for Hindi. Never prime a confirmation,
+        # urgent phrase, identity, patient number or one-time code.
+        context = ("अस्पताल, मरीज, अपॉइंटमेंट, समय, मुलाकात, चिकित्सक, पंजीकरण, बुकिंग, विभाग, रिपोर्ट, नंबर, स्टाफ।"
+                   if self.language == "hi" else None)
         segments, info = self.decoder.transcribe(audio, language=self.language, beam_size=3, word_timestamps=True,
+                                                 initial_prompt=context,
                                                  condition_on_previous_text=False, task='transcribe')
         parts = [segment for segment in segments if segment.no_speech_prob < 0.6]
         words = [word.probability for part in parts for word in (part.words or [])]

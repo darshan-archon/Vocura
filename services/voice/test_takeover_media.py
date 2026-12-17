@@ -8,7 +8,7 @@ import httpx
 from livekit import rtc
 from livekit.agents import StopResponse
 from room_roles import room_role
-from worker import Receptionist
+from worker import Receptionist, interrupted_assistant
 
 
 class MediaTests(IsolatedAsyncioTestCase):
@@ -18,6 +18,12 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.agent = Receptionist(self.room,"en-IN",Mock())
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
+
+    def test_clear_phone_playback_only_for_interrupted_assistant_messages(self):
+        self.assertFalse(interrupted_assistant(SimpleNamespace()))
+        self.assertFalse(interrupted_assistant(SimpleNamespace(role="assistant")))
+        self.assertFalse(interrupted_assistant(SimpleNamespace(role="user",interrupted=True)))
+        self.assertTrue(interrupted_assistant(SimpleNamespace(role="assistant",interrupted=True)))
 
     def test_quiet_check_in_is_once_and_never_over_staff(self):
         self.session.agent_state = "listening"

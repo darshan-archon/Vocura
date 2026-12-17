@@ -1,0 +1,78 @@
+import asyncio
+from types import SimpleNamespace
+from unittest import TestCase, IsolatedAsyncioTestCase
+from unittest.mock import Mock, AsyncMock, PropertyMock, patch
+
+from acoustics import Pattern, Monitor
+
+
+class PatternTests(TestCase):
+    def test_silence_background_noise_laughter_and_single_burst(self):
+        for scores in ({}, {"Music":.8,"Cough":.7}, {"Snoring":.7,"Gasp":.6},
+                       {"Laughter":.7,"Cough":.4}, {"Sneeze":.8,"Wheeze":.5},
+                       {"Baby cry, infant cry":.9,"Crying, sobbing":.7}):
+            p = Pattern()
+            for i in range(20):
+                self.assertIsNone(p.sample(scores,-24,i*.48))
+        p = Pattern()
+        for stamp in (0,.48,.96,1.44,16):
+            self.assertIsNone(p.sample({"Cough":.8},-22,stamp))
+
+    def test_repetition_cooldown_and_reset(self):
+        p = Pattern()
+        self.assertIsNone(p.sample({"Cough":.8},-20,0))
+        self.assertEqual(p.sample({"Wheeze":.7},-22,3),"repeated_sound")
+        self.assertIsNone(p.sample({"Gasp":.8},-22,6))
+        self.assertIsNone(p.sample({"Gasp":.8},-22,24))
+        p.reset()
+        self.assertIsNone(p.sample({"Gasp":.8},-22,27))
+
+    def test_stable_quiet_speech_vs_relative_change(self):
+        p = Pattern()
+        for i in range(12):
+            self.assertIsNone(p.sample({"Speech":.85},-46,i))
+        p = Pattern()
+        for i in range(8):
+            self.assertIsNone(p.sample({"Speech":.8},-20,i))
+        for i in range(4):
+            self.assertIsNone(p.sample({"Speech":.8},-39,i+8))
+        self.assertEqual(p.sample({"Speech":.7},-40,12),"fading_speech")
+
+
+class WorkflowTests(IsolatedAsyncioTestCase):
+    async def test_filter_staff_and_non_microphone_sources(self):
+        from livekit import rtc
+        m=Monitor(None,lambda:True,AsyncMock())
+        m.caller="demo-test"
+        m.attach(Mock(),Mock(),SimpleNamespace(identity="staff-test"))
+        m.attach(Mock(),SimpleNamespace(source=rtc.TrackSource.SOURCE_SCREENSHARE_AUDIO),
+                 SimpleNamespace(identity=m.caller))
+        self.assertFalse(m.tasks)
+
+    async def test_response_or_takeover_during_check_suppresses_review(self):
+        import worker
+        import os
+        for action in ("answer","takeover","muted","none"):
+            agent=worker.Receptionist(SimpleNamespace(name="fixture",remote_participants={}),"en-IN",Mock())
+            session=Mock(agent_state="listening",user_state="listening")
+            publication=Mock(muted=False)
+            session.say.return_value.wait_for_playout=AsyncMock()
+            async def change(_):
+                if action=="answer":
+                    agent.turn_count+=1
+                if action=="takeover":
+                    agent.transfer_phase="connected"
+                if action=="muted":
+                    publication.muted=True
+            responses=[Mock(),Mock()]
+            responses[0].json.return_value={"action":"ask","check_id":123}
+            responses[1].json.return_value={"action":"review"}
+            with patch.object(worker.Receptionist,"session",new_callable=PropertyMock,return_value=session), \
+                    patch.dict(os.environ,SERVICE_TOKEN="fixture"), patch("worker.asyncio.sleep",side_effect=change), \
+                    patch("worker.httpx.AsyncClient") as client:
+                post=AsyncMock(side_effect=responses)
+                client.return_value.__aenter__.return_value.post=post
+                await agent.audio_check("repeated_sound",publication)
+                self.assertEqual(post.await_count,2 if action=="none" else 1)
+                self.assertEqual(session.say.call_count,2 if action=="none" else 1)
+                self.assertEqual(post.await_args_list[0].kwargs["json"],{"cue":"repeated_sound"})

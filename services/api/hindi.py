@@ -12,9 +12,14 @@ def clean(text):
                             for c in text).split())
 
 
-DENIED_CUE = re.compile(r"(?:सीने|छाती) में (?:कोई )?दर्द (?:नहीं|नही) है")
+# The local recognizer sometimes fuses the postposition into the next
+# consonant ("सीने मिद्दर्द"). Still require both chest and pain, including
+# when checking a negation before looking for a separate positive cue.
+CHEST = r"(?:सीने|छाती) *(?:म[ेिी]ं? *)?"
+PAIN = r"(?:द्)?दर्द"
+DENIED_CUE = re.compile(CHEST + r"(?:कोई )?" + PAIN + r" (?:नहीं|नही) है")
 URGENT = re.compile(
-    r"(?:सीने|छाती) (?:में )?(?:ते[ज़ज] )?दर्द|(?:सांस|साँस) (?:नहीं|नही|लेने में (?:तकलीफ|दिक्कत|परेशानी))|"
+    CHEST + r"(?:ते[ज़ज] )?" + PAIN + r"|(?:सांस|साँस) (?:नहीं|नही|लेने में (?:तकलीफ|दिक्कत|परेशानी))|"
     r"(?:घबरा (?:रहा|रही|गया|गई)|घबराई हुई|घबराया हुआ|घबराहट|बहुत डर|डर लग|बेहोश|आपातकाल|इमरजेंसी|तुरंत मदद)|"
     r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard|ghabrahat|bahut dar|dar lag")
 PERSON = re.compile(r"(?:स्टाफ|कर्मचारी|नर्स|इंसान|इन्सान|रिसेप्शन) से (?:बात|जोड़|मिल)|किसी इंसान से")
@@ -46,7 +51,7 @@ COMMANDS = {
     "save my intake": ("मेरा पंजीकरण सहेजें","मेरा पंजीकरण सेव करें"),
     "resume my intake": ("मेरा पंजीकरण जारी रखें","पंजीकरण जारी रखें","अधूरा फॉर्म पूरा करें"),
     "check my appointment": ("मेरा अपॉइंटमेंट बताएं","मेरी बुकिंग बताएं"),
-    "reschedule": ("मेरा अपॉइंटमेंट बदलें","समय बदलें","अपॉइंटमेंट बदलें"),
+    "reschedule": ("मेरा अपॉइंटमेंट बदलें","समय बदलें","समय बदले","अपॉइंटमेंट बदलें"),
     "what should i bring": ("मुझे क्या लाना है","मुझे क्या लाना चाहिए","कौन से दस्तावेज लाऊं"),
     "where do i check in": ("मुझे कहां जाना है","चेक इन कहां है"),
     "reminder status": ("मेरे रिमाइंडर की स्थिति क्या है", "रिमाइंडर स्टेटस", "my reminder status", "what is my reminder status"),
@@ -73,6 +78,12 @@ PHRASES = [
     (re.compile(r"मैं (?:एक )?(?:नया|नई) (?:मरीज|पेशेंट) हूं"), "new patient"),
     (re.compile(r"(?:यह|ये) (?:मेरी|मेरा) (?:पहली मुलाकात|पहला परामर्श) है"), "first consultation"),
     (re.compile(r"(?:मुझे )?(?:डॉक्टर ने )?रेफर किया (?:गया )?है"), "referral"),
+    # These homophones can start a verified search only. Never use fuzzy
+    # matching for numbers, access codes or confirmation.
+    (re.compile(r"(?:(?:मेरा|मेरी) )?(?:समय|अपॉइंटमेंट) (?:बदल|बडल)ें?"), "reschedule"),
+    # Spoken Hindi often loses the nasal mark on "haan" and "karein". Require
+    # all three affirmative words, with no extra words or negative qualifiers.
+    (re.compile(r"(?:जी )?हां? पुष्ट[िी] करें?"), "yes confirm"),
     (re.compile(r"(?:जी )?हां (?:प्लीज )?(?:confirm|कन्फर्म|कंफर्म|पुष्टि) (?:कर दो|करें|कीजिए)"), "yes confirm"),
     (re.compile(r"(?:कृपया )?(?:मुझे )?(?:अगला |एक )?(?:अपॉइंटमेंट|अपॉइंटमेन्ट|अपॉइंटमेंट स्लॉट|appointment) "
                 r"(?:बुक|book) (?:कर दो|करना है|करें|कीजिए|कर दीजिए)"), "book the next available appointment"),

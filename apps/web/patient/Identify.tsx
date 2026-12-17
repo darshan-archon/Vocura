@@ -121,7 +121,7 @@ export default function Identify({callAccess, voiceMode, hindi}: {callAccess: Ca
           : <label className="field"><span>Contact email</span><input name="email" type="email" required maxLength={254}/></label>}
         <button className="btn primary" disabled={busy}>{mode === 'lookup' ? 'Find my record' : 'Start registration'}</button>
       </form> : <div className="stack">
-        <p className="req">Request <code>{ticket.id.slice(0, 8)}</code></p>
+        <p className="req">Request <code style={{overflowWrap: 'anywhere'}}>{ticket.id}</code></p>
         {ticket.state === 'review' ? <p className="notice warn" role="status"><Icon name="clock"/>Reception is reviewing your registration. Keep this page open; it updates by itself.</p> :
          ticket.state === 'closed' ? <p className="notice bad" role="status"><Icon name="alert"/>This request has closed. Start again or ask reception.</p> :
          ticket.state === 'verified' ? <><p className="notice ok" role="status"><Icon name="check"/>Identity verified. Patient number <b className="ref">{ticket.patient}</b></p>

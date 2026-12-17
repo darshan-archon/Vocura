@@ -34,7 +34,7 @@ class Replay(ReceptionApiCase):
             return reply
 
         new_call()
-        first = speak("I am a new patient", "मैं नया मरीज हूँ", "preferred name", "काल्पनिक नाम")
+        first = speak("I am a new patient", "मैं नया मरीज हूँ", "tell me your name", "अपना नाम बताइए")
         draft = re.search(r"D-\d+", first)[0]
         speak("Call me Rima", "मेरा नाम रीमा है", "referral", "रेफरल")
         speak("First consultation", "पहली सलाह", "yes or no", "नहीं कहें")

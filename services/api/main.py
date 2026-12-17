@@ -647,6 +647,44 @@ class Turn(BaseModel):
     text: str = Field(min_length=1, max_length=3000)
 
 
+class AudioCue(BaseModel):
+    model_config = {"extra": "forbid"}
+    cue: Literal["repeated_sound", "fading_speech"]
+    check_id: int | None = Field(default=None, gt=0)
+
+
+@app.post("/internal/calls/{call}/audio-check")
+def audio_check(call: UUID, body: AudioCue, x_service_token: str = Header()):
+    """Server-owned check-in. Only an unanswered, recent check can ask for review.
+    Neither a sound label nor a low amplitude reading can set clinical urgency.
+    """
+    if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
+        raise HTTPException(403)
+    with psycopg.connect() as db:
+        state = db.execute("""SELECT paused FROM calls WHERE id=%s AND closed_at IS NULL
+            AND opened_at > now()-interval '15 minutes' FOR UPDATE""", (call,)).fetchone()
+        if not state:
+            raise HTTPException(404)
+        if state[0] or db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s UNION ALL
+                SELECT 1 FROM call_queue WHERE call_id=%s AND state<>'admitted'""", (call,call)).fetchone():
+            return {"action":"ignore"}
+        prior = db.execute("""SELECT seq, data->>'cue', extract(epoch FROM clock_timestamp()-at),
+            EXISTS (SELECT 1 FROM turns t WHERE t.call_id=e.call_id AND t.at>=e.at)
+            FROM call_events e WHERE e.call_id=%s AND kind='audio.check_in' ORDER BY seq DESC LIMIT 1""",
+            (call,)).fetchone()
+        if body.check_id is None:
+            if prior and prior[2] < 30:
+                return {"action":"ignore"}
+            seq = audit.record(db,call,"audio.check_in",cue=body.cue)
+            return {"action":"ask", "check_id":seq}
+        if (not prior or prior[0] != body.check_id or prior[1] != body.cue
+                or not 12 <= prior[2] <= 45 or prior[3]):
+            return {"action":"ignore"}
+        request_handoff(db,call,"Audio check unanswered")
+        audit.record(db,call,"audio.unanswered",cue=body.cue)
+        return {"action":"review"}
+
+
 class TypedTurn(CloseCall):
     turn_id: UUID
     text: str = Field(min_length=1, max_length=1000)
@@ -910,6 +948,10 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, reason)
     if not paused and HUMAN.search(words):
         return request_handoff(db, turn.call_id, "Caller requested staff")
+    # Short Hindi time queries can sound like a reschedule command. Never
+    # infer which action the caller wants, spend a code or confirm an offer.
+    if not paused and words in ("समय बतले", "समय बतलें", "समय बताएं", "समय बताइए"):
+        return "Do you want to check or change the time? Say check my appointment or reschedule."
     if not paused and (carried := resume.pending(db, turn.call_id)):
         purpose, request, patient = carried
         accepted = hospital_desk.agreed(words) or bool(re.fullmatch(r"(?:yes |ok |okay )?(?:please )?(?:carry on|continue|go on|go ahead)(?: please)?", words))

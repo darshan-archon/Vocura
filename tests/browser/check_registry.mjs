@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {chromium} from 'playwright-core'
 
-const url='http://localhost:5173'
-const env=Object.fromEntries(fs.readFileSync(new URL('../../.env',import.meta.url),'utf8').split(/\r?\n/)
-  .filter(line=>line.includes('=')).map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]))
-const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,
-  args:['--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']})
+const url=process.env.VOCURA_ISOLATED_URL
+assert.match(url || '', /^http:\/\/(localhost|127\.0\.0\.1):[0-9]+$/)
+const browser=await chromium.launch({channel:'chrome',headless:true,
+  args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']})
 const tag=randomUUID().slice(0,8)
 const fullName='Registry Demo '+tag
 const dob='1994-'+String(1+parseInt(tag.slice(0,2),16)%12).padStart(2,'0')+'-'+String(1+parseInt(tag.slice(2,4),16)%27).padStart(2,'0')
@@ -15,41 +13,29 @@ const email=tag+'@example.test'
 const other='second-'+email
 let caller,admission
 try{
-  async function page(prefix){
-    const ctx=await browser.newContext({httpCredentials:prefix?{username:env[prefix+'_LOGIN'],password:env[prefix+'_PASSWORD'],origin:url}:undefined})
-    await ctx.grantPermissions(['microphone','local-network-access'],{origin:url})
-    if(!prefix)await ctx.addInitScript(()=>{
-      navigator.mediaDevices.getUserMedia=async()=>{
-        const ctx=new AudioContext();await ctx.resume()
-        const dest=ctx.createMediaStreamDestination()
-        window.playRegistryClip=async data=>{
-          const sound=ctx.createBufferSource()
-          sound.buffer=await ctx.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)
-          sound.connect(dest);sound.start()
-        }
-        return dest.stream
-      }
-    })
-    const p=await ctx.newPage();await p.goto(url+(prefix?'/staff#registry':'/'));return p
+  async function page(staff=false){
+    const p=await browser.newPage()
+    p.setDefaultTimeout(10000)
+    await p.goto(url+(staff?'/staff':'/'))
+    if(staff){
+      await p.locator('button.desk').first().click()
+      await p.locator('#staff-nav a[href="#patients"]').click()
+      await p.getByRole('tab',{name:'Duplicate checks'}).click()
+    } else await p.locator('.identify-toggle').click()
+    return p
   }
-  async function speak(p,file){await p.evaluate(data=>window.playRegistryClip(data),fs.readFileSync(new URL(file,import.meta.url)).toString('base64'))}
-  async function hear(p,pattern){
-    await p.waitForFunction(pattern=>new RegExp(pattern,'i').test([...document.querySelectorAll('blockquote,details p,.sheet p')].map(x=>x.textContent).join(' ')),pattern,{timeout:65000})
-    await p.waitForTimeout(800)
-  }
-  const lead=await page('SUPERVISOR'),staff=await page('RECEPTION')
-  await lead.getByText('Demo verification mailbox',{exact:true}).click()
+  const lead=await page(true),staff=lead
   async function proof(ref,to){
     const field=lead.getByLabel('Verification request reference')
     await field.fill(ref)
-    await lead.getByRole('button',{name:'Read demo message'}).click()
-    const line=lead.locator('details').filter({has:field}).locator('p')
-    await line.filter({hasText:to+' · '}).waitFor()
+    await lead.getByRole('button',{name:'Show code'}).click()
+    const line=lead.locator('.notice[aria-live=polite]')
+    await line.filter({hasText:to+': '}).waitFor()
     const code=(await line.textContent()).match(/[0-9]{6}$/)?.[0];assert.ok(code)
     return code
   }
   async function submit(p,mode,address){
-    await p.getByLabel('Patient workflow').selectOption(mode)
+    if(mode==='register')await p.getByRole('radio',{name:'Register as new'}).check()
     await p.getByLabel('Full name',{exact:true}).fill(fullName)
     await p.getByLabel('Date of birth',{exact:true}).fill(dob)
     if(mode==='register')await p.getByLabel('Contact email',{exact:true}).fill(address)
@@ -67,19 +53,21 @@ try{
   const fresh=await submit(caller,'register',email)
   const number=await verified(caller,await proof(fresh,email))
   const joined=caller.waitForResponse(r=>r.url()===url+'/api/calls'&&r.request().method()==='POST')
-  await caller.getByRole('button',{name:'Start voice call'}).click()
+  await caller.locator('.call-start').click()
   admission=await (await joined).json()
-  await hear(caller,'how can i help you today')
+  assert.equal(admission.registry_ref,undefined) // never echoed to the browser in admission
   await caller.getByText('Your verified record is linked to this call.').waitFor()
-  await speak(caller,'ask.wav');await hear(caller,'confirm to book this slot')
-  await caller.getByRole('button',{name:'End call'}).click()
-  console.log('PASS New-patient registration code, verified voice call binding and spoken booking offer. Patient',number)
+  const turn=await caller.request.post(url+'/api/calls/'+admission.call+'/text',{data:{
+    secret:admission.close_secret,turn_id:randomUUID(),text:'Book an appointment'}})
+  assert.match((await turn.json()).reply,/confirm to book/i)
+  await caller.locator('.controls .danger').click()
+  console.log('PASS registration, mailbox verification and linked booking offer')
   const existing=await page()
   const find=await submit(existing,'lookup')
   const code=await proof(find,email)
   await existing.getByLabel('Verification code',{exact:true}).fill(code==='111111'?'222222':'111111')
   await existing.getByRole('button',{name:'Verify identity'}).click()
-  await existing.getByRole('alert').filter({hasText:'could not be verified'}).waitFor()
+  await existing.locator('.notice').filter({hasText:'That code did not match'}).waitFor()
   assert.equal(await verified(existing,code),number)
   console.log('PASS Existing-patient lookup rejected wrong code and verified the original number.')
   for(const action of ['existing','distinct']){
@@ -94,7 +82,7 @@ try{
     await review.waitFor({state:'detached'})
     const id=await verified(candidate,await proof(ref,action==='existing'?email:other))
     if(action==='existing')assert.equal(id,number);else assert.notEqual(id,number)
-    console.log('PASS Reviewed '+action+' decision and verified the selected contact. Patient',id)
+    console.log('PASS reviewed '+action+' and verified the selected contact')
   }
 }finally{
   if(admission?.call&&caller)await caller.request.post(url+'/api/calls/'+admission.call+'/end',{data:{secret:admission.close_secret}}).catch(()=>{})

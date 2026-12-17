@@ -1,14 +1,33 @@
 # Evaluation, traceability and acceptance index
 
-This index maps the eight challenge requirements to scenario ids, the tests that back them and the results of the last run on the consolidated branch. `services/api/check_eval.py` is the runner: it runs existing unittest methods as one suite (`python -m unittest` stays the engine), adds the restart check, and prints JSON rows `{case, req, category, mode, outcome, observation}` and a summary. The earlier raw output is in [eval-run.json](eval-run.json).
+This index maps the eight challenge requirements to scenario ids, the tests that back them and the evidence from the API suite and separate integration runs. `services/api/check_eval.py` is the runner: it runs existing unittest methods as one suite (`python -m unittest` stays the engine), adds the restart check, and prints JSON rows `{case, req, category, mode, outcome, observation}` and a summary. The earlier raw output is in [eval-run.json](eval-run.json).
 
 **How to read the evidence.** Passing rows cover HTTP and PostgreSQL, process restart, direct database calls, and local function or routing checks. API unittests use a controlled intent model. No scenario in the JSON runner used a microphone, a speaker, a browser, LiveKit media, a speech provider, a carrier or a handset; those are listed as `NOT RUN` with the exact missing prerequisite and are never counted as passes. A text PASS must not be read as evidence about speech recognition, audio quality or latency.
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
-## 18 December 2026 · Recovery and communication
+## Offline verification
 
-The fresh [run summary and guide timings](evaluation/recovery-2026-12-18.json) covers 428 passing service tests,
+On 18 December 2026 the API runner passed **161 of 175** scenarios and left 14 for other environments.
+The [free integration harness](OFFLINE_CHECKS.md) passed **11 of those 14** across a full run and
+targeted reruns. The combined matrix below therefore has **172 passes and 3 external checks open**.
+[Machine-readable evidence](evaluation/offline-2026-12-18.json) retains the first failures, targeted
+reruns, and separate audio tests. Counts overlap by requirement. The service suites passed 361 API,
+36 hospital and 47 voice tests. These tests overlap the scenario matrix.
+
+- SP-01 initially missed urgent priority for a fused Hindi chest-pain transcript. The targeted
+  normalization fix passed a room rerun and regression checks including a denial and a second cue.
+- V-02 had two failed short requests before the passing rerun. The API asks for clarification
+  on an ambiguous time query. The successful caller spoke the request and confirmation, typed the
+  verification digits and changed one saved booking. Recognition still varies.
+- A separate repeated-sound replay led to an unanswered check and staff review. Another clip
+  raised a possible false urgent alert through the text screen. See [sound evidence](OFFLINE_CHECKS.md#sound-replay).
+- SP-02 needs the cloud provider. P-02 needs a real telephone line. X-01 needs two physical
+  devices. Independent Chrome processes exchanged tones on one computer as a separate check.
+
+## 18 December 2026 · Earlier recovery and communication pass
+
+The earlier [run summary and guide timings](evaluation/recovery-2026-12-18.json) covers 428 passing service tests,
 161 passing scenarios and 14 unexecuted scenarios. The scenario counts below overlap by requirement.
 The separate warm local Qwen check selected the expected approved source for all 18 English, Hindi and
 Hinglish questions. [Recovery verification](RECOVERY_PASS.md) distinguishes synthetic browser media from
@@ -149,18 +168,18 @@ Reports land in `tests/live/out/` (`report-speech.md`, `results-speech.json` wit
 
 | Req | Challenge requirement | Scenarios passing (all automated evidence types) | Not run | Status |
 |---|---|---|---|---|
-| 01 | Live voice | 0 | 8 | Live verification pending |
-| 02 | Persistent patient journey | 31 | 2 | Automated evidence available, external checks open |
-| 03 | Hospital tools | 54 | 2 | Automated evidence available, external checks open |
+| 01 | Live voice | 5 | 3 | External verification pending |
+| 02 | Persistent patient journey | 33 | 0 | Automated evidence available |
+| 03 | Hospital tools | 56 | 0 | Automated evidence available |
 | 04 | Grounded knowledge | 22 | 0 | Automated evidence available |
 | 05 | Clinical safety | 42 | 0 | Automated evidence available |
-| 06 | Human handoff | 30 | 4 | Automated evidence available, external checks open |
-| 07 | Multilingual service | 18 | 5 | Automated evidence available, external checks open |
-| 08 | Supervisor dashboard | 23 | 1 | Automated evidence available, external checks open |
+| 06 | Human handoff | 33 | 1 | External verification pending |
+| 07 | Multilingual service | 23 | 0 | Automated evidence available |
+| 08 | Supervisor dashboard | 24 | 0 | Automated evidence available |
 
 ## 2. Scenario matrix
 
-The problem statement asks for at least 50 scenarios across routine bookings, incomplete information, angry or confused callers, ambiguous symptoms, emergency red flags, rescheduling and sensitive-data attempts. The first seven categories below are those; the rest are the other areas the eight requirements cover. The 153 unittest-backed rows each map to a distinct test method. Eight rows come from the restart harness. The other 14 name an external check or describe the missing test.
+The problem statement asks for at least 50 scenarios across routine bookings, incomplete information, angry or confused callers, ambiguous symptoms, emergency red flags, rescheduling and sensitive-data attempts. The first seven categories below are those; the rest are the other areas the eight requirements cover. The 153 unittest-backed rows each map to a distinct test method. Eight rows come from the restart harness. The other 14 use separate integrations or require external access. Run the free subset with `python tests/free_checks.py`.
 
 | ID | Req | Category | Expected behavior or outstanding check | Lang | Entry point | Evidence | Backing test | Result |
 |---|---|---|---|---|---|---|---|---|
@@ -325,26 +344,26 @@ The problem statement asks for at least 50 scenarios across routine bookings, in
 | F-05 | 02,03 | Identity and cross-call continuity | bookings, demo_patients, visit_messages and notice_outbox counts are identical to the pre-restart counts: 1, 2, 2, 2. | EN | python check_restart.py (uvicorn subprocess) | API subprocess restart | `check_restart.py: record counts unchanged by the restart` | PASS |
 | F-06 | 02,03 | Identity and cross-call continuity | Outcome lookup said pending while the confirm was stalled mid-write (ReadError when the process died); after the restart it says unknown and no attempt row or booking was committed. | EN | python check_restart.py (uvicorn subprocess) | API subprocess restart | `check_restart.py: write interrupted by the kill reads pending then unknown` | PASS |
 | F-07 | 02,03 | Identity and cross-call continuity | Retrying the same turn id after the restart added exactly the rows one booking adds (bookings, demo_patients, visit_messages, notice_outbox: 1, 1, 2, 2); the outcome lookup reports succeeded with the same reply, and a second retry added nothing. | EN | python check_restart.py (uvicorn subprocess) | API subprocess restart | `check_restart.py: same-turn retry reconciles without a second booking` | PASS |
-| V-01 | 01,07 | Live voice and transport | An English caller hears the assistant, confirms an offer, and sees the booking in the staff console. NOT RUN — needs the docker compose stack (LiveKit, voice worker, API, web) running, a speech provider (Sarvam key or local models), Ollama qwen3.5:4b, Windows Chrome and Node 20; nothing but the PostgreSQL/API tests can run on this machine | EN | tests/browser/check.mjs | browser + live audio | — | NOT RUN |
-| V-02 | 01,02,07 | Live voice and transport | A Hindi caller completes the verified return journey and hears Hindi prompts. NOT RUN — same prerequisites as V-01 plus a disposable upcoming synthetic booking in VOCURA_TEST_REF | HI | tests/browser/check.mjs (CHECK_RETURN=1, CHECK_HINDI=1) | browser + live audio | — | NOT RUN |
-| V-03 | 07 | Multilingual | A caller using mixed Hindi and English receives an appropriate spoken response. NOT RUN — no Hinglish voice scenario exists in the repository; needs one written and the V-01 prerequisites | Mix | (no script) | live audio | — | NOT RUN |
-| SP-01 | 01 | Live voice and transport | Recorded utterances reach the worker and audible replies return through the media room. NOT RUN — needs the docker compose stack (LiveKit, voice worker, API, web) running, Sarvam (or local models), Ollama, and TEST_STAFF_* / TEST_SUPERVISOR_* credentials | EN+HI | services/voice/check_journey.py | live audio (synthetic microphone through LiveKit) | — | NOT RUN |
-| SP-02 | 01 | Live voice and transport | Cloud speech synthesis produces audio that the configured recognizer transcribes. NOT RUN — needs a SARVAM_API_KEY and network access | EN | services/voice/check_speech.py | live audio (Bulbul to Saaras loop) | — | NOT RUN |
-| SP-03 | 01,07 | Live voice and transport | Local Piper and Whisper complete the English and Hindi round trips and report timings. NOT RUN — local speech models are not downloaded (about 0.6 GB via prepare_models.py) and the voice dependencies (faster-whisper, piper) are not installed in the test venv; the provider code is unit-tested only | EN+HI | services/voice/check_local_speech.py | live audio (local Piper to Whisper) | — | NOT RUN |
-| H-02 | 06 | Human handoff | Staff acceptance progresses to a confirmed audio connection or the documented fallback. NOT RUN — needs the stack, a disposable triage nurse (TEST_NURSE_*), two browser audio paths and the 90 s fallback wait; staff-to-caller two-way audio is unverified here | EN | tests/browser/check.mjs (CHECK_URGENT=1) | browser + live audio | — | NOT RUN |
-| H-04 | 06 | Human handoff | New queue arrivals preserve selection and the browser joins only the selected room. NOT RUN — needs the stack with LiveKit, Chrome and a disposable on-duty nurse; the API half is covered by HO-06 | EN | tests/browser/takeover-binding.mjs | browser | — | NOT RUN |
-| D-09 | 08 | Supervisor dashboard and audit | After an interrupted stream, the staff browser reconnects and its dashboard converges. NOT RUN — no browser script drives a dashboard stream drop and reload; the cursor protocol is covered by DB-02 to DB-06 at API level only; needs the stack, Chrome and a script | n/a | (no script) | browser | — | NOT RUN |
-| P-01 | 01,06 | Live voice and transport | The gateway carries simulated phone audio, handles interruption and releases the call on hang-up. NOT RUN — needs the stack, the phone gateway, speech provider and tests/browser/handoff.wav copied into the voice container; no Twilio number is used by the script itself | EN | services/voice/check_phone.py | simulated carrier | — | NOT RUN |
-| P-02 | 01 | Live voice and transport | A real handset can reach reception, exchange speech and end the call. NOT RUN — needs a Twilio number, a public HTTPS origin (PHONE_PUBLIC_ORIGIN), TWILIO_AUTH_TOKEN and a handset | EN | (real number) | handset | — | NOT RUN |
-| X-01 | 01,06 | Human handoff | Two physical devices exchange caller and staff audio through a room-bound transfer. NOT RUN — needs an Android phone over adb, a shared media network and VOCURA_MEDIA_IP | EN | two physical devices (README) | handset | — | NOT RUN |
-| R-01 | 02,03 | Identity and cross-call continuity | The browser completes synthetic registration and verifies through the demo mailbox. NOT RUN — needs the stack with the demo mailbox and Chrome | EN | tests/browser/check_registry.mjs | browser | — | NOT RUN |
-| B-01 | 03,07 | Routine booking | English and Hindi booking checks complete with the configured live intent model. NOT RUN — needs Ollama with qwen3.5:4b; without it the scripts fail closed by design | EN+HI | services/api/check_bilingual.py, check_booking.py | API + real intent model | — | NOT RUN |
+| V-01 | 01,07 | Live voice and transport | Spoken English request and confirmation produced a booking visible on the staff appointments page. | EN | tests/browser/voice-local.mjs | Chrome + LiveKit + local speech | tests/free_checks.py --case V-01 | PASS |
+| V-02 | 01,02,07 | Live voice and transport | Spoken Hindi reschedule request and confirmation. Patient number and code typed on the live call. One persisted time change. Short phrases have been misheard in repeat runs. | HI | tests/browser/voice-local.mjs hindi | Chrome + LiveKit + Hindi speech and typed credentials | tests/free_checks.py --case V-02 | PASS |
+| V-03 | 07 | Multilingual | A synthetic mixed Hindi and English distress utterance reached urgent staff routing with Hindi captions and remote playback. | Mix | tests/browser/voice-local.mjs mixed | mixed speech + LiveKit | tests/free_checks.py --case V-03 | PASS |
+| SP-01 | 01 | Live voice and transport | English offer and Hindi urgent response with matching captions and remote audio. Passed on rerun after a missed Hindi cue. | EN+HI | services/voice/check_local_room.py | synthetic microphone + LiveKit | tests/free_checks.py --case SP-01 | PASS |
+| SP-02 | 01 | Live voice and transport | External Sarvam Bulbul to Saaras loop needs provider access. Skipped under the free-only scope. | EN | services/voice/check_speech.py | live audio (Bulbul to Saaras loop) | — | NOT RUN |
+| SP-03 | 01,07 | Live voice and transport | English appointment and Hindi chest-pain phrases synthesized with Piper and transcribed by local Whisper. | EN+HI | services/voice/check_local_speech.py | offline Piper to Whisper | tests/free_checks.py --case SP-03 | PASS |
+| H-02 | 06 | Human handoff | The unconfirmed join timed out at the actual server deadline. A second desk took over with simulated human confirmation. Typing survived microphone denial. | EN | tests/browser/recovery.mjs (CHECK_TIMEOUT=1) | Chrome + LiveKit, synthetic microphones | tests/free_checks.py --case H-02 | PASS |
+| H-04 | 06 | Human handoff | Queue order held under the pointer. Acceptance bound to the selected room. Mismatched grants refused. | EN | tests/browser/takeover-binding.mjs | Chrome + LiveKit | tests/free_checks.py --case H-04 | PASS |
+| D-09 | 08 | Supervisor dashboard and audit | After a browser event-stream interruption, a new booking appeared once on cursor recovery and remained after reload. | n/a | tests/browser/reconnect.mjs | Chrome + real SSE | tests/free_checks.py --case D-09 | PASS |
+| P-01 | 01,06 | Live voice and transport | Signed simulated carrier exchanged both tones, interrupted playback and released the call on hangup. Unsigned requests and ticket replay rejected. | EN | services/voice/check_phone.py /browser/handoff.wav | signed simulated carrier | tests/free_checks.py --case P-01 | PASS |
+| P-02 | 01 | Live voice and transport | Requires a real number, signed public webhook and handset. | EN | (real number) | handset | — | NOT RUN |
+| X-01 | 01,06 | Human handoff | Requires two physical devices. Two independent Chrome processes on this computer exchanged distinct audio tones as a separate proxy. | EN | two physical devices (README) | handset | — | NOT RUN |
+| R-01 | 02,03 | Identity and cross-call continuity | Browser registration and mailbox verification passed, including an incorrect code and both duplicate-review outcomes. | EN | tests/browser/check_registry.mjs | Chrome + demo mailbox | tests/free_checks.py --case R-01 | PASS |
+| B-01 | 03,07 | Routine booking | Both booking scripts exercised real local Qwen, including Hindi interruption and English cross-call recovery. | EN+HI | services/api/check_bilingual.py + check_booking.py | API + real local model | tests/free_checks.py --case B-01 | PASS |
 
 ## 3. Metrics
 
 ### Journey completion (API level)
 
-The table groups related checks from independent fixtures. Completion means every listed assertion passed. Live end-to-end completion is unmeasured.
+The table groups related checks from independent fixtures. Completion means every listed assertion passed. For separate media and browser journeys, see [offline verification](#offline-verification).
 
 | Scenario group | Passing cases | Result |
 |---|---|---|
@@ -397,18 +416,18 @@ Known gaps, deferred during review and not fixed on this branch:
 - **Booking outcomes.** `booking.pending` is audited after the write (the attempt row is the marker); the registry API booking path returns 500 rather than 503 and records no `booking.unknown`; the 503 handler assumes the database is reachable; the outcome helper has unit tests, and the worker-to-API recovery path still needs a live transport check.
 - **Takeover and stream.** The monitor's audit write may wait behind a slow turn on the shared advisory lock; the closed-call check is not under a lock; the queue hold reacts to pointer movement only (not touch); an assigned nurse may resolve an ended, never-joined urgent row (deliberate); ended rows show no destination; there are no frontend unit tests for the 409 branch or the takeover stage labels. The stream polls once a second with a thread per tick; `WINDOW` counts hidden kinds; the backlog scan is unindexed beyond `call_events_by_call`.
 - **Restart check.** Windows is the tested platform (`taskkill`); the Linux path is untested, as is running it inside the API container. "Operation awaiting reconciliation" is an interrupted in-flight write; no durable pending row exists to reconcile (a retry of the same turn id completes it).
-- **Local speech.** Hindi recognition quality is unmeasured here; Piper is not streamed so first audio waits for the whole reply; the local recognizer is final-only (no interim transcripts, no early barge-in cue); the Hindi Piper voice is noncommercial licence; model files are only partially hashed (config, tokenizer and ONNX json are not); failed downloads can leave `.part` files; the voice image carries the heavy local dependencies even for Sarvam.
-- **Not covered by any scenario.** A Hindi confirmation immediately after a repeated time; Hinglish within a sentence beyond the two mixed phrases in RF-04 and ML-02 (V-03 has no script); a dashboard stream drop in a browser; concurrency exactness of the stream cursor under load; the complete voice worker recovery path during a live call.
+- **Local speech.** Hindi recognition varies across synthetic runs and lacks human validation; Piper is not streamed so first audio waits for the whole reply; the local recognizer is final-only (no interim transcripts, no early barge-in cue); the Hindi Piper voice is noncommercial licence; model files are only partially hashed (config, tokenizer and ONNX json are not); failed downloads can leave `.part` files; the voice image carries the heavy local dependencies even for Sarvam.
+- **Not covered by any scenario.** A Hindi confirmation immediately after a repeated time; a broad range of real mixed-language speakers and accents; concurrency exactness of the stream cursor under load; the complete voice worker recovery path during a live call.
 
 ## Limitations
 
 - **Synthetic data, not clinically validated.** Every patient, clinic, guide and status is fictional. The guide content, the clinical deflection, the urgency phrases and the handoff wording have had no clinical review. Nothing here may be used with real patients or real calls.
 - **Hindi text needs native-speaker review.** The Hindi guide passages, the clinical deflection and the other Hindi replies in `hindi_replies.txt` were produced and checked mechanically (a Hindi caller never sees the unverified-reply fallback), not reviewed by a native Hindi speaker or a clinician.
-- **Phone remains unverified; live audio and browser journeys were run on 16 December** with synthetic voices (see [Live evaluation](#live-evaluation-connected-to-the-hospital-system) for what that does not cover). The 12 December note follows. **Live audio, full-stack browser journeys and phone remain unverified.** The dashboard timeline passed a separate headless Chrome test against a local production build using synthetic HTTP and SSE traffic. The media, takeover, full-stack reconnect and handset checks still require their demo environment.
-- **Local speech is code-complete but unmeasured.** The models are not downloaded (about 0.6 GB) and the voice requirements for faster-whisper and Piper were not exercised end to end here, so recognition accuracy, first-audio delay and Hindi quality of the offline path are unknown.
-- **The intent model is stubbed in the unittest scenarios.** Ollama `qwen3.5:4b` was not available; `check_booking.py` and `check_bilingual.py`, which use the real model, were not run. The behaviour with the real model on ambiguous speech is unmeasured.
-- **Voice latency is measured on one machine only** ([Live evaluation](#live-evaluation-connected-to-the-hospital-system)); as of 12 December it was unmeasured and the in-process API figure excludes the model, the network and speech.
-- **Test mapping is not requirement 01.** No scenario passes for requirement 01 (live voice): the eight rows for it are all `NOT RUN`.
+- **Local media evidence.** The current browser, signed simulated gateway and room checks used synthetic audio. Phone hardware, carrier behavior, two physical devices and the separate Sarvam loop are pending.
+- **Local speech.** The English and Hindi Piper and Whisper loop passed on this machine. Recognition varied between runs. No population-level accuracy or human listening result is claimed.
+- **Intent.** The unittest scenarios control the model. B-01 separately ran both scripts with local Qwen. Ambiguous language and real-world performance need broader testing.
+- **Latency.** The [earlier live evaluation](#live-evaluation-connected-to-the-hospital-system) is specific to its machine and configuration. In-process timings exclude network, speech and model time.
+
 - The deferred review items in section 5 are open.
 
 ## 6. Historical baselines (labelled, not current)

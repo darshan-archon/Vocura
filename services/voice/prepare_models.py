@@ -43,10 +43,14 @@ def fetch(url, destination, checksum=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--output', default=os.getenv('SPEECH_MODELS'), help='target directory (default: $SPEECH_MODELS)')
+    parser.add_argument('--with-events', action='store_true', help='also prepare the optional audio event model')
     args = parser.parse_args(argv)
     if not args.output:
         parser.error('give --output <dir> or set SPEECH_MODELS (no default, so nothing lands on the wrong drive)')
     root = Path(args.output)
+    if args.with_events:
+        from acoustics import MODEL_URL, MODEL_SHA
+        fetch(MODEL_URL, root / 'yamnet.tflite', MODEL_SHA)
     for name in WHISPER_FILES:
         fetch(f'{WHISPER}/{name}', root / 'whisper-small' / name, WHISPER_SHA256.get(name))
     for folder, name, checksum in VOICES:

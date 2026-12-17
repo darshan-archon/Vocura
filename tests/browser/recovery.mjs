@@ -42,7 +42,15 @@ try {
   await button(desk,'We can hear each other').waitFor()
   await patient.locator('audio[data-speaker^="staff"]').first().waitFor({state:'attached'})
   await desk.locator('audio[data-speaker^="demo-"]').first().waitFor({state:'attached'})
-  await button(desk,'Audio failed · requeue').click()
+  if (process.env.CHECK_TIMEOUT === '1') {
+    // Leave the mic live without confirming. The server must release this claim.
+    await desk.locator('ul.hlist li[data-stage="Joined"]').first().waitFor()
+    await second.locator('.urgent-band').waitFor({state:'hidden'})
+    const start = Date.now()
+    await second.locator('.urgent-band button').first().waitFor({timeout:115000})
+    assert.ok(Date.now()-start > 75000, 'Claim released before the configured test deadline')
+    console.log('PASS H-02 unconfirmed live microphone expired at the server deadline')
+  } else await button(desk,'Audio failed · requeue').click()
   await second.locator('.urgent-band button').first().waitFor()
   await wall.getByRole('heading',{name:/1 waiting/}).waitFor()
   await second.locator('.urgent-band button').first().click()
@@ -73,7 +81,7 @@ try {
   assert.equal((await check).status(),200)
   console.log('PASS: microphone denied, text still accepted on the admitted call')
   assert.deepEqual(errors,[])
-  console.log('PASS: 320px Hindi, typed escalation, real LiveKit tracks in both directions, failed audio, second desk, simulated human confirmation and resolution')
+  console.log('PASS: 320px Hindi, typed escalation, real LiveKit tracks in both directions, fallback, second desk, simulated human confirmation and resolution')
 } finally {
   await patient?.locator('.controls .danger').first().click({timeout:1000}).catch(()=>{})
   await browser.close()

@@ -1,0 +1,32 @@
+# Overlay for standalone journeys. No cloud API credentials or real mail.
+services:
+  api:
+    environment:
+      HOSPITAL_API_URL: ""
+      OLLAMA_URL: http://host.docker.internal:11434
+    volumes: ["../../services/api:/app:ro"]
+  voice:
+    build: ../../services/voice
+    network_mode: service:livekit
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      LIVEKIT_URL: ws://127.0.0.1:7880
+      LIVEKIT_API_KEY: recovery
+      LIVEKIT_API_SECRET: ${VOCURA_TEST_SECRET}
+      SERVICE_TOKEN: ${VOCURA_TEST_SECRET}
+      SPEECH_MODELS: /models
+      VOCURA_AUDIO_CHECKS: "1"
+      STT_PROVIDER: local
+      TEST_STAFF_LOGIN: trial1
+      TEST_STAFF_PASSWORD: ${VOCURA_TEST_SECRET}
+      PYTHONUNBUFFERED: "1"
+      OMP_NUM_THREADS: "2"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/',timeout=2)"]
+      interval: 4s
+      retries: 24
+    volumes:
+      - ../../.runtime/speech-models:/models:ro
+      - ../../services/voice:/app:ro
+      - ./:/browser:ro
