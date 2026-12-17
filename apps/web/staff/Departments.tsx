@@ -5,6 +5,7 @@ import {usePoll} from './poll'
 import {deptClass} from './hospital'
 import {Empty, Panel, Person} from './parts'
 import type {Desk} from './Console'
+import DeptHistory from './DeptHistory'
 
 type DoctorDay = {id: number, name: string, room: string, slots: number, booked: number, waiting: number,
   seen: number, missed: number, free_left: number}
@@ -56,6 +57,8 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
       : <>
         <ul className="dept-grid" aria-label="Departments">{data.departments.map(d =>
           <li key={d.code}><DepartmentCard dept={d} on={d.code === department?.code} today={today} pick={() => pick(d.code)}/></li>)}</ul>
+
+        <DeptHistory pick={pick} picked={department?.code}/>
 
         {department && <div className="dept-detail">
           <Panel title={department.name + ' doctors'} icon="stetho" tone={deptClass(department.code)} className="doctors">

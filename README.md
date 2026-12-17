@@ -341,14 +341,25 @@ While a caller asks about times, the caller page shows the doctor and free times
 
 ### A call that drops, and first-time callers
 
-The caller page keeps a random id for the browser (only its digest is stored). A first call hears, after the
-greeting, what the receptionist can do. If a call drops part way through a booking or a change and the caller calls
-back from the same browser within 30 minutes, the receptionist says "Welcome back. Your last call ended before we
-finished booking General Medicine for Friday. Shall we carry on?" A yes picks up with the same department, day and
-time of day. Identity carries over only for a new booking; changing, cancelling, bills and reports ask for the mobile
-number (and the code) again. Anything other than yes clears what was carried. A call that already booked, changed,
-cancelled, joined the waiting list or asked for staff is not carried on. The Calls page tags these "Called again".
-The phone line is not covered: the phone bridge does not pass the caller's number (`services/api/resume.py`).
+Vocura remembers a caller who calls back, so they do not have to say it all again (`services/api/resume.py`). The
+same caller is the same browser (the caller page keeps a random id) or the same phone number (from the phone
+network); only a digest of either is stored, and a browser never matches a phone number. A first call hears, after
+the greeting, what the receptionist can do. A call back is then, in this order:
+
+- **Hung up waiting for staff** (within 2 hours, nobody joined): the new call goes straight to staff with the same
+  urgency ("Welcome back. Your last call ended while you were waiting for a member of staff, so I have asked them to
+  join this call now."). Urgent stays urgent, goes to the front of the line, and says 112. The earlier request is
+  closed as "Caller called back" and any open call-back for it is withdrawn, so nobody rings a caller already on the line.
+- **Finished something just before the line dropped** (booked, moved, cancelled or joined the waiting list, within a
+  minute of the end, call back within 30 minutes): the receptionist says it went through, with the day and time.
+- **Dropped mid-request** (within 30 minutes): "Welcome back. Your last call ended before we finished booking General
+  Medicine for Friday. Shall we carry on?" A yes picks up with the same department, day and time of day. Identity
+  carries over only for a new booking; changing, cancelling, bills and reports ask for the mobile number (and the code)
+  again. Anything other than yes clears what was carried. Times are looked up again, never carried, so a time someone
+  else took is never promised.
+
+An earlier call that is still connected (a second tab, a second line) carries nothing. On the phone line the caller's
+name is never said: phones are shared in families and caller ids can be wrong. The Calls page tags these "Called again".
 
 ### Visit reminders and waitlist delivery
 

@@ -52,6 +52,7 @@ const paths = {
   edit: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>,
   hospital: <><path d="M4 21V7l8-4 8 4v14M2 21h20"/><path d="M12 8v6M9 11h6M10 21v-3h4v3"/></>,
   left: <path d="M15 6l-6 6 6 6"/>,
+  chart: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>,
   bellOff: <path d="M3 3l18 18M8.5 5.2A6 6 0 0 1 18 11v4M6 11v5l-2 2h13M10 21h4"/>,
 }
 

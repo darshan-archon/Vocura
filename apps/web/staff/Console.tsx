@@ -100,17 +100,6 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const [hash, setHash] = useState(() => location.hash.slice(1))
   const [menu, setMenu] = useState(false)
   const main = useRef<HTMLElement>(null)
-  const nav = useRef<HTMLElement>(null)
-  // When every page name does not fit beside the search and clock (a narrow window, a zoomed page, large system text),
-  // the menu shows icons with only the current page named, rather than cutting a page off.
-  useEffect(() => {
-    const el = nav.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const fit = () => { el.classList.remove('compact'); el.classList.toggle('compact', el.scrollWidth > el.clientWidth + 1) }
-    const watch = new ResizeObserver(fit)
-    watch.observe(el.parentElement!)
-    return () => watch.disconnect()
-  }, [])
   const first = useRef(true)
   useEffect(() => {
     const sync = () => { setHash(location.hash.slice(1)); setMenu(false) }
@@ -152,21 +141,13 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     <a className="skip" href="#main">Skip to content</a>
     <header className="appbar">
       <a href="#live" className="appbar-brand" aria-label="Vocura desk, Live"><Brand/></a>
-      <nav id="staff-nav" ref={nav} className="appnav" aria-label="Desk pages">
+      <nav id="staff-nav" className="appnav" aria-label="Desk pages">
         {VIEWS.map(item => <a key={item.id} href={'#' + item.id} className={item.tone} aria-current={item.id === view.id ? 'page' : undefined}>
           <Icon name={item.icon}/><span className="appnav-label">{item.label}</span>
           {count[item.id] != null && <span className={'count num' + (item.id === 'live' ? alerts.waiting.length ? ' hot' : ' warm' : '')}>{count[item.id]}<span className="sr">{item.id === 'live' ? ' need a person' : ' on the line'}</span></span>}
         </a>)}
       </nav>
       <div className="appbar-right">
-        {link?.connected && <form className="topbar-search" role="search" onSubmit={e => {
-          e.preventDefault()
-          const q = String(new FormData(e.currentTarget).get('q') ?? '').trim()
-          if (q) { go('patients', 'q=' + encodeURIComponent(q)); e.currentTarget.reset() }
-        }}>
-          <label htmlFor="find-anyone" title="Find a patient"><Icon name="search"/><span className="sr">Find a patient</span></label>
-          <input id="find-anyone" name="q" type="search" minLength={2} placeholder="Find a patient" autoComplete="off"/>
-        </form>}
         <p className={'conn' + (live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
           <i className="conn-dot" aria-hidden="true"/>
           <span className="conn-text">{live !== 'live' ? 'Reconnecting…' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>

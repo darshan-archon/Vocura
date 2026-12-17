@@ -669,6 +669,36 @@ def departments_overview(day: date | None = None):
     return {"day": day.isoformat(), "now": at.isoformat(timespec="seconds"), "doctors": rows}
 
 
+@api.get("/departments/history")
+def departments_history(days: int = Query(14, ge=7, le=60), until: date | None = None):
+    """Each department day by day over the last `days` days up to `until` (today by default): the times on offer, the
+    visits booked, how many were seen, missed or cancelled, and how many were booked by voice. Counts only, no patients."""
+    until = until or now().date()
+    start = until - timedelta(days=days - 1)
+    with connect(row_factory=dict_row) as db:
+        departments = db.execute("SELECT code, name FROM departments ORDER BY id").fetchall()
+        rows = db.execute("""SELECT dp.code, s.starts::date AS day,
+            count(DISTINCT s.id) FILTER (WHERE s.status<>'blocked') AS slots,
+            count(a.id) FILTER (WHERE a.status<>'cancelled') AS booked,
+            count(a.id) FILTER (WHERE a.status='completed') AS seen,
+            count(a.id) FILTER (WHERE a.status='no-show') AS missed,
+            count(a.id) FILTER (WHERE a.status='cancelled') AS cancelled,
+            count(a.id) FILTER (WHERE a.status<>'cancelled' AND a.source='voice reception') AS by_voice,
+            count(a.id) FILTER (WHERE a.status<>'cancelled' AND a.visit_type='new') AS new_visits
+            FROM slots s JOIN doctors d ON d.id=s.doctor_id JOIN departments dp ON dp.id=d.department_id
+            LEFT JOIN appointments a ON a.slot_id=s.id
+            WHERE s.starts>=%s AND s.starts<%s::date+1
+            GROUP BY dp.code, s.starts::date""", (start, until)).fetchall()
+    found = {(row["code"], row["day"]): row for row in rows}
+    empty = {"slots": 0, "booked": 0, "seen": 0, "missed": 0, "cancelled": 0, "by_voice": 0, "new_visits": 0}
+    return {"from": start.isoformat(), "until": until.isoformat(), "departments": [
+        {"code": dp["code"], "name": dp["name"], "days": [
+            {"day": (start + timedelta(days=i)).isoformat(),
+             **{k: v for k, v in (found.get((dp["code"], start + timedelta(days=i))) or empty).items() if k not in ("code", "day")}}
+            for i in range(days)]}
+        for dp in departments]}
+
+
 @api.get("/doctors/{doctor_id}/day")
 def doctor_day(doctor_id: int, day: date | None = None):
     """One doctor's patients for a day with what helps before each visit: first visit or returning, earlier missed

@@ -77,6 +77,9 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
     const asked = new URL(route.request().url()).searchParams.get('day') ?? '2026-12-16'
     return json(route, day(asked, '2026-12-16T08:00:00'))
   })
+  await page.route('**/api/staff/desk/departments/history*', route => json(route, {from: '2026-12-03', until: '2026-12-16',
+    departments: [['general', 'General Medicine'], ['eye', 'Ophthalmology']].map(([code, name], k) => ({code, name, days: Array.from({length: 14}, (_, i) => ({
+      day: '2026-12-' + String(3 + i).padStart(2, '0'), slots: 20, booked: 10 + k + (i % 4), seen: 9 + (i % 3), missed: 1, cancelled: 0, by_voice: 2, new_visits: 3}))}))}))
   await page.route('**/api/staff/desk/departments*', route => json(route, departments))
   await page.route('**/api/staff/desk/doctors/*/day*', route => json(route, doctorDay))
   await page.route('**/api/staff/desk/waiting/*/end', route => { ended.push(route.request().url().split('/').at(-2)); return json(route, {ended: true}) })
@@ -178,7 +181,6 @@ try {
     for (let i = 0; i < 20 && !claimed.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4'])
     await page.getByRole('heading', {name: "Doctors' rooms"}).waitFor()
-    await page.getByRole('img', {name: /^General Medicine: \d+ patients/}).waitFor()
     assert.equal(await page.getByText('OPD day').count(), 0, 'no OPD day ribbon')
     if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})
 
@@ -242,6 +244,9 @@ try {
     await page.getByRole('heading', {level: 1, name: 'Departments'}).waitFor()
     await page.locator('.dept-card[aria-pressed="true"]').getByText('General Medicine').waitFor()
     assert.equal(await page.getByText('General Medicine is 89% booked for the next 7 days.').count(), 0, 'no hints list')
+    const history = page.getByRole('region', {name: 'How each department is doing'})
+    await history.getByRole('img', {name: /^Ophthalmology, last 14 days: \d+ patients/}).waitFor()
+    await history.getByRole('button', {name: /Ophthalmology/}).click()
     await page.getByRole('button', {name: /Dr Kavita Iyer/}).waitFor()
     const waitlist = page.locator('.waitlist')
     await waitlist.getByText('Waiting', {exact: true}).waitFor()

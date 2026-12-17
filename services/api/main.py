@@ -344,16 +344,31 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
                 registry.link_call(cur,intake.registry_ref,intake.registry_token,UUID(call),close_secret)
         elif intake.registry_mode:
             db.execute("UPDATE calls SET registry_mode=%s WHERE id=%s",(intake.registry_mode,call))
-        if (device := resume.digest(intake.device.strip())) and intake.channel == "web":
-            # A caller from the same browser: a first call hears what the receptionist can do; one whose last call
-            # dropped mid-request is offered to carry on (resume.py).
+        urgent_again = False
+        if key := resume.caller_key(intake.channel, intake.device, intake.caller):
+            # The same browser or phone number calling back (resume.py): a first call hears what the receptionist can
+            # do; one who hung up waiting for staff goes straight back to staff; one whose last call finished something
+            # just before it ended hears that it went through; one whose call dropped mid-request may carry on.
             db.execute("UPDATE calls SET device_digest=%s, first_time=%s WHERE id=%s",
-                       (device, resume.first_time(db, device, call), call))
-            unfinished = resume.earlier(db, device, call) if hospital_link.connected() else None
-            if unfinished:
-                db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (resume.carry(db, call, unfinished, language), call))
+                       (key, resume.first_time(db, key, call), call))
+            if staff := resume.waiting_for_staff(db, key, call):
+                welcome, reason, summary = resume.staff_again(db, call, staff, language)
+                db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (welcome, call))
+                request_handoff(db, call, reason)
+                db.execute("UPDATE handoffs SET summary=%s WHERE call_id=%s",
+                           ("Called back after hanging up while waiting for staff. Earlier: " + summary, call))
+                urgent_again = bool(staff[2])
+            elif hospital_link.connected():
+                if done := resume.finished_before(db, key, call):
+                    db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (resume.finished_words(done, language), call))
+                elif unfinished := resume.earlier(db, key, call):
+                    db.execute("UPDATE calls SET welcome=%s WHERE id=%s",
+                               (resume.carry(db, call, unfinished, language, say_name=intake.channel == "web"), call))
         if queued:
-            return {"call": call, "close_secret": close_secret, "queued": True, **call_queue.join(db, call)}
+            place = call_queue.join(db, call)
+            if urgent_again and call_queue.mark_urgent(db, call):  # urgent before stays urgent: to the front of the line
+                place = call_queue.place(db, call)
+            return {"call": call, "close_secret": close_secret, "queued": True, **place}
     return {"token": room_token(call, language, intake.channel), "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL"),
             "call": call, "close_secret": close_secret}
 

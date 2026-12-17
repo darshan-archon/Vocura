@@ -63,12 +63,10 @@ export default function Live({desk}: {desk: Desk}) {
       <Panel title="Call-backs" icon="phone" tone="t-msgs"><Callbacks/></Panel>
     </div>
 
-    <CallsToday data={phone.data} error={phone.error}/>
-
-    {connected && <div className="live-day">
-      <PatientsToday book={today.data}/>
-      <DepartmentsToday book={today.data} go={desk.go}/>
-    </div>}
+    <div className="live-day">
+      {connected && <PatientsToday book={today.data}/>}
+      <CallsToday data={phone.data} error={phone.error}/>
+    </div>
 
     <section className="panel board-panel t-appts" aria-labelledby="board-title">
       <header className="panel-head">
@@ -106,42 +104,6 @@ function PatientsToday({book}: {book: DayBook | null}) {
       <ul className="ring-key">{parts.map(([k, n, label]) => <li key={k}><i className={'p-' + k} aria-hidden="true"/><span>{label}</span><b className="num"><Count value={n}/></b></li>)}
         <li className="ring-extra"><Icon name="phone"/><span>Booked on calls</span><b className="num"><Count value={day.byVocura}/></b></li></ul>
     </div>}
-  </section>
-}
-
-// Every department's day on one chart: each bar is the day's appointment times, filled by who has been seen, who is
-// still to be seen and who missed, with the free times left at the end. Longer bars are bigger clinics.
-function DepartmentsToday({book, go}: {book: DayBook | null, go: (view: string, query?: string) => void}) {
-  const rows = new Map<string, {name: string, code: string, seen: number, due: number, missed: number, free: number, doctors: number}>()
-  for (const doctor of book?.doctors ?? []) {
-    const row = rows.get(doctor.department_code) ?? {name: doctor.department, code: doctor.department_code, seen: 0, due: 0, missed: 0, free: 0, doctors: 0}
-    row.doctors++
-    for (const slot of doctor.slots) {
-      const status = slot.appointment?.status
-      if (status === 'completed') row.seen++
-      else if (status === 'no-show') row.missed++
-      else if (status === 'booked' || status === 'arrived') row.due++
-      else if (slot.status === 'open' && slot.starts > (book?.now ?? '')) row.free++
-    }
-    rows.set(doctor.department_code, row)
-  }
-  const list = [...rows.values()].sort((a, b) => (b.seen + b.due + b.missed) - (a.seen + a.due + a.missed))
-  const widest = Math.max(1, ...list.map(r => r.seen + r.due + r.missed + r.free))
-  const part = (n: number) => ({width: (n / widest) * 100 + '%'})
-  return <section className="panel today-card depts-today" aria-labelledby="dt-title">
-    <h2 id="dt-title" className="today-title">Departments today
-      <span className="dt-key" aria-hidden="true"><span><i className="k-seen"/>Seen</span><span><i className="k-due"/>To see</span><span><i className="k-missed"/>Missed</span><span><i className="k-free"/>Free</span></span></h2>
-    {!book ? <p className="muted" role="status">Loading the day…</p> : !list.length ? <Empty icon="cal" title="No clinics today"/> :
-    <ul className="dt-list">{list.map(r => {
-      const booked = r.seen + r.due + r.missed
-      const full = booked + r.free ? Math.round(booked / (booked + r.free) * 100) : 0
-      return <li key={r.code} className={deptClass(r.code)}>
-        <button className="dt-name" onClick={() => go('departments')} title={'Open ' + r.name}><b>{r.name}</b><small>{r.doctors} {r.doctors === 1 ? 'doctor' : 'doctors'}</small></button>
-        <span className="dt-bar" role="img" aria-label={`${r.name}: ${booked} patients, ${r.seen} seen, ${r.due} to see, ${r.missed} missed, ${r.free} free times left`}>
-          <i className="k-seen" style={part(r.seen)}/><i className="k-due" style={part(r.due)}/><i className="k-missed" style={part(r.missed)}/><i className="k-free" style={part(r.free)}/>
-        </span>
-        <span className="dt-num"><b className="num">{booked}</b><small>{full}% full · {r.free} free</small></span>
-      </li>})}</ul>}
   </section>
 }
 

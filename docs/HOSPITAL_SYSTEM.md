@@ -103,6 +103,7 @@ Reads for the staff desk (Vocura's `/api/staff/desk/*` passes them on, signed-in
 | `GET /activity` | What hospital staff did in the hospital system (check-in, seen, missed, blocked slots), with the patient |
 | `GET /patients?q=`, `GET /patients/{id}` | Find a patient by name, MRN or last four phone digits; one patient's visits, bills and reports |
 | `GET /departments/overview?day=` | Per doctor: the day's booked, waiting, seen, missed and blocked times, free times left, Vocura's share, the next 7 days' fill and the next free time |
+| `GET /departments/history?days=&until=` | Per department, day by day over the last 7 to 60 days: times on offer, visits booked, seen, missed, cancelled, booked by voice and new visits. Counts only |
 | `GET /doctors/{id}/day?day=` | A doctor's patients that day: age, sex, visit type, first visit or not, last visit with its doctor and lab tests, missed visits, money owed, language. No date of birth or phone |
 
 ## The connector inside Vocura

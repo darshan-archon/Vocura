@@ -56,6 +56,10 @@ def mount(app: FastAPI, operator):
         with psycopg.connect() as db:
             return hospital(lambda: departments.overview(db, day))
 
+    @app.get("/api/staff/desk/departments/history")
+    def department_history(days: int = Query(14, ge=7, le=60), user=Depends(operator)):
+        return hospital(lambda: hospital_link.read("/departments/history", days=days))
+
     @app.get("/api/staff/desk/doctors/{doctor}/day")
     def doctor_day(doctor: int, day: date | None = None, user=Depends(operator)):
         with psycopg.connect() as db:

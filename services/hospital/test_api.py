@@ -254,6 +254,21 @@ class FrontOfficeReadTests(HospitalCase):
         for key in ("department", "department_code", "location", "free_left", "next_free"):
             self.assertIn(key, doctor)
 
+        # History: every department, every day in the window, and today's counts agree with the book.
+        history = self.client.get("/api/v1/departments/history", params={"days": 7}).json()
+        self.assertEqual(len(history["departments"]), self.db.execute("SELECT count(*) FROM departments").fetchone()[0])
+        for group in history["departments"]:
+            self.assertEqual(len(group["days"]), 7)
+            for row in group["days"]:
+                self.assertLessEqual(row["seen"] + row["missed"], row["booked"])
+        self.assertEqual(self.client.get("/api/v1/departments/history", params={"days": 3}).status_code, 422)
+        code = self.db.execute("""SELECT dp.code FROM slots s JOIN doctors d ON d.id=s.doctor_id JOIN departments dp
+            ON dp.id=d.department_id WHERE s.id=%s""", (slot["id"],)).fetchone()[0]
+        until = self.client.get("/api/v1/departments/history", params={"days": 7, "until": day}).json()
+        today = next(g for g in until["departments"] if g["code"] == code)["days"][-1]
+        self.assertEqual(today["day"], day)
+        self.assertGreaterEqual(today["by_voice"], 1)
+
     def test_a_doctors_day_lists_patients_with_front_office_facts_only(self):
         slot = self.open_slot()
         patient, phone = self.patient()
