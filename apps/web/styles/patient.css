@@ -213,3 +213,36 @@
   .slip-rows > div { grid-template-columns: 1fr; gap: 0; }
   .stamp { width: 92px; height: 92px; right: 10px; }
 }
+
+/* ---------- free times: what the caller is choosing from, beside what they hear ---------- */
+.times { display: grid; gap: 14px; padding: 20px 22px; border-radius: var(--r-card); background: var(--surface);
+  border: 1px solid var(--line); box-shadow: var(--lift); }
+.times-head { display: grid; gap: 2px; }
+.times-head h2 { display: flex; align-items: center; gap: 8px; font-size: var(--t-xl); font-stretch: 112%; }
+.times-head h2 svg.i { color: var(--brand); }
+.times-head p { color: var(--ink-2); font-size: var(--t-sm); }
+.times-full { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-control);
+  background: var(--marigold-wash); color: var(--marigold-ink); font-size: var(--t-sm); }
+.times-full svg.i { flex: none; margin-top: 2px; }
+.times-days { display: grid; gap: 12px; }
+.times-day { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: start; }
+.times-day h3 { font-family: var(--text); font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); padding-top: 10px; }
+.times-day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.times-day li { display: grid; justify-items: center; min-width: 92px; padding: 8px 12px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--paper); }
+.times-day li b { font-family: var(--display); font-stretch: 110%; font-size: var(--t-lg); line-height: 1.15; }
+.times-day li small { font-size: var(--t-xs); font-weight: 600; color: var(--ink-3); }
+.times-day li.opt { border-color: var(--brand); }
+.times-day li.opt small { color: var(--brand-ink); }
+.times-day li.on { background: var(--marigold-wash); border-color: var(--marigold-ink); box-shadow: 0 0 0 3px var(--marigold-wash); }
+.times-day li.on small { color: var(--marigold-ink); }
+.times-hint, .times-none { display: flex; gap: 8px; align-items: flex-start; color: var(--ink-2); font-size: var(--t-sm); }
+.times-hint svg.i { flex: none; margin-top: 2px; }
+.slip-wait dd { color: var(--marigold-ink); font-size: var(--t-sm); }
+.slip-wait.is-moved dd { color: var(--scrub-ink); }
+@media (max-width: 560px) {
+  .times { padding: 16px; }
+  .times-day { grid-template-columns: 1fr; gap: 6px; }
+  .times-day h3 { padding-top: 0; }
+  .times-day li { min-width: 78px; }
+}

@@ -144,11 +144,15 @@ def notify(db, appointment_id, kind, source):
     if hi:
         text = {"confirmation": f"{doctor} ({department}) के साथ आपका अपॉइंटमेंट {time} पक्का है।",
                 "rescheduled": f"{doctor} ({department}) के साथ आपका अपॉइंटमेंट अब {time} है।",
+                "waitlist": f"खुशखबरी! आप जिस दिन का इंतज़ार कर रहे थे, उस दिन जगह खाली हुई है। {doctor} ({department}) के साथ आपका "
+                            f"अपॉइंटमेंट अब {time} है। पहले वाला समय छोड़ दिया गया है।",
                 "cancelled": f"{doctor} ({department}) के साथ {time} का आपका अपॉइंटमेंट रद्द हो गया है।"}[kind]
         body = f"{hospital_name('hi')}: {text} संदर्भ {a['reference']}।"
     else:
         text = {"confirmation": f"your appointment with {doctor} ({department}) is confirmed for {time}.",
                 "rescheduled": f"your appointment with {doctor} ({department}) has moved to {time}.",
+                "waitlist": f"Good news! A time opened on the day you asked for. Your appointment with {doctor} "
+                            f"({department}) is now {time}, and your earlier time has been released.",
                 "cancelled": f"your appointment with {doctor} ({department}) on {time} is cancelled."}[kind]
         body = f"{hospital_name()}: {text} Ref {a['reference']}."
     send(db, a["patient_id"], kind, body, source)
@@ -179,7 +183,7 @@ def book(db, slot_id, patient_id, visit_type, source, key=None):
     return appointment_id
 
 
-def move(db, appointment_id, slot_id, source):
+def move(db, appointment_id, slot_id, source, reason="patient"):
     row = db.execute("""SELECT a.status, a.slot_id, s.starts FROM appointments a JOIN slots s ON s.id=a.slot_id
         WHERE a.id=%s FOR UPDATE OF a""", (appointment_id,)).fetchone()
     if not row:
@@ -194,7 +198,7 @@ def move(db, appointment_id, slot_id, source):
     db.execute("UPDATE appointments SET slot_id=%s, updated_at=now() WHERE id=%s", (slot_id, appointment_id))
     set_slot(db, row[1], "open", appointment_id)
     set_slot(db, slot_id, "booked", appointment_id)
-    notify(db, appointment_id, "rescheduled", source)
+    notify(db, appointment_id, "waitlist" if reason == "waitlist" else "rescheduled", source)
 
 
 def cancel(db, appointment_id, source):
@@ -504,13 +508,15 @@ def patient_appointments(patient_id: int, upcoming: bool = True):
 
 class Move(BaseModel):
     slot_id: int
+    # waitlist: the patient asked for an earlier day and was booked later as a backup; a time on that day opened.
+    reason: Literal["patient", "waitlist"] = "patient"
 
 
 @api.post("/appointments/{appointment_id}/reschedule")
 def reschedule(appointment_id: int, body: Move, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
         def write():
-            move(db, appointment_id, body.slot_id, "voice reception")
+            move(db, appointment_id, body.slot_id, "voice reception", body.reason)
             return 200, appointment(db, appointment_id)
         return attempt(db, key and "reschedule:" + key, "reschedule", write)
 
@@ -613,6 +619,81 @@ def schedule(day: date | None = None):
             if r["appointment"] else None})
     return {"day": day.isoformat(), "now": now().isoformat(timespec="seconds"),
             "doctors": [d for d in by_doctor.values() if d["slots"]]}
+
+
+@api.get("/departments/overview")
+def departments_overview(day: date | None = None):
+    """Each doctor's day by the numbers, the week ahead's fill, and the next free time: how busy each department is."""
+    day, at = day or now().date(), now()
+    with connect(row_factory=dict_row) as db:
+        rows = db.execute("""SELECT d.id, d.code, d.name, d.room, d.qualification, d.languages, dp.code AS department_code,
+            dp.name AS department, dp.location,
+            count(s.id) FILTER (WHERE s.starts::date=%(day)s AND s.status<>'blocked') AS slots,
+            count(a.id) FILTER (WHERE s.starts::date=%(day)s) AS booked,
+            count(a.id) FILTER (WHERE s.starts::date=%(day)s AND a.status='arrived') AS waiting,
+            count(a.id) FILTER (WHERE s.starts::date=%(day)s AND a.status='completed') AS seen,
+            count(a.id) FILTER (WHERE s.starts::date=%(day)s AND a.status='no-show') AS missed,
+            count(a.id) FILTER (WHERE s.starts::date=%(day)s AND a.source='voice reception') AS by_voice,
+            count(a.id) FILTER (WHERE s.starts::date=%(day)s AND a.visit_type='new') AS new_visits,
+            count(s.id) FILTER (WHERE s.starts::date=%(day)s AND s.status='blocked') AS blocked,
+            count(s.id) FILTER (WHERE s.starts::date=%(day)s AND s.status='open' AND s.starts>%(at)s) AS free_left,
+            count(s.id) FILTER (WHERE s.starts::date>=%(day)s AND s.starts::date<%(day)s+7 AND s.status<>'blocked') AS week_slots,
+            count(s.id) FILTER (WHERE s.starts::date>=%(day)s AND s.starts::date<%(day)s+7 AND s.status='booked') AS week_booked,
+            min(s.starts) FILTER (WHERE s.status='open' AND s.starts>%(at)s) AS next_free,
+            min(s.starts) FILTER (WHERE s.starts::date=%(day)s AND s.status<>'blocked') AS first_slot,
+            max(s.starts) FILTER (WHERE s.starts::date=%(day)s AND s.status<>'blocked') AS last_slot
+            FROM doctors d JOIN departments dp ON dp.id=d.department_id
+            LEFT JOIN slots s ON s.doctor_id=d.id AND s.starts>=least(%(day)s::timestamp, %(at)s::date::timestamp)
+                AND s.starts<greatest(%(day)s, %(at)s::date)+21
+            LEFT JOIN appointments a ON a.slot_id=s.id AND a.status<>'cancelled'
+            GROUP BY d.id, dp.id ORDER BY dp.id, d.id""", {"day": day, "at": at}).fetchall()
+    for row in rows:
+        for key in ("next_free", "first_slot", "last_slot"):
+            row[key] = row[key] and row[key].isoformat()
+    return {"day": day.isoformat(), "now": at.isoformat(timespec="seconds"), "doctors": rows}
+
+
+@api.get("/doctors/{doctor_id}/day")
+def doctor_day(doctor_id: int, day: date | None = None):
+    """One doctor's patients for a day with what helps before each visit: first visit or returning, earlier missed
+    visits, the last visit, lab work from it, money owed, language. No clinical notes, no date of birth, no phone."""
+    day = day or now().date()
+    with connect(row_factory=dict_row) as db:
+        doctor = db.execute("""SELECT d.id, d.name, d.room, d.qualification, dp.name AS department, dp.location
+            FROM doctors d JOIN departments dp ON dp.id=d.department_id WHERE d.id=%s""", (doctor_id,)).fetchone()
+        if not doctor:
+            raise ApiError(404, "unknown_doctor")
+        rows = db.execute("""SELECT s.starts, a.id AS appointment, a.status, a.visit_type, a.source, a.token,
+            p.id AS patient, p.full_name, p.mrn, p.date_of_birth, p.sex, p.language, p.registered_via,
+            (p.created_at AT TIME ZONE 'Asia/Kolkata')::date AS registered_on,
+            (SELECT count(*) FROM appointments x JOIN slots y ON y.id=x.slot_id
+                WHERE x.patient_id=p.id AND x.status='completed' AND y.starts<s.starts) AS seen_before,
+            (SELECT count(*) FROM appointments x JOIN slots y ON y.id=x.slot_id
+                WHERE x.patient_id=p.id AND x.status='no-show' AND y.starts<s.starts) AS missed_before,
+            (SELECT coalesce(sum(b.amount), 0) FROM bills b JOIN appointments x ON x.id=b.appointment_id
+                WHERE x.patient_id=p.id AND b.status='payment due') AS owed,
+            last.id AS last_visit, last.starts AS last_starts, last.doctor AS last_doctor, last.department AS last_department
+            FROM slots s JOIN appointments a ON a.slot_id=s.id AND a.status<>'cancelled' JOIN patients p ON p.id=a.patient_id
+            LEFT JOIN LATERAL (SELECT x.id, y.starts, dr.name AS doctor, dp.name AS department FROM appointments x
+                JOIN slots y ON y.id=x.slot_id JOIN doctors dr ON dr.id=y.doctor_id JOIN departments dp ON dp.id=dr.department_id
+                WHERE x.patient_id=p.id AND x.status='completed' AND y.starts<s.starts ORDER BY y.starts DESC LIMIT 1) last ON true
+            WHERE s.doctor_id=%s AND s.starts::date=%s ORDER BY s.starts""", (doctor_id, day)).fetchall()
+        labs = {}
+        visits = [r["last_visit"] for r in rows if r["last_visit"]]
+        if visits:
+            for appointment, test, status in db.execute("""SELECT appointment_id, test, status FROM lab_orders
+                    WHERE appointment_id=ANY(%s) ORDER BY id""", (visits,)).fetchall():
+                labs.setdefault(appointment, []).append({"test": test, "status": status})
+    patients = [{"starts": r["starts"].isoformat(), "appointment": r["appointment"], "reference": f"APT-{r['appointment']}",
+                 "status": r["status"], "visit_type": r["visit_type"], "source": r["source"], "token": r["token"],
+                 "patient": card(r["patient"], r["full_name"], r["mrn"], language=r["language"]),
+                 "age": age(r["date_of_birth"]), "sex": r["sex"], "registered_via": r["registered_via"],
+                 "new_to_hospital": r["seen_before"] == 0, "seen_before": r["seen_before"],
+                 "missed_before": r["missed_before"], "owed": r["owed"],
+                 "last_visit": {"starts": r["last_starts"].isoformat(), "doctor": r["last_doctor"], "department": r["last_department"],
+                                "labs": labs.get(r["last_visit"], [])} if r["last_visit"] else None}
+                for r in rows]
+    return {"day": day.isoformat(), "doctor": doctor, "patients": patients}
 
 
 @api.get("/today")

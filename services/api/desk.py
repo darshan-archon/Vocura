@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 import callers
 import calls
+import departments
 import hospital_link
 import outreach
 import pager
@@ -48,6 +49,16 @@ def mount(app: FastAPI, operator):
     @app.get("/api/staff/desk/day")
     def day_book(day: date | None = None, user=Depends(operator)):
         return hospital(lambda: hospital_link.read("/schedule", day=day.isoformat() if day else None))
+
+    @app.get("/api/staff/desk/departments")
+    def department_overview(day: date | None = None, user=Depends(operator)):
+        with psycopg.connect() as db:
+            return hospital(lambda: departments.overview(db, day))
+
+    @app.get("/api/staff/desk/doctors/{doctor}/day")
+    def doctor_day(doctor: int, day: date | None = None, user=Depends(operator)):
+        with psycopg.connect() as db:
+            return hospital(lambda: departments.brief(db, doctor, day))
 
     @app.get("/api/staff/desk/today")
     def today(user=Depends(operator)):

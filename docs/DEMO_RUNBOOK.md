@@ -204,6 +204,29 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 | Event stream resume and reset, role-masked frames | HTTP and database frame checks [DB-02 to DB-08, SD-15]; no browser drop test exists |
 | Carrier audio, real number, dashboards in a browser | Needs the stack, a Twilio number, Chrome: `check_phone.py`, `check_journey.py`. Not run. |
 
+## Waiting list, free times on the caller's screen, and Departments
+
+1. **Earlier calls.** For a demo with history on the Calls page, run
+   `docker compose exec api sh -c 'HOSPITAL_API_URL="$HOSPITAL_SYSTEM_URL" python seed_calls.py'`. It plays nine short
+   calls through Vocura's real turn handler against the hospital: bookings in English and Hindi, a move, a cancellation
+   with a code, guide answers, an unanswered question, a caller who hung up waiting, and one urgent call (written directly,
+   so no desk is alerted). Each one is moved back to a time today or yesterday. `--remove` takes them out again and
+   cancels the appointments they booked.
+2. **Free times while the caller talks.** On the caller page, ask "Book a skin doctor for Monday". The doctor, the free
+   times grouped by day and the time on offer appear under the call as Vocura reads them out. No patient data is shown.
+3. **The waiting list.** In the hospital front office (port 8100), block every open time for one doctor on a day.
+   Call and ask for that doctor on that day. Vocura says the day is full, offers the first free time after it, and on
+   "yes confirm" books it and puts the caller on the waiting list. The caller's slip shows "Waiting for a time on ...".
+   Now cancel any appointment on the wanted day in the hospital front office (or unblock a time). Within about
+   3 seconds Vocura moves the appointment there, releases the backup time, and the hospital texts the patient:
+   "Good news! A time opened on the day you asked for." The call's steps show the move, and the
+   Departments page lists the request as "Moved and texted".
+4. **Departments.** The desk's Departments page shows the day in one sentence, what is worth doing (a department over
+   85% booked this week, doctors with free times for walk-ins, questions the guide could not answer, callers to call
+   back), every doctor's booked, seen and free times, and their week's fill. Choose a doctor for their patients with
+   front-office notes: first visit, last visit and doctor, lab work from it, missed visits, money owed, preferred
+   language, booked by Vocura or moved from the waiting list. **Print the list** prints only that list.
+
 ## Failure branches that can be induced
 
 Ollama stopped -> "Safety screening unavailable" handoff and guide abstain [AS-04, KN-11]. A write failure before commit rolls the transaction back. The turn returns 503 and the lookup reports `unknown`. If the response is lost after commit, the lookup returns the original booking and a retry of the same turn retains its reference [TF-03 to TF-05]. Lab or billing source down -> last verified value with its age [TF-15]. SMTP relay failure -> email retries until the message is no longer current. Restart the API during a booking -> the `check_restart.py` interrupted-write row [F-06, F-07].
@@ -211,7 +234,7 @@ Ollama stopped -> "Safety screening unavailable" handoff and guide abstain [AS-0
 ## Automated checks to run before a demo
 
 ```powershell
-cd apps/web; npm run build; cd ../..; node tests/browser/desk.mjs; node tests/browser/timeline.mjs
+cd apps/web; npm run build; cd ../..; node tests/browser/desk.mjs; node tests/browser/timeline.mjs; node tests/browser/patient-orb.mjs
 docker compose exec -T api python -m unittest discover
 docker compose exec -T api python check_eval.py --output /tmp/eval.json
 docker compose exec -T api python check_routing.py

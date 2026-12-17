@@ -77,6 +77,8 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
     const asked = new URL(route.request().url()).searchParams.get('day') ?? '2026-12-16'
     return json(route, day(asked, '2026-12-16T08:00:00'))
   })
+  await page.route('**/api/staff/desk/departments*', route => json(route, departments))
+  await page.route('**/api/staff/desk/doctors/*/day*', route => json(route, doctorDay))
   await page.route('**/api/staff/desk/callers*', route => json(route, {[callA]: sunita, [urgent]: ramesh}))
   await page.route('**/api/staff/desk/patients/311', route => json(route, {...sunita, sex: 'F', age: 34, phone: '••••••2345',
     appointments: [{appointment: {id: 501, reference: 'APT-501', status: 'booked', visit_type: 'new', source: 'voice reception',
@@ -102,6 +104,24 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
   return {page, sent, paused, nav: page.getByRole('navigation', {name: 'Desk pages'})}
 }
 
+const doctor = {id: 2, code: 'D02', name: 'Dr Kavita Iyer', room: 'A-06', qualification: 'MBBS, MD (Medicine)', languages: ['en', 'hi'],
+  clinic: 'gen-iyer', slots: 14, booked: 10, waiting: 1, seen: 3, missed: 0, by_voice: 4, new_visits: 2, blocked: 0, free_left: 3,
+  week_slots: 70, week_booked: 62, weekFill: 89, next_free: '2026-12-17T16:30:00', first_slot: null, last_slot: null}
+const departments = {day: '2026-12-17', now: '2026-12-17T10:00:00',
+  departments: [{code: 'general', name: 'General Medicine', location: 'Ground floor, Block A', doctors: [doctor], waiting: 1, weekFill: 89,
+    booked: 10, seen: 3, waiting_room: 1, missed: 0, free_left: 3, by_voice: 4, slots: 14, nextFree: '2026-12-17T16:30:00'}],
+  summary: {calls: 12, byVocura: 10, booked: 6, answered: 4, toStaff: 2, urgent: 1, unanswered: 1, hindi: 3, answerMs: 900},
+  suggestions: [{tone: 'act', text: 'General Medicine is 89% booked for the next 7 days.', why: 'An extra session would take the pressure off.', go: 'appointments'}],
+  waitingList: [{id: 1, status: 'waiting', wanted: '2026-12-18', period: 'morning', backup: '2026-12-19T09:30:00', movedTo: null,
+    department: 'General Medicine', doctor: 'Dr Kavita Iyer', call: callA}]}
+const doctorDay = {day: '2026-12-17', doctor: {id: 2, name: 'Dr Kavita Iyer', room: 'A-06', qualification: 'MBBS, MD', department: 'General Medicine',
+    location: 'Ground floor, Block A'},
+  patients: [{starts: '2026-12-17T09:30:00', appointment: 41, reference: 'APT-41', status: 'booked', visit_type: 'follow-up', source: 'voice',
+    patient: {id: 311, name: 'Sunita Rao', mrn: '2410311', language: 'hi'}, age: 34, sex: 'F', calls: [{call: callA, at: '2026-12-16T10:00:00'}],
+    notes: [{tone: 'plain', text: 'Last seen 2 Dec by Dr Anil Rao (General Medicine)'}, {tone: 'lab', text: 'CBC from the last visit is ready'},
+      {tone: 'watch', text: 'Missed 1 earlier visit'}, {tone: 'vocura', text: 'Booked by phone with Vocura'}]}],
+  counts: {total: 1, new: 0, followUp: 1, hindi: 1, labs: 1, missedBefore: 1, owed: 0}}
+
 const noSideScroll = async (page, where) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
   'no sideways scroll on ' + where)
 
@@ -112,7 +132,7 @@ try {
   // Any member of staff: every page, the urgent caller to accept, call controls, the history and messages.
   {
     const {page, sent, paused, nav} = await desk(browser, 'mira.demo')
-    for (const name of ['Live', 'Calls', 'Appointments', 'Patients', 'Messages', 'Settings'])
+    for (const name of ['Live', 'Calls', 'Appointments', 'Departments', 'Patients', 'Messages', 'Settings'])
       assert.equal(await nav.getByRole('link', {name}).count(), 1, 'rail has ' + name)
     for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
@@ -196,6 +216,26 @@ try {
     await page.close()
   }
 
+  // Departments: the day in a sentence, what is worth doing, each doctor's week, the waiting list and a doctor's patients.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    await page.goto(base + 'staff#departments')
+    await page.getByRole('heading', {level: 1, name: 'Departments'}).waitFor()
+    await page.locator('.day-story').getByText(/took/).waitFor()
+    await page.getByText('General Medicine is 89% booked for the next 7 days.').waitFor()
+    await page.getByRole('button', {name: /Dr Kavita Iyer/}).waitFor()
+    await page.locator('.waitlist').getByText('Waiting', {exact: true}).waitFor()
+    const brief = page.locator('.brief')
+    await brief.getByRole('heading', {name: "Dr Kavita Iyer's patients"}).waitFor()
+    await brief.getByText('Sunita Rao').waitFor()
+    for (const note of ['CBC from the last visit is ready', 'Missed 1 earlier visit', 'Booked by phone with Vocura']) await brief.getByText(note).waitFor()
+    assert.equal(await brief.locator('.brief-list').getByText(/date of birth|diagnos|••/i).count(), 0, 'nothing private or clinical')
+    await brief.getByRole('button', {name: 'Last call'}).click()
+    await page.waitForURL(/#calls\?call=/)
+    if (shots) await page.screenshot({path: shots + '/desk-departments.png', fullPage: true})
+    await page.close()
+  }
+
   // Another desk accepted the urgent caller: this desk stops ringing, and the card says who has it, with no accept button.
   {
     const {page} = await desk(browser, 'mira.demo', {takenBy: 'arun.demo'})
@@ -209,7 +249,7 @@ try {
   // Phone width: every page fits.
   {
     const {page} = await desk(browser, 'mira.demo', {width: 390})
-    for (const view of ['live', 'calls', 'appointments', 'patients', 'messages', 'settings']) {
+    for (const view of ['live', 'calls', 'appointments', 'departments', 'patients', 'messages', 'settings']) {
       await page.goto(base + 'staff#' + view)
       await page.getByRole('heading', {level: 1}).waitFor()
       await page.waitForTimeout(300)
@@ -229,7 +269,7 @@ try {
   }
 
   console.log('PASS: one desk for all staff; names and MRNs; urgent band, ladder and wall; call history with transcripts; '
-    + 'messages send on their own; the book reads time by doctor')
+    + 'messages send on their own; the book reads time by doctor; departments and each doctor\'s day')
 } finally {
   await browser?.close()
   await server.close()

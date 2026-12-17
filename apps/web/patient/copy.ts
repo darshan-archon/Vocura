@@ -89,3 +89,30 @@ export const SLIP = {
     visitTypes: {'first consultation': 'पहली सलाह', referral: 'रेफ़रल'} as Record<string, string>,
   },
 }
+
+// The free-times card: what the caller can choose from while Vocura offers times. Public facts only.
+export const TIMES = {
+  en: {
+    title: 'Free times', onOffer: 'On offer', option: (n: number) => 'Option ' + ['one', 'two', 'three'][n],
+    hint: 'Say “yes, confirm” to book the time on offer, or say “option two”.',
+    hintOne: 'Say “yes, confirm” to book the time on offer, or ask for another day.',
+    browse: 'Ask for any of these times by its day and time.',
+    full: (day: string) => day + ' is full. These are the next free times. Book one and you stay on the waiting list for ' + day + ': if a time opens that day, you are moved automatically and get a text.',
+    none: 'No free times in the next three weeks. Ask for staff and they will help.',
+  },
+  hi: {
+    title: 'खाली समय', onOffer: 'प्रस्तावित', option: (n: number) => ['पहला', 'दूसरा', 'तीसरा'][n] + ' विकल्प',
+    hint: 'प्रस्तावित समय बुक करने के लिए “पुष्टि करें” कहें, या “दूसरा विकल्प” कहें।',
+    hintOne: 'प्रस्तावित समय बुक करने के लिए “पुष्टि करें” कहें, या कोई दूसरा दिन माँगें।',
+    browse: 'इनमें से कोई भी समय उसका दिन और समय बोलकर माँगें।',
+    full: (day: string) => day + ' को जगह नहीं है। ये उसके बाद के खाली समय हैं। इनमें से एक बुक करें, आप ' + day + ' की प्रतीक्षा सूची में रहेंगे: उस दिन समय खाली होते ही आपका अपॉइंटमेंट अपने आप बदल जाएगा और मैसेज आएगा।',
+    none: 'अगले तीन हफ़्तों में कोई समय खाली नहीं है। स्टाफ से बात कराएँ, वे मदद करेंगे।',
+  },
+}
+
+export const WAITLIST = {
+  en: {label: 'Waiting list', waiting: (day: string) => 'For ' + day + '. If a time opens, you are moved automatically and get a text.',
+    moved: 'A time opened on the day you wanted. You were moved and texted.', ended: 'No longer waiting.', expired: 'The day passed; your booking stays.'},
+  hi: {label: 'प्रतीक्षा सूची', waiting: (day: string) => day + ' के लिए। समय खाली होते ही अपॉइंटमेंट अपने आप बदलेगा और मैसेज आएगा।',
+    moved: 'आपके चाहे दिन पर समय खाली हुआ। अपॉइंटमेंट बदल दिया गया और मैसेज भेजा गया।', ended: 'अब प्रतीक्षा में नहीं।', expired: 'वह दिन बीत गया; आपकी बुकिंग बनी रहेगी।'},
+}

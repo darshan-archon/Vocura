@@ -75,3 +75,14 @@ def redact(said, asked=""):
     text = DATES.sub("(date)", text)
     text = RUN.sub(_number, text)
     return _spoken_digits(text)
+
+
+def spoken_back(reply):
+    """Vocura's own line made safe for the transcript: it reads a phone number back to the caller ("I heard 98450
+    12345"), which staff screens show only as its last four digits. Patient numbers and references stay."""
+    text = DATES.sub("(date)", (reply or "").translate(DEVANAGARI))
+    text = TEN.sub(lambda m: HIDDEN * 6 + re.sub(r"\D", "", m.group())[-4:], text)
+    return RUN.sub(_number, text)
+
+
+TEN = re.compile(r"(?<!\d)\d(?:[\s,-]{0,2}\d){9}(?!\d)")  # ten digits however Vocura grouped them ("98450, 12345")

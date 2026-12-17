@@ -154,6 +154,9 @@ def sync_catalogue(db):
 
 def store_slots(db, rows):
     """rows: (hospital slot id, hospital doctor id, starts, status)."""
+    # A slot changed twice since the last read (booked, then cancelled) keeps only its latest state: one upsert
+    # cannot touch the same row twice.
+    rows = list({row[0]: row for row in rows}.values())
     if not rows:
         return
     ids, doctors, starts, statuses = map(list, zip(*rows))

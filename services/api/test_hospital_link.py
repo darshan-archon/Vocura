@@ -70,6 +70,13 @@ class CatalogueTests(ConnectedCase):
         copied = self.db.execute("SELECT count(*) FROM slots WHERE his_id IS NOT NULL").fetchone()[0]
         self.assertEqual(copied, len(self.hospital.slots))
 
+    def test_a_slot_changed_twice_between_reads_keeps_its_last_state(self):
+        slot = next(s for s in self.hospital.slots.values() if s["status"] == "open")
+        self.hospital.set_slot(slot["id"], "booked")
+        self.hospital.set_slot(slot["id"], "open")  # booked and cancelled before Vocura's next read
+        hospital_link.step()
+        self.assertEqual(self.db.execute("SELECT his_status FROM slots WHERE his_id=%s", (slot["id"],)).fetchone()[0], "open")
+
     def test_a_new_call_starts_with_a_hospital_doctor(self):
         self.new_call(patient=False)
         self.assertEqual(self.db.execute("SELECT clinic FROM calls WHERE id=%s", (self.call,)).fetchone()[0], "h-rao")

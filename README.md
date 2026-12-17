@@ -188,6 +188,15 @@ Check the verified Appointments panel or say "waitlist status" on a verified cal
 Declining or letting the offer expire ends that enrollment and releases the slot to the next match.
 The demo delivers offers in Vocura. A patient returning later can verify again with the same record.
 
+### Waiting for a full day (connected to the hospital)
+
+When a caller asks for a day with no free time, Vocura offers the first free time after it, books that as a backup
+and keeps the caller waiting for the day they wanted. A worker checks every 3 seconds. When a time opens on that day
+(a cancellation or an unblocked time, at least an hour ahead, same department and time of day, the same doctor first),
+it moves the appointment through the hospital's reschedule API and the hospital texts the patient. Moving or
+cancelling the backup on a call ends the wait. The desk's Departments page lists who is waiting and who was moved.
+While a caller asks about times, the caller page shows the doctor and free times as Vocura says them.
+
 ### Visit reminders and waitlist delivery
 
 The verified patient Appointments panel shows the booked time, document checklist, preparation and

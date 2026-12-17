@@ -465,3 +465,20 @@ CREATE TABLE IF NOT EXISTS model_memory (
 ALTER TABLE outreach_rules ADD COLUMN IF NOT EXISTS paused boolean NOT NULL DEFAULT false;
 ALTER TABLE turns ADD COLUMN IF NOT EXISTS ms integer;
 CREATE INDEX IF NOT EXISTS turns_by_call ON turns(call_id, at);
+
+-- Waiting for a fuller day (day_wait.py): booked on the nearest free time as a backup, moved to the day the caller
+-- asked for when a time opens on it.
+CREATE TABLE IF NOT EXISTS day_requests (
+    id bigserial PRIMARY KEY, call_id uuid NOT NULL REFERENCES calls ON DELETE CASCADE, his_patient bigint,
+    his_appointment bigint NOT NULL, clinic text NOT NULL REFERENCES clinics, wanted date NOT NULL,
+    period text NOT NULL DEFAULT 'any', backup timestamp NOT NULL,
+    status text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','moved','ended','expired')),
+    moved_to timestamp, moved_clinic text REFERENCES clinics, note text,
+    created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS day_requests_one ON day_requests(his_appointment) WHERE status='waiting';
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS wants_day date;
+-- The caller asked about times on this call: their screen shows the free times (public: doctor, department, time).
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS slots_asked boolean NOT NULL DEFAULT false;
+-- Earlier calls added for a demo by seed_calls.py, so they can be taken out again.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS seeded boolean NOT NULL DEFAULT false;

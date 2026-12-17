@@ -83,7 +83,7 @@ All under `/api/v1`, header `Authorization: Bearer <key>`. When the integration 
 | `POST /appointments` `{slot_id, patient_id, visit_type, source: "voice"}` + header `Idempotency-Key` | `201 {id, ...}`, `409 slot_taken`, `409 patient_double_booked` |
 | `GET /appointments?idempotency_key=` | Find the result of a write whose response was lost |
 | `GET /patients/{id}/appointments` | Upcoming appointments for a verified caller |
-| `POST /appointments/{id}/reschedule` `{slot_id}` + `Idempotency-Key`, `POST /appointments/{id}/cancel` | Changes |
+| `POST /appointments/{id}/reschedule` `{slot_id, reason?}` + `Idempotency-Key`, `POST /appointments/{id}/cancel` | Changes. `reason: "waitlist"` texts the patient that the day they waited for opened up |
 | `GET /appointments/{id}/status` | Bill and lab status |
 | `POST /messages` `{patient_id, kind, body}` + optional `Idempotency-Key` | Queue an SMS: confirmation, change, welcome, one-time code, or an approved reminder, after-visit or missed-visit message |
 
@@ -96,6 +96,8 @@ Reads for the staff desk (Vocura's `/api/staff/desk/*` passes them on, signed-in
 | `GET /messages?patient=` | The SMS log; phone numbers masked |
 | `GET /activity` | What hospital staff did in the hospital system (check-in, seen, missed, blocked slots), with the patient |
 | `GET /patients?q=`, `GET /patients/{id}` | Find a patient by name, MRN or last four phone digits; one patient's visits, bills and reports |
+| `GET /departments/overview?day=` | Per doctor: the day's booked, waiting, seen, missed and blocked times, free times left, Vocura's share, the next 7 days' fill and the next free time |
+| `GET /doctors/{id}/day?day=` | A doctor's patients that day: age, sex, visit type, first visit or not, last visit with its doctor and lab tests, missed visits, money owed, language. No date of birth or phone |
 
 ## The connector inside Vocura
 

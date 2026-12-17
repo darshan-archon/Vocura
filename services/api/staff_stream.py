@@ -35,6 +35,7 @@ SHOWN = {
     "hospital.lookup": ("matches",), "hospital.identified": ("purpose",), "hospital.verification_failed": (),
     "hospital.registered": ("mrn", "created"), "hospital.code_sent": (), "hospital.rescheduled": ("appointment",),
     "hospital.cancelled": ("appointment",),
+    "waitlist.joined": ("wanted", "period"), "waitlist.moved": ("appointment", "slot", "earlier"),
 }
 
 

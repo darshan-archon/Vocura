@@ -182,6 +182,36 @@ class HospitalViewTests(DeskCase):
         record = self.client.get(f"/api/staff/desk/patients/{patient}", auth=self.desk).json()
         self.assertEqual((record["name"], record["calls"], record["due"]), ("Meera Joshi", [], []))
 
+    def test_departments_group_doctors_with_their_week_and_waiting_list(self):
+        self.visit(1, name="Kiran Rao")
+        tomorrow = (outreach.today() + timedelta(days=1)).isoformat()
+        reply = self.client.get("/api/staff/desk/departments", params={"day": tomorrow}, auth=self.other)
+        self.assertEqual(reply.status_code, 200, reply.text)
+        body = reply.json()
+        self.assertEqual([d["name"] for d in body["departments"]], ["General Medicine", "Ophthalmology"])
+        general = body["departments"][0]
+        self.assertEqual([d["name"] for d in general["doctors"]], ["Dr Anil Rao", "Dr Kavita Iyer"])
+        self.assertEqual(general["booked"], 1)
+        self.assertIsNotNone(general["weekFill"])
+        self.assertEqual(general["doctors"][0]["clinic"], "h-rao")
+        self.assertIsNone(body["summary"], "the call summary is for today only")
+        self.assertIsInstance(body["suggestions"], list)
+
+    def test_a_doctors_day_has_notes_for_the_front_office_and_nothing_clinical(self):
+        appointment, patient = self.visit(1, name="Kiran Rao", language="hi")
+        tomorrow = (outreach.today() + timedelta(days=1)).isoformat()
+        doctor = next(s["doctor_id"] for s in self.hospital.slots.values()
+                      if s["id"] == self.hospital.appointments[appointment]["slot_id"])
+        reply = self.client.get(f"/api/staff/desk/doctors/{doctor}/day", params={"day": tomorrow}, auth=self.desk)
+        self.assertEqual(reply.status_code, 200, reply.text)
+        body = reply.json()
+        visit = next(p for p in body["patients"] if p["appointment"] == appointment)
+        self.assertEqual(visit["patient"]["name"], "Kiran Rao")
+        self.assertEqual([n["text"] for n in visit["notes"]], ["First visit to the hospital", "Prefers Hindi"])
+        self.assertEqual(body["counts"]["hindi"], 1)
+        self.assertNotIn("date_of_birth", reply.text)
+        self.assertNotIn("phone", reply.text)
+
     def test_the_desk_sees_the_connection_state_and_the_hospital_sees_why_vocura_asked(self):
         self.client.get("/api/staff/desk/day", auth=self.desk)
         self.assertEqual(self.client.get("/api/staff/desk/link", auth=self.other).json(),

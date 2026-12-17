@@ -1,6 +1,7 @@
 import unittest
 
 from hospital_desk import ASK_CODE, ASK_DOB, ASK_PHONE
+import redact as redaction
 from redact import redact
 from returning import VERIFY
 
@@ -34,3 +35,15 @@ class RedactTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpokenBackTests(unittest.TestCase):
+    def test_a_phone_number_read_back_keeps_only_its_last_four_digits(self):
+        self.assertEqual(redaction.spoken_back("I heard 984 512 3412. Is that right?"), "I heard ••••••3412. Is that right?")
+        self.assertEqual(redaction.spoken_back("I heard 8 4 8 6 8, 0 5 7 6 1. Is that right?"), "I heard ••••••5761. Is that right?")
+        self.assertEqual(redaction.spoken_back("मैंने 9 1 4 1 8, 7 5 9 2 7 सुना।"), "मैंने ••••••5927 सुना।")
+
+    def test_times_patient_numbers_and_references_stay(self):
+        for line in ("Your appointment is moved to Friday December 18 at 10:30 AM India time.",
+                     "The patient number is 2 4 1 0 3 9 4.", "Your reference is APT-956."):
+            self.assertEqual(redaction.spoken_back(line), line)

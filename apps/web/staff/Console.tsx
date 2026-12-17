@@ -11,6 +11,7 @@ import {Ladder, Ticker} from './HandoffCard'
 import {Person} from './parts'
 import Live from './Live'
 import Appointments from './Appointments'
+import Departments from './Departments'
 import Calls from './Calls'
 import Messages from './Messages'
 import Patients from './Patients'
@@ -29,6 +30,7 @@ const VIEWS: View[] = [
   {id: 'live', label: 'Live', icon: 'wave'},
   {id: 'calls', label: 'Calls', icon: 'phone'},
   {id: 'appointments', label: 'Appointments', icon: 'cal'},
+  {id: 'departments', label: 'Departments', icon: 'stetho'},
   {id: 'patients', label: 'Patients', icon: 'people'},
   {id: 'messages', label: 'Messages', icon: 'send'},
   {id: 'settings', label: 'Settings', icon: 'sliders'},
@@ -165,6 +167,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       {view.id === 'live' && <Live desk={desk}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk}/>}
+      {view.id === 'departments' && <Departments desk={desk} query={query}/>}
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
       {view.id === 'messages' && <Messages desk={desk}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}

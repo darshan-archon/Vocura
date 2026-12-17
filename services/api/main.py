@@ -12,6 +12,7 @@ import outreach
 import pager
 import model_memory
 import calls
+import day_wait
 from redact import redact
 from returning import spoken
 from registry_mail import delivery_worker
@@ -96,6 +97,7 @@ async def lifespan(app):
             logging.exception("First hospital sync failed")
         tasks.append(asyncio.create_task(hospital_link.follow()))
         tasks.append(asyncio.create_task(outreach.worker()))
+        tasks.append(asyncio.create_task(day_wait.worker()))
     tasks.append(asyncio.create_task(pager.worker()))
     worker = asyncio.create_task(reminder_worker())
     delivery = asyncio.create_task(run_demo_delivery())
@@ -432,6 +434,10 @@ AUTOMATED = "I'm the hospital's virtual receptionist, an automated assistant. Yo
 WAITLIST_HINT = " Say join waitlist to save your preferences."
 
 
+def spoken_day(day):
+    return day.strftime("%A %B %d")
+
+
 def choose_department(db):
     if not hospital_link.connected():
         return "Please choose General medicine with Dr Rao or Eye clinic with Dr Shah."
@@ -448,6 +454,7 @@ def remember_request(db, call, words):
     day, period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
     if len(matches) > 1 and len({row[3] for row in matches}) == 1:
         matches = [first_free(db, matches, day, period)]
+    db.execute("UPDATE calls SET slots_asked=true WHERE id=%s", (call,))
     if len(matches) == 1:
         db.execute("UPDATE calls SET clinic=%s,offered=NULL WHERE id=%s", (matches[0][0], call))
     if day or period:
@@ -493,7 +500,7 @@ AVAILABILITY = re.compile(
 )
 
 
-POLITE_PREFIX = re.compile(r"^(?:(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening))(?: there)? |please |(?:could|can|would) you (?:please )?tell me |i(?:'d| would) like to know )+")
+POLITE_PREFIX = re.compile(r"^(?:(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening))(?: there)? |(?:okay|ok|alright|all right|thanks|thank you|and|so) |please |(?:could|can|would) you (?:please )?tell me |i(?:'d| would) like to know )+")
 PUBLIC_FACILITY = re.compile(
     r"(?:where (?:is |are )?(?:the )?(?:wheelchair ramp|step free entrance|toilets|drinking water|visitor parking)(?: is| are)?"
     r"|(?:when|what) (?:are )?(?:the )?visiting hours(?: are)?|(?:gaadi|pani|wheelchair ka raasta) (?:kidhar|kahan)(?: hai| milega)?"
@@ -645,7 +652,8 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         slot_choices,offer_expires_at>clock_timestamp(),heard_offer,nullif(intake_reason,'') FROM calls WHERE id=%s""",
         (turn.call_id,)).fetchone()
     if words in WAIT_COMMANDS and connected:
-        return "I can't keep a waiting list on this line. Ask for the next available appointment, or say speak to staff."
+        return ("Tell me the day you would like. If that day is full, I will book the nearest free time "
+                "and keep you on the waiting list for your day.")
     if words in WAIT_COMMANDS:
         if not linked:
             if channel=="phone":
@@ -673,6 +681,7 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
                 f"Accept by {expires.astimezone(ZoneInfo('Asia/Kolkata')):%I:%M %p} India time. "
                 "Say accept waitlist offer or decline waitlist offer.")
     if intent in {"availability", "book"}:
+        db.execute("UPDATE calls SET slots_asked=true WHERE id=%s", (turn.call_id,))
         rows = db.execute("""SELECT id,department,clinician,department_code,clinician_hi FROM clinics WHERE active
             ORDER BY his_doctor NULLS FIRST, id""").fetchall()
         matches = natural.mentioned_clinics(rows, scheduling_words)
@@ -719,7 +728,11 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         if not ref:
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."
         if connected:
-            return confirmed_reply(db, ref, language)
+            wanted = db.execute("SELECT wants_day FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]
+            waiting = wanted and day_wait.add(db, turn.call_id, ref, wanted, period)
+            return confirmed_reply(db, ref, language) + (
+                f" You are also on the waiting list for {spoken_day(wanted)}. "
+                "If a time opens that day, I will move your appointment and send you a text." if waiting else "")
         patient = linked or db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
             (owner,)).fetchone()[0]
@@ -750,14 +763,24 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         # Nothing on the asked day or time of day: offer the nearest free time, the same time of day first, as a
         # receptionist would, and keep the waitlist for a caller who only wants what they asked for.
         nearest = waitlist.choices(db, clinic, None, period, limit=1) or waitlist.choices(db, clinic, None, "any", limit=1)
+        later = connected and day and ([s for s in waitlist.choices(db, clinic, None, period, limit=80) if s.date() > day][:1]
+                                       or [s for s in waitlist.choices(db, clinic, None, "any", limit=80) if s.date() > day][:1])
+        if later:
+            # The day the caller wanted is full: book the first free time after it as a backup and wait for their day.
+            nearest = later
+            db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',
+                wants_day=%s WHERE id=%s""", (nearest[0], nearest, day, turn.call_id))
+            return (f"{doctor} has no free time on {spoken_day(day)}. The next free time after that is {spoken(nearest[0])}. "
+                    f"I can book that now and keep you on the waiting list for {spoken_day(day)}. "
+                    "If a time opens that day, I will move your appointment and send you a text. Say yes confirm to book.")
         if nearest:
-            db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes'
-                WHERE id=%s""", (nearest[0], nearest, turn.call_id))
+            db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',
+                wants_day=NULL WHERE id=%s""", (nearest[0], nearest, turn.call_id))
             return (f"There are no available slots for those preferences. The next available time for {department} "
                     f"with {doctor} is {spoken(nearest[0])}. Say yes confirm to book." + hint)
     if not slots:
         return "There are no available slots." + hint
-    db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes'
+    db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',wants_day=NULL
         WHERE id=%s""", (slots[0], slots, turn.call_id))
     reply = f"{department} with {doctor} has an appointment on {spoken(slots[0])}. Say yes confirm to book this slot."
     for label, slot in zip(("two","three"),slots[1:]):
@@ -1031,6 +1054,37 @@ def iso(value):
     return value.isoformat() if value else None
 
 
+def free_times(db, call, offer):
+    """The free times the caller is choosing from, for their screen: doctor, department and times only (public, the
+    same as the hospital's own booking page). The day they asked for first; if it is full, the times after it."""
+    row = db.execute("""SELECT k.slots_asked, k.clinic, k.preferred_date, k.period, k.slot_choices, k.wants_day,
+            c.department, c.clinician, c.location, k.language='hi-IN', c.department_hi, c.clinician_hi, c.location_hi
+            FROM calls k JOIN clinics c ON c.id=k.clinic WHERE k.id=%s""", (call,)).fetchone()
+    if not row or not row[0]:
+        return None
+    asked, clinic, day, period, choices, wants, department, doctor, location, hindi_call = row[:10]
+    if hindi_call:  # the hospital's own Hindi names, where it has them
+        department, doctor, location = row[10] or department, row[11] or doctor, row[12] or location
+    slots = waitlist.choices(db, clinic, day, period, limit=6)
+    full = bool(day and not slots)
+    if full:
+        slots = [s for s in waitlist.choices(db, clinic, None, period, limit=40) if s.date() > day][:6]
+    if not slots:
+        slots = waitlist.choices(db, clinic, None, "any", limit=6)
+    if offer and offer not in slots:
+        slots = sorted([offer] + slots[:5])
+    return {"department": department, "doctor": doctor, "location": location, "day": day and day.isoformat(),
+            "full": full, "slots": [iso(s) for s in slots], "offer": iso(offer),
+            "options": [iso(s) for s in (choices or [])] if offer else [],
+            "waitingFor": wants and wants.isoformat()}
+
+
+def waiting_for(db, call):
+    row = db.execute("""SELECT wanted, status, moved_to FROM day_requests WHERE call_id=%s ORDER BY id DESC LIMIT 1""",
+                     (call,)).fetchone()
+    return {"day": row[0].isoformat(), "status": row[1], "movedTo": iso(row[2])} if row else None
+
+
 def call_progress(db, call):
     """What this caller has already been told on the call, for the patient's visit slip. Read-only, and only facts the
     receptionist has spoken: the clinic asked for, the registration fields, a time on offer, and the booking."""
@@ -1048,6 +1102,8 @@ def call_progress(db, call):
         FROM return_sessions r WHERE r.call_id=%s""", (call,)).fetchone()
     live_offer = offered if offered and offer_until and offer_until > datetime.now(timezone.utc) else None
     return {
+        "times": free_times(db, call, live_offer) if not booking else None,
+        "waiting": waiting_for(db, call),
         "clinic": clinic,
         "intake": {"stage": intake[0], "name": intake[1], "visitType": intake[2], "arrivalSupport": intake[3],
                    "draft": intake[4]} if intake else None,

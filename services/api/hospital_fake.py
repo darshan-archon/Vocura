@@ -144,7 +144,7 @@ class Hospital:
                            and self.slots[a["slot_id"]]["starts"] >= now), key=lambda a: self.slots[a["slot_id"]]["starts"])
             return self.reply(200, [self.view(a["id"]) for a in rows])
         if parts[0] == "appointments" and parts[-1] == "reschedule":
-            return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now))
+            return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now, body.get("reason", "patient")))
         if parts[0] == "appointments" and parts[-1] == "cancel":
             return self.once(key, lambda: self.cancel(int(parts[1]), now))
         if parts[0] == "appointments" and parts[-1] == "status":
@@ -165,6 +165,10 @@ class Hospital:
             return self.reply(200, [{"id": i, "at": now.isoformat(), "kind": m["kind"], "body": m.get("body", ""),
                                      "source": "voice reception", "patient": self.card(m["patient_id"])}
                                     for i, m in reversed(list(enumerate(rows, 1)))])
+        if path == "/departments/overview":
+            return self.reply(200, self.overview(date.fromisoformat(query.get("day") or now.date().isoformat()), now))
+        if parts[0] == "doctors" and parts[-1] == "day":
+            return self.reply(200, self.doctor_day(int(parts[1]), date.fromisoformat(query.get("day") or now.date().isoformat())))
         if path == "/schedule":
             return self.reply(200, self.schedule(date.fromisoformat(query.get("day") or now.date().isoformat()), now))
         if path == "/today":
@@ -210,6 +214,49 @@ class Hospital:
                                 "slots": slots})
         return {"day": day.isoformat(), "now": now.isoformat(), "doctors": doctors}
 
+    def visit_of(self, slot):
+        return next((a for a in self.appointments.values() if a["slot_id"] == slot["id"] and a["status"] != "cancelled"), None)
+
+    def overview(self, day, now):
+        rows = []
+        for doctor in DOCTORS:
+            department = DEPARTMENTS[doctor["department_id"] - 1]
+            mine = [s for s in self.slots.values() if s["doctor_id"] == doctor["id"]]
+            today = [s for s in mine if s["starts"].date() == day and s["status"] != "blocked"]
+            week = [s for s in mine if day <= s["starts"].date() < day + timedelta(days=7) and s["status"] != "blocked"]
+            visits = [v for v in (self.visit_of(s) for s in today) if v]
+            free = sorted(s["starts"] for s in mine if s["status"] == "open" and s["starts"] > now)
+            rows.append({"id": doctor["id"], "code": doctor["code"], "name": doctor["name"], "room": "R-" + str(doctor["id"]),
+                         "qualification": "MBBS", "languages": ["English", "Hindi"], "department_code": department["code"],
+                         "department": department["name"], "location": department["location"], "slots": len(today),
+                         "booked": len(visits), "waiting": sum(v["status"] == "arrived" for v in visits),
+                         "seen": sum(v["status"] == "completed" for v in visits), "missed": sum(v["status"] == "no-show" for v in visits),
+                         "by_voice": sum(v["source"] == "voice reception" for v in visits),
+                         "new_visits": sum(v["visit_type"] == "new" for v in visits), "blocked": 0,
+                         "free_left": sum(s["status"] == "open" and s["starts"] > now for s in today),
+                         "week_slots": len(week), "week_booked": sum(s["status"] == "booked" for s in week),
+                         "next_free": free[0].isoformat() if free else None,
+                         "first_slot": min(s["starts"] for s in today).isoformat() if today else None,
+                         "last_slot": max(s["starts"] for s in today).isoformat() if today else None})
+        return {"day": day.isoformat(), "now": now.isoformat(), "doctors": rows}
+
+    def doctor_day(self, doctor, day):
+        found = DOCTORS[doctor - 1]
+        department = DEPARTMENTS[found["department_id"] - 1]
+        patients = []
+        for slot in sorted((s for s in self.slots.values() if s["doctor_id"] == doctor and s["starts"].date() == day),
+                           key=lambda s: s["starts"]):
+            visit = self.visit_of(slot)
+            if visit:
+                patients.append({"starts": slot["starts"].isoformat(), "appointment": visit["id"], "reference": f"APT-{visit['id']}",
+                                 "status": visit["status"], "visit_type": visit["visit_type"], "source": visit["source"],
+                                 "token": None, "patient": self.card(visit["patient_id"]), "age": 40, "sex": None,
+                                 "registered_via": "front desk", "new_to_hospital": True, "seen_before": 0,
+                                 "missed_before": 0, "owed": 0, "last_visit": None})
+        return {"day": day.isoformat(), "doctor": {"id": doctor, "name": found["name"], "room": "R-" + str(doctor),
+                "qualification": "MBBS", "department": department["name"], "location": department["location"]},
+                "patients": patients}
+
     def reply(self, status, body):
         return httpx.Response(status, json=body)
 
@@ -231,14 +278,16 @@ class Hospital:
             return 409, {"error": "slot_taken"}
         return 201, self.view(self.make(slot["id"], body["patient_id"], body.get("visit_type", "new"), "voice reception", key))
 
-    def move(self, appointment, slot, now):
+    def move(self, appointment, slot, now, reason="patient"):
         a = self.appointments[appointment]
+        if a["status"] != "booked":
+            return 409, {"error": "not_changeable"}
         if self.slots[slot]["status"] != "open":
             return 409, {"error": "slot_taken"}
         self.set_slot(a["slot_id"], "open")
         a["slot_id"] = slot
         self.set_slot(slot, "booked")
-        self.messages.append({"patient_id": a["patient_id"], "kind": "rescheduled"})
+        self.messages.append({"patient_id": a["patient_id"], "kind": "waitlist" if reason == "waitlist" else "rescheduled"})
         return 200, self.view(appointment)
 
     def cancel(self, appointment, now):

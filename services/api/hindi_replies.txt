@@ -237,3 +237,10 @@ That is not a ten digit mobile number. | यह दस अंकों का �
 Please say it again, one digit at a time. | कृपया इसे फिर से एक-एक अंक करके बोलें।
 If it is an emergency, call 112. | आपात स्थिति हो तो 112 पर कॉल करें।
 I cannot arrange this right now. | मैं अभी यह व्यवस्था नहीं कर सकती।
+{doctor} has no free time on {day}. | {doctor} के पास {day} को कोई समय खाली नहीं है।
+The next free time after that is {slot} India time. | उसके बाद अगला खाली समय {slot} भारतीय समय है।
+I can book that now and keep you on the waiting list for {day}. | मैं अभी यह समय बुक करके आपको {day} की प्रतीक्षा सूची में रख सकती हूँ।
+If a time opens that day, I will move your appointment and send you a text. | उस दिन कोई समय खाली होते ही मैं आपका अपॉइंटमेंट उस दिन कर दूँगी और आपको मैसेज भेज दूँगी।
+You are also on the waiting list for {day}. | आप {day} की प्रतीक्षा सूची में भी हैं।
+Tell me the day you would like. | बताइए आप किस दिन दिखाना चाहते हैं।
+If that day is full, I will book the nearest free time and keep you on the waiting list for your day. | अगर उस दिन जगह नहीं है, तो मैं सबसे नज़दीकी खाली समय बुक करके आपको उस दिन की प्रतीक्षा सूची में रख दूँगी।

@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS messages (
 -- Outreach kinds (reminder, follow-up, no-show) came later; the list is kept as a named constraint so it can grow.
 ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_kind_check;
 ALTER TABLE messages ADD CONSTRAINT messages_kind_check CHECK (kind IN ('confirmation', 'rescheduled', 'cancelled',
-    'verification', 'registration', 'reminder', 'follow-up', 'no-show'));
+    'verification', 'registration', 'reminder', 'follow-up', 'no-show', 'waitlist'));
 CREATE TABLE IF NOT EXISTS integrations (
     name text PRIMARY KEY, enabled boolean NOT NULL DEFAULT true, key_hash text NOT NULL,
     last_used_at timestamptz, changed_by text, changed_at timestamptz

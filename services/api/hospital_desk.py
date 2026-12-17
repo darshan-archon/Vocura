@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 from psycopg.types.json import Jsonb
 
 import audit
+import day_wait
 import hospital_link
 import natural
 import waitlist
@@ -660,6 +661,8 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
         return send_code(db, call, patient, language)
     if purpose in ("check", "reschedule", "cancel"):
         found = upcoming(patient)
+        if purpose != "check":  # one that has already started can no longer be moved or cancelled
+            found = [a for a in found if starts(a) > datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)]
         if not found:
             save(db, call, stage="done")
             return ("You have no upcoming appointments." if purpose == "check"
@@ -726,6 +729,7 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
                    (appointment["slot_id"], appointment["slot_id"], new_slot))
         db.execute("UPDATE bookings SET starts=%s::timestamp WHERE his_appointment=%s", (moved["starts"], target))
         save(db, call, stage="done")
+        day_wait.end_for(db, target, "moved on a call")
         audit.record(db, call, "hospital.rescheduled", appointment=moved["reference"])
         return (f"Your appointment is moved to {spoken(starts(moved))}. The details are in a text message to your phone."
                 + visit_day(db, appointment["doctor_id"], language))
@@ -743,8 +747,12 @@ def cancelling(db, call_turn, words, patient, target):
         return "That appointment can no longer be changed. Say speak to staff for help."
     if not agreed(words):
         return "Your appointment is not cancelled."
-    hospital_link.request("POST", f"/appointments/{target}/cancel", key=call_turn.turn_id)
+    try:
+        hospital_link.request("POST", f"/appointments/{target}/cancel", key=call_turn.turn_id)
+    except hospital_link.Refused:
+        return "That appointment can no longer be changed. Say speak to staff for help."
     db.execute("UPDATE slots SET his_status='open' WHERE his_id=%s", (appointment["slot_id"],))
     db.execute("UPDATE bookings SET cancelled_at=now() WHERE his_appointment=%s AND cancelled_at IS NULL", (target,))
+    day_wait.end_for(db, target, "cancelled on a call")
     audit.record(db, call, "hospital.cancelled", appointment=appointment["reference"])
     return "Your appointment is cancelled. A text message confirms it."

@@ -1,0 +1,86 @@
+import unittest
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import day_wait
+import hindi
+import hospital_link
+from test_hospital_link import ConnectedCase
+
+
+class DayWaitTests(ConnectedCase):
+    """A caller wants a full day: Vocura books the nearest time as a backup and moves them when their day opens."""
+
+    def fill(self, day):
+        """Book every General Medicine slot on `day` at the front desk; returns those appointment ids."""
+        made = [self.hospital.desk_book(s["id"]) for s in list(self.hospital.slots.values())
+                if s["starts"].date() == day and s["doctor_id"] in (1, 2) and s["status"] == "open"]
+        hospital_link.step()
+        return made
+
+    def wanted_day(self, ahead):
+        # Each test uses its own day: the fake hospital is shared by the class.
+        return datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=ahead)
+
+    def ask_and_book(self, day):
+        self.new_call()
+        offer = self.turn(f"Book a general medicine appointment for {day:%A}")
+        self.assertIn(f"has no free time on {day:%A %B %d}", offer)
+        self.assertIn(f"keep you on the waiting list for {day:%A %B %d}", offer)
+        self.assertNotIn("इस उत्तर", hindi.localize(offer))
+        booked = self.turn("yes confirm")
+        self.assertIn("appointment is confirmed", booked)
+        self.assertIn(f"You are also on the waiting list for {day:%A %B %d}.", booked)
+        added = booked[booked.index("You are also"):]  # a Hindi call hears the hospital's Hindi preparation note
+        self.assertNotIn("इस उत्तर", hindi.localize(added))
+        return self.db.execute("SELECT id, his_appointment, backup FROM day_requests WHERE call_id=%s",
+                               (self.call,)).fetchone()
+
+    def request(self, number):
+        return self.db.execute("SELECT status, moved_to FROM day_requests WHERE id=%s", (number,)).fetchone()
+
+    def test_a_cancellation_on_the_wanted_day_moves_the_backup_and_texts_the_patient(self):
+        day = self.wanted_day(2)
+        taken = self.fill(day)
+        number, appointment, backup = self.ask_and_book(day)
+        self.assertGreater(backup.date(), day)
+        self.assertEqual(self.request(number)[0], "waiting")
+        self.assertEqual(day_wait.match(self.db), 0)  # nothing has opened yet
+
+        self.hospital.cancel(taken[-1], None)  # someone cancels on the day the caller wanted
+        hospital_link.step()
+        day_wait.match(self.db)
+        status, moved_to = self.request(number)
+        self.assertEqual(status, "moved")
+        self.assertEqual(moved_to.date(), day)
+        slot = self.hospital.slots[self.hospital.appointments[appointment]["slot_id"]]
+        self.assertEqual(slot["starts"].date(), day)
+        self.assertEqual(self.hospital.messages[-1], {"patient_id": self.patient, "kind": "waitlist"})
+        self.assertEqual(self.db.execute("SELECT starts::date FROM bookings WHERE his_appointment=%s",
+                                         (appointment,)).fetchone()[0], day)
+        kinds = [k for (k,) in self.db.execute("SELECT kind FROM call_events WHERE call_id=%s ORDER BY seq", (self.call,))]
+        self.assertIn("waitlist.joined", kinds)
+        self.assertIn("waitlist.moved", kinds)
+
+    def test_a_backup_cancelled_by_the_patient_stops_waiting(self):
+        day = self.wanted_day(3)
+        taken = self.fill(day)
+        number, appointment, _ = self.ask_and_book(day)
+        self.hospital.cancel(appointment, None)
+        self.hospital.cancel(taken[0], None)
+        hospital_link.step()
+        day_wait.match(self.db)
+        self.assertEqual(self.request(number)[0], "ended")
+        self.assertEqual(self.hospital.appointments[appointment]["status"], "cancelled")
+
+    def test_a_free_day_books_it_without_a_waiting_list(self):
+        self.new_call()
+        day = self.wanted_day(4)
+        offer = self.turn(f"Book a general medicine appointment for {day:%A}")
+        self.assertNotIn("waiting list", offer)
+        self.assertNotIn("waiting list", self.turn("yes confirm"))
+        self.assertIsNone(self.db.execute("SELECT 1 FROM day_requests WHERE call_id=%s", (self.call,)).fetchone())
+
+
+if __name__ == "__main__":
+    unittest.main()

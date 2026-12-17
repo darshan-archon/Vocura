@@ -1,6 +1,7 @@
 import React from 'react'
 import {Icon} from '../ui/Icons'
-import {SLIP, type Lang} from './copy'
+import {SLIP, WAITLIST, type Lang} from './copy'
+import type {Times} from './FreeTimes'
 import {slotDay, slotTime} from '../lib/time'
 
 export type Progress = {
@@ -9,6 +10,8 @@ export type Progress = {
   offer: string | null
   booking: {reference: string, slot: string | null, cancelled: boolean, visitType: string | null, clinic: string | null, patient: number | null} | null
   change: {reference: string, proposed: string | null, changedTo: string | null} | null
+  times?: Times | null
+  waiting?: {day: string, status: 'waiting' | 'moved' | 'ended' | 'expired', movedTo: string | null} | null
 }
 
 type Props = {lang: Lang, active: boolean, progress: Progress | null, staff: string}
@@ -47,6 +50,8 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
       {progress?.change?.proposed && !progress.change.changedTo && <div className="slip-offer"><dt>{t.proposed}</dt><dd><When value={progress.change.proposed} lang={lang} big/><small>{t.offeredHint}</small></dd></div>}
       {booked && <div className="slip-appt"><dt>{t.appointment}</dt><dd><When value={booking.slot!} lang={lang} big/></dd></div>}
       {progress?.change?.changedTo && <div className="slip-appt"><dt>{t.change}</dt><dd><When value={progress.change.changedTo} lang={lang} big/></dd></div>}
+      {progress?.waiting && <div className={'slip-wait is-' + progress.waiting.status}><dt>{WAITLIST[lang].label}</dt><dd>{
+        progress.waiting.status === 'waiting' ? WAITLIST[lang].waiting(slotDay(progress.waiting.day + 'T00:00', lang)) : WAITLIST[lang][progress.waiting.status]}</dd></div>}
       {(booking || progress?.change) && <div><dt>{t.reference}</dt><dd className="ref big">{booking?.reference ?? progress?.change?.reference}</dd></div>}
       {booking?.patient && <div><dt>{t.patient}</dt><dd className="ref">{booking.patient}</dd></div>}
       {staff && <div className="slip-staff"><dt>{t.staff}</dt><dd><Icon name="person"/>{staff}</dd></div>}

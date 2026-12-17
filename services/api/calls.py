@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import callers
 from hindi import localize
+from redact import spoken_back
 from staff_stream import SHOWN, visible
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -25,6 +26,13 @@ STAFF_REASONS = {"Caller requested staff": "Asked for a person", "Urgency or dis
 def short_time(value):
     try:
         return datetime.fromisoformat(value).strftime("%-d %b, %-I:%M %p")
+    except (TypeError, ValueError):
+        return value or ""
+
+
+def short_day(value):
+    try:
+        return datetime.fromisoformat(value).strftime("%a %-d %b")
     except (TypeError, ValueError):
         return value or ""
 
@@ -58,6 +66,10 @@ def step(event):
             return f"Moved appointment {d.get('appointment', '')}".strip()
         case "hospital.cancelled":
             return f"Cancelled appointment {d.get('appointment', '')}".strip()
+        case "waitlist.joined":
+            return f"Put on the waiting list for {short_day(d.get('wanted'))}"
+        case "waitlist.moved":
+            return f"A time opened on the day they wanted: moved to {short_time(d.get('slot'))} and texted"
         case "knowledge.answered":
             return f"Answered from the hospital guide: {d.get('heading')}"
         case "knowledge.abstained":
@@ -100,7 +112,7 @@ def outcome(kinds, handoff):
     for kind, words in (("book", "Booked"), ("reschedule", "Moved"), ("cancel", "Cancelled")):
         if kind in kinds:
             return words, "done"
-    if "hospital.rescheduled" in kinds:
+    if "hospital.rescheduled" in kinds or "waitlist.moved" in kinds:
         return "Moved", "done"
     if "hospital.cancelled" in kinds:
         return "Cancelled", "done"
@@ -227,7 +239,7 @@ def transcript(db, call):
             lines.append({"at": at.isoformat(), "who": "caller", "text": said})
         if reply:
             lines.append({"at": (at + timedelta(milliseconds=ms or 0)).isoformat(), "who": "vocura",
-                          "text": localize(reply) if hindi else reply, "english": reply if hindi else None,
+                          "text": spoken_back(localize(reply) if hindi else reply), "english": spoken_back(reply) if hindi else None,
                           "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at})
     events = db.execute("""SELECT seq, call_id, kind, at, data FROM call_events WHERE call_id=%s AND kind=ANY(%s)
         ORDER BY seq""", (call, list(SHOWN))).fetchall()

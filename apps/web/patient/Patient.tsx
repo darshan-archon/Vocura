@@ -7,6 +7,7 @@ import VoiceTrace from './VoiceTrace'
 import VisitSlip, {type Progress} from './VisitSlip'
 import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identify'
 import Microphone from './Microphone'
+import FreeTimes from './FreeTimes'
 import {STATE, T, type Lang} from './copy'
 
 type Access = {call: string, secret: string}
@@ -180,10 +181,10 @@ export default function Patient() {
         {!active && !ended && <p className="tip"><Icon name="info"/>{t.tip}</p>}
       </section>
 
-      <div className="say">
+      {active && progress?.times ? <FreeTimes times={progress.times} lang={lang}/> : <div className="say">
         <h2>{t.sayTitle}</h2>
         <ul>{t.say.map(line => <li key={line} lang={lang}>“{line}”</li>)}</ul>
-      </div>
+      </div>}
       </div>
 
       <aside className="side">

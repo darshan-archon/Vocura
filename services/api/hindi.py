@@ -165,6 +165,11 @@ def localize(reply):
                         if date:
                             day,month,number,time,period = date.groups()
                             value = f"{VALUES.get(day,day)}, {int(number)} {VALUES.get(month,month)}, {VALUES[period]} {time} बजे"
+                    elif field == "day":
+                        date = re.fullmatch(r"(\w+) (\w+) (\d{2})", value)
+                        if date:
+                            day, month, number = date.groups()
+                            value = f"{VALUES.get(day, day)}, {int(number)} {VALUES.get(month, month)}"
                     elif field in {"departments", "doctors"}:
                         names = re.split(r", | or | and ", value)
                         joiner = " या " if " or " in value else " और "
