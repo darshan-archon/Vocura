@@ -31,7 +31,11 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
   const tone = booking ? (booking.cancelled ? 'alert' : 'live') : active ? 'ai' : ''
   const name = progress?.intake?.name
   const visit = booking?.visitType || (progress?.intake?.visitType && t.visitTypes[progress.intake.visitType])
-  const editing = !active && !progress
+  // A new call carries a default clinic before the caller has asked for anything: show a clinic only once a time is
+  // on offer or booked, so the slip never names a doctor nobody chose.
+  const clinic = booking?.clinic || (progress?.offer || progress?.change ? progress?.clinic : null)
+  const facts = Boolean(clinic || name || visit || progress?.intake || progress?.offer || progress?.change || booking || progress?.waiting || staff)
+  const editing = (!active && !progress) || (active && !facts)
 
   return <section className={'slip' + (booked ? ' is-booked' : booking?.cancelled ? ' is-cancelled' : '')} aria-labelledby="slip-title">
     <div className="slip-perf" aria-hidden="true"></div>
@@ -41,7 +45,7 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
     </header>
 
     {editing ? <p className="slip-empty-note">{t.prefsHint}</p> : <dl className="slip-rows">
-      <div><dt>{t.clinic}</dt><dd>{booking?.clinic || progress?.clinic || '—'}</dd></div>
+      {clinic && <div><dt>{t.clinic}</dt><dd>{clinic}</dd></div>}
       {name && <div><dt>{t.name}</dt><dd>{name}</dd></div>}
       {visit && <div><dt>{t.visit}</dt><dd>{visit}</dd></div>}
       {progress?.intake && progress.intake.stage !== 'complete' && <div><dt>{t.draftRef}</dt><dd><span className="ref">{progress.intake.draft}</span> <small>{t.stages[progress.intake.stage]}</small></dd></div>}

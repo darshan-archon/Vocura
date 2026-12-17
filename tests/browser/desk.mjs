@@ -178,6 +178,7 @@ try {
     for (let i = 0; i < 20 && !claimed.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4'])
     await page.getByRole('heading', {name: "Doctors' rooms"}).waitFor()
+    await page.getByRole('img', {name: /^General Medicine: \d+ patients/}).waitFor()
     assert.equal(await page.getByText('OPD day').count(), 0, 'no OPD day ribbon')
     if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})
 

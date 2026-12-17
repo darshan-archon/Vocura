@@ -29,7 +29,10 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
   const [open, setOpen] = useState<string | null>(query.get('call'))
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
-  useEffect(() => { if (query.get('call')) setOpen(query.get('call')) }, [query])
+  // A link to a call (from a patient's record, say) opens it once; after that the list is the staff member's to click.
+  const asked = query.get('call'), askedDay = query.get('day')
+  useEffect(() => { if (asked) setOpen(asked) }, [asked])
+  useEffect(() => { if (askedDay) setDay(askedDay) }, [askedDay])
   const history = usePoll<History>('/api/staff/calls?day=' + day, day === todayIST() ? 8000 : 0)
   const all = history.data?.calls ?? []
   const q = text.trim().toLowerCase()
@@ -94,11 +97,13 @@ function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () =
       <time className="num" dateTime={item.at}>{clock(item.at).replace(/:\d\d(?= )/, '')}</time>
       <span className="call-who"><Person who={item.patient} fallback="Caller not identified"/>
         {item.asked && <span className="call-asked">“{item.asked}”</span>}</span>
-      <span className="call-meta">
+      <span className="call-tags">
         {item.live ? <span className="tag live">On the line</span> : <span className={'tag ' + (TONE[item.tone] ?? '')}>{item.outcome}</span>}
         {item.flags.filter(f => f !== 'urgent').map(f => <span key={f} className={'tag noDot ' + (f === 'called again' ? '' : 'wait')}>{FLAG[f] ?? f}</span>)}
-        <small className="muted">{item.language === 'hi' ? 'Hindi' : 'English'}{item.seconds != null ? ', ' + duration(item.seconds) : ''}
-          {item.handledBy !== 'Vocura' ? ', with ' + item.handledBy : ''}</small>
+      </span>
+      <span className="call-info">
+        <span>{item.language === 'hi' ? 'Hindi' : 'English'}{item.seconds != null ? ' · ' + duration(item.seconds) : ''}</span>
+        {item.handledBy !== 'Vocura' && <small>with {item.handledBy}</small>}
       </span>
     </button>
   </li>
