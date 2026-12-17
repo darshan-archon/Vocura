@@ -46,7 +46,6 @@ a.btn { text-decoration: none; }
 .signin-art { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; padding: 36px 40px;
   background: var(--hero); color: var(--ink); border-right: 1px solid var(--line); }
 .signin-quote { position: relative; font-family: var(--display); font-size: clamp(1.8rem, 3vw, 2.5rem); font-stretch: 112%; font-weight: 600; line-height: 1.12; max-width: 15ch; letter-spacing: -0.02em; color: var(--ink); }
-.signin-art .wayfinding { margin: auto -40px 0; width: calc(100% + 40px); max-height: 46vh; }
 .signin-foot { position: relative; color: var(--ink-3); font-size: var(--t-sm); }
 .signin-main { display: grid; place-items: center; padding: 40px 24px; }
 .signin-card { width: min(520px, 100%); display: grid; gap: 18px; }

@@ -93,14 +93,3 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
-/* ---------- the hospital floor lines (ui/Wayfinding.tsx) ---------- */
-.wayfinding { display: block; width: 100%; height: auto; overflow: visible; }
-.wayfinding path { fill: none; stroke: var(--d); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 1; stroke-dashoffset: 1; animation: wf-draw 1.6s var(--ease) forwards; animation-delay: calc(var(--i) * 110ms + 150ms); }
-.wayfinding text { fill: var(--d-ink); font: 600 13px var(--text); opacity: 0; animation: wf-label .5s var(--ease) forwards; animation-delay: calc(var(--i) * 110ms + 1.1s); }
-@keyframes wf-draw { to { stroke-dashoffset: 0; } }
-@keyframes wf-label { to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .wayfinding path { animation: none; stroke-dashoffset: 0; }
-  .wayfinding text { animation: none; opacity: 1; }
-}

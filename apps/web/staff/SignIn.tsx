@@ -1,6 +1,5 @@
 import {FormEvent, useEffect, useState} from 'react'
 import {Brand, Icon} from '../ui/Icons'
-import Wayfinding from '../ui/Wayfinding'
 import {checkSession, signInOptions, storeCredentials, type Operator, type SignInOptions} from '../lib/auth'
 
 export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: Operator) => void, notice?: string, wall?: boolean}) {
@@ -28,7 +27,6 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
     <section className="signin-art" aria-hidden="true">
       <Brand sub="Nivara Hospital"/>
       <p className="signin-quote">Every caller gets an answer. Every urgent caller gets a person.</p>
-      <Wayfinding labels/>
       <p className="signin-foot">For hospital staff. Administrative support only, not for clinical decisions.</p>
     </section>
     <main className="signin-main">
