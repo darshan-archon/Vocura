@@ -120,6 +120,45 @@ Remove-Item Env:CHECK_PROXY
 
 The urgent check deliberately accepts the request from one desk without joining the room, waits for the 90-second fallback, then connects from another desk. The patient check exercises a wrong code, a staff-issued code and an explicitly confirmed reschedule. The proxy check exercises view-only access, refusal of a change, and revocation during the call. The separate API integration check covers cross-call lockout, expiry, contention and retry behavior.
 
+## Safeguards for running with real staff
+
+These are on by default. Each is covered by tests; none is a measured capacity figure.
+
+- **Separate database logins.** The API and the hospital system each log in with their own account (`vocura_app`,
+  `hospital_app`) that owns only its own database and is not a superuser. A one-shot `db-setup` service creates them at
+  every `docker compose up` (services/db/setup.sh). Their passwords are `VOCURA_DB_PASSWORD` and `HOSPITAL_DB_PASSWORD`
+  in `.env`; Configure.ps1 adds them to an existing `.env`. Scripts that read both databases run in the `tools` service:
+  `docker compose run --rm tools seed_calls.py`.
+- **Backups.** The `backup` service dumps both databases at start-up and then every `BACKUP_EVERY_HOURS` (24) into
+  `./backups`, keeping the newest `BACKUP_KEEP` (14). Check that the newest backups restore:
+  `docker compose exec backup sh /setup/backup.sh verify`. Dumps are not encrypted: keep the folder on an encrypted disk
+  and copy it off the machine. To replace a database from a dump, stop `api` and `hospital` first, then run
+  `docker compose run --rm -e CONFIRM=yes backup sh /setup/backup.sh restore vocura vocura-<time>.dump`.
+- **Restarts and health checks.** Every long-running service restarts on failure. The API (`/api/health`), the hospital
+  (`/health`) and the web server are checked, and each health check also checks the database.
+- **Waiting in line.** When every reception line is busy (`MAX_ACTIVE_CALLS`, 12) or too many calls started this minute
+  (`MAX_CALLS_PER_MINUTE`, 20), a browser caller waits in line instead of being turned away. The caller sees their place
+  and a rough wait, always with "In a medical emergency, do not wait: call 112". Callers are taken in order; a caller
+  who closes the page leaves the line within 20 seconds. After `QUEUE_MAX_WAIT_MINUTES` (5) the page asks them to try
+  again later. At most `QUEUE_MAX` (20) wait. Staff see how many are waiting on Live, under "On calls now". Phone
+  callers are not held yet: the phone bridge has no hold audio, so they still hear that reception is busy.
+- **The model's time budget.** A reply waits at most `MODEL_TIMEOUT_SECONDS` (8) for the language model, and at most
+  `MODEL_CONCURRENCY` (2) replies use it at once (match `OLLAMA_NUM_PARALLEL` on the model machine). A reply that cannot
+  get a turn within `MODEL_WAIT_SECONDS` (4) goes the same way as a model that is down: a screening question goes to
+  staff, and a guide question gets "I'm not sure". The model is loaded when the API starts and kept loaded
+  (`MODEL_KEEP_ALIVE`, 24h). This was 45 seconds before.
+- **Staff sign-in lockout.** Five wrong passwords for one account name within 15 minutes lock that name until the 15
+  minutes have passed, even for the right password. The desk says so. Other accounts are not affected.
+- **Transcripts are kept 30 days** (`TRANSCRIPT_DAYS`). After that, what was said on a call (both sides), the handoff
+  summary and the staff write-up are removed; times, steps and booking references stay. Backups hold older copies
+  until they are rotated out.
+- **Patient search** in the hospital system uses trigram indexes, so a search by part of a name or the last digits of a
+  phone number does not read the whole patients table.
+
+Not done yet, and needed before real patient data: HTTPS for the staff desk and caller page, taking `DEV_NO_PASSWORD`
+out of `compose.override.yaml`, a database connection pool, and keeping a turn's database transaction short while it
+waits for the model or the hospital system. docs/TECHNICAL_AUDIT.md lists the rest.
+
 ## Staff accounts and consent
 
 On first startup the API provisions the two named accounts in the local environment file. Each login has its own salted password hash. There is one desk role: both logins, and any you add, get the same desk. Add a staff member with `docker compose exec api python accounts.py USERNAME create`. The command prompts for a password. Disable a login with `docker compose exec api python accounts.py USERNAME disable`.

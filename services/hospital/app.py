@@ -776,6 +776,12 @@ app.include_router(api)
 
 @app.get("/health")
 def health():
+    """For the container health check: the process answers and its database does."""
+    try:
+        with connect(connect_timeout=3) as db:
+            db.execute("SELECT 1")
+    except psycopg.Error:
+        return JSONResponse({"ok": False}, 503)
     return {"ok": True}
 
 

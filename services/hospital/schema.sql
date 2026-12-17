@@ -87,3 +87,13 @@ CREATE TABLE IF NOT EXISTS api_log (
 );
 CREATE INDEX IF NOT EXISTS api_log_recent ON api_log (at DESC);
 ALTER TABLE integrations ADD COLUMN IF NOT EXISTS changes_read_at timestamptz;
+
+-- Patient search (GET /patients, the front-office patient screen) matches inside names and phone numbers
+-- (ILIKE '%…%', LIKE '%digits'). A B-tree cannot serve a leading wildcard; trigram indexes can.
+-- pg_trgm is a trusted extension: the database owner may create it.
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
+CREATE INDEX IF NOT EXISTS patients_name_trgm ON patients USING gin (full_name public.gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS patients_phone_trgm ON patients USING gin (phone public.gin_trgm_ops);
+-- The date-of-birth lockout counts recent failures per patient; bill and report status read orders per visit.
+CREATE INDEX IF NOT EXISTS verification_failures_recent ON verification_failures(patient_id, at);
+CREATE INDEX IF NOT EXISTS lab_orders_by_appointment ON lab_orders(appointment_id);

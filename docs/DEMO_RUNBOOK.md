@@ -207,7 +207,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 ## Waiting list, free times on the caller's screen, and Departments
 
 1. **Earlier calls.** For a demo with history on the Calls page, run
-   `docker compose exec api sh -c 'HOSPITAL_API_URL="$HOSPITAL_SYSTEM_URL" python seed_calls.py'`. It plays nine short
+   `docker compose run --rm tools seed_calls.py`. It plays nine short
    calls through Vocura's real turn handler against the hospital: bookings in English and Hindi, a move, a cancellation
    with a code, guide answers, an unanswered question, a caller who hung up waiting, and one urgent call (written directly,
    so no desk is alerted). Each one is moved back to a time today or yesterday. `--remove` takes them out again and

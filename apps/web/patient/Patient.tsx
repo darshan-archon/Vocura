@@ -36,6 +36,7 @@ export default function Patient() {
   const [caption, setCaption] = useState<{text: string, who: string} | null>(null)
   const [history, setHistory] = useState<{id: string, text: string, who: string}[]>([])
   const [sheet, setSheet] = useState(false)
+  const [queue, setQueue] = useState<{position: number, minutes: number} | null>(null)
   const lang: Lang = language === 'hi-IN' ? 'hi' : 'en'
   const t = T[lang]
 
@@ -64,7 +65,7 @@ export default function Patient() {
   }, [access])
 
   function reset(message: string) {
-    setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setStatus(message)
+    setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setQueue(null); setStatus(message)
   }
 
   async function start() {
@@ -107,7 +108,30 @@ export default function Patient() {
       const res = await fetch('/api/calls', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({...admissionIdentity(), language, device: deviceId()})})
       if (!res.ok) throw Error(res.status === 429 ? t.capacity : t.unavailable)
-      const {token, rtc_url, call, close_secret} = await res.json()
+      let admission = await res.json()
+      if (admission.queued) {
+        // Every line is busy: wait in line, asking every few seconds (call_queue.py). Asking keeps the place.
+        const leave = () => void fetch('/api/calls/' + admission.call + '/end', {method: 'POST', keepalive: true,
+          headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: admission.close_secret})}).catch(() => {})
+        setQueue({position: admission.position, minutes: admission.minutes}); setStatus('Waiting for a free line')
+        for (let misses = 0; ;) {
+          await new Promise(resolve => setTimeout(resolve, 3000))
+          if (current.current !== room) { leave(); return }
+          let place
+          try {
+            const asked = await fetch('/api/calls/' + admission.call + '/wait', {method: 'POST',
+              headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: admission.close_secret})})
+            if (!asked.ok) throw Error()
+            place = await asked.json(); misses = 0
+          } catch { if (++misses >= 5) throw Error(t.unavailable); continue }
+          if (current.current !== room) { leave(); return }
+          if (place.admitted) { admission = {...admission, token: place.token, rtc_url: place.rtc_url}; break }
+          if (place.ended) throw Error(t.waitEnded)
+          setQueue({position: place.position, minutes: place.minutes})
+        }
+        setQueue(null); setStatus('Joining reception…')
+      }
+      const {token, rtc_url, call, close_secret} = admission
       const release = () => { releaseRegistry(call); void fetch('/api/calls/' + call + '/end', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: close_secret})}).catch(() => {}) }
       if (current.current !== room) { release(); return }
       room.once(RoomEvent.Disconnected, release)
@@ -127,7 +151,7 @@ export default function Patient() {
         const message = (e as Error).message
         setFailure(/permission|NotAllowed|denied/i.test(message)
           ? (lang === 'hi' ? 'माइक्रोफ़ोन की अनुमति नहीं मिली। ब्राउज़र के पता बार में माइक आइकन से अनुमति दें।' : 'The microphone was blocked. Allow it from the mic icon in the address bar, then start again.')
-          : message === t.capacity || message === t.unavailable ? message : t.unavailable)
+          : [t.capacity, t.unavailable, t.waitEnded].includes(message) ? message : t.unavailable)
         reset('Call failed')
       }
       await room.disconnect()
@@ -137,7 +161,7 @@ export default function Patient() {
   function newCall() { setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
 
   const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
-  const [headline, helper] = failure ? [t.failed, failure] : STATE[lang][state]
+  const [headline, helper] = failure ? [t.failed, failure] : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
   const staffNote = transfer && (STAFF_ON.has(transfer) || STAFF_WAIT.has(transfer) || transfer === 'Resolved') ? transferText(lang, transfer) : ''
   const connected = active && status.startsWith('Microphone on')
   const ended = !active && (status === 'Call ended' || status === 'Call failed')
@@ -170,6 +194,7 @@ export default function Patient() {
           <div className="line-state">
             <p className="headline" role="status" aria-live="polite">{headline}</p>
             <p className="helper">{helper}</p>
+            {queue && <p className="tag wait emergency" role="note"><Icon name="info"/>{t.emergency}</p>}
             {staffNote && active && <p className={'tag ' + (STAFF_ON.has(transfer) ? 'live' : 'wait')}><Icon name="person"/>{staffNote}</p>}
             {active && observed && <p className="tag ai" role="status"><Icon name="ear"/>{t.observer}</p>}
           </div>
@@ -183,7 +208,7 @@ export default function Patient() {
 
         <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
           {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening'}/>}
-          {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{t.end}</button>
+          {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{queue ? t.leave : t.end}</button>
             : <button className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
           {ended && history.length > 0 && <button type="button" className="btn lg ghost" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
         </div>
@@ -197,7 +222,7 @@ export default function Patient() {
       </div>
 
       <aside className="side">
-        <VisitSlip lang={lang} active={active} progress={progress} staff={active ? staffNote : ''}/>
+        <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>
         {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear the slip for a new call'}</button>}
         {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}
         {!hospital?.connected && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}

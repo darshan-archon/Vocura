@@ -492,3 +492,22 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS resume_pending boolean NOT NULL DEFAU
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS resume_purpose text;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS resume_request text;
 CREATE INDEX IF NOT EXISTS calls_device ON calls(device_digest, opened_at DESC) WHERE device_digest IS NOT NULL;
+
+-- Wrong staff passwords, per account name (accounts.py): five in 15 minutes lock that name until the window passes.
+CREATE TABLE IF NOT EXISTS sign_in_failures (
+  username text NOT NULL,
+  at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sign_in_failures_by_name ON sign_in_failures(username, at);
+-- A patient's calls (patient record, Departments brief) are found by hospital patient id.
+CREATE INDEX IF NOT EXISTS calls_by_patient ON calls(his_patient, opened_at DESC) WHERE his_patient IS NOT NULL;
+
+-- Browser callers waiting for a free line (call_queue.py).
+CREATE TABLE IF NOT EXISTS call_queue (
+  call_id uuid PRIMARY KEY REFERENCES calls ON DELETE CASCADE,
+  enqueued_at timestamptz NOT NULL DEFAULT now(),
+  heartbeat_at timestamptz NOT NULL DEFAULT now(),
+  state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'admitted', 'left', 'expired')),
+  admitted_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS call_queue_waiting ON call_queue(enqueued_at) WHERE state = 'waiting';

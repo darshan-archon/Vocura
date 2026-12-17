@@ -97,8 +97,14 @@ def fixtures(hospital):
     return pick, taken
 
 
+def hospital_db(args, **options):
+    """The hospital database has its own login (services/db/setup.sh); the tools service carries it."""
+    return psycopg.connect(dbname=args.hospital_db, user=os.environ.get("HOSPITAL_PGUSER"),
+                           password=os.environ.get("HOSPITAL_PGPASSWORD"), **options)
+
+
 def plan(args):
-    with psycopg.connect(dbname=args.hospital_db) as hospital:
+    with hospital_db(args) as hospital:
         pick, phones = fixtures(hospital)
     rng = random.Random(2612)
     used, families, items, lines = set(), set(), [], []
@@ -268,7 +274,7 @@ def run(args):
         with open(args.transcripts, encoding="utf-8") as f:
             heard = json.load(f)
     results = []
-    with psycopg.connect(autocommit=True) as vocura, psycopg.connect(dbname=args.hospital_db, autocommit=True) as hospital, \
+    with psycopg.connect(autocommit=True) as vocura, hospital_db(args, autocommit=True) as hospital, \
             httpx.Client(timeout=120) as client:
         for scenario in planned["scenarios"]:
             if args.only and scenario["id"] not in args.only:

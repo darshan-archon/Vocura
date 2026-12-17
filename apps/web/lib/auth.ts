@@ -49,6 +49,7 @@ export async function checkSession(credentials?: Credentials): Promise<Operator 
   if (credentials) headers.set('Authorization', basic(credentials))
   const response = await fetch('/api/staff/session', {headers, cache: 'no-store'})
   if (response.status === 401) return null
+  if (response.status === 429) throw Error('Too many wrong passwords for this account. Try again in 15 minutes.')
   if (!response.ok) throw Error('The staff service did not answer. Check that the stack is running, then retry.')
   return response.json()
 }

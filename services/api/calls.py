@@ -135,7 +135,9 @@ def outcome(kinds, handoff):
 
 def history(db, day=None, patient=None, limit=200):
     """Calls, newest first: on one India-time day, or for one hospital patient."""
-    where, params = ["c.opened_at IS NOT NULL"], {"limit": limit}
+    # A caller who gave up waiting for a free line never reached reception (call_queue.py): not a call here.
+    where, params = ["c.opened_at IS NOT NULL", """NOT EXISTS (SELECT 1 FROM call_queue q
+        WHERE q.call_id=c.id AND q.admitted_at IS NULL)"""], {"limit": limit}
     if patient is not None:
         where.append("c.his_patient=%(patient)s")
         params["patient"] = patient

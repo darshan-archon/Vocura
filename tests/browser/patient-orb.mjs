@@ -88,6 +88,32 @@ try {
   if (shots) await page.screenshot({path: shots + '/caller-idle-390.png', fullPage: true})
   console.log('PASS: reduced motion leaves nothing running; no sideways scroll at 390')
 
+  // Every line busy: the caller waits in line with a place, a rough wait and the emergency number, and can leave.
+  {
+    const line = await browser.newPage({viewport: {width: 1440, height: 900}})
+    const asks = [{waiting: true, position: 1, minutes: 1}, {ended: true, reason: 'expired'}]
+    let ended = 0
+    await line.route('**/api/**', route => {
+      const url = route.request().url()
+      if (url.endsWith('/api/calls')) return route.fulfill({json: {call: 'c-1', close_secret: 's', queued: true, position: 2, minutes: 3}})
+      if (url.endsWith('/api/calls/c-1/wait')) return route.fulfill({json: asks.shift() ?? {ended: true, reason: 'expired'}})
+      if (url.endsWith('/api/calls/c-1/end')) { ended++; return route.fulfill({json: {ended: true}}) }
+      return api(route)
+    })
+    await line.goto(server.resolvedUrls.local[0])
+    await line.getByRole('button', {name: 'Start voice call'}).click()
+    await line.getByText('All lines are busy').waitFor()
+    assert.match(await line.locator('.helper').textContent(), /number 2 in line, about 3 minutes/)
+    assert.match(await line.getByRole('note').textContent(), /call 112/)
+    assert.equal(await line.getByRole('button', {name: 'Leave the line'}).count(), 1)
+    await line.getByText(/number 1 in line, about 1 minute\./).waitFor({timeout: 8000})
+    if (shots) await line.screenshot({path: shots + '/caller-waiting-1440.png'})
+    await line.getByText('The lines are still busy. Please try again in a few minutes.').waitFor({timeout: 8000})
+    assert.equal(await line.getByRole('button', {name: 'Start voice call'}).count(), 1, 'can try again')
+    await line.close()
+    console.log('PASS: waiting in line shows the place, the wait, 112, and a clear end when lines stay busy')
+  }
+
   // 3. In-call pieces in a throwaway dev server: the free times on offer and the visit slip.
   const harnessDir = fileURLToPath(new URL('harness/', import.meta.url))
   const alias = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client']

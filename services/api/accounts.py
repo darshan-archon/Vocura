@@ -30,13 +30,30 @@ def bootstrap(db):
         create(db, os.environ[prefix+"_LOGIN"], "receptionist", os.environ[prefix+"_PASSWORD"])
 
 
+LOCK_AFTER = 5  # wrong passwords for one account name within LOCK_WINDOW, then it is locked for the rest of it
+LOCK_WINDOW = "15 minutes"
+LOCKED = "locked"
+
+
 def authenticate(username, password):
+    """The account, None for a wrong name or password, or LOCKED after too many wrong passwords.
+
+    Counted per account name, known or not, so a locked answer says nothing about which names exist. A correct
+    password clears the count. While locked, even the right password is refused until the window has passed."""
     with psycopg.connect() as db:
+        failures = db.execute("""SELECT count(*) FROM sign_in_failures
+            WHERE username=%s AND at > now() - %s::interval""", (username, LOCK_WINDOW)).fetchone()[0]
+        if failures >= LOCK_AFTER:
+            return LOCKED
         row = db.execute("SELECT role,salt,password_hash FROM staff_accounts WHERE username=%s AND active",
                          (username,)).fetchone()
-    actual = password_hash(password, row[1] if row else bytes(16))
-    if row and hmac.compare_digest(actual, row[2]):
-        return {"username": username, "role": row[0]}
+        actual = password_hash(password, row[1] if row else bytes(16))
+        if row and hmac.compare_digest(actual, row[2]):
+            if failures:
+                db.execute("DELETE FROM sign_in_failures WHERE username=%s", (username,))
+            return {"username": username, "role": row[0]}
+        db.execute("DELETE FROM sign_in_failures WHERE at < now() - interval '1 day'")
+        db.execute("INSERT INTO sign_in_failures(username) VALUES (%s)", (username[:120],))
 
 
 if __name__ == "__main__":

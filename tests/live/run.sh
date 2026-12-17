@@ -25,11 +25,12 @@ teardown() {
 teardown
 [ $KEEP = 1 ] || trap teardown EXIT
 docker compose build api hospital >/dev/null
-docker compose exec -T db createdb -U postgres vocura_eval
+docker compose exec -T db createdb -U postgres -O vocura_app vocura_eval
+docker compose exec -T db createdb -U postgres -O hospital_app hospital_eval
 docker compose run -d --rm --name vocura-eval-hospital -e HOSPITAL_DB=hospital_eval hospital >/dev/null
 until docker logs vocura-eval-hospital 2>&1 | grep -q "startup complete"; do sleep 1; done
-docker compose run -d --rm --name vocura-eval-api -e PGDATABASE=vocura_eval \
-  -e HOSPITAL_SYSTEM_URL=http://vocura-eval-hospital:8100 api >/dev/null
+docker compose run -d --rm --no-deps --name vocura-eval-api -e PGDATABASE=vocura_eval \
+  -e HOSPITAL_SYSTEM_URL=http://vocura-eval-hospital:8100 tools -m uvicorn main:app --host 0.0.0.0 --port 8000 >/dev/null
 until docker logs vocura-eval-api 2>&1 | grep -q "startup complete"; do sleep 1; done
 docker cp tests/live/. vocura-eval-api:/eval
 docker exec -w /eval vocura-eval-api python run_eval.py plan --hospital-db hospital_eval --out /eval/plan.json

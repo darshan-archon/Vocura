@@ -12,8 +12,44 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
+    restart: unless-stopped
+  db-setup:
+    # One-shot: separate logins for the API and the hospital (services/db/setup.sh). Runs as the superuser.
+    image: postgres:16
+    command: ["sh", "/setup/setup.sh"]
+    volumes:
+      - ./services/db:/setup:ro
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      VOCURA_DB_PASSWORD: ${VOCURA_DB_PASSWORD:?Run Configure.ps1}
+      HOSPITAL_DB_PASSWORD: ${HOSPITAL_DB_PASSWORD:?Run Configure.ps1}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  backup:
+    # Nightly dumps of both databases into ./backups (services/db/backup.sh). Check a restore with:
+    #   docker compose exec backup sh /setup/backup.sh verify
+    image: postgres:16
+    command: ["sh", "/setup/backup.sh", "loop"]
+    volumes:
+      - ./services/db:/setup:ro
+      - ./backups:/backups
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
   livekit:
     image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
     command: ["--config", "/rtc.yaml", "--node-ip", "${VOCURA_MEDIA_IP:?Set the Windows WSL adapter IP}"]
     volumes:
       - ./rtc.yaml:/rtc.yaml:ro
@@ -25,12 +61,13 @@ services:
       - "${VOCURA_MEDIA_IP}:7882:7882/udp"
   api:
     build: ./services/api
-    environment:
+    environment: &api-environment
       PGDATABASE: vocura
-      PGUSER: postgres
+      PGUSER: vocura_app
       PGHOST: db
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGPASSWORD: ${VOCURA_DB_PASSWORD}
       SERVICE_TOKEN: ${SERVICE_TOKEN}
+      TRANSCRIPT_DAYS: ${TRANSCRIPT_DAYS:-30}
       LAB_STATUS_URL: ${LAB_STATUS_URL:-}
       LAB_STATUS_TOKEN: ${LAB_STATUS_TOKEN:-}
       BILLING_STATUS_URL: ${BILLING_STATUS_URL:-}
@@ -58,19 +95,26 @@ services:
       # Optional: an ntfy topic address (https://ntfy.sh/<private-topic>) to push urgent-caller alerts to phones.
       PAGER_URL: ${PAGER_URL:-}
     command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     depends_on:
-      db:
-        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
       hospital:
-        condition: service_started
+        condition: service_healthy
   # The hospital's own system (records, front-office screens, API). Vocura connects to it like any hospital software.
   hospital:
     build: ./services/hospital
     ports: ["127.0.0.1:8100:8100"]
     environment:
       PGHOST: db
-      PGUSER: postgres
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGUSER: hospital_app
+      PGPASSWORD: ${HOSPITAL_DB_PASSWORD}
       HOSPITAL_DB: hospital
       INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
@@ -78,9 +122,15 @@ services:
       DESK_LOGIN: ${RECEPTION_LOGIN}
       DESK_PASSWORD: ${RECEPTION_PASSWORD}
     depends_on:
-      db:
-        condition: service_healthy
-    restart: on-failure
+      db-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8100/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
   voice:
     build: ./services/voice
     network_mode: service:livekit
@@ -97,8 +147,12 @@ services:
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
     volumes:
       - ${SPEECH_MODELS_DIR:-./.runtime/speech-models}:/models:ro
-    depends_on: [livekit, api]
-    restart: on-failure
+    depends_on:
+      livekit:
+        condition: service_started
+      api:
+        condition: service_healthy
+    restart: unless-stopped
     healthcheck:
       test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/', timeout=2)"]
       interval: 5s
@@ -107,8 +161,28 @@ services:
   web:
     build: ./apps/web
     ports: ["127.0.0.1:5173:5173"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:5173/"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
     depends_on:
       voice:
+        condition: service_healthy
+  tools:
+    # Demo and test scripts that read both databases (seed_calls.py, tests/live/run_eval.py). Never starts on its own:
+    #   docker compose run --rm tools seed_calls.py
+    profiles: ["tools"]
+    build: ./services/api
+    environment:
+      <<: *api-environment
+      VOCURA_API_URL: http://api:8000
+      HOSPITAL_PGUSER: hospital_app
+      HOSPITAL_PGPASSWORD: ${HOSPITAL_DB_PASSWORD}
+    entrypoint: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec python \"$$@\"", "--"]
+    depends_on:
+      api:
         condition: service_healthy
 volumes:
   records:

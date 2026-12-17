@@ -5,8 +5,10 @@ takes), so the transcript, the steps, the booking and the hospital's own records
 like a spoken call and the call is moved back to the time below. Callers are the hospital's fictional seed patients.
 The one urgent call is written directly, so no desk or phone is alerted. Every call made here is marked `seeded`.
 
-    docker compose exec api sh -c 'HOSPITAL_API_URL="$HOSPITAL_SYSTEM_URL" python seed_calls.py'            add them
-    docker compose exec api sh -c 'HOSPITAL_API_URL="$HOSPITAL_SYSTEM_URL" python seed_calls.py --remove'   take them out
+    docker compose run --rm tools seed_calls.py            add them
+    docker compose run --rm tools seed_calls.py --remove   take them out
+
+The `tools` service has the hospital database login as well as Vocura's; the API itself does not.
 """
 import os
 import re
@@ -22,14 +24,15 @@ import hospital_link
 from redact import redact, spoken_back
 
 INDIA = ZoneInfo("Asia/Kolkata")
-API = "http://127.0.0.1:8000"
+API = os.environ.get("VOCURA_API_URL", "http://127.0.0.1:8000")
 WORDS = "zero one two three four five six seven eight nine".split()
 HINDI = "शून्य एक दो तीन चार पांच छह सात आठ नौ".split()
 MONTHS_HI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
 
 
 def hospital_db():
-    return psycopg.connect(dbname=os.environ.get("HOSPITAL_DB", "hospital"))
+    return psycopg.connect(dbname=os.environ.get("HOSPITAL_DB", "hospital"), user=os.environ.get("HOSPITAL_PGUSER"),
+                           password=os.environ.get("HOSPITAL_PGPASSWORD"))
 
 
 def caller(patient):

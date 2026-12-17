@@ -1,0 +1,53 @@
+"""How long Vocura keeps what callers said.
+
+After TRANSCRIPT_DAYS (default 30) the words of a call are removed: what the caller said and what reception replied,
+the handoff summary and the staff write-up, and the greeting and request kept for a caller who called back. What
+happened stays (times, steps, booking references, who handled it), so the Calls page still counts and lists the call.
+Bookings live in the hospital system and are not touched. Backups keep older copies for BACKUP_KEEP days.
+Runs every six hours from the API (worker), and on demand: `python retention.py`.
+"""
+import asyncio
+import os
+
+import psycopg
+
+REMOVED = "Removed after the retention period."
+
+
+def days():
+    return max(1, int(os.environ.get("TRANSCRIPT_DAYS", "30")))
+
+
+def sweep(db, keep_days=None):
+    """Remove the words of calls opened more than keep_days ago. Returns how many calls were cleared."""
+    keep_days = keep_days or days()
+    old = [row[0] for row in db.execute("""SELECT id FROM calls WHERE opened_at < now() - make_interval(days => %s)
+        AND (welcome IS NOT NULL OR resume_request IS NOT NULL OR coalesce(intake_alias, '') <> ''
+             OR EXISTS (SELECT 1 FROM turns t WHERE t.call_id = calls.id AND (t.said IS NOT NULL OR t.reply <> ''))
+             OR EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id = calls.id AND h.summary <> %s))""",
+        (keep_days, REMOVED)).fetchall()]
+    if old:
+        db.execute("UPDATE turns SET said = NULL, reply = '' WHERE call_id = ANY(%s)", (old,))
+        db.execute("""UPDATE handoffs SET summary = %s, context = '{}',
+            resolution = CASE WHEN resolution IS NULL THEN NULL ELSE %s END WHERE call_id = ANY(%s)""",
+                   (REMOVED, REMOVED, old))
+        db.execute("UPDATE calls SET welcome = NULL, resume_request = NULL, intake_alias = '' WHERE id = ANY(%s)", (old,))
+    return len(old)
+
+
+async def worker():
+    while True:
+        try:
+            await asyncio.to_thread(run)
+        except psycopg.Error:
+            pass  # tried again next round
+        await asyncio.sleep(6 * 3600)
+
+
+def run():
+    with psycopg.connect() as db:
+        return sweep(db)
+
+
+if __name__ == "__main__":
+    print("Calls cleared:", run())

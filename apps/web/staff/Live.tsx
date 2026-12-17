@@ -18,6 +18,8 @@ export default function Live({desk}: {desk: Desk}) {
   const connected = Boolean(desk.link?.connected)
   const today = usePoll<DayBook>(connected ? '/api/staff/desk/day' : null, 20000)
   const next = usePoll<DayBook>(connected ? '/api/staff/desk/day?day=' + tomorrow() : null, 60000)
+  const line = usePoll<{waiting: number, longestSeconds: number}>('/api/staff/line', 5000)
+  const inLine = line.data?.waiting ?? 0
   const day = counts(today.data)
   const people = waitingOn(handoffs).length
   const date = new Date().toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long'})
@@ -32,7 +34,8 @@ export default function Live({desk}: {desk: Desk}) {
         <small>{people ? 'Callers asking for a person' : 'Nobody is waiting'}</small></div>
       <div className={'glance-item' + (calls?.length ? ' on' : '')}>
         <dt><Icon name="wave"/>On calls now</dt><dd className="num">{calls?.length ?? '–'}</dd>
-        <small>{calls?.length ? 'Listen or take over below' : 'No one on the line'}</small></div>
+        <small>{inLine ? <span className="warn-text">{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</span>
+          : calls?.length ? 'Listen or take over below' : 'No one on the line'}</small></div>
       {connected && <div className="glance-item">
         <dt><Icon name="people"/>Patients today</dt><dd className="num">{today.data ? day.booked : '–'}</dd>
         {today.data && <small className="glance-parts">

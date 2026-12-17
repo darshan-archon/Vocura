@@ -41,6 +41,11 @@ export const T = {
     failed: 'The call could not start',
     consent: 'Hospital staff may listen to calls for your safety and to improve the service.',
     capacity: 'Reception is at capacity. Try again in a minute.',
+    waitTitle: 'All lines are busy',
+    waitLine: (position: number, minutes: number) => `You are number ${position} in line, about ${minutes} minute${minutes === 1 ? '' : 's'}. Keep this page open.`,
+    emergency: 'In a medical emergency, do not wait: call 112.',
+    waitEnded: 'The lines are still busy. Please try again in a few minutes.',
+    leave: 'Leave the line',
     unavailable: 'Reception is not answering. Check that the service is running and try again.',
   },
   hi: {
@@ -57,6 +62,11 @@ export const T = {
     failed: 'कॉल शुरू नहीं हो सकी',
     consent: 'आपकी सुरक्षा और बेहतर सेवा के लिए अस्पताल स्टाफ कॉल सुन सकता है।',
     capacity: 'रिसेप्शन अभी व्यस्त है। एक मिनट बाद फिर कोशिश करें।',
+    waitTitle: 'सभी लाइनें व्यस्त हैं',
+    waitLine: (position: number, minutes: number) => `लाइन में आपका नंबर ${position} है, लगभग ${minutes} मिनट। यह पेज खुला रखें।`,
+    emergency: 'आपात स्थिति में इंतज़ार न करें: 112 पर कॉल करें।',
+    waitEnded: 'लाइनें अभी भी व्यस्त हैं। कुछ मिनट बाद फिर कोशिश करें।',
+    leave: 'लाइन छोड़ें',
     unavailable: 'रिसेप्शन जवाब नहीं दे रहा। सेवा चालू है या नहीं देखें और फिर कोशिश करें।',
   },
 }
