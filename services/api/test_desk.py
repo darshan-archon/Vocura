@@ -197,6 +197,26 @@ class HospitalViewTests(DeskCase):
         self.assertIsNone(body["summary"], "the call summary is for today only")
         self.assertIsInstance(body["suggestions"], list)
 
+    def test_staff_take_a_caller_off_the_waiting_list_and_the_call_shows_who(self):
+        appointment, patient = self.visit(3, name="Kiran Rao")
+        self.new_call(patient=False)
+        self.db.execute("UPDATE calls SET his_patient=%s WHERE id=%s", (patient, self.call))
+        wanted = outreach.today() + timedelta(days=2)
+        request = self.db.execute("""INSERT INTO day_requests(call_id, his_patient, his_appointment, clinic, wanted, period, backup)
+            VALUES (%s, %s, %s, 'h-rao', %s, 'any', %s) RETURNING id""", (self.call, patient, appointment, wanted,
+            datetime.combine(wanted + timedelta(days=1), datetime.min.time()))).fetchone()[0]
+        listed = self.client.get("/api/staff/desk/departments", auth=self.desk).json()["waitingList"]
+        mine = next(r for r in listed if r["id"] == request)
+        self.assertEqual((mine["status"], mine["patient"]["name"]), ("waiting", "Kiran Rao"))
+        ended = self.client.post(f"/api/staff/desk/waiting/{request}/end", auth=self.desk)
+        self.assertEqual(ended.status_code, 200, ended.text)
+        self.assertEqual(self.db.execute("SELECT status FROM day_requests WHERE id=%s", (request,)).fetchone()[0], "ended")
+        again = self.client.post(f"/api/staff/desk/waiting/{request}/end", auth=self.desk)
+        self.assertEqual(again.status_code, 409)
+        steps = [line["text"] for line in self.client.get(f"/api/staff/calls/{self.call}/transcript", auth=self.desk).json()["lines"]
+                 if line["who"] == "step"]
+        self.assertTrue(any(step.startswith("Taken off the waiting list for") and "by " in step for step in steps), steps)
+
     def test_a_doctors_day_has_notes_for_the_front_office_and_nothing_clinical(self):
         appointment, patient = self.visit(1, name="Kiran Rao", language="hi")
         tomorrow = (outreach.today() + timedelta(days=1)).isoformat()

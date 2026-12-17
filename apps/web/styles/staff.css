@@ -767,6 +767,7 @@ ol.reach { list-style: none; margin: 0 0 12px; padding: 0; display: grid; }
 .wait-list li > span { display: grid; }
 .wait-list small { color: var(--ink-3); font-size: var(--t-xs); }
 .wait-list .tag { justify-self: start; }
+.wait-list .wait-act { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .brief .panel-head { align-items: flex-start; }
 .brief-sub { color: var(--ink-3); font-size: var(--t-sm); }
 .brief-counts { margin-bottom: 8px; }
@@ -784,7 +785,7 @@ ol.reach { list-style: none; margin: 0 0 12px; padding: 0; display: grid; }
 .brief-notes .n-lab { background: var(--slate-wash); color: var(--slate-ink); }
 .brief-notes .n-watch { background: var(--marigold-wash); color: var(--marigold-ink); }
 .brief-notes .n-vocura { background: var(--brand-wash); color: var(--brand-ink); }
-.brief-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.brief-act { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .brief-fine { margin-top: 10px; }
 @media (max-width: 1100px) {
   .depts-split { grid-template-columns: 1fr; }
@@ -794,10 +795,11 @@ ol.reach { list-style: none; margin: 0 0 12px; padding: 0; display: grid; }
   .doc { grid-template-columns: minmax(0, 1fr) 18px; grid-template-areas: "name arrow" "day arrow" "next arrow"; }
   .wait-list li { grid-template-columns: 1fr auto; }
   .wait-list li > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .wait-list .wait-act { grid-column: 1 / -1; flex-direction: row; align-items: center; }
   .suggest-list li { grid-template-columns: 22px minmax(0, 1fr); }
   .suggest-list li .btn { grid-column: 2; justify-self: start; }
   .brief-list > li { grid-template-columns: 56px minmax(0, 1fr); }
-  .brief-act { grid-column: 2; justify-content: flex-start; }
+  .brief-act { grid-column: 2; flex-direction: row; justify-content: flex-start; }
 }
 @media print {
   body * { visibility: hidden; }

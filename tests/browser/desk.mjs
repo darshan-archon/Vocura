@@ -79,6 +79,7 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
   })
   await page.route('**/api/staff/desk/departments*', route => json(route, departments))
   await page.route('**/api/staff/desk/doctors/*/day*', route => json(route, doctorDay))
+  await page.route('**/api/staff/desk/waiting/*/end', route => { ended.push(route.request().url().split('/').at(-2)); return json(route, {ended: true}) })
   await page.route('**/api/staff/desk/callers*', route => json(route, {[callA]: sunita, [urgent]: ramesh}))
   await page.route('**/api/staff/desk/patients/311', route => json(route, {...sunita, sex: 'F', age: 34, phone: '••••••2345',
     appointments: [{appointment: {id: 501, reference: 'APT-501', status: 'booked', visit_type: 'new', source: 'voice reception',
@@ -113,7 +114,7 @@ const departments = {day: '2026-12-17', now: '2026-12-17T10:00:00',
   summary: {calls: 12, byVocura: 10, booked: 6, answered: 4, toStaff: 2, urgent: 1, unanswered: 1, hindi: 3, answerMs: 900},
   suggestions: [{tone: 'act', text: 'General Medicine is 89% booked for the next 7 days.', why: 'An extra session would take the pressure off.', go: 'appointments'}],
   waitingList: [{id: 1, status: 'waiting', wanted: '2026-12-18', period: 'morning', backup: '2026-12-19T09:30:00', movedTo: null,
-    department: 'General Medicine', doctor: 'Dr Kavita Iyer', call: callA}]}
+    department: 'General Medicine', doctor: 'Dr Kavita Iyer', call: callA, patient: {id: 311, name: 'Sunita Rao', mrn: '2410311'}}]}
 const doctorDay = {day: '2026-12-17', doctor: {id: 2, name: 'Dr Kavita Iyer', room: 'A-06', qualification: 'MBBS, MD', department: 'General Medicine',
     location: 'Ground floor, Block A'},
   patients: [{starts: '2026-12-17T09:30:00', appointment: 41, reference: 'APT-41', status: 'booked', visit_type: 'follow-up', source: 'voice',
@@ -121,6 +122,8 @@ const doctorDay = {day: '2026-12-17', doctor: {id: 2, name: 'Dr Kavita Iyer', ro
     notes: [{tone: 'plain', text: 'Last seen 2 Dec by Dr Anil Rao (General Medicine)'}, {tone: 'lab', text: 'CBC from the last visit is ready'},
       {tone: 'watch', text: 'Missed 1 earlier visit'}, {tone: 'vocura', text: 'Booked by phone with Vocura'}]}],
   counts: {total: 1, new: 0, followUp: 1, hindi: 1, labs: 1, missedBefore: 1, owed: 0}}
+
+const ended = []
 
 const noSideScroll = async (page, where) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
   'no sideways scroll on ' + where)
@@ -185,7 +188,6 @@ try {
     await due.getByText('MRN 2410311').waitFor()
     assert.equal(await page.getByRole('button', {name: /Approve/}).count(), 0, 'nothing to approve')
     await due.getByRole('button', {name: 'Send now'}).click()
-    await page.waitForFunction(() => true)
     assert.deepEqual(sent, ['7'], 'Send now posts that one message')
     await page.getByRole('switch', {name: 'Reminder messages'}).click()
     await page.getByText('Reminder messages are paused.').waitFor()
@@ -224,7 +226,13 @@ try {
     await page.locator('.day-story').getByText(/took/).waitFor()
     await page.getByText('General Medicine is 89% booked for the next 7 days.').waitFor()
     await page.getByRole('button', {name: /Dr Kavita Iyer/}).waitFor()
-    await page.locator('.waitlist').getByText('Waiting', {exact: true}).waitFor()
+    const waitlist = page.locator('.waitlist')
+    await waitlist.getByText('Waiting', {exact: true}).waitFor()
+    await waitlist.getByText('Sunita Rao').waitFor()
+    page.once('dialog', dialog => dialog.accept())
+    await waitlist.getByRole('button', {name: 'Take off the list'}).click()
+    for (let i = 0; i < 20 && !ended.length; i++) await page.waitForTimeout(100)
+    assert.deepEqual(ended, ['1'], 'staff took the caller off the waiting list')
     const brief = page.locator('.brief')
     await brief.getByRole('heading', {name: "Dr Kavita Iyer's patients"}).waitFor()
     await brief.getByText('Sunita Rao').waitFor()

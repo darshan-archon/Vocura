@@ -32,8 +32,8 @@ export default function Live({desk}: {desk: Desk}) {
       <div className={people ? 'wait' : ''}><dt><Icon name="person"/>Need a person</dt><dd className="num">{people}</dd></div>
       <div><dt><Icon name="phone"/>Calls today</dt>
         <dd><a className="num" href="#calls">{history?.calls ?? '–'}</a>{history && history.calls > 0 && <small><span className="num">{history.byVocura}</span> handled by Vocura alone</small>}</dd></div>
-      {connected && <div className="hospital"><dt><Icon name="hospital"/>Booked today</dt>
-        <dd><span className="num">{today.data ? day.booked : '–'}</span>{today.data && <small><span className="num">{day.byVocura}</span> by Vocura</small>}</dd></div>}
+      {connected && <div className="hospital"><dt><Icon name="hospital"/>Appointments today</dt>
+        <dd><span className="num">{today.data ? day.booked : '–'}</span>{today.data && <small><span className="num">{day.byVocura}</span> booked by Vocura</small>}</dd></div>}
       {connected && <div className="hospital"><dt><Icon name="check"/>Checked in or seen</dt>
         <dd><span className="num">{today.data ? day.arrived + day.seen : '–'}</span>{today.data && day.missed > 0 && <small><span className="num">{day.missed}</span> missed</small>}</dd></div>}
     </dl>

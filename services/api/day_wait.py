@@ -44,6 +44,15 @@ def end_for(db, appointment, why):
         WHERE his_appointment=%s AND status='waiting'""", (why, appointment))
 
 
+def take_off(db, request, by):
+    """Staff took a caller off the waiting list (the patient changed their mind). The backup appointment stays."""
+    row = db.execute("""UPDATE day_requests SET status='ended', note=%s, decided_at=now()
+        WHERE id=%s AND status='waiting' RETURNING call_id, wanted""", (f"taken off by {by}", request)).fetchone()
+    if row:
+        audit.record(db, row[0], "waitlist.ended", wanted=row[1].isoformat(), by=by)
+    return bool(row)
+
+
 def free_time(db, request):
     _, _, _, clinic, wanted, period, _ = request
     return db.execute("""SELECT s.clinic, s.starts, s.his_id FROM slots s JOIN clinics c ON c.id=s.clinic
@@ -113,4 +122,5 @@ def waiting(db):
         WHERE r.status='waiting' OR r.decided_at>now()-interval '7 days' ORDER BY r.status<>'waiting', r.wanted, r.id""").fetchall()
     return [{"id": r[0], "status": r[1], "wanted": r[2].isoformat(), "period": r[3], "backup": r[4].isoformat(),
              "movedTo": r[5] and r[5].isoformat(), "since": r[6].isoformat(), "decidedAt": r[7] and r[7].isoformat(),
-             "department": r[8], "doctor": r[10] or r[9], "patient": r[11], "call": r[12]} for r in rows]
+             "department": r[8], "doctor": r[10] or r[9], "patient": hospital_link.patient_card(r[11]), "call": r[12]}
+            for r in rows]

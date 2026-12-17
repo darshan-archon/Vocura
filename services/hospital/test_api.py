@@ -191,6 +191,55 @@ class AppointmentTests(HospitalCase):
 
 
 class FrontOfficeReadTests(HospitalCase):
+    def test_a_move_from_the_waiting_list_sends_its_own_text(self):
+        patient, _ = self.patient()
+        first, later = self.open_slot(0)["id"], self.open_slot(5)["id"]
+        appointment = self.book(later, patient).json()["id"]
+        moved = self.client.post(f"/api/v1/appointments/{appointment}/reschedule", json={"slot_id": first, "reason": "waitlist"},
+                                 headers={"Idempotency-Key": str(uuid4())})
+        self.assertEqual(moved.json()["slot_id"], first)
+        kind, body = self.db.execute("SELECT kind, body FROM messages WHERE patient_id=%s ORDER BY id DESC LIMIT 1", (patient,)).fetchone()
+        self.assertEqual(kind, "waitlist")
+        self.assertIn("A time opened on the day you asked for", body)
+        refused = self.client.post(f"/api/v1/appointments/{appointment}/reschedule", json={"slot_id": later, "reason": "staff"},
+                                   headers={"Idempotency-Key": str(uuid4())})
+        self.assertEqual(refused.status_code, 422)
+
+    def test_departments_overview_counts_each_doctors_day_and_week(self):
+        slot = self.open_slot()
+        patient, _ = self.patient()
+        self.book(slot["id"], patient)
+        day = slot["starts"][:10]
+        overview = self.client.get("/api/v1/departments/overview", params={"day": day}).json()
+        self.assertEqual(overview["day"], day)
+        doctor_id = self.db.execute("SELECT doctor_id FROM slots WHERE id=%s", (slot["id"],)).fetchone()[0]
+        doctor = next(d for d in overview["doctors"] if d["id"] == doctor_id)
+        booked = self.db.execute("""SELECT count(*) FROM appointments a JOIN slots s ON s.id=a.slot_id
+            WHERE s.doctor_id=%s AND s.starts::date=%s AND a.status IN ('booked','arrived','completed','no-show')""", (doctor["id"], day)).fetchone()[0]
+        self.assertEqual(doctor["booked"], booked)
+        self.assertGreaterEqual(doctor["by_voice"], 1)
+        self.assertGreaterEqual(doctor["week_slots"], doctor["week_booked"])
+        self.assertEqual(len(overview["doctors"]), 10)
+        for key in ("department", "department_code", "location", "free_left", "next_free"):
+            self.assertIn(key, doctor)
+
+    def test_a_doctors_day_lists_patients_with_front_office_facts_only(self):
+        slot = self.open_slot()
+        patient, phone = self.patient()
+        self.book(slot["id"], patient)
+        doctor = self.db.execute("SELECT doctor_id FROM slots WHERE id=%s", (slot["id"],)).fetchone()[0]
+        day = self.client.get(f"/api/v1/doctors/{doctor}/day", params={"day": slot["starts"][:10]}).json()
+        self.assertEqual(day["doctor"]["id"], doctor)
+        mine = next(p for p in day["patients"] if p["patient"]["id"] == patient)
+        self.assertTrue(mine["new_to_hospital"])
+        self.assertEqual(mine["missed_before"], 0)
+        self.assertIsNone(mine["last_visit"])
+        self.assertEqual(mine["source"], "voice reception")
+        self.assertNotIn(phone, str(day))
+        self.assertNotIn("1990-03-12", str(day))
+        self.assertNotIn("date_of_birth", str(day))
+        self.assertEqual(self.client.get("/api/v1/doctors/99999/day").status_code, 404)
+
     def test_the_day_book_names_each_booked_patient_without_private_details(self):
         slot = self.open_slot()
         patient, phone = self.patient()

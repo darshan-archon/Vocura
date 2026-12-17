@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 import callers
 import calls
+import day_wait
 import departments
 import hospital_link
 import outreach
@@ -126,6 +127,13 @@ def mount(app: FastAPI, operator):
         if text is None:
             raise HTTPException(409, "The visit changed, so this message was not sent.")
         return {"sent": text}
+
+    @app.post("/api/staff/desk/waiting/{request}/end")
+    def stop_waiting(request: int, user=Depends(operator)):
+        with psycopg.connect() as db:
+            if not day_wait.take_off(db, request, user["username"]):
+                raise HTTPException(409, "This caller is no longer waiting.")
+        return {"ended": True}
 
     @app.post("/api/staff/outreach/{draft}/skip")
     def stop(draft: int, user=Depends(operator)):

@@ -1,8 +1,8 @@
 import {useEffect, useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {slotDate, slotFull, stamp, todayIST} from '../lib/time'
+import {clock, slotDate, slotFull, stamp, todayIST} from '../lib/time'
 import {usePoll} from './poll'
-import {byVocura, SMS_KIND, VISIT_STATE, type Card, type DayBook, type Sms} from './hospital'
+import {SMS_KIND, VISIT_STATE, type Card, type Sms} from './hospital'
 import {Empty, Lang, Panel, Person} from './parts'
 import {Registry, Verify} from './desk'
 import {TONE, type CallItem} from './Calls'
@@ -39,9 +39,13 @@ function Find({desk, opened}: {desk: Desk, opened: number | null}) {
   useEffect(() => { setPicked(opened) }, [opened])
   useEffect(() => { const timer = setTimeout(() => setQ(text.trim()), 250); return () => clearTimeout(timer) }, [text])
   const found = usePoll<Card[]>(q.length >= 2 ? '/api/staff/desk/patients?q=' + encodeURIComponent(q) : null)
-  const book = usePoll<DayBook>(q.length < 2 ? '/api/staff/desk/day?day=' + todayIST() : null, 30000)
-  const recent = (book.data?.doctors ?? []).flatMap(d => d.slots.map(s => s.appointment)).filter(v => v && byVocura(v)).map(v => v!.patient)
-  const list = q.length >= 2 ? found.data : recent
+  // Before a search: the patients who called Vocura today, newest first, with what came of the call.
+  const calls = usePoll<{calls: CallItem[]}>(q.length < 2 ? '/api/staff/calls?day=' + todayIST() : null, 15000)
+  const called = new Map<number, CallItem>()
+  for (const c of calls.data?.calls ?? []) if (c.patient?.id && !called.has(c.patient.id)) called.set(c.patient.id, c)
+  const recent = calls.data ? [...called.values()].map(c => ({id: c.patient!.id!, name: c.patient!.name, mrn: c.patient!.mrn ?? '',
+    called: c})) : null
+  const list: (Card & {called?: CallItem})[] | null = q.length >= 2 ? found.data : recent
   const pick = (id: number) => { setPicked(id); desk.go('patients', 'id=' + id) }
 
   return <div className="view">
@@ -50,12 +54,13 @@ function Find({desk, opened}: {desk: Desk, opened: number | null}) {
       <section className="panel people-find" aria-label="Find a patient">
         <label className="search big"><Icon name="search"/><span className="sr">Find a patient</span>
           <input type="search" autoFocus placeholder="Name, MRN or last 4 digits of phone" value={text} onChange={e => setText(e.target.value)}/></label>
-        <p className="people-hint">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : 'Booked by Vocura today'}</p>
+        <p className="people-hint">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : 'Called Vocura today'}</p>
         {found.error && q.length >= 2 && <p className="notice warn">{found.error}</p>}
         {list && list.length ? <ul className="people-list">{[...new Map(list.map(p => [p.id, p])).values()].map(p => <li key={p.id}>
           <button className={picked === p.id ? 'on' : ''} aria-current={picked === p.id ? 'true' : undefined} onClick={() => pick(p.id)}>
-            <Person who={p}/>{p.age != null && <span className="muted">{p.age} y{p.sex ? ', ' + (SEX[p.sex] ?? p.sex) : ''}</span>}</button></li>)}</ul>
-          : list && <Empty icon="search" title={q.length >= 2 ? 'Nobody matches' : 'No bookings by Vocura yet today'}>{q.length >= 2 ? 'Try the MRN, or the last four digits of their phone.' : 'Search above to find anyone else.'}</Empty>}
+            <Person who={p}/>{p.age != null && <span className="muted">{p.age} y{p.sex ? ', ' + (SEX[p.sex] ?? p.sex) : ''}</span>}
+            {p.called && <span className="muted">{clock(p.called.at).replace(/:\d\d(?= )/, '')} · {p.called.outcome}</span>}</button></li>)}</ul>
+          : list && <Empty icon="search" title={q.length >= 2 ? 'Nobody matches' : 'Nobody identified on a call yet today'}>{q.length >= 2 ? 'Try the MRN, or the last four digits of their phone.' : 'Search above to find anyone else.'}</Empty>}
       </section>
       {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="person" title="Pick a patient">Their visits, messages and calls with Vocura show here.</Empty></section>}
     </div>

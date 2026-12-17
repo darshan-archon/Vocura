@@ -70,6 +70,8 @@ def step(event):
             return f"Put on the waiting list for {short_day(d.get('wanted'))}"
         case "waitlist.moved":
             return f"A time opened on the day they wanted: moved to {short_time(d.get('slot'))} and texted"
+        case "waitlist.ended":
+            return f"Taken off the waiting list for {short_day(d.get('wanted'))} by {d.get('by')}"
         case "knowledge.answered":
             return f"Answered from the hospital guide: {d.get('heading')}"
         case "knowledge.abstained":
