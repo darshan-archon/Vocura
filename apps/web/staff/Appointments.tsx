@@ -98,7 +98,7 @@ function Cell({slot, past, doctor, desk}: {slot?: Slot, past: boolean, doctor: D
   }
   const state = VISIT_STATE[visit.status]
   return <td className={'taken is-' + visit.status + ' ' + deptClass(doctor.department_code)}>
-    <button className="cell-who" onClick={() => desk.go('patients', 'id=' + visit.patient.id)} title={'Open ' + visit.patient.name}>
+    <button className="cell-who" onClick={() => desk.open(visit.patient.id)} title={'Open ' + visit.patient.name}>
       <b>{visit.patient.name}</b>
       <small>MRN <span className="num">{visit.patient.mrn}</span>, {VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</small>
     </button>
@@ -116,7 +116,7 @@ function List({book, desk}: {book: DayBook, desk: Desk}) {
       <thead><tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Visit</th><th scope="col">Status</th></tr></thead>
       <tbody>{rows.map(({doctor, slot, visit}) => <tr key={visit.id} className={'is-' + visit.status}>
         <td className="num"><b>{slotTime(slot.starts)}</b></td>
-        <td><button className="rowlink" onClick={() => desk.go('patients', 'id=' + visit.patient.id)}><Person who={visit.patient}/></button></td>
+        <td><button className="rowlink" onClick={() => desk.open(visit.patient.id)}><Person who={visit.patient}/></button></td>
         <td className={deptClass(doctor.department_code)}><i className="dept-dot" aria-hidden="true"/>{doctor.name}<small className="sub">{doctor.department}, room {doctor.room}</small></td>
         <td>{VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</td>
         <td><span className={'tag ' + (VISIT_STATE[visit.status]?.tone ?? '')}>{VISIT_STATE[visit.status]?.label ?? visit.status}</span>{visit.token && <small className="sub">Token <span className="num">{visit.token}</span></small>}</td>

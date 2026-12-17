@@ -23,7 +23,6 @@ type Brief = {doctor: {id: number, name: string, room: string, department: strin
 const VISIT_TYPE: Record<string, string> = {new: 'New', 'follow-up': 'Follow-up', referral: 'Referral'}
 const STATUS: Record<string, [string, string]> = {arrived: ['In waiting room', 'hos'], completed: ['Seen', 'live'], 'no-show': ['Missed', 'wait']}
 const NOTE_ICON: Record<string, IconName> = {new: 'plus', plain: 'info', lab: 'file', watch: 'flag'}
-const GO: Record<string, string> = {appointments: 'Open the book', calls: 'Open calls', departments: 'See the list'}
 const busiest = <T extends {booked: number}>(rows: T[]) => rows.reduce<T | undefined>((a, b) => !a || b.booked > a.booked ? b : a, undefined)
 
 // Departments, then that department's doctors, then one doctor's patients: one path, left to right.
@@ -55,13 +54,6 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
     {overview.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{overview.error}</p>
       : !data ? <p className="muted" role="status">Loading…</p>
       : <>
-        {data.suggestions.length > 0 && <ul className="attention" aria-label="Needs attention">{data.suggestions.slice(0, 3).map(item =>
-          <li key={item.text} className={'is-' + item.tone}>
-            <Icon name={item.tone === 'act' ? 'flag' : 'info'}/>
-            <p><b>{item.text}</b> <span>{item.why}</span></p>
-            <button className="btn sm quiet" onClick={() => desk.go(item.go)}>{GO[item.go] ?? 'Open'}<Icon name="right"/></button>
-          </li>)}</ul>}
-
         <ul className="dept-grid" aria-label="Departments">{data.departments.map(d =>
           <li key={d.code}><DepartmentCard dept={d} on={d.code === department?.code} today={today} pick={() => pick(d.code)}/></li>)}</ul>
 
@@ -118,7 +110,7 @@ function DoctorBrief({doctor, day, desk, live}: {doctor: number, day: string, de
           <span className="brief-time num">{slotTime(v.starts)}</span>
           <div className="brief-who">
             <div className="brief-line">
-              <button className="rowlink" onClick={() => desk.go('patients', 'id=' + v.patient.id)}><Person who={v.patient}/></button>
+              <button className="rowlink" onClick={() => desk.open(v.patient.id)}><Person who={v.patient}/></button>
               <span className="muted">{v.age}{v.sex ? ' ' + v.sex : ''} · {VISIT_TYPE[v.visit_type] ?? v.visit_type}</span>
               {state && <span className={'tag ' + tone}>{state}</span>}</div>
             {v.notes.length > 0 && <ul className="brief-notes">{v.notes.map(n => <li key={n.text} className={'n-' + n.tone}><Icon name={NOTE_ICON[n.tone] ?? 'info'}/>{n.text}</li>)}</ul>}

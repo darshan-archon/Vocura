@@ -28,7 +28,7 @@ export default function Messages({desk}: {desk: Desk}) {
   if (desk.link && !desk.link.connected) return <VisitDesk/>
   return <div className="view">
     <header className="view-head"><div><h1>Messages</h1>
-      <p className="lede">Texts to patients go out on their own.</p></div></header>
+      <p className="lede">Texts to patients go out on their own. Nothing needs approving; switch a kind off in Settings.</p></div></header>
     <div className="tabs" role="tablist" aria-label="Messages">
       {([['due', 'Going out'], ['sent', 'Sent']] as [Tab, string][]).map(([id, label]) =>
         <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}
@@ -48,35 +48,26 @@ function Due() {
       : !list.length ? <Empty icon="check" title="Nothing waiting to go"/>
       : <section className="panel flush"><table className="table msg-table">
         <thead><tr><th scope="col">Goes out</th><th scope="col">Patient</th><th scope="col">Message</th><th scope="col">Visit</th><th scope="col"><span className="sr">Actions</span></th></tr></thead>
-        <tbody>{list.map(m => <DueRow key={m.id} item={m} paused={paused.has(m.kind)} done={due.refresh}/>)}</tbody>
+        <tbody>{list.map(m => <DueRow key={m.id} item={m} paused={paused.has(m.kind)}/>)}</tbody>
       </table></section>}
   </>
 }
 
-function DueRow({item, paused, done}: {item: Message, paused: boolean, done: () => void}) {
+function DueRow({item, paused}: {item: Message, paused: boolean}) {
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function run(path: 'send' | 'skip') {
-    setBusy(true); setError('')
-    try { await act('/api/staff/outreach/' + item.id + '/' + path); done() }
-    catch (e) { setError((e as Error).message); setOpen(true); done() } finally { setBusy(false) }
-  }
   return <>
     <tr className={open ? 'open' : ''}>
-      <td className="num">{paused ? <span className="tag wait">Paused</span> : item.dueAt ? when(item.dueAt) : ''}</td>
+      <td className="num">{paused ? <span className="tag wait">Paused in Settings</span> : item.dueAt ? <><b>{when(item.dueAt)}</b><small className="sub">Goes out by itself</small></> : ''}</td>
       <td><Person who={{name: item.name, mrn: item.mrn}}/></td>
       <td>{KIND[item.kind].title}<small className="sub"><Lang code={item.language}/></small></td>
       <td><span className="num">{slotFull(item.visitAt)}</span><small className="sub">{item.doctor}, {item.department}</small></td>
       <td className="acts">
         <button className="btn quiet sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide text' : 'Read'}</button>
-        <button className="btn sm quiet" disabled={busy} onClick={() => void run('skip')}>Stop</button>
-        <button className="btn sm" disabled={busy} onClick={() => void run('send')}><Icon name="send"/>Send now</button>
       </td>
     </tr>
     {open && <tr className="detail"><td colSpan={5}>
       <p className="sms" lang={item.language}>{item.body}</p>
-      <div className="draft-acts"><code className="ref">{item.reference}</code>{error && <span className="why" role="alert"><Icon name="alert"/>{error}</span>}</div>
+      <div className="draft-acts"><code className="ref">{item.reference}</code></div>
     </td></tr>}
   </>
 }

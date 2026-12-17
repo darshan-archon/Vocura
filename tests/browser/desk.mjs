@@ -1,5 +1,5 @@
 // Run after npm run build in apps/web. Offline: vite preview plus page.route fixtures for the one staff desk, connected to
-// a hospital. Every signed-in member of staff gets the same desk. Checks the pages in the rail, names and MRNs instead of
+// a hospital. Every signed-in member of staff gets the same desk. Checks the pages in the top menu, names and MRNs instead of
 // call ids, the urgent band with what the caller said and its accept button, a call another desk has taken, call controls
 // for everyone, hung-up callers kept out of the waiting list, the call history with a transcript in order, messages that
 // go out on their own with a pause per kind, the appointment book laid out as time by doctor, old bookmarks, a
@@ -60,7 +60,7 @@ const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en'
 
 async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
   const page = await browser.newPage({viewport: {width, height: 860}})
-  const sent = [], paused = []
+  const claimed = [], paused = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
   await page.addInitScript(name => sessionStorage.setItem('vocura.console.credentials', JSON.stringify({username: name, password: ''})), username)
   await page.route('**/api/**', route => json(route, []))
@@ -96,13 +96,15 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
     }
     return json(route, rules(paused))
   })
-  await page.route('**/api/staff/outreach/*/send', route => { sent.push(route.request().url().split('/').at(-2)); return json(route, {ok: true}) })
+  await page.route(url => url.pathname === '/api/staff/callbacks', route => json(route, [{id: 4, call: null, source: 'queue', phone: '+919812345621',
+    language: 'en-IN', reason: '', urgent: false, state: 'queued', owner: null, attempts: 0, nextAttemptAt: null, createdAt: '2026-05-04T09:40:00+05:30', due: true}]))
+  await page.route('**/api/staff/callbacks/*/claim', route => { claimed.push(route.request().url().split('/').at(-2)); return json(route, {owner: username}) })
   await page.route('**/api/staff/calls/*/supervision', route => json(route, {detail: 'Someone else is already on this call'}, 409))
   await page.route('**/api/staff/calls/*/timeline', route => json(route, {call: route.request().url().split('/').at(-2),
     events: [{seq: 1, kind: 'handoff.requested', at: ago(40), detail: {}}], fields: {intake: null, returnPurpose: null}}))
   await page.goto(base + 'staff#live')
   await page.getByRole('heading', {level: 1, name: 'Live'}).waitFor()
-  return {page, sent, paused, nav: page.getByRole('navigation', {name: 'Desk pages'})}
+  return {page, claimed, paused, nav: page.getByRole('navigation', {name: 'Desk pages'})}
 }
 
 const doctor = {id: 2, code: 'D02', name: 'Dr Kavita Iyer', room: 'A-06', qualification: 'MBBS, MD (Medicine)', languages: ['en', 'hi'],
@@ -134,9 +136,9 @@ try {
 
   // Any member of staff: every page, the urgent caller to accept, call controls, the history and messages.
   {
-    const {page, sent, paused, nav} = await desk(browser, 'mira.demo')
+    const {page, claimed, paused, nav} = await desk(browser, 'mira.demo')
     for (const name of ['Live', 'Calls', 'Appointments', 'Departments', 'Patients', 'Messages', 'Settings'])
-      assert.equal(await nav.getByRole('link', {name}).count(), 1, 'rail has ' + name)
+      assert.equal(await nav.getByRole('link', {name}).count(), 1, 'menu has ' + name)
     for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.urgent-band')
@@ -168,6 +170,15 @@ try {
     const drawer = page.getByRole('complementary', {name: 'Call timeline'})
     await drawer.getByText('Sunita Patel').waitFor()
     await drawer.getByRole('button', {name: 'Close timeline'}).click()
+    // Call-backs sit beside the live calls, number half hidden; taking one posts a claim.
+    const callback = page.locator('.cb').first()
+    await callback.getByText('98•• ••21').waitFor()
+    assert.equal(await page.getByText('+919812345621').count(), 0, 'full number not on the page')
+    await callback.getByRole('button', {name: "I'll call back"}).click()
+    for (let i = 0; i < 20 && !claimed.length; i++) await page.waitForTimeout(100)
+    assert.deepEqual(claimed, ['4'])
+    await page.getByRole('heading', {name: "Doctors' rooms"}).waitFor()
+    assert.equal(await page.getByText('OPD day').count(), 0, 'no OPD day ribbon')
     if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})
 
     // Calls: the day's calls, then the transcript in the order it was said, with the booking step between.
@@ -187,8 +198,8 @@ try {
     const due = page.locator('.msg-table tbody tr').filter({hasText: 'Sunita Patel'})
     await due.getByText('MRN 2410311').waitFor()
     assert.equal(await page.getByRole('button', {name: /Approve/}).count(), 0, 'nothing to approve')
-    await due.getByRole('button', {name: 'Send now'}).click()
-    assert.deepEqual(sent, ['7'], 'Send now posts that one message')
+    for (const name of ['Send now', 'Stop']) assert.equal(await page.getByRole('button', {name}).count(), 0, 'no ' + name + ': messages go out by themselves')
+    await due.getByText('Goes out by itself').waitFor()
     assert.equal(await page.getByRole('switch').count(), 0, 'the on/off switches live in Settings')
     await nav.getByRole('link', {name: 'Settings'}).click()
     await page.getByRole('switch', {name: 'Reminder messages'}).click()
@@ -209,8 +220,10 @@ try {
     if (shots) await page.screenshot({path: shots + '/desk-appointments.png', fullPage: true})
     // The patient's record lists their calls, each a link back to its transcript.
     await cell.getByRole('button').click()
-    await page.getByRole('heading', {level: 1, name: 'Patients'}).waitFor()
-    await page.getByRole('button', {name: 'Read the call'}).click()
+    const details = page.getByRole('dialog', {name: 'Patient details'})
+    await details.getByText('MRN 2410311').first().waitFor()
+    await details.getByRole('button', {name: 'Read the call'}).click()
+    assert.equal(await details.count(), 0, 'reading the call closes the patient details')
     await page.locator('.transcript').getByText('Your appointment is confirmed.').waitFor()
 
     for (const [old, now] of [['overview', 'Live'], ['coverage', 'Settings'], ['followups', 'Messages'], ['visits', 'Messages'],
@@ -227,7 +240,7 @@ try {
     await page.goto(base + 'staff#departments')
     await page.getByRole('heading', {level: 1, name: 'Departments'}).waitFor()
     await page.locator('.dept-card[aria-pressed="true"]').getByText('General Medicine').waitFor()
-    await page.getByText('General Medicine is 89% booked for the next 7 days.').waitFor()
+    assert.equal(await page.getByText('General Medicine is 89% booked for the next 7 days.').count(), 0, 'no hints list')
     await page.getByRole('button', {name: /Dr Kavita Iyer/}).waitFor()
     const waitlist = page.locator('.waitlist')
     await waitlist.getByText('Waiting', {exact: true}).waitFor()

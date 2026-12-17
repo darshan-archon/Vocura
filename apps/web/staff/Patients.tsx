@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {clock, slotDate, slotFull, stamp, todayIST} from '../lib/time'
 import {usePoll} from './poll'
@@ -64,6 +64,28 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
           : list && <Empty icon="search" title={q.length >= 2 ? 'Nobody matches' : 'Nobody identified on a call yet today'}>{q.length >= 2 ? 'Try the MRN, or the last four digits of their phone.' : 'Search above to find anyone else.'}</Empty>}
       </section>
       {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="person" title="Pick a patient to see their visits, calls and messages"/></section>}
+    </div>
+  </div>
+}
+
+// A patient's full details over any page: opened by clicking a patient anywhere on the desk.
+export function PatientDrawer({id, desk, onClose}: {id: number, desk: Desk, onClose: () => void}) {
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    close.current?.focus()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus() }
+  }, [id])
+  return <div className="scrim drawer-scrim" onClick={onClose}>
+    <div className="drawer patient-drawer" role="dialog" aria-modal="true" aria-label="Patient details" onClick={e => e.stopPropagation()}>
+      <header><h2>Patient details</h2>
+        <div className="drawer-acts">
+          <button className="btn quiet sm" onClick={() => desk.go('patients', 'id=' + id)}>Open in Patients</button>
+          <button ref={close} className="icon-btn" aria-label="Close patient details" onClick={onClose}><Icon name="x"/></button>
+        </div></header>
+      <div className="drawer-body"><PatientRecord id={id} desk={desk}/></div>
     </div>
   </div>
 }
