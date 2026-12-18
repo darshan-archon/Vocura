@@ -4,6 +4,13 @@ These checks use synthetic hospital records and public research audio. The follo
 work starts from darshan-archon/Vocura commit `3afed43`. [Recorded counts and limitations](evaluation/speech-2026-12-18.json)
 are separate from the 175 challenge scenarios. No new handset, provider or two-device pass is implied.
 
+## Hinglish under noise and on English calls
+
+See the [hybrid follow-up](HINGLISH.md) for matched telephone simulations, the automatic
+English-interface option, local failover and room tests. On 24 noisy held-out clips,
+word error was 17.8% with fixed Hindi, 21.8% with automatic language detection and
+73.4% with local IndicConformer.
+
 ## Sarvam comparison and hybrid recognition
 
 The 18 December follow-up on `f7edead` used the same 64 public recordings, reference
@@ -31,8 +38,9 @@ handsets. The earlier local measurements below remain a separate baseline.
 mode. For predominantly Hindi speech, offline use or any uncertain billing or consent,
 keep local IndicConformer. The worker receives one language per call. It cannot know if an
 upcoming Hindi utterance will contain English words. Hybrid sends eligible turns on the
-entire `hi-IN` call to Sarvam, including pure Hindi turns. It uses local Whisper on English
-calls and local Piper for all playback. The streaming `sarvam` setting is a separate path
+entire `hi-IN` call to Sarvam, including pure Hindi turns. By default it uses local Whisper on English
+calls and local Piper for all playback. With explicit `VOCURA_HYBRID_AUTO_EN=1`
+it also sends eligible English-interface turns for automatic recognition. The streaming `sarvam` setting is a separate path
 with different models, cloud playback and billing behavior.
 
 ### Safe demo configuration
@@ -56,7 +64,8 @@ with different models, cloud playback and billing behavior.
   empty results or failed requests fall back to the same audio locally. A four-second
   deadline covers both keys. On timeout or transport failure, remaining turns stay local.
   A timed-out request may still be billed. Only one final transcript reaches the agent.
-  No new emergency decision rule was introduced.
+  The [follow-up](HINGLISH.md) describes the new shared cooldowns, privacy guards
+  and bounded whole-utterance rules for mixed speech.
 
 ### Recheck without duplicate uploads
 

@@ -1,5 +1,8 @@
 # Vocura | Hospital reception
 
+[Hinglish setup and measured fallback behavior](docs/HINGLISH.md) covers optional
+Sarvam recognition on both call languages, cumulative credit limits and local recovery.
+
 [Hindi, Hinglish and false-alert results](docs/SPEECH_EVALUATION.md) includes the public speech sources, local decoder choices, and alert regressions.
 
 [Run the free voice and communication checks](docs/OFFLINE_CHECKS.md) to test English, Hindi, mixed speech, registration, handoff and recovery in an isolated local stack. The optional audio check can ask a caller to respond and request staff review if they cannot. It is experimental and disabled by default. [Latest scenario evidence](docs/EVALUATION.md#offline-verification).

@@ -6,6 +6,14 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Hinglish recognition
+
+The [hybrid pass](HINGLISH.md) adds evidence for requirements 01, 05, 06 and 07.
+It exercised live Saaras REST with local Piper, room playback and budget-limited
+local recovery. The 48 synthetic code-switch replays reached their expected routes
+after a mixed denial fix. These additional checks do not substitute for SP-02
+(the separate streaming configuration), P-02 or X-01.
+
 ## Urgent calls and service recovery
 
 The [18 December reliability pass](RELIABILITY_PASS.md) covers all eight rows below.

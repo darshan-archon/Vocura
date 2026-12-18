@@ -1,0 +1,76 @@
+{
+  "base": "5986a0d",
+  "date": "2026-12-18",
+  "manifest_sha256": "8233367c0929c152e9530ea4a375ed7792553934dfa0af29d64fac1f4cf774c9",
+  "condition": "CoSHE mixed, 10 dB target SNR plus 8 kHz mu-law, seed 861 + clip index",
+  "scoring": "tests/score_speech.py",
+  "rounded_seconds_per_provider_pass": 816,
+  "results": {
+    "saaras:v4 codemix hi-IN": {
+      "dev": {
+        "words": 603,
+        "errors": 172,
+        "latin": 295,
+        "matched_latin": 233,
+        "empty": 0,
+        "clips": 8,
+        "wer": 0.2852,
+        "median_seconds": 1.18
+      },
+      "test": {
+        "words": 1939,
+        "errors": 345,
+        "latin": 759,
+        "matched_latin": 645,
+        "empty": 0,
+        "clips": 24,
+        "wer": 0.1779,
+        "median_seconds": 1.367
+      }
+    },
+    "saaras:v4 codemix unknown": {
+      "dev": {
+        "words": 603,
+        "errors": 200,
+        "latin": 295,
+        "matched_latin": 231,
+        "empty": 0,
+        "clips": 8,
+        "wer": 0.3317,
+        "median_seconds": 1.242
+      },
+      "test": {
+        "words": 1939,
+        "errors": 423,
+        "latin": 759,
+        "matched_latin": 647,
+        "empty": 0,
+        "clips": 24,
+        "wer": 0.2182,
+        "median_seconds": 1.203
+      }
+    },
+    "IndicConformer local": {
+      "dev": {
+        "clips": 8,
+        "words": 603,
+        "errors": 456,
+        "wer": 0.7562,
+        "empty": 0,
+        "latin": 295,
+        "matched_latin": 0,
+        "median_seconds": 4.758
+      },
+      "test": {
+        "clips": 24,
+        "words": 1939,
+        "errors": 1424,
+        "wer": 0.7344,
+        "empty": 0,
+        "latin": 759,
+        "matched_latin": 0,
+        "median_seconds": 3.656
+      }
+    }
+  }
+}
