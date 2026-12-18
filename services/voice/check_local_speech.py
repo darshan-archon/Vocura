@@ -1,4 +1,4 @@
-"""Offline provider loop: Piper speaks one English and one Hindi phrase, Whisper transcribes them back.
+"""Offline provider loop: Piper speaks two phrases for the configured English and Hindi recognizers.
 
 Needs the models from prepare_models.py (SPEECH_MODELS). Run: SPEECH_MODELS=<dir> python check_local_speech.py
 Prints transcripts, timings and the recognizer capabilities. No network, no API key.
@@ -9,7 +9,7 @@ import re
 import sys
 import time
 
-from providers import ProviderError, check_startup
+from providers import ProviderError, check_startup, hindi_model
 
 PHRASES = [
     ("en-IN", "Please book the next available appointment.", r"book|appointment"),
@@ -43,9 +43,12 @@ async def main():
         decoded = time.perf_counter() - started
         text = event.alternatives[0].text
         ok = bool(re.search(expected, text.lower()))
+        indic = language == "hi-IN" and hindi_model() == "indic"
+        engine = "IndicConformer" if indic else "Whisper"
+        confidence = "unavailable" if indic else f"{event.alternatives[0].confidence:.2f}"
         print(f"{'PASS' if ok else 'FAIL'} {language}: said {phrase!r} -> heard {text!r} "
-              f"(piper {synthesized:.2f}s for {seconds:.1f}s audio, whisper {decoded:.2f}s, "
-              f"language {event.alternatives[0].language}, confidence {event.alternatives[0].confidence:.2f})")
+              f"(piper {synthesized:.2f}s for {seconds:.1f}s audio, {engine} {decoded:.2f}s, "
+              f"language {event.alternatives[0].language}, confidence {confidence})")
         if not ok:
             failures.append(language)
     await recognizer.aclose()

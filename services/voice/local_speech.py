@@ -1,4 +1,4 @@
-"""Offline speech for the synthetic demo: faster-whisper recognition and Piper synthesis, all on the worker CPU.
+"""Offline speech for the synthetic demo: Whisper, optional Hindi IndicConformer and Piper, all on CPU.
 
 Recognition is final-only: LocalRecognizer decodes a finished utterance (LiveKit's VAD cuts it) and emits one
 FINAL_TRANSCRIPT, never INTERIM_TRANSCRIPT (interim_results=False). Interim recognition is a property of the
@@ -12,14 +12,32 @@ from livekit.agents import stt, tts, utils
 from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
 from piper_tts import PiperVoice
 
-from providers import model_directory
+from providers import hindi_model, model_directory
+
+
+class IndicHindi:
+    """AI4Bharat CTC Hindi. Keep the model warm and create a fresh stream per utterance."""
+
+    def __init__(self, root):
+        import sherpa_onnx
+        self.model = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
+            model=str(root / "model.int8.onnx"), tokens=str(root / "tokens.txt"), num_threads=2)
+
+    def transcribe(self, audio):
+        stream = self.model.create_stream()
+        stream.accept_waveform(16000, audio)
+        self.model.decode_stream(stream)
+        # No fabricated confidence. Empty recognition stays empty.
+        return stream.result.text.strip()
 
 
 def load_models():
-    """Load the heavy models once (worker prewarm); per-call objects below only take them and set the language."""
+    """Load models once at worker prewarm and share across turns."""
     from faster_whisper import WhisperModel
     decoder = WhisperModel(str(model_directory() / 'whisper-small'), device='cpu', compute_type='int8',
                            cpu_threads=4, local_files_only=True)
+    if hindi_model() == "indic":
+        decoder = {"en": decoder, "hi": IndicHindi(model_directory() / "indic-hi")}
     voices = {lang: PiperVoice.load(model_directory() / (name + '.onnx'))
               for lang, name in [('en', 'en_US-lessac-medium'), ('hi', 'hi_IN-pratham-medium')]}
     return decoder, voices
@@ -37,13 +55,21 @@ class LocalRecognizer(stt.STT):
             frame = rtc.combine_audio_frames(resampler.push(frame) + resampler.flush())
         samples = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
         audio = samples.mean(axis=1, dtype=np.float32) / 32768.0
-        # Bias spelling toward domain nouns for Hindi. Never prime a confirmation,
-        # urgent phrase, identity, patient number or one-time code.
-        context = ("अस्पताल, मरीज, अपॉइंटमेंट, समय, मुलाकात, चिकित्सक, पंजीकरण, बुकिंग, विभाग, रिपोर्ट, नंबर, स्टाफ।"
-                   if self.language == "hi" else None)
-        segments, info = self.decoder.transcribe(audio, language=self.language, beam_size=3, word_timestamps=True,
-                                                 initial_prompt=context,
-                                                 condition_on_previous_text=False, task='transcribe')
+        decoder = self.decoder[self.language] if isinstance(self.decoder, dict) else self.decoder
+        if isinstance(decoder, IndicHindi):
+            return stt.SpeechData(language="hi", text=decoder.transcribe(audio))
+        options = {}
+        if self.language == "hi":
+            # Keep the smaller Whisper-only installation usable. No answer,
+            # symptom, identity or verification code is primed. Avoid long
+            # sampling retries on code switches.
+            options["temperature"] = 0.0
+            options["initial_prompt"] = (
+                "अस्पताल में मरीज की appointment, booking और registration. "
+                "Clinic, time, doctor, report, staff और patient number.")
+        segments, info = decoder.transcribe(
+            audio, language=self.language, beam_size=3, word_timestamps=True,
+            condition_on_previous_text=False, task="transcribe", **options)
         parts = [segment for segment in segments if segment.no_speech_prob < 0.6]
         words = [word.probability for part in parts for word in (part.words or [])]
         return stt.SpeechData(language=info.language, text=' '.join(part.text.strip() for part in parts).strip(),

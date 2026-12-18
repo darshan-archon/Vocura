@@ -1,5 +1,7 @@
 # Vocura | Hospital reception
 
+[Hindi, Hinglish and false-alert results](docs/SPEECH_EVALUATION.md) includes the public speech sources, local decoder choices, and alert regressions.
+
 [Run the free voice and communication checks](docs/OFFLINE_CHECKS.md) to test English, Hindi, mixed speech, registration, handoff and recovery in an isolated local stack. The optional audio check can ask a caller to respond and request staff review if they cannot. It is experimental and disabled by default. [Latest scenario evidence](docs/EVALUATION.md#offline-verification).
 
 See the [18 December recovery and verification notes](docs/RECOVERY_PASS.md) for the current handoff protocol, deployment steps, test boundaries and outstanding checks.

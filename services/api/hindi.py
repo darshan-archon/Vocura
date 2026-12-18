@@ -4,12 +4,7 @@ import unicodedata
 from pathlib import Path
 from string import Formatter
 from safety import DENIAL, DISTRESS
-
-
-def clean(text):
-    text = unicodedata.normalize("NFC", text.lower().replace("’", "'"))
-    return " ".join("".join(c if c == "'" or unicodedata.category(c)[0] in "LMN" else " "
-                            for c in text).split())
+from speech_rules import mixed_urgent, review_only, surface as clean
 
 
 # The local recognizer sometimes fuses the postposition into the next
@@ -89,6 +84,30 @@ PHRASES = [
                 r"(?:बुक|book) (?:कर दो|करना है|करें|कीजिए|कर दीजिए)"), "book the next available appointment"),
     (re.compile(r"(?:कृपया )?(?:मेरा )?(?:अपॉइंटमेंट|appointment) (?:रीशेड्यूल|रीशेड्यूल कर दो|बदल दीजिए|बदलना है)"), "reschedule"),
 ]
+
+# Closed request grammar. These start existing flows, never confirm an offer,
+# spend a code or select a person, time or clinic. Do not drop trailing words.
+VISIT = r"(?:appointment|अपॉइंटमेंट|अपॉइंटमेन्ट|अपॉइंटमेट|अपॉइंटमें|अपॉइंटमैंट|अपॉइन्टमेंट|बुकिंग|booking)"
+PLEASE = r"(?:(?:please|प्लीज|प्लीज़|कृपया|kripya) )?"
+OWNER = r"(?:(?:i want to|i need to|मुझे|मुझी|mujhe|मेरा|मेरी|mera|meri|my|अपना|apna|अपनी|apni|एक|ek|an) ){0,2}"
+DO = r"(?:kar do|karo|karna hai|karni hai|karwana hai|kar dijiye|karein|करना है|करनी है|कर दो|कर दीजिए|करें|करो|करवानी है)"
+MIXED_REQUESTS = [
+    (rf"{VISIT} (?:book|बुक) {DO}", "book the next available appointment"),
+    (rf"{VISIT} (?:chahiye|चाहिए|लेना है|lena hai)", "book the next available appointment"),
+    (rf"{VISIT} (?:reschedule|रीशेड्यूल|रीशेड्युल|शिफ्ट|shift|change|चेंज) {DO}", "reschedule"),
+    (rf"(?:{VISIT}|time|समय|samay|टाइम) (?:बदलना है|बडलना है|वदलना है|बदल दीजिए|badalna hai|badal do|badal dijiye)", "reschedule"),
+    (rf"{VISIT} (?:cancel|कैंसल|कैंसिल|रद्द) {DO}", "cancel my appointment"),
+    (rf"{VISIT} (?:का |ka )?(?:time|टाइम|समय|status|स्टेटस) (?:बताएं|बताओ|batao|bataye|kya hai|क्या है)", "check my appointment"),
+    # A short ASR fragment in a request to speak to someone can only
+    # connect staff, never select a person, book or provide information.
+    # The same noun elsewhere may refer to a symptom. Only accept it as a
+    # person within this complete request to speak to someone.
+    (r"(?:न|नस|नर्?स)(?: जी)? से बात (?:करनी है|करवाएं|करा दो)", "speak to staff"),
+    (r"(?:staff|स्टाफ|receptionist|रिसेप्शन|nurse|नर्स) (?:से|se) (?:baat|बात) (?:करनी है|karni hai|karao|karwa do|कराओ|कराएं)", "speak to staff"),
+]
+PHRASES += [(re.compile(PLEASE + OWNER + expression + r"(?: please| प्लीज)?"), command)
+            for expression, command in MIXED_REQUESTS]
+
 NUMBERS = dict(zip("शून्य एक दो तीन चार पांच छह सात आठ नौ".split(),"0123456789"))
 NUMBERS.update({"जीरो":"0","ज़ीरो":"0","पाँच":"5","छः":"6","छह":"6","छे":"6"})
 
@@ -96,7 +115,10 @@ NUMBERS.update({"जीरो":"0","ज़ीरो":"0","पाँच":"5","छ
 def normalize_turn(text):
     words = clean(text)
     words = re.sub(r"\b(request (?:a )?|cancel )call back\b", r"\1callback", words)
-    if URGENT.search(DENIED_CUE.sub(" ", words)) or DISTRESS.search(DENIAL.sub(" ",words)):
+    if review_only(words):
+        return words
+    if (mixed_urgent(words) or URGENT.search(DENIED_CUE.sub(" ", words))
+            or DISTRESS.search(DENIAL.sub(" ", words))):
         return "urgent"
     if PERSON.search(words):
         return "speak to staff"

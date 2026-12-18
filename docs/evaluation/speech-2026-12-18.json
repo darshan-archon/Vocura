@@ -1,0 +1,370 @@
+{
+  "date": "2026-12-18",
+  "base": "3afed433b319044590707a33aa677327ca9de1d7",
+  "scope": "Local noncommercial testing. Synthetic calls. General human speech without clinical labels.",
+  "service_suites": {
+    "api": 372,
+    "voice": 52,
+    "hospital": 36
+  },
+  "api_check_eval": {
+    "scenarios": 175,
+    "passed": 161,
+    "not_run": 14,
+    "failed": 0
+  },
+  "routing_cases": "services/api/check_speech_safety.py. Keys are zero-based within each list.",
+  "route_before": {
+    "review-0": "urgent",
+    "review-1": "urgent",
+    "review-2": "urgent",
+    "review-3": "urgent",
+    "review-4": "urgent",
+    "review-5": "urgent",
+    "review-6": "urgent",
+    "review-7": "urgent",
+    "review-8": "urgent",
+    "urgent-0": "urgent",
+    "urgent-1": "urgent",
+    "urgent-2": "urgent",
+    "urgent-3": "urgent",
+    "urgent-4": "urgent",
+    "urgent-5": "review",
+    "urgent-6": "urgent",
+    "urgent-7": "urgent",
+    "urgent-8": "urgent",
+    "urgent-9": "review",
+    "urgent-10": "urgent",
+    "urgent-11": "urgent",
+    "urgent-12": "urgent",
+    "urgent-13": "urgent"
+  },
+  "route_after": {
+    "review-0": "review",
+    "review-1": "review",
+    "review-2": "review",
+    "review-3": "review",
+    "review-4": "review",
+    "review-5": "review",
+    "review-6": "review",
+    "review-7": "review",
+    "review-8": "review",
+    "urgent-0": "urgent",
+    "urgent-1": "urgent",
+    "urgent-2": "urgent",
+    "urgent-3": "urgent",
+    "urgent-4": "urgent",
+    "urgent-5": "urgent",
+    "urgent-6": "urgent",
+    "urgent-7": "urgent",
+    "urgent-8": "urgent",
+    "urgent-9": "urgent",
+    "urgent-10": "urgent",
+    "urgent-11": "urgent",
+    "urgent-12": "urgent",
+    "urgent-13": "urgent"
+  },
+  "speech_runs": {
+    "smaller_whisper": [
+      "SP-01",
+      "SP-03",
+      "V-02",
+      "V-03",
+      "both_cough_replays"
+    ],
+    "indic": [
+      "SP-01",
+      "SP-03",
+      "V-02",
+      "V-03",
+      "both_cough_replays",
+      "spoken-hindi"
+    ],
+    "spoken_hindi": "Four urgent, three review, one staff request and one verification prompt. All nine passed after a nurse-request fix.",
+    "local_demo": "Chrome received the Hindi audio disclosure and a remote audio track. Call ended with HTTP 200. Staff page opened.",
+    "cough_clips": [
+      "1-53663-A-24",
+      "2-108017-A-24"
+    ],
+    "cough_result": "Spoken check followed by a nonurgent unanswered-check staff handoff for both."
+  },
+  "acoustic_checks_on_public_speech": [
+    {
+      "set": "hi",
+      "original": {
+        "clips": 32,
+        "prompted": 0
+      },
+      "mulaw": {
+        "clips": 32,
+        "prompted": 0
+      }
+    },
+    {
+      "set": "mix",
+      "original": {
+        "clips": 32,
+        "prompted": 0
+      },
+      "mulaw": {
+        "clips": 32,
+        "prompted": 0
+      }
+    }
+  ],
+  "selection": {
+    "hi_dev": [
+      "hi-110",
+      "hi-356",
+      "hi-306",
+      "hi-250",
+      "hi-351",
+      "hi-316",
+      "hi-286",
+      "hi-34"
+    ],
+    "hi_test": [
+      "hi-354",
+      "hi-252",
+      "hi-327",
+      "hi-8",
+      "hi-326",
+      "hi-410",
+      "hi-185",
+      "hi-205",
+      "hi-53",
+      "hi-304",
+      "hi-203",
+      "hi-72",
+      "hi-355",
+      "hi-0",
+      "hi-51",
+      "hi-320",
+      "hi-372",
+      "hi-391",
+      "hi-328",
+      "hi-175",
+      "hi-169",
+      "hi-3",
+      "hi-10",
+      "hi-384"
+    ],
+    "mix_dev": [
+      "mix-461",
+      "mix-50",
+      "mix-114",
+      "mix-472",
+      "mix-145",
+      "mix-168",
+      "mix-133",
+      "mix-3"
+    ],
+    "mix_test": [
+      "mix-464",
+      "mix-169",
+      "mix-147",
+      "mix-2",
+      "mix-46",
+      "mix-131",
+      "mix-480",
+      "mix-107",
+      "mix-205",
+      "mix-487",
+      "mix-90",
+      "mix-24",
+      "mix-194",
+      "mix-213",
+      "mix-91",
+      "mix-222",
+      "mix-5",
+      "mix-124",
+      "mix-97",
+      "mix-187",
+      "mix-128",
+      "mix-458",
+      "mix-16",
+      "mix-467"
+    ]
+  },
+  "selection_script": "tests/prepare_speech_checks.py",
+  "scorer": "tests/score_speech.py",
+  "word_error_scores": {
+    "baseline": {
+      "hi_dev": {
+        "words": 176,
+        "errors": 136,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.7727
+      },
+      "hi_test": {
+        "words": 520,
+        "errors": 276,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.5308
+      },
+      "mix_dev": {
+        "words": 603,
+        "errors": 538,
+        "empty": 0,
+        "latin": 295,
+        "matched_latin": 5,
+        "wer": 0.8922
+      },
+      "mix_test": {
+        "words": 1939,
+        "errors": 1645,
+        "empty": 0,
+        "latin": 759,
+        "matched_latin": 22,
+        "wer": 0.8484
+      }
+    },
+    "small": {
+      "hi_dev": {
+        "words": 176,
+        "errors": 115,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.6534
+      },
+      "mix_dev": {
+        "words": 603,
+        "errors": 531,
+        "empty": 1,
+        "latin": 295,
+        "matched_latin": 6,
+        "wer": 0.8806
+      },
+      "hi_test": {
+        "words": 520,
+        "errors": 276,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.5308
+      },
+      "mix_test": {
+        "words": 1939,
+        "errors": 1649,
+        "empty": 0,
+        "latin": 759,
+        "matched_latin": 18,
+        "wer": 0.8504
+      }
+    },
+    "turbo_experiment": {
+      "hi_dev": {
+        "words": 176,
+        "errors": 133,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.7557
+      },
+      "hi_test": {
+        "words": 520,
+        "errors": 188,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.3615
+      },
+      "mix_dev": {
+        "words": 603,
+        "errors": 383,
+        "empty": 0,
+        "latin": 295,
+        "matched_latin": 81,
+        "wer": 0.6352
+      },
+      "mix_test": {
+        "words": 1939,
+        "errors": 1189,
+        "empty": 0,
+        "latin": 759,
+        "matched_latin": 279,
+        "wer": 0.6132
+      }
+    },
+    "indic": {
+      "hi_dev": {
+        "words": 176,
+        "errors": 42,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.2386
+      },
+      "hi_test": {
+        "words": 520,
+        "errors": 53,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.1019
+      },
+      "mix_dev": {
+        "words": 603,
+        "errors": 438,
+        "empty": 0,
+        "latin": 295,
+        "matched_latin": 0,
+        "wer": 0.7264
+      },
+      "mix_test": {
+        "words": 1939,
+        "errors": 1298,
+        "empty": 0,
+        "latin": 759,
+        "matched_latin": 0,
+        "wer": 0.6694
+      }
+    },
+    "indic_mulaw": {
+      "hi_dev": {
+        "words": 176,
+        "errors": 54,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.3068
+      },
+      "hi_test": {
+        "words": 520,
+        "errors": 57,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "wer": 0.1096
+      },
+      "mix_dev": {
+        "words": 603,
+        "errors": 425,
+        "empty": 0,
+        "latin": 295,
+        "matched_latin": 0,
+        "wer": 0.7048
+      },
+      "mix_test": {
+        "words": 1939,
+        "errors": 1214,
+        "empty": 0,
+        "latin": 759,
+        "matched_latin": 0,
+        "wer": 0.6261
+      }
+    }
+  },
+  "notes": [
+    "Scores are lexical measurements, not word accuracy or medical sensitivity. Errors count substitutions, deletions and insertions.",
+    "Hindi and English mixed speech uses Devanagari plus Latin reference words. IndicConformer writes Devanagari. Latin overlap counts matching Latin words per clip including multiplicity.",
+    "No speed comparisons. The CPU was shared across experiments, and two long benchmark processes were paused during local service checks.",
+    "First service run had a 409 on ending a wait-list entry during background processing. Full reruns passed. A first synthetic staff request was misheard before the narrow fix.",
+    "One earlier model experiment used large-v3-turbo and is not part of the shipped runtime."
+  ]
+}

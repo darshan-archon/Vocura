@@ -38,8 +38,9 @@ SPEECH = {
     "V-01": ["node", "tests/browser/voice-local.mjs"],
     "V-02": ["node", "tests/browser/voice-local.mjs", "hindi"],
     "V-03": ["node", "tests/browser/voice-local.mjs", "mixed"],
+    "spoken-hindi": VOICE+["check_hindi_routes.py"],
 }
-CASES = ["B-01", *WEB, *SPEECH]
+CASES = ["B-01", "speech-safety", *WEB, *SPEECH]
 
 
 def command(args, **env):
@@ -50,7 +51,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", action="append", choices=CASES, help="Repeat to select several checks")
     parser.add_argument("--sound", type=Path, help="Also play a local repeated-sound test WAV, never patient audio")
+    parser.add_argument("--reuse-images", action="store_true",
+                        help="Use existing free test images and the local vocura-voice image without registry access")
     args = parser.parse_args()
+    # API and voice code is bind-mounted in this project. Rebuild for changed
+    # dependencies and rebuild the test web image after browser app changes.
+    ENV["VOCURA_OFFLINE_VOICE_IMAGE"] = "vocura-voice" if args.reuse_images else PROJECT + "-voice"
+    build = ["--no-build", "--pull", "never"] if args.reuse_images else ["--build"]
     wanted = set(args.case or CASES)
     filename = "free-checks-partial.json" if args.case else "free-checks.json"
     report = ROOT / ".runtime" / filename
@@ -84,15 +91,17 @@ def main():
         parser.error("An isolated test project already exists. Finish that run before starting another.")
     save()
     try:
-        command(COMPOSE+["up","--build","-d","--wait","--wait-timeout","140","web"])
+        command(COMPOSE+["up",*build,"-d","--wait","--wait-timeout","140","web"])
         time.sleep(3)
         if "B-01" in wanted:
             run("B-01",API+["check_bilingual.py"],API+["check_booking.py"])
+        if "speech-safety" in wanted:
+            run("speech-safety", API+["check_speech_safety.py"])
         for case, cmd in WEB.items():
             if case in wanted:
                 run(case, cmd)
         if wanted.intersection(SPEECH) or args.sound:
-            command(COMPOSE+["up","--build","-d","--no-deps","--wait","--wait-timeout","120","voice"])
+            command(COMPOSE+["up",*build,"-d","--no-deps","--wait","--wait-timeout","120","voice"])
             for case, cmd in SPEECH.items():
                 if case in wanted:
                     run(case, cmd)

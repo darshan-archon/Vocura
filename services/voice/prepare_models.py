@@ -22,6 +22,15 @@ VOICES = [
 ]
 
 
+INDIC_URL = ("https://huggingface.co/daxpatel235/sherpa-onnx-indicconformer-hi-ctc-int8/"
+             "resolve/a8ffc1367991f55519533c4f83f5bc383a7a35a4")
+INDIC_SHA256 = {
+    "tokens.txt": "152e58dc9469feb8f74fb006245616ad7cd91b3f7a5ace72ec53f970db10c981",
+    "LICENSE": "b6495c84ae27fe11a8578f4bb1145752809d6155ef34090c78fce73132259ee9",
+    "model.int8.onnx": "00da0b531b40ca5e85047d228be4737d3d2b2a7c3b02cb47b43c74a512a7db3e",
+}
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -44,10 +53,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--output', default=os.getenv('SPEECH_MODELS'), help='target directory (default: $SPEECH_MODELS)')
     parser.add_argument('--with-events', action='store_true', help='also prepare the optional audio event model')
+    parser.add_argument('--with-indic', action='store_true', help='prepare the CPU Hindi and Hinglish recognizer')
     args = parser.parse_args(argv)
     if not args.output:
         parser.error('give --output <dir> or set SPEECH_MODELS (no default, so nothing lands on the wrong drive)')
     root = Path(args.output)
+    if args.with_indic:
+        for name, checksum in INDIC_SHA256.items():
+            fetch(f"{INDIC_URL}/{name}", root / "indic-hi" / name, checksum)
     if args.with_events:
         from acoustics import MODEL_URL, MODEL_SHA
         fetch(MODEL_URL, root / 'yamnet.tflite', MODEL_SHA)

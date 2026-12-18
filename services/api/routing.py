@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from speech_rules import mixed_urgent, review_only
+
 URGENT = re.compile(
     r"\b(chest pain|can(?:not|'t) breathe|struggling to breathe|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
@@ -64,6 +66,10 @@ NEGATION = re.compile(r"\b(no|without|denies|do not have|don't have|not an?|not)
 
 def handoff_reason(text):
     text = " ".join(unicodedata.normalize("NFKC", text).casefold().replace("’", "'").split())
+    if review := review_only(text):
+        return review
+    if mixed_urgent(text):
+        return "Urgency or distress"
     matches = list(URGENT.finditer(text))
     if any(not NEGATION.search(text[:m.start()]) for m in matches):
         return "Urgency or distress"

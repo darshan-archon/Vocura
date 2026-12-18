@@ -18,6 +18,19 @@ class StartupValidationTests(unittest.TestCase):
         self.assertIn("SARVAM_API_KEY", str(caught.exception))
         self.assertIn("STT_PROVIDER=local", str(caught.exception))
 
+    def test_indic_hindi_model_is_explicit_and_required_only_when_selected(self):
+        from prepare_models import INDIC_SHA256
+        from providers import INDIC_FILES
+        self.assertEqual(set(INDIC_FILES), set(INDIC_SHA256))
+        env = {"STT_PROVIDER":"local", "LOCAL_HINDI_MODEL":"indic"}
+        with self.assertRaisesRegex(ProviderError, "with-indic"):
+            self.check(env)
+        self.assertEqual(self.check(env, ALL | {ROOT / "indic-hi" / name for name in INDIC_FILES}), "local")
+        with self.assertRaisesRegex(ProviderError, "LOCAL_HINDI_MODEL"):
+            self.check({**env, "LOCAL_HINDI_MODEL":"unknown"})
+        self.assertEqual(self.check({"STT_PROVIDER":"sarvam", "SARVAM_API_KEY":"dummy",
+                                     "LOCAL_HINDI_MODEL":"indic"}, set()), "sarvam")
+
     def test_blank_key_counts_as_missing(self):
         with self.assertRaises(ProviderError):
             self.check({"STT_PROVIDER": "sarvam", "SARVAM_API_KEY": "  "})

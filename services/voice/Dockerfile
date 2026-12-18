@@ -2,6 +2,8 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY worker.py acoustics.py room_roles.py outcome.py providers.py sarvam_keys.py local_speech.py prepare_models.py phone.py check_speech.py check_local_speech.py check_journey.py check_phone.py check_interruption.py check_local_room.py check_acoustics.py ./
+COPY requirements-indic.txt .
+RUN pip install --no-cache-dir -r requirements-indic.txt
+COPY worker.py acoustics.py room_roles.py outcome.py providers.py sarvam_keys.py local_speech.py prepare_models.py phone.py check_speech.py check_local_speech.py check_journey.py check_phone.py check_interruption.py check_local_room.py check_hindi_routes.py check_acoustics.py ./
 RUN python worker.py download-files
 CMD ["python","worker.py","start"]

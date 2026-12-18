@@ -45,6 +45,8 @@ turn, can create a staff review. The API records `audio.unanswered` and returns
 or closed call returns 404. An audio cue alone cannot assign emergency priority or claim
 a staff connection. See the [local checks and limitations](OFFLINE_CHECKS.md).
 
+An active check ignores only transcripts made entirely of cough labels from the voice worker. A typed response still reaches the server. When no check is active, an isolated cough report gets clinical staff review. If additional words accompany a cough, the full turn follows the existing safety path. See the [routing evidence](SPEECH_EVALUATION.md).
+
 ## Staff read and write surfaces
 
 | Path | Contract |

@@ -10,6 +10,9 @@ MODEL_FILES = (
     "en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx.json",
     "hi_IN-pratham-medium.onnx", "hi_IN-pratham-medium.onnx.json",
 )
+INDIC_FILES = ("model.int8.onnx", "tokens.txt", "LICENSE")
+
+
 # Which configuration emits interim (partial) recognition: sarvam only (sarvam.STT interim_results=True); local is final-only. Nothing consumes interim text today
 CAPABILITIES = {
     "local": {"streaming": False, "interim_results": False},  # faster-whisper decodes a finished utterance once
@@ -19,6 +22,13 @@ CAPABILITIES = {
 
 class ProviderError(ValueError):
     """A startup problem whose message names the fix."""
+
+
+def hindi_model(env=os.environ):
+    value = (env.get("LOCAL_HINDI_MODEL") or "small").strip().lower()
+    if value not in ("small", "indic"):
+        raise ProviderError("Set LOCAL_HINDI_MODEL=small or indic")
+    return value
 
 
 def provider_capabilities(provider):
@@ -44,7 +54,11 @@ def check_startup(env=os.environ, exists=os.path.exists):
     fix = f"Run python prepare_models.py --output {root} (or mount a prepared directory at SPEECH_MODELS), or set STT_PROVIDER=sarvam."
     if not exists(root):
         raise ProviderError(f"STT_PROVIDER=local but the speech model directory {root} does not exist. {fix}")
-    missing = [name for name in MODEL_FILES if not exists(root / name)]
+    required = list(MODEL_FILES)
+    if hindi_model(env) == "indic":
+        required.extend("indic-hi/" + name for name in INDIC_FILES)
+        fix += " Include --with-indic for LOCAL_HINDI_MODEL=indic."
+    missing = [name for name in required if not exists(root / name)]
     if missing:
         raise ProviderError(f"STT_PROVIDER=local but {root} is missing: {', '.join(missing)}. {fix}")
     return provider

@@ -1,0 +1,127 @@
+"""Run transcript boundary checks through the real call and handoff routes."""
+from uuid import uuid4
+import unittest
+
+from hindi import normalize_turn
+from routing import handoff_reason
+from speech_rules import review_only
+from test_escalation import ReceptionApiCase
+
+
+class MultilingualRequests(unittest.TestCase):
+    def test_mixed_script_requests(self):
+        examples = {
+            "book the next available appointment": [
+                "please ek appointment book kar do", "मुझे एक appointment book करनी है",
+                "मुझे एक अपॉइंटमेंट book करना है", "मुझे appointment चाहिए",
+                "mujhe ek appointment chahiye", "एक booking बुक करो"],
+            "reschedule": ["mera appointment change kar do", "मेरी appointment reschedule करनी है",
+                           "मुझी अपना समय बडलना है", "मेरा अपॉइंटमें वदलना है", "time badal do"],
+            "check my appointment": ["मेरी booking का time क्या है", "mera appointment ka time batao"],
+            "cancel my appointment": ["मेरी booking cancel कर दो", "appointment cancel karni hai"],
+            "speak to staff": ["mujhe nurse se baat karni hai", "स्टाफ se baat karao", "मुझे न से बात करनी है", "मुझे नस से बात करनी है", "नर्स जी से बात करा दो"],
+        }
+        for expected, phrases in examples.items():
+            for phrase in phrases:
+                with self.subTest(phrase=phrase):
+                    self.assertEqual(normalize_turn(phrase), expected)
+
+    def test_nurse_near_match_only_in_a_request_to_speak(self):
+        self.assertNotEqual(normalize_turn("मेरी नस में दर्द है"), "speak to staff")
+        self.assertEqual(normalize_turn("मुझे नस से बात करनी है सांस नहीं आ रही"), "urgent")
+
+    def test_never_patch_a_negative_or_foreign_detail_into_an_action(self):
+        for phrase in ("appointment cancel mat karo", "booking change nahi karna hai",
+                       "number 120 appointment cancel kar do", "appointment reschedule करनी है नहीं",
+                       "मेरी booking cancel कर दो या नहीं", "please ek appointment book kar do fever",
+                       "not yes confirm", "mujhe booking cancel karni hai 042"):
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(normalize_turn(phrase), ("reschedule", "book the next available appointment",
+                                                         "cancel my appointment", "yes confirm"))
+
+    def test_explicit_signs_in_either_script(self):
+        for phrase in ("seene me pain hai", "chest mein दर्द है", "सीने में pain है", "चेस्ट पेन है",
+                       "meri saans nhi aa rahi", "मुझे सांस लेने में problem है", "saans लेने में दिक्कत है",
+                       "saans nahi le paa rahi", "मुझे breath लेने में तकलीफ है", "मुझे चेस्टपेन है", "आई कांट ब्रीद", "मुझे ब्रीदिंग प्रॉब्लम है", "मुझे सास नहीं आ रही है",
+                       "saans le nahi pa raha", "cant breathe", "breathing problem ho rahi hai",
+                       "my child is choking", "cough cough I am choking",
+                       "नहीं बदलना है, khoon nahi ruk raha", "seene mein dard nahi hai but saans nahi aa rahi"):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(review_only(phrase))
+                self.assertEqual(handoff_reason(phrase), "Urgency or distress")
+
+    def test_only_explicit_denial_enters_review(self):
+        for text in ("no breathing problem", "I am not choking", "मुझे सांस लेने में तकलीफ नहीं है", "मुझे ब्रीदिंग प्रॉब्लम नहीं है",
+                     "saans lene mein dikkat nahi hai", "breathing में problem नहीं है"):
+            self.assertEqual(handoff_reason(text), "Clinical question for staff")
+            self.assertNotEqual(normalize_turn(text), "urgent")
+            self.assertEqual(normalize_turn(text + " लेकिन मुझे सीने में दर्द है"), "urgent")
+        for text in ("I am not breathing", "she is not breathing", "सांस नहीं आ रही"):
+            self.assertEqual(handoff_reason(text), "Urgency or distress")
+
+    def test_cough_labels_are_whole_turns_only(self):
+        for text in ("[coughing]", "Cough, cough!", "(coughs)", "खाँसी खाँसी", "खांसी", "khaansi", "I am coughing", "मुझे खांसी हो रही है"):
+            self.assertEqual(handoff_reason(text), "Clinical question for staff")
+        for text in ("[gasping]", "coughing blood", "cough chest pain", "cough मैं बेहोश हो रही",
+                     "not breathing", "my child won't wake up", "cough help me", "cough 1234"):
+            self.assertIsNone(review_only(text))
+
+
+class TranscriptRoute(ReceptionApiCase):
+    def reset_call(self, language="en-IN"):
+        self.call = uuid4()
+        self.db.execute("INSERT INTO calls(id,language) VALUES (%s,%s)", (self.call,language))
+
+    def test_bounded_review_avoids_urgent_page_even_if_model_would_escalate(self):
+        self.intent.return_value = "staff"
+        for phrase in ("Cough Cough", "[coughing]", "खांसी खांसी", "मुझे खांसी है",
+                       "I have a cough", "can I update my emergency contact number",
+                       "मेरा emergency contact बदलना है", "seene mein dard nahi hai",
+                       "मेरे सीने में दर्द नहीं है", "this is not an emergency"):
+            with self.subTest(phrase=phrase):
+                self.reset_call()
+                self.assertNotIn("112", self.turn(phrase))
+                self.assertNotEqual(self.packet()["urgency"], "Urgent")
+                self.assertIsNone(self.db.execute("SELECT triage_at FROM handoffs WHERE call_id=%s",
+                                                (self.call,)).fetchone()[0])
+        # Only the explicit English denial keeps contextual screening.
+        self.intent.assert_called_once_with("this is not an emergency")
+
+    def test_duplicate_sound_turn_cannot_book_or_upgrade_a_review(self):
+        self.offer()
+        key = uuid4()
+        self.intent.return_value = "staff"
+        answer = self.turn("Cough cough", key)
+        self.assertEqual(self.turn("Cough cough", key), answer)
+        self.turn("Cough cough")
+        self.assertNotEqual(self.packet()["urgency"], "Urgent")
+        self.assertEqual(self.db.execute("SELECT paused,offered FROM calls WHERE id=%s",
+                                        (self.call,)).fetchone(), (True, None))
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        self.turn("मेरे chest में pain है")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_other_clauses_overrule_a_contact_denial_or_caption(self):
+        for text in ("update my emergency contact but I can't breathe", "cough, cough, I have chest pain",
+                     "खांसी खांसी लेकिन सांस नहीं आ रही", "no chest pain but saans lene mein dikkat hai",
+                     "seene mein dard nahi hai but my child is choking", "staff please, chest mein dard hai",
+                     "जी हाँ पुष्टि करें पर सांस लेने में problem है", "I am not breathing"):
+            with self.subTest(text=text):
+                self.reset_call("hi-IN")
+                self.turn(text)
+                self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_declared_concern_is_still_screened(self):
+        self.intent.return_value = "staff"
+        self.turn("I have a cough and something is badly wrong")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_called_once()
+
+    def test_mixed_change_starts_verification_but_cannot_confirm(self):
+        self.reset_call("hi-IN")
+        self.assertIn("हर अंक अलग बोलें", self.turn("मेरी appointment reschedule करनी है"))
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        self.turn("appointment change kar do par meri saans nahi aa rahi")
+        self.assertEqual(self.packet()["urgency"], "Urgent")

@@ -8,6 +8,10 @@ The hospital must review the wording, escalation policy, privacy, staffing, timi
 before any use with patients. No real phone line, external messaging service or clinical assessment
 was involved in the local run.
 
+## Follow-up on cough alerts
+
+The [speech evaluation](SPEECH_EVALUATION.md) covers the follow-up fix. Cough-only captions during an active check do not answer it. An isolated cough transcript outside a check routes to staff review. An additional warning still takes precedence. The initial false alert is retained below as historical evidence.
+
 ## What the audio check does
 
 Enable `VOCURA_AUDIO_CHECKS=1` only for the demo after preparing the model. The default is off.
@@ -55,7 +59,8 @@ Run from the repository root in PowerShell.
 
 ```powershell
 npm.cmd --prefix tests/browser ci
-python services/voice/prepare_models.py --output .runtime/speech-models --with-events
+python services/voice/prepare_models.py --output .runtime/speech-models --with-events --with-indic
+$env:LOCAL_HINDI_MODEL = "indic"
 python tests/free_checks.py
 ```
 
@@ -77,7 +82,7 @@ It does not count as a two-device result.
 For the regular local demo set `STT_PROVIDER=local`, `SPEECH_MODELS_DIR=./.runtime/speech-models`
 and `VOCURA_AUDIO_CHECKS=1` in the ignored `.env`. Recreate the voice worker after
 updating the API. Set `VOCURA_AUDIO_CHECKS=0` and recreate the worker to disable the check.
-Provider settings in the example file are independent of the isolated test stack.
+Set `LOCAL_HINDI_MODEL=indic` in the ignored file after preparing the optional weights. The default `small` keeps the existing Whisper-only configuration usable.
 
 ## Controlled speech levels
 

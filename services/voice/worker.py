@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import re
 import sys
 from uuid import uuid4
 
@@ -74,6 +75,13 @@ def interrupted_assistant(item):
     return getattr(item, "role", None) == "assistant" and bool(getattr(item, "interrupted", False))
 
 
+# Only while an actual communication check is pending. A transcript with
+# any other word (especially "help", choking or breathing trouble) is a turn.
+COUGH_CAPTION = re.compile(
+    r"(?:[\s.,!?…\[\]()*।-]*(?:cough(?:ing|s)?|खाँसी|खांसी|खाँसना|खांसना|kha+nsi)"
+    r"(?=$|[\s.,!?…\[\]()*।-]))+[\s.,!?…\[\]()*।-]*", re.I)
+
+
 class Receptionist(Agent):
     def __init__(self, room, language, vad):
         super().__init__(instructions="Speak only the verified booking response.")
@@ -86,6 +94,7 @@ class Receptionist(Agent):
         self.takeovers = 0
         self.checked_in = False
         self.audio_monitor = None
+        self.audio_pending = False
         self.turn_count = 0
 
     def can_listen(self):
@@ -93,6 +102,14 @@ class Receptionist(Agent):
                 and self.session.agent_state == "listening")
 
     async def audio_check(self, cue, publication):
+        if self.audio_pending:
+            return
+        try:
+            await self._audio_check(cue, publication)
+        finally:
+            self.audio_pending = False
+
+    async def _audio_check(self, cue, publication):
         # The API also checks typed replies, call state, elapsed time and prior actions.
         url = f"http://api:8000/internal/calls/{self.room.name}/audio-check"
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
@@ -108,6 +125,7 @@ class Receptionist(Agent):
                         or publication.muted or not self.can_listen()):
                     return
                 self.checked_in = True
+                self.audio_pending = True
                 words = ("क्या आप मुझे सुन पा रहे हैं? कृपया जवाब दें। जवाब नहीं मिला तो मैं स्टाफ को बुलाऊँगी।"
                          if self.hindi else "Can you hear me? Please respond. If I don't hear back, I'll ask staff to help.")
                 handle = self.session.say(words, allow_interruptions=True, add_to_chat_ctx=False)
@@ -225,6 +243,10 @@ class Receptionist(Agent):
 
     async def on_user_turn_completed(self, turn_ctx, new_message):
         if self.human_in_control():
+            raise StopResponse()
+        # Local ASR may caption the very sound that started this check. It
+        # cannot answer the question, restart the deadline or trip the model.
+        if self.audio_pending and COUGH_CAPTION.fullmatch(new_message.text_content or ""):
             raise StopResponse()
         self.checked_in = False
         self.turn_count += 1

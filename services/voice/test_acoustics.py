@@ -40,6 +40,37 @@ class PatternTests(TestCase):
 
 
 class WorkflowTests(IsolatedAsyncioTestCase):
+    async def test_cough_caption_cannot_answer_an_active_check(self):
+        import worker
+        agent = worker.Receptionist(SimpleNamespace(name="fixture",remote_participants={}), "en-IN", Mock())
+        agent.audio_pending = agent.checked_in = True
+        for phrase in ("Cough Cough", " [COUGHING] ", "खांसी, खांसी।", "(coughs)", "खाँसी"):
+            with self.assertRaises(worker.StopResponse):
+                await agent.on_user_turn_completed(None, SimpleNamespace(text_content=phrase))
+            self.assertTrue(agent.checked_in)
+            self.assertEqual(agent.turn_count, 0)
+
+    async def test_ordinary_turn_and_any_extra_word_always_reach_server(self):
+        import os
+        import worker
+        agent = worker.Receptionist(SimpleNamespace(name="fixture",remote_participants={}), "hi-IN", Mock())
+        session = Mock()
+        with patch.object(worker.Receptionist,"session",new_callable=PropertyMock,return_value=session), \
+                patch.dict(os.environ,SERVICE_TOKEN="fixture"), patch("worker.httpx.AsyncClient") as client:
+            response = Mock()
+            response.json.return_value = {"reply":""}
+            post = AsyncMock(return_value=response)
+            client.return_value.__aenter__.return_value.post = post
+            for active, phrase in [(False,"Cough Cough"), (True,"cough help"), (True,"cough chest pain"),
+                                   (True,"खांसी साँस नहीं आ रही"), (True,"gasping"), (True,"I can hear you")]:
+                agent.audio_pending = active
+                with self.assertRaises(worker.StopResponse):
+                    await agent.on_user_turn_completed(None, SimpleNamespace(text_content=phrase))
+                self.assertEqual(post.await_args.kwargs["json"]["text"], phrase)
+            self.assertEqual(post.await_count, 6)
+            self.assertEqual(agent.turn_count, 6)
+
+
     async def test_filter_staff_and_non_microphone_sources(self):
         from livekit import rtc
         m=Monitor(None,lambda:True,AsyncMock())
@@ -73,6 +104,7 @@ class WorkflowTests(IsolatedAsyncioTestCase):
                 post=AsyncMock(side_effect=responses)
                 client.return_value.__aenter__.return_value.post=post
                 await agent.audio_check("repeated_sound",publication)
+                self.assertFalse(agent.audio_pending)
                 self.assertEqual(post.await_count,2 if action=="none" else 1)
                 self.assertEqual(session.say.call_count,2 if action=="none" else 1)
                 self.assertEqual(post.await_args_list[0].kwargs["json"],{"cue":"repeated_sound"})

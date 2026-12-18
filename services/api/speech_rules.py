@@ -1,0 +1,82 @@
+"""Narrow multilingual routing rules shared by the API and the routing checks."""
+import re
+import unicodedata
+
+from safety import DENIAL
+
+
+def surface(text):
+    text = unicodedata.normalize("NFC", text.casefold().replace("’", "'"))
+    return " ".join("".join(c if c == "'" or unicodedata.category(c)[0] in "LMN" else " "
+                            for c in text).split())
+
+
+# Whole utterances only. An extra word voids the exception, including a symptom,
+# a third-party report, an instruction or a denial followed by a second cue.
+COUGH = r"(?:cough(?:s|ing)?|खांसी|खाँसी|खाँसना|खांसना|kha+nsi|khasi)"
+COUGH_ONLY = re.compile(
+    rf"{COUGH}(?: {COUGH})*|(?:i have|i've got|i have got) (?:a )?cough|"
+    r"(?:i am|i'm) coughing|(?:मुझे )?खा[ँं]?सी (?:है|आ रही है|हो रही है)|"
+    r"(?:mujhe )?kha+nsi (?:hai|aa rahi hai|ho rahi hai)"
+)
+CONTACT = re.compile(
+    r"(?:(?:please|can i|how do i|i need to|i want to) )?(?:change|add|update|edit|remove) "
+    r"(?:my |the )?emergency contact(?: number| details)?(?: please)?|"
+    r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|इमरजेंसी कॉन्टैक्ट)(?: नंबर| number)? "
+    r"(?:बदलना है|बदलें|अपडेट करना है|badalna hai|update karna hai)"
+)
+# Keep explicit denials for a person to review. Never consume 'not breathing',
+# 'no pulse', 'can't breathe', or a denial that includes another clause.
+DENIED_ONLY = re.compile(
+    r"(?:(?:i have no|no|i (?:don't|do not) have) (?:any )?(?:chest pain|difficulty breathing|trouble breathing)|"
+    r"(?:i am|i'm|he is|she is|he's|she's) not (?:choking|gasping|having trouble breathing)|"
+    r"(?:(?:i have|there is) )?no breathing problems?|"
+    r"(?:मुझे )?(?:ब्रीदिंग (?:प्रॉब्लम|प्राब्लम|problem)|चेस्ट ?पेन) (?:नहीं|नही) है|"
+    r"(?:(?:it is|it's|this is) )?not (?:an emergency|urgent)|"
+    r"(?:(?:मुझे|mujhe) )?(?:सांस|साँस|saans|sans|breathing) (?:लेने |lene )?(?:में|मे|me|mein) "
+    r"(?:दिक्कत|तकलीफ़?|परेशानी|dikkat|takleef|problem) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
+    r"(?:(?:मुझे|मेरे|मेरी|mujhe|mere|meri) )?"
+    r"(?:सीने|छाती|seene|sine|chest)(?: में| मे| me| mein| mai)? (?:कोई |koi )?(?:दर्द|dard|pain) "
+    r"(?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
+    r"(?:यह |ये |ye |yeh )?(?:emergency|इमरजेंसी|आपातकाल) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?)"
+)
+
+
+def review_only(text):
+    words = surface(text)
+    if CONTACT.fullmatch(words):
+        return "Caller requested staff"
+    if COUGH_ONLY.fullmatch(words) or DENIED_ONLY.fullmatch(words):
+        return "Clinical question for staff"
+    return None
+
+
+# Mixed ASR scripts are normal on one call. Parse explicit phrases, never
+# rewrite isolated English/Hindi words inside a name, number or confirmation.
+CHEST = r"(?:chest|छाती|सीने|seene|seena|sine|chh?ati|चेस्ट)"
+IN = r"(?:me|mein|mai|men|में|मे)"
+NO = r"(?:nahi[n]?|nhi|nai|नहीं|नही)"
+PAIN = r"(?:dard|दर्द|pain|पेन)"
+BREATH = r"(?:sa+ns|सांस|साँस|श्वास|breath|breathing|ब्रीदिंग)"
+MIXED_URGENT = re.compile(
+    rf"(?:^| ){CHEST}(?: {IN})? (?:(?:bahut |बहुत )?(?:tez|तेज|ज़्यादा|zyada|severe) )?{PAIN}(?: |$)|"
+    rf"(?:^| ){BREATH} (?:(?:bilkul|बिल्कुल|बिलकुल) )?{NO}(?: |$)|"
+    rf"(?:^| ){BREATH} (?:le|ले|aa|आ) {NO}(?: |$)|"
+    rf"(?:^| ){BREATH} (?:(?:lene|लेने) )?{IN} (?:बहुत |bahut |kaafi |काफी )?"
+    r"(?:dikk?at|takli+f|takleef|pareshani|problem|mushkil|दिक्कत|तकलीफ़?|प्रॉब्लम|मुश्किल)(?: |$)|"
+    r"(?:^| )(?:sa+ns (?:phool|ful|ruk|atak)|dam ghut|dum ghut|breathing problem|"
+    r"सांस फूल|साँस फूल|चेस्ट ?पेन|सास (?:नहीं|नही) (?:आ|ले)|खून रुक नहीं|khoon ruk nahi|khoon nahi ruk|"
+    r"ब्रीदिंग (?:प्रॉब्लम|प्राब्लम|problem)|(?:कैंट|कान्ट|कांट|कैन नॉट) (?:ब्रीद|ब्रीथ)|"
+    r"(?:i am|i'm|he is|she is|he's|she's|is) choking|choking on|choking|"
+    r"(?:he|she|they|i) (?:cannot|can't|cant) breathe|cant breathe|gasping for air)(?: |$)"
+)
+
+
+def mixed_urgent(text):
+    words = surface(text)
+    if DENIED_ONLY.fullmatch(words):
+        return False
+    # Strip only the explicitly negated cue. Remaining clauses still count.
+    words = DENIAL.sub(" ", words)
+    words = re.sub(rf"{CHEST}(?: {IN})? {PAIN} {NO}(?: है| hai)?(?= |$)", " ", words)
+    return bool(MIXED_URGENT.search(words))

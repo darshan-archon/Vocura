@@ -63,6 +63,7 @@ from visits import update_visit, close_callback, migrate_callbacks, callback_sum
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
 from hindi import clean, localize, normalize_turn
+from speech_rules import review_only
 from active_calls import active_calls
 
 
@@ -928,8 +929,18 @@ BOOKING_HINDI = frozenset("स्लॉट बुक संदर्भ".split()
 
 def reply_for(db, turn, offered, paused, language="en-IN"):
     words = normalize_turn(turn.text)
-    reason = handoff_reason(DENIAL.sub(" ", words))
-    if reason == "Urgency or distress" or DISTRESS.search(DENIAL.sub(" ", words)):
+    # The model groups clinical concerns and emergencies under "staff".
+    # These whole-utterance cases cannot on their own justify an urgent page.
+    review = review_only(turn.text)
+    if review and paused:
+        return ""
+    screened = DENIAL.sub(" ", words)
+    # Preserve contextual screening of an explicit English denial. Even if
+    # the model selects staff for that exact denial it remains a review.
+    reason = handoff_reason(screened)
+    if review and screened == words:
+        return request_handoff(db, turn.call_id, review)
+    if reason == "Urgency or distress" or DISTRESS.search(screened):
         if paused:
             triage.assign(db, turn.call_id)
             return ""
@@ -1008,6 +1019,8 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
             return "" if paused else request_handoff(db, turn.call_id, "Safety screening unavailable")
     if intent == "staff":
+        if review:
+            return request_handoff(db, turn.call_id, review)
         if paused:
             triage.assign(db, turn.call_id)
             return ""

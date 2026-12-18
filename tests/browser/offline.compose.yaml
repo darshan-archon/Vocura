@@ -6,6 +6,7 @@ services:
       OLLAMA_URL: http://host.docker.internal:11434
     volumes: ["../../services/api:/app:ro"]
   voice:
+    image: ${VOCURA_OFFLINE_VOICE_IMAGE:-vocura-free18-voice}
     build: ../../services/voice
     network_mode: service:livekit
     depends_on:
@@ -17,6 +18,7 @@ services:
       SERVICE_TOKEN: ${VOCURA_TEST_SECRET}
       SPEECH_MODELS: /models
       VOCURA_AUDIO_CHECKS: "1"
+      LOCAL_HINDI_MODEL: ${LOCAL_HINDI_MODEL:-small}
       STT_PROVIDER: local
       TEST_STAFF_LOGIN: trial1
       TEST_STAFF_PASSWORD: ${VOCURA_TEST_SECRET}

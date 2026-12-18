@@ -6,6 +6,21 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Human speech and alert routing
+
+The [18 December speech pass](SPEECH_EVALUATION.md) adds separate checks for communication
+recovery, ordinary clinical review and English, Hindi and mixed-script warning signs.
+The [aggregate results](evaluation/speech-2026-12-18.json) cover 64 public recordings, 23 targeted
+API routing cases, nine synthetic spoken probes, two cough replays and the browser and room
+journeys. All 23 targeted decisions matched the expected priority after the fixes, including
+14 urgent examples. On the previous version nine reviews were escalated and two urgent examples
+only reached review. These examples are a regression set, not a clinical accuracy estimate.
+
+The latest service suites passed 372 API, 36 hospital and 52 voice tests.
+The API runner still reports 161 passes and 14 external rows. SP-01, SP-03, V-02 and V-03
+passed with the new Hindi recognizer. No additional requirement is marked complete and the
+combined 175-scenario count below remains unchanged. Other scenarios retain their dated evidence.
+
 ## Offline verification
 
 On 18 December 2026 the API runner passed **161 of 175** scenarios and left 14 for other environments.
