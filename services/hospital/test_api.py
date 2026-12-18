@@ -96,6 +96,20 @@ class PatientTests(HospitalCase):
         locked = self.client.post(url, json={"date_of_birth": "1990-03-12"})
         self.assertEqual((locked.status_code, locked.json()["error"]), (429, "locked"))
 
+    def test_simultaneous_first_visits_get_one_patient_number(self):
+        from concurrent.futures import ThreadPoolExecutor
+        phone = "94" + str(uuid4().int)[:8]
+        def register(i):
+            response = self.client.post("/api/v1/patients", headers={"Idempotency-Key":str(uuid4())},
+                json={"full_name":"Meera Joshi" if i % 2 else "MEERA JOSHI", "date_of_birth":"1992-08-14",
+                      "phone":phone, "language":"en"})
+            response.raise_for_status()
+            return response.json()
+        with ThreadPoolExecutor(8) as pool:
+            results = list(pool.map(register, range(8)))
+        self.assertEqual(len({r["id"] for r in results}), 1)
+        self.assertEqual(sum(r["created"] for r in results), 1)
+
     def test_registration_gives_a_number_by_sms_and_is_not_duplicated(self):
         patient, phone = self.patient()
         mrn = self.db.execute("SELECT mrn, registered_via FROM patients WHERE id=%s", (patient,)).fetchone()

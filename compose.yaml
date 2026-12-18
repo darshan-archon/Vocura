@@ -96,6 +96,7 @@ services:
       # Connected to the hospital system by default. Set HOSPITAL_API_URL= (empty) in .env to use Vocura's own
       # two clinics instead. The address reaches the server process only, so `docker compose exec api python -m
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
+      MAX_ACTIVE_CALLS: ${MAX_ACTIVE_CALLS:-12}
       HOSPITAL_SYSTEM_URL: ${HOSPITAL_API_URL-http://hospital:8100}
       HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
       # Optional: an ntfy topic address (https://ntfy.sh/<private-topic>) to push urgent-caller alerts to phones.
@@ -154,6 +155,8 @@ services:
       VOCURA_HYBRID_AUTO_EN: ${VOCURA_HYBRID_AUTO_EN:-0}
       VOCURA_FREE_STT_SECONDS: ${VOCURA_FREE_STT_SECONDS:-0}
       VOCURA_FREE_STT_DB: /speech-budget/usage.sqlite3
+      VOCURA_VOICE_IDLE: ${VOCURA_VOICE_IDLE:-1}
+      VOCURA_HI_EXPANSION: ${VOCURA_HI_EXPANSION:-0}
       SPEECH_MODELS: /models
       LOCAL_HINDI_MODEL: ${LOCAL_HINDI_MODEL:-small}
       VOCURA_AUDIO_CHECKS: ${VOCURA_AUDIO_CHECKS:-0}

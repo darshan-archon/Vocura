@@ -143,6 +143,8 @@ I could not confirm the outcome of that request. | उस अनुरोध क
 Your request is still being processed. | आपका अनुरोध अभी प्रक्रिया में है।
 I will not make another booking on my own. | अपने आप कोई दूसरी बुकिंग नहीं की जाएगी।
 Say speak to staff and they will check. | कहें, स्टाफ से बात कराएँ, वे जाँच कर देंगे।
+I could not hear clearly. | मुझे साफ़ सुनाई नहीं दिया।
+I have requested urgent staff help. | मैंने स्टाफ को तुरंत मदद के लिए बुलाया है।
 I could not understand that. | मुझे समझ नहीं आया।
 Please repeat the whole request or say staff. | कृपया पूरी बात फिर से कहें या स्टाफ बोलें।
 How can I help you today? | आज मैं आपकी क्या मदद कर सकती हूँ?
@@ -167,7 +169,7 @@ Your {clinic} appointment is confirmed. | {clinic} में आपके अप
 The details are in a text message to your phone. | पूरी जानकारी आपके फ़ोन पर मैसेज से भेज दी गई है।
 On the day, please come to {location}. | मुलाक़ात के दिन कृपया {location} आएँ।
 The next available time for {clinic} with {doctor} is {slot} India time. | {doctor} के साथ {clinic} में अगला उपलब्ध समय {slot} भारतीय समय है।
-Can I have the mobile number registered with the hospital? | अस्पताल में दर्ज मोबाइल नंबर क्या है?
+What mobile number should I check for the patient? | मरीज का मोबाइल नंबर क्या है?
 Please say it one digit at a time. | कृपया एक-एक अंक करके बोलें।
 Please say the ten digit mobile number, one digit at a time. | कृपया दस अंकों का मोबाइल नंबर एक-एक अंक करके बोलें।
 What is the patient's date of birth? | मरीज की जन्म तिथि क्या है?
@@ -252,3 +254,16 @@ Please keep this number. | कृपया यह नंबर संभाल�
 For your security, I requested a six digit code for the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर छह अंकों का कोड भेजने का अनुरोध किया है।
 Do you want to check or change the time? | आप समय जानना चाहते हैं या बदलना चाहते हैं?
 Say check my appointment or reschedule. | कहें, मेरी बुकिंग बताएं, या मेरा अपॉइंटमेंट बदलना है।
+
+Which doctor would you like in {clinic}: {doctors}? | {clinic} में आप किस डॉक्टर से मिलना चाहेंगे, {doctors}?
+Say a name or say earliest. | किसी डॉक्टर का नाम बताएं या कहें, सबसे पहले।
+You can also name another doctor or department. | आप किसी और डॉक्टर या विभाग का नाम भी बता सकते हैं।
+There are no available slots with {doctor}. | {doctor} के पास अभी कोई समय खाली नहीं है।
+Please name a doctor in {clinic}: {doctors}. | कृपया {clinic} में से एक डॉक्टर का नाम बताएं, {doctors}।
+Say speak to staff to change departments. | विभाग बदलने के लिए कहें, स्टाफ से बात कराएँ।
+You can describe the problem or say what you need checked. | अपनी परेशानी या जो जाँच करवानी है, उसके बारे में बताएं।
+For example, say eye checkup, hearing test, or speak to staff. | जैसे आँखों की जाँच, सुनने की जाँच, या कहें, स्टाफ से बात कराएँ।
+The hospital directory lists {doctors} in {clinic}. | अस्पताल की सूची में {clinic} के लिए {doctors} हैं।
+To book, say a name or say earliest. | अपॉइंटमेंट के लिए किसी डॉक्टर का नाम बताएं या कहें, सबसे पहले।
+You can also ask for staff. | आप स्टाफ से भी बात कर सकते हैं।
+I could not find that service in the hospital directory. | अस्पताल की सूची में यह सेवा नहीं मिली।

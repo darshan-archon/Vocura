@@ -272,7 +272,7 @@ class HospitalViewTests(DeskCase):
                          {"connected": True, "enabled": True, "problem": None})
         self.assertEqual(self.hospital.sources[-1], ("GET", "/schedule", "desk"))
         self.new_call()
-        self.assertIn("Say yes confirm to book", self.turn("eye clinic tomorrow morning"))
+        self.assertIn("Say yes confirm to book", self.turn("eye clinic tomorrow morning earliest"))
         self.turn("yes confirm")
         self.assertIn(("POST", "/appointments", "call"), self.hospital.sources)
 

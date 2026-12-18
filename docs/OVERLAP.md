@@ -2,6 +2,13 @@
 
 18 December 2026 · Darshan’s Vocura · starting point fd12744 · synthetic demo and noncommercial research
 
+## Follow-up
+
+The [directory and load pass](DOCTOR_CHOICE.md) supersedes the three local Qwen-dependent outcomes
+below. The same saved warning transcripts now route by deterministic rules. It also records an
+additional eight-clip matched study, per-clip variation and a three-room local burst.
+The original results remain below for comparison.
+
 ## Measured recognition
 
 We decoded the same 72 audio inputs once per provider. The 24 primary recordings are human speech.

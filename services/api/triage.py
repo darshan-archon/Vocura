@@ -24,7 +24,10 @@ RELEASE = """fallback_at=clock_timestamp(), joined_at=NULL, lost_at=NULL, accept
              accepted_by=NULL, media_identity=NULL, claim_session=NULL, confirmed_at=NULL, attempt=gen_random_uuid()"""
 
 
-def assign(db, call):
+UNCLEAR = "Possible urgent warning in unclear speech. Verify with caller"
+
+
+def assign(db, call, *, uncertain=False):
     """Mark the handoff urgent exactly once, including on a routine-to-urgent upgrade, and alert every desk."""
     # A joined responder must not be ejected by an urgent upgrade. An
     # unjoined or lost claim still goes back to all desks with a fresh attempt.
@@ -34,8 +37,9 @@ def assign(db, call):
     if not current:
         return
     change = "fallback_at=clock_timestamp()" if current[0] else RELEASE
-    row = db.execute("""UPDATE handoffs SET reason='Urgency or distress', triage_at=clock_timestamp(),
-        assigned_nurse=NULL, """ + change + " WHERE call_id=%s RETURNING call_id", (call,)).fetchone()
+    row = db.execute("""UPDATE handoffs SET reason=%s, triage_at=clock_timestamp(),
+        assigned_nurse=NULL, """ + change + " WHERE call_id=%s RETURNING call_id",
+        (UNCLEAR if uncertain else "Urgency or distress", call)).fetchone()
     if row:
         audit.record(db, call, "handoff.alerted", desks=True)
 

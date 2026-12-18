@@ -112,6 +112,8 @@ def main():
     parser.add_argument("--kind", choices=["screening", "guide"], default="screening",
                         help="screening: words the safety screen sends to the model; guide: a hospital guide question")
     args = parser.parse_args()
+    if any(not 1 <= int(n) <= 90 for n in args.sizes.split(",")):
+        raise ValueError("Choose between 1 and 90 admitted synthetic callers")
     schema = "concurrency_" + uuid4().hex[:12]
     with psycopg.connect() as db:
         db.execute("CREATE SCHEMA " + schema)
@@ -122,6 +124,10 @@ def main():
     if not args.gate:
         api.env["MODEL_CONCURRENCY"] = "100"
     api.env["MODEL_TIMEOUT_SECONDS"] = "60"
+    # All joins come from one synthetic test address. The aggregate across
+    # rounds must not hit the separate rate-limit or admission tests.
+    api.env.update(MAX_CALLS_PER_MINUTE="1000", CALLS_PER_ADDRESS_PER_MINUTE="0",
+                   CALLS_PER_DEVICE_PER_MINUTE="0")
     try:
         api.start()
         print(json.dumps({"kind": args.kind, "model_delay_s": DELAY, "model_limit": api.env.get("MODEL_CONCURRENCY", "default")}))

@@ -480,6 +480,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS day_requests_one ON day_requests(his_appointme
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS wants_day date;
 -- The caller asked about times on this call: their screen shows the free times (public: doctor, department, time).
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS slots_asked boolean NOT NULL DEFAULT false;
+-- A routing default is not a patient selection. Only named / any are resolved choices.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS doctor_choice text
+    CHECK (doctor_choice IN ('doctor','department','named','any'));
 -- Earlier calls added for a demo by seed_calls.py, so they can be taken out again.
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS seeded boolean NOT NULL DEFAULT false;
 

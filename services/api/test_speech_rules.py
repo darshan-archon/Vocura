@@ -163,6 +163,37 @@ class TranscriptRoute(ReceptionApiCase):
                 self.assertEqual(self.packet()["urgency"], "Urgent")
         self.intent.assert_not_called()
 
+    def test_unclear_voice_is_urgent_verification_without_model_even_with_pending_offer(self):
+        from triage import UNCLEAR
+        for words in ("लेरी जेस्ट में तेल है", "मुझे बिंग में प्रॉब्लम है", "मुझे बिडिंग में प्रॉब्लम है",
+                      "मैरी जस्ट में पेन है", "मुझे बीटिंग में प्रॉब्लम है"):
+            with self.subTest(words=words):
+                self.reset_call()
+                self.offer()
+                self.intent.side_effect = AssertionError("Qwen cannot be required")
+                key = uuid4()
+                result = self.turn(words, key)
+                self.assertEqual(self.turn(words, key), result)
+                self.assertIn("112", result)
+                alert = self.packet()
+                self.assertEqual((alert["reason"], alert["urgency"]), (UNCLEAR, "Urgent"))
+                self.assertEqual(self.db.execute("""SELECT paused, offered,
+                    EXISTS(SELECT 1 FROM bookings b WHERE b.call_id=c.id),
+                    (SELECT count(*) FROM call_events e WHERE e.call_id=c.id AND kind='handoff.alerted')
+                    FROM calls c WHERE id=%s""", (self.call,)).fetchone(), (True, None, False, 1))
+                self.intent.assert_not_called()
+                self.intent.side_effect = None
+
+    def test_voice_confusions_are_bounded_and_do_not_override_other_warnings(self):
+        from speech_rules import uncertain_warning
+        for phrase in ("मुझे बिलिंग में प्रॉब्लम है", "मुझे बुकिंग में प्रॉब्लम है",
+                       "मुझे बिंग में प्रॉब्लम नहीं है", "मुझे बिंग में प्रॉब्लम है वेबसाइट पर",
+                       "चेस्ट में तेल", "लेरी", "मुझे बिडिंग में प्रॉब्लम है मत करो"):
+            self.assertFalse(uncertain_warning(phrase))
+        self.reset_call("hi-IN")
+        self.assertIn("112", self.turn("मुझे बिंग में प्रॉब्लम नहीं है लेकिन सांस नहीं आ रही"))
+        self.assertEqual(self.packet()["reason"], "Urgency or distress")
+
     def test_short_vowel_chest_warning_preempts_offer_or_denial(self):
         self.reset_call()
         self.offer()

@@ -1,5 +1,11 @@
 # Vocura | Hospital reception
 
+[Finding a doctor, registering and changing a visit](docs/DOCTOR_CHOICE.md) covers the connected
+hospital. Try “Which doctor should I see?” followed by “hearing test”, or ask for a doctor
+by name. The directory is public. Booking still requires identification and a separate confirmation.
+For the tested three-room local configuration use `VOCURA_VOICE_IDLE=3` and `MAX_ACTIVE_CALLS=3`
+together after checking available memory.
+
 [Indian English, overlap and distress checks](docs/OVERLAP.md) covers the matched speech study,
 automatic check-ins, booking consent, and what still needs physical devices. Run
 `python tests/check_running_release.py` before demonstrating a running Compose stack.

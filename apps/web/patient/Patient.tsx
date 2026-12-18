@@ -269,6 +269,7 @@ export default function Patient() {
         {active && current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'}
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
           onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
+          selection={statusLost ? null : progress?.selection}
           attempt={attempt} transfer={transfer} activity={caption?.text ?? ''}
           onCallback={message => {setNotice(message); void end()}}
           onLine={(id,who,text) => {setCaption({who,text}); setHistory(old => [...old,{id,who,text}])}}/>}

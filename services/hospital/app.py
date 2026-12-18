@@ -239,6 +239,9 @@ def name_key(name):
 
 def register(db, full_name, date_of_birth, phone, sex, language, via):
     """Register a patient, or return the existing record for the same person on the same phone."""
+    # Concurrent requests can carry different idempotency keys. Serialize
+    # lookup and insert within their transactions, including desk registration.
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 8119))", (phone,))
     existing = db.execute("""SELECT id, mrn FROM patients WHERE phone=%s AND date_of_birth=%s
         AND lower(regexp_replace(full_name, '\\s+', ' ', 'g'))=%s""", (phone, date_of_birth, name_key(full_name))).fetchone()
     if existing:

@@ -4,13 +4,17 @@ import {createRoot} from 'react-dom/client'
 import '../../../apps/web/styles/tokens.css'
 import '../../../apps/web/styles/base.css'
 import '../../../apps/web/styles/patient.css'
+import Assistance from '../../../apps/web/patient/Assistance'
 import FreeTimes, {type Times} from '../../../apps/web/patient/FreeTimes'
 import VisitSlip, {type Progress} from '../../../apps/web/patient/VisitSlip'
 
 const root = createRoot(document.getElementById('root')!)
 ;(window as any).show = ({times, progress, lang = 'en'}: {times?: Times, progress?: Progress, lang?: 'en' | 'hi'}) => {
   root.render(<div className="pt" lang={lang}><main className="pt-main">
-    <div className="call-col">{times && <FreeTimes times={times} lang={lang}/>}</div>
+    <div className="call-col">{progress?.selection && <Assistance
+      access={{call: 'fixture', secret: 'synthetic'}} hi={lang === 'hi'} selection={progress.selection}
+      room={{localParticipant:{isMicrophoneEnabled: true}} as any} queued={false} transfer="" activity=""
+      onLine={() => {}} onCallback={() => {}} onUrgent={() => {}}/>}{times && <FreeTimes times={times} lang={lang}/>}</div>
     <aside className="side"><VisitSlip lang={lang} active progress={progress ?? null} staff=""/></aside>
   </main></div>)
 }

@@ -104,6 +104,20 @@ MIXED_URGENT = re.compile(
 )
 
 
+# Observed Hindi ASR confusions, never a symptom reconstruction. Restrict
+# to a complete first-person spoken report. "Billing", denials and longer
+# utterances must take the normal screening path. A false match is still
+# possible (e.g. a literal reference to Bing), so tell the desk to verify.
+UNCERTAIN_WARNING = re.compile(
+    r"(?:मेरी|मेरे|लेरी|मैरी) (?:जेस्ट|जस्ट|चेस्ट|चस्ट) में (?:तेल|पेन|पीन) है|"
+    r"मुझे (?:बिंग|बींग|बिडिंग|बीडिंग|बीटिंग|ब्रीडिंग) में (?:प्रॉब्लम|प्राब्लम|problem) है"
+)
+
+
+def uncertain_warning(text):
+    return bool(UNCERTAIN_WARNING.fullmatch(surface(text)))
+
+
 def mixed_urgent(text):
     words = surface(text)
     if DENIED_ONLY.fullmatch(words):

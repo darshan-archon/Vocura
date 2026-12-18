@@ -37,6 +37,8 @@ class MaskedReplay(ReceptionApiCase):
                         source, = self.db.execute("SELECT decided_by FROM turns WHERE call_id=%s",
                                                   (self.call,)).fetchone()
                         sources[(provider, source)] += 1
+                        if source != "rules":
+                            failures.append((provider, index, row["condition"], "expected rules", source))
                     if target == "negative":
                         self.assertIn("not sent" if row["lang"] == "en" else "नहीं भेजा", reply)
                     reason, urgent, offered, verifying, booked = self.db.execute("""

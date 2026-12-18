@@ -23,6 +23,21 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
                     "VOCURA_FREE_STT_SECONDS": "6", "VOCURA_FREE_STT_KEY": "first",
                     "VOCURA_FREE_STT_KEY_2": "second"}
 
+    @patch("free_speech.transcribe", return_value="test")
+    async def test_long_hindi_expansion_is_opt_in_and_cloud_only(self, send):
+        from overlap_audio import expand
+        raw = (b"\x00\x07" * 16000 + b"\x00\x30" * 16000) * 4
+        processed = expand(raw)
+        self.assertEqual(len(processed), len(raw))
+        self.assertNotEqual(raw, processed)
+        for flag, language, pcm, wanted in (("1", "hi-IN", raw, processed), ("0", "hi-IN", raw, raw),
+                                            ("1", "unknown", raw, raw), ("1", "hi-IN", PCM, PCM)):
+            cloud = FreeSpeech(self.env | {"VOCURA_HI_EXPANSION": flag, "VOCURA_FREE_STT_SECONDS": "50"},
+                               language_code=language)
+            self.assertEqual(await cloud.recognize(pcm), "test")
+            self.assertEqual(send.call_args.args[1], wanted)
+        self.assertEqual(send.call_count, 4)
+
     def test_requires_local_models(self):
         env = {"STT_PROVIDER": "hybrid", "LOCAL_HINDI_MODEL": "indic"}
         with self.assertRaises(ProviderError):

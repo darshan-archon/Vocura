@@ -8,6 +8,11 @@ URGENT = re.compile(
     r"\b(chest pain|can(?:not|'t) breathe|struggling to breathe|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
     r"saans nahi(?:n)?|seene mein dard(?! nahi))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!\s*(?:नहीं|नही))|बेहोश|आपातकाल"
+    # Sudden sight loss and sudden severe eye pain must preempt outpatient navigation.
+    r"|\b(?:sudden(?:ly)? (?:loss of (?:sight|vision)|(?:i )?(?:cannot|can't|can not) see|severe eye pain)|"
+    r"(?:i )?(?:suddenly )?lost my (?:vision|sight)(?! of)(?: suddenly)?|"
+    r"achanak (?:se )?(?:dikhai|dikh) nahi(?:n)? (?:de raha|raha))\b"
+    r"|अचानक (?:से )?(?:(?:दिखाई|दिख) नहीं (?:दे रहा|रहा)|(?:आंख|आँख) में तेज़? दर्द)"
     # Self-harm, seizures, stroke signs, collapse and bleeding that will not stop: never wait for the model.
     r"|\b(?:kill(?:ing)? (?:myself|himself|herself)|suicid\w*|end (?:my|his|her) life|want to die|self[- ]harm|"
     r"seizures?|convulsions?|having (?:a )?fits?|stroke(?! of luck)|face (?:is )?drooping|slurred speech|collapsed|"

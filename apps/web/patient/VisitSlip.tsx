@@ -10,6 +10,7 @@ export type Progress = {
   offer: string | null
   booking: {reference: string, slot: string | null, cancelled: boolean, visitType: string | null, clinic: string | null, patient: number | null} | null
   change: {reference: string, proposed: string | null, changedTo: string | null} | null
+  selection?: {kind: "department" | "doctor", names: string[], labels?: string[]} | null
   times?: Times | null
   waiting?: {day: string, status: 'waiting' | 'moved' | 'ended' | 'expired', movedTo: string | null} | null
 }

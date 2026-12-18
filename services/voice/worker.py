@@ -21,7 +21,12 @@ SERVICE_TLS = httpx.create_ssl_context()
 HOLD_AFTER = 1.8  # seconds of silence before the caller hears HOLD while a reply is worked out
 HOLD = ("One moment, please.", "एक पल रुकिए।")
 
-server = agents.AgentServer(num_idle_processes=1, initialize_process_timeout=60)
+# LiveKit reserves a share of the available load per idle process while it
+# dispatches a job. With one warm process simultaneous rooms can go unanswered.
+idle_processes = int(os.getenv("VOCURA_VOICE_IDLE", "1"))
+if not 1 <= idle_processes <= 6:
+    raise ValueError("VOCURA_VOICE_IDLE must be between 1 and 6")
+server = agents.AgentServer(num_idle_processes=idle_processes, initialize_process_timeout=60)
 
 
 def prewarm(proc):
@@ -34,6 +39,7 @@ def prewarm(proc):
         except Exception:
             logging.exception("Audio checks unavailable. Verify the pinned model. Continuing with speech.")
     if check_startup() in ("local", "hybrid"):
+        import free_speech  # warm the provider imports before joining the room
         from local_speech import load_models
         proc.userdata["local_models"] = load_models()
 

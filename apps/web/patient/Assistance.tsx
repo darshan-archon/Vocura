@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import type {Room} from 'livekit-client'
+import type {Progress} from './VisitSlip'
 
 type Props = {
   access: {call: string, secret: string}
@@ -8,6 +9,7 @@ type Props = {
   queued: boolean
   transfer: string
   attempt?: string
+  selection?: Progress["selection"]
   activity: string
   onLine: (id: string, who: string, text: string) => void
   onUrgent: (room: Room, message: string) => void
@@ -15,7 +17,7 @@ type Props = {
 }
 
 // No second conversation: typed and spoken turns are attached to the same admission.
-export default function Assistance({access, room, hi, queued, transfer, attempt, activity, onLine, onCallback, onUrgent}: Props) {
+export default function Assistance({access, room, hi, queued, transfer, attempt, activity, selection, onLine, onCallback, onUrgent}: Props) {
   const [muted, setMuted] = useState(!room.localParticipant.isMicrophoneEnabled)
   const [typing, setTyping] = useState(muted)
   const [value, setValue] = useState('')
@@ -83,8 +85,8 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       setNotice('')
     } catch { setNotice(label('Microphone unavailable. You can type here.', 'माइक उपलब्ध नहीं है। यहाँ लिखें।')); setTyping(true) }
   }
-  async function submit() {
-    const text = value.trim()
+  async function submit(choice?: string) {
+    const text = choice ?? value.trim()
     if (!text || busy) return
     setBusy(true); setNotice('')
     try {
@@ -105,7 +107,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       if (result.reply) onLine(id + '-reply','reception',result.reply)
       else setNotice(label('Message recorded on this call. Staff may not have read it yet.', 'संदेश दर्ज हुआ। स्टाफ ने अभी तक इसे पढ़ा नहीं होगा।'))
       retry.current = null
-      setValue('')
+      if (!choice) setValue('')
     } catch { setNotice(uncertain) }
     finally { setBusy(false) }
   }
@@ -121,6 +123,15 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       {queued && <button className="btn sm" aria-expanded={callback} onClick={() => setCallback(!callback)}>{label('Request a call back','वापस कॉल करें')}</button>}
       <button className="btn sm help-urgent" onClick={() => void help('urgent')}>{label('Urgent help','तुरंत मदद')}</button>
     </div>
+    {!queued && !transfer && selection && selection.names.length > 0 && <section>
+      <p>{selection.kind === 'doctor' ? label('Choose a doctor', 'डॉक्टर चुनें') : label('Choose a department', 'विभाग चुनें')}</p>
+      <div className="assist-actions">
+        {selection.names.map((name, index) => <button type="button" key={name} className="btn sm"
+          disabled={busy || Boolean(value.trim())} onClick={() => void submit(name)}>{selection.labels?.[index] ?? name}</button>)}
+        {selection.kind === 'doctor' && <button type="button" className="btn sm" disabled={busy || Boolean(value.trim())}
+          onClick={() => void submit(label('earliest', 'सबसे पहले'))}>{label('Earliest available', 'सबसे पहले उपलब्ध')}</button>}
+      </div>
+    </section>}
     {(queued ? callback : typing) && <form onSubmit={e => {e.preventDefault(); void submit()}}>
       <label className="field"><span>{queued ? label('Leave this queue and receive a call at','कतार छोड़कर इस नंबर पर कॉल पाएँ') : label('Type a message on this call','इसी कॉल पर संदेश लिखें')}</span>
         <input autoComplete="off" type={queued ? 'tel' : 'text'} inputMode={queued ? 'tel' : 'text'} maxLength={queued ? 20 : 1000}

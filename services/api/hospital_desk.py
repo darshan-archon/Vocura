@@ -7,7 +7,7 @@ date of birth), and hears the new patient number. Bill and report status and can
 by SMS to the number on file. Three failed dates of birth or codes hand the call to staff.
 
 Once identified, the same call can book (the offer flow in main.py continues), hear its next appointment, move it
-to another free time with the same doctor, or cancel it.
+to another free slot in the same department, or cancel it.
 """
 import difflib
 import hmac
@@ -22,6 +22,7 @@ from psycopg.types.json import Jsonb
 
 import audit
 import day_wait
+import doctor_choice
 import hospital_link
 import natural
 import waitlist
@@ -29,7 +30,7 @@ from returning import spoken
 
 READY = object()  # identified just now for a booking: main.py goes on to offer a time
 
-ASK_PHONE = "Can I have the mobile number registered with the hospital? Please say it one digit at a time."
+ASK_PHONE = "What mobile number should I check for the patient? Please say it one digit at a time."
 ASK_PHONE_AGAIN = "Please say the ten digit mobile number, one digit at a time."
 NOT_TEN = "That is not a ten digit mobile number. Please say it again, one digit at a time."
 ASK_DOB = "What is the patient's date of birth?"
@@ -38,6 +39,17 @@ ASK_CODE = "Please say the code, one digit at a time."
 DIGIT_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE)
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
+NEW_HINT = "If the patient is new to the hospital, say new patient. "
+NEW_REQUEST = re.compile(
+    r"(?:(?:i am|i'm) (?:a )?)?(?:new patient|not registered|unregistered)|register me|"
+    r"(?:main |mai )?(?:naya|nayi|new) patient(?: hu| hoon)?|"
+    r"(?:mera )?registration (?:nahi|nahin) (?:hai|hua)|(?:मैं )?(?:नया|नई) (?:पेशेंट|मरीज)(?: हूँ| हूं)?|"
+    r"(?:मेरा )?(?:रजिस्ट्रेशन|पंजीकरण) नहीं (?:है|हुआ)"
+)
+NO_PHONE = re.compile(
+    r"(?:(?:i )?(?:don't have|do not have|have no) (?:a )?|no )(?:mobile|phone)(?: number)?|"
+    r"(?:mere paas )?(?:phone|mobile|number) nahi hai|(?:मेरे पास )?(?:फोन|मोबाइल|नंबर) नहीं है"
+)
 
 CHECK = re.compile(r"\b(?:check|when is|what time is|tell me|details of) (?:my|the) (?:appointment|booking|visit)\b|"
                    r"\bmy (?:next )?appointment (?:time|details|date)\b|\bwhen is my (?:next )?(?:appointment|visit)\b"
@@ -334,7 +346,7 @@ def purpose_of(words):
         return "bill"
     if LOOKUP.search(words):
         return "identify"
-    if REGISTER.search(words):
+    if NEW_REQUEST.fullmatch(words) or REGISTER.search(words):
         return "book"
     return None
 
@@ -361,12 +373,16 @@ def plain_answer(db, call, words, heard=""):
     Any other free speech still goes through the intent model."""
     row = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
     stage = row and row[0]
+    if NEW_REQUEST.fullmatch(words) or NO_PHONE.fullmatch(words):
+        return True
     if stage in ("phone", "confirm_phone"):
         return bool(phone_number(words)) or agreed(words) or bool(NO.fullmatch(words))
     if stage in ("dob", "new_dob"):
         return date_of_birth(words) is not None
     if stage == "code":
         return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words))
+    if stage == "move" and doctor_choice.plain(doctor_choice.catalogue(db), words):
+        return True
     if stage in ("confirm_name", "move", "cancel"):
         return agreed(words) or bool(NO.fullmatch(words))
     if stage == "name":
@@ -379,11 +395,16 @@ def turn(db, call_turn, words, language, handoff):
     when this turn is not about either."""
     call = call_turn.call_id
     row = session(db, call)
-    if row is None and purpose_of(words):
-        db.execute("INSERT INTO hospital_sessions(call_id,stage,purpose) VALUES (%s,'done','identify')", (call,))
-        row = session(db, call)
+    if NO_PHONE.fullmatch(words):
+        return handoff(db, call, "Registration needs staff assistance")
     patient = db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0]
     asked = purpose_of(words)
+    if (not asked and patient and doctor_choice.SWITCH.search(natural.fold(words))
+            and db.execute("SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL", (call,)).fetchone()):
+        asked = "reschedule"
+    if row is None and asked:
+        db.execute("INSERT INTO hospital_sessions(call_id,stage,purpose) VALUES (%s,'done','identify')", (call,))
+        row = session(db, call)
     if row and row[0] not in ("done", "failed"):
         if asked and asked != row[1] and row[0] in ("phone", "confirm_phone") and asked != "book":
             save(db, call, purpose=asked)
@@ -399,7 +420,10 @@ def turn(db, call_turn, words, language, handoff):
         return "The patient is already identified on this call. Ask for the next available appointment."
     if not patient:
         return begin(db, call, asked, words)
-    save(db, call, purpose=asked, request=words, code_digest=None, code_until=None)
+    if asked in ("reschedule", "cancel"):
+        db.execute("""UPDATE calls SET offered=NULL, slot_choices=NULL, offer_expires_at=NULL,
+            wants_day=NULL, slots_asked=false WHERE id=%s""", (call,))
+    save(db, call, purpose=asked, patient=patient, request=words, code_digest=None, code_until=None)
     try:
         return act(db, call_turn, words, language, handoff, asked, patient)
     except hospital_link.Disabled:
@@ -411,6 +435,11 @@ def turn(db, call_turn, words, language, handoff):
 def converse(db, call_turn, words, language, handoff, row):
     call = call_turn.call_id
     stage, purpose, phone, candidates, patient, name, born, code, failures, target, new_slot = row
+    if stage in ("dob", "who") and NEW_REQUEST.fullmatch(words):
+        if purpose != "book" or failures:
+            return handoff(db, call, "Patient verification needs staff assistance")
+        save(db, call, stage="name", patient=None, candidates=[], failures=0)
+        return ASK_NAME
     if stage == "phone":
         number = phone_number(words)
         if not number:
@@ -436,18 +465,19 @@ def converse(db, call_turn, words, language, handoff, row):
         found = hospital_link.request("GET", "/patients/lookup", params={"phone": phone})["patients"]
         audit.record(db, call, "hospital.lookup", matches=len(found))
         if not found:
+            if purpose != "book":
+                # Looking up private records never implies consent to create one.
+                save(db, call, stage="failed")
+                return handoff(db, call, "Patient record not matched")
             save(db, call, stage="name", candidates=[])
             return "I could not find a patient record with that number. I can register the patient now. " + ASK_NAME
         if len(found) == 1:
             save(db, call, stage="dob", candidates=found, patient=found[0]["id"])
-            return "Thank you. " + ASK_DOB
+            return (NEW_HINT if purpose == "book" else "Thank you. ") + ASK_DOB
         save(db, call, stage="who", candidates=found)
         lead = "Who is the appointment for? " if purpose == "book" else "Who are you calling about? "
         return "There is more than one patient on this number. " + lead + ASK_WHO
     if stage == "who":
-        if REGISTER.search(words):
-            save(db, call, stage="name")
-            return ASK_NAME
         chosen = match_name(words, candidates)
         if not chosen:
             if failures >= 1:
@@ -503,9 +533,14 @@ def converse(db, call_turn, words, language, handoff, row):
             return ASK_DOB_AGAIN
         made = hospital_link.request("POST", "/patients", key=call_turn.turn_id, json={
             "full_name": name, "date_of_birth": said.isoformat(), "phone": phone, "language": language[:2]})
-        audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=made["created"])
+        if not made["created"]:
+            # A matching record already exists. Registration cannot bypass a
+            # failed DOB check, expose a record number or issue a new grant.
+            save(db, call, stage="failed")
+            return handoff(db, call, "Existing registration needs verification")
+        audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=True)
         save(db, call, patient=made["id"])
-        lead = ("The patient is now registered. " if made["created"] else "The patient already has a record. ") + \
+        lead = "The patient is now registered. " + \
             f"The patient number is {spaced(made['mrn'])}. Please keep this number."
         reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)
         if reply is READY:
@@ -714,19 +749,34 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
     return None
 
 
-def propose_move(db, call, words, appointment):
-    """Offer the first free time with the same doctor, on the day or time of day the caller asked for if any."""
-    clinic, department, doctor = clinic_of(db, appointment)
+def propose_move(db, call, words, appointment, previous=None, choosing=False):
+    """Keep the original visit until a verified caller agrees to a specific replacement."""
+    original, department, doctor = clinic_of(db, appointment)
+    rows = doctor_choice.catalogue(db)
+    group = [r for r in rows if r[1] == department]
+    if not group:
+        save(db, call, stage="done", new_slot=None)
+        return "That appointment can no longer be changed. Say speak to staff for help."
+    prior = db.execute("SELECT clinic FROM slots WHERE his_id=%s", (previous,)).fetchone() if previous else None
     day, period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
-    choices = waitlist.choices(db, clinic, day, period or "any", limit=1) or waitlist.choices(db, clinic, None, period or "any", limit=1)
-    choices = [c for c in choices if c != starts(appointment)]
+    clinic, state = doctor_choice.resolve(db, rows, words, prior[0] if prior else original,
+                                          "doctor" if choosing else "named", day, period or "any")
+    selected = next((r for r in group if r[0] == clinic), None)
+    if not selected or state in ("doctor", "department"):
+        save(db, call, stage="move", new_slot=None)
+        return (f"Please name a doctor in {department}: {doctor_choice.listing(group)}. "
+                "Say speak to staff to change departments.")
+    choices = (waitlist.choices(db, clinic, day, period or "any", limit=1)
+               or waitlist.choices(db, clinic, None, period or "any", limit=1))
     if not choices:
-        save(db, call, stage="done")
-        return f"There is no other free time with {doctor} in the next three weeks. Your appointment stays on {spoken(starts(appointment))}."
+        save(db, call, stage="move", new_slot=None)
+        return (f"There is no other free time with {selected[2]} in the next three weeks. "
+                f"Your appointment stays on {spoken(starts(appointment))}. "
+                f"Please name a doctor in {department}: {doctor_choice.listing(group)}.")
     slot = db.execute("SELECT his_id FROM slots WHERE clinic=%s AND starts=%s", (clinic, choices[0])).fetchone()[0]
     save(db, call, stage="move", new_slot=slot)
     return (f"Your appointment with {doctor} is on {spoken(starts(appointment))}. "
-            f"{doctor} can see you on {spoken(choices[0])} instead. Say yes to move it, or name another day.")
+            f"{selected[2]} can see you on {spoken(choices[0])} instead. Say yes to move it, or name another day.")
 
 
 def moving(db, call_turn, words, purpose, patient, target, new_slot, language="en-IN"):
@@ -737,7 +787,7 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
     if not appointment or not verified[1] or verified[0] != appointment["slot_id"]:
         save(db, call, stage="done")
         return "That appointment can no longer be changed. Say speak to staff for help."
-    if agreed(words):
+    if agreed(words) and new_slot is not None:
         try:
             moved = hospital_link.request("POST", f"/appointments/{target}/reschedule", key=call_turn.turn_id,
                                           json={"slot_id": new_slot, "expected_slot": appointment["slot_id"]})
@@ -746,19 +796,22 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
                 save(db,call,stage="done")
                 return "That appointment can no longer be changed. Say speak to staff for help."
             db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (new_slot,))
-            return "That time was just taken. " + propose_move(db, call, words, appointment)
+            return "That time was just taken. " + propose_move(db, call, words, appointment, new_slot)
         db.execute("UPDATE slots SET his_status=CASE his_id WHEN %s THEN 'open' ELSE 'booked' END WHERE his_id IN (%s,%s)",
                    (appointment["slot_id"], appointment["slot_id"], new_slot))
-        db.execute("UPDATE bookings SET starts=%s::timestamp WHERE his_appointment=%s", (moved["starts"], target))
+        new_clinic, _, _ = clinic_of(db, moved)
+        db.execute("UPDATE bookings SET clinic=%s, starts=%s::timestamp WHERE his_appointment=%s",
+                   (new_clinic, moved["starts"], target))
+        db.execute("UPDATE calls SET clinic=%s, offered=NULL, slots_asked=false WHERE id=%s", (new_clinic, call))
         save(db, call, stage="done", change_ref=moved["reference"], changed_to=starts(moved),cancelled=False)
         day_wait.end_for(db, target, "moved on a call")
         audit.record(db, call, "hospital.rescheduled", appointment=moved["reference"])
         return (f"Your appointment is moved to {spoken(starts(moved))}."
-                + visit_day(db, appointment["doctor_id"], language))
+                + visit_day(db, moved["doctor_id"], language))
     if NO.fullmatch(words) and not natural.when(words, date.today())[0]:
         save(db, call, stage="done")
         return f"Your appointment stays on {spoken(starts(appointment))}."
-    return propose_move(db, call, words, appointment)
+    return propose_move(db, call, words, appointment, new_slot, choosing=new_slot is None)
 
 
 def cancelling(db, call_turn, words, patient, target):

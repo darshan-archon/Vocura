@@ -6,6 +6,23 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Connected directory, booking and concurrent speech
+
+See [scope and reproduction](DOCTOR_CHOICE.md) for the 18 December follow-up. These checks supplement
+the indexed scenarios. The independent API runner passed 161 cases and left 14 unexecuted.
+The source suites passed 413 API, 37 hospital and 81 voice tests. The router passed 116/116 fixtures.
+Those suites overlap with the scenario index and are not additional independent scenarios.
+
+| Requirements | Test | Result |
+| --- | --- | --- |
+| 02, 03, 04 | `tests/check_doctor_choice.py` against a disposable connected hospital and both databases | PASS for six departments, first visit, changes of doctor, stale confirmation, retry, verified move and four staff reviews |
+| 02, 03 | `test_hospital_desk.py`, `test_hospital_link.py`, `test_day_wait.py`, hospital `test_api.py` | PASS for family registration, doctor selection, cancellation boundaries, concurrent registration and waitlist preferences |
+| 05, 06 | `check_masked_calls.py` on saved local and cloud transcripts | PASS for the 14 urgent and 14 nonurgent prompts per provider, zero urgent decisions needed Qwen |
+| 01, 04, 07 | `tests/check_overlap_room.py --directory` | PASS after the Hindi spelling adjustment. The 115 focused API checks also passed on this revision |
+| 01, 06 | `tests/check_overlap_room.py --callers 3` | PASS with three warm processes, a synthetic warning, human interference and local recognition |
+| 01, 07 | `tests/check_hinglish_overlap.py` | Experiment only. Six fewer errors across 681 overlapping reference words, with one improved recording |
+| 05, 06 | `check_concurrency.py` and `check_load.py` | Bounded load study with stand-in models. An urgent probe reached triage. Staff fallback was common under overload |
+
 ## Indian English and overlapping speech
 
 The [matched speech and safety pass](OVERLAP.md) covers requirements 01, 02, 05, 06 and 07.

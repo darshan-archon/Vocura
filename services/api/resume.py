@@ -159,7 +159,7 @@ def pending(db, call):
 def settle(db, call, accepted):
     """The caller answered the offer to carry on. Without a yes, nothing carried over stays on this call."""
     if accepted:
-        db.execute("""UPDATE calls c SET resume_pending=false,clinic=p.clinic,
+        db.execute("""UPDATE calls c SET resume_pending=false,clinic=p.clinic,doctor_choice=p.doctor_choice,
             preferred_date=CASE WHEN p.preferred_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date THEN p.preferred_date END,
             period=p.period FROM calls p WHERE c.id=%s AND c.resumed_from=p.id""",(call,))
         return

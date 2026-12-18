@@ -1,0 +1,118 @@
+"""Resolve booking preferences from the active hospital catalogue, never a patient assignment."""
+import re
+
+import natural
+import waitlist
+
+
+ANY = re.compile(r"\b(?:earliest|soonest|first available|next available|any (?:dr|one)|whoever|koi bhi|jo bhi)\b"
+                 r"|कोई भी|सबसे पहले|पहला खाली|जल्दी से जल्दी")
+SWITCH = re.compile(r"\b(?:(?:another|different|other|other available|dusra|dusre|doosra|doosre|aur) dr"
+                    r"|change (?:the |my )?dr|switch (?:the |my )?dr|dr (?:badal\w*|change)|someone else|who else)\b"
+                    r"|दूसर[ाे] (?:डॉ|डॉक्टर)|(?:डॉक्टर|डॉ) बदल|किसी और डॉक्टर")
+MENU = re.compile(r"(?:please )?(?:which doctors|which drs|list doctors|show doctors|doctors|doctor options|"
+                  r"kaun se doctor|कौन से डॉक्टर|डॉक्टर के नाम)(?: please)?")
+EXTRA = set(natural.spelling("another different other change switch someone else who instead dusra dusre doosra doosre "
+                             "aur badal do badlo koi bhi jo sabse pehle earliest whoever free first "
+                             "दूसरा दूसरे कोई भी बदलें बदल दो सबसे पहले खाली किसी और").split())
+
+
+def catalogue(db):
+    return db.execute("""SELECT id,department,clinician,department_code,clinician_hi FROM clinics
+        WHERE active AND source='hospital' ORDER BY his_doctor""").fetchall()
+
+
+def names(row):
+    for name in (row[2], row[4]):
+        if name:
+            value = re.sub(r"^(?:dr|डॉ|डॉक्टर)\.?\s+", "", natural.fold(name.lower()))
+            yield value
+
+
+def named(rows, text):
+    """A full name takes precedence over a shared surname, never over a second distinct name."""
+    found = []
+    rest = text
+    for row in rows:
+        for name in names(row):
+            if re.search(natural.whole(name), text):
+                found.append(row)
+                rest = re.sub(natural.whole(name), " ", rest)
+                break
+    return [row for row in rows if row in found or any(
+        re.search(natural.whole(n), rest) for n in natural.surnames(row))]
+
+
+def plain(rows, words):
+    """Only closed scheduling language plus literal catalogue names can bypass free speech screening."""
+    text = natural.fold(words)
+    if MENU.fullmatch(words):
+        return True
+    picked = named(rows, text)
+    if not (picked or ANY.search(text) or SWITCH.search(text)):
+        return False
+    for row in picked:
+        for name in names(row):
+            text = re.sub(natural.whole(name), " ", text)
+        for surname in natural.surnames(row):
+            text = re.sub(natural.whole(surname), " ", text)
+    return set(text.split()) <= natural.ROUTINE_VOCAB | EXTRA
+
+
+def earliest(db, rows, day, period):
+    for wanted in ((day, period), (None, period), (None, "any")):
+        free = [(slots[0], index) for index, row in enumerate(rows)
+                for slots in [waitlist.choices(db, row[0], *wanted, limit=1)] if slots]
+        if free:
+            return rows[min(free)[1]]
+    return rows[0]
+
+
+def listing(rows):
+    return ", ".join(r[2] for r in rows[:-1]) + " or " + rows[-1][2] if len(rows) > 1 else rows[0][2]
+
+
+def prompt(rows):
+    return f"Which doctor would you like in {rows[0][1]}: {listing(rows)}? Say a name or say earliest."
+
+
+def resolve(db, rows, words, clinic, state, day, period, *, availability=False):
+    """Return a clinic and selection state. A pending state's clinic only scopes the list of choices."""
+    text = natural.fold(words)
+    current = next((r for r in rows if r[0] == clinic), None)
+    doctors = named(rows, text)
+    matches = doctors or natural.mentioned_clinics(rows, text)
+    unknown = ((not SWITCH.search(text) and natural.unknown_doctor(text, doctors))
+               or (not doctors and not SWITCH.search(text) and re.search(r"(?:डॉ|डॉक्टर)\s+([^\s]+)", text)
+                   and any(w not in natural.ROUTINE_VOCAB | EXTRA for w in
+                           re.findall(r"(?:डॉ|डॉक्टर)\s+([^\s]+)", text))))
+    if len(doctors) > 1 and len({r[1] for r in doctors}) == 1 and not unknown:
+        return doctors[0][0], "doctor"
+    if unknown or len(doctors) > 1 or len({r[1] for r in matches}) > 1:
+        return clinic, "department"
+    if doctors and re.search(r"\b(?:not|except|nahi|nahin)\b|नहीं|नही", text):
+        return doctors[0][0], "doctor"
+    if doctors:
+        # "eye appointment with Dr Rao" must not silently switch departments.
+        rest = text
+        for name in names(doctors[0]):
+            rest = re.sub(natural.whole(name), " ", rest)
+        for surname in natural.surnames(doctors[0]):
+            rest = re.sub(natural.whole(surname), " ", rest)
+        if any(r[1] != doctors[0][1] for r in natural.mentioned_clinics(rows, rest)):
+            return clinic, "department"
+        return doctors[0][0], "named"
+    if not matches and natural.names_unknown_place(text) and not ANY.search(text):
+        return clinic, "department"
+    if not matches and (not current or state == "department" or (state is None and not availability)):
+        return clinic, "department"
+    group = matches or [r for r in rows if r[1] == current[1]]
+    if SWITCH.search(text) or MENU.fullmatch(words):
+        return group[0][0], "doctor"
+    if ANY.search(text) or availability:
+        return earliest(db, group, day, period)[0], "any"
+    if matches:
+        return group[0][0], "doctor" if len(group) > 1 else "named"
+    if state == "any":
+        return earliest(db, group, day, period)[0], "any"
+    return clinic, state or "department"

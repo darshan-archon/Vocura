@@ -51,6 +51,7 @@ class FreeSpeech:
     """One instance per call. Never read the streaming provider's general billing keys."""
     def __init__(self, env=os.environ, *, language_code="hi-IN"):
         self.language_code = language_code
+        self.expansion = language_code == "hi-IN" and env.get("VOCURA_HI_EXPANSION") == "1"
         self.allowed = lambda: True
         self.keys = list(dict.fromkeys(k for name in ("VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2")
                                        if (k := env.get(name, "").strip())))
@@ -66,6 +67,7 @@ class FreeSpeech:
         try:
             # One deadline for the entire utterance including a possible 402 failover.
             async with asyncio.timeout(TURN_TIMEOUT):
+                upload = None
                 while self.keys:
                     key = self.keys[0]
                     try:
@@ -78,8 +80,16 @@ class FreeSpeech:
                         return None
                     if not self.allowed():
                         return None
+                    if upload is None:
+                        # Keep raw audio for local recovery, short turns, and automatic language detection.
+                        upload = pcm
+                        if self.expansion and len(pcm) >= 8 * 32000:
+                            from overlap_audio import expand
+                            upload = await asyncio.to_thread(expand, pcm)
+                            if not self.allowed():
+                                return None
                     try:
-                        text = await asyncio.to_thread(transcribe, key, pcm, timeout=TURN_TIMEOUT,
+                        text = await asyncio.to_thread(transcribe, key, upload, timeout=TURN_TIMEOUT,
                                                        language_code=self.language_code)
                     except Rejected as exc:
                         if exc.status in (401, 403, 429) or exc.status >= 500:

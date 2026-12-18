@@ -7,12 +7,13 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
     "api": ("main.py", "speech_rules.py", "hindi.py", "hindi_replies.txt", "safety.py",
-            "routing.py", "triage.py", "hospital_desk.py", "schema.sql"),
+            "routing.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql"),
+    "hospital": ("app.py",),
     "voice": ("worker.py", "acoustics.py", "local_speech.py", "free_speech.py",
-              "sarvam_rest.py", "providers.py", "phone.py"),
+              "overlap_audio.py", "sarvam_rest.py", "providers.py", "phone.py"),
 }
 FLAGS = ("STT_PROVIDER", "VOCURA_HYBRID_AUTO_EN", "LOCAL_HINDI_MODEL",
-         "VOCURA_AUDIO_CHECKS", "VOCURA_FREE_STT_SECONDS")
+         "VOCURA_AUDIO_CHECKS", "VOCURA_FREE_STT_SECONDS", "VOCURA_VOICE_IDLE", "VOCURA_HI_EXPANSION")
 
 
 def compose(*args):

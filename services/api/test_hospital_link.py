@@ -83,12 +83,12 @@ class CatalogueTests(ConnectedCase):
 
     def test_a_slot_booked_at_the_front_desk_stops_being_offered(self):
         self.new_call()
-        self.turn("eye clinic")
+        self.turn("eye clinic earliest")
         clinic, starts, slot = self.offered()
         self.turn("no")
         self.hospital.desk_book(slot)
         hospital_link.step()
-        self.turn("eye clinic")
+        self.turn("eye clinic earliest")
         self.assertNotEqual(self.offered()[1:], (starts, slot))
         self.assertEqual(self.db.execute("SELECT his_status FROM slots WHERE his_id=%s", (slot,)).fetchone()[0], "booked")
 
@@ -99,7 +99,8 @@ class CatalogueTests(ConnectedCase):
                 self.hospital.desk_book(s["id"])
         hospital_link.step()
         self.new_call()
-        reply = self.turn("I want to see an eye specialist")
+        self.assertIn("Which doctor", self.turn("I want to see an eye specialist"))
+        reply = self.turn("earliest")
         self.assertIn("Ophthalmology with Dr Arjun Mehta has an appointment on", reply)
         reply = self.turn("Dr Shah please")
         self.assertIn("Ophthalmology with Dr Neha Shah", reply)
@@ -112,7 +113,8 @@ class CatalogueTests(ConnectedCase):
         hospital_link.step()
         self.new_call()
         asked = days[1].strftime("%A").lower()
-        reply = self.turn(f"eye clinic on {asked} morning")
+        self.assertIn("Which doctor", self.turn(f"eye clinic on {asked} morning"))
+        reply = self.turn("any doctor")
         self.assertIn("Ophthalmology with Dr Neha Shah has an appointment on " + days[1].strftime("%A %B %d"), reply)
 
     def test_an_unknown_doctor_hears_the_departments(self):
@@ -124,7 +126,7 @@ class CatalogueTests(ConnectedCase):
 class BookingTests(ConnectedCase):
     def test_a_booking_is_made_in_the_hospital_under_the_turn_id(self):
         self.new_call()
-        self.assertIn("Say yes confirm to book", self.turn("eye clinic tomorrow morning"))
+        self.assertIn("Say yes confirm to book", self.turn("eye clinic tomorrow morning earliest"))
         clinic, starts, slot = self.offered()
         key = uuid4()
         reply = self.turn("yes book it", key)
@@ -139,7 +141,7 @@ class BookingTests(ConnectedCase):
 
     def test_a_slot_taken_since_the_offer_is_not_booked(self):
         self.new_call()
-        self.turn("general medicine")
+        self.turn("general medicine earliest")
         clinic, starts, slot = self.offered()
         self.hospital.desk_book(slot)  # hospital staff book it before the caller says yes
         reply = self.turn("yes confirm")
@@ -150,7 +152,7 @@ class BookingTests(ConnectedCase):
 
     def test_a_lost_answer_is_settled_from_the_hospital(self):
         self.new_call()
-        self.turn("eye clinic")
+        self.turn("eye clinic earliest")
         self.hospital.timeout_after_write = True
         key = uuid4()
         lost = self.client.post("/internal/turn", headers=SERVICE, json={"call_id": self.call, "turn_id": str(key), "text": "yes confirm"})
@@ -172,6 +174,7 @@ class BookingTests(ConnectedCase):
         offer = self.turn("मुझे कल आँखों के डॉक्टर को दिखाना है")
         self.assertIn("नेत्र रोग विभाग", offer)
         self.assertRegex(offer, "डॉ (नेहा शाह|अर्जुन मेहता)")
+        self.assertIn("डॉ अर्जुन मेहता", self.turn("डॉ अर्जुन मेहता"))
         confirmed = self.turn("हाँ बुक कर दीजिए")
         self.assertIn("नेत्र रोग विभाग में आपके अपॉइंटमेंट की पुष्टि हो गई है।", confirmed)
         self.assertIn("अपना मौजूदा चश्मा साथ लाएँ।", confirmed)
@@ -194,7 +197,7 @@ class SwitchTests(ConnectedCase):
 
     def test_switched_off_between_offer_and_yes(self):
         self.new_call()
-        self.turn("general medicine")
+        self.turn("general medicine earliest")
         self.hospital.enabled = False
         reply = self.turn("yes confirm")
         self.assertIn("asked a staff member to take your call", reply)

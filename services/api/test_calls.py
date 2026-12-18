@@ -16,7 +16,8 @@ class CallHistoryTests(ConnectedCase):
 
     def test_a_booked_call_has_a_transcript_in_order_with_its_steps(self):
         call = self.new_call()
-        self.turn("eye clinic tomorrow morning")
+        self.assertIn("Which doctor", self.turn("eye clinic tomorrow morning"))
+        self.turn("Dr Mehta")
         self.turn("yes confirm")
         body = self.transcript(call)
         who = [line["who"] for line in body["lines"]]
@@ -29,7 +30,7 @@ class CallHistoryTests(ConnectedCase):
         self.assertTrue(body["recorded"])
         listed = next(c for c in self.client.get("/api/staff/calls", auth=self.desk).json()["calls"] if c["call"] == call)
         self.assertEqual((listed["outcome"], listed["asked"], listed["turns"], listed["handledBy"]),
-                         ("Booked", "eye clinic tomorrow morning", 2, "Vocura"))
+                         ("Booked", "eye clinic tomorrow morning", 3, "Vocura"))
         self.assertEqual(listed["patient"]["name"], "Asha Verma")
 
     def test_private_answers_never_reach_the_transcript(self):

@@ -67,7 +67,7 @@ try {
   // is automated, and that this line is not for emergencies.
   const prepare = page.getByRole('region', {name: 'What you can do on this call'})
   assert.equal(await prepare.locator('.can li').count(), 4)
-  assert.match(await prepare.textContent(), /registered mobile number and date of birth/)
+  assert.match(await prepare.textContent(), /mobile number and date of birth.*new patient.*register on this call/)
   assert.match(await page.locator('.disclosure').textContent(), /automated receptionist.*staff/)
   assert.match(await page.getByRole('note').first().textContent(), /Call 112/)
   assert.equal(await page.locator('.slip').count(), 0, 'no empty visit slip before a call')
@@ -134,6 +134,17 @@ try {
     const call = await browser.newPage({viewport: {width: 1440, height: 900}})
     await call.goto(dev.resolvedUrls.local[0])
     await call.waitForFunction(() => typeof window.show === 'function')
+    const picks = []
+    await call.route('**/api/calls/fixture/text', route => {
+      picks.push(route.request().postDataJSON().text)
+      return route.fulfill({json: {reply: 'Choose a time'}})
+    })
+    const selection = {kind: 'doctor', names: ['Dr Neha Shah', 'Dr Arjun Mehta']}
+    await call.evaluate(selection => window.show({progress: {selection}}), selection)
+    await call.getByRole('button', {name: 'Dr Arjun Mehta'}).click()
+    await call.getByRole('button', {name: 'Earliest available'}).click()
+    await call.waitForFunction(() => !document.querySelector('.assistance button:disabled'))
+    assert.deepEqual(picks, ['Dr Arjun Mehta', 'earliest'])
     const base = {department: 'Ophthalmology', doctor: 'Dr Neha Shah', location: 'First floor, Block B', day: null, full: false, waitingFor: null}
     const slots = ['2026-12-21T09:30:00', '2026-12-21T10:00:00', '2026-12-21T11:30:00', '2026-12-22T09:30:00']
     const progress = {clinic: 'Ophthalmology · Dr Neha Shah', intake: null, offer: slots[0], booking: null, change: null}
