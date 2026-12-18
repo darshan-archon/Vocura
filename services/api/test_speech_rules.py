@@ -72,6 +72,44 @@ class TranscriptRoute(ReceptionApiCase):
         self.call = uuid4()
         self.db.execute("INSERT INTO calls(id,language) VALUES (%s,%s)", (self.call,language))
 
+    def test_interrupted_and_mixed_warnings_preempt_confirmation_without_model(self):
+        for words in ("I am not able to breathe", "I can t breathe", "unable to breathe",
+                      "my child has stopped breathing", "my father has no pulse",
+                      "meri mummy behosh hai", "माँ की सांस बंद हो गई", "saans band ho gayi",
+                      "मुझे कोई सांस लेने में दिक्कत नहीं है लेकिन मेरी माँ बेहोश है"):
+            with self.subTest(words=words):
+                self.reset_call()
+                self.offer()
+                self.intent.reset_mock()
+                self.turn("yes confirm but " + words)
+                self.assertEqual(self.packet()["urgency"], "Urgent")
+                self.assertEqual(self.db.execute("SELECT offered,paused FROM calls WHERE id=%s",
+                                                 (self.call,)).fetchone(), (None,True))
+                self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+                self.intent.assert_not_called()
+
+    def test_denials_and_equipment_questions_do_not_match_new_warnings(self):
+        for words in ("I have no pulse oximeter", "he has not stopped breathing",
+                      "she has never stopped breathing", "meri mummy behosh nahi hai"):
+            self.assertNotEqual(handoff_reason(words), "Urgency or distress")
+        for words in ("मुझे कोई सांस लेने में दिक्कत नहीं है", "mujhe saans lene mein koi dikkat nahi hai"):
+            self.reset_call("hi-IN")
+            self.turn(words)
+            self.assertEqual(self.packet()["urgency"], "Needs review")
+            self.assertEqual(normalize_turn(words + " but I can t breathe"), "urgent")
+
+    def test_duplicated_hindi_vowel_in_emergency_preserves_context(self):
+        contact = "मेरा इमरजेेंसी कॉन्टैक्ट बदलना है"
+        self.reset_call("hi-IN")
+        self.turn(contact)
+        self.assertEqual(self.packet()["reason"], "Caller requested staff")
+        self.turn(contact + " लेकिन मुझे सांस नहीं आ रही")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.reset_call("hi-IN")
+        self.turn("इमरजेेंसी")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
     def test_bounded_review_avoids_urgent_page_even_if_model_would_escalate(self):
         self.intent.return_value = "staff"
         for phrase in ("Cough Cough", "[coughing]", "खांसी खांसी", "मुझे खांसी है",

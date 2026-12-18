@@ -7,6 +7,9 @@ from safety import DENIAL
 
 def surface(text):
     text = unicodedata.normalize("NFC", text.casefold().replace("’", "'"))
+    # Observed IndicConformer duplicate vowel sign. Limit the correction to
+    # this word so both the emergency cue and whole contact edit still work.
+    text = text.replace("इमरजेेंसी", "इमरजेंसी")
     return " ".join("".join(c if c == "'" or unicodedata.category(c)[0] in "LMN" else " "
                             for c in text).split())
 
@@ -33,8 +36,8 @@ DENIED_ONLY = re.compile(
     r"(?:(?:i have|there is) )?no breathing problems?|"
     r"(?:मुझे )?(?:ब्रीदिंग (?:प्रॉब्लम|प्राब्लम|problem)|चेस्ट ?पेन) (?:नहीं|नही) है|"
     r"(?:(?:it is|it's|this is) )?not (?:an emergency|urgent)|"
-    r"(?:(?:मुझे|mujhe) )?(?:सांस|साँस|saans|sans|breathing) (?:लेने |lene )?(?:में|मे|me|mein) "
-    r"(?:दिक्कत|तकलीफ़?|परेशानी|dikkat|takleef|problem) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
+    r"(?:(?:मुझे|mujhe) )?(?:कोई |koi )?(?:सांस|साँस|saans|sans|breathing) (?:लेने |lene )?(?:में|मे|me|mein) "
+    r"(?:(?:कोई |koi )?(?:दिक्कत|dikkat)|तकलीफ़?|परेशानी|takleef|problem) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
     r"(?:(?:मुझे|मेरे|मेरी|mujhe|mere|meri) )?"
     r"(?:सीने|छाती|seene|sine|chest)(?: में| मे| me| mein| mai)? (?:कोई |koi )?(?:दर्द|dard|pain) "
     r"(?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
@@ -59,6 +62,13 @@ NO = r"(?:nahi[n]?|nhi|nai|नहीं|नही)"
 PAIN = r"(?:dard|दर्द|pain|पेन)"
 BREATH = r"(?:sa+ns|सांस|साँस|श्वास|breath|breathing|ब्रीदिंग)"
 MIXED_URGENT = re.compile(
+    # A transcript can split the contraction or alternate scripts in a single phrase.
+    # Limit "no pulse" to a standalone report, not questions about oximeters.
+    r"(?:^| )(?:can t breathe|not able to breathe|unable to breathe|"
+    r"(?<!not )(?<!never )(?<!hasn't )(?<!haven't )stopped breathing|"
+    r"(?:has |have |there is )?no pulse(?=$| (?:now|and|please|help|but)(?: |$))|"
+    r"(?:behosh|behosh ho|बेहोश ho) (?:hai|hain|gaya|gayi|gaye|है|हैं|गया|गई)|"
+    rf"{BREATH} (?:band|बंद) (?:hai|हो गई|ho gayi|ho gai|है))(?: |$)|"
     rf"(?:^| ){CHEST}(?: {IN})? (?:(?:bahut |बहुत )?(?:tez|तेज|ज़्यादा|zyada|severe) )?{PAIN}(?: |$)|"
     rf"(?:^| ){BREATH} (?:(?:bilkul|बिल्कुल|बिलकुल) )?{NO}(?: |$)|"
     rf"(?:^| ){BREATH} (?:le|ले|aa|आ) {NO}(?: |$)|"
