@@ -16,7 +16,11 @@ journeys. All 23 targeted decisions matched the expected priority after the fixe
 14 urgent examples. On the previous version nine reviews were escalated and two urgent examples
 only reached review. These examples are a regression set, not a clinical accuracy estimate.
 
-The latest service suites passed 372 API, 36 hospital and 52 voice tests.
+That pass recorded 372 API, 36 hospital and 52 voice tests.
+The [Sarvam follow-up](SPEECH_EVALUATION.md#sarvam-comparison-and-hybrid-recognition)
+adds [64 hosted transcriptions and a local rerun](evaluation/sarvam-2026-12-18.json).
+All 61 voice tests and three benchmark tests passed. Simulated credit exhaustion exercised
+the real local decoder. These isolated checks do not satisfy any live room or carrier row.
 The API runner still reports 161 passes and 14 external rows. SP-01, SP-03, V-02 and V-03
 passed with the new Hindi recognizer. No additional requirement is marked complete and the
 combined 175-scenario count below remains unchanged. Other scenarios retain their dated evidence.

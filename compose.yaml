@@ -149,6 +149,10 @@ services:
       STT_PROVIDER: ${STT_PROVIDER:-sarvam}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}
+      VOCURA_FREE_STT_KEY: ${VOCURA_FREE_STT_KEY:-}
+      VOCURA_FREE_STT_KEY_2: ${VOCURA_FREE_STT_KEY_2:-}
+      VOCURA_FREE_STT_SECONDS: ${VOCURA_FREE_STT_SECONDS:-0}
+      VOCURA_FREE_STT_DB: /speech-budget/usage.sqlite3
       SPEECH_MODELS: /models
       LOCAL_HINDI_MODEL: ${LOCAL_HINDI_MODEL:-small}
       VOCURA_AUDIO_CHECKS: ${VOCURA_AUDIO_CHECKS:-0}
@@ -156,6 +160,7 @@ services:
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
     volumes:
+      - speech-budget:/speech-budget
       - ${SPEECH_MODELS_DIR:-./.runtime/speech-models}:/models:ro
     depends_on:
       livekit:
@@ -195,4 +200,5 @@ services:
       api:
         condition: service_healthy
 volumes:
+  speech-budget:
   records:

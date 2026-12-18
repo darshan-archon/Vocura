@@ -1,0 +1,42 @@
+"""Saaras REST for short, mono 16 kHz PCM turns. No redirects or retries."""
+import http.client
+import io
+import json
+import secrets
+import wave
+
+SETTINGS = {"model": "saaras:v4", "mode": "codemix", "language_code": "hi-IN"}
+
+
+class Rejected(RuntimeError):
+    def __init__(self, status):
+        self.status = status
+        super().__init__(f"Sarvam HTTP {status}")
+
+
+def transcribe(key, pcm, *, timeout=35):
+    wav = io.BytesIO()
+    with wave.open(wav, "wb") as out:
+        out.setparams((1, 2, 16000, 0, "NONE", "NONE"))
+        out.writeframes(pcm)
+    boundary = secrets.token_hex(20)
+    fields = "".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
+                     for name, value in SETTINGS.items())
+    file = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="clip.wav"\r\n'
+            'Content-Type: audio/wav\r\n\r\n')
+    body = (fields + file).encode() + wav.getvalue() + f"\r\n--{boundary}--\r\n".encode()
+    conn = http.client.HTTPSConnection("api.sarvam.ai", timeout=timeout)
+    try:
+        conn.request("POST", "/speech-to-text", body, {
+            "api-subscription-key": key,
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        })
+        response = conn.getresponse()
+        if response.status != 200:
+            raise Rejected(response.status)
+        transcript = json.loads(response.read(256 * 1024))["transcript"]
+        if not isinstance(transcript, str):
+            raise ValueError("Invalid transcript")
+        return transcript
+    finally:
+        conn.close()

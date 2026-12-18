@@ -1,8 +1,81 @@
 # Hindi, Hinglish and alert routing
 
-These checks use synthetic hospital records, public research audio and local inference. The
+These checks use synthetic hospital records and public research audio. The follow-up compares local and hosted inference. The
 work starts from darshan-archon/Vocura commit `3afed43`. [Recorded counts and limitations](evaluation/speech-2026-12-18.json)
 are separate from the 175 challenge scenarios. No new handset, provider or two-device pass is implied.
+
+## Sarvam comparison and hybrid recognition
+
+The 18 December follow-up on `f7edead` used the same 64 public recordings, reference
+strings, splits, scoring functions and 16 kHz mono PCM conversion. Both archives passed
+their pinned SHA-256 checks and each selected audio file and reference matched its source.
+Only those public clips went to [Saaras REST](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe).
+The same settings applied to every clip (`saaras:v4`, `hi-IN`, `codemix`). There was no
+prompt, automatic fallback or second attempt during scoring. We reran IndicConformer
+locally on Windows. The Whisper rows below use the earlier recorded runs.
+
+| Recognizer | Hindi WER on 24 clips | Hinglish WER on 24 clips | Latin word matches on Hinglish |
+| --- | ---: | ---: | ---: |
+| Sarvam Saaras v4 | 15.0% (78/520) | **11.8% (228/1939)** | 689/759 |
+| IndicConformer rerun | **10.2% (53/520)** | 66.6% (1291/1939) | 0/759 |
+| Whisper Small with prompt | 53.1% (276/520) | 85.0% (1649/1939) | 18/759 |
+| Whisper large-v3-turbo trial | 36.2% (188/520) | 61.3% (1189/1939) | 279/759 |
+
+The [new aggregates](evaluation/sarvam-2026-12-18.json) include eight development clips per group.
+The earlier IndicConformer mixed result was 1298 edits. This run had seven fewer. The cause
+has not been isolated. Script-sensitive scoring penalizes English rendered in Devanagari.
+The recordings do not establish performance on urgent speech, medical names, noisy calls or
+handsets. The earlier local measurements below remain a separate baseline.
+
+**Decision.** For a demo with frequent Hindi and English code switching, prefer the hybrid
+mode. For predominantly Hindi speech, offline use or any uncertain billing or consent,
+keep local IndicConformer. The worker receives one language per call. It cannot know if an
+upcoming Hindi utterance will contain English words. Hybrid sends eligible turns on the
+entire `hi-IN` call to Sarvam, including pure Hindi turns. It uses local Whisper on English
+calls and local Piper for all playback. The streaming `sarvam` setting is a separate path
+with different models, cloud playback and billing behavior.
+
+### Safe demo configuration
+
+- Leave `STT_PROVIDER=local` and `LOCAL_HINDI_MODEL=indic` for fully offline operation.
+  Hybrid also needs the [prepared local models](OFFLINE_CHECKS.md) at startup.
+- For synthetic demonstrations only, set `STT_PROVIDER=hybrid`, `LOCAL_HINDI_MODEL=indic`,
+  a fresh dedicated `VOCURA_FREE_STT_KEY` and a positive cumulative `VOCURA_FREE_STT_SECONDS`
+  in the ignored environment. Confirm a free-only organization and sufficient credit before
+  enabling. Remove the key or set seconds to zero before adding paid credits. The API
+  cannot distinguish purchased credits from free ones. An optional `VOCURA_FREE_STT_KEY_2`
+  is tried only on HTTP 402 and requires its own free-only check. Keys in the same
+  [organization share a balance](https://docs.sarvam.ai/api/platform/billing).
+- Rebuild the voice service with `docker compose up -d --build voice`. Compose persists an
+  atomic seconds counter in the `speech-budget` volume. Outside Compose, set
+  `VOCURA_FREE_STT_DB` to a writable persistent SQLite file shared by worker processes.
+  Each attempt reserves audio rounded up to a second, including failures. Removing the
+  volume resets the counter. Independent installations do not share this cap. It cannot
+  account for other activity on the organization.
+- Missing credentials, inactive budget, unavailable storage, turns of 30 seconds or more,
+  empty results or failed requests fall back to the same audio locally. A four-second
+  deadline covers both keys. On timeout or transport failure, remaining turns stay local.
+  A timed-out request may still be billed. Only one final transcript reaches the agent.
+  No new emergency decision rule was introduced.
+
+### Recheck without duplicate uploads
+
+Use the ignored speech evaluation environment with PyArrow, PyAV and NumPy.
+After preparing fixtures as below, run `python tests/compare_sarvam.py` for offline
+verification or add `--scores-only` to read the existing ignored ledger. The explicit
+`--confirmed-free-only` option prompts privately and submits missing clips after verification.
+A previous attempt without a score blocks resubmission. Check provider usage before any
+manual recovery. Keep the ledger under `.runtime/voices`. No transcripts or credentials
+are stored there. One pass took 1,134.8 audio seconds across 64 requests, about ₹9.53 at
+[₹0.49/minute](https://docs.sarvam.ai/api/getting-started/pricing) if each clip rounds up
+to a second, before taxes. Actual account debits were not independently measured.
+
+All 61 voice service tests and three benchmark tests passed. The phone fixture used a
+synthetic service token. With both provider responses simulated as 402, two public clips
+reached the real warmed decoder via the worker factory and LiveKit recognition interface.
+Each produced one final transcript. The mixed clip had 72 edits on 75 words. A working
+fallback therefore still needs clarification and staff recovery. No live patient, carrier,
+end-to-end hybrid room or real credit exhaustion test was performed.
 
 ## Why the cough triggered an emergency
 
@@ -51,7 +124,7 @@ texts per source in a fixed shuffle (seed 861), requiring at least three Latin a
 runs in each conversational reference. The first eight clips per set are for development and
 the other 24 for comparison. These are 64 recordings, with no guarantee of 64 distinct speakers.
 Local processing extracts paired audio and references, converts to mono 16 kHz PCM, and optionally
-simulates 8 kHz mu-law telephony for the sound checks. No training, voice cloning, external ASR or
+simulates 8 kHz mu-law telephony for the sound checks. The original offline pass used no training, voice cloning, external ASR or
 patient data. The audio, reference text, weights and local scratch files stay under ignored
 `.runtime/`. The score logs contain sample IDs and aggregate counts only.
 

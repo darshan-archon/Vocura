@@ -33,7 +33,7 @@ def prewarm(proc):
             proc.userdata["classifier"] = Classifier(model_directory() / "yamnet.tflite")
         except Exception:
             logging.exception("Audio checks unavailable. Verify the pinned model. Continuing with speech.")
-    if check_startup() == "local":
+    if check_startup() in ("local", "hybrid"):
         from local_speech import load_models
         proc.userdata["local_models"] = load_models()
 
@@ -43,10 +43,14 @@ server.setup_fnc = prewarm
 
 async def speech_providers(provider, language, models=None):
     # sarvam (default): cloud, streaming STT that can emit interim transcripts. local: offline, final-only (providers.CAPABILITIES).
-    if provider == "local":
+    if provider in ("local", "hybrid"):
         from local_speech import LocalRecognizer, LocalSpeech, load_models
         decoder, voices = models or await asyncio.to_thread(load_models)
-        return LocalRecognizer(language, decoder), LocalSpeech(language, voices)
+        cloud = None
+        if provider == "hybrid" and language == "hi-IN":
+            from free_speech import FreeSpeech
+            cloud = FreeSpeech()
+        return LocalRecognizer(language, decoder, cloud=cloud), LocalSpeech(language, voices)
     return sarvam_speech(language)
 
 

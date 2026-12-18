@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-18",
+  "base": "f7edead8fb59392aa358e39caef2734f2631e2eb",
+  "selection": "speech-2026-12-18.json#selection",
+  "manifest_sha256": "8233367c0929c152e9530ea4a375ed7792553934dfa0af29d64fac1f4cf774c9",
+  "scope": "Public noncommercial recordings, full clips. Excludes live calls and medical safety validation.",
+  "sarvam": {
+    "settings": {
+      "model": "saaras:v4",
+      "mode": "codemix",
+      "language_code": "hi-IN"
+    },
+    "requests": 64,
+    "audio_seconds": 1134.8,
+    "sum_ceiling_seconds": 1167,
+    "scores": {
+      "hi_dev": {
+        "words": 176,
+        "errors": 37,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 8,
+        "wer": 0.2102,
+        "median_request_seconds": 0.744
+      },
+      "hi_test": {
+        "words": 520,
+        "errors": 78,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 24,
+        "wer": 0.15,
+        "median_request_seconds": 0.726
+      },
+      "mix_dev": {
+        "words": 603,
+        "errors": 114,
+        "empty": 0,
+        "latin": 295,
+        "matched_latin": 252,
+        "clips": 8,
+        "wer": 0.1891,
+        "median_request_seconds": 1.254
+      },
+      "mix_test": {
+        "words": 1939,
+        "errors": 228,
+        "empty": 0,
+        "latin": 759,
+        "matched_latin": 689,
+        "clips": 24,
+        "wer": 0.1176,
+        "median_request_seconds": 1.287
+      }
+    }
+  },
+  "indic_windows_rerun": {
+    "hi_dev": {
+      "words": 176,
+      "errors": 45,
+      "empty": 0,
+      "latin": 0,
+      "matched_latin": 0,
+      "wer": 0.2557
+    },
+    "hi_test": {
+      "words": 520,
+      "errors": 53,
+      "empty": 0,
+      "latin": 0,
+      "matched_latin": 0,
+      "wer": 0.1019
+    },
+    "mix_dev": {
+      "words": 603,
+      "errors": 439,
+      "empty": 0,
+      "latin": 295,
+      "matched_latin": 0,
+      "wer": 0.728
+    },
+    "mix_test": {
+      "words": 1939,
+      "errors": 1291,
+      "empty": 0,
+      "latin": 759,
+      "matched_latin": 0,
+      "wer": 0.6658
+    }
+  },
+  "simulated_402_real_local_fallback": {
+    "hi-354": {
+      "words": 22,
+      "errors": 5
+    },
+    "mix-464": {
+      "words": 75,
+      "errors": 72
+    }
+  },
+  "passed": {
+    "voice_unittests": 61,
+    "benchmark_unittests": 3
+  }
+}

@@ -1,4 +1,4 @@
-"""Offline speech for the synthetic demo: Whisper, optional Hindi IndicConformer and Piper, all on CPU.
+"""Synthetic demo speech with offline decoding and optional hi-IN cloud recognition.
 
 Recognition is final-only: LocalRecognizer decodes a finished utterance (LiveKit's VAD cuts it) and emits one
 FINAL_TRANSCRIPT, never INTERIM_TRANSCRIPT (interim_results=False). Interim recognition is a property of the
@@ -44,17 +44,22 @@ def load_models():
 
 
 class LocalRecognizer(stt.STT):
-    def __init__(self, language, decoder):
+    def __init__(self, language, decoder, *, cloud=None):
         super().__init__(capabilities=stt.STTCapabilities(streaming=False, interim_results=False))
         self.language = 'hi' if language.startswith('hi') else 'en'  # fixed per call, like the Sarvam configuration
         self.decoder = decoder
+        self.cloud = cloud if self.language == "hi" else None
 
-    def decode(self, frame):
+    @staticmethod
+    def _samples(frame):
         if frame.sample_rate != 16000:
             resampler = rtc.AudioResampler(frame.sample_rate, 16000, num_channels=frame.num_channels)
             frame = rtc.combine_audio_frames(resampler.push(frame) + resampler.flush())
         samples = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
-        audio = samples.mean(axis=1, dtype=np.float32) / 32768.0
+        return samples.mean(axis=1, dtype=np.float32)
+
+    def decode(self, frame):
+        audio = self._samples(frame) / 32768.0
         decoder = self.decoder[self.language] if isinstance(self.decoder, dict) else self.decoder
         if isinstance(decoder, IndicHindi):
             return stt.SpeechData(language="hi", text=decoder.transcribe(audio))
@@ -76,7 +81,13 @@ class LocalRecognizer(stt.STT):
                               confidence=min(words) if words else 0.0)
 
     async def _recognize_impl(self, buffer, *, language=None, conn_options=DEFAULT_API_CONNECT_OPTIONS):
-        data = await asyncio.to_thread(self.decode, rtc.combine_audio_frames(buffer))
+        frame = rtc.combine_audio_frames(buffer)
+        text = None
+        if self.cloud is not None:
+            pcm = self._samples(frame).astype("<i2").tobytes()
+            text = await self.cloud.recognize(pcm)
+        data = (stt.SpeechData(language="hi", text=text) if text
+                else await asyncio.to_thread(self.decode, frame))
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
 
 

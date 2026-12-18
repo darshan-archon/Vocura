@@ -36,7 +36,7 @@ def errors(ref, hyp):
 
 def read_pcm(path):
     import av
-    with av.open(str(path)) as source:
+    with av.open(path if hasattr(path, "read") else str(path)) as source:
         converter = av.AudioResampler(format="s16", layout="mono", rate=16000)
         pcm = b"".join(out.to_ndarray().tobytes() for frame in source.decode(audio=0)
                        for out in converter.resample(frame))

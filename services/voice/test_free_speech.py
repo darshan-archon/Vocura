@@ -1,0 +1,137 @@
+"""Exercise the hybrid speech path without provider credentials or network."""
+import asyncio
+import io
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import wave
+
+from free_speech import FreeSpeech
+from providers import check_startup, provider_capabilities, ProviderError
+from sarvam_rest import Rejected, transcribe
+
+PCM = bytes(32000)
+
+
+class HybridTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.env = {"VOCURA_FREE_STT_DB": str(Path(tmp.name) / "budget.sqlite"),
+                    "VOCURA_FREE_STT_SECONDS": "6", "VOCURA_FREE_STT_KEY": "first",
+                    "VOCURA_FREE_STT_KEY_2": "second"}
+
+    def test_requires_local_models(self):
+        env = {"STT_PROVIDER": "hybrid", "LOCAL_HINDI_MODEL": "indic"}
+        with self.assertRaises(ProviderError):
+            check_startup(env, exists=lambda p: "indic-hi" not in str(p))
+        self.assertEqual(check_startup(env, exists=lambda p: True), "hybrid")
+        self.assertFalse(provider_capabilities("hybrid")["interim_results"])
+
+    @patch("free_speech.transcribe")
+    async def test_fail_closed(self, send):
+        for change in ({"VOCURA_FREE_STT_SECONDS": v} for v in ("0", "-1", "invalid")):
+            self.assertIsNone(await FreeSpeech(self.env | change).recognize(PCM))
+        self.assertIsNone(await FreeSpeech({"SARVAM_API_KEY": "other"}).recognize(PCM))
+        for pcm in (b"", PCM * 30):
+            self.assertIsNone(await FreeSpeech(self.env).recognize(pcm))
+        with self.assertLogs(level="WARNING"):
+            self.assertIsNone(await FreeSpeech(self.env | {"VOCURA_FREE_STT_DB": self.env["VOCURA_FREE_STT_DB"] + "/bad"}).recognize(PCM))
+        send.assert_not_called()
+
+    @patch("free_speech.transcribe", return_value="appointment")
+    async def test_cap_is_shared_and_rounds_up(self, send):
+        env = self.env | {"VOCURA_FREE_STT_SECONDS": "3"}
+        async def attempt():
+            return await FreeSpeech(env).recognize(PCM + b"00")
+        pair = await asyncio.gather(attempt(), attempt())
+        self.assertCountEqual(pair, ["appointment", None])
+        self.assertIsNone(await attempt())
+        self.assertEqual(send.call_count, 1)
+
+    @patch("free_speech.transcribe", side_effect=[Rejected(402), "hello", "again"])
+    async def test_only_confirmed_exhaustion_switches_key(self, send):
+        cloud = FreeSpeech(self.env)
+        self.assertEqual(await cloud.recognize(PCM), "hello")
+        self.assertEqual(await cloud.recognize(PCM), "again")
+        self.assertEqual([c.args[0] for c in send.call_args_list], ["first", "second", "second"])
+
+    @patch("free_speech.transcribe", side_effect=Rejected(402))
+    async def test_both_exhausted(self, send):
+        cloud = FreeSpeech(self.env)
+        for _ in range(2):
+            self.assertIsNone(await cloud.recognize(PCM))
+        self.assertEqual(send.call_count, 2)
+
+    @patch("free_speech.transcribe")
+    async def test_no_retry_on_failure(self, send):
+        for failure in (TimeoutError(), Rejected(429), Rejected(500), Rejected(401), ValueError("secret")):
+            send.side_effect = failure
+            cloud = FreeSpeech(self.env)
+            with self.assertLogs(level="WARNING") as log:
+                self.assertIsNone(await cloud.recognize(PCM))
+            self.assertNotIn("secret", str(log.output))
+            self.assertIsNone(await cloud.recognize(PCM))
+            send.assert_called_once()
+            send.reset_mock()
+
+    @patch("free_speech.TURN_TIMEOUT", 0.02)
+    async def test_deadline_and_cancellation(self):
+        cloud = FreeSpeech(self.env)
+        async def blocked(*args, **kwargs):
+            await asyncio.Event().wait()
+        with patch("free_speech.asyncio.to_thread", blocked):
+            with self.assertLogs(level="WARNING"):
+                self.assertIsNone(await cloud.recognize(PCM))
+            self.assertFalse(cloud.keys)
+            pending = asyncio.create_task(FreeSpeech(self.env).recognize(PCM))
+            await asyncio.sleep(0)
+            pending.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await pending
+
+    @patch("sarvam_rest.http.client.HTTPSConnection")
+    def test_wav_and_mixed_script_settings(self, https):
+        conn = https.return_value
+        reply = conn.getresponse.return_value
+        reply.status = 200
+        reply.read.return_value = b'{"transcript":"ok"}'
+        self.assertEqual(transcribe("dummy", PCM), "ok")
+        self.assertEqual(https.call_args.args, ("api.sarvam.ai",))
+        verb, path, body, headers = conn.request.call_args.args
+        self.assertEqual((verb, path), ("POST", "/speech-to-text"))
+        for value in (b"codemix", b"saaras:v4", b"hi-IN"):
+            self.assertIn(value, body)
+        with wave.open(io.BytesIO(body[body.index(b"RIFF"):])) as wav:
+            self.assertEqual(wav.getparams()[:4], (1, 2, 16000, 16000))
+        self.assertEqual(headers["api-subscription-key"], "dummy")
+        reply.status = 302
+        with self.assertRaises(Rejected):
+            transcribe("dummy", PCM)
+        self.assertEqual(conn.close.call_count, 2)
+
+    @patch("free_speech.transcribe", side_effect=["appointment", " ", Rejected(402), Rejected(402)])
+    async def test_worker_falls_back_on_same_frame(self, send):
+        from livekit import rtc
+        from livekit.agents import stt
+        import worker
+        from local_speech import LocalSpeech
+        models = object(), {"en": object(), "hi": object()}
+        with patch.dict(os.environ, self.env):
+            hi, voice = await worker.speech_providers("hybrid", "hi-IN", models)
+            en, _ = await worker.speech_providers("hybrid", "en-IN", models)
+            local, _ = await worker.speech_providers("local", "hi-IN", models)
+        self.assertIsInstance(voice, LocalSpeech)
+        self.assertIsNone(en.cloud)
+        self.assertIsNone(local.cloud)
+        frame = rtc.AudioFrame(PCM, 16000, 1, 16000)
+        with patch.object(hi, "decode", return_value=stt.SpeechData(language="hi", text="offline")) as decode:
+            for expected in ("appointment", "offline", "offline", "offline"):
+                event = await hi.recognize(buffer=frame)
+                self.assertEqual(event.type, stt.SpeechEventType.FINAL_TRANSCRIPT)
+                self.assertEqual([x.text for x in event.alternatives], [expected])
+            self.assertEqual(decode.call_count, 3)
+            self.assertEqual(bytes(decode.call_args.args[0].data), PCM)
+            self.assertEqual(send.call_count, 4)
