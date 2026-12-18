@@ -1,0 +1,108 @@
+"""Read short follow-ups from this call's locked state. No free-text history as instructions."""
+import re
+
+from returning import spoken
+from knowledge import answer_question
+
+
+REPEAT = re.compile(
+    r"(?:please )?(?:repeat(?: that| the options| the offer)?|say that again|what did you say|"
+    r"can you (?:repeat that|say that again)|i (?:missed|didn't hear) that|phir se (?:bolo|batao)|"
+    r"dobara batao|फिर से (?:बोलो|बताओ|बताएं)|दोबारा बताइए|दोहराएं)(?: please)?")
+DETAILS = re.compile(
+    r"(?:which (?:doctor|department|clinic)(?: was that| is that| did i choose)?|who (?:was that|is it with)|"
+    r"what (?:time was that|were the options|have i selected|did i choose)|remind me|"
+    r"(?:kaun sa|konsa) doctor|kaun se doctor|कौन से डॉक्टर|किस डॉक्टर के साथ|कौन सा विभाग|कितने बजे)")
+LOCATION = re.compile(r"where (?:is (?:it|that|the clinic)|do i go)|which floor|kahan hai|कहाँ है|किस मंजिल पर")
+PREPARE = re.compile(r"how (?:do|should) i prepare|what (?:do i need to|should i) bring|kya lana hai|क्या लाना है")
+RESET = re.compile(r"(?:please )?(?:start over|forget (?:the|my) (?:time|doctor|booking) preferences|"
+                   r"reset my preferences|dobara shuru karo|फिर से शुरू करो)")
+DAY = r"(?:today|tomorrow|day after tomorrow|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|aaj|kal|parson|आज|कल|परसों)"
+TIME = r"(?:morning|afternoon|subah|dopahar|सुबह|दोपहर)"
+CHANGE = re.compile(
+    rf"(?:(?:actually|instead|what about|how about|make it|can we do|same doctor|no|नहीं) )?"
+    rf"(?:{DAY}(?: {TIME})?|{TIME})(?: instead| please| ko| में| को)?")
+MOVE_OR_BOOK = re.compile(r"(?:please )?move (?:the |my )?next available appointment")
+CLARIFY = "Do you want a new appointment or to move an existing one? Say book or reschedule."
+NO_CONTEXT = "Please tell me which appointment or department you mean."
+RESET_REPLY = "I cleared the appointment preferences for this call. No existing appointment was changed."
+
+
+def follow_up(db, turn, text, language, offered, previous):
+    # Keep existing selected-slot replies short and preserve Hindi translations.
+    if offered and text in {"repeat", "say that again", "repeat the offer", "कितने बजे"}:
+        return None
+    repeat = REPEAT.fullmatch(text)
+    details = DETAILS.fullmatch(text)
+    location = LOCATION.fullmatch(text)
+    prepare = PREPARE.fullmatch(text)
+    reset = RESET.fullmatch(text)
+    if not (repeat or details or location or prepare or reset):
+        return None
+    call = turn.call_id
+    # No replay of private prompts, past bookings, user-supplied names or numbers.
+    if db.execute("""SELECT 1 FROM hospital_sessions WHERE call_id=%s AND stage<>'done'
+        UNION ALL SELECT 1 FROM return_sessions WHERE call_id=%s
+        UNION ALL SELECT 1 FROM calls WHERE id=%s AND (identity_disputed OR registry_mode IS NOT NULL)
+        UNION ALL SELECT 1 FROM intake WHERE %s IN (handling_call,call_id) AND stage IN ('name','visit','support','review')""",
+                  (call, call, call, call)).fetchone():
+        return None
+    if reset:
+        db.execute("""UPDATE calls SET offered=NULL, slot_choices=NULL, offer_expires_at=NULL,
+            clinic=coalesce((SELECT id FROM clinics WHERE active AND source='hospital' ORDER BY his_doctor LIMIT 1),
+                            (SELECT id FROM clinics WHERE active AND id='general'),clinic),
+            doctor_choice=NULL, preferred_date=NULL, period='any', slots_asked=false, wants_day=NULL
+            WHERE id=%s""", (call,))
+        return RESET_REPLY
+    if repeat and previous:
+        # Re-run public guide selection (including conflict and expiry checks).
+        # Never replay an arbitrary reply, even when the caller asks to repeat it.
+        sources = db.execute("""SELECT t.said,a.doc_id FROM turns t
+            LEFT JOIN answer_sources a USING(call_id,turn_id)
+            WHERE t.call_id=%s AND t.at>clock_timestamp()-interval '3 minutes'
+            ORDER BY t.at DESC LIMIT 6""", (call,)).fetchall()
+        for said, source in sources:
+            # Stop at the first topic boundary. A second repeat can look
+            # through an unbroken series of repeats of the same guide.
+            if not source or not said or source != sources[0][1]:
+                break
+            if not REPEAT.fullmatch(said.lower().strip(" .?!।")):
+                return answer_question(db, turn.model_copy(update={"text":said}), language)
+    row = db.execute("""SELECT c.doctor_choice,c.slot_choices,c.offer_expires_at>clock_timestamp(),
+        k.department,k.clinician,k.location,k.preparation,k.preparation_hi
+        FROM calls c JOIN clinics k ON k.id=c.clinic AND k.active WHERE c.id=%s""",(call,)).fetchone()
+    if not row or (not offered and row[0] not in ("doctor","named","any")):
+        return NO_CONTEXT if details or (repeat and text != 'repeat') else None
+    state, choices, valid, department, doctor, floor, prep, prep_hi = row
+    if offered and not valid:
+        db.execute("UPDATE calls SET offered=NULL, slot_choices=NULL WHERE id=%s", (call,))
+        return "That offer expired. Ask for the next available appointment."
+    if location:
+        return f"{department} is on the {floor}." if floor else None
+    if prepare:
+        info = (prep_hi if language == "hi-IN" else prep)
+        return f"Here is how to prepare for {department}. {info}" if info else None
+    if state == "doctor" and not offered:
+        from doctor_choice import catalogue, prompt
+        group = [r for r in catalogue(db) if r[1] == department]
+        return prompt(group) if group else NO_CONTEXT
+    if not offered:
+        return f"You asked about {department} with {doctor}."
+    result = f"{department} with {doctor} has an appointment on {spoken(offered)}."
+    if repeat and choices:
+        # Preserve the original option numbers even after a selection.
+        for label, slot in zip(("one","two","three"), choices):
+            if slot != offered:
+                result += f" Say option {label} for {spoken(slot)}."
+    return result + " Say yes confirm to book this slot."
+
+
+INTERRUPTED = "I stopped speaking. Please tell me what you would like to do."
+
+
+def repeat_selection(db, call, offered):
+    valid = db.execute("SELECT offer_expires_at>clock_timestamp() FROM calls WHERE id=%s",(call,)).fetchone()[0]
+    if not valid:
+        db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL WHERE id=%s",(call,))
+        return "That offer expired. Ask for the next available appointment."
+    return f"The offered time is {spoken(offered)}. Say yes confirm to book."

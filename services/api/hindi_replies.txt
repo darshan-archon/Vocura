@@ -274,3 +274,12 @@ Your requests overlapped. | दो अनुरोध एक साथ आए।
 I have asked staff to check. | मैंने स्टाफ से जाँच करने को कहा है।
 No new booking was made. | कोई नई बुकिंग नहीं हुई है।
 I could not confirm the appointment change. | अपॉइंटमेंट में बदलाव की पुष्टि नहीं हो सकी।
+Please tell me which appointment or department you mean. | कृपया बताएं कि आप किस अपॉइंटमेंट या विभाग की बात कर रहे हैं।
+I cleared the appointment preferences for this call. | इस कॉल के लिए अपॉइंटमेंट की पसंद हटा दी है।
+No existing appointment was changed. | पहले से बुक अपॉइंटमेंट में कोई बदलाव नहीं हुआ है।
+You asked about {clinic} with {doctor}. | आपने {clinic} में {doctor} के बारे में पूछा था।
+Say option one for {slot} India time. | {slot} भारतीय समय चुनने के लिए कहें, पहला विकल्प।
+I stopped speaking. | मैंने बोलना रोक दिया है।
+Please tell me what you would like to do. | कृपया बताएं कि आप क्या करना चाहते हैं।
+Do you want a new appointment or to move an existing one? | क्या आपको नया अपॉइंटमेंट चाहिए या पुराने का समय बदलना है?
+Say book or reschedule. | बुक करें या समय बदलें कहें।

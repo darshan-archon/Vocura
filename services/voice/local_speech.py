@@ -7,6 +7,7 @@ Sarvam configuration only (see providers.CAPABILITIES). Models are read from SPE
 import asyncio
 from copy import copy
 import json
+import re
 
 import numpy as np
 from livekit import rtc
@@ -15,6 +16,64 @@ from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
 from piper_tts import PiperConfig, PiperVoice
 
 from providers import hindi_model, model_directory
+
+
+# A clipped syllable between "problem" and "hai" is ambiguous. Never
+# infer a missing "nahi" from text, especially for "not breathing".
+# Also retry incomplete Hindi "problem" fragments. Never promote a
+# single broken word to a symptom without recognizable acoustic evidence.
+FRAGMENT = re.compile(r"(?:[^ ]+ ){1,2}प्रॉ(?:ब्लम|बलम|ब्ल|बल|लम|ल)(?: नहीं)?(?: है)?")
+POSITIVE = re.compile(r"मुझे (?:ब्रीदिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग|बीडिंग|बीदिंग)(?: में)? (?:प्रॉब्लम|प्राब्लम) है")
+CLIPPED = re.compile(r"मुझे (?:ब्रीदिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग) (?:प्रॉब्लम|प्राब्लम) म(?:िली?)? है")
+NEGATED = re.compile(r"मुझे (?:ब्रीदिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग|बीडिंग|बिविंग|बीदिंग) (?:प्रॉब्लम|प्राब्लम) नहीं है")
+
+
+def retry_candidate(text):
+    return bool(CLIPPED.fullmatch(text) or (FRAGMENT.fullmatch(text)
+                and not NEGATED.fullmatch(text) and not POSITIVE.fullmatch(text)
+                and not re.search(r"(?:ब्रीदिंग|सांस|साँस|चेस्ट|खून|बेहोश|दर्द|में)",text)))
+
+
+def recover_clipped(text, audio, transcribe, infer):
+    """Only retry the observed ambiguity, never clear symptoms or extra clauses."""
+    if infer is None or not 16000 <= audio.size <= 4 * 16000 or not retry_candidate(text):
+        return text
+    from speaker_split import separate
+
+    def read_at(samples, rate):
+        view = np.interp(np.arange(0, samples.size, rate), np.arange(samples.size), samples)
+        # Match the 16-bit sample format used on the wire.
+        return transcribe((view * 32768).astype("<i2").astype(np.float32) / 32768)
+
+    # Three inexpensive reads of the original mixture can resolve a
+    # truncated syllable before a contended separator uses the time budget.
+    # The intact "mili" confusion always requires isolated speech below.
+    if CLIPPED.fullmatch(text) and not text.endswith("मिली है"):
+        for rate in (.97, 1.03, 1.07):
+            reading = read_at(audio, rate)
+            if not NEGATED.fullmatch(reading):
+                break
+        else:
+            return reading
+
+    # Separation is only a source of acoustic evidence. Require explicit
+    # full-sentence denials across different frame alignments. Any other
+    # reading, an unavailable separator or a slow check retains priority.
+    parts = separate((audio*32768).astype("<i2").tobytes(), infer)
+    first = np.frombuffer(parts[0], "<i2").astype(np.float32) / 32768
+    result = transcribe(first)
+    if not CLIPPED.fullmatch(text):
+        # A broken positive cannot be turned into a denial. A broken
+        # negative cannot be used as consent. Only recover complete phrases.
+        if POSITIVE.fullmatch(result) and "नहीं" not in text and POSITIVE.fullmatch(read_at(first, .95)):
+            return result
+        if "नहीं" not in text:
+            return text
+    if not NEGATED.fullmatch(result) or not NEGATED.fullmatch(read_at(first, .95)):
+        return text
+    if NEGATED.fullmatch(read_at(first, 1.03)):
+        return result
+    return text
 
 
 class IndicHindi:
@@ -114,6 +173,8 @@ class LocalRecognizer(stt.STT):
         self.language = 'hi' if language.startswith('hi') else 'en'  # fixed per call, like the Sarvam configuration
         self.decoder = decoder
         self.cloud = cloud
+        self.recheck = lambda: False
+        self.separator = None
         self.observe = None
         self.allow_short = lambda: True
 
@@ -147,9 +208,10 @@ class LocalRecognizer(stt.STT):
             except (RuntimeError, ValueError, IndexError, TypeError):
                 detected = None
             if detected == "hi":
-                return stt.SpeechData(language="hi", text=self.decoder["hi"].transcribe(audio))
+                decoder = self.decoder["hi"]
         if isinstance(decoder, IndicHindi):
-            return stt.SpeechData(language="hi", text=decoder.transcribe(audio))
+            text = decoder.transcribe(audio)
+            return stt.SpeechData(language="hi", text=text)
         # The bounded background pass needs no word timestamps or sampling retries.
         options = {"temperature":0.0, "max_new_tokens":64} if secondary else {}
         if self.language == "hi":
@@ -181,7 +243,21 @@ class LocalRecognizer(stt.STT):
         else:
             data = await asyncio.to_thread(self.decode, frame)
         if self.observe:
-            self.observe(data.text, pcm if self.cloud is not None else self._samples(frame).astype("<i2").tobytes())
+            if self.cloud is None:
+                pcm = self._samples(frame).astype("<i2").tobytes()
+            if (not text and self.separator and self.recheck() and data.language == "hi"
+                    and retry_candidate(data.text) and 32000 <= len(pcm) <= 128000):
+                try:
+                    audio = np.frombuffer(pcm, "<i2").astype(np.float32) / 32768
+                    result = await asyncio.wait_for(asyncio.to_thread(
+                        recover_clipped, data.text, audio, self.decoder["hi"].transcribe, self.separator), 2.5)
+                    if self.recheck() and result != data.text:
+                        data = stt.SpeechData(language="hi", text=result)
+                except Exception:
+                    # Original uncertain warning retains urgent priority on failure.
+                    import logging
+                    logging.warning("Local syllable check unavailable")
+            self.observe(data.text, pcm)
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
 
 

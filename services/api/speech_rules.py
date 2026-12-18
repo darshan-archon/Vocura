@@ -41,7 +41,7 @@ DENIED_ONLY = re.compile(
     # Local spellings observed under phone noise. Only an explicit denial
     # of the complete phrase belongs in the ordinary clinical review queue.
     r"(?:my )?chest is not pain|"
-    r"(?:(?:मुझे|मुसेे?) )?(?:बीडिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग) (?:प्रॉब्लम|प्राब्लम) नहीं है|"
+    r"(?:(?:मुझे|मुसेे?) )?(?:बीडिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग|बिविंग|बीदिंग) (?:प्रॉब्लम|प्राब्लम) नहीं है|"
     # Saaras keeps the English symptom in Latin script and the denial in Hindi.
     r"(?:(?:मुझे|mujhe) )?breathing (?:(?:में|mein|me) )?(?:(?:कोई|koi) )?problem "
     r"(?:नहीं|नही|nahi|nahin|nhi) (?:है|hai)|"
@@ -121,7 +121,15 @@ UNCERTAIN_WARNING = re.compile(
     # flag the ambiguous speech explicitly for the responding desk.
     r"मुझे (?:ब्रीदिंग|ब्रिदिंग|ब्रिडिंग|ब्रीडिंग|बिदिंग) (?:प्रॉब्लम|प्राब्लम) म(?:िली?)? है|"
     # Observed on telephone-filtered code-switching speech.
+    # Preserve a second person's warning after an explicitly negated first
+    # symptom, including ASR splitting "behosh" and duplicating vowel signs.
+    r"(?:.* लेकिन )?(?:पापा|मम्मी|माँ) बे हो+ो*श(?:ते)?(?: थ| थे| है| हैं)?|"
+    # Complete voice reports only. Do not match billing/booking or bare "problem".
+    r"(?:मुझे|मुझसे) (?:बीडिंग|बेिंग|बीिंग|बे दिन) प्रॉब्लम (?:मिली|लिली|ललीी) हैस?|"
     r"मुझे bleeding में problem है|"
+    r"मुझे (?:सांस|साँस) (?:पढ़ी|बढ़ी) आ रही है|"
+    r"(?:मुझे|मुे) (?:ब्रिडिंग|ब्रीडिंग|बृदिंग|ब्रिदिंग|बिदिंग|बीदिंग|बीडिंग|बडिंग|ब्रीटिंग)"
+    r"(?: में)? (?:प्रॉब्लम|प्राब्लम|प्रॉबलम)(?: मिली)? है|"
     r"(?:पापा|मम्मी) भी होुश हो (?:गए|गई) हैं|"
     r"(?:नेरी|मेरी|मेरे) (?:जेस्ट|चेस्ट) मेंपेन है|"
     r"मुझे (?:बिंग|बींग|बिडिंग|बीडिंग|बीटिंग|ब्रीडिंग|बिदिंग) में (?:प्रॉब्लम|प्राब्लम|problem) है"

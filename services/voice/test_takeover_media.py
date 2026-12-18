@@ -86,6 +86,24 @@ class MediaTests(IsolatedAsyncioTestCase):
             await self.agent.on_user_turn_completed(None,None)
         self.session.say.assert_not_called()
 
+    async def test_interrupted_answer_marks_the_next_turn(self):
+        self.agent.last_reply = SimpleNamespace(interrupted=True)
+        with patch.dict("os.environ", SERVICE_TOKEN="test"), patch("worker.deliver_turn",return_value=("Again",False)) as delivery:
+            with self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None,SimpleNamespace(text_content="yes"))
+            self.assertTrue(delivery.call_args.args[1]["interrupted"])
+            self.assertEqual(delivery.call_args.args[1]["text"],"yes")
+
+    async def test_no_hold_announcement_over_new_speech(self):
+        async def pending(*args):
+            self.agent.check_in(SimpleNamespace(new_state="speaking"))
+            await asyncio.sleep(.03)
+            return "",False
+        with patch.dict("os.environ", SERVICE_TOKEN="test"), patch("worker.HOLD_AFTER",.01), patch("worker.deliver_turn",pending):
+            with self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None,SimpleNamespace(text_content="hello"))
+        self.session.say.assert_not_called()
+
     async def test_pending_turn_cannot_speak_after_takeover_and_handback(self):
         async def post(*args, **kwargs):
             self.agent.update_transfer("checking_audio")

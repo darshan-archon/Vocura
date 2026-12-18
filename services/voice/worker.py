@@ -155,6 +155,8 @@ class Receptionist(Agent):
         self.audio_pending = False
         self.overlap = None
         self.turn_count = 0
+        self.speech_epoch = 0
+        self.last_reply = None
         self.awaiting_digits = False
         self.transfer_known = False
         self.private = False
@@ -245,6 +247,9 @@ class Receptionist(Agent):
                 self.session.say(FALLBACK[self.hindi], allow_interruptions=True, add_to_chat_ctx=False)
 
     def check_in(self, event, phone=False):
+        if event.new_state == "speaking":
+            self.speech_epoch += 1
+            return
         # One gentle prompt per quiet stretch. Silence alone never determines urgency.
         if (event.new_state != "away" or self.checked_in or self.transfer_phase is not None
                 or self.human_in_control() or self.session.agent_state != "listening"):
@@ -375,17 +380,21 @@ class Receptionist(Agent):
         self.checked_in = False
         self.turn_count += 1
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
+        if self.last_reply is not None and self.last_reply.interrupted is True:
+            body["interrupted"] = True
+        self.last_reply = None
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
         # An old response cannot re-enter a call even after explicit hand-back.
         before = self.takeovers
+        epoch = self.speech_epoch
 
         def interrupted():
             return self.takeovers != before or self.human_in_control()
 
         async def hold():
             await asyncio.sleep(HOLD_AFTER)
-            if not interrupted():
-                self.session.say(HOLD[int(self.hindi)], allow_interruptions=False, add_to_chat_ctx=False)
+            if not interrupted() and epoch == self.speech_epoch:
+                self.session.say(HOLD[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.
         timer = asyncio.create_task(hold())
@@ -401,7 +410,7 @@ class Receptionist(Agent):
                 self.overlap.committed(body["text"], body["turn_id"])
             self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
         if reply and not interrupted():
-            self.session.say(reply, allow_interruptions=True)
+            self.last_reply = self.session.say(reply, allow_interruptions=True)
         raise StopResponse()
 
 
@@ -417,13 +426,15 @@ async def entry(ctx: agents.JobContext):
         vad=vad,
         stt=recognizer,
         tts=speech,
-        turn_detection="vad",
-        # Wait 1.1 s of silence before ending a caller's turn. At the default (about half a second) an ordinary
-        # hesitation ("I want to book an appointment ... for tomorrow morning") split one request into two turns
-        # and each half got its own, wrong, reply.
-        min_endpointing_delay=1.1,
+        # Local recognition has no partial words. Yield to sustained voice,
+        # but still allow a mid-sentence hesitation before closing the turn.
+        turn_handling={"turn_detection":"vad", "endpointing":{"min_delay":1.1},
+                       "interruption":{"enabled":True, "min_duration":0.32, "min_words":0,
+                                       "discard_audio_if_uninterruptible":False}},
         user_away_timeout=18.0,
-        **({"aec_warmup_duration":0.0} if phone else {}),
+        # Server warmup drops early microphone frames during the greeting.
+        # Browser echo cancellation stays on at capture, including on reconnect.
+        aec_warmup_duration=0.0,
     )
     receptionist = Receptionist(ctx.room, language, vad)
     if hasattr(recognizer, "allow_short"):
@@ -449,6 +460,14 @@ async def entry(ctx: agents.JobContext):
             else:
                 receptionist.overlap.clear()
         recognizer.observe = observe
+        recognizer.separator = ctx.proc.userdata["separator"]
+        # Only for public local decodes with the independent second-speaker
+        # review available. Never upload extra audio for this check.
+        recognizer.recheck = lambda: (receptionist.transfer_known and not receptionist.private
+                                      and not receptionist.awaiting_digits and not receptionist.media_paused
+                                      and receptionist.transfer_phase is None
+                                      and (receptionist.overlap.task is None
+                                           or receptionist.overlap.task.done()))
     ctx.add_shutdown_callback(receptionist.shutdown)
     session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:

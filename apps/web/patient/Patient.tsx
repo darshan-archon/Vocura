@@ -120,7 +120,7 @@ export default function Patient() {
   async function start() {
     if (current.current) return
     const generationId = ++generation.current
-    const room = new Room()
+    const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } })
     current.current = room
     setProgress(null); setFailure(''); setNotice(''); setClosure('idle')
     const syncObservers = () => setObserved([...room.remoteParticipants.values()].some(p =>

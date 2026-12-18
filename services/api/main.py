@@ -59,6 +59,7 @@ from routing import asks_if_automated, handoff_reason
 from accounts import LOCKED, authenticate, bootstrap
 from knowledge import answer_question, selection_question, ollama_tls, seed_knowledge
 import natural
+import conversation
 from returning import return_turn, ensure_slots, CONFIRM, VERIFY
 from identity import IdentityReview, issue
 from intake import intake_turn
@@ -776,6 +777,7 @@ def call_language(call: UUID, x_service_token: str = Header()):
 class Turn(BaseModel):
     # Only the trusted service endpoint receives microphone transcripts.
     typed: bool = False
+    interrupted: bool = False
     call_id: UUID
     turn_id: UUID
     text: str = Field(min_length=1, max_length=3000)
@@ -1226,6 +1228,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             WHERE call_id=%s AND stage='cancel'""", (turn.call_id,))
         return ("मैंने रद्द करने का अनुरोध नहीं भेजा है।" if language == "hi-IN" else
                 "I have not sent a cancellation request.")
+    if (not paused and turn.interrupted and not turn.typed
+            and (words in CONFIRM or hospital_desk.agreed(words)
+                 or words in {"yes confirm to cancel", "confirm to cancel"})):
+        # A caller responding before the prompt finished may be acknowledging
+        # a partial statement. Never interpret that as consent to a write.
+        if offered:
+            return conversation.repeat_selection(db, turn.call_id, offered)
+        return conversation.INTERRUPTED
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
         return SLOW_DOWN
@@ -1267,6 +1277,20 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return hospital_desk.begin(db, turn.call_id, purpose, request)
         if hospital_desk.answer_words(words) == "no" or words in ("start fresh","someone else","new caller","नई शुरुआत"):
             return resume.FRESH[0]
+    # Only complete follow-ups, after warnings, staff requests, hearing
+    # checks and resume handling. Keep the original words for the audit.
+    follow_time = False
+    if not paused and not continuing:
+        raw = clean(turn.text)
+        if conversation.MOVE_OR_BOOK.fullmatch(raw):
+            db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL WHERE id=%s",
+                       (turn.call_id,))
+            return conversation.CLARIFY
+        reply = conversation.follow_up(db, turn, raw, language, offered, previous)
+        if reply is not None:
+            return reply
+        follow_time = bool(offered and conversation.CHANGE.fullmatch(raw)
+                           and not hospital_desk.identifying(db, turn.call_id))
     if guide and not hospital_desk.identifying(db, turn.call_id):
         return department_guide.respond(db, turn.call_id, guide, request_handoff)
     if offered and clean(turn.text) in {"शायद", "maybe", "shayad"}:
@@ -1291,6 +1315,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                        or PUBLIC_DIRECTIONS.fullmatch(public_question)):
         # Preserve the connected hospital's precedence over its static guide below.
         intent = "facility"
+    elif follow_time:
+        intent = "book"
     elif availability:
         intent = "availability"
     elif booking:
@@ -1442,7 +1468,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         matches = natural.mentioned_clinics(rows, scheduling_words)
         unknown_doctor = natural.unknown_doctor(scheduling_words, matches)
         named_request = natural.names_unknown_place(scheduling_words)
-        asked_day, asked_period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+        asked_day, asked_period = natural.when(clean(turn.text) if follow_time else words,
+                                              datetime.now(ZoneInfo("Asia/Kolkata")).date())
         if len(matches) > 1 and len({row[3] for row in matches}) == 1:
             # One department with several doctors: offer whoever is free first.
             matches = [doctor_choice.earliest(db, matches, asked_day or day, asked_period or period)]
@@ -1651,7 +1678,10 @@ def turn_once(turn, started):
             AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
         if not state:
             raise HTTPException(404)
-        fingerprint = hmac.digest(os.environ["SERVICE_TOKEN"].encode(), turn.text.strip().encode(), "sha256").hex()
+        digest_input = turn.text.strip().encode()
+        if turn.interrupted:
+            digest_input = b"\xffinterrupted\0" + digest_input
+        fingerprint = hmac.digest(os.environ["SERVICE_TOKEN"].encode(), digest_input, "sha256").hex()
         pending = dict(db.execute("SELECT turn_id,input_digest FROM pending_screens WHERE call_id=%s",
                                   (turn.call_id,)).fetchall())
         finishing = turn.turn_id in pending

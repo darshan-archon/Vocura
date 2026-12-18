@@ -370,6 +370,11 @@ class VoiceJourneyTests(ConnectedCase):
         code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
         self.assertIn("That code does not match.", self.turn("one two three"))
         self.assertTrue(self.turn(say_digits(code)).startswith("Shall I cancel your appointment with Dr Anil Rao on"))
+        # "Yes" during an interrupted prompt is not sufficient for a hospital write.
+        response = self.client.post("/internal/turn", headers=SERVICE, json={
+            "call_id":self.call, "turn_id":str(uuid4()), "text":"yes", "interrupted":True})
+        self.assertIn("stopped speaking", response.json()["reply"])
+        self.assertNotEqual(self.hospital.appointments[appointment]["status"], "cancelled")
         self.assertEqual(self.turn("yes"), "Your appointment is cancelled.")
         self.assertEqual(self.hospital.appointments[appointment]["status"], "cancelled")
 

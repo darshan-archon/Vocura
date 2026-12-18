@@ -51,6 +51,32 @@ def separate(pcm, infer):
                  for t in sorted(tracks, key=np.linalg.norm, reverse=True))
 
 
+def verify_dominant(pcm, part, original, isolated, recognizer):
+    """Check for separation damage only on a near-copy of an explicit denial."""
+    from local_speech import CLIPPED, NEGATED, IndicHindi
+
+    if not NEGATED.fullmatch(original) or not (
+            CLIPPED.fullmatch(isolated) or re.fullmatch("मुझे बीडिंग प्रॉब्लम मिली है", isolated)):
+        return isolated
+    models = recognizer.decoder
+    if not isinstance(models, dict) or not isinstance(models.get("hi"), IndicHindi):
+        return isolated
+    source, stem = (np.frombuffer(b, "<i2").astype(np.float32) / 32768 for b in (pcm, part))
+    energy = np.dot(stem, stem)
+    cross = np.dot(source, stem)
+    # Require the same polarity and close waveform agreement. Loudness alone
+    # cannot distinguish the caller from a second person.
+    if energy <= 0 or cross <= .90 * np.sqrt(energy * np.dot(source, source)):
+        return isolated
+    stem *= cross / energy
+    for weight in (.4, .5, .6):
+        restored = np.clip(weight * source + (1 - weight) * stem, -1, 32767/32768)
+        reading = models["hi"].transcribe(restored)
+        if not NEGATED.fullmatch(reading):
+            return isolated
+    return reading
+
+
 class OverlapReview:
     """Per-call, one short-lived local check. Never delay or replace a final transcript."""
 
@@ -83,21 +109,29 @@ class OverlapReview:
         pending = self.pending
         self.clear()
         if pending and pending[0] == text.strip() and self.allowed():
-            self.task = asyncio.create_task(self.run(pending[1], turn_id))
+            self.task = asyncio.create_task(self.run(pending[1], turn_id, pending[0]))
 
     def decode_tracks(self, pcm):
         from livekit import rtc
         texts = []
-        for part in separate(pcm, self.infer):
+        parts = separate(pcm, self.infer)
+        for part in parts:
             frame = rtc.AudioFrame(part, 16000, 1, len(part)//2)
             data = self.recognizer.decode(frame, detect_hindi=True, secondary=True)
             texts.append(data.text if len(data.text) <= 300 else "")
-        return texts
+        return texts, parts[0]
 
-    async def run(self, pcm, turn_id):
+    async def run(self, pcm, turn_id, original=""):
         try:
-            async with asyncio.timeout(25):
-                texts = await asyncio.to_thread(self.decode_tracks, pcm)
+            async with asyncio.timeout(25) as deadline:
+                texts, dominant = await asyncio.to_thread(self.decode_tracks, pcm)
+                # Preserve both raw results if the extra check fails or is slow.
+                if self.allowed() and deadline.when() - asyncio.get_running_loop().time() > 3:
+                    try:
+                        texts[0] = await asyncio.wait_for(asyncio.to_thread(
+                            verify_dominant, pcm, dominant, original, texts[0], self.recognizer), 2)
+                    except Exception:
+                        logging.warning("Dominant track check unavailable")
                 if self.allowed():
                     await self.send(turn_id, texts)
         except Exception as exc:

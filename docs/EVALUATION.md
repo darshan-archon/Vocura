@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Conversation, interruptions and negative speech follow-up
+
+[Conditions, limitations and reproduction](CONVERSATION_AUDIO.md) · [per-wave results](evaluation/conversation-waves.csv). These are synthetic tests. The original text-only emergency regression still intentionally treats a lost denial as an urgent request for verification.
+
+| Requirements | Checks | Evidence |
+| --- | --- | --- |
+| 01, 06, 08 | Caller talks during the greeting and during a pending offer | Real isolated LiveKit. Early greetings initially swallowed input. The interrupted offer test observed an urgent upgrade, cleared offer and no booking. |
+| 02, 03, 04, 05 | Call-local doctor, department, schedule, reset and guide follow-ups | PostgreSQL and FastAPI tests include private replay refusal, expiration, changed doctors, repeated source checks and interrupted consent. |
+| 05, 06, 07 | 68 matched wideband and 8 kHz mu-law clips | Tuned replay reached 46 urgent and 22 clinical reviews. Both versions of saved reproduction 36 preserved the denial and both positive controls stayed urgent. In concurrent media tests some denials still went urgent. |
+
 ## Sarvam and overlapping speech follow-up
 
 [Data, exact limitations and reproduction](SPEAKER_CHECKS.md). The earlier HTTP 403 came from a raw credential reference in a test harness. The resolved key returned HTTP 200 on the pinned warning and the public rain/phone input.
