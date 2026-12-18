@@ -25,7 +25,7 @@ COUGH_ONLY = re.compile(
 CONTACT = re.compile(
     r"(?:(?:please|can i|how do i|i need to|i want to) )?(?:change|add|update|edit|remove) "
     r"(?:my |the )?emergency contact(?: number| details)?(?: please)?|"
-    r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|इमरजेंसी कॉन्टैक्ट)(?: नंबर| number)? "
+    r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|इमरजेंसी (?:कॉन्टैक्ट|कांटैक्ट|कॉनटैक्ट))(?: नंबर| number)? "
     r"(?:बदलना है|बदलें|अपडेट करना है|badalna hai|update karna hai)"
 )
 # Keep explicit denials for a person to review. Never consume 'not breathing',
@@ -35,11 +35,18 @@ DENIED_ONLY = re.compile(
     r"(?:i am|i'm|he is|she is|he's|she's) not (?:choking|gasping|having trouble breathing)|"
     r"(?:(?:i have|there is) )?no breathing problems?|"
     r"(?:मुझे )?(?:ब्रीदिंग (?:प्रॉब्लम|प्राब्लम|problem)|चेस्ट ?पेन) (?:नहीं|नही) है|"
+    # Local spellings observed under phone noise. Only an explicit denial
+    # of the complete phrase belongs in the ordinary clinical review queue.
+    r"(?:my )?chest is not pain|"
+    r"(?:मुझे )?(?:बीडिंग|ब्रीडिंग|ब्रिदिंग) प्रॉब्लम नहीं है|"
+    # Saaras keeps the English symptom in Latin script and the denial in Hindi.
+    r"(?:(?:मुझे|mujhe) )?breathing (?:(?:में|mein|me) )?(?:(?:कोई|koi) )?problem "
+    r"(?:नहीं|नही|nahi|nahin|nhi) (?:है|hai)|"
     r"(?:(?:it is|it's|this is) )?not (?:an emergency|urgent)|"
     r"(?:(?:मुझे|mujhe) )?(?:कोई |koi )?(?:सांस|साँस|saans|sans|breathing) (?:लेने |lene )?(?:में|मे|me|mein) "
     r"(?:(?:कोई |koi )?(?:दिक्कत|dikkat)|तकलीफ़?|परेशानी|takleef|problem) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
     r"(?:(?:मुझे|मेरे|मेरी|mujhe|mere|meri) )?"
-    r"(?:सीने|छाती|seene|sine|chest)(?: में| मे| me| mein| mai)? (?:कोई |koi )?(?:दर्द|dard|pain) "
+    r"(?:सीने|छाती|चेस्ट|seene|sine|chest)(?: में| मे| me| mein| mai)? (?:कोई |koi )?(?:दर्द|पेन|dard|pain) "
     r"(?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
     r"(?:यह |ये |ye |yeh )?(?:emergency|इमरजेंसी|आपातकाल) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?)"
 )
@@ -69,6 +76,8 @@ MIXED_URGENT = re.compile(
     r"(?:has |have |there is )?no pulse(?=$| (?:now|and|please|help|but)(?: |$))|"
     r"(?:behosh|behosh ho|बेहोश ho) (?:hai|hain|gaya|gayi|gaye|है|हैं|गया|गई)|"
     rf"{BREATH} (?:band|बंद) (?:hai|हो गई|ho gayi|ho gai|है))(?: |$)|"
+    # The local decoder can emit two vowel signs in this loanword.
+    r"(?:^| )(?:बृिदिंग|ब्रिदिंग|ब्रीडिंग) में प्रॉब्लम है(?: |$)|"
     rf"(?:^| ){CHEST}(?: {IN})? (?:(?:bahut |बहुत )?(?:tez|तेज|ज़्यादा|zyada|severe) )?{PAIN}(?: |$)|"
     rf"(?:^| ){BREATH} (?:(?:bilkul|बिल्कुल|बिलकुल) )?{NO}(?: |$)|"
     rf"(?:^| ){BREATH} (?:le|ले|aa|आ) {NO}(?: |$)|"

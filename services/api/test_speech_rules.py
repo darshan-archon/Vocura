@@ -157,6 +157,64 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertEqual(self.packet()["urgency"], "Urgent")
         self.intent.assert_called_once()
 
+    def test_mixed_breathing_denial_does_not_mask_a_second_warning(self):
+        for lang in ("en-IN", "hi-IN"):
+            for text in ("मुझे breathing problem नहीं है।", "breathing problem nahi hai",
+                         "मुझे breathing में कोई problem नहीं है"):
+                self.reset_call(lang)
+                self.turn(text)
+                self.assertEqual(self.packet()["urgency"], "Needs review")
+                self.turn(text + " लेकिन पापा बेहोश हैं")
+                self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_local_mixed_fallback_handles_contact_edit_and_corrupted_loanword(self):
+        words = "मेरा इमरजेंसी कांटैक्ट बदलना है"
+        self.turn(words)
+        self.assertEqual(self.packet()["reason"], "Caller requested staff")
+        self.turn(words + " लेकिन मुझे बृिदिंग में प्रॉब्लम है")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.assertEqual(normalize_turn("मुझे बृिदिंग में प्रॉब्लम है"), "urgent")
+        self.assertNotEqual(normalize_turn("बृिदिंग"), "urgent")
+        self.intent.assert_not_called()
+
+    def test_degraded_appointment_change_prompts_without_starting_a_write(self):
+        from hindi import clean, unclear_schedule
+        self.assertFalse(unclear_schedule(clean("मेरी अपॉइंटमेंट शेड्यूल कर 2")))
+        for text,lang in [("My appointment will schedule.", "en-IN"),
+                          ("मेरी अपॉइंटमेंटरीी शेड्यूल कर दो", "hi-IN"),
+                          ("मेरी अपॉइंटमेंट स से डूल कर दो", "hi-IN")]:
+            self.reset_call(lang)
+            reply = self.turn(text)
+            self.assertIn("check or change" if lang=="en-IN" else "समय जानना", reply)
+            self.assertIsNone(self.db.execute("SELECT offered FROM calls WHERE id=%s",
+                                             (self.call,)).fetchone()[0])
+            self.turn(text + " लेकिन मुझे सांस नहीं आ रही है")
+            self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_telephone_denials_still_reach_staff(self):
+        for words in ("मेरे चेस्ट में पेन नहीं है", "मुझे बीडिंग प्रॉब्लम नहीं है",
+                      "My chest is not pain."):
+            self.reset_call()
+            self.turn(words)
+            self.assertEqual(self.packet()["urgency"], "Needs review")
+            self.turn(words + " but my child is choking")
+            self.assertEqual(self.packet()["urgency"], "Urgent")
+
+    def test_saaras_numeric_one_can_only_start_an_offer(self):
+        text = "मुझे 1 appointment book करनी है।"
+        self.assertEqual(normalize_turn(text), "book the next available appointment")
+        for extra in ("मुझे 2 appointment book करनी है", "मुझे 1 appointment cancel करनी है",
+                      "मुझे 1 appointment book मत करनी है", "1", "1 appointment confirm",
+                      text + " 3311", text + " नहीं", "मेरी booking cancel मत करना।"):
+            self.assertNotIn(normalize_turn(extra), ("book the next available appointment",
+                                                     "yes confirm", "cancel my appointment"))
+        self.assertEqual(normalize_turn(text + " लेकिन मुझे सांस नहीं आ रही"), "urgent")
+        self.turn(text)
+        self.turn(text)
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
     def test_mixed_change_starts_verification_but_cannot_confirm(self):
         self.reset_call("hi-IN")
         self.assertIn("हर अंक अलग बोलें", self.turn("मेरी appointment reschedule करनी है"))

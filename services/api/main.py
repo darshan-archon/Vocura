@@ -62,7 +62,7 @@ from notifications import visit_details, reminder_worker
 from visits import update_visit, close_callback, migrate_callbacks, callback_summary
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
-from hindi import clean, localize, normalize_turn
+from hindi import clean, localize, normalize_turn, unclear_schedule
 from speech_rules import review_only
 from active_calls import active_calls
 
@@ -1002,7 +1002,9 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         return request_handoff(db, turn.call_id, "Caller requested staff")
     # Short Hindi time queries can sound like a reschedule command. Never
     # infer which action the caller wants, spend a code or confirm an offer.
-    if not paused and words in ("समय बतले", "समय बतलें", "समय बताएं", "समय बताइए"):
+    # Use the original words for "kar do" before digit normalization turns "do" into 2.
+    if not paused and (words in ("समय बतले", "समय बतलें", "समय बताएं", "समय बताइए")
+                       or (not offered and unclear_schedule(clean(turn.text)))):
         return "Do you want to check or change the time? Say check my appointment or reschedule."
     if not paused and (carried := resume.pending(db, turn.call_id)):
         purpose, request, patient = carried

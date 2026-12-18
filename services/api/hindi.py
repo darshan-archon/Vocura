@@ -92,6 +92,9 @@ PLEASE = r"(?:(?:please|प्लीज|प्लीज़|कृपया|kripy
 OWNER = r"(?:(?:i want to|i need to|मुझे|मुझी|mujhe|मेरा|मेरी|mera|meri|my|अपना|apna|अपनी|apni|एक|ek|an) ){0,2}"
 DO = r"(?:kar do|karo|karna hai|karni hai|karwana hai|kar dijiye|karein|करना है|करनी है|कर दो|कर दीजिए|करें|करो|करवानी है)"
 MIXED_REQUESTS = [
+    # The recognizer can format the article "ek" as 1. This full phrase only
+    # requests an offer. Never strip a number from a choice or a confirmation.
+    (r"1 appointment book (?:करनी है|करना है|karni hai|karna hai)", "book the next available appointment"),
     (rf"{VISIT} (?:book|बुक) {DO}", "book the next available appointment"),
     (rf"{VISIT} (?:chahiye|चाहिए|लेना है|lena hai)", "book the next available appointment"),
     (rf"{VISIT} (?:reschedule|रीशेड्यूल|रीशेड्युल|शिफ्ट|shift|change|चेंज) {DO}", "reschedule"),
@@ -110,6 +113,14 @@ PHRASES += [(re.compile(PLEASE + OWNER + expression + r"(?: please| प्ली
 
 NUMBERS = dict(zip("शून्य एक दो तीन चार पांच छह सात आठ नौ".split(),"0123456789"))
 NUMBERS.update({"जीरो":"0","ज़ीरो":"0","पाँच":"5","छः":"6","छह":"6","छे":"6"})
+
+
+def unclear_schedule(words):
+    # A clipped "re-" can leave "schedule". Ask, without silently starting a
+    # booking or treating the fragment as proof of an existing appointment.
+    return bool(re.fullmatch(
+        r"my (?:appointment|booking) (?:will )?schedule|"
+        r"(?:मेरी|मेरा) (?:अपॉइंटमेंट|बुकिंग)(?:री[ीि]?)? (?:शेड्यूल|स से डूल) कर दो", words))
 
 
 def normalize_turn(text):
