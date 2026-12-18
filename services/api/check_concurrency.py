@@ -29,9 +29,12 @@ NAMES = "Asha Ravi Meena Arjun Kavya Rohan Isha Varun Neha Amit Sneha Rahul Pooj
 
 
 class SlowModel(BaseHTTPRequestHandler):
+    started = threading.Event()
+
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
         if request.get("messages"):
+            self.started.set()
             time.sleep(DELAY)
         content = '{"intent":"other"}' if request.get("format") == "json" else "0"
         body = json.dumps({"message": {"content": content}}).encode()
@@ -45,8 +48,16 @@ class SlowModel(BaseHTTPRequestHandler):
         pass
 
 
-def crowd(api, size, round_no):
-    calls = [api_post(api, "/api/calls", {"language": "en-IN"})["call"] for _ in range(size)]
+def crowd(api, size, round_no, probe=False):
+    def admit():
+        admission = api_post(api, "/api/calls", {"language":"en-IN"})
+        if not admission.get("token"):
+            raise RuntimeError("Load probe must only submit turns on admitted calls")
+        return admission["call"]
+
+    calls = [admit() for _ in range(size)]
+    urgent = admit() if probe else None
+    SlowModel.started.clear()
     start = threading.Barrier(size)
 
     def turn(index):
@@ -61,24 +72,41 @@ def crowd(api, size, round_no):
 
     began = time.perf_counter()
     with ThreadPoolExecutor(size) as pool:
-        results = list(pool.map(turn, range(size)))
+        futures = [pool.submit(turn, index) for index in range(size)]
+        extra = {}
+        if urgent:
+            if not SlowModel.started.wait(10):
+                raise RuntimeError("No overlapping model request observed")
+            sent = time.perf_counter()
+            reply = api_post(api, "/internal/turn", {"call_id":urgent, "turn_id":str(uuid4()),
+                                                     "text":"yes confirm but I am not able to breathe"})
+            extra["urgent_seconds"] = round(time.perf_counter() - sent, 3)
+            if not reply.get("triage"):
+                raise AssertionError("Urgent probe did not reach triage")
+        results = [f.result() for f in futures]
     total = time.perf_counter() - began
-    for call in calls:  # free the lines for the next round
-        with psycopg.connect(options="-c search_path=" + api.schema) as db:
-            db.execute("UPDATE calls SET closed_at=now() WHERE id=%s", (call,))
+    with psycopg.connect(options="-c search_path=" + api.schema) as db:
+        extra["screening_unavailable"] = db.execute("""SELECT count(*) FROM handoffs
+            WHERE call_id=ANY(%s::uuid[]) AND reason='Safety screening unavailable'""", (calls,)).fetchone()[0]
+        if urgent:
+            assert db.execute("""SELECT count(*) FROM handoffs WHERE call_id=%s
+                               AND triage_at IS NOT NULL AND resolved_at IS NULL""", (urgent,)).fetchone()[0] == 1
+            assert not db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (urgent,)).fetchone()
+        db.execute("UPDATE calls SET closed_at=now() WHERE id=ANY(%s::uuid[])", (calls + ([urgent] if urgent else []),))
     times = [t for t, _ in results]
-    return {"callers": size, "ok": sum(1 for _, s in results if s == 200), "median_s": round(statistics.median(times), 2),
+    return {**extra, "callers": size, "ok": sum(1 for _, s in results if s == 200), "median_s": round(statistics.median(times), 2),
             "slowest_s": round(max(times), 2), "total_s": round(total, 2)}
 
 
 def api_post(api, path, body):
-    response = httpx.post(api.url + path, json=body, timeout=30)
+    response = httpx.post(api.url + path, json=body, headers=TOKEN if path == "/internal/turn" else {}, timeout=30)
     response.raise_for_status()
     return response.json()
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--urgent-probe", action="store_true", help="Send one extra urgent turn after model work starts")
     parser.add_argument("--sizes", default="1,5,10,20")
     parser.add_argument("--gate", action="store_true", help="keep the real MODEL_CONCURRENCY limit")
     parser.add_argument("--kind", choices=["screening", "guide"], default="screening",
@@ -98,7 +126,7 @@ def main():
         api.start()
         print(json.dumps({"kind": args.kind, "model_delay_s": DELAY, "model_limit": api.env.get("MODEL_CONCURRENCY", "default")}))
         for number, size in enumerate(int(s) for s in args.sizes.split(",")):
-            print(json.dumps(crowd(api, size, number)))
+            print(json.dumps(crowd(api, size, number, args.urgent_probe)))
     finally:
         api.stop()
         model.shutdown()
