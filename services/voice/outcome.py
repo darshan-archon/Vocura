@@ -1,18 +1,72 @@
-"""Recover what a turn became when its HTTP response never reached the worker."""
+"""Bound voice turn delivery and recover committed replies by the original turn ID."""
+import asyncio
+import logging
+
 import httpx
 
-FALLBACK = ("I could not verify the booking status. Please say speak to staff and they will check.",
-            "बुकिंग की स्थिति सत्यापित नहीं हो सकी। कृपया कहें, स्टाफ से बात कराएँ, वे जाँच कर देंगे।")
+# Includes the API's default 10s model budget and time for hospital I/O.
+# Outcomes have their own short deadline even if the POST budget is spent.
+TURN_SECONDS = 20
+LOOKUP_SECONDS = 6
+FALLBACK = ("I couldn't confirm that request. Please contact hospital staff directly for help.",
+            "आपके अनुरोध की पुष्टि नहीं हो सकी। कृपया मदद के लिए सीधे अस्पताल के स्टाफ से संपर्क करें।")
+
+
+def reply_data(response):
+    data = response.json()
+    if not isinstance(data, dict) or not isinstance(data.get("reply"), str):
+        raise ValueError("Invalid turn reply")
+    return data
 
 
 async def recovered_reply(client, call_id, turn_id, headers, hindi):
-    """Ask the API for the stored outcome. Its reply is the real answer when the turn committed, and otherwise
-    says the outcome is unconfirmed, that no new booking will be made, and offers staff. Only an unreachable API
-    falls back to the generic apology. The turn is never re-sent here, so nothing can book twice."""
+    """Read only the original outcome. Never infer a booking or a successful handoff."""
     try:
-        response = await client.get(f"http://api:8000/internal/calls/{call_id}/outcome",
-                                    params={"turn_id": turn_id}, headers=headers, timeout=10)
-        response.raise_for_status()
-        return response.json()["reply"]
-    except (httpx.HTTPError, KeyError, ValueError):
+        async with asyncio.timeout(LOOKUP_SECONDS):
+            response = await client.get(f"http://api:8000/internal/calls/{call_id}/outcome",
+                                        params={"turn_id": turn_id}, headers=headers, timeout=LOOKUP_SECONDS)
+            response.raise_for_status()
+            data = reply_data(response)
+            if data.get("status") not in ("succeeded", "failed", "none", "pending", "unknown"):
+                raise ValueError("Invalid outcome status")
+            return data["reply"]
+    except (httpx.HTTPError, ValueError, TimeoutError):
+        logging.warning("Voice turn outcome unavailable")
         return FALLBACK[hindi]
+
+
+async def deliver_turn(client, body, headers, hindi, interrupted):
+    """Return (reply, awaiting_digits). None leaves the existing VAD setting alone."""
+    try:
+        async with asyncio.timeout(TURN_SECONDS):
+            for attempt in range(2):
+                if interrupted():
+                    return "", None
+                try:
+                    response = await client.post("http://api:8000/internal/turn", json=body, headers=headers)
+                    response.raise_for_status()
+                    data = reply_data(response)
+                    digits = data.get("awaiting_digits", False)
+                    return data["reply"], digits if isinstance(digits, bool) else None
+                except httpx.HTTPStatusError as exc:
+                    status = exc.response.status_code
+                    if 400 <= status < 500 and status != 408:
+                        # A 409 can refer to another text under the same ID.
+                        # An outcome lookup does not check the text fingerprint.
+                        logging.warning("Voice turn rejected (HTTP %d)", status)
+                        return FALLBACK[hindi], None
+                    if status not in (502, 504):
+                        break
+                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+                    pass
+                except (httpx.HTTPError, ValueError):
+                    # A read failure or malformed success may follow a commit.
+                    break
+                if not attempt and not interrupted():
+                    await asyncio.sleep(0.2)
+    except TimeoutError:
+        pass
+    if interrupted():
+        return "", None
+    logging.warning("Checking voice turn outcome after uncertain delivery")
+    return await recovered_reply(client, body["call_id"], body["turn_id"], headers, hindi), None

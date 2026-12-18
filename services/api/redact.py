@@ -1,6 +1,6 @@
 """What a caller said, made safe to keep in the call transcript staff can read.
 
-Staff screens never show verification codes, dates of birth or full phone numbers, so a turn is cleaned before it is
+To limit exposure of codes, birth dates and phone numbers, a turn is cleaned before it is
 stored. The question the caller was answering decides most of it: the answer to "what is the date of birth" is kept
 as "(date of birth)", the answer to "say the code" as "(code)". Anything else is cleaned by shape: a ten digit
 number keeps its last four digits, a six digit number is a code, a date with a year is a date of birth. Seven digit
@@ -27,34 +27,50 @@ DATES = re.compile(
     rf"|(?<![\w])(?:{MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+{YEAR}\b"                # March 12th, 1985
     rf"|\bborn\b[^.?!]*?\b{YEAR}\b",                                                     # born in 1985
     re.IGNORECASE)
-RUN = re.compile(r"(?<!\d)\+?\d[\d\s-]{4,}\d(?!\d)")  # digits, possibly spaced or dashed
+# Take the whole run. Masking just the first ten digits can expose an adjacent code.
+RUN = re.compile(r"(?<!\d)\+?\d(?:[\s,\-]*\d){5,}(?!\d)")
 
 
 def _number(match):
     digits = re.sub(r"\D", "", match.group())
-    if len(digits) >= 12 and digits.startswith("91"):
+    if len(digits) == 12 and digits.startswith("91"):
         digits = digits[2:]
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
     if len(digits) == 10:
         return HIDDEN * 6 + digits[-4:]
     if len(digits) == 6:
         return "(code)"
     if len(digits) == 8:  # a date of birth said as 12031985
         return "(date)"
-    return match.group()
+    return match.group() if len(digits) == 7 else "(number)"
 
 
 def _spoken_digits(text):
-    """Six or more digits said as words ('nine eight four ...'): hidden, since they are a phone number or a code."""
-    words, out, run = text.split(" "), [], []
-    for word in words + [""]:
-        if word.strip(",.").lower() in DIGIT_WORDS:
+    """Count spoken and numeric fragments together, including ASR punctuation."""
+    out, run = [], []
+    count, repeat, spoken = 0, 1, False
+    for word in text.split() + [""]:
+        part = word.strip(",.!?:;।॥()[]").casefold()
+        if part in ("double", "triple"):
             run.append(word)
+            spoken = True
+            repeat = 2 if part == "double" else 3
             continue
-        if len(run) >= 6:
+        if part in DIGIT_WORDS or part.isdecimal():
+            run.append(word)
+            spoken |= not part.isdecimal()
+            count += repeat * (len(part) if part.isdecimal() else 1)
+            repeat = 1
+            continue
+        # Purely numeric runs have already been processed by RUN. Preserve
+        # seven-digit patient identifiers, including those spoken with spaces.
+        if count >= 6 and (spoken or count != 7):
             out.append("(number)")
         else:
             out.extend(run)
         run = []
+        count, repeat, spoken = 0, 1, False
         out.append(word)
     return " ".join(out[:-1])
 
@@ -81,8 +97,4 @@ def spoken_back(reply):
     """Vocura's own line made safe for the transcript: it reads a phone number back to the caller ("I heard 98450
     12345"), which staff screens show only as its last four digits. Patient numbers and references stay."""
     text = DATES.sub("(date)", (reply or "").translate(DEVANAGARI))
-    text = TEN.sub(lambda m: HIDDEN * 6 + re.sub(r"\D", "", m.group())[-4:], text)
     return RUN.sub(_number, text)
-
-
-TEN = re.compile(r"(?<!\d)\d(?:[\s,-]{0,2}\d){9}(?!\d)")  # ten digits however Vocura grouped them ("98450, 12345")

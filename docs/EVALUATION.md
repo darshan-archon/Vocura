@@ -6,6 +6,26 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Voice reliability follow-up
+
+On 18 December 2026 the [worker and transcript review](RECOVERY_PASS.md#voice-delivery-and-privacy-review)
+passed 374 API tests against disposable PostgreSQL, 70 voice tests and three benchmark
+tests. The voice suite injected delayed responses, malformed payloads, turn conflicts,
+cancellation and transfer failures. The API suite used a controlled intent model.
+The [local stress probe](RECOVERY_PASS.md#local-recognition-stress-test) adds 48 offline decodes.
+
+The isolated integration run passed B-01, H-04 and SP-01. It also passed the 23-case
+speech routing check, nine synthetic spoken Hindi probes, two independent browser
+audio peers and a public repeated-sound replay that prompted a check-in and then
+nonurgent staff review. These cases exercised real service entry points. They did
+not measure a complete staff takeover with cloud speech. The test containers used
+a read-only source mount and temporary database. The API suite separately checked
+the final redaction changes. No new scenario is counted in the 175-row index.
+
+```powershell
+python tests/free_checks.py --reuse-images --case speech-safety --case SP-01 --case spoken-hindi --case H-04 --case paired-media --case B-01 --sound .runtime/esc/2-108017-A-24.wav
+```
+
 ## Human speech and alert routing
 
 The [18 December speech pass](SPEECH_EVALUATION.md) adds separate checks for communication

@@ -152,3 +152,53 @@ class MediaTests(IsolatedAsyncioTestCase):
                     await self.agent.monitor_transfer(lambda first_time, welcome: "Synthetic greeting")
             greetings = [c.args[0] for c in self.session.say.call_args_list if c.args[0]=="Synthetic greeting"]
             self.assertEqual(len(greetings),int(phase is None))
+
+    async def test_bad_poll_does_not_hand_back_or_stop_monitor(self):
+        self.agent.update_transfer("checking_audio")
+        states = [{"status": None}, [], {"status": "Staff joined", "phase": None},
+                  {"phase": "unsupported", "status": None}, {"phase": None, "status": None}]
+        get = AsyncMock(side_effect=[httpx.Response(200, json=item, request=httpx.Request("GET", "http://api/"))
+                                    for item in states])
+        enabled = self.session.input.set_audio_enabled
+        with patch.dict("os.environ", SERVICE_TOKEN="test"), patch("worker.httpx.AsyncClient") as client, \
+                patch("worker.asyncio.sleep", side_effect=[None]*4 + [asyncio.CancelledError()]), \
+                self.assertLogs(level="WARNING") as logs:
+            client.return_value.__aenter__.return_value.get = get
+            with self.assertRaises(asyncio.CancelledError):
+                await self.agent.monitor_transfer(lambda *_: "greeting")
+        self.assertEqual(get.await_count, 5)
+        self.assertEqual(len(logs.output), 1)
+        self.assertEqual([c.args for c in enabled.call_args_list], [(False,), (True,)])
+        self.session.say.assert_called_once_with("Thank you for waiting. I'm back with you.")
+
+    def test_resume_requires_handback_and_absence_of_takeover_microphone(self):
+        self.person("staff-desk")
+        self.agent.sync_media()
+        enabled = self.session.input.set_audio_enabled
+        self.agent.update_transfer(None)
+        self.room.remote_participants.clear()
+        for phase in ("connection_lost", "fallback", "accepted", "resolved"):
+            self.agent.update_transfer(phase)
+        enabled.assert_called_once_with(False)
+        self.agent.update_transfer(None)
+        self.agent.update_transfer(None)
+        self.assertEqual([c.args for c in enabled.call_args_list], [(False,), (True,)])
+
+    async def test_failed_audio_check_does_not_announce_staff_or_disable_later_checks(self):
+        self.session.agent_state = "listening"
+        self.session.user_state = "listening"
+        self.session.say.return_value.wait_for_playout = AsyncMock()
+        publication = SimpleNamespace(muted=False)
+        responses = [Mock() for _ in range(3)]
+        responses[0].json.return_value = {"action": "ask"}
+        responses[1].json.return_value = {"action": "ask", "check_id": 1}
+        responses[2].json.return_value = []
+        with patch.dict("os.environ", SERVICE_TOKEN="test"), patch("worker.httpx.AsyncClient") as client, \
+                patch("worker.asyncio.sleep", new=AsyncMock()), self.assertLogs(level="WARNING"):
+            client.return_value.__aenter__.return_value.post = AsyncMock(side_effect=responses)
+            await self.agent.audio_check("repeated_sound", publication)
+            self.session.say.assert_not_called()
+            await self.agent.audio_check("repeated_sound", publication)
+        self.assertFalse(self.agent.audio_pending)
+        self.assertEqual(self.session.say.call_count, 2)
+        self.assertIn("couldn't confirm", self.session.say.call_args.args[0])

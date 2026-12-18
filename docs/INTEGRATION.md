@@ -22,7 +22,7 @@ See [deployment and verification](RECOVERY_PASS.md) before upgrading a running i
 | `POST /api/calls/{call}/text` | Send `{secret, turn_id, text}` with a UUID and 1 to 1000 characters. Retry the same message with the same UUID. The admitted browser call runs through the voice turn handler. |
 | `POST /api/calls/{call}/assist` | Send `{secret, action}` for `staff` or `urgent`. For `audio_failed`, include the current `attempt` UUID. A stale failure returns 409. |
 | `GET /internal/calls/{call}/language` | -> `{language}`. |
-| `GET /internal/calls/{call}/transfer` | -> `{status}` (the worker speaks changes). |
+| `GET /internal/calls/{call}/transfer` | -> `{status, phase, attempt, confirmed, firstTime, welcome, urgentLine}` (the worker speaks changes). |
 | `POST /internal/turn` | Request `{call_id: uuid, turn_id: uuid, text: 1..3000 chars}`. One call row is locked for the turn. Replaying a `turn_id` with the same text rechecks verification before returning a stored reply; a different text under a used `turn_id` is 409. Unknown or closed or older-than-15-minute call is 404. Response `{reply, fallback_after, triage, awaiting_digits}`: `reply` is localised for `hi-IN` calls (empty string while the call is paused for staff), `fallback_after` is the seconds left of the routine-handoff deadline or null, `triage` is true for an urgent nurse route, `awaiting_digits` is true while the worker should collect a spoken patient number or code. 503 `Booking outcome not confirmed` means a booking write rolled back with the turn (see below). Example bodies are in `services/api/turn-examples.json`. |
 | `GET /internal/calls/{call}/outcome?turn_id=` | Read-only lookup for a turn whose response never reached the worker. Returns `{status, reply}`: `succeeded` or `failed` (a `booking_attempts` row committed with the turn; `reply` is the stored answer), `none` (the turn committed without a booking), `pending` (the call's row lock is held, so a turn is still running), `unknown` (nothing committed; the reply says the outcome could not be confirmed and nothing will be retried automatically). 403 wrong token, 404 unknown call, 422 missing `turn_id`. The worker asks this before apologising after a failed turn (`services/voice/outcome.py`). |
 
@@ -119,4 +119,23 @@ for deadlines, pager delivery limits and evidence.
 
 ## Voice worker and phone gateway
 
-The worker (`services/voice/worker.py`) joins each call's room, recognises and synthesises speech through the selected provider (`STT_PROVIDER=sarvam` default, or `local` for faster-whisper and Piper from `SPEECH_MODELS`), posts finals to `/internal/turn`, speaks the reply, polls `/internal/calls/{call}/transfer`, and after a failed turn asks `/internal/calls/{call}/outcome`. The API receives completed text turns. The local recognizer produces final transcripts only. The phone gateway (`services/voice/phone.py`, `compose.phone.yaml`) validates Twilio signatures, creates a `channel: "phone"` call through `POST /api/calls` and bridges 8 kHz mu-law audio into the room.
+The worker joins each call's room, posts completed speech turns to `/internal/turn` and
+speaks the localized reply. `STT_PROVIDER=sarvam` uses cloud streaming, `local` uses
+Whisper or IndicConformer and Piper, and `hybrid` optionally sends completed Hindi turns
+to Sarvam with local fallback. [Hybrid scope and budget](SPEECH_EVALUATION.md#safe-demo-configuration).
+The phone gateway (`services/voice/phone.py`, `compose.phone.yaml`) validates Twilio
+signatures, creates a `channel: "phone"` call and bridges 8 kHz mu-law audio.
+
+The worker has a 20-second delivery budget including one possible retry with the **same**
+turn ID and text on connection failures or HTTP 502/504. For an uncertain response,
+including a read timeout, malformed success or 503, it looks up the original outcome
+with a separate six-second deadline. It does not look up or retry a rejected 4xx turn
+except for a 408 outcome check. In particular, 409 can indicate different text under
+the same ID and the outcome endpoint does not accept a text fingerprint. If the
+outcome cannot be confirmed, the worker directs the caller to contact staff directly.
+This message does not establish a handoff. A deadline cannot cancel a server-side commit.
+
+The worker requires both `phase` and `status` for transfer monitoring. An incomplete
+poll cannot release human control. Staff takeover suspends reception and detaches the
+agent's speech input. An explicit cleared state with no live takeover microphone
+restores it. See [recovery checks](RECOVERY_PASS.md#voice-delivery-and-privacy-review).

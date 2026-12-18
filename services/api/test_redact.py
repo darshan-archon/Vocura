@@ -24,6 +24,20 @@ class RedactTests(unittest.TestCase):
         self.assertEqual(redact("my number is nine eight four five zero one two three four five"),
                          "my number is (number)")
 
+    def test_grouped_digits_and_adjacent_credentials(self):
+        for clean in (redact, redaction.spoken_back):
+            self.assertEqual(clean("98450, 12345"), "••••••2345")
+            self.assertEqual(clean("०९८४५०१२३४५"), "••••••2345")
+            self.assertEqual(clean("१२३, ४५६"), "(code)")
+            self.assertEqual(clean("9123456789 123456"), "(number)")
+            self.assertEqual(clean("2 4 1 0 0 0 7"), "2 4 1 0 0 0 7")
+
+    def test_mixed_spoken_credentials_and_punctuation(self):
+        for phrase in ("nine eight seven six five four?", "one two 3 four five 6",
+                       "एक दो ३ चार पाँच छह।", "double one triple two three",
+                       "12 three 45 six", "one two three four five six!"):
+            self.assertEqual(redact("staff " + phrase + " please"), "staff (number) please")
+
     def test_what_staff_need_stays(self):
         self.assertEqual(redact("my patient number is 2410007"), "my patient number is 2410007")
         self.assertEqual(redact("book cardiology tomorrow at 10 am"), "book cardiology tomorrow at 10 am")

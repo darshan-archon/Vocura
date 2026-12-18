@@ -117,3 +117,82 @@ for `check_booking.py` and `check_guide_latency.py`. Run `check_eval.py` separat
 - Run a sustained concurrency and network failure exercise. Verify standby recovery, browser audio
   permissions, alert fatigue, role boundaries, retention, restore consistency and capacity on target hardware.
   Do not use real patient records until the hospital has signed off on the workflow and safeguards.
+
+## Voice delivery and privacy review
+
+18 December 2026, base `768b90a`. Synthetic records only. No provider calls or new model
+dependencies. The running demo was left alone. The disposable stack mounted the source tree.
+
+### What changed
+
+- The worker detaches its own LiveKit audio input on takeover, including the audio-checking
+  phase. It resumes only after an explicit hand-back with no active takeover microphone.
+  Observers do not own the call. An incomplete or inconsistent transfer response keeps the
+  previous state and the poller retries. Input detachment cannot recall audio already sent
+  to a provider. A worker restart before its first poll still needs a live privacy check.
+- Delivery and recovery have separate 20 s and 6 s deadlines. These are demo choices,
+  based on the default 10 s model budget and 5 s hospital timeout. They exclude recognition
+  and playback. A timeout is inconclusive. The worker never infers that a booking failed
+  or that staff received an alert. A cancelled turn cannot leave a retry task running.
+  See [the integration contract](INTEGRATION.md) for replay and conflict handling.
+- A malformed audio check no longer ends the sound monitor. A failed follow-up after
+  asking for an answer gets a bilingual uncertainty message when the caller is still
+  listening. The server owns escalation. The patient must still have an independent way
+  to reach staff during a complete API outage.
+- The transcript filter now masks comma-separated codes and phone numbers, adjacent long
+  digit runs and caller speech mixing numeric and spoken digits. Seven-digit numeric
+  patient IDs remain visible to authorized staff. This does not change verification input,
+  the original stored reply, existing data or backups. Redaction is heuristic.
+  `services/api/retention.py` defaults to a 30-day transcript window. Review backups,
+  access to replies and summaries, logs and provider retention separately.
+
+### Local recognition stress test
+
+Use the prepared speech evaluation fixtures and the Python 3.12 voice environment.
+From the repository root in PowerShell, run
+
+```powershell
+$env:PYTHONPATH = "$PWD\services\voice"
+$env:SPEECH_MODELS = "$PWD\.runtime\speech-models"
+$env:LOCAL_HINDI_MODEL = "indic"
+python tests/stress_local_speech.py
+```
+
+Eight development clips per group were decoded twice using the final-only LiveKit
+recognizer. The second condition adds seeded white noise at a target 10 dB signal-to-noise
+ratio before clipping and an 8 kHz mu-law round trip. The English phrases use one US
+Piper voice. Hindi and mixed speech use the [public recordings](SPEECH_EVALUATION.md#sources-and-permissions).
+Time is median wall time per completed clip on the local CPU, excluding model load.
+
+| Set | Clean edits / words | Noisy narrowband | Median seconds clean / noisy |
+| --- | ---: | ---: | ---: |
+| Hindi, IndicConformer | 45/176 (25.6%) | 68/176 (38.6%) | 0.467 / 0.486 |
+| Hinglish, IndicConformer | 439/603 (72.8%) | 456/603 (75.6%) | 1.705 / 1.762 |
+| Synthetic English, Whisper Small | 0/49 | 0/49 | 1.595 / 1.513 |
+
+This small development probe does not compare providers, measure clinical safety or
+predict Indian English accuracy. It combines two distortions and excludes packet loss,
+echo, speech overlap, segmentation and carrier transport. Do not compare these scores
+with the earlier held-out Sarvam run. Mixed-language local recognition remains weak.
+
+### Operational boundaries
+
+Keep the current offline setup for synthetic use. No new service, provider spend or
+automated language switching is needed for this pass. The dedicated hybrid budget
+does not constrain the separate streaming Sarvam configuration. Before a deployment:
+
+1. Have staff exercise pickup, lost contact, hand-back and a complete service outage
+   on physical devices. Assign owners for unanswered requests, failed pages and unresolved
+   booking attempts. Check the original operation in the hospital system before rebooking.
+2. Monitor persistent transfer polling failures, unconfirmed outcomes, provider fallback,
+   response times and unanswered queues. Do not log caller text or keys. Measure per-worker
+   memory and concurrent turnaround before deciding capacity. Two Chrome processes on
+   one machine cannot establish multi-device or concurrent inference capacity.
+3. Validate real Indian English, Hindi and code switching with consent, including
+   interrupted numbers and denials, overlapping speakers, unexpected silence and
+   telephone noise. Measure missed urgent requests and unnecessary pages separately.
+4. Review voice and dataset permissions before deployment. The installed Pratham card
+   identifies CC BY-NC-SA 4.0 for its training dataset. Lessac points to separate
+   dataset terms. The Indic model bundle includes an MIT license. Keep CoSHE and ESC-50
+   limited to noncommercial evaluation. Obtain explicit organizational approval for
+   provider processing, retention, billing and clinical wording.

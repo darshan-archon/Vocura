@@ -12,7 +12,7 @@ from livekit.plugins import sarvam, silero
 
 import sarvam_keys
 from room_roles import room_role
-from outcome import recovered_reply
+from outcome import FALLBACK, deliver_turn
 from providers import ProviderError, check_startup
 
 # Loading the trust store on the audio loop can stall takeover callbacks.
@@ -86,6 +86,30 @@ COUGH_CAPTION = re.compile(
     r"(?=$|[\s.,!?…\[\]()*।-]))+[\s.,!?…\[\]()*।-]*", re.I)
 
 
+# A missing phase must never be mistaken for explicit hand-back.
+TRANSFER_STATES = {
+    None: (None,),
+    "requested": ("Queued",),
+    "accepted": ("Accepted", "Staff accepted"),
+    "checking_audio": ("Staff microphone connected", "Staff joined"),
+    "connected": ("Staff microphone connected", "Staff joined"),
+    "connection_lost": ("Connection lost",),
+    "fallback": ("Waiting for staff",),
+    "resolved": ("Resolved",),
+}
+
+
+def validated_transfer(data):
+    if not isinstance(data, dict) or "phase" not in data or "status" not in data:
+        raise ValueError("Incomplete transfer state")
+    phase = data["phase"]
+    if phase is not None and not isinstance(phase, str):
+        raise ValueError("Invalid phase")
+    if data["status"] not in TRANSFER_STATES.get(phase, ()):
+        raise ValueError("Inconsistent transfer status")
+    return data["status"]
+
+
 class Receptionist(Agent):
     def __init__(self, room, language, vad):
         super().__init__(instructions="Speak only the verified booking response.")
@@ -118,14 +142,20 @@ class Receptionist(Agent):
         url = f"http://api:8000/internal/calls/{self.room.name}/audio-check"
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
         count = self.turn_count
+        takeovers = self.takeovers
         try:
             async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS, headers=headers) as client:
                 async def post(body):
                     result = await client.post(url, json=body)
                     result.raise_for_status()
-                    return result.json()
+                    data = result.json()
+                    if not isinstance(data, dict) or data.get("action") not in ("ask", "review", "ignore"):
+                        raise ValueError("Invalid audio check")
+                    if data["action"] == "ask" and type(data.get("check_id")) is not int:
+                        raise ValueError("Missing check identifier")
+                    return data
                 outcome = await post({"cue": cue})
-                if (outcome["action"] != "ask" or count != self.turn_count
+                if (outcome["action"] != "ask" or takeovers != self.takeovers or count != self.turn_count
                         or publication.muted or not self.can_listen()):
                     return
                 self.checked_in = True
@@ -135,15 +165,18 @@ class Receptionist(Agent):
                 handle = self.session.say(words, allow_interruptions=True, add_to_chat_ctx=False)
                 await handle.wait_for_playout()
                 await asyncio.sleep(12)
-                if (count != self.turn_count or publication.muted or not self.can_listen()
+                if (takeovers != self.takeovers or count != self.turn_count or publication.muted or not self.can_listen()
                         or self.session.user_state == "speaking"):
                     return
                 outcome = await post({"cue": cue, "check_id": outcome["check_id"]})
-                if outcome["action"] == "review" and not self.human_in_control():
+                if outcome["action"] == "review" and takeovers == self.takeovers and not self.human_in_control():
                     self.session.say("मैंने स्टाफ को मदद के लिए बुलाया है।" if self.hindi else
                                      "I have asked staff to help. Please stay on the call.")
-        except httpx.HTTPError:
+        except (httpx.HTTPError, ValueError):
             logging.warning("Audio check could not be confirmed by the API")
+            if (self.audio_pending and count == self.turn_count and takeovers == self.takeovers
+                    and not publication.muted and self.can_listen() and self.session.user_state != "speaking"):
+                self.session.say(FALLBACK[self.hindi], allow_interruptions=True, add_to_chat_ctx=False)
 
     def check_in(self, event, phone=False):
         # One gentle prompt per quiet stretch. Silence alone never determines urgency.
@@ -171,6 +204,7 @@ class Receptionist(Agent):
         if not self.media_paused:
             self.media_paused = True
             self.takeovers += 1
+            self.session.input.set_audio_enabled(False)
             self.session.interrupt(force=True)
 
     def sync_media(self,*_):
@@ -189,6 +223,7 @@ class Receptionist(Agent):
         """greeting(first_time, welcome) builds the opening line from what the API knows about this caller."""
         last = None
         first_status = True
+        unavailable = False
         messages = {
             "Staff accepted": ("A staff member has accepted and is connecting.", "कर्मचारी ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
             "Accepted": ("A staff member has accepted and is connecting.", "कर्मचारी ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
@@ -204,12 +239,19 @@ class Receptionist(Agent):
                     response = await client.get(url, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
                     response.raise_for_status()
                     data = response.json()
-                    state = data["status"]
-                except httpx.HTTPError:
+                    state = validated_transfer(data)
+                except (httpx.HTTPError, ValueError):
+                    if not unavailable:
+                        logging.warning("Transfer state unavailable. Keeping previous media controls.")
+                    unavailable = True
                     await asyncio.sleep(2)
                     continue
-                self.update_transfer(data.get("phase"))
-                if first_status:
+                if unavailable:
+                    logging.info("Transfer monitoring restored")
+                    unavailable = False
+                resuming = self.media_paused
+                self.update_transfer(data["phase"])
+                if first_status and not resuming:
                     # A replacement worker may start in the middle of a human or urgent call.
                     if state is None and not self.human_in_control():
                         self.session.say(greeting(data.get("firstTime"), data.get("welcome")), allow_interruptions=True)
@@ -217,7 +259,7 @@ class Receptionist(Agent):
                         # Staff were asked for as the call opened (said it was urgent while waiting in line, or called
                         # back after hanging up while waiting for staff): say so, with the disclosure.
                         self.session.say(greeting(False, data["welcome"]), allow_interruptions=False)
-                    first_status = False
+                first_status = False
                 # An urgent request starts open to every desk; the reply already told the caller staff are coming.
                 opening = state == "Waiting for staff" and last in (None, "Queued")
                 if state != last and state in messages and not opening and not self.takeover_mic():
@@ -226,12 +268,12 @@ class Receptionist(Agent):
                 await asyncio.sleep(2)
 
     def update_transfer(self,phase):
-        previous = self.transfer_phase
         self.transfer_phase = phase
-        if phase in ("checking_audio", "connected"):
+        if phase in ("checking_audio", "connected", "connection_lost", "resolved"):
             self.suspend_reception()
         if phase is None and not self.takeover_mic():
-            if self.media_paused or previous == "resolved":
+            if self.media_paused:
+                self.session.input.set_audio_enabled(True)
                 self.session.say("इंतज़ार के लिए धन्यवाद, मैं फिर से आपके साथ हूँ।" if self.hindi else "Thank you for waiting. I'm back with you.")
             self.media_paused = False
 
@@ -262,36 +304,21 @@ class Receptionist(Agent):
         def interrupted():
             return self.takeovers != before or self.human_in_control()
 
-        async with httpx.AsyncClient(timeout=55, verify=SERVICE_TLS) as client:
-            async def send():
-                reply = ""
-                for attempt in range(2):
-                    if interrupted():
-                        raise StopResponse()
-                    try:
-                        result = await client.post("http://api:8000/internal/turn", json=body, headers=headers)
-                        result.raise_for_status()
-                        if interrupted():
-                            raise StopResponse()
-                        data = result.json()
-                        reply = data["reply"]
-                        # Callers pause between their patient number and one-time code.
-                        self.pause_detector.update_options(min_silence_duration=1.6 if data.get("awaiting_digits") else 0.55)
-                        break
-                    except httpx.HTTPError:
-                        if interrupted():
-                            raise StopResponse()
-                        if attempt:  # both sends failed: ask the API what became of this turn instead of guessing
-                            reply = await recovered_reply(client, body["call_id"], body["turn_id"], headers, self.hindi)
-                return reply
-
-            # Most replies take well under a second. One that needs the language model can take several seconds on a
-            # small machine (measured: 3 to 7 s on a CPU-only laptop), so the caller hears that the line is alive.
-            reply_task = asyncio.create_task(send())
-            done, _ = await asyncio.wait({reply_task}, timeout=HOLD_AFTER)
-            if not done and not interrupted():
+        async def hold():
+            await asyncio.sleep(HOLD_AFTER)
+            if not interrupted():
                 self.session.say(HOLD[int(self.hindi)], allow_interruptions=False, add_to_chat_ctx=False)
-            reply = await reply_task
+
+        # Keep delivery in the caller task so cancellation cannot orphan a retry.
+        timer = asyncio.create_task(hold())
+        try:
+            async with httpx.AsyncClient(timeout=15, verify=SERVICE_TLS) as client:
+                reply, digits = await deliver_turn(client, body, headers, self.hindi, interrupted)
+        finally:
+            timer.cancel()
+            await asyncio.gather(timer, return_exceptions=True)
+        if digits is not None and not interrupted():
+            self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
         if reply and not interrupted():
             self.session.say(reply, allow_interruptions=True)
         raise StopResponse()
