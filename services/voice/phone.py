@@ -12,7 +12,7 @@ import secrets
 import time
 from xml.etree import ElementTree as ET
 
-from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, WSMsgType, web
 from livekit import rtc
 from room_roles import room_role
 
@@ -130,8 +130,12 @@ BUSY_TEXT={
     "hi-IN":"रिसेप्शन अभी व्यस्त है। कृपया कुछ मिनट बाद फिर कॉल करें। आपातकाल हो तो फ़ोन रखकर 112 डायल करें।",
 }
 URGENT_TEXT={
-    "en-IN":"If this is an emergency, hang up and dial 112 now. You are next in line for hospital staff.",
-    "hi-IN":"आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें। आप अस्पताल स्टाफ के लिए कतार में सबसे आगे हैं।",
+    "en-IN":"If this is an emergency, hang up and dial 112 now. Your urgent request was recorded.",
+    "hi-IN":"आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें। आपका ज़रूरी अनुरोध दर्ज हुआ है।",
+}
+URGENT_UNCONFIRMED={
+    "en-IN":"If this is an emergency, hang up and dial 112 now. We could not confirm your urgent request. We will retry.",
+    "hi-IN":"आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें। आपके ज़रूरी अनुरोध की पुष्टि नहीं हुई। हम फिर कोशिश करेंगे।",
 }
 LOST_TEXT={
     "en-IN":"We could not keep your place in line. Please call again. If this is an emergency, hang up and dial 112.",
@@ -182,12 +186,15 @@ def application():
         async with ClientSession(base_url=api_url,timeout=timeout) as client:
             headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]} if path == "/api/calls" else {}
             async with client.post(path,json=body,headers=headers) as res:
-                return res.status,(await res.json() if res.content_type=="application/json" else {})
+                data = await res.json() if res.content_type=="application/json" else {}
+                if not isinstance(data, dict):
+                    raise ValueError("Invalid phone API response")
+                return res.status, data
 
     async def end(admission):
         try:
             await api("/api/calls/"+admission["call"]+"/end",{"secret":admission["close_secret"]})
-        except (OSError,TimeoutError,ValueError):
+        except (ClientError,OSError,TimeoutError,ValueError):
             pass  # the call closes at its 15-minute limit anyway
 
     def tidy():
@@ -232,11 +239,13 @@ def application():
             try:
                 status,admission=await api("/api/calls",{"channel":"phone","language":language,
                                                           "caller":fields.get("From","")})
-            except (OSError,TimeoutError,ValueError):
+            except (ClientError,OSError,TimeoutError,ValueError):
                 status,admission=503,{}
             if status==429:
                 return twiml(say(BUSY_TEXT[language],language),hangup)
-            if status!=200:
+            if (status != 200 or not admission.get("call") or not admission.get("close_secret")
+                    or (not admission.get("queued") and not admission.get("token"))
+                    or (admission.get("queued") and not {"position","minutes"} <= admission.keys())):
                 return twiml(say(LOST_TEXT[language],language),hangup)
             entry=calls[sid]={"ticket":None,"expires":time.monotonic()+60,"admission":admission,
                               "since":time.monotonic()}
@@ -258,26 +267,42 @@ def application():
         admission=entry["admission"]
         secret={"secret":admission["close_secret"]}
         digit=fields.get("Digits","")
+        if digit == "9":
+            entry["urgent_pending"] = True
+        urgent = entry.get("urgent_pending", False)
+        entry["expires"] = time.monotonic() + 120
+
+        def retry():
+            if urgent:
+                return twiml(say(URGENT_UNCONFIRMED[language],language),redirect(hold_url))
+            return hold(entry,{"position":entry.get("position","?"),"minutes":entry.get("minutes","?")})
+
         try:
-            if digit=="1":
+            if digit == "1" and not urgent:
                 status,body=await api(f"/api/calls/{admission['call']}/callback",{**secret,"phone":fields.get("From","")})
-                if status==200:
+                if status == 200 and isinstance(body.get("message"), str) and body["message"]:
                     calls.pop(fields["CallSid"],None)
                     return twiml(say(body["message"],language),hangup)
-            if digit=="9":
-                status,body=await api(f"/api/calls/{admission['call']}/urgent",secret)
-                if status==200 and body.get("admitted"):
-                    return connect(fields["CallSid"],entry)  # the receptionist's first words say staff are alerted
-                if status==200:
+            route = "urgent" if urgent else "wait"
+            status,body = await api(f"/api/calls/{admission['call']}/{route}", secret)
+            if status == 200 and body.get("admitted") is True:
+                # The original queued admission has no room token. Copy the new
+                # grant only, keeping the original call ID and close secret.
+                token = body.get("token")
+                if not isinstance(token, str) or not token.strip():
+                    return retry()
+                admission.update(token=token, queued=False)
+                entry["urgent_pending"] = False
+                return connect(fields["CallSid"], entry)
+            if status == 200 and body.get("waiting") is True:
+                if urgent:
+                    entry["urgent_pending"] = False
                     return twiml(say(URGENT_TEXT[language],language),redirect(hold_url))
-            status,body=await api(f"/api/calls/{admission['call']}/wait",secret)
-        except (OSError,TimeoutError,ValueError,KeyError):
-            # Vocura did not answer this time: keep the caller's place and ask again on the next turn of the loop.
-            return hold(entry,{"position":entry.get("position","?"),"minutes":entry.get("minutes","?")})
-        if status==200 and body.get("admitted"):
-            return connect(fields["CallSid"],entry)
-        if status==200 and body.get("waiting"):
-            return hold(entry,{"position":body["position"],"minutes":body["minutes"]})
+                return hold(entry,{"position":body["position"],"minutes":body["minutes"]})
+            if status not in (404, 409) and not body.get("ended"):
+                return retry()
+        except (ClientError,OSError,TimeoutError,ValueError,KeyError):
+            return retry()
         calls.pop(fields.get("CallSid",""),None)
         return twiml(say(LOST_TEXT[language],language),hangup)
 

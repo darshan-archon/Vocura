@@ -38,7 +38,7 @@ def matches(pcm,hz):
     return abs(samples@phase)**2 > 0.3*len(samples)*(samples@samples)
 
 
-async def check(path, media_only=False):
+async def check(path, media_only=False, held_urgent=False):
     origin="https://phone.example.test"
     key=secrets.token_hex(32)
     def headers(url,fields=None):
@@ -69,7 +69,14 @@ async def check(path, media_only=False):
         assert denied.status==403
         response=await carrier.post("/phone/incoming",data=fields,headers=headers(origin+"/phone/incoming",fields))
         response.raise_for_status()
-        stream=ET.fromstring(await response.text()).find("./Connect/Stream")
+        xml = ET.fromstring(await response.text())
+        if held_urgent:
+            assert xml.find("./Gather") is not None, "Expected an occupied synthetic line"
+            keys = {"CallSid": call, "Digits": "9"}
+            response = await carrier.post("/phone/hold", data=keys, headers=headers(origin+"/phone/hold",keys))
+            response.raise_for_status()
+            xml = ET.fromstring(await response.text())
+        stream = xml.find("./Connect/Stream")
         assert stream.attrib["url"]=="wss://phone.example.test/phone/media"
         assert (await carrier.get("/phone/media")).status==403
         ws=await carrier.ws_connect("/phone/media",headers=headers(stream.attrib["url"]))
@@ -112,9 +119,10 @@ async def check(path, media_only=False):
             async with asyncio.timeout(10):
                 while "call" not in admission:
                     await asyncio.sleep(.05)
-            result = await desk.post("/internal/turn",headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},
-                json={"call_id":admission["call"],"turn_id":str(uuid4()),"text":"Speak to staff"})
-            result.raise_for_status()
+            if not held_urgent:
+                result = await desk.post("/internal/turn",headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},
+                    json={"call_id":admission["call"],"turn_id":str(uuid4()),"text":"Speak to staff"})
+                result.raise_for_status()
         else:
             await asyncio.wait_for(greeting.wait(),60)
             frames.extend(speech[n:n+320].ljust(320,b"\0") for n in range(0,len(speech),320))
@@ -125,7 +133,8 @@ async def check(path, media_only=False):
             while True:
                 result=await desk.get("/api/staff/handoffs")
                 result.raise_for_status()
-                if any(r["call"]==ref and r["reason"]=="Caller requested staff" for r in result.json()):
+                reason = "Urgency or distress" if held_urgent else "Caller requested staff"
+                if any(r["call"]==ref and r["reason"]==reason for r in result.json()):
                     break
                 await asyncio.sleep(.3)
         accepted=await desk.post("/api/staff/handoffs/"+ref+"/accept")
@@ -176,8 +185,9 @@ async def check(path, media_only=False):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--media-only",action="store_true",help="Use a text handoff and measure carrier-simulated media without ASR or TTS")
+    parser.add_argument("--held-urgent",action="store_true",help="Use the occupied-line test stack and press 9")
     parser.add_argument("wav",nargs="?",help="Path to tests/browser/handoff.wav")
     args=parser.parse_args()
-    if not args.media_only and not args.wav:
+    if not args.media_only and not args.held_urgent and not args.wav:
         parser.error("Supply a speech WAV or select --media-only")
-    asyncio.run(check(args.wav,args.media_only))
+    asyncio.run(check(args.wav,args.media_only or args.held_urgent,args.held_urgent))

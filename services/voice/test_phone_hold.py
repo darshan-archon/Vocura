@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from xml.etree import ElementTree as ET
 
 from aiohttp import web
@@ -27,6 +27,7 @@ class StandInApi:
         self.seen = []
         self.calls_status = 200
         self.wait_answers = []
+        self.urgent_answers = []
 
     def app(self):
         app = web.Application()
@@ -45,6 +46,9 @@ class StandInApi:
                 return web.json_response({"callback": 7, "message": "We will call you back on this number. "
                                                                     "If this is an emergency, hang up and dial 112 now."})
             if path.endswith("/urgent"):
+                if self.urgent_answers:
+                    status, data = self.urgent_answers.pop(0)
+                    return web.json_response(data, status=status)
                 return web.json_response({"waiting": True, "position": 1, "minutes": 1, "message": "112"})
             if path.endswith("/end"):
                 return web.json_response({"ended": True})
@@ -59,7 +63,7 @@ class PhoneHoldTests(unittest.IsolatedAsyncioTestCase):
         self.api = StandInApi()
         self.api_server = TestServer(self.api.app())
         await self.api_server.start_server()
-        self.enterContext(patch.dict(os.environ, PHONE_PUBLIC_ORIGIN=ORIGIN, TWILIO_AUTH_TOKEN=KEY,
+        self.enterContext(patch.dict(os.environ, PHONE_PUBLIC_ORIGIN=ORIGIN, TWILIO_AUTH_TOKEN=KEY, SERVICE_TOKEN=KEY,
                                      PHONE_API_URL=str(self.api_server.make_url("")).rstrip("/"), PHONE_LANGUAGE="en-IN"))
         self.carrier = TestClient(TestServer(phone.application()))
         await self.carrier.start_server()
@@ -89,6 +93,47 @@ class PhoneHoldTests(unittest.IsolatedAsyncioTestCase):
         joined = await self.post("/phone/hold", {"CallSid": "CA1"})
         self.assertIsNotNone(joined.find("./Connect/Stream/Parameter").attrib["value"])
 
+    async def test_held_caller_passes_the_admission_grant_to_media(self):
+        for digit in ("", "9"):
+            sid = "CA1"
+            await self.incoming()
+            answer = {"admitted": True, "token": "fixture-grant"}
+            self.api.wait_answers = [answer]
+            self.api.urgent_answers = [(200, answer)]
+            xml = await self.post("/phone/hold", {"CallSid": sid, "Digits": digit})
+            ticket = xml.find("./Connect/Stream/Parameter").attrib["value"]
+            with patch("phone.bridge", new_callable=AsyncMock) as bridge:
+                ws = await self.carrier.ws_connect("/phone/media", headers=signature(ORIGIN + "/phone/media", {}))
+                await ws.send_json({"event":"start", "start":{
+                    "streamSid":"stream", "callSid":sid, "customParameters":{"ticket":ticket},
+                    "mediaFormat":{"encoding":"audio/x-mulaw","sampleRate":8000,"channels":1}}})
+                await ws.receive(timeout=3)
+                await ws.close()
+                bridge.assert_awaited_once()
+                admission = bridge.await_args.args[2]
+                self.assertEqual(admission.get("token"), "fixture-grant")
+                self.assertEqual(admission["call"], "c1")
+
+    async def test_unconfirmed_urgent_keypress_survives_the_next_hold_loop(self):
+        await self.incoming()
+        self.api.urgent_answers = [(503, {}), (200, []), (200, {"waiting":True})]
+        for digit in ("9", "", ""):
+            reply = await self.post("/phone/hold", {"CallSid":"CA1", "Digits":digit})
+            words = reply.find("./Say").text
+            self.assertIn("112", words)
+            self.assertEqual("could not confirm" in words, bool(self.api.urgent_answers))
+            self.assertIsNotNone(reply.find("./Redirect"))
+        self.assertEqual([url.split("/")[-1] for url, _ in self.api.seen], ["calls","urgent","urgent","urgent"])
+
+    async def test_missing_grant_keeps_caller_out_of_broken_media(self):
+        await self.incoming()
+        self.api.wait_answers = [{"admitted":True}, {"admitted":True,"token":"fixture-grant"}]
+        reply = await self.post("/phone/hold", {"CallSid":"CA1"})
+        self.assertIsNone(reply.find("./Connect"))
+        self.assertIsNotNone(reply.find("./Redirect"))
+        retry = await self.post("/phone/hold", {"CallSid":"CA1"})
+        self.assertIsNotNone(retry.find("./Connect"))
+
     async def test_pressing_1_asks_for_a_call_back_and_ends_the_call(self):
         await self.incoming()
         answer = await self.post("/phone/hold", {"CallSid": "CA1", "Digits": "1", "From": "+919876543210"})
@@ -96,7 +141,7 @@ class PhoneHoldTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(answer.find("./Hangup"))
         self.assertEqual(self.api.seen[-1], ("/api/calls/c1/callback", {"secret": "s1", "phone": "+919876543210"}))
 
-    async def test_pressing_9_says_112_and_keeps_the_caller_first_in_line(self):
+    async def test_pressing_9_says_112_and_requests_priority(self):
         await self.incoming()
         answer = await self.post("/phone/hold", {"CallSid": "CA1", "Digits": "9"})
         self.assertIn("112", answer.find("./Say").text)
