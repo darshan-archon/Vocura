@@ -12,6 +12,8 @@ The rules keep the safety screen in charge:
     disagreed with itself on those words;
   * a new prompt or model version starts a fresh memory, because the version is part of every key.
 
+When identical stateless intent prompts arrive during the same inference, they can share that
+one evaluation. This is independent of durable memory: a group is never treated as a quorum.
 Each turn records how it was decided (rules, memory or model), so the desk can show which answers were instant.
 """
 import contextvars
@@ -19,9 +21,13 @@ import hashlib
 import json
 import re
 import sys
+import threading
 import unicodedata
+from dataclasses import dataclass
 
 from psycopg.types.json import Jsonb
+
+import model_gate
 
 MODEL = "qwen3.5:4b"
 VERSIONS = {"intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
@@ -34,14 +40,63 @@ decided = contextvars.ContextVar("decided_by", default="rules")
 ready = contextvars.ContextVar("model_ready", default=None)
 
 
+@dataclass(frozen=True)
+class SharedIntent:
+    """One concurrent inference only counts as one observation for durable memory."""
+    label: str
+
+
+class _Flight:
+    def __init__(self):
+        self.done = threading.Event()
+        self.label = None
+
+
+_flights = {}
+_flights_lock = threading.Lock()
+
+
+def screen(key, model):
+    """Join identical, in-progress classifications only. No text, call state or replies in this table."""
+    with _flights_lock:
+        flight = _flights.get(key)
+        leader = flight is None
+        if leader:
+            flight = _flights[key] = _Flight()
+    if not leader:
+        left = model_gate.remaining()
+        if not flight.done.wait(max(0, left if left is not None else model_gate.TURN_SECONDS)):
+            raise model_gate.Busy("The concurrent screen exceeded this turn's budget")
+        if flight.label is None:
+            raise model_gate.Unavailable("The concurrent screen failed")
+        model_gate.count_shared()
+        return SharedIntent(flight.label)
+    try:
+        label = model()
+        if label not in ("staff", "book", "other"):
+            raise ValueError("Invalid screening result")
+        flight.label = label
+        return label
+    finally:
+        with _flights_lock:
+            del _flights[key]
+            flight.done.set()
+
+
 class NeedModel(BaseException):
     """The turn needs the model. The caller rolls its transaction back, asks `model()` with no lock or connection held,
     puts the answer (or the error) in `ready`, and runs the turn again. A BaseException, so that no `except Exception`
     on the way out mistakes it for a failure."""
 
-    def __init__(self, purpose, digest, model):
+    def __init__(self, purpose, digest, model, flight_key=None):
         super().__init__(purpose)
         self.purpose, self.digest, self.model = purpose, digest, model
+        self.flight_key = flight_key
+
+    def fetch(self):
+        if self.flight_key is not None:
+            return screen(self.flight_key, self.model)
+        return self.model()
 
 
 def normalise(text):
@@ -58,16 +113,16 @@ def key(purpose, text, evidence=None):
 
 
 def recall(db, purpose, digest):
-    """The remembered answer when it is safe to reuse, else None."""
+    """Return the usable answer and whether the model has ever disagreed."""
     row = db.execute("SELECT answer, agreed, conflicted FROM model_memory WHERE purpose=%s AND key=%s",
                      (purpose, digest)).fetchone()
-    if not row or row[2]:
-        return None
-    answer, agreed, _ = row
-    if agreed < AGREE and answer not in SAFE_AT_ONCE.get(purpose, ()):
-        return None
+    if not row:
+        return None, False
+    answer, agreed, conflict = row
+    if conflict or (agreed < AGREE and answer not in SAFE_AT_ONCE.get(purpose, ())):
+        return None, conflict
     db.execute("UPDATE model_memory SET hits=hits+1, used_at=now() WHERE purpose=%s AND key=%s", (purpose, digest))
-    return answer
+    return answer, False
 
 
 def learn(db, purpose, digest, answer):
@@ -83,20 +138,35 @@ def ask(db, purpose, text, model, evidence=None):
     """The answer for `text`: from memory when safe, otherwise from `model()` (and remembered). Sets `decided`."""
     digest = key(purpose, text, evidence)
     with db.transaction():
-        known = recall(db, purpose, digest)
-    if known is not None:
-        decided.set("memory")
-        return known
+        known, conflict = recall(db, purpose, digest)
     fetched = ready.get()
     if fetched is not None and (purpose, digest) in fetched:
         answer = fetched[(purpose, digest)]
+        # A concurrently learned administrative answer must not replace a
+        # fresh warning or hide a failed screen. A remembered warning wins too.
+        if purpose == "intent" and known == "staff":
+            decided.set("memory")
+            return known
         if isinstance(answer, Exception):
             raise answer
+        if isinstance(answer, SharedIntent) and conflict and answer.label != "staff":
+            raise model_gate.Unavailable("Conflicting safety screen")
+    elif known is not None:
+        decided.set("memory")
+        return known
     elif fetched is None or deferral_unsafe():
         answer = model()
     else:
-        raise NeedModel(purpose, digest, model)
+        # Stricter than the persistent key: even punctuation differences must not
+        # join. Only the stateless intent label can be shared, never a passage,
+        # hospital result, tool call, or reply. Each caller still runs its own rules.
+        flight_key = None
+        if purpose == "intent" and not conflict:
+            flight_key = (digest, hashlib.sha256(text.encode()).digest())
+        raise NeedModel(purpose, digest, model, flight_key)
     decided.set("model")
+    if isinstance(answer, SharedIntent):
+        return answer.label
     with db.transaction():
         learn(db, purpose, digest, answer)
     return answer

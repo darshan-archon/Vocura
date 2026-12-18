@@ -2,6 +2,7 @@ import asyncio
 import anyio
 import audit
 import contextvars
+from contextlib import nullcontext
 import staff_stream
 import triage
 import registry
@@ -96,10 +97,9 @@ async def run_demo_delivery():
 
 @asynccontextmanager
 async def lifespan(app):
-    # Ordinary turns can spend seconds waiting on the model. Leave part of
-    # the shared thread pool available for staff, help controls and warnings.
-    capacity = anyio.to_thread.current_default_thread_limiter().total_tokens
-    app.state.ordinary_turns = anyio.CapacityLimiter(max(1, capacity - min(8, capacity // 4)))
+    # Waiting for a classification must not occupy the shared pool used by
+    # staff, help controls and warnings. DB work has a separate, tighter cap.
+    app.state.ordinary_turns = anyio.CapacityLimiter(64)
     with psycopg.connect() as db:
         leader.migration_lock(db)  # several API processes may start at once: one migrates, the others wait
         db.execute(Path("schema.sql").read_text())
@@ -745,6 +745,10 @@ def caller_access(db, call, secret):
     return row[0]
 
 
+ordinary_since = contextvars.ContextVar("ordinary_since", default=None)
+ordinary_transactions = threading.BoundedSemaphore(12)
+
+
 async def dispatch_turn(text, function, *args):
     # Scheduling only. The locked transaction still performs the full safety
     # screen and is the only place where a turn can change the call.
@@ -752,8 +756,11 @@ async def dispatch_turn(text, function, *args):
     if (words == "urgent" or uncertain_warning(text) or HUMAN.search(words)
             or handoff_reason(words) in ("Urgency or distress", "Caller requested staff")):
         return await anyio.to_thread.run_sync(function, *args)
-    async with app.state.ordinary_turns:
-        return await anyio.to_thread.run_sync(function, *args)
+    token = ordinary_since.set(time.monotonic())
+    try:
+        return await anyio.to_thread.run_sync(function, *args, limiter=app.state.ordinary_turns)
+    finally:
+        ordinary_since.reset(token)
 
 
 @app.post("/api/calls/{call}/text")
@@ -765,7 +772,7 @@ def authorized_text(call, body, response):
     response.headers["Cache-Control"] = "no-store"
     if not body.text.strip():
         raise HTTPException(422)
-    with psycopg.connect() as db:
+    with transaction_slot(), psycopg.connect() as db:
         caller_access(db, call, body.secret)
     # Identical server-side workflow, transcript, safety, verification and deduplication to a voice turn.
     return process_turn(Turn(call_id=call, turn_id=body.turn_id, text=body.text, typed=True))
@@ -1136,7 +1143,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
           and not hospital_desk.identifying(db, turn.call_id)
           and hospital_desk.about(db, turn.call_id, words, turn.text, language)):
         pass  # a plain question the hospital's own records answer (where, what to bring, which doctors): answered below
-    elif text and (natural.plain_reply(words) or words in {"first consultation", "a first consultation", "referral", "a referral"}):
+    elif text and (words in {"hello", "hi", "hey", "namaste", "नमस्ते", "हेलो"} or natural.plain_reply(words)
+                   or words in {"first consultation", "a first consultation", "referral", "a referral"}):
         pass  # thanks, an acknowledgement, a time, a day or a number: no free speech to screen
     elif text and not paused and natural.facility_question(words):
         intent = "facility"  # parking, toilets, pharmacy hours...: closed words, answered from the guide below
@@ -1423,7 +1431,8 @@ def run_turn(turn):
     ready = model_memory.ready.set(fetched)
     initial = turn_snapshot.set(None)
     try:
-        with model_gate.turn_budget():
+        queued = started - (ordinary_since.get() or started)
+        with model_gate.turn_budget(max(0, model_gate.TURN_SECONDS - queued)):
             for _ in range(3):
                 hospital_link.wrote.set(False)
                 try:
@@ -1433,7 +1442,7 @@ def run_turn(turn):
                         fetched[(need.purpose, need.digest)] = model_gate.Busy("This call has used its model answers")
                         continue
                     try:
-                        fetched[(need.purpose, need.digest)] = need.model()
+                        fetched[(need.purpose, need.digest)] = need.fetch()
                     except Exception as exc:  # seen by the turn where it asked, as if asked in place
                         fetched[(need.purpose, need.digest)] = exc
             model_memory.ready.set(None)  # a turn that keeps needing new answers asks in place
@@ -1451,8 +1460,14 @@ turn_limited = contextvars.ContextVar("turn_limited", default=False)
 model_capped = contextvars.ContextVar("model_capped", default=False)
 
 
+def transaction_slot():
+    # Urgent traffic bypasses the ordinary queue. NeedModel exits this
+    # context before any waiting, inference or concurrent result sharing.
+    return ordinary_transactions if ordinary_since.get() is not None else nullcontext()
+
+
 def turn_once(turn, started):
-    with psycopg.connect() as db:
+    with transaction_slot(), psycopg.connect() as db:
         state = db.execute("""SELECT offered,paused,language FROM calls WHERE id=%s AND closed_at IS NULL
             AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
         if not state:

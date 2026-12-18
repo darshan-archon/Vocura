@@ -3,8 +3,9 @@
 [Finding a doctor, registering and changing a visit](docs/DOCTOR_CHOICE.md) covers the connected
 hospital. Try “Which doctor should I see?” followed by “hearing test”, or ask for a doctor
 by name. The directory is public. Booking still requires identification and a separate confirmation.
-For the tested three-room local configuration use `VOCURA_VOICE_IDLE=3` and `MAX_ACTIVE_CALLS=3`
-together after checking available memory.
+See [concurrent calls and capacity tests](docs/CAPACITY.md) before changing line limits.
+On the measured local host, three ordinary lines and five warm voice workers left room for urgent
+traffic. The five-room test used over 7 GiB in the voice container. English fallback remains slow.
 
 [Indian English, overlap and distress checks](docs/OVERLAP.md) covers the matched speech study,
 automatic check-ins, booking consent, and what still needs physical devices. Run
@@ -180,8 +181,11 @@ These are on by default. Each is covered by tests; none is a measured capacity f
   "delivered" or "failed" only when the hospital reports what its SMS gateway said (`GET /messages/{id}` on the hospital
   API; the gateway posts receipts to `/messages/{id}/delivery`). A hospital outage is retried 1, 5, 15 and 60 minutes
   later; after 5 tries the message is marked failed for staff to see. A message the hospital refuses fails at once.
-- **The model's time budget.** One caller turn gets at most `MODEL_TURN_SECONDS` (10) of model time in all, however
-  many model questions it asks, and each request at most `MODEL_TIMEOUT_SECONDS` (8). At most `MODEL_CONCURRENCY` (2)
+- **The model's time budget.** The default `MODEL_TURN_SECONDS` budget is 14 seconds including ordinary
+  dispatch time. Identical in-flight intent prompts can share one classification. Each caller still has
+  a separate safety check, deadline, confirmation and transaction. Screens can wait beyond
+  `MODEL_WAIT_SECONDS` (4) only while the model keeps answering within the turn budget. Each request
+  gets at most `MODEL_TIMEOUT_SECONDS` (8). At most `MODEL_CONCURRENCY` (2)
   requests use the model at once (match `OLLAMA_NUM_PARALLEL` on the model machine); the safety screen goes ahead of
   hospital-guide questions when both wait. A turn that cannot get the model in time goes the same way as a model that
   is down: a screening question goes to staff, and a guide question gets "I'm not sure". Urgent words are checked
@@ -263,13 +267,10 @@ asking both processes at once for three free lines got exactly three; when the l
 took over the jobs in 0.5 to 1.1 s. With the model returning errors, screening turns went to staff in 0.03 to 0.04 s
 each, the breaker opened, urgent words still escalated in 0.02 s, and the breaker closed once the model answered.
 
-What this shows: the model is still the limit, and the changes do not make it faster: on a CPU-only machine about one
-model answer a second or less. What changed is what happens around it. No database connection or row lock waits for
-the model, so the database is no longer what runs out first; a turn never waits more than 10 seconds for the model;
-and overload sends screening to staff instead of leaving callers in silence. The p95 under overload is about one
-second longer than before (10 s against 9 s) because the budget is now 10 s for the whole turn rather than 4 s of
-waiting for each request; set `MODEL_TURN_SECONDS` lower to trade model answers for speed. The load test found that
-turns cut short by that budget were opening the breaker; they no longer count against the model.
+These earlier measurements used a ten-second model budget. The current [load study](docs/CAPACITY.md)
+covers the longer budget, separate ordinary workers, repeated and distinct input, admission queue,
+real local model and simultaneous voice rooms. CPU inference remains a limit. Unavailable screening
+still leads to staff review. Keep the urgent and staff routes available under load.
 
 Not pooling database connections is still deliberate: two connections served 20 callers above, and opening one costs
 about 6 ms. Redis, Kafka and PgBouncer are not used: the queue, the limits and the leader lock are a few rows and

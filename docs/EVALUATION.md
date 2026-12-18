@@ -6,6 +6,19 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Capacity, urgency and local audio
+
+[Reproduction steps, results and limitations](CAPACITY.md) separate HTTP simulation, actual Qwen and LiveKit audio. These checks supplement the index. The scenario runner passed 161 cases and left 14 unexecuted. The source suites passed 424 API, 37 hospital and 83 voice tests. The focused run included rate-limit handling. The counts overlap.
+
+| Requirements | Evidence | Result |
+| --- | --- | --- |
+| 01, 06, 07 | `tests/check_overlap_room.py` with five mixed rooms and three English rooms, cloud disabled | PASS for reply audio, captions, distinct rooms and correct staff requests. English warning replies took 8.55–8.73 seconds |
+| 02, 03, 04 | `test_capacity.py` and connected `tests/check_doctor_choice.py` | PASS for independent booking confirmation, first visit, six departments, change of doctor, retry and verified move |
+| 05, 06 | `check_concurrency.py`, `check_load.py` | The earlier 42 capacity handoffs fell to zero for the repeated workload. 34 remained for 60 simultaneous distinct inputs. With three ordinary lines all 60 distinct prompts were screened and both urgent probes reached triage. One-second stand-in for these comparisons |
+| 05, 06 | Real CPU Qwen with eight distinct administrative prompts | Four capacity handoffs when sent together, two with four ordinary lines and zero with three |
+| 05, 06 | `check_two_apis.py`, `test_model_pipeline.py`, `test_capacity.py` | PASS for leader recovery, queue races, model outage and recovery, independent deadlines, failure routing and no extra memory votes |
+| 05, 06 | `check_routing.py`, `check_masked_calls.py` | 116/116 routing fixtures. Saved local and cloud transcripts each reached urgent triage by rules for 14/14 warnings and did not trigger urgent triage on the other 14 prompts. One local case needed clarification |
+
 ## Connected directory, booking and concurrent speech
 
 See [scope and reproduction](DOCTOR_CHOICE.md) for the 18 December follow-up. These checks supplement

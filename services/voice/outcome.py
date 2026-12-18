@@ -4,7 +4,7 @@ import logging
 
 import httpx
 
-# Includes the API's default 10s model budget and time for hospital I/O.
+# Includes the API's default 14s model budget and time for hospital I/O.
 # Outcomes have their own short deadline even if the POST budget is spent.
 TURN_SECONDS = 20
 LOOKUP_SECONDS = 6

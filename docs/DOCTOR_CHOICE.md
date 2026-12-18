@@ -39,6 +39,8 @@ Only one mixed clip improved, one worsened and six tied. On clean audio two impr
 
 ## Capacity and operations
 
+See [the follow-up on the 42 capacity handoffs](CAPACITY.md) for current limits and retests. The following measurements and three-worker setup are historical.
+
 - The ordinary-turn limiter reserves some worker threads for help, staff and urgent traffic. The locked server workflow remains authoritative. The priority check alone never writes or assigns a risk level.
 - `check_concurrency.py --sizes 12,32,60 --urgent-probe --gate` uses a one-second model stand-in, two model slots and synthetic admission settings. In the final 60-call burst, all 60 HTTP turns completed. An additional warning reached triage in 0.272 seconds vs 4.698 seconds on a separate baseline run. The urgent call had one triage record and no booking. **42 of the 60 ordinary requests needed staff because screening was unavailable.** Slowest ordinary reply was 9.27 seconds. This is a saturation test, not a latency guarantee.
 - `check_load.py --callers 12,32,60 --lines 12 --model-delay 0.2` used a separate serialized model stand-in. The 60-caller round processed 240 turns with zero HTTP errors, 48 callers queued, 28.231 s p95 queue wait and 4.836 s p95 turn latency. Peak reported API memory was 108 MB and peak database connections were 40. All 60 guide answers were unverified with that stub. This run exercises admission and resource use only.

@@ -3,7 +3,7 @@
 Starts a disposable `uvicorn main:app` on its own schema (check_restart.Api) and drives CALLERS simulated callers at
 once. Each caller joins (waiting in line if every line is busy, as the browser page does), says four things, and hangs
 up. The four turns cover the main paths:
-    "hello"                                            the opening line (asks the model once on this path)
+    "hello"                                            the opening line (exact greeting, rules only)
     "my relative <name> has felt unwell since <word>"  the safety screen asks the model
     "where can <name> leave the car on visit <word>"   a hospital guide question (screen, then passage pick)
     "thank you"                                        rules only, no model
@@ -117,9 +117,9 @@ def caller(api, index, round_word, poll):
         time.sleep(poll)
         answer = httpx.post(f"{api.url}/api/calls/{call['call']}/wait", json={"secret": call["close_secret"]},
                             timeout=30).json()
-        if answer.get("admitted"):
+        if answer.get("admitted") and answer.get("token"):
             break
-        if answer.get("ended"):
+        if answer.get("ended") or time.monotonic() - began > 180:
             return {"join": "left line", "turns": [], "waited": time.monotonic() - began, "queued": True}
     waited = time.monotonic() - began if queued else 0.0
     for kind, text in (("hello", "hello"), ("screen", f"my relative {name} has felt unwell since {round_word}"),
@@ -129,9 +129,9 @@ def caller(api, index, round_word, poll):
                               json={"call_id": call["call"], "turn_id": str(uuid4()), "text": text})
         reply = response.json().get("reply", "") if response.status_code == 200 else ""
         turns.append({"kind": kind, "s": time.monotonic() - started, "status": response.status_code,
-                      "to_staff": "requested a staff member" in reply, "unverified": "could not verify" in reply})
-    httpx.post(f"{api.url}/api/calls/{call['call']}/end", json={"secret": call["close_secret"]}, timeout=30)
-    return {"join": 200, "turns": turns, "waited": waited, "queued": queued}
+                      "unverified": "could not verify" in reply})
+    httpx.post(f"{api.url}/api/calls/{call['call']}/end", json={"secret": call["close_secret"]}, timeout=30).raise_for_status()
+    return {"call": call["call"], "join": 200, "turns": turns, "waited": waited, "queued": queued}
 
 
 def run(api, callers, round_no, poll):
@@ -148,7 +148,13 @@ def run(api, callers, round_no, poll):
     turns = [t for r in results for t in r["turns"]]
     times = [t["s"] for t in turns]
     first, last = sampler.samples[0], sampler.samples[-1]
+    ids = [r["call"] for r in results if r["join"] == 200]
+    with psycopg.connect(options="-c search_path=" + api.schema) as db:
+        handoffs, unavailable = db.execute("""SELECT count(*),
+            count(*) FILTER (WHERE reason='Safety screening unavailable')
+            FROM handoffs WHERE call_id=ANY(%s::uuid[])""", (ids,)).fetchone()
     return {
+        "staff_total": handoffs, "screening_unavailable": unavailable,
         "callers": callers, "turns": len(turns), "wall_s": round(wall, 2),
         "turns_per_s": round(len(turns) / wall, 2) if wall else None,
         "errors": sum(1 for t in turns if t["status"] != 200) + sum(1 for r in results if r["join"] != 200),
@@ -156,7 +162,7 @@ def run(api, callers, round_no, poll):
         "turn_p50_s": pct(times, .5), "turn_p95_s": pct(times, .95), "turn_p99_s": pct(times, .99),
         **{f"{kind}_p95_s": pct([t["s"] for t in turns if t["kind"] == kind], .95)
            for kind in ("hello", "screen", "guide", "thanks")},
-        "turns_sent_to_staff": sum(1 for t in turns if t["to_staff"]),
+        "turns_sent_to_staff": handoffs,  # these calls cannot resume once handed off
         "guide_answers_unverified": sum(1 for t in turns if t["unverified"]),
         "queued_callers": sum(1 for r in results if r["queued"]),
         "line_wait_p50_s": pct([r["waited"] for r in results if r["queued"]], .5),
@@ -185,6 +191,7 @@ def main():
         db.execute("CREATE SCHEMA " + schema)
     model, seen = (None, {"requests": "not counted"}) if args.real else stand_in(args.model_delay, args.model_parallel)
     api = Api(schema, os.environ["OLLAMA_URL"] if args.real else f"http://127.0.0.1:{model.server_address[1]}")
+    api.schema = schema
     api.env.update(PGAPPNAME=APP, MAX_ACTIVE_CALLS=str(args.lines), MAX_CALLS_PER_MINUTE="1000", QUEUE_MAX="200",
                    CALLS_PER_DEVICE_PER_MINUTE="0", CALLS_PER_ADDRESS_PER_MINUTE="0", LEADER_RETRY_SECONDS="3600")
     try:

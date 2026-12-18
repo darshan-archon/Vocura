@@ -61,6 +61,34 @@ class PreloadedModelTests(unittest.TestCase):
         self.assertEqual(decoder.model.decode_stream.call_count, 2)
         english.transcribe.assert_not_called()
 
+    def test_only_fixed_indic_rooms_can_release_whisper(self):
+        models = {"hi": object(), "en": object()}, {"en": object(), "hi": object()}
+        userdata = {"local_models": models, "classifier": True}
+        decoder, voices = worker.take_models(userdata, "hi-IN")
+        self.assertEqual(userdata, {"classifier": True})
+        self.assertEqual(decoder, {"hi": models[0]["hi"]})
+        self.assertIs(voices, models[1])
+        self.assertIs(worker.take_models({"local_models": models}, "en-IN"), models)
+        whisper = object(), voices
+        self.assertIs(worker.take_models({"local_models": whisper}, "hi-IN"), whisper)
+        self.assertIsNone(worker.take_models({}, "hi-IN"))
+
+    def test_piper_starts_playout_before_later_sentences(self):
+        from types import SimpleNamespace
+        from local_speech import LocalUtterance
+        emitter = mock.Mock()
+
+        def chunks(text):
+            yield SimpleNamespace(audio_int16_bytes=b"first")
+            emitter.push.assert_called_once_with(b"first")
+            yield SimpleNamespace(audio_int16_bytes=b"second")
+
+        voice = SimpleNamespace(synthesize=chunks, config=SimpleNamespace(sample_rate=22050))
+        utterance = SimpleNamespace(voice=voice, input_text="First. Second.")
+        asyncio.run(LocalUtterance._run(utterance, emitter))
+        emitter.initialize.assert_called_once()
+        self.assertEqual(emitter.push.call_args_list, [mock.call(b"first"), mock.call(b"second")])
+
     def test_prewarm_is_registered_and_loads_nothing_for_sarvam(self):
         class Proc:
             userdata = {}

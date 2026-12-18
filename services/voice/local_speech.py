@@ -5,12 +5,13 @@ FINAL_TRANSCRIPT, never INTERIM_TRANSCRIPT (interim_results=False). Interim reco
 Sarvam configuration only (see providers.CAPABILITIES). Models are read from SPEECH_MODELS (prepare_models.py).
 """
 import asyncio
+import json
 
 import numpy as np
 from livekit import rtc
 from livekit.agents import stt, tts, utils
 from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
-from piper_tts import PiperVoice
+from piper_tts import PiperConfig, PiperVoice
 
 from providers import hindi_model, model_directory
 
@@ -31,15 +32,28 @@ class IndicHindi:
         return stream.result.text.strip()
 
 
-def load_models():
-    """Load models once at worker prewarm and share across turns."""
+def load_voice(path):
+    """Bound each CPU voice session. Piper's default pool scales with the whole machine per voice."""
+    import onnxruntime as ort
+
+    config = PiperConfig.from_dict(json.loads(path.with_suffix(".onnx.json").read_text(encoding="utf-8")))
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    session = ort.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
+    return PiperVoice(config=config, session=session)
+
+
+def load_models(*, cpu_threads=4):
+    """Prepare both languages before any caller joins, including the local fallback."""
     from faster_whisper import WhisperModel
-    decoder = WhisperModel(str(model_directory() / 'whisper-small'), device='cpu', compute_type='int8',
-                           cpu_threads=4, local_files_only=True)
+    root = model_directory()
+    decoder = WhisperModel(str(root / "whisper-small"), device="cpu", compute_type="int8",
+                           cpu_threads=cpu_threads, local_files_only=True)
     if hindi_model() == "indic":
-        decoder = {"en": decoder, "hi": IndicHindi(model_directory() / "indic-hi")}
-    voices = {lang: PiperVoice.load(model_directory() / (name + '.onnx'))
-              for lang, name in [('en', 'en_US-lessac-medium'), ('hi', 'hi_IN-pratham-medium')]}
+        decoder = {"en": decoder, "hi": IndicHindi(root / "indic-hi")}
+    voices = {lang: load_voice(root / (name + ".onnx"))
+              for lang, name in [("en", "en_US-lessac-medium"), ("hi", "hi_IN-pratham-medium")]}
     return decoder, voices
 
 
@@ -125,7 +139,10 @@ class LocalUtterance(tts.ChunkedStream):
         self.voice = voice
 
     async def _run(self, output_emitter):
-        pcm = await asyncio.to_thread(lambda: b''.join(chunk.audio_int16_bytes for chunk in self.voice.synthesize(self.input_text)))
+        # Piper yields sentence by sentence. Start playout before synthesizing
+        # the rest, and stop pulling new sentences when the caller interrupts.
+        chunks = iter(self.voice.synthesize(self.input_text))
         output_emitter.initialize(request_id=utils.shortuuid(), sample_rate=self.voice.config.sample_rate,
                                   num_channels=1, mime_type='audio/pcm')
-        output_emitter.push(pcm)
+        while (chunk := await asyncio.to_thread(next, chunks, None)) is not None:
+            output_emitter.push(chunk.audio_int16_bytes)

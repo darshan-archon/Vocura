@@ -41,10 +41,25 @@ def prewarm(proc):
     if check_startup() in ("local", "hybrid"):
         import free_speech  # warm the provider imports before joining the room
         from local_speech import load_models
-        proc.userdata["local_models"] = load_models()
+        # LiveKit replenishes idle processes even while active rooms are decoding.
+        # Keep both languages ready, with fewer CPU threads per concurrent caller.
+        proc.userdata["local_models"] = load_models(cpu_threads=2 if idle_processes > 1 else 4)
 
 
 server.setup_fnc = prewarm
+
+
+def take_models(userdata, language):
+    """Each process serves one room. Return only the decoders its fixed input path can use."""
+    models = userdata.pop("local_models", None)
+    if models is None:
+        return None
+    decoder, voices = models
+    if language == "hi-IN" and isinstance(decoder, dict) and "hi" in decoder:
+        # An Indic room never calls Whisper. Release that copy while LiveKit
+        # replenishes the idle pool. English can still need either decoder.
+        return {"hi": decoder["hi"]}, voices
+    return models
 
 
 async def speech_providers(provider, language, models=None):
@@ -353,7 +368,7 @@ async def entry(ctx: agents.JobContext):
     phone = patient.metadata.startswith("phone:")
     language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
     vad = silero.VAD.load()
-    recognizer, speech = await speech_providers(check_startup(), language, ctx.proc.userdata.get("local_models"))
+    recognizer, speech = await speech_providers(check_startup(), language, take_models(ctx.proc.userdata, language))
     session = AgentSession(
         vad=vad,
         stt=recognizer,

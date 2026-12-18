@@ -4,13 +4,15 @@ The model runs on one machine (Ollama, CPU-only on the development laptop: about
 a limit, a burst of callers queues inside Ollama and every reply waits on all the others. Here:
 
   * Places. Each request first takes one of MODEL_CONCURRENCY places (default 2: match OLLAMA_NUM_PARALLEL on the model
-    host), waiting at most MODEL_WAIT_SECONDS (default 4), then gets MODEL_TIMEOUT_SECONDS (default 8) to answer.
+    host). Guide requests wait at most MODEL_WAIT_SECONDS (default 4). Screens can wait longer only
+    while successful completions keep freeing places. A stalled model gets no extra queue time.
+    Each inference has MODEL_TIMEOUT_SECONDS (default 8) or the remaining turn budget, whichever is shorter.
   * Priority. When requests wait, the safety screen (SCREEN: is this urgent or clinical?) is served before a hospital
     guide lookup (GUIDE: which approved passage answers this?), then first come, first served. Under load the screen
     keeps its place; a guide question that cannot get one in time is answered "I could not verify that" instead.
   * Turn budget. One caller turn may ask the model more than once (screen, then guide). `turn_budget()` caps the total
-    (MODEL_TURN_SECONDS, default 10), so a caller is never left in silence for two full timeouts.
-  * Breaker. After MODEL_BREAKER_FAILURES (default 3) failures in a row (refused, timed out, 5xx), the model is treated as
+    (MODEL_TURN_SECONDS, default 14 including dispatch), so a caller is never left in silence for two full timeouts.
+  * Breaker. After MODEL_BREAKER_FAILURES (default 3) failures in a row (refused, timed out, 429, 5xx), the model is treated as
     down for MODEL_BREAKER_SECONDS (default 15): requests fail at once instead of each waiting out the timeout. Then one
     trial request goes through; if it answers, the model is back.
 
@@ -33,7 +35,7 @@ import httpx
 
 TIMEOUT = float(os.environ.get("MODEL_TIMEOUT_SECONDS", "8"))
 WAIT = float(os.environ.get("MODEL_WAIT_SECONDS", "4"))
-TURN_SECONDS = float(os.environ.get("MODEL_TURN_SECONDS", "10"))
+TURN_SECONDS = float(os.environ.get("MODEL_TURN_SECONDS", "14"))
 BREAKER_FAILURES = int(os.environ.get("MODEL_BREAKER_FAILURES", "3"))
 BREAKER_SECONDS = float(os.environ.get("MODEL_BREAKER_SECONDS", "15"))
 KEEP_ALIVE = os.environ.get("MODEL_KEEP_ALIVE", "24h")  # Ollama unloads an idle model after 5 minutes by default
@@ -59,15 +61,20 @@ class Places:
         self.waiting = []  # heap of (priority, ticket)
         self.tickets = itertools.count()
         self.cond = threading.Condition()
+        self.last_success = 0.0
 
-    def acquire(self, blocking=True, timeout=None, priority=SCREEN):
+    def acquire(self, blocking=True, timeout=None, priority=SCREEN, *, idle_limit=None):
         with self.cond:
             mine = (priority, next(self.tickets))
             heapq.heappush(self.waiting, mine)
-            deadline = None if timeout is None else time.monotonic() + timeout
+            began = time.monotonic()
+            deadline = None if timeout is None else began + timeout
             try:
                 while not (self.used < self.size and self.waiting[0] == mine):
                     left = None if deadline is None else deadline - time.monotonic()
+                    if idle_limit is not None:
+                        idle = max(began, self.last_success) + idle_limit - time.monotonic()
+                        left = idle if left is None else min(left, idle)
                     if not blocking or (left is not None and left <= 0):
                         return False
                     self.cond.wait(left)
@@ -80,8 +87,10 @@ class Places:
                     heapq.heapify(self.waiting)
                 self.cond.notify_all()
 
-    def release(self):
+    def release(self, *, success=False):
         with self.cond:
+            if success:
+                self.last_success = time.monotonic()
             self.used -= 1
             self.cond.notify_all()
 
@@ -135,7 +144,7 @@ PLACES = Places(max(1, int(os.environ.get("MODEL_CONCURRENCY", "2"))))
 BREAKER = Breaker()
 deadline = contextvars.ContextVar("model_deadline", default=None)
 _stats_lock = threading.Lock()
-STATS = {"requests": 0, "answered": 0, "busy": 0, "failed": 0, "fast_failed": 0}
+STATS = {"shared": 0, "requests": 0, "answered": 0, "busy": 0, "failed": 0, "fast_failed": 0}
 WAITS = deque(maxlen=500)  # seconds each recent request waited for a place
 LATENCY = deque(maxlen=500)  # seconds each recent answered request took at the model
 
@@ -147,6 +156,10 @@ def _count(name, wait=None, took=None):
             WAITS.append(wait)
         if took is not None:
             LATENCY.append(took)
+
+
+def count_shared():
+    _count("shared")
 
 
 @contextlib.contextmanager
@@ -176,24 +189,41 @@ def chat(body, verify=True, priority=SCREEN):
         _count("fast_failed")
         raise Unavailable("The language model is not answering; trying again shortly")
     began = time.monotonic()
-    if not PLACES.acquire(timeout=WAIT if left is None else min(WAIT, left), priority=priority):
+    # A healthy queue can use the remainder of the turn. Spurious wakeups,
+    # failures and other waiters timing out must never renew this grace.
+    screen = priority == SCREEN and left is not None
+    queue_budget = WAIT if left is None else min(WAIT, left)
+    if screen:
+        queue_budget = max(0, left - MIN_USEFUL)
+    if not PLACES.acquire(timeout=queue_budget, priority=priority, idle_limit=WAIT if screen else None):
         BREAKER.cancel_trial()
         _count("busy", wait=time.monotonic() - began)
         raise Busy("The language model is busy")
     waited = time.monotonic() - began
     timeout = TIMEOUT
+    success = False
     try:
         left = remaining()
-        timeout = TIMEOUT if left is None else max(MIN_USEFUL, min(TIMEOUT, left))
+        if left is not None and left < MIN_USEFUL:
+            BREAKER.cancel_trial()
+            _count("busy", wait=waited)
+            raise Busy("Insufficient time to screen this turn")
+        timeout = TIMEOUT if left is None else min(TIMEOUT, left)
         started = time.monotonic()
         response = httpx.post(os.environ["OLLAMA_URL"] + "/api/chat", json=body, timeout=timeout, verify=verify)
-        if response.status_code >= 500:
-            BREAKER.failed()
+        success = response.status_code == 200
+        if not success:
+            if response.status_code >= 500 or response.status_code == 429:
+                BREAKER.failed()
+            else:
+                BREAKER.cancel_trial()
             _count("failed", wait=waited)
         else:
             BREAKER.succeeded()
             _count("answered", wait=waited, took=time.monotonic() - started)
         return response
+    except Busy:
+        raise
     except httpx.TimeoutException:
         if timeout < TIMEOUT:  # cut short by the caller's turn budget: says nothing about the model's health
             BREAKER.cancel_trial()
@@ -207,7 +237,7 @@ def chat(body, verify=True, priority=SCREEN):
         _count("failed", wait=waited)
         raise
     finally:
-        PLACES.release()
+        PLACES.release(success=success)
 
 
 def percentile(values, share):
