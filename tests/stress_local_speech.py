@@ -11,7 +11,6 @@ import time
 import numpy as np
 from livekit import rtc
 
-from compare_sarvam import fixtures
 from score_speech import errors
 from check_acoustics import telephone
 from local_speech import LocalRecognizer, load_models
@@ -46,6 +45,7 @@ def synthesize(voice, phrase):
 async def main():
     if os.getenv("LOCAL_HINDI_MODEL") != "indic":
         raise SystemExit("Set LOCAL_HINDI_MODEL=indic")
+    from compare_sarvam import fixtures
     cases = fixtures()
     decoder, voices = load_models()
     for group in ("hi", "mix", "en_synthetic"):

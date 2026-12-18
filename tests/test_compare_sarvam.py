@@ -26,6 +26,15 @@ class CompareTests(unittest.TestCase):
         self.assertNotIn("test", saved)
         self.assertNotIn("fake-key", saved)
 
+    @patch("compare_sarvam.time.sleep")
+    @patch("compare_sarvam.transcribe", return_value="test")
+    def test_auto_scores_cannot_be_mixed_with_fixed_language(self, send, sleep):
+        bench.evaluate(self.clips, "fake", self.cache, auto=True)
+        self.assertEqual(send.call_args.kwargs["language_code"], "unknown")
+        with self.assertRaises(RuntimeError):
+            bench.evaluate(self.clips, "fake", self.cache)
+        send.assert_called_once()
+
     @patch("compare_sarvam.transcribe", side_effect=TimeoutError("private"))
     def test_uncertain_attempt_never_resubmitted(self, send):
         for _ in range(2):
