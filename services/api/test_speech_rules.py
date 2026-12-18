@@ -163,9 +163,21 @@ class TranscriptRoute(ReceptionApiCase):
                 self.assertEqual(self.packet()["urgency"], "Urgent")
         self.intent.assert_not_called()
 
+    def test_broken_phone_speech_with_an_offer_cannot_book(self):
+        for phrase in ("ब प्रॉ", "बि प्रॉलम है", "मुझे बिंग प्रॉब्लम है", "ब ब प्रॉब्लम है", "े ब प्रॉल नहीं", "मुझे साफ नहीं आ रही है"):
+            self.reset_call()
+            self.offer()
+            self.turn(phrase)
+            self.assertEqual(self.packet()["urgency"], "Needs review")
+            self.assertIsNone(self.db.execute("SELECT offered FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
+            self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        self.intent.assert_not_called()
+
     def test_unclear_voice_is_urgent_verification_without_model_even_with_pending_offer(self):
         from triage import UNCLEAR
-        for words in ("मेरी च्यास् में पेन है", "मेरी जशवी पेन है", "मेरी चस में पेन है", "लेरी जेस्ट में तेल है", "मुझे बिंग में प्रॉब्लम है", "मुझे बिडिंग में प्रॉब्लम है",
+        for words in ("मुझे बिथिंग प्रॉब्लम मिली है", "मुझे साँफ नहीं आ रही है",
+                      "मुझे साँस नहीं आ रही है लेकिन पापा बेहुश हैं", "मुे बीडिंग प्रॉब्लम ल",
+                      "मेरी च्यास् में पेन है", "मेरी जशवी पेन है", "मेरी चस में पेन है", "लेरी जेस्ट में तेल है", "मुझे बिंग में प्रॉब्लम है", "मुझे बिडिंग में प्रॉब्लम है",
                       "मैरी जस्ट में पेन है", "मुझे बीटिंग में प्रॉब्लम है"):
             with self.subTest(words=words):
                 self.reset_call()
@@ -193,6 +205,17 @@ class TranscriptRoute(ReceptionApiCase):
         self.reset_call("hi-IN")
         self.assertIn("112", self.turn("मुझे बिंग में प्रॉब्लम नहीं है लेकिन सांस नहीं आ रही"))
         self.assertEqual(self.packet()["reason"], "Urgency or distress")
+
+    def test_damaged_denial_cannot_suppress_other_speaker(self):
+        import os
+        key = uuid4()
+        self.turn("मुझे बेडिंग प्रॉब्लम नहीं है", key)
+        self.assertEqual(self.packet()["urgency"], "Needs review")
+        result = self.client.post(f"/internal/calls/{self.call}/overlap-check",
+            headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},
+            json={"turn_id":str(key),"tracks":["", "I am having trouble breathing"]})
+        self.assertEqual(result.json(), {"upgraded":True})
+        self.assertEqual(self.packet()["urgency"], "Urgent")
 
     def test_overlap_upgrade_only_on_matching_active_review(self):
         import os

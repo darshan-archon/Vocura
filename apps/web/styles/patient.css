@@ -60,7 +60,7 @@
 .caption figcaption { font-size: var(--t-sm); font-weight: 600; color: var(--ink-3); }
 .caption blockquote { margin: 0; font-size: clamp(1.2rem, 2.1vw, 1.5rem); line-height: 1.4; color: var(--ink); max-width: 44ch; }
 .caption blockquote.w-you { color: #08695C; }
-.caption blockquote.empty { color: var(--ink-3); font-size: var(--t-lg); }
+.caption blockquote.placeholder { color: var(--ink-3); font-size: var(--t-lg); }
 .caption .btn { justify-self: start; margin-left: -10px; }
 
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
@@ -292,4 +292,73 @@
   .pt-main { padding-top:12px; }
   .pre .controls { order:-1; width:100%; }
   .assist-actions .help-urgent { margin-inline-start:0; }
+}
+
+/* Patient reception */
+.pt { background:#f4f8f9; }
+.pt-top { background:white; padding-block:16px; border-bottom:1px solid var(--line); }
+.pt .call-col { grid-template-columns:minmax(0,1fr); }
+.pt .call.on .controls { width:100%; }
+.pt .call.on .btn { white-space:normal; line-height:1.24; }
+.pt .pre .orb-start { outline-offset:5px; }
+.pt .pre .orb-start::after { content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(circle,#117c6960 1px,transparent 1.5px) 50% 50%/9px 9px;
+  mask-image:radial-gradient(circle,transparent 54%,black 58%,transparent 70%); }
+.pt-top .brand-name { font-size:1.3rem; letter-spacing:-.03em; }
+.pt .emergency-band { background:#fff3ed; color:#91311f; font-size:.89rem; padding:11px 18px; margin-bottom:0; }
+.pt-main { padding-top:clamp(22px,5vh,58px); gap:24px; }
+.call-col, .side, .line, .caption { min-width:0; }
+.call.stage { box-shadow:var(--lift); border-radius:22px; margin:0; }
+.call.stage.pre { background:radial-gradient(ellipse at 96% 12%,#d3f4e9,transparent 56%),linear-gradient(140deg,#fff 18%,#f1fcf9); border-color:#cce5e0; }
+.reception-label { display:inline-flex; align-items:center; gap:7px; font-size:.78rem; color:var(--brand-ink); font-weight:650; }
+.line-state h1 { letter-spacing:-.045em; line-height:1.08; margin-block:7px; font-weight:680; }
+.line-state .lede { line-height:1.55; }
+.call.pre .headline { background:none; padding:0; color:#17624e; }
+.pre .helper { color:var(--ink-2); }
+.call.pre .call-start { border-radius:14px; min-height:56px; background:#006e60; font-weight:650; box-shadow:0 6px 14px #006e6026; }
+.orb-start { position:relative; isolation:isolate; }
+.orb-start .orb { background:none; }
+.orb-start::before { content:""; position:absolute; inset:-4%; z-index:-1; border:1px solid #46a89938; border-radius:50%;
+  background:radial-gradient(circle,#82d7c14a,transparent 70%); box-shadow:0 0 0 14px #76c4ad0f,0 0 0 28px #76c4ad0c; }
+.stage-foot { border-color:#cde5df; gap:20px; }
+.stage-foot :is(.tip,.disclosure) { font-size:.845rem; color:var(--ink-2); line-height:1.6; }
+.stage-foot svg.i { color:var(--brand); }
+.prepare { border-radius:20px; gap:20px; box-shadow:var(--lift); }
+.prepare h2 { font-size:1.31rem; letter-spacing:-.035em; }
+.prepare .can li { padding-block:7px; }
+.prepare .can-icon { border-radius:12px; background:var(--brand-soft); color:var(--brand); }
+.prepare .can b { font-size:.95rem; }
+.prepare .can q { line-height:1.5; margin-top:2px; }
+.prepare .ready { background:#eef6f7; line-height:1.6; }
+.caption { border-radius:12px; background:#f0f6f7; }
+.call.on .line-state .headline { font-size:clamp(1.4rem,2.6vw,2rem); letter-spacing:-.025em; }
+@media (min-width:721px) {
+  .pre .line { grid-template-columns:minmax(0,1fr) clamp(166px,17vw,248px); }
+  .pre .line-state { grid-column:1; grid-row:1; }
+  .pre .orb-start { grid-column:2; grid-row:1; }
+}
+@media (max-width:720px) {
+  .pt-top { padding:11px 14px; gap:6px; }
+  .pt-top .brand-name { font-size:1rem; }
+  .pt-top .lang label { padding-inline:10px; }
+  .pt .emergency-band { padding:9px 14px; font-size:.8rem; text-align:left; }
+  .pt-main { padding:14px 12px 28px; gap:16px; grid-template-columns:minmax(0,1fr); }
+  .call.stage { padding:18px 14px; border-radius:17px; }
+  .line .orb-start, .line > .orb { width:min(27vw,110px); }
+  .reception-label { display:none; }
+  .pre .controls { order:0; margin-top:3px; }
+  .pre .helper { order:1; }
+  .pre .headline { margin-top:0; }
+  .stage-foot { gap:10px; }
+  .assist-actions .btn { flex:auto; padding-inline:9px; font-size:.82rem; }
+  .caption { padding:14px; }
+}
+@media (max-width:380px) {
+  .line-state h1 { font-size:1.3rem; margin:0; }
+  .line-state .lede { font-size:.89rem; margin:0; }
+  .pt-top .brand { gap:6px; }
+  .line .orb-start { width:68px; }
+  .call.stage.pre { padding-top:12px; }
+  .pt-top .lang label { font-size:.78rem; padding-inline:7px; }
+  .pre .line-state { gap:5px; }
 }

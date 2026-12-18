@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Reception redesign and noisy speech
+
+[Conditions, failed checks and reproduction](DESK_AND_VOICE.md) · [21 waves](evaluation/desk-voice-waves.csv)
+
+| Requirements | Checks | Result |
+| --- | --- | --- |
+| 01, 02, 03, 04 | Patient and staff pages, appointment selection, Hindi, small screens, transcripts | Chrome fixture suites passed. |
+| 05, 06, 07 | Local speech, masked warnings, competing speakers, interruption | Matched replay with measured cutoff had 42/46 urgent and three false urgencies. Two of three room runs failed on one false urgency each. |
+| 06, 08 | Staff acceptance, fallback, two-way tones and typing with microphone denied | Disposable Chrome recovery and paired media passed. Human confirmation was simulated. |
+
 ## Conversation, interruptions and negative speech follow-up
 
 [Conditions, limitations and reproduction](CONVERSATION_AUDIO.md) · [per-wave results](evaluation/conversation-waves.csv). These are synthetic tests. The original text-only emergency regression still intentionally treats a lost denial as an urgent request for verification.

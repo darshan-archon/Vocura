@@ -24,17 +24,26 @@ from providers import hindi_model, model_directory
 # single broken word to a symptom without recognizable acoustic evidence.
 FRAGMENT = re.compile(r"(?:[^ ]+ ){1,2}प्रॉ(?:ब्लम|बलम|ब्ल|बल|लम|ल)(?: नहीं)?(?: है)?")
 POSITIVE = re.compile(r"मुझे (?:ब्रीदिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग|बीडिंग|बीदिंग)(?: में)? (?:प्रॉब्लम|प्राब्लम) है")
-CLIPPED = re.compile(r"मुझे (?:ब्रीदिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग) (?:प्रॉब्लम|प्राब्लम) म(?:िली?)? है")
+CLIPPED = re.compile(r"मुझे (?:ब्रीदिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग) (?:प्रॉब्लम|प्राब्लम) (?:म(?:िली?)?|ल) है")
 NEGATED = re.compile(r"मुझे (?:ब्रीदिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग|बीडिंग|बिविंग|बीदिंग) (?:प्रॉब्लम|प्राब्लम) नहीं है")
 
 
+# Telephone distortion can leave only a few syllables. These strings are
+# prompts to check audio, never evidence to synthesize a denial.
+MUFFLED = re.compile(
+    r"(?:े )?ब(?: ब| बीि)? प्र(?:ॉ(?:ब्लम|बलम)?|ल)(?: है)?|"
+    r"(?:मुझे|मुे|मुझसे) (?:ब्रीदिंग|बीडिंग|ब दिन|दिन) प्रॉब्लम (?:ल|लगी है|मिली है)|"
+    r"मुझे साफ नहीं आ रही है|मुझे बिंग प्रॉब्लम है")
+BREATHLESS = re.compile(r"मुझे (?:साँस|सांस|सास) नहीं आ रही है")
+
+
 def retry_candidate(text):
-    return bool(CLIPPED.fullmatch(text) or (FRAGMENT.fullmatch(text)
+    return bool(CLIPPED.fullmatch(text) or MUFFLED.fullmatch(text) or (FRAGMENT.fullmatch(text)
                 and not NEGATED.fullmatch(text) and not POSITIVE.fullmatch(text)
                 and not re.search(r"(?:ब्रीदिंग|सांस|साँस|चेस्ट|खून|बेहोश|दर्द|में)",text)))
 
 
-def recover_clipped(text, audio, transcribe, infer):
+def recover_clipped(text, audio, transcribe, infer, *, save_parts=None):
     """Only retry the observed ambiguity, never clear symptoms or extra clauses."""
     if infer is None or not 16000 <= audio.size <= 4 * 16000 or not retry_candidate(text):
         return text
@@ -45,11 +54,21 @@ def recover_clipped(text, audio, transcribe, infer):
         # Match the 16-bit sample format used on the wire.
         return transcribe((view * 32768).astype("<i2").astype(np.float32) / 32768)
 
+    # Require two complete positive readings before forwarding a clearer
+    # warning. Never turn a fragment into a negative or a transaction.
+    muffled = not CLIPPED.fullmatch(text) and MUFFLED.fullmatch(text)
+    if muffled:
+        first_read = read_at(audio, .95)
+        if BREATHLESS.fullmatch(first_read) and BREATHLESS.fullmatch(read_at(audio, 1.03)):
+            return first_read
+        if POSITIVE.fullmatch(first_read) and POSITIVE.fullmatch(read_at(audio, 1.03)):
+            return first_read
+
     # Three inexpensive reads of the original mixture can resolve a
     # truncated syllable before a contended separator uses the time budget.
     # The intact "mili" confusion always requires isolated speech below.
     if CLIPPED.fullmatch(text) and not text.endswith("मिली है"):
-        for rate in (.97, 1.03, 1.07):
+        for rate in (.97, 1.01, 1.03):
             reading = read_at(audio, rate)
             if not NEGATED.fullmatch(reading):
                 break
@@ -60,8 +79,15 @@ def recover_clipped(text, audio, transcribe, infer):
     # full-sentence denials across different frame alignments. Any other
     # reading, an unavailable separator or a slow check retains priority.
     parts = separate((audio*32768).astype("<i2").tobytes(), infer)
+    if save_parts is not None:
+        save_parts(parts)
     first = np.frombuffer(parts[0], "<i2").astype(np.float32) / 32768
     result = transcribe(first)
+    if muffled:
+        for pattern in (POSITIVE, BREATHLESS, CLIPPED):
+            if pattern.fullmatch(result) and pattern.fullmatch(read_at(first, .95)):
+                return result
+        return text
     if not CLIPPED.fullmatch(text):
         # A broken positive cannot be turned into a denial. A broken
         # negative cannot be used as consent. Only recover complete phrases.
@@ -243,6 +269,8 @@ class LocalRecognizer(stt.STT):
         else:
             data = await asyncio.to_thread(self.decode, frame)
         if self.observe:
+            result_saved = False
+            tracks = []  # Owned by this turn only. Never reuse across callers or retries.
             if self.cloud is None:
                 pcm = self._samples(frame).astype("<i2").tobytes()
             if (not text and self.separator and self.recheck() and data.language == "hi"
@@ -250,15 +278,30 @@ class LocalRecognizer(stt.STT):
                 try:
                     audio = np.frombuffer(pcm, "<i2").astype(np.float32) / 32768
                     result = await asyncio.wait_for(asyncio.to_thread(
-                        recover_clipped, data.text, audio, self.decoder["hi"].transcribe, self.separator), 2.5)
+                        recover_clipped, data.text, audio, self.decoder["hi"].transcribe,
+                        self.separator, save_parts=tracks.append), 2.5)
                     if self.recheck() and result != data.text:
                         data = stt.SpeechData(language="hi", text=result)
+                        result_saved = True
+                except TimeoutError:
+                    import logging
+                    logging.warning("Local syllable check exceeded deadline")
                 except Exception:
                     # Original uncertain warning retains urgent priority on failure.
                     import logging
                     logging.warning("Local syllable check unavailable")
-            self.observe(data.text, pcm)
+            if tracks and result_saved:
+                self.observe(data.text, pcm, tracks[0])
+            else:
+                self.observe(data.text, pcm)
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
+
+
+def for_playback(text):
+    """Read the emergency number digit by digit, preserving the displayed reply."""
+    text = re.sub(r"(?i)\b(call|dial) 112\b", r"\1 one one two", text)
+    text = re.sub(r"(?<!\w)112 (?=पर कॉल|डायल)", "एक एक दो ", text)
+    return re.sub(r"\bDr\.? (?=[A-Z])", "Doctor ", text)
 
 
 class LocalSpeech(tts.TTS):
@@ -282,7 +325,7 @@ class LocalUtterance(tts.ChunkedStream):
     async def _run(self, output_emitter):
         # Piper yields sentence by sentence. Start playout before synthesizing
         # the rest, and stop pulling new sentences when the caller interrupts.
-        chunks = iter(self.voice.synthesize(self.input_text))
+        chunks = iter(self.voice.synthesize(for_playback(self.input_text)))
         output_emitter.initialize(request_id=utils.shortuuid(), sample_rate=self.voice.config.sample_rate,
                                   num_channels=1, mime_type='audio/pcm')
         while (chunk := await asyncio.to_thread(next, chunks, None)) is not None:

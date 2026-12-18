@@ -454,9 +454,9 @@ async def entry(ctx: agents.JobContext):
             receptionist.report_overlap)
         # Capture only while the original turn is public. A queued handoff
         # closes the cloud gate. Rechecking that turn stays entirely local.
-        def observe(text, pcm):
+        def observe(text, pcm, parts=None):
             if receptionist.cloud_allowed():
-                receptionist.overlap.observe(text, pcm)
+                receptionist.overlap.observe(text, pcm, parts)
             else:
                 receptionist.overlap.clear()
         recognizer.observe = observe
@@ -503,16 +503,16 @@ async def entry(ctx: agents.JobContext):
     def greeting(first_time=False, welcome=None):
         # A caller whose last call dropped mid-request is offered to carry on; a first-time caller hears what the
         # receptionist can do. The disclosure and the staff line are always said.
-        intro = (f"{hospital} में कॉल करने के लिए धन्यवाद। मैं अस्पताल की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else
-                 f"Thank you for calling {hospital}. I'm the hospital's virtual receptionist.")
-        hint = ("मैं अपॉइंटमेंट बुक करने, बदलने या रद्द करने में और अस्पताल के बारे में जानकारी देने में मदद कर सकती हूँ। " if hi else
-                "I can book, change or cancel an appointment, and answer questions about the hospital. ") if first_time else ""
-        ask = welcome or hint + ("बताइए, आज मैं आपकी क्या मदद कर सकती हूँ?" if hi else "How can I help you today?")
+        intro = (f"नमस्ते। मैं {hospital} की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else
+                 f"Hello, I'm the virtual receptionist for {hospital}.")
+        hint = ("अपॉइंटमेंट या अस्पताल की जानकारी चाहिए? " if hi else
+                "I can help with appointments and hospital information. ") if first_time else ""
+        ask = welcome or hint + ("बताइए, कैसे मदद करूँ?" if hi else "How can I help you today?")
         if receptionist.audio_monitor:
             intro += (" जवाब देने में दिक्कत के संकेतों के लिए ऑडियो की जाँच होती है।" if hi else
                       " I check the audio for signs you may need help responding.")
-        staff = ("यह कॉल अस्पताल स्टाफ सुन सकता है। स्टाफ से बात करनी हो तो कभी भी कहें, स्टाफ से बात कराएँ।" if hi else
-                 "Hospital staff may listen to this call, and you can ask to speak to staff at any time.")
+        staff = ("स्टाफ यह कॉल सुन सकता है। कभी भी कहें, स्टाफ से बात कराएँ।" if hi else
+                 "Staff may listen to this call. Say staff at any time.")
         tone = ((" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if hi else
                  " A short tone signals that a staff member has joined the call.") if phone else "")
         # Carrying on is a question, so it is asked last.

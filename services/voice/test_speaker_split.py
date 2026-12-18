@@ -43,6 +43,16 @@ class SplitTests(unittest.IsolatedAsyncioTestCase):
         await self.review.task
         self.send.assert_awaited_once_with("one", [DENIAL, "I am having trouble breathing"])
 
+    async def test_reuses_only_matching_turn_and_keeps_quiet_warning(self):
+        parts = separate(PCM, fake_split)
+        self.review.infer = Mock(side_effect=AssertionError("duplicate inference"))
+        self.review.observe(DENIAL, PCM, parts)
+        self.review.committed(DENIAL, "cached")
+        await self.review.task
+        self.review.infer.assert_not_called()
+        self.send.assert_awaited_once_with("cached", [DENIAL, "I am having trouble breathing"])
+        self.assertIsNone(self.review.pending)
+
     async def test_no_unrelated_stale_private_or_long_turn(self):
         for text in ("yes confirm", "yes I have chest pain", "no"):
             self.review.observe(text,PCM)

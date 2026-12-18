@@ -6,31 +6,31 @@
    amber is waiting for a person, red is urgent. Violet is Vocura, the automated receptionist. Light paper and
    white carry everything; colour is used only where it means something. */
 :root {
-  --paper: #F6F7FB;
+  --paper: #f3f6f8;
   --paper-2: #E9EDF7;
   --surface: #FFFFFF;
-  --sunk: #EDF0F7;
-  --line: #E1E5F0;
-  --line-strong: #C7CEDF;
+  --sunk: #eef3f5;
+  --line: #dde5e9;
+  --line-strong: #c6d3d9;
 
-  --ink: #121A33;
-  --ink-2: #48526B;
-  --ink-3: #737D96;
+  --ink: #142c38;
+  --ink-2: #475e6b;
+  --ink-3: #586e7c;
   --ink-wash: #E7EBF5;
   --ink-hover: #1D2850;
 
   /* night navy: the desk rail, the wall screen, dark bands */
-  --rail: #0E1630;
-  --rail-2: #17214A;
-  --rail-line: #26315E;
+  --rail: #0c2935;
+  --rail-2: #163b48;
+  --rail-line: #30505c;
   --rail-text: #DCE2F7;
   --rail-dim: #8F9AC2;
 
   /* the action colour: buttons and what is selected */
-  --brand: #0A7D72;
+  --brand: #007568;
   --brand-hover: #07665D;
-  --brand-ink: #075A52;
-  --brand-wash: #DDF2EE;
+  --brand-ink: #055f56;
+  --brand-wash: #dcf4eb;
   --brand-soft: #EFF8F6;
   --brand-deep: #04403A;
   --hero: linear-gradient(160deg, #F4FBF9 0%, #EEF6FB 55%, #F3F1FD 100%);
@@ -65,35 +65,35 @@
   --marigold-wash: #FFF2D6;
 
   /* urgent */
-  --sindoor: #D9342A;
-  --sindoor-ink: #A3221A;
-  --sindoor-wash: #FDE7E4;
+  --sindoor: #c73142;
+  --sindoor-ink: #a01f32;
+  --sindoor-wash: #ffedef;
 
   /* quiet information, the hospital system */
   --slate: #4E6A8E;
   --slate-ink: #334E70;
   --slate-wash: #E4ECF6;
 
-  --display: 'Anek Latin Variable', 'Anek Devanagari Variable', system-ui, sans-serif;
-  --text: 'Mukta', 'Anek Devanagari Variable', system-ui, sans-serif;
+  --display: "Segoe UI", system-ui, "Anek Devanagari Variable", sans-serif;
+  --text: "Segoe UI", system-ui, "Mukta", sans-serif;
 
   /* type scale, major third */
   --t-xs: 0.8125rem;   /* 13 */
   --t-sm: 0.875rem;    /* 14 */
   --t-md: 1rem;        /* 16 */
-  --t-lg: 1.1875rem;   /* 19 */
+  --t-lg: 1.0875rem;   /* 19 */
   --t-xl: 1.5rem;      /* 24 */
   --t-2xl: 1.875rem;   /* 30 */
   --t-3xl: 2.5rem;     /* 40 */
   --t-4xl: 3.375rem;   /* 54 */
 
   /* radius follows hierarchy: controls are crisp, containers soften, sheets are softest */
-  --r-control: 10px;
-  --r-card: 18px;
-  --r-sheet: 24px;
+  --r-control: 8px;
+  --r-card: 15px;
+  --r-sheet: 20px;
   --r-pill: 999px;
 
-  --lift: 0 1px 2px rgb(18 26 51 / 5%), 0 8px 24px -14px rgb(18 26 51 / 18%);
+  --lift: 0 2px 4px #193c4705, 0 6px 18px #193c4704;
   --lift-hover: 0 2px 4px rgb(18 26 51 / 6%), 0 16px 32px -14px rgb(18 26 51 / 26%);
   --float: 0 2px 6px rgb(14 22 48 / 10%), 0 28px 56px -18px rgb(14 22 48 / 38%);
 

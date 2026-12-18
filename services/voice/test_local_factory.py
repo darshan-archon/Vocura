@@ -73,6 +73,13 @@ class PreloadedModelTests(unittest.TestCase):
         self.assertIs(worker.take_models({"local_models": whisper}, "hi-IN"), whisper)
         self.assertIsNone(worker.take_models({}, "hi-IN"))
 
+    def test_playback_expands_only_spoken_dial_instructions_and_doctor_titles(self):
+        from local_speech import for_playback
+        self.assertEqual(for_playback("Call 112. Dial 112 now."), "Call one one two. Dial one one two now.")
+        self.assertEqual(for_playback("112 पर कॉल करें।"), "एक एक दो पर कॉल करें।")
+        self.assertEqual(for_playback("Dr Shah, Room 112."), "Doctor Shah, Room 112.")
+        self.assertEqual(for_playback("Call 1123. 1112 डायल"), "Call 1123. 1112 डायल")
+
     def test_piper_starts_playout_before_later_sentences(self):
         from types import SimpleNamespace
         from local_speech import LocalUtterance

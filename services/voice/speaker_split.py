@@ -93,7 +93,7 @@ class OverlapReview:
             self.timer.cancel()
             self.timer = None
 
-    def observe(self, text, pcm):
+    def observe(self, text, pcm, parts=None):
         self.clear()
         # This broad filter limits CPU work. The server checks the original
         # turn and requires a complete denial and an outstanding clinical review.
@@ -102,29 +102,30 @@ class OverlapReview:
                 or not re.search(r"नही|नहिं|\b(?:not|no|don't|don’t|nahi[n]?|nhi)\b", text.casefold())
                 or not re.search(r"breath|chest|pain|problem|saans|सांस|साँस|चेस्ट|प्रॉब्लम|पेन|दर्द", text.casefold())):
             return
-        self.pending = (text.strip(), pcm)
+        self.pending = (text.strip(), pcm, parts)
         self.timer = asyncio.get_running_loop().call_later(5, self.clear)
 
     def committed(self, text, turn_id):
         pending = self.pending
         self.clear()
         if pending and pending[0] == text.strip() and self.allowed():
-            self.task = asyncio.create_task(self.run(pending[1], turn_id, pending[0]))
+            self.task = asyncio.create_task(self.run(pending[1], turn_id, pending[0], pending[2]))
 
-    def decode_tracks(self, pcm):
+    def decode_tracks(self, pcm, parts=None):
         from livekit import rtc
         texts = []
-        parts = separate(pcm, self.infer)
+        if parts is None:
+            parts = separate(pcm, self.infer)
         for part in parts:
             frame = rtc.AudioFrame(part, 16000, 1, len(part)//2)
             data = self.recognizer.decode(frame, detect_hindi=True, secondary=True)
             texts.append(data.text if len(data.text) <= 300 else "")
         return texts, parts[0]
 
-    async def run(self, pcm, turn_id, original=""):
+    async def run(self, pcm, turn_id, original="", parts=None):
         try:
             async with asyncio.timeout(25) as deadline:
-                texts, dominant = await asyncio.to_thread(self.decode_tracks, pcm)
+                texts, dominant = await asyncio.to_thread(self.decode_tracks, pcm, parts)
                 # Preserve both raw results if the extra check fails or is slow.
                 if self.allowed() and deadline.when() - asyncio.get_running_loop().time() > 3:
                     try:

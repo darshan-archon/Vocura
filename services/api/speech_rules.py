@@ -112,7 +112,18 @@ MIXED_URGENT = re.compile(
 # to a complete first-person spoken report. "Billing", denials and longer
 # utterances must take the normal screening path. A false match is still
 # possible (e.g. a literal reference to Bing), so tell the desk to verify.
+# Only broken, short voice fragments. No reliable polarity or symptom remains.
+# Stop the workflow for staff if the acoustic retry did not restore the words.
+BROKEN_SPEECH = re.compile(
+    r"(?:े )?ब(?:ि| ब| बीि)? प्र(?:ॉ(?:ब्लम|बलम|लम|ल)?|ल)(?: नहीं)?(?: है)?|"
+    r"े बंग प्रॉ्लम नहीं है|ॉ है|(?:मुझे बेडिंग|वझ ह बिविंग) प्रॉब्लम नहीं है|"
+    r"मुझे बिंग प्रॉब्लम है|(?:मुझे|मुझसे) (?:ब दिन|दिन) प्रॉब्लम (?:लगी|मिली) है|मुझे साफ नहीं आ रही है")
+
 UNCERTAIN_WARNING = re.compile(
+    # Code-switched first-person reports recovered from masked phone speech.
+    r"(?:मुझे|मुे) (?:बृिदिंग|बिथिंग|बीथिंग|वििदिंग|ब्रीनिंग|बीडिंग|ब्रीदिंग) प्रॉब्लम (?:मिली है|ल(?: है)?|है)|"
+    r"मुझे साँफ नहीं आ रही है|"
+    r"(?:.* लेकिन )?(?:पापा|मम्मी|माँ) बेहुश (?:है|हैं)|"
     # Masked Hindi/English audio sometimes loses the final consonants of
     # "chest". Escalate these full spoken reports for human verification.
     r"(?:मेरी|मेरे) (?:(?:चस|चश|च्यास्) में|जशवी) पेन है|"

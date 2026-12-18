@@ -29,7 +29,7 @@ function handoffs(takenBy) {
   return [
     {call: urgent, reason: 'Chest pain and breathlessness', urgency: 'Urgent', state: takenBy ? 'Staff accepted' : 'Queued',
       owner: takenBy, context: {}, summary: 'Caller says his father has chest pain since morning.', canAccept: !takenBy,
-      canResolve: false, patient: ramesh, phonesAfter: 60, lastSaid: ['My father has chest pain since morning.', 'He is breathing fast.'],
+      canResolve: false, patient: ramesh, phonesAfter: 60, lastSaid: ['(date of birth)', '(date of birth)', 'My father has chest pain since morning.', 'He is breathing fast.'],
       history: [{kind: 'requested', at: ago(40), detail: {}}, {kind: 'alerted', at: ago(39), detail: {desks: '3'}},
         ...(takenBy ? [{kind: 'accepted', at: ago(20), detail: {by: takenBy}}] : [])]},
     {call: gone, reason: 'Caller hung up', urgency: 'Urgent', state: 'Waiting for staff', owner: null, context: {}, summary: '',
@@ -152,6 +152,20 @@ try {
     await page.getByText('My father has chest pain since morning.').first().waitFor()
     await page.getByRole('list', {name: 'Who has been alerted'}).first().getByText('Available to desks').waitFor()
 
+    await page.getByText('Date of birth hidden × 2').first().waitFor()
+    // Regression for an action group covering the MRN and reducing the stage to one word per line.
+    for (const width of [320, 390, 820, 1024, 1280, 1536, 1920]) {
+      await page.setViewportSize({width, height:860})
+      await page.evaluate(() => document.fonts.ready)
+      await noSideScroll(page, 'urgent desk at ' + width)
+      assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'navigation at ' + width)
+      assert.ok(await page.locator('.callrow').evaluateAll(rows => rows.length > 0 && rows.every(row => {
+        const main = row.querySelector('.callrow-main').getBoundingClientRect()
+        const actions = row.querySelector('.callrow-acts').getBoundingClientRect()
+        return main.width > 160 && main.bottom <= actions.top && actions.right <= row.getBoundingClientRect().right + 1
+      })), 'caller details clear of controls at ' + width)
+    }
+    await page.setViewportSize({width:1280, height:860})
     const row = page.locator('.calllist li').filter({hasText: 'Sunita Patel'})
     await row.getByText('MRN 2410311').waitFor()
     for (const name of ['Listen', 'Join', 'Take over']) await row.getByRole('button', {name, exact: true}).waitFor()

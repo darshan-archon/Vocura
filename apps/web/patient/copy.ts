@@ -6,7 +6,7 @@ export type Lang = 'en' | 'hi'
 // What the voice line says under the trace, per call state: [headline, helper].
 export const STATE: Record<Lang, Record<OrbState, [string, string]>> = {
   en: {
-    idle: ['Ready when you are', 'Press Start call. Your browser will ask to use the microphone.'],
+    idle: ['Ready when you are', 'Allow microphone access when prompted.'],
     connecting: ['Connecting you to reception', 'Allow the microphone if your browser asks.'],
     listening: ['Listening', 'Speak normally. You can interrupt at any time.'],
     processing: ['Checking the hospital system', 'This takes a moment.'],
@@ -30,13 +30,13 @@ export const STATE: Record<Lang, Record<OrbState, [string, string]>> = {
 export const T = {
   en: {
     title: 'Talk to the hospital',
-    lede: 'Book, change or check an outpatient visit by voice. Speak the way you would to a receptionist.',
+    lede: 'Book, change or check an outpatient visit in English or Hindi.',
     language: 'Call language',
     start: 'Start voice call', end: 'End call', mic: 'Microphone',
     sayTitle: 'Try saying',
     disclosure: 'You will speak with the hospital’s automated receptionist. Say “staff” at any time to reach a person.',
     emergency999: 'Medical emergency? Do not use this line. Call 112 or come straight to the Emergency department.',
-    canTitle: 'What you can do on this call',
+    canTitle: 'How can we help?',
     can: [
       ['cal', 'Book a visit', 'I need to see a skin doctor on Monday'],
       ['refresh', 'Move or cancel a visit', 'Move my appointment to next week'],
@@ -45,7 +45,7 @@ export const T = {
     ] as [IconName, string, string][],
     ready: 'Have a mobile number and date of birth ready. First visit? Say “new patient” to register on this call.',
     say: ['Book an eye appointment for tomorrow morning', 'Which doctor should I see?', 'I am a new patient', 'Reschedule my appointment', 'Where is the parking?', 'Speak to staff'],
-    tip: 'Use headphones if you can. The receptionist reads the time back, then you say yes to book.',
+    tip: 'Use headphones if you can. Listen to the time, then say “yes confirm” to book.',
     reception: 'Reception',
     caption: 'Live captions', transcript: 'Full transcript', closeTranscript: 'Close transcript', noTranscript: 'Nothing said yet.',
     observer: 'A staff member is listening to this call.',

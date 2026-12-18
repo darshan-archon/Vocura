@@ -9,7 +9,7 @@ import {waitingOn} from './views'
 // For a TV or spare monitor where staff sit: calm when all is well, impossible to miss when an urgent caller
 // waits. Read-only: staff accept on their own desk, where their microphone is.
 export default function Wall() {
-  const {queueStatus, handoffs, calls, live} = useLive()
+  const {queueStatus, handoffs, calls, callsUnavailable, live} = useLive()
   const alerts = useUrgentAlerts(handoffs, false, 'Vocura · Wall screen')
   const phones = usePoll<{configured: boolean}>('/api/staff/pager').data?.configured ?? null
   const [now, setNow] = useState(new Date())
@@ -41,8 +41,8 @@ export default function Wall() {
       {review > 0 && <h2>{review} ended urgent {review === 1 ? 'call needs' : 'calls need'} review</h2>}
     </main>
     <footer className="wall-foot">
-      <div><b className="num">{calls?.length ?? '–'}</b><span>on the line with Vocura</span></div>
-      <div className={others.length ? 'wait' : ''}><b className="num">{others.length}</b><span>waiting for staff</span></div>
+      <div><b className="num">{callsUnavailable ? '–' : calls?.length ?? '–'}</b><span>{callsUnavailable ? 'Live call count unavailable' : 'on the line with Vocura'}</span></div>
+      <div className={others.length ? 'wait' : ''}><b className="num">{queueStatus ? '–' : others.length}</b><span>{queueStatus ? 'Staff queue unavailable' : 'waiting for staff'}</span></div>
     </footer>
   </div>
 }

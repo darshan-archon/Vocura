@@ -12,6 +12,8 @@ from test_escalation import ReceptionApiCase
 class NegationReplay(ReceptionApiCase):
     def test_alerts(self):
         counts = Counter()
+        deadline = os.getenv("VOCURA_REPLAY_DEADLINE") == "1"
+        late = 0
         mismatch = []
         rows = [json.loads(line) for line in sys.stdin if line.strip()]
         self.assertEqual(len(rows),68)
@@ -20,8 +22,14 @@ class NegationReplay(ReceptionApiCase):
             for version in ("original","text"):
                 self.call = uuid4()
                 self.db.execute("INSERT INTO calls(id, language) VALUES (%s,'hi-IN')",(self.call,))
-                if row[version]:
-                    self.turn(row[version])
+                text = row[version]
+                # Conservative estimate from offline wall time. Real scheduling
+                # and call-state checks can still change the live outcome.
+                if deadline and version == "text" and row["elapsed"] >= 2.5:
+                    text = row["original"]
+                    late += 1
+                if text:
+                    self.turn(text)
                 result = self.db.execute("""SELECT triage_at IS NOT NULL FROM handoffs
                         WHERE call_id=%s""",(self.call,)).fetchone()
                 level = "urgent" if result and result[0] else "review" if result else "other"
@@ -29,6 +37,8 @@ class NegationReplay(ReceptionApiCase):
                 if version=="text" and level!=row["target"]:
                     mismatch.append((row["index"],row["codec"],row["target"],level))
                 self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        if deadline:
+            print("Replays at or beyond the 2.5 s retry limit", late, flush=True)
         print(dict(counts),mismatch,flush=True)
         self.assertFalse(mismatch)
 

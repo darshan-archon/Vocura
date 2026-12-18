@@ -65,7 +65,7 @@ try {
   assert.equal(await page.getByRole('status').first().textContent(), 'Ready when you are')
   // Before a call: what the line can do with something to say for each, what to keep ready, that the receptionist
   // is automated, and that this line is not for emergencies.
-  const prepare = page.getByRole('region', {name: 'What you can do on this call'})
+  const prepare = page.getByRole('region', {name: 'How can we help?'})
   assert.equal(await prepare.locator('.can li').count(), 4)
   assert.match(await prepare.textContent(), /mobile number and date of birth.*new patient.*register on this call/)
   assert.match(await page.locator('.disclosure').textContent(), /automated receptionist.*staff/)
@@ -83,6 +83,11 @@ try {
   assert.equal(await page.getByRole('status').first().textContent(), 'जब चाहें, शुरू करें')
   await page.getByRole('region', {name: 'इस कॉल पर आप क्या कर सकते हैं'}).waitFor()
   assert.match(await page.getByRole('note').first().textContent(), /112/)
+  await page.setViewportSize({width:320,height:568})
+  await page.evaluate(() => document.fonts.ready)
+  const startBox = await page.locator('#start-voice').boundingBox()
+  assert.ok(startBox && startBox.y + startBox.height <= 568, 'Hindi call action fits on a small phone')
+  await page.setViewportSize({width:1440,height:900})
   await page.getByText('English', {exact: true}).click()
   await page.getByRole('heading', {level: 1, name: 'Talk to the hospital'}).waitFor()
   console.log('PASS: idle caller page: what the line can do, AI disclosure, 112 notice, language switch, Hindi copy')

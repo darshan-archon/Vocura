@@ -69,7 +69,7 @@ from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
 from hindi import clean, localize, normalize_turn, unclear_schedule
-from speech_rules import review_only
+from speech_rules import BROKEN_SPEECH, review_only
 from active_calls import active_calls
 
 
@@ -1213,6 +1213,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
         return request_handoff(db, turn.call_id, "Needs staff assistance")
+    # A bare two-syllable fragment gets the established one repeat when
+    # no slot is pending. Never carry a live offer through that ambiguity.
+    if (not paused and not turn.typed and BROKEN_SPEECH.fullmatch(surface(turn.text))
+            and (offered or not re.fullmatch(r"[क-ह] [क-ह]्[क-ह][ा-ौ]?", words))):
+        # A damaged denial may contain a second speaker. Keep the clinical
+        # handoff eligible for a higher-priority result from that same turn.
+        return request_handoff(db, turn.call_id, "Clinical question for staff")
     if not paused and WRONG_PATIENT.search(clean(turn.text)):
         return request_handoff(db, turn.call_id, "Patient identity correction")
     if not paused and hearing_check:

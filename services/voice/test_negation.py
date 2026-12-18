@@ -14,7 +14,10 @@ class AcousticEvidence(unittest.TestCase):
 
     def test_only_complete_repeated_acoustic_evidence_can_recover(self):
         decoder = Mock(return_value=self.negative)
-        result = recover_clipped(self.original,self.samples,decoder,self.infer)
+        received = []
+        result = recover_clipped(self.original,self.samples,decoder,self.infer,save_parts=received.append)
+        self.assertEqual(len(received), 1)
+        self.assertEqual([len(track) for track in received[0]], [64000, 64000])
         self.assertEqual(result,self.negative)
         self.assertEqual(decoder.call_count,3)
         self.assertNotEqual(len(decoder.call_args_list[0].args[0]),len(decoder.call_args_list[1].args[0]))
@@ -50,6 +53,25 @@ class AcousticEvidence(unittest.TestCase):
         self.assertEqual(recover_clipped("मुझे ब्रीदिंग प्रॉब्लम मिल है",self.samples,decoder,self.infer),self.negative)
         self.assertEqual(decoder.call_count,3)
         self.infer.assert_not_called()
+
+    def test_muffled_audio_requires_two_complete_warnings(self):
+        alert = "मुझे साँस नहीं आ रही है"
+        for words in ("मुझे साफ नहीं आ रही है", "मुझे बिंग प्रॉब्लम है", "ब प्रॉ है", "मुे बीडिंग प्रॉब्लम ल"):
+            self.assertEqual(recover_clipped(words,self.samples,Mock(return_value=alert),self.infer),alert)
+            self.assertEqual(recover_clipped(words,self.samples,Mock(return_value=self.negative),self.infer),words)
+            mixed = Mock(side_effect=[alert, self.negative, ""])
+            self.assertEqual(recover_clipped(words,self.samples,mixed,self.infer),words)
+        for words in ("मुझे बिलिंग प्रॉब्लम है", "मुझे साफ नहीं आ रही है लेकिन पापा बेहोश हैं"):
+            self.assertEqual(recover_clipped(words,self.samples,Mock(return_value=alert),self.infer),words)
+
+    def test_short_l_sound_needs_all_three_rechecks(self):
+        clipped = "मुझे ब्रीदिंग प्रॉब्लम ल है"
+        self.assertEqual(recover_clipped(clipped, self.samples, Mock(return_value=self.negative), self.infer),
+                         self.negative)
+        self.assertEqual(recover_clipped(clipped, self.samples,
+                         Mock(return_value="मुझे ब्रीदिंग प्रॉब्लम है"), self.infer), clipped)
+        self.assertEqual(recover_clipped(clipped + " पापा बेहोश हैं", self.samples,
+                         Mock(return_value=self.negative), self.infer), clipped + " पापा बेहोश हैं")
 
     def test_disagreement_retains_original(self):
         for readings in ([self.negative,"मुझे सांस नहीं आ रही है"],

@@ -284,7 +284,7 @@ export default function Patient() {
   return <div className="pt" lang={lang}>
     <a className="skip" href="#call">{lang === 'hi' ? 'कॉल पर जाएँ' : 'Skip to the call'}</a>
     <header className="pt-top">
-      <span className="brand hospital"><span className="h-mark" aria-hidden="true"><Icon name="plus"/></span><span className="brand-name">{hospitalName || (lang === 'hi' ? 'अस्पताल' : 'Hospital')}</span><span className="brand-sub">{lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception'}</span></span>
+      <span className="brand hospital"><span className="h-mark" aria-hidden="true"><Icon name="plus"/></span><span className="brand-name">{hospitalName && !['Hospital','अस्पताल'].includes(hospitalName) ? hospitalName : 'Vocura'}</span><span className="brand-sub">{lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception'}</span></span>
       <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
         {[['en-IN', 'English'], ['hi-IN', 'हिन्दी']].map(([value, label]) =>
           <label key={value} className={language === value ? 'on' : ''} lang={value === 'hi-IN' ? 'hi' : 'en'}>
@@ -301,6 +301,7 @@ export default function Patient() {
           {!active && !ended ? <label className="orb-start" htmlFor="start-voice" aria-hidden="true">
             <VoiceTrace state={state} getLevel={getLevel}/></label> : <VoiceTrace state={failure ? 'ended' : state} getLevel={getLevel}/>}
           <div className="line-state">
+              {!active && !ended && <span className="reception-label"><Icon name="wave"/>{lang === 'hi' ? 'वॉइस रिसेप्शन' : 'Voice reception'}</span>}
             <h1 className={active || ended ? 'sr' : ''}>{t.title}</h1>
             {!active && !ended && <p className="lede">{t.lede}</p>}
             <p className="headline" role="status" aria-live="polite">{headline}</p>
@@ -330,7 +331,7 @@ export default function Patient() {
           onLine={(id,who,text) => {setCaption({who,text}); setHistory(old => [...old,{id,who,text}])}}/>}
         {(shown || (active && connected)) && <figure className="caption" aria-live="polite">
           <figcaption>{shown ? (shown.who === 'you' ? (lang === 'hi' ? 'आप' : 'You') : shown.who === 'staff' ? (lang === 'hi' ? 'स्टाफ' : 'Staff') : t.reception) : t.caption}</figcaption>
-          <blockquote className={shown ? 'w-' + shown.who : 'empty'}>{shown?.text ?? (lang === 'hi' ? 'बातचीत यहाँ लिखी दिखेगी।' : 'What is said appears here as text.')}</blockquote>
+          <blockquote className={shown ? 'w-' + shown.who : 'placeholder'}>{shown?.text ?? (lang === 'hi' ? 'बातचीत यहाँ लिखी दिखेगी।' : 'What is said appears here as text.')}</blockquote>
           {active && history.length > 0 && <button type="button" className="btn quiet sm" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
         </figure>}
 

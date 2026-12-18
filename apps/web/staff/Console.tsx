@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from 'react'
+import {Fragment, useEffect, useMemo, useRef, useState} from 'react'
 import {Brand, Icon, type IconName} from '../ui/Icons'
 import {checkSession, installStaffFetch, storeCredentials, storedCredentials, type Operator} from '../lib/auth'
 import {StaffProvider, useLive, type Handoff} from './data'
@@ -25,7 +25,7 @@ installStaffFetch()
 export type LinkState = {connected: boolean, enabled?: boolean, problem?: string | null}
 export type Desk = {link: LinkState | null, phones: boolean | null, go: (view: string, query?: string) => void, open: (patient: number) => void}
 
-// Each page keeps one colour, on its menu tile and its page title, so the eye learns where it is.
+// Keep group names and links in the same order on the rail and the phone navigation.
 type View = {id: string, label: string, icon: IconName, group: string, tone: string, hint: string}
 const VIEWS: View[] = [
   {id: 'live', label: 'Live', icon: 'wave', group: 'Right now', tone: 't-live', hint: 'Who needs you, who is on the line, and the day so far'},
@@ -96,7 +96,7 @@ function useAnnouncements(handoffs: Handoff[] | null) {
 }
 
 function Console({onSignOut}: {onSignOut: () => void}) {
-  const {user, live, queueStatus, handoffs, calls, connection, joining, accept} = useLive()
+  const {user, live, queueStatus, handoffs, calls, callsUnavailable, connection, joining, accept} = useLive()
   const [hash, setHash] = useState(() => location.hash.slice(1))
   const [menu, setMenu] = useState(false)
   const main = useRef<HTMLElement>(null)
@@ -130,7 +130,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const go = (id: string, q?: string) => { setPatient(null); location.hash = id + (q ? '?' + q : '') }
   const desk: Desk = {link, phones, go, open: setPatient}
   const people = waitingOn(handoffs).length
-  const count: Record<string, number | null> = {live: people || null, calls: calls?.length || null}
+  const count: Record<string, number | null> = {live: people || null, calls: callsUnavailable ? null : calls?.length || null}
   const now = useClock()
   const day = now.toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short'})
   const time = now.toLocaleTimeString('en-IN', {timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit'})
@@ -140,21 +140,24 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   return <div className={'console' + (connection.joined ? ' has-dock' : '')}>
     <a className="skip" href="#main" onClick={e => {e.preventDefault(); main.current?.focus()}}>Skip to content</a>
     <header className="appbar">
-      <a href="#live" className="appbar-brand" aria-label="Vocura desk, Live"><Brand/></a>
+      <a href="#live" className="appbar-brand" aria-label="Vocura desk, Live"><Brand/><span className="desk-name">Reception desk</span></a>
       <nav id="staff-nav" className="appnav" aria-label="Desk pages">
-        {VIEWS.map(item => <a key={item.id} href={'#' + item.id} className={item.tone} aria-current={item.id === view.id ? 'page' : undefined}>
+        {VIEWS.map((item, i) => <Fragment key={item.id}>
+          {VIEWS[i-1]?.group !== item.group && <span className="nav-section">{item.group}</span>}
+          <a href={'#' + item.id} className={item.tone} aria-current={item.id === view.id ? 'page' : undefined}>
           <Icon name={item.icon}/><span className="appnav-label">{item.label}</span>
           {count[item.id] != null && <span className={'count num' + (item.id === 'live' ? alerts.waiting.length ? ' hot' : ' warm' : '')}>{count[item.id]}<span className="sr">{item.id === 'live' ? ' need a person' : ' on the line'}</span></span>}
-        </a>)}
+        </a></Fragment>)}
       </nav>
       <div className="appbar-right">
-        <p className={'conn' + (queueStatus || live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
+        <p className={'conn' + (queueStatus || callsUnavailable || live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
           <i className="conn-dot" aria-hidden="true"/>
-          <span className="conn-text">{queueStatus || live !== 'live' ? 'Reconnecting…' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>
+          <span className="conn-text">{queueStatus || live !== 'live' ? 'Reconnecting…' : callsUnavailable ? 'Call status unavailable' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>
         <p className="topbar-clock"><b className="num">{time}</b><small>{day}</small></p>
         <div className="account">
           <button className="account-btn" aria-expanded={menu} aria-controls="account-menu" onClick={() => setMenu(m => !m)}>
             <span className="who-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
+            <span className="account-caption" aria-hidden="true">{user.username}<small>Account &amp; alerts</small></span>
             <span className="sr">Account and alerts for {user.username}</span>
             {!alerts.sound && <i className="account-flag" title="Urgent call sound is off" aria-hidden="true"/>}
           </button>
@@ -175,13 +178,13 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     <main tabIndex={-1} id="main" className={'stage ' + view.tone} ref={main}>
       {linked && linked.tone === 'bad' && <p className="link-band" role="status"><Icon name="alert"/><b>{linked.text}.</b> {linked.more}</p>}
       {queueStatus && <p className="dock-error" role="alert">{queueStatus}</p>}
-      {first_urgent && <section className="urgent-band" aria-labelledby="urgent-title">
+      {first_urgent && <section className={'urgent-band' + (view.id === 'live' ? ' concise' : '')} aria-labelledby="urgent-title">
         <div className="urgent-who">
           <span className="urgent-icon" aria-hidden="true"><Icon name="alert"/></span>
           <div><h2 id="urgent-title">{alerts.waiting.length > 1 ? alerts.waiting.length + ' urgent callers waiting' : 'Urgent caller waiting'}</h2>
             <p><Person who={first_urgent.patient} fallback="Caller not identified yet"/> <span className="urgent-reason">{first_urgent.reason}</span> <Ticker since={first_urgent.history[0]?.at}/></p></div>
         </div>
-        <Ladder item={first_urgent} phones={phones}/>
+        {view.id !== 'live' && <Ladder item={first_urgent} phones={phones}/>}
         <div className="urgent-acts">
           {first_urgent.canAccept ? <button className="btn lg on-urgent" disabled={connection.joined || joining !== null} onClick={() => void accept(first_urgent.call)}><Icon name="phone"/>Accept and talk</button>
             : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? first_urgent.owner + ' has taken this call.' : 'Another desk is answering.'}</p>}

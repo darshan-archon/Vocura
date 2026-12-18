@@ -79,7 +79,14 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
   const busy = connection.joined || joining !== null
   const context = [...Object.entries(item.context), ...(item.owner ? [['Taken by', item.owner]] : [])]
   const acceptable = item.canAccept && !item.ended && stage !== 'Joined'
-  const said = item.lastSaid ?? []
+  // Redaction placeholders are not quotes. Keep the order and count of private turns.
+  const said: {text:string, hidden:boolean, count:number}[] = []
+  for (const text of item.lastSaid ?? []) {
+    const hidden = text === '(date of birth)'
+    const last = said.at(-1)
+    if (hidden && last?.hidden) last.count++
+    else said.push({text, hidden, count:1})
+  }
   return <li className={'hcard ' + tone + (item.ended ? ' ended' : '')} data-call={item.call} data-stage={stage}>
     <div className="hcard-band">
       <span className={'tag ' + (urgent ? 'urgent' : review ? 'wait' : 'ai')}>{(urgent || review) && <Icon name="alert"/>}{item.urgency}</span>
@@ -89,8 +96,10 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
     <div className="hcard-body">
       <p className="hcard-reason">{item.reason}</p>
       {item.summary && item.summary !== item.reason && <p className="hcard-summary">{item.summary}</p>}
-      {said.length > 0 && <figure className="hcard-said"><figcaption>Caller said</figcaption>
-        <ol>{said.map((line, i) => <li key={i}>“{line}”</li>)}</ol></figure>}
+      {said.length > 0 && <figure className="hcard-said"><figcaption>Recent transcript</figcaption>
+        <ol>{said.map((line, i) => <li key={i}>{line.hidden
+          ? <small>Date of birth hidden{line.count > 1 ? ' × ' + line.count : ''}</small>
+          : <>“{line.text}”</>}</li>)}</ol></figure>}
       {!compact && context.length > 0 && <dl className="facts">{context.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
       <div className="hcard-state"><span className="state-text">{item.ended ? 'Caller hung up' : item.owner && !item.canAccept ? item.owner + ' has this call' : item.state}</span></div>
       {urgent && !item.ended && !compact ? <Ladder item={item} phones={phones}/> : <Steps item={item} stage={stage}/>}

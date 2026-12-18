@@ -25,13 +25,20 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
   return <div className="signin">
     <section className="signin-art" aria-hidden="true">
       <Brand sub="Nivara Hospital"/>
-      <p className="signin-quote">See who’s waiting. Step in when someone needs help.</p>
+      <div className="signin-copy">
+        <p className="signin-quote">Hospital reception,<br/>all in one place.</p>
+        <svg viewBox="0 0 600 170" className="signal-art" aria-hidden="true">
+          {Array.from({length: 22}, (_, i) => <path key={i}
+            d={'M-5 87 C90 ' + (85 - i * 2) + ' 120 ' + (135 + i * 2) + ' 215 85 S325 ' +
+               (6 + i * 8) + ' 394 84 S530 ' + (30 + i * 5) + ' 605 85'}/>)}
+        </svg>
+      </div>
       <p className="signin-foot">For hospital staff. Administrative support only, not for clinical decisions.</p>
     </section>
     <main className="signin-main">
       <div className="signin-card">
         <h1>{wall ? 'Sign in to start the wall screen' : 'Sign in to the desk'}</h1>
-        <p className="lede">{wall ? 'Any staff account works. The screen shows urgent callers only.' : 'Calls, appointments, patients and messages in one place. Each tab keeps its own sign-in.'}</p>
+        <p className="lede">{wall ? 'Any staff account works. The screen shows urgent callers only.' : 'Manage calls, visits and patient requests. Sign in separately in each tab.'}</p>
         {error && <p className="notice bad" role="alert"><Icon name="alert"/>{error}</p>}
         {!options ? <p className="muted" role="status">Loading sign-in options…</p>
           : !options.passwordRequired && options.accounts.length ? <>
