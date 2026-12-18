@@ -33,6 +33,7 @@ export default function Patient() {
   const [attempt, setAttempt] = useState<string>()
   const [confirmed, setConfirmed] = useState(false)
   const [notice, setNotice] = useState('')
+  const [urgentNotice, setUrgentNotice] = useState('')
   const [offline, setOffline] = useState(false)
   const [statusLost, setStatusLost] = useState(false)
   const [status, setStatus] = useState('Ready to call')
@@ -75,7 +76,7 @@ export default function Patient() {
         const data = await response.json()
         if (!stopped) {
           setStatusLost(false); setTransfer(data.status || ''); setConfirmed(Boolean(data.confirmed))
-          setAttempt(['connected','connection_lost','accepted'].includes(data.phase) ? data.attempt : undefined)
+          setAttempt(['checking_audio','connected','connection_lost','accepted'].includes(data.phase) ? data.attempt : undefined)
           setIdentityMode(data.registry_mode || null); setProgress(data.progress ?? null)
         }
       } catch { if (!stopped) setStatusLost(true) }
@@ -87,7 +88,7 @@ export default function Patient() {
 
   function reset(message: string) {
     cleanup.current = null
-    setWaitingAccess(null); setConfirmed(false); setAttempt(undefined); setStatusLost(false)
+    setUrgentNotice(''); setWaitingAccess(null); setConfirmed(false); setAttempt(undefined); setStatusLost(false)
     setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setQueue(null); setStatus(message)
   }
 
@@ -146,10 +147,13 @@ export default function Patient() {
           if (current.current !== room) { leave(); return }
           let place
           try {
-            const asked = await fetch('/api/calls/' + admission.call + '/wait', {method: 'POST',
+            const asked = await fetch('/api/calls/' + admission.call + '/wait', {method: 'POST', signal: AbortSignal.timeout(6000),
               headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: admission.close_secret})})
             if (!asked.ok) throw Error()
-            place = await asked.json(); misses = 0
+            place = await asked.json()
+            if (!place || !(place.ended || (place.admitted && typeof place.token === 'string' && place.token)
+                || (place.waiting && Number.isFinite(place.position) && Number.isFinite(place.minutes)))) throw Error()
+            misses = 0
           } catch { if (++misses >= 5) throw Error(t.unavailable); continue }
           if (current.current !== room) { leave(); return }
           if (place.admitted) { admission = {...admission, token: place.token, rtc_url: place.rtc_url}; break }
@@ -261,8 +265,10 @@ export default function Patient() {
         {notice && <p role="status">{notice}</p>}
         {statusLost && <p className="notice warn" role="alert">{lang === 'hi' ? 'स्थिति की पुष्टि नहीं हो सकी।' : 'Call updates unavailable. Displayed details may be out of date.'}</p>}
         {offline && <p className="notice warn">{lang === 'hi' ? 'अस्पताल का कनेक्शन जाँच नहीं पाए।' : 'Unable to verify the hospital connection.'}</p>}
+        {active && urgentNotice && <p className="notice warn" role="alert">{urgentNotice}</p>}
         {active && current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'}
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
+          onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
           attempt={attempt} transfer={transfer} activity={caption?.text ?? ''}
           onCallback={message => {setNotice(message); void end()}}
           onLine={(id,who,text) => {setCaption({who,text}); setHistory(old => [...old,{id,who,text}])}}/>}

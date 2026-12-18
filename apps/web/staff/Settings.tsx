@@ -9,7 +9,7 @@ import {linkWords, type Desk} from './Console'
 export const hospitalSite = () => location.protocol + '//' + location.hostname + ':8100'
 
 export default function Settings({desk}: {desk: Desk}) {
-  const ops = usePoll<{workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
+  const ops = usePoll<{handoffs?:{urgentUnconfirmed:number,urgentFollowUp:number,screeningReview:number}, workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
   const o = ops.data
   const connected = Boolean(desk.link?.connected)
   return <div className="view settings-view">
@@ -22,6 +22,14 @@ export default function Settings({desk}: {desk: Desk}) {
             <li><div><b>Staff audio</b><span>Join within {o.joinSeconds}s · reconnect within {o.graceSeconds}s</span></div></li>
             <li><div><b>Pager</b><span>{desk.phones ? 'First alert after ' + o.pageAfter + 's' : 'External alerts disabled'}</span></div>
               <span className="tag">{o.pendingPages} pending</span></li>
+            {o.handoffs ? <>
+              <li><div><b>Urgent calls awaiting contact</b><span>Includes accepted calls until staff confirm audio both ways.</span></div>
+                <span className="tag">{o.handoffs.urgentUnconfirmed}</span></li>
+              <li><div><b>Urgent follow-up</b><span>Call ended with the request still open.</span></div>
+                <span className="tag">{o.handoffs.urgentFollowUp}</span></li>
+              <li><div><b>Screening unavailable</b><span>Active calls referred to staff when automated screening could not finish.</span></div>
+                <span className="tag">{o.handoffs.screeningReview}</span></li>
+            </> : <li>Handoff counts unavailable</li>}
             <li><div><b>Background jobs on this server</b><span>{o.leading ? 'Running here' : 'Standby'} · {o.workerRestarts} restarts</span></div></li>
           </ul>}
         </Panel>{connected ? <MessageSwitches/> : <Guides/>}</div>
@@ -39,10 +47,10 @@ function Urgent({desk}: {desk: Desk}) {
   }
   return <Panel title="Urgent callers" icon="alert" tone="t-people">
     <ul className="settings-list">
-      <li><div><b>Desk alerts</b><span>Check sound permissions on each desk.</span></div><span className="tag live">On</span></li>
+      <li><div><b>Desk alerts</b><span>Check sound permissions on each desk.</span></div></li>
       <li><div><b>Staff phones</b><span>{desk.phones ? 'After the configured wait or a failed connection.' : 'Not set up.'}</span></div>
         {desk.phones ? <button className="btn sm" onClick={() => void test()}><Icon name="send"/>Send a test</button> : <span className="tag">Off</span>}</li>
-      <li><div><b>Callers are told to call 112</b><span>In an emergency, always.</span></div><span className="tag live">On</span></li>
+      <li><div><b>Emergency fallback</b><span>Urgent prompts include 112. Verify the caller heard the instructions.</span></div></li>
     </ul>
     <Note value={note}/>
   </Panel>
@@ -50,8 +58,6 @@ function Urgent({desk}: {desk: Desk}) {
 
 function Hospital({desk}: {desk: Desk}) {
   const words = linkWords(desk.link)
-  const ops = usePoll<{workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
-  const o = ops.data
   const connected = Boolean(desk.link?.connected)
   return <Panel title="Hospital system" icon="hospital" tone="t-live">
     {words && <p className={'link-state big ' + words.tone}><i className={'link-dot ' + words.tone} aria-hidden="true"/>{words.text}</p>}

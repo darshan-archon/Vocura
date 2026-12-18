@@ -26,11 +26,16 @@ RELEASE = """fallback_at=clock_timestamp(), joined_at=NULL, lost_at=NULL, accept
 
 def assign(db, call):
     """Mark the handoff urgent exactly once, including on a routine-to-urgent upgrade, and alert every desk."""
+    # A joined responder must not be ejected by an urgent upgrade. An
+    # unjoined or lost claim still goes back to all desks with a fresh attempt.
+    current = db.execute("""SELECT joined_at IS NOT NULL AND lost_at IS NULL
+        FROM handoffs WHERE call_id=%s AND triage_at IS NULL AND resolved_at IS NULL
+        AND ended_at IS NULL FOR UPDATE""", (call,)).fetchone()
+    if not current:
+        return
+    change = "fallback_at=clock_timestamp()" if current[0] else RELEASE
     row = db.execute("""UPDATE handoffs SET reason='Urgency or distress', triage_at=clock_timestamp(),
-        attempt=gen_random_uuid(), confirmed_at=NULL, claim_session=NULL, assigned_nurse=NULL, media_identity=NULL, accepted_at=NULL, accepted_by=NULL, joined_at=NULL, lost_at=NULL,
-        fallback_at=clock_timestamp()
-        WHERE call_id=%s AND triage_at IS NULL AND resolved_at IS NULL
-        RETURNING call_id""", (call,)).fetchone()
+        assigned_nurse=NULL, """ + change + " WHERE call_id=%s RETURNING call_id", (call,)).fetchone()
     if row:
         audit.record(db, call, "handoff.alerted", desks=True)
 

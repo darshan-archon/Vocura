@@ -42,7 +42,10 @@ export function Ladder({item, phones, privateScreen}: {item: Handoff, phones: bo
   const reset = events.findIndex(e => e.kind === 'fallback' || e.kind === 'alerted')
   const find = (kind: string) => events.slice(0,reset < 0 ? undefined : reset + 1).find(event => event.kind === kind)
   const asked = item.history[0], alerted = find('alerted'), paged = find('paged'), repaged = find('repaged')
-  const back = find('fallback'), answered = find('joined') ?? find('accepted')
+  // Upgrading an already joined call keeps the responder, even if the
+  // original acceptance precedes the latest alert. Retired owners do not count.
+  const back = find('fallback')
+  const answered = item.owner ? events.find(e => e.kind === (item.confirmed ? 'confirmed' : 'accepted')) : undefined
   const start = Date.parse((back ?? alerted ?? asked)?.at ?? '')
   const due = (seconds: number) => Number.isNaN(start) ? null : Math.max(0, start + seconds * 1000 - now)
   const left = item.phonesAfter != null ? due(item.phonesAfter) : null

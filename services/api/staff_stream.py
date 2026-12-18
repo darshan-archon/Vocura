@@ -26,7 +26,7 @@ SHOWN = {
     "supervision.granted": ("mode","by"), "handoff.connection_lost": ("reason",), "handoff.handback": ("by",),
     "handoff.requested": ("reason",), "handoff.alerted": ("desks",), "handoff.paged": ("after",), "handoff.repaged": ("after",), "handoff.fallback": ("reason",),
     "handoff.failed": ("reason",), "handoff.accepted": ("by",), "handoff.token_issued": (), "handoff.joined": (),
-    "handoff.resolved": ("by",),
+    "handoff.resolved": ("by",), "handoff.confirmed": ("by",), "handoff.page_failed": (),
     "knowledge.answered": ("lang", "doc_id", "version", "heading"), "knowledge.abstained": ("lang",),
     "knowledge.conflict": ("lang", "fact_key", "doc_ids"),
     "booking.succeeded": ("operation", "slot", "ref"), "booking.failed": ("operation", "slot", "reason"),
@@ -40,13 +40,18 @@ SHOWN = {
 }
 
 
-def visible(row):
-    seq, call, kind, at, data = row
-    detail = {key: data[key] for key in SHOWN[kind] if key in data}
+def visible_detail(kind, data):
+    # Use the same allowlist for stream, timeline and the live queue.
+    detail = {key: data[key] for key in SHOWN.get(kind, ()) if key in data}
     if kind == "booking.unknown":
         # Older rows contain arbitrary dependency error text. Expose the category only.
         detail["reason"] = BOOKING_TRANSACTION_FAILED
-    return {"seq": seq, "call": str(call), "kind": kind, "at": at.isoformat(), "detail": detail}
+    return detail
+
+
+def visible(row):
+    seq, call, kind, at, data = row
+    return {"seq": seq, "call": str(call), "kind": kind, "at": at.isoformat(), "detail": visible_detail(kind, data)}
 
 
 def cursor_id(booking, call):

@@ -83,19 +83,23 @@ def step(event):
         case "handoff.requested":
             return "Asked for staff: " + STAFF_REASONS.get(d.get("reason"), d.get("reason") or "")
         case "handoff.alerted":
-            return "Every desk was alerted"
+            return "Urgent request added to the staff queue"
         case "handoff.paged":
-            return "Nobody accepted in a minute, so phones were alerted"
+            return "First alert sent to the paging service"
         case "handoff.repaged":
-            return "Phones were alerted again"
+            return "Repeat alert sent to the paging service"
         case "handoff.accepted":
             return f"{by} accepted"
         case "handoff.joined":
-            return "Staff joined the call"
+            return "Staff microphone detected"
+        case "handoff.confirmed":
+            return f"{by} confirmed two-way communication"
+        case "handoff.page_failed":
+            return "Paging service did not confirm delivery"
         case "handoff.connection_lost":
             return "The staff connection dropped"
         case "handoff.fallback":
-            return "Staff did not connect in time; every desk was alerted again"
+            return "Request returned to the staff queue"
         case "handoff.failed":
             return "The caller hung up before staff answered"
         case "handoff.handback":

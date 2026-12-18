@@ -79,7 +79,9 @@ class TakeoverBindingTests(ControlledMediaCase):
         self.assertEqual([h["kind"] for h in history],
                          ["requested", "alerted", "accepted", "token_issued", "token_issued"])
         self.assertEqual(history[2]["detail"], {"by": self.nurse[0]})
-        self.assertEqual(history[3]["detail"], {"identity": "staff-desk-" + str(self.call)})
+        self.assertEqual(history[3]["detail"], {})
+        self.assertNotIn("staff-desk-" + str(self.call), repr(history))
+        self.assertTrue(any(d.get("identity") for k,d in self.state(self.call)[1] if k=="handoff.token_issued"))
         self.assertNotIn(token, repr(history))
         self.assertEqual(self.history(self.call, self.lead), history)
 

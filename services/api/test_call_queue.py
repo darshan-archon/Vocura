@@ -24,6 +24,31 @@ class CallQueueTests(ReceptionApiCase):
     def end(self, made):
         self.client.post(f"/api/calls/{made['call']}/end", json={"secret": made["close_secret"]}).raise_for_status()
 
+    def test_urgent_click_racing_admission_is_recorded_once(self):
+        first, held = self.dial().json(), self.dial().json()
+        self.end(first)
+        self.assertTrue(self.ask(held)["admitted"])
+        path = f"/api/calls/{held['call']}/urgent"
+        for _ in range(2):
+            result = self.client.post(path, json={"secret": held["close_secret"]})
+            self.assertTrue(result.json()["admitted"])
+        self.assertEqual(self.db.execute("""SELECT kind FROM call_events WHERE call_id=%s
+            AND kind='handoff.alerted'""", (held["call"],)).fetchall(), [("handoff.alerted",)])
+        self.end(held)
+        for action in ("urgent", "wait"):
+            response = self.client.post(f"/api/calls/{held['call']}/{action}", json={"secret":held["close_secret"]})
+            self.assertNotIn("token", response.json())
+
+    def test_multiple_priority_callers_never_promised_first_place(self):
+        self.enterContext(patch.dict(os.environ, URGENT_RESERVE_LINES="0"))
+        self.dial()
+        for index in range(2):
+            item = self.dial().json()
+            reply = self.client.post(f"/api/calls/{item['call']}/urgent", json={"secret":item["close_secret"]}).json()
+            self.assertEqual(reply["position"], index + 1)
+            self.assertIn("112", reply["message"])
+            self.assertNotIn("next in line", reply["message"])
+
     def test_callers_wait_in_order_and_take_the_line_when_it_frees(self):
         first = self.dial().json()
         self.assertIn("token", first)

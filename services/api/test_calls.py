@@ -51,7 +51,7 @@ class CallHistoryTests(ConnectedCase):
         self.assertEqual((item["outcome"], item["flags"]), ("Urgent", ["urgent"]))
         self.assertGreaterEqual(listed["today"]["urgent"], 1)
         steps = [line["text"] for line in self.transcript(call)["lines"] if line["who"] == "step"]
-        self.assertEqual(steps[:2], ["Asked for staff: Urgent", "Every desk was alerted"])
+        self.assertEqual(steps[:2], ["Asked for staff: Urgent", "Urgent request added to the staff queue"])
 
     def test_unknown_calls_and_strangers_are_refused(self):
         self.assertEqual(self.client.get("/api/staff/calls/00000000-0000-0000-0000-000000000000/transcript",

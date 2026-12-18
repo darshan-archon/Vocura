@@ -39,12 +39,12 @@ OVER = "k.closed_at IS NOT NULL"
 STAFF_AGAIN = {
     ("en-IN", False): "Welcome back. Your last call ended while you were waiting for a member of staff, so I have asked "
                       "them to join this call now. Please stay on the line.",
-    ("en-IN", True): "Welcome back. You asked for urgent help on your last call, so I have alerted the hospital staff to "
+    ("en-IN", True): "Welcome back. You asked for urgent help on your last call, so I have asked hospital staff to "
                      "join this call now. Please stay on the line. If this is an emergency, hang up and dial 112 now.",
     ("hi-IN", False): "दोबारा कॉल करने के लिए धन्यवाद। पिछली कॉल स्टाफ से बात होने से पहले कट गई थी, इसलिए मैंने स्टाफ को "
                       "अभी इस कॉल पर जुड़ने के लिए कहा है। कृपया लाइन पर बने रहें।",
     ("hi-IN", True): "दोबारा कॉल करने के लिए धन्यवाद। पिछली कॉल पर आपने ज़रूरी मदद माँगी थी, इसलिए मैंने अस्पताल स्टाफ को "
-                     "अभी इस कॉल पर जुड़ने के लिए सूचित किया है। कृपया लाइन पर बने रहें। आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें।",
+                     "अभी इस कॉल पर जुड़ने के लिए कहा है। कृपया लाइन पर बने रहें। आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें।",
 }
 
 

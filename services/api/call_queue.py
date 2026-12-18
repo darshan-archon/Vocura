@@ -99,7 +99,7 @@ def join(db, call):
 def mark_urgent(db, call):
     """The caller says it is urgent: to the front of the line. True the first time."""
     return bool(db.execute("""UPDATE call_queue SET priority=%s, urgent_at=now(), heartbeat_at=now()
-        WHERE call_id=%s AND state='waiting' AND priority<>%s RETURNING call_id""", (URGENT, call, URGENT)).fetchone())
+        WHERE call_id=%s AND state IN ('waiting','admitted') AND priority<>%s RETURNING call_id""", (URGENT, call, URGENT)).fetchone())
 
 
 def leave(db, call, state="left"):
@@ -118,6 +118,10 @@ def check(db, call):
     Must run under advisory lock 870041 (main.wait_in_line), which makes admission atomic."""
     state = db.execute("SELECT state FROM call_queue WHERE call_id=%s", (call,)).fetchone()[0]
     if state == "admitted":
+        # The queue row survives hang-up. Recheck the lifetime before reissuing a grant.
+        if not db.execute("""SELECT 1 FROM calls WHERE id=%s AND closed_at IS NULL
+                AND opened_at > now()-interval '15 minutes' FOR UPDATE""", (call,)).fetchone():
+            return {"ended": True, "reason": "closed"}
         return {"admitted": True}
     if state == "waiting":
         db.execute("UPDATE call_queue SET heartbeat_at=now() WHERE call_id=%s", (call,))

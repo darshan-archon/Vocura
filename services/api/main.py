@@ -122,6 +122,18 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(registry.router)
+
+
+@app.exception_handler(psycopg.OperationalError)
+async def database_unavailable(request: Request, error: psycopg.OperationalError):
+    # A lost acknowledgement can follow a commit. Do not promise a rollback,
+    # log query values or instruct the client to start a new operation.
+    logging.warning("Database operation unavailable (%s)", type(error).__name__)
+    return JSONResponse({"detail":"Service unavailable. Request outcome unconfirmed."},
+                        status_code=503, headers={"Cache-Control":"no-store"})
+
+
+
 basic = HTTPBasic(auto_error=False)
 HANDOFF_TIMEOUT = timedelta(seconds=90)
 # LOCAL DEV ONLY: DEV_NO_PASSWORD=1 in .env skips staff passwords. No sign-in = the reception login;
@@ -203,14 +215,25 @@ def health():
     return {"ok": True}
 
 
+def outstanding_handoffs(db):
+    """Only aggregate counts leave the API. An accepted microphone is not confirmed contact."""
+    urgent, follow_up, screening = db.execute("""SELECT
+        count(*) FILTER (WHERE triage_at IS NOT NULL AND ended_at IS NULL AND confirmed_at IS NULL),
+        count(*) FILTER (WHERE triage_at IS NOT NULL AND ended_at IS NOT NULL),
+        count(*) FILTER (WHERE reason='Safety screening unavailable' AND ended_at IS NULL)
+        FROM handoffs WHERE resolved_at IS NULL""").fetchone()
+    return {"urgentUnconfirmed":urgent, "urgentFollowUp":follow_up, "screeningReview":screening}
+
+
 @app.get("/api/staff/operations")
 def operations(response: Response, user=Depends(operator)):
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect() as db:
+        outstanding = outstanding_handoffs(db)
         failures = db.execute("""SELECT count(*) FROM alert_delivery d JOIN handoffs h
             ON h.attempt=d.attempt AND h.call_id=d.call_id WHERE d.sent_at IS NULL
             AND h.resolved_at IS NULL AND h.ended_at IS NULL AND h.accepted_by IS NULL""").fetchone()[0]
-    return {"workerRestarts":leader.state.get("restarts",0),"leading":leader.state["leading"],
+    return {"handoffs":outstanding,"workerRestarts":leader.state.get("restarts",0),"leading":leader.state["leading"],
             "pendingPages":failures,"pageAfter":pager.PHONE_AFTER,"joinSeconds":triage.TIMEOUT_SECONDS,
             "graceSeconds":triage.RECONNECT_SECONDS, "localLogin":DEV_NO_PASSWORD}
 
@@ -459,9 +482,9 @@ def wait_in_line(call: UUID, body: CloseCall):
 
 
 URGENT_WELCOME = {
-    "en-IN": "You told us this is urgent, so I have alerted the hospital staff to join this call. Please stay on the line. "
+    "en-IN": "Your urgent request to speak to hospital staff was recorded. Please stay on the line. "
              "If this is an emergency, hang up and dial 112 now.",
-    "hi-IN": "आपने बताया कि यह ज़रूरी है, इसलिए मैंने अस्पताल स्टाफ को इस कॉल पर जुड़ने के लिए सूचित किया है। कृपया लाइन पर "
+    "hi-IN": "अस्पताल स्टाफ से बात करने का आपका ज़रूरी अनुरोध दर्ज हुआ है। कृपया लाइन पर "
              "बने रहें। आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें।",
 }
 
@@ -482,16 +505,21 @@ def urgent_in_line(call: UUID, body: CloseCall):
     with psycopg.connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(870041)")
         language, channel = waiting_call(db, call, body.secret)
+        # The browser may still display the queue while /wait has just admitted it.
+        # Serialize against hang-up before changing either priority or the handoff.
+        live = db.execute("""SELECT 1 FROM calls c JOIN call_queue q ON c.id=q.call_id
+            WHERE c.id=%s AND c.closed_at IS NULL AND (q.state='waiting' OR
+                (q.state='admitted' AND c.opened_at > now()-interval '15 minutes')) FOR UPDATE OF c""",
+            (call,)).fetchone()
+        if not live:
+            raise HTTPException(409, "The queue or call has ended")
         if call_queue.mark_urgent(db, call):
             audit.record(db, call, "queue.urgent")
-            # Hold a durable urgent obligation even when every media slot is occupied.
             request_handoff(db, call, "Urgency or distress")
-        place = call_queue.check(db, call)
-        if place.get("urgent"):
             db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (URGENT_WELCOME[language], call))
-            request_handoff(db, call, "Urgency or distress")
-    message = ("If this is an emergency, hang up and dial 112 now. You are next in line for hospital staff."
-               if language == "en-IN" else "आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें। आप अस्पताल स्टाफ के लिए कतार में सबसे आगे हैं।")
+        place = call_queue.check(db, call)
+    message = ("If this is an emergency, hang up and dial 112 now. Your urgent request was recorded."
+               if language == "en-IN" else "आपातकाल हो तो अभी फ़ोन रखकर 112 डायल करें। आपका ज़रूरी अनुरोध दर्ज हुआ है।")
     if place.get("admitted"):
         return {"admitted": True, "message": message, "token": room_token(str(call), language, channel),
                 "rtc_url": os.getenv("PUBLIC_LIVEKIT_URL")}
@@ -601,7 +629,8 @@ def metrics(x_service_token: str = Header()):
         connections = dict(db.execute("""SELECT coalesce(state, 'other'), count(*) FROM pg_stat_activity
             WHERE datname = current_database() GROUP BY 1""").fetchall())
         queue = call_queue.stats(db)
-    return {"model": model_gate.snapshot(), "queue": queue, "db_connections": connections,
+        outstanding = outstanding_handoffs(db)
+    return {"handoffs": outstanding, "model": model_gate.snapshot(), "queue": queue, "db_connections": connections,
             "process": process_usage(), "leader": leader.state["leading"]}
 
 
@@ -729,7 +758,7 @@ def assistance(call: UUID, body: Assistance):
                 raise HTTPException(409, "Connection already changed")
             audit.record(db,call,"handoff.fallback",reason="caller_cannot_hear")
         else:
-            if db.execute("SELECT 1 FROM handoffs WHERE call_id=%s AND resolved_at IS NOT NULL",(call,)).fetchone():
+            if body.action != "urgent" and db.execute("SELECT 1 FROM handoffs WHERE call_id=%s AND resolved_at IS NOT NULL",(call,)).fetchone():
                 raise HTTPException(409, "Existing handoff completed")
             request_handoff(db,call,"Urgency or distress" if body.action=="urgent" else "Caller requested staff")
         return transfer_state(db,call)
@@ -750,7 +779,19 @@ def booking_intent(text):
     return intent
 
 
+def archive_resolved(db, call):
+    # The caller holds the call lock. Move exactly the resolved row in this transaction.
+    return db.execute("""WITH previous AS (
+            DELETE FROM handoffs WHERE call_id=%s AND resolved_at IS NOT NULL RETURNING *)
+        INSERT INTO handoff_archive(call_id,episode) SELECT call_id,to_jsonb(previous) FROM previous""",
+        (call,)).rowcount == 1
+
+
 def request_handoff(db, call_id, reason):
+    if reason == "Urgency or distress":
+        # A new distress report may arrive between resolution and hand-back.
+        db.execute("SELECT 1 FROM handoffs WHERE call_id=%s FOR UPDATE", (call_id,))
+        archive_resolved(db, call_id)  # the new episode emits requested and alerted
     # Snapshot before clearing offers. An unverified return caller contributes no patient record.
     offered, returning, actor, scope, reference, booked, proposed = db.execute("""
         SELECT c.offered, r.call_id IS NOT NULL, a.actor, a.scope, b.ref, b.starts, r.new_slot
@@ -1306,16 +1347,26 @@ def turn_once(turn, started):
         turn_limited.set(recent >= TURNS_PER_MINUTE)
         model_capped.set(used >= MODEL_CALLS_PER_CALL)
         fingerprint=hmac.digest(os.environ["SERVICE_TOKEN"].encode(), turn.text.strip().encode(), "sha256").hex()
+        prior = db.execute("SELECT reply,input_digest,grant_id FROM turns WHERE call_id=%s AND turn_id=%s",
+                           (turn.call_id, turn.turn_id)).fetchone()
+        if prior and prior[1] and prior[1] != fingerprint:
+            raise HTTPException(409,"Turn ID already used for different text")
         if state[1] and db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s
-                AND (joined_at IS NOT NULL OR resolved_at IS NOT NULL)""",(turn.call_id,)).fetchone():
-            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by) VALUES (%s,%s,'',%s,%s,'staff')
-                ON CONFLICT (call_id,turn_id) DO NOTHING""",(turn.call_id,turn.turn_id,fingerprint,redact(turn.text)))
-            return {"reply":"","triage":False,"awaiting_digits":False,"fallback_after":None}
-        prior = db.execute("SELECT reply,input_digest,grant_id FROM turns WHERE call_id=%s AND turn_id=%s", (turn.call_id, turn.turn_id)).fetchone()
+                AND (joined_at IS NOT NULL OR resolved_at IS NOT NULL) FOR UPDATE""",(turn.call_id,)).fetchone():
+            # A typed message can still arrive during human control. Only the
+            # deterministic warning screen is allowed here, never booking or LLM.
+            if not prior:
+                screened = DENIAL.sub(" ", normalize_turn(turn.text))
+                if not review_only(turn.text) and (handoff_reason(screened) == "Urgency or distress"
+                                                  or DISTRESS.search(screened)):
+                    request_handoff(db, turn.call_id, "Urgency or distress")
+                db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by)
+                    VALUES (%s,%s,'',%s,%s,'staff')""",(turn.call_id,turn.turn_id,fingerprint,redact(turn.text)))
+            urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
+                                   AND resolved_at IS NULL""", (turn.call_id,)).fetchone()
+            return {"reply":"","triage":bool(urgent),"awaiting_digits":False,"fallback_after":None}
         asked = db.execute("SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (turn.call_id,)).fetchone()
         if prior:
-            if prior[1] and prior[1]!=fingerprint:
-                raise HTTPException(409,"Turn ID already used for different text")
             if prior[2] and not db.execute("""SELECT 1 FROM caller_access WHERE id=%s AND used_by=%s
                 AND NOT revoked AND expires_at>now()""",(prior[2],turn.call_id)).fetchone():
                 return {"reply":localize("This request requires current verification.") if state[2]=="hi-IN" else "This request requires current verification.","fallback_after":None}
@@ -1700,7 +1751,7 @@ async def handoffs(user=Depends(operator)):
     for call, kind, at, data in events:
         if kind == "handoff.requested":
             history[str(call)] = []
-        history.setdefault(str(call), []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": data})
+        history.setdefault(str(call), []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": staff_stream.visible_detail(kind, data)})
     who = await asyncio.to_thread(callers.names, [item["call"] for item in result])
     said = await asyncio.to_thread(recent_lines, [item["call"] for item in result])
     for item in result:
@@ -1793,11 +1844,8 @@ def handback(call: UUID,user=Depends(operator)):
         if not db.execute("SELECT 1 FROM calls WHERE id=%s AND closed_at IS NULL AND paused FOR UPDATE",
                           (call,)).fetchone():
             raise HTTPException(409,"Call is not paused and open")
-        archived = db.execute("""INSERT INTO handoff_archive(call_id,episode)
-            SELECT call_id,to_jsonb(h) FROM handoffs h WHERE call_id=%s AND resolved_at IS NOT NULL""",(call,))
-        if not archived.rowcount:
+        if not archive_resolved(db, call):
             raise HTTPException(409,"Resolve the handoff before returning to AI")
-        db.execute("DELETE FROM handoffs WHERE call_id=%s",(call,))
         db.execute("UPDATE calls SET paused=false WHERE id=%s",(call,))
         audit.record(db,call,"handoff.handback",by=user["username"])
     return {"status":"Returned to AI"}

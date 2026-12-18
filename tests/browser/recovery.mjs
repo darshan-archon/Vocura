@@ -34,14 +34,30 @@ try {
   const second = await signIn('/staff',1)
   const wall = await signIn('/wall',0)
   await patient.locator('.call-start').click()
+  // A 200 with a malformed body is no more evidence than a network failure.
+  await patient.route('**/api/calls/*/assist', route => route.fulfill({
+    json:{attempt:'synthetic',phase:'unexpected'}
+  }), {times:1})
+  await button(patient,'Urgent help').click()
+  await patient.getByText(/Urgent request unconfirmed/).waitFor()
+  // Reload the handler for a separate transport failure, then use the real stack.
+  await patient.route('**/api/calls/*/assist', async route => {
+    await patient.getByText(/Sending urgent request/).waitFor()
+    await route.abort()
+  }, {times:1})
+  await button(patient,'Urgent help').click()
+  await patient.getByText(/Urgent request unconfirmed/).waitFor()
+  assert.match(await patient.getByText(/Urgent request unconfirmed/).innerText(), /112/)
   await button(patient,'Type instead').click()
   await patient.locator('.assistance input').fill('I have chest pain')
   await button(patient,'Send').click()
   await wall.locator('.wall.red').waitFor()
+  await patient.getByText(/Urgent request recorded/).waitFor()
   await desk.locator('.urgent-band button').first().click()
   await button(desk,'We can hear each other').waitFor()
   await patient.locator('audio[data-speaker^="staff"]').first().waitFor({state:'attached'})
   await desk.locator('audio[data-speaker^="demo-"]').first().waitFor({state:'attached'})
+  await button(patient,'I can’t hear staff').waitFor()
   if (process.env.CHECK_TIMEOUT === '1') {
     // Leave the mic live without confirming. The server must release this claim.
     await desk.locator('ul.hlist li[data-stage="Joined"]').first().waitFor()

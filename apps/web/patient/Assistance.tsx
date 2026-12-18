@@ -10,11 +10,12 @@ type Props = {
   attempt?: string
   activity: string
   onLine: (id: string, who: string, text: string) => void
+  onUrgent: (room: Room, message: string) => void
   onCallback: (message: string) => void
 }
 
 // No second conversation: typed and spoken turns are attached to the same admission.
-export default function Assistance({access, room, hi, queued, transfer, attempt, activity, onLine, onCallback}: Props) {
+export default function Assistance({access, room, hi, queued, transfer, attempt, activity, onLine, onCallback, onUrgent}: Props) {
   const [muted, setMuted] = useState(!room.localParticipant.isMicrophoneEnabled)
   const [typing, setTyping] = useState(muted)
   const [value, setValue] = useState('')
@@ -22,6 +23,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
   const [busy, setBusy] = useState(false)
   const [quiet, setQuiet] = useState(false)
   const [callback, setCallback] = useState(false)
+  const urgentPending = useRef(false)
   const retry = useRef<{id:string, text:string} | null>(null)
   const alive = useRef(true)
   useEffect(() => {alive.current = true; return () => {alive.current = false}}, [])
@@ -42,12 +44,37 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
   }
   const uncertain = label('Could not confirm. Check the call status or ask staff before repeating a request.',
     'पुष्टि नहीं हुई। दोहराने से पहले स्थिति जाँचें या स्टाफ से पूछें।')
+  const emergency = label('If this is an emergency, call 112 now.', 'आपातकाल हो तो अभी 112 डायल करें।')
   async function help(action:'staff'|'urgent'|'audio_failed') {
-    // Assistance stays available even if a typed turn or the speech provider is stalled.
+    // Keep urgent feedback separate from ordinary replies, across queue admission.
+    const urgent = action === 'urgent'
+    if (urgent) {
+      if (urgentPending.current) return
+      urgentPending.current = true
+      onUrgent(room, emergency + ' ' + label('Sending urgent request…', 'ज़रूरी अनुरोध भेज रहे हैं…'))
+    }
     try {
       const result = await send(queued ? 'urgent' : 'assist', {action,attempt})
-      setNotice(result.message || label('Staff request recorded. Follow the status above.', 'स्टाफ का अनुरोध दर्ज हुआ। स्थिति ऊपर देखें।'))
-    } catch { setNotice(uncertain) }
+      const recorded = queued
+        ? !result?.ended && typeof result?.message === 'string' && result.message.trim() &&
+          ((result.waiting === true && !result.admitted && Number.isInteger(result.position) && result.position > 0) ||
+           (result.admitted === true && !result.waiting && typeof result.token === 'string' && result.token.trim()))
+        : typeof result?.attempt === 'string' && result.attempt.trim() &&
+          ['requested','fallback','accepted','checking_audio','connected','connection_lost'].includes(result.phase)
+      if (!recorded) throw Error()
+      if (urgent) {
+        onUrgent(room, emergency + ' ' + label('Urgent request recorded. Check staff status above.',
+          'ज़रूरी अनुरोध दर्ज हुआ। ऊपर स्टाफ की स्थिति देखें।'))
+      } else {
+        setNotice(label('Staff request recorded. Follow the status above.', 'स्टाफ का अनुरोध दर्ज हुआ। स्थिति ऊपर देखें।'))
+      }
+    } catch {
+      if (urgent) onUrgent(room, emergency + ' ' + label('Urgent request unconfirmed. Contact the hospital directly.',
+        'ज़रूरी अनुरोध की पुष्टि नहीं हुई। सीधे अस्पताल से संपर्क करें।'))
+      else setNotice(uncertain)
+    } finally {
+      if (urgent) urgentPending.current = false
+    }
   }
   async function mic(enable:boolean) {
     try {
@@ -63,6 +90,8 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
     try {
       if (queued) {
         const result = await send('callback',{phone:text})
+        if (!Number.isInteger(result?.callback) || result.callback <= 0 ||
+            typeof result.message !== 'string' || !result.message.trim()) throw Error()
         if (alive.current) onCallback(result.message)
         return
       }
@@ -71,6 +100,8 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       retry.current = {id,text}
       const result = await send('text',{turn_id:id,text})
       if (!alive.current) return
+      if (typeof result?.reply !== 'string') throw Error()
+      if (result.triage === true) onUrgent(room, emergency + ' ' + label('Urgent request recorded.', 'ज़रूरी अनुरोध दर्ज हुआ।'))
       if (result.reply) onLine(id + '-reply','reception',result.reply)
       else setNotice(label('Message recorded on this call. Staff may not have read it yet.', 'संदेश दर्ज हुआ। स्टाफ ने अभी तक इसे पढ़ा नहीं होगा।'))
       retry.current = null

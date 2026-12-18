@@ -176,6 +176,15 @@ class EventStreamTests(VisitCase):
         alert = next(d for e, _, d in frames if e == "call" and d["kind"] == "handoff.alerted" and d["call"] == str(call))
         self.assertEqual(alert["detail"], {"desks": True})
 
+    def test_confirmation_and_pager_failure_are_visible_without_media_metadata(self):
+        call = self.urgent()
+        audit.record(self.db, call, "handoff.confirmed", by="demo", identity="private")
+        audit.record(self.db, call, "handoff.page_failed", number=9, message="private")
+        frames, _ = self.frames(None)
+        shown = {d["kind"]:d["detail"] for e, _, d in frames if e=="call" and d["call"]==str(call)}
+        self.assertEqual(shown["handoff.confirmed"], {"by":"demo"})
+        self.assertEqual(shown["handoff.page_failed"], {})
+
     def test_receptionist_frames_hide_identity_tokens_and_internal_text(self):
         call = self.urgent()
         audit.record(self.db, call, "handoff.token_issued", identity="staff-desk-" + str(call))
