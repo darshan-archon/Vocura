@@ -47,9 +47,11 @@ async def speech_providers(provider, language, models=None):
         from local_speech import LocalRecognizer, LocalSpeech, load_models
         decoder, voices = models or await asyncio.to_thread(load_models)
         cloud = None
-        if provider == "hybrid" and language == "hi-IN":
+        # Browser locale selects reply language, not necessarily the caller's speech.
+        auto = language == "en-IN" and os.getenv("VOCURA_HYBRID_AUTO_EN") == "1"
+        if provider == "hybrid" and (language == "hi-IN" or auto):
             from free_speech import FreeSpeech
-            cloud = FreeSpeech()
+            cloud = FreeSpeech(language_code="unknown" if auto else "hi-IN")
         return LocalRecognizer(language, decoder, cloud=cloud), LocalSpeech(language, voices)
     return sarvam_speech(language)
 
@@ -124,6 +126,11 @@ class Receptionist(Agent):
         self.audio_monitor = None
         self.audio_pending = False
         self.turn_count = 0
+        self.awaiting_digits = False
+        self.transfer_known = False
+
+    def cloud_allowed(self):
+        return self.transfer_known and not self.awaiting_digits and not self.human_in_control()
 
     def can_listen(self):
         return (self.transfer_phase is None and not self.human_in_control()
@@ -241,6 +248,7 @@ class Receptionist(Agent):
                     data = response.json()
                     state = validated_transfer(data)
                 except (httpx.HTTPError, ValueError):
+                    self.transfer_known = False
                     if not unavailable:
                         logging.warning("Transfer state unavailable. Keeping previous media controls.")
                     unavailable = True
@@ -251,6 +259,7 @@ class Receptionist(Agent):
                     unavailable = False
                 resuming = self.media_paused
                 self.update_transfer(data["phase"])
+                self.transfer_known = True
                 if first_status and not resuming:
                     # A replacement worker may start in the middle of a human or urgent call.
                     if state is None and not self.human_in_control():
@@ -318,6 +327,7 @@ class Receptionist(Agent):
             timer.cancel()
             await asyncio.gather(timer, return_exceptions=True)
         if digits is not None and not interrupted():
+            self.awaiting_digits = digits
             self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
         if reply and not interrupted():
             self.session.say(reply, allow_interruptions=True)
@@ -345,6 +355,8 @@ async def entry(ctx: agents.JobContext):
         **({"aec_warmup_duration":0.0} if phone else {}),
     )
     receptionist = Receptionist(ctx.room, language, vad)
+    if getattr(recognizer, "cloud", None) is not None:
+        recognizer.cloud.allowed = receptionist.cloud_allowed
     ctx.add_shutdown_callback(receptionist.shutdown)
     session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:

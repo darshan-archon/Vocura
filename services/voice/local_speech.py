@@ -48,7 +48,7 @@ class LocalRecognizer(stt.STT):
         super().__init__(capabilities=stt.STTCapabilities(streaming=False, interim_results=False))
         self.language = 'hi' if language.startswith('hi') else 'en'  # fixed per call, like the Sarvam configuration
         self.decoder = decoder
-        self.cloud = cloud if self.language == "hi" else None
+        self.cloud = cloud
 
     @staticmethod
     def _samples(frame):
@@ -58,9 +58,20 @@ class LocalRecognizer(stt.STT):
         samples = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
         return samples.mean(axis=1, dtype=np.float32)
 
-    def decode(self, frame):
+    def decode(self, frame, *, detect_hindi=False):
         audio = self._samples(frame) / 32768.0
         decoder = self.decoder[self.language] if isinstance(self.decoder, dict) else self.decoder
+        # A browser can start in English while the caller is speaking Hindi.
+        # Only the opt-in bilingual fallback pays for a language probe. Keep
+        # verification turns on their configured decoder. Never combine guesses.
+        if (self.language == "en" and detect_hindi
+                and isinstance(self.decoder, dict) and isinstance(self.decoder.get("hi"), IndicHindi)):
+            try:
+                detected, _, _ = decoder.detect_language(audio=audio)
+            except (RuntimeError, ValueError):
+                detected = None
+            if detected == "hi":
+                return stt.SpeechData(language="hi", text=self.decoder["hi"].transcribe(audio))
         if isinstance(decoder, IndicHindi):
             return stt.SpeechData(language="hi", text=decoder.transcribe(audio))
         options = {}
@@ -86,8 +97,12 @@ class LocalRecognizer(stt.STT):
         if self.cloud is not None:
             pcm = self._samples(frame).astype("<i2").tobytes()
             text = await self.cloud.recognize(pcm)
-        data = (stt.SpeechData(language="hi", text=text) if text
-                else await asyncio.to_thread(self.decode, frame))
+        if text:
+            data = stt.SpeechData(language=self.language, text=text)
+        elif self.language == "en" and self.cloud is not None and self.cloud.allowed():
+            data = await asyncio.to_thread(self.decode, frame, detect_hindi=True)
+        else:
+            data = await asyncio.to_thread(self.decode, frame)
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
 
 

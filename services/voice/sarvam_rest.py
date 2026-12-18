@@ -14,14 +14,17 @@ class Rejected(RuntimeError):
         super().__init__(f"Sarvam HTTP {status}")
 
 
-def transcribe(key, pcm, *, timeout=35):
+def transcribe(key, pcm, *, timeout=35, language_code="hi-IN"):
+    if language_code not in ("hi-IN", "unknown"):
+        raise ValueError("Unsupported speech language")
+    settings = {**SETTINGS, "language_code": language_code}
     wav = io.BytesIO()
     with wave.open(wav, "wb") as out:
         out.setparams((1, 2, 16000, 0, "NONE", "NONE"))
         out.writeframes(pcm)
     boundary = secrets.token_hex(20)
     fields = "".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
-                     for name, value in SETTINGS.items())
+                     for name, value in settings.items())
     file = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="clip.wav"\r\n'
             'Content-Type: audio/wav\r\n\r\n')
     body = (fields + file).encode() + wav.getvalue() + f"\r\n--{boundary}--\r\n".encode()

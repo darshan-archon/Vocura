@@ -19,6 +19,16 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
 
+    def test_private_and_unconfirmed_transfer_state_keep_speech_local(self):
+        self.assertFalse(self.agent.cloud_allowed())
+        self.agent.transfer_known = True
+        self.assertTrue(self.agent.cloud_allowed())
+        self.agent.awaiting_digits = True
+        self.assertFalse(self.agent.cloud_allowed())
+        self.agent.awaiting_digits = False
+        self.agent.update_transfer("checking_audio")
+        self.assertFalse(self.agent.cloud_allowed())
+
     def test_clear_phone_playback_only_for_interrupted_assistant_messages(self):
         self.assertFalse(interrupted_assistant(SimpleNamespace()))
         self.assertFalse(interrupted_assistant(SimpleNamespace(role="assistant")))

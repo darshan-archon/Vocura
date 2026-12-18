@@ -69,13 +69,89 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
     async def test_no_retry_on_failure(self, send):
         for failure in (TimeoutError(), Rejected(429), Rejected(500), Rejected(401), ValueError("secret")):
             send.side_effect = failure
-            cloud = FreeSpeech(self.env)
+            # Give each injected fault its own account so cooldowns cannot mask the next case.
+            cloud = FreeSpeech(self.env | {"VOCURA_FREE_STT_KEY":str(id(failure))})
             with self.assertLogs(level="WARNING") as log:
                 self.assertIsNone(await cloud.recognize(PCM))
             self.assertNotIn("secret", str(log.output))
             self.assertIsNone(await cloud.recognize(PCM))
             send.assert_called_once()
             send.reset_mock()
+
+    @patch("free_speech.transcribe", side_effect=[Rejected(402), "backup", "again"])
+    async def test_new_call_skips_recently_exhausted_key_without_spending_budget(self, send):
+        env = self.env | {"VOCURA_FREE_STT_SECONDS":"3"}
+        self.assertEqual(await FreeSpeech(env).recognize(PCM), "backup")
+        self.assertEqual(await FreeSpeech(env).recognize(PCM), "again")
+        self.assertEqual([c.args[0] for c in send.call_args_list], ["first", "second", "second"])
+
+    @patch("free_speech.transcribe", side_effect=[Rejected(429), "restored"])
+    async def test_other_workers_pause_after_rate_limit_then_recover(self, send):
+        with patch("free_speech.time.time", return_value=100):
+            with self.assertLogs(level="WARNING"):
+                self.assertIsNone(await FreeSpeech(self.env).recognize(PCM))
+            self.assertIsNone(await FreeSpeech(self.env).recognize(PCM))
+            self.assertEqual(send.call_count, 1)
+        with patch("free_speech.time.time", return_value=131):
+            self.assertEqual(await FreeSpeech(self.env).recognize(PCM), "restored")
+        self.assertEqual([c.args[0] for c in send.call_args_list], ["first", "first"])
+
+    @patch("free_speech.transcribe")
+    async def test_private_turn_and_nonpersistent_counter_never_upload(self, send):
+        self.assertIsNone(await FreeSpeech(self.env | {"VOCURA_FREE_STT_DB":":memory:"}).recognize(PCM))
+        self.assertIsNone(await FreeSpeech(self.env).recognize(b"x"))
+        cloud = FreeSpeech(self.env)
+        cloud.allowed = lambda: False
+        self.assertIsNone(await cloud.recognize(PCM))
+        # The staff member joined while the SQLite reservation was in flight.
+        allowed = iter([True, False])
+        cloud.allowed = lambda: next(allowed)
+        self.assertIsNone(await cloud.recognize(PCM))
+        send.assert_not_called()
+
+    @patch("free_speech.transcribe", side_effect=["...", "yes\0confirm", "a"*3001, "मुझे help चाहिए"])
+    async def test_auto_mixed_english_interface_uses_one_transcript_or_local(self, send):
+        from livekit import rtc
+        from livekit.agents import stt
+        import worker
+        models = object(), {"en": object(), "hi": object()}
+        with patch.dict(os.environ, self.env | {"VOCURA_HYBRID_AUTO_EN":"1"}):
+            en, _ = await worker.speech_providers("hybrid", "en-IN", models)
+            hi, _ = await worker.speech_providers("hybrid", "hi-IN", models)
+            offline, _ = await worker.speech_providers("local", "en-IN", models)
+        self.assertIsNone(offline.cloud)
+        self.assertEqual(hi.cloud.language_code, "hi-IN")
+        frame = rtc.AudioFrame(PCM, 16000, 1, 16000)
+        with patch.object(en, "decode", return_value=stt.SpeechData(language="en", text="local")) as decode:
+            for expected in ["local"]*3 + ["मुझे help चाहिए"]:
+                event = await en.recognize(buffer=frame)
+                self.assertEqual([a.text for a in event.alternatives], [expected])
+            self.assertEqual(decode.call_count, 3)
+            self.assertEqual(bytes(decode.call_args.args[0].data), PCM)
+        self.assertEqual(send.call_args.kwargs["language_code"], "unknown")
+
+    async def test_auto_fallback_routes_hindi_only_on_explicit_detection(self):
+        from livekit import rtc
+        from local_speech import LocalRecognizer, IndicHindi
+        from unittest.mock import Mock
+        hi = Mock(spec=IndicHindi)
+        hi.transcribe.return_value = "मुझे मदद चाहिए"
+        en = Mock()
+        en.transcribe.return_value = ([], Mock(language="en"))
+        en.detect_language.side_effect = [("hi", .91, []), ("en", .92, []), ValueError()]
+        cloud = FreeSpeech({})
+        rec = LocalRecognizer("en-IN", {"hi":hi, "en":en}, cloud=cloud)
+        frame = rtc.AudioFrame(PCM, 16000, 1, 16000)
+        result = await rec.recognize(buffer=frame)
+        self.assertEqual([a.text for a in result.alternatives], ["मुझे मदद चाहिए"])
+        en.transcribe.assert_not_called()
+        for _ in range(2):
+            await rec.recognize(buffer=frame)
+        cloud.allowed = lambda: False
+        await rec.recognize(buffer=frame)
+        self.assertEqual(en.detect_language.call_count, 3)
+        self.assertEqual(en.transcribe.call_count, 3)
+        hi.transcribe.assert_called_once()
 
     @patch("free_speech.TURN_TIMEOUT", 0.02)
     async def test_deadline_and_cancellation(self):
@@ -119,7 +195,7 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         import worker
         from local_speech import LocalSpeech
         models = object(), {"en": object(), "hi": object()}
-        with patch.dict(os.environ, self.env):
+        with patch.dict(os.environ, self.env | {"VOCURA_HYBRID_AUTO_EN":"0"}):
             hi, voice = await worker.speech_providers("hybrid", "hi-IN", models)
             en, _ = await worker.speech_providers("hybrid", "en-IN", models)
             local, _ = await worker.speech_providers("local", "hi-IN", models)
