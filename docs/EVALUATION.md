@@ -6,6 +6,14 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Indian English and overlapping speech
+
+The [matched speech and safety pass](OVERLAP.md) covers requirements 01, 02, 05, 06 and 07.
+The [aggregate results](evaluation/overlap-2026-12-18.json) include initial failures as well as
+selective reruns. The current combined count is **173 of 175**, including a separate live
+SP-02 run. The independent carrier P-02 and physical two-device X-01 checks remain open.
+Counts in earlier dated sections describe their respective runs.
+
 ## Hinglish recognition
 
 The [hybrid pass](HINGLISH.md) adds evidence for requirements 01, 05, 06 and 07.
@@ -66,7 +74,7 @@ combined 175-scenario count below remains unchanged. Other scenarios retain thei
 
 On 18 December 2026 the API runner passed **161 of 175** scenarios and left 14 for other environments.
 The [free integration harness](OFFLINE_CHECKS.md) passed **11 of those 14** across a full run and
-targeted reruns. The combined matrix below therefore has **172 passes and 3 external checks open**.
+targeted reruns. That offline pass established **172 passes and 3 external checks open** before the later streaming test.
 [Machine-readable evidence](evaluation/offline-2026-12-18.json) retains the first failures, targeted
 reruns, and separate audio tests. Counts overlap by requirement. The service suites passed 361 API,
 36 hospital and 47 voice tests. These tests overlap the scenario matrix.
@@ -224,7 +232,7 @@ Reports land in `tests/live/out/` (`report-speech.md`, `results-speech.json` wit
 
 | Req | Challenge requirement | Scenarios passing (all automated evidence types) | Not run | Status |
 |---|---|---|---|---|
-| 01 | Live voice | 5 | 3 | Local room and simulated phone passed. SP-02, P-02 and X-01 pending |
+| 01 | Live voice | 6 | 2 | Local room, streaming loop and simulated phone passed. P-02 and X-01 pending |
 | 02 | Persistent patient journey | 33 | 0 | Replay and verification checked |
 | 03 | Hospital tools | 56 | 0 | Booking and hospital simulator checked |
 | 04 | Grounded knowledge | 22 | 0 | API suite rerun |
@@ -404,7 +412,7 @@ The problem statement asks for at least 50 scenarios across routine bookings, in
 | V-02 | 01,02,07 | Live voice and transport | Spoken Hindi reschedule request and confirmation. Patient number and code typed on the live call. One persisted time change. Short phrases have been misheard in repeat runs. | HI | tests/browser/voice-local.mjs hindi | Chrome + LiveKit + Hindi speech and typed credentials | tests/free_checks.py --case V-02 | PASS |
 | V-03 | 07 | Multilingual | A synthetic mixed Hindi and English distress utterance reached urgent staff routing with Hindi captions and remote playback. | Mix | tests/browser/voice-local.mjs mixed | mixed speech + LiveKit | tests/free_checks.py --case V-03 | PASS |
 | SP-01 | 01 | Live voice and transport | English offer and Hindi urgent response with matching captions and remote audio. Passed on rerun after a missed Hindi cue. | EN+HI | services/voice/check_local_room.py | synthetic microphone + LiveKit | tests/free_checks.py --case SP-01 | PASS |
-| SP-02 | 01 | Live voice and transport | External Sarvam Bulbul to Saaras loop needs provider access. Skipped under the free-only scope. | EN | services/voice/check_speech.py | live audio (Bulbul to Saaras loop) | — | NOT RUN |
+| SP-02 | 01 | Live voice and transport | [Free-credit loop](OVERLAP.md) received Bulbul audio and a matching final booking keyword from Saaras. | EN | services/voice/check_speech.py | live audio (Bulbul to Saaras loop) | — | PASS |
 | SP-03 | 01,07 | Live voice and transport | English appointment and Hindi chest-pain phrases synthesized with Piper and transcribed by local Whisper. | EN+HI | services/voice/check_local_speech.py | offline Piper to Whisper | tests/free_checks.py --case SP-03 | PASS |
 | H-02 | 06 | Human handoff | The unconfirmed join timed out at the actual server deadline. A second desk took over with simulated human confirmation. Typing survived microphone denial. | EN | tests/browser/recovery.mjs (CHECK_TIMEOUT=1) | Chrome + LiveKit, synthetic microphones | tests/free_checks.py --case H-02 | PASS |
 | H-04 | 06 | Human handoff | Queue order held under the pointer. Acceptance bound to the selected room. Mismatched grants refused. | EN | tests/browser/takeover-binding.mjs | Chrome + LiveKit | tests/free_checks.py --case H-04 | PASS |

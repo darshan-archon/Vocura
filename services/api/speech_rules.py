@@ -24,9 +24,9 @@ COUGH_ONLY = re.compile(
 )
 CONTACT = re.compile(
     r"(?:(?:please|can i|how do i|i need to|i want to) )?(?:change|add|update|edit|remove) "
-    r"(?:my |the )?emergency contact(?: number| details)?(?: please)?|"
-    r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|इमरजेंसी (?:कॉन्टैक्ट|कांटैक्ट|कॉनटैक्ट))(?: नंबर| number)? "
-    r"(?:बदलना है|बदलें|अपडेट करना है|badalna hai|update karna hai)"
+    r"(?:my |the )?emergency (?:contacts?|content)(?: number| details)?(?: please)?|"
+    r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|(?:इमरजेंसी|इमरजीसी) (?:कॉन्टैक्ट|कांटैक्ट|कॉनटैक्ट|कॉनटेक्ट))(?: नंबर| number)? "
+    r"(?:बदलना(?: है)?|बदलें|अपडेट करना है|badalna hai|update karna hai)"
 )
 # Keep explicit denials for a person to review. Never consume 'not breathing',
 # 'no pulse', 'can't breathe', or a denial that includes another clause.
@@ -46,24 +46,37 @@ DENIED_ONLY = re.compile(
     r"(?:(?:मुझे|mujhe) )?(?:कोई |koi )?(?:सांस|साँस|saans|sans|breathing) (?:लेने |lene )?(?:में|मे|me|mein) "
     r"(?:(?:कोई |koi )?(?:दिक्कत|dikkat)|तकलीफ़?|परेशानी|takleef|problem) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
     r"(?:(?:मुझे|मेरे|मेरी|mujhe|mere|meri) )?"
-    r"(?:सीने|छाती|चेस्ट|seene|sine|chest)(?: में| मे| me| mein| mai)? (?:कोई |koi )?(?:दर्द|पेन|dard|pain) "
+    r"(?:सीने|सिने|छाती|चेस्ट|seene|sine|chest)(?: में| मे| me| mein| mai)? (?:कोई |koi )?(?:दर्द|पेन|dard|pain) "
     r"(?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?|"
     r"(?:यह |ये |ye |yeh )?(?:emergency|इमरजेंसी|आपातकाल) (?:नहीं|नही|nahi|nahin|nhi)(?: है| hai)?)"
 )
+
+
+# An explicit refusal addresses cancellation only. Never turn it into a
+# generic "no" for a different workflow (identity, registration, etc.).
+KEEP_VISIT = re.compile(
+    r"(?:no )?(?:please )?(?:do not|don't|dont|never) cancel (?:my |the )?(?:appointment|booking|visit|it)(?: please)?|"
+    r"(?:(?:मेरी|मेरा|meri|mera) )?(?:booking|बुकिंग|appointment|अपॉइंटमेंट) "
+    r"(?:cancel|कैंसल|कैंसिल|रद्द) (?:मत|mat) (?:करना|करो|करें|karna|karo)"
+)
+
+# Local speech can truncate "pain" to "पे". This is a review only, and
+# requires both a chest-like noun and a complete negation, with no extra clause.
+UNCLEAR_DENIAL = re.compile(r"(?:मेरी[ीे]?|मेरे|मुझे) चेस्टू?(?: में)? पे नहीं है")
 
 
 def review_only(text):
     words = surface(text)
     if CONTACT.fullmatch(words):
         return "Caller requested staff"
-    if COUGH_ONLY.fullmatch(words) or DENIED_ONLY.fullmatch(words):
+    if COUGH_ONLY.fullmatch(words) or DENIED_ONLY.fullmatch(words) or UNCLEAR_DENIAL.fullmatch(words):
         return "Clinical question for staff"
     return None
 
 
 # Mixed ASR scripts are normal on one call. Parse explicit phrases, never
 # rewrite isolated English/Hindi words inside a name, number or confirmation.
-CHEST = r"(?:chest|छाती|सीने|seene|seena|sine|chh?ati|चेस्ट)"
+CHEST = r"(?:chest|छाती|सीने|सिने|seene|seena|sine|chh?ati|चेस्ट)"
 IN = r"(?:me|mein|mai|men|में|मे)"
 NO = r"(?:nahi[n]?|nhi|nai|नहीं|नही)"
 PAIN = r"(?:dard|दर्द|pain|पेन)"

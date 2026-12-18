@@ -42,6 +42,8 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.agent.check_in(away)
         self.session.say.assert_called_once()
         self.assertIn("type",self.session.say.call_args.args[0])
+        # A yes/no reminder could draw an unintended booking confirmation.
+        self.assertNotIn("?",self.session.say.call_args.args[0])
         self.agent.checked_in = False
         self.agent.update_transfer("accepted")
         self.agent.check_in(away)

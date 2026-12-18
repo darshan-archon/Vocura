@@ -98,6 +98,13 @@ class FreeSpeech:
                     logging.info("Hybrid speech recognized via Saaras (%s)", self.language_code)
                     return text
         except Exception as exc:
+            # Network failures affect other calls too. Do not let each new
+            # caller pay the full provider timeout during a shared outage.
+            if isinstance(exc, (TimeoutError, ConnectionError, OSError)) and self.keys:
+                try:
+                    await asyncio.wait_for(asyncio.to_thread(pause_key, self.path, self.keys[0], 30), 0.3)
+                except (TimeoutError, sqlite3.Error):
+                    logging.warning("Speech cooldown could not be persisted")
             # No response body, audio, transcript, credentials or exception details in logs.
             logging.warning("Using local speech for the rest of this call (%s)", type(exc).__name__)
             self.keys.clear()

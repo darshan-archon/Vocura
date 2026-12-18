@@ -10,19 +10,24 @@ from collections import Counter
 from pathlib import Path
 import wave
 
-from livekit import rtc
 from acoustics import Classifier, Pattern, WINDOW, LIMITS, HOP
 from providers import model_directory
 
 
-def pcm16(path):
+def pcm16(path, *, offline=False):
     with wave.open(str(path)) as wav:
         assert wav.getnchannels() == 1 and wav.getsampwidth() == 2
         rate = wav.getframerate()
         n = wav.getnframes()
-        frame = rtc.AudioFrame(wav.readframes(n), rate, 1, n)
+        pcm = wav.readframes(n)
         if rate == 16000:
-            return bytes(frame.data)
+            return pcm
+        # The level-only probe needs no native RTC runtime or background
+        # threads. Keep the existing resampler for the ESC-50 comparison.
+        if offline:
+            return audioop.ratecv(pcm, 2, 1, rate, 16000, None)[0]
+        from livekit import rtc
+        frame = rtc.AudioFrame(pcm, rate, 1, n)
         converter = rtc.AudioResampler(rate, 16000, num_channels=1)
         return bytes(rtc.combine_audio_frames(converter.push(frame) + converter.flush()).data)
 
@@ -61,7 +66,7 @@ def evaluate(folder, narrowband=False):
 def speech_levels(path, narrowband):
     """Replay one synthetic voice with controlled gain changes. No new recordings."""
     model = Classifier(model_directory() / "yamnet.tflite")
-    samples = pcm16(path)
+    samples = pcm16(path, offline=True)
     assert len(samples) >= 2 * WINDOW
     # Each half lasts eight seconds. Keep words and timing identical across tests.
     size = 8 * 32000

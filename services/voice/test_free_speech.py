@@ -85,6 +85,17 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await FreeSpeech(env).recognize(PCM), "again")
         self.assertEqual([c.args[0] for c in send.call_args_list], ["first", "second", "second"])
 
+    @patch("free_speech.transcribe", side_effect=[TimeoutError(), "recovered"])
+    async def test_timeout_shared_across_calls_then_recovers(self, send):
+        with patch("free_speech.time.time", return_value=100):
+            with self.assertLogs(level="WARNING"):
+                self.assertIsNone(await FreeSpeech(self.env).recognize(PCM))
+            self.assertIsNone(await FreeSpeech(self.env).recognize(PCM))
+            self.assertEqual(send.call_count, 1)
+        with patch("free_speech.time.time", return_value=131):
+            self.assertEqual(await FreeSpeech(self.env).recognize(PCM), "recovered")
+        self.assertEqual([c.args[0] for c in send.call_args_list], ["first","first"])
+
     @patch("free_speech.transcribe", side_effect=[Rejected(429), "restored"])
     async def test_other_workers_pause_after_rate_limit_then_recover(self, send):
         with patch("free_speech.time.time", return_value=100):

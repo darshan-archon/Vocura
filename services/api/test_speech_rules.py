@@ -151,6 +151,65 @@ class TranscriptRoute(ReceptionApiCase):
                 self.assertEqual(self.packet()["urgency"], "Urgent")
         self.intent.assert_not_called()
 
+    def test_contact_edit_variants_do_not_hide_an_emergency(self):
+        for text in ("please change my emergency contacts", "please change my emergency content",
+                     "मेरा इमरजेंसी कॉनटेक्ट बदलना", "मेरा इमरजीसी कॉनटैक्ट बदलना है"):
+            with self.subTest(text=text):
+                self.reset_call()
+                self.turn(text)
+                self.assertEqual(self.packet()["reason"], "Caller requested staff")
+                self.assertEqual(self.packet()["urgency"], "Routine")
+                self.turn(text + " but I cannot breathe")
+                self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_short_vowel_chest_warning_preempts_offer_or_denial(self):
+        self.reset_call()
+        self.offer()
+        self.turn("मेरे सिने में दर्द है")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.reset_call("hi-IN")
+        self.turn("मेरे सिने में दर्द नहीं है")
+        self.assertEqual(self.packet()["urgency"], "Needs review")
+        self.turn("मेरे सिने में दर्द नहीं है पर मुझे सांस नहीं आ रही")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_truncated_chest_denial_cannot_suppress_second_warning(self):
+        for phrase in ("मेरी चेस्टू पे नहीं है", "मेरीे चेस्ट में पे नहीं है"):
+            self.reset_call("hi-IN")
+            self.turn(phrase)
+            self.assertEqual(self.packet()["urgency"], "Needs review")
+            self.turn(phrase + " लेकिन सांस नहीं आ रही")
+            self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_refusing_cancellation_clears_only_that_request(self):
+        for text in ("No, do not cancel my appointment", "don't cancel it",
+                     "मेरी booking cancel मत करना", "मेरी बुकिंग कैंसल मत करना"):
+            with self.subTest(text=text):
+                self.reset_call()
+                self.db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,target)
+                    VALUES (%s,'cancel','cancel',123)""", (self.call,))
+                self.assertIn("not sent", self.turn(text))
+                self.assertEqual(self.db.execute("SELECT stage, target FROM hospital_sessions WHERE call_id=%s",
+                                                 (self.call,)).fetchone(), ("done", None))
+                self.turn(text + " but I have chest pain")
+                self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.intent.assert_not_called()
+
+    def test_fragment_recovery_never_guesses_a_symptom_or_retries_forever(self):
+        self.reset_call("hi-IN")
+        key = uuid4()
+        response = self.turn("प्रॉल", key)
+        self.assertIn("फिर से", response)
+        self.assertEqual(self.turn("प्रॉल", key), response)
+        self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+        self.turn("अस्पष")
+        self.assertEqual(self.packet()["reason"], "Repeated unclear speech")
+        self.turn("सांस नहीं आ रही")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+
     def test_declared_concern_is_still_screened(self):
         self.intent.return_value = "staff"
         self.turn("I have a cough and something is badly wrong")

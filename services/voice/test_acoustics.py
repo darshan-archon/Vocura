@@ -83,12 +83,20 @@ class WorkflowTests(IsolatedAsyncioTestCase):
     async def test_response_or_takeover_during_check_suppresses_review(self):
         import worker
         import os
-        for action in ("answer","takeover","muted","none"):
+        for action in ("answer","takeover","muted","none","noise","late_reply","late_mute"):
             agent=worker.Receptionist(SimpleNamespace(name="fixture",remote_participants={}),"en-IN",Mock())
             session=Mock(agent_state="listening",user_state="listening")
             publication=Mock(muted=False)
             session.say.return_value.wait_for_playout=AsyncMock()
-            async def change(_):
+            waits = []
+            async def change(delay):
+                waits.append(delay)
+                if action in ("noise", "late_reply", "late_mute"):
+                    session.user_state = "speaking"
+                    if delay == 8 and action == "late_reply":
+                        agent.turn_count += 1
+                    if delay == 8 and action == "late_mute":
+                        publication.muted = True
                 if action=="answer":
                     agent.turn_count+=1
                 if action=="takeover":
@@ -105,6 +113,7 @@ class WorkflowTests(IsolatedAsyncioTestCase):
                 client.return_value.__aenter__.return_value.post=post
                 await agent.audio_check("repeated_sound",publication)
                 self.assertFalse(agent.audio_pending)
-                self.assertEqual(post.await_count,2 if action=="none" else 1)
-                self.assertEqual(session.say.call_count,2 if action=="none" else 1)
+                self.assertEqual(waits, [12, 8] if action in ("noise","late_reply","late_mute") else [12])
+                self.assertEqual(post.await_count, 2 if action in ("none","noise") else 1)
+                self.assertEqual(session.say.call_count, post.await_count)
                 self.assertEqual(post.await_args_list[0].kwargs["json"],{"cue":"repeated_sound"})

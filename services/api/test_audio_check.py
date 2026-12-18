@@ -67,6 +67,49 @@ class CueTests(ControlledMediaCase):
         self.assertEqual(self.post(key,"fading_speech")["action"],"ignore")
         self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s",(self.call,)).fetchone())
 
+    def test_hearing_response_never_confirms_a_booking(self):
+        from uuid import uuid4
+        self.offer()
+        self.post()
+        key = uuid4()
+        first = self.turn("yes", key)
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertEqual(first, self.turn("yes", key))
+        self.assertIn("confirm", first.lower())
+        self.turn("yes confirm")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s",
+                                        (self.call,)).fetchone()[0], 1)
+
+    def test_unrelated_talk_during_check_cannot_continue_workflow(self):
+        self.offer()
+        self.post()
+        self.turn("yes confirm no wait")
+        self.assertEqual(self.db.execute("""SELECT c.paused, c.offered, h.triage_at FROM calls c
+            JOIN handoffs h ON h.call_id=c.id WHERE c.id=%s""", (self.call,)).fetchone(), (True, None, None))
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_hindi_typed_acknowledgement_is_not_booking_consent(self):
+        from uuid import uuid4
+        active = self.client.post("/api/calls", json={"language":"hi-IN"}).json()
+        self.call = active["call"]
+        self.path = f"/internal/calls/{self.call}/audio-check"
+        self.db.execute("UPDATE calls SET language='en-IN' WHERE id=%s", (self.call,))
+        self.offer()
+        self.db.execute("UPDATE calls SET language='hi-IN' WHERE id=%s", (self.call,))
+        key = self.post()["check_id"]
+        answer = self.client.post(f"/api/calls/{self.call}/text", json={
+            "turn_id":str(uuid4()), "secret":active["close_secret"], "text":"हाँ"})
+        answer.raise_for_status()
+        self.assertIn("पुष्टि", answer.json()["reply"])
+        self.assertEqual(self.post(key)["action"], "ignore")
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_check_with_additional_warning_is_urgent(self):
+        self.offer()
+        self.post()
+        self.turn("Yes I can hear you but papa बेहोश हो गए हैं")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+
     def test_simultaneous_timeout_requests_are_idempotent(self):
         from concurrent.futures import ThreadPoolExecutor
         key = self.post()["check_id"]

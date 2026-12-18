@@ -86,8 +86,16 @@ class QueueTests(DeskCase):
         self.sign_in()
         today = self.db.execute("""SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id
             WHERE s.starts::date=(now() AT TIME ZONE 'Asia/Kolkata')::date AND a.status='booked' ORDER BY s.starts LIMIT 2""").fetchall()
-        if len(today) < 2:
-            self.skipTest("no OPD today")
+        # No booked visits may remain after closing time or on a holiday.
+        # Fill gaps in this test class's disposable schema only.
+        for minutes in range(len(today), 2):
+            today.append(self.db.execute("""WITH extra AS (
+                INSERT INTO slots(doctor_id, starts, status)
+                SELECT min(id), (now() AT TIME ZONE 'Asia/Kolkata')::date + time '17:41'
+                    + %s * interval '1 minute', 'booked' FROM doctors RETURNING id)
+                INSERT INTO appointments(slot_id,patient_id,visit_type,source)
+                SELECT extra.id, (SELECT min(id) FROM patients), 'new', 'front desk' FROM extra
+                RETURNING id""", (minutes,)).fetchone())
         # The seeded day fills in as the clock moves, so count those already seen rather than assume none.
         seen = self.db.execute("""SELECT count(*) FROM appointments a JOIN slots s ON s.id=a.slot_id
             WHERE s.starts::date=(now() AT TIME ZONE 'Asia/Kolkata')::date AND a.status='completed'""").fetchone()[0]

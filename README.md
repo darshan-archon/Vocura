@@ -1,5 +1,9 @@
 # Vocura | Hospital reception
 
+[Indian English, overlap and distress checks](docs/OVERLAP.md) covers the matched speech study,
+automatic check-ins, booking consent, and what still needs physical devices. Run
+`python tests/check_running_release.py` before demonstrating a running Compose stack.
+
 [Hinglish setup and measured fallback behavior](docs/HINGLISH.md) covers optional
 Sarvam recognition on both call languages, cumulative credit limits and local recovery.
 
@@ -20,7 +24,7 @@ Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outp
 - [Evaluation index](docs/EVALUATION.md): requirement index, scenario matrix, measured results, limitations, and the [live evaluation](docs/EVALUATION.md#live-evaluation-connected-to-the-hospital-system) of 65 spoken calls (`tests/live/run.sh`). [Consolidation record](docs/CONSOLIDATION.md): what changed on this branch and how it was verified.
 - [.env.example](.env.example): deployment settings and example placeholders.
 
-Local Windows demo for a synthetic outpatient. The patient chooses the next available general medicine slot in India time. A real voice turn passes through LiveKit WebRTC, Sarvam Saaras, FastAPI, local Qwen through Ollama, PostgreSQL and Sarvam Bulbul. The React staff console receives confirmed appointments through authenticated server-sent events.
+Local Windows demo for a synthetic outpatient. The patient chooses the next available general medicine slot in India time. The voice path depends on STT_PROVIDER. Hybrid uses Saaras v4 with local recovery and Piper. Streaming Sarvam uses Saaras v3 and Bulbul. Local mode uses local recognition and Piper. All three use LiveKit, FastAPI and PostgreSQL. Ambiguous turns can use local Qwen through Ollama. The React staff console receives confirmed appointments through authenticated server-sent events.
 
 ## Run from this directory in PowerShell
 

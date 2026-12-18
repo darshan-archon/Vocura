@@ -62,6 +62,7 @@ from notifications import visit_details, reminder_worker
 from visits import update_visit, close_callback, migrate_callbacks, callback_summary
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
+from speech_rules import KEEP_VISIT
 from hindi import clean, localize, normalize_turn, unclear_schedule
 from speech_rules import review_only
 from active_calls import active_calls
@@ -968,7 +969,42 @@ BOOKING_QUESTION = re.compile(r"\b(slots?|available|book|reference)\b")
 BOOKING_HINDI = frozenset("स्लॉट बुक संदर्भ".split())
 
 
-def reply_for(db, turn, offered, paused, language="en-IN"):
+# The first answer to a communication check belongs to that question only.
+# A bare "yes" must never also accept a slot, verify identity or approve a change.
+REPEAT_FRAGMENT = "I could not understand that. Please repeat the whole request or say staff."
+HEARING_ACK = frozenset({
+    "yes", "yes i can", "yes i can hear you", "i can hear you", "i'm here", "i am here",
+    "thank you", "thanks", "हाँ", "हां", "जी", "जी हाँ", "जी हां", "haan", "han", "ji",
+    "सुनाई दे रहा है", "हाँ सुनाई दे रहा है", "हां सुनाई दे रहा है", "haan sunai de raha hai",
+    "आवाज आ रही है", "आवाज़ आ रही है", "मुझे सुनाई दे रहा है",
+})
+
+
+def hearing_reply(db, turn, words, offered, language, previous, review):
+    if clean(turn.text) in HEARING_ACK:
+        # Repeat only a fixed digit prompt, never a prior reply with patient data.
+        for prompt in (VERIFY,) + hospital_desk.DIGIT_PROMPTS:
+            if previous.endswith(prompt):
+                return prompt
+        if language == "hi-IN":
+            return ("धन्यवाद। समय बुक करने के लिए अलग से पुष्टि करें।" if offered else
+                    "धन्यवाद। कृपया अपनी बात फिर से कहें।")
+        return ("Thank you. Please confirm the offered time separately to book." if offered else
+                "Thank you. Please repeat your request.")
+    # No transaction on uncertain speech. Keep free-text safety screening before
+    # ordinary review, including when a warning is buried in a longer answer.
+    text = screening_text(words)
+    if text and not review and not turn_limited.get() and not natural.plain_reply(words):
+        try:
+            intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
+        except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
+            return request_handoff(db, turn.call_id, "Safety screening unavailable")
+        if intent == "staff":
+            return request_handoff(db, turn.call_id, "Urgency or distress")
+    return request_handoff(db, turn.call_id, review or "Unclear response to audio check")
+
+
+def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False):
     words = normalize_turn(turn.text)
     # The model groups clinical concerns and emergencies under "staff".
     # These whole-utterance cases cannot on their own justify an urgent page.
@@ -990,6 +1026,19 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
         return request_handoff(db, turn.call_id, "Needs staff assistance")
+    if not paused and hearing_check:
+        if reason or HUMAN.search(words):
+            return request_handoff(db, turn.call_id, reason or "Caller requested staff")
+        return hearing_reply(db, turn, words, offered, language, previous, review)
+    if not paused and KEEP_VISIT.fullmatch(clean(turn.text)):
+        # Withdraw only a pending cancellation on this call. No hospital
+        # mutation, identity lookup or disclosure of an appointment's status.
+        db.execute("UPDATE return_sessions SET pending_cancel=NULL WHERE call_id=%s AND pending_cancel IS NOT NULL",
+                   (turn.call_id,))
+        db.execute("""UPDATE hospital_sessions SET stage='done', target=NULL, updated_at=now()
+            WHERE call_id=%s AND stage='cancel'""", (turn.call_id,))
+        return ("मैंने रद्द करने का अनुरोध नहीं भेजा है।" if language == "hi-IN" else
+                "I have not sent a cancellation request.")
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
         return SLOW_DOWN
@@ -1228,6 +1277,13 @@ def reply_for(db, turn, offered, paused, language="en-IN"):
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         return "I have cleared that offer. Ask for the next available appointment to start again."
     if intent != "book":
+        # Never infer symptoms from a broken word. After normal safety and
+        # workflow routing, give one retry before requesting a human.
+        if (len(words.split()) == 1 and not natural.plain_reply(words)
+                and words not in {"hello", "hey", "hi", "namaste", "नमस्ते", "हेलो", "हाँ", "हां", "जी"}):
+            if previous == REPEAT_FRAGMENT:
+                return request_handoff(db, turn.call_id, "Repeated unclear speech")
+            return REPEAT_FRAGMENT
         return "How can I help you today?"
     if connected and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
         # Who the appointment is for comes first: the hospital books only for a patient on its records.
@@ -1338,8 +1394,8 @@ def turn_once(turn, started):
             AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
         if not state:
             raise HTTPException(404)
-        recent, used, version = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
-            count(*) FILTER (WHERE decided_by = 'model'), count(*) FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
+        recent, used, version, received = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
+            count(*) FILTER (WHERE decided_by = 'model'), count(*), clock_timestamp() FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
         if turn_snapshot.get() is None:
             turn_snapshot.set(version)
         elif turn_snapshot.get() != version and not state[1]:
@@ -1367,7 +1423,6 @@ def turn_once(turn, started):
             urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
                                    AND resolved_at IS NULL""", (turn.call_id,)).fetchone()
             return {"reply":"","triage":bool(urgent),"awaiting_digits":False,"fallback_after":None}
-        asked = db.execute("SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (turn.call_id,)).fetchone()
         if prior:
             if prior[2] and not db.execute("""SELECT 1 FROM caller_access WHERE id=%s AND used_by=%s
                 AND NOT revoked AND expires_at>now()""",(prior[2],turn.call_id)).fetchone():
@@ -1378,12 +1433,21 @@ def turn_once(turn, started):
                 reply = "This request requires current verification."
         else:
             model_memory.decided.set("rules")
-            reply = reply_for(db, turn, *state)
+            # Serialize with the worker timeout and typed turns under the call lock.
+            # Only a new turn consumes a question. Retries return their original reply.
+            previous, check = db.execute("""SELECT COALESCE(
+                (SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1), ''),
+                EXISTS(SELECT 1 FROM call_events e WHERE e.call_id=%s
+                AND e.kind='audio.check_in' AND NOT EXISTS (
+                    SELECT 1 FROM turns t WHERE t.call_id=e.call_id AND t.at>=e.at)
+                AND NOT EXISTS (SELECT 1 FROM call_events h WHERE h.call_id=e.call_id
+                    AND h.seq>e.seq AND h.kind='handoff.requested'))""", (turn.call_id, turn.call_id)).fetchone()
+            reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
             # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
-            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms) VALUES (%s,%s,%s,%s,
-                (SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s)""",
-                (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, asked[0] if asked else ""),
-                 model_memory.decided.get(),round((time.monotonic()-started)*1000)))
+            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at) VALUES (%s,%s,%s,%s,
+                (SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s)""",
+                (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, previous),
+                 model_memory.decided.get(),round((time.monotonic()-started)*1000),received))
         reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
         fallback_after = None
         handoff = db.execute("SELECT requested_at,triage_at FROM handoffs WHERE call_id=%s", (turn.call_id,)).fetchone()

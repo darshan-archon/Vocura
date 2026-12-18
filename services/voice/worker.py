@@ -172,9 +172,15 @@ class Receptionist(Agent):
                 handle = self.session.say(words, allow_interruptions=True, add_to_chat_ctx=False)
                 await handle.wait_for_playout()
                 await asyncio.sleep(12)
-                if (takeovers != self.takeovers or count != self.turn_count or publication.muted or not self.can_listen()
-                        or self.session.user_state == "speaking"):
+                if takeovers != self.takeovers or count != self.turn_count or publication.muted or not self.can_listen():
                     return
+                # VAD alone can be background talk, coughing or an unfinished
+                # utterance. Give the transcript time to arrive, but never let
+                # an open microphone silently dismiss an unanswered check.
+                if self.session.user_state == "speaking":
+                    await asyncio.sleep(8)
+                    if takeovers != self.takeovers or count != self.turn_count or publication.muted or not self.can_listen():
+                        return
                 outcome = await post({"cue": cue, "check_id": outcome["check_id"]})
                 if outcome["action"] == "review" and takeovers == self.takeovers and not self.human_in_control():
                     self.session.say("मैंने स्टाफ को मदद के लिए बुलाया है।" if self.hindi else
@@ -192,11 +198,11 @@ class Receptionist(Agent):
             return
         self.checked_in = True
         if self.hindi:
-            words = "क्या आप लाइन पर हैं? स्टाफ से बात करने के लिए स्टाफ कहें।"
+            words = "मैं लाइन पर हूँ। स्टाफ से बात करने के लिए स्टाफ कहें।"
             if not phone:
                 words += " आप यहाँ लिख भी सकते हैं।"
         else:
-            words = "Are you still there? Say staff to ask for a person."
+            words = "I am still here. Say staff to ask for a person."
             if not phone:
                 words += " You can also type on this call."
         self.session.say(words,allow_interruptions=True,add_to_chat_ctx=False)

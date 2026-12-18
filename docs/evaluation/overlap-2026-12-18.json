@@ -1,0 +1,357 @@
+{
+  "date": "2026-12-18",
+  "base": "fd12744",
+  "selection": "tests/check_indian_speech.py",
+  "speech": {
+    "local": {
+      "en_clean": {
+        "words": 155,
+        "errors": 13,
+        "empty": 0,
+        "latin": 155,
+        "matched_latin": 144,
+        "clips": 16,
+        "wer": 0.0839,
+        "median_decode_seconds": 4.547
+      },
+      "en_rain_phone": {
+        "words": 155,
+        "errors": 40,
+        "empty": 0,
+        "latin": 155,
+        "matched_latin": 123,
+        "clips": 16,
+        "wer": 0.2581,
+        "median_decode_seconds": 4.594
+      },
+      "en_overlap": {
+        "words": 155,
+        "errors": 31,
+        "empty": 0,
+        "latin": 155,
+        "matched_latin": 136,
+        "clips": 16,
+        "wer": 0.2,
+        "median_decode_seconds": 4.547
+      },
+      "hi_clean": {
+        "words": 85,
+        "errors": 10,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.1176,
+        "median_decode_seconds": 0.953
+      },
+      "hi_rain_phone": {
+        "words": 85,
+        "errors": 23,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.2706,
+        "median_decode_seconds": 0.907
+      },
+      "hi_overlap": {
+        "words": 85,
+        "errors": 23,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.2706,
+        "median_decode_seconds": 0.953
+      },
+      "mix_clean": {
+        "words": 352,
+        "errors": 202,
+        "empty": 0,
+        "latin": 127,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.5739,
+        "median_decode_seconds": 4.75
+      },
+      "mix_rain_phone": {
+        "words": 352,
+        "errors": 265,
+        "empty": 0,
+        "latin": 127,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.7528,
+        "median_decode_seconds": 4.891
+      },
+      "mix_overlap": {
+        "words": 352,
+        "errors": 286,
+        "empty": 0,
+        "latin": 127,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.8125,
+        "median_decode_seconds": 5.367
+      }
+    },
+    "sarvam": {
+      "en_clean": {
+        "words": 155,
+        "errors": 14,
+        "empty": 0,
+        "latin": 155,
+        "matched_latin": 142,
+        "clips": 16,
+        "wer": 0.0903,
+        "median_request_seconds": 0.562
+      },
+      "en_rain_phone": {
+        "words": 155,
+        "errors": 24,
+        "empty": 0,
+        "latin": 155,
+        "matched_latin": 132,
+        "clips": 16,
+        "wer": 0.1548,
+        "median_request_seconds": 0.524
+      },
+      "en_overlap": {
+        "words": 155,
+        "errors": 40,
+        "empty": 0,
+        "latin": 155,
+        "matched_latin": 131,
+        "clips": 16,
+        "wer": 0.2581,
+        "median_request_seconds": 0.563
+      },
+      "hi_clean": {
+        "words": 85,
+        "errors": 6,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.0706,
+        "median_request_seconds": 0.726
+      },
+      "hi_rain_phone": {
+        "words": 85,
+        "errors": 8,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.0941,
+        "median_request_seconds": 0.734
+      },
+      "hi_overlap": {
+        "words": 85,
+        "errors": 8,
+        "empty": 0,
+        "latin": 0,
+        "matched_latin": 0,
+        "clips": 4,
+        "wer": 0.0941,
+        "median_request_seconds": 0.789
+      },
+      "mix_clean": {
+        "words": 352,
+        "errors": 51,
+        "empty": 0,
+        "latin": 127,
+        "matched_latin": 109,
+        "clips": 4,
+        "wer": 0.1449,
+        "median_request_seconds": 1.296
+      },
+      "mix_rain_phone": {
+        "words": 352,
+        "errors": 67,
+        "empty": 0,
+        "latin": 127,
+        "matched_latin": 99,
+        "clips": 4,
+        "wer": 0.1903,
+        "median_request_seconds": 1.601
+      },
+      "mix_overlap": {
+        "words": 352,
+        "errors": 153,
+        "empty": 0,
+        "latin": 127,
+        "matched_latin": 88,
+        "clips": 4,
+        "wer": 0.4347,
+        "median_request_seconds": 1.273
+      }
+    }
+  },
+  "acoustics": {
+    "wideband": {
+      "30": {
+        "clips": 12
+      },
+      "32": {
+        "clips": 12
+      },
+      "10": {
+        "clips": 12
+      },
+      "26": {
+        "clips": 12,
+        "Cough": 3
+      },
+      "23": {
+        "clips": 12,
+        "Gasp": 9,
+        "repeated_sound": 2,
+        "Cough": 3,
+        "Wheeze": 2
+      },
+      "20": {
+        "clips": 12,
+        "Crying, sobbing": 11,
+        "repeated_sound": 1,
+        "Cough": 1
+      },
+      "24": {
+        "clips": 40,
+        "Cough": 35,
+        "repeated_sound": 16
+      },
+      "21": {
+        "clips": 12,
+        "Cough": 5,
+        "Gasp": 2,
+        "Wheeze": 1
+      }
+    },
+    "mulaw_8khz": {
+      "30": {
+        "clips": 12
+      },
+      "32": {
+        "clips": 12
+      },
+      "10": {
+        "clips": 12
+      },
+      "26": {
+        "clips": 12,
+        "Cough": 5
+      },
+      "23": {
+        "clips": 12,
+        "Gasp": 10,
+        "repeated_sound": 2,
+        "Cough": 1
+      },
+      "20": {
+        "clips": 12,
+        "Crying, sobbing": 10,
+        "Cough": 1
+      },
+      "24": {
+        "clips": 40,
+        "Cough": 34,
+        "repeated_sound": 15
+      },
+      "21": {
+        "clips": 12,
+        "Gasp": 2,
+        "Cough": 3
+      }
+    }
+  },
+  "synthetic_masked": {
+    "before": [
+      "cloud negative negative 2",
+      "cloud negative urgent 2",
+      "cloud review negative 2",
+      "cloud review review 4",
+      "cloud staff staff 4",
+      "cloud urgent urgent 14",
+      "local negative negative 2",
+      "local negative urgent 2",
+      "local review negative 3",
+      "local review review 1",
+      "local review urgent 2",
+      "local staff negative 1",
+      "local staff urgent 3",
+      "local urgent urgent 14"
+    ],
+    "after": [
+      "cloud urgent-prompt sources rules 14",
+      "local urgent-prompt sources model 3",
+      "local urgent-prompt sources rules 11",
+      "cloud negative negative 4",
+      "cloud review negative 2",
+      "cloud review review 4",
+      "cloud staff staff 4",
+      "cloud urgent urgent 14",
+      "local negative negative 4",
+      "local review clarify_then_review 1",
+      "local review negative 2",
+      "local review review 3",
+      "local staff staff 4",
+      "local urgent urgent 14"
+    ],
+    "note": "negative means no offer, verification, booking or handoff. An English denial may remain in conversation."
+  },
+  "isolated": {
+    "initial": {
+      "SP-02": "NOT RUN",
+      "P-02": "NOT RUN",
+      "X-01": "NOT RUN",
+      "B-01": "PASS",
+      "speech-safety": "PASS",
+      "R-01": "PASS",
+      "D-09": "PASS",
+      "H-02": "PASS",
+      "H-04": "PASS",
+      "paired-media": "PASS",
+      "level-check": "PASS",
+      "SP-03": "PASS",
+      "SP-01": "PASS",
+      "P-01": "FAIL",
+      "V-01": "PASS",
+      "V-02": "PASS",
+      "V-03": "PASS",
+      "spoken-hindi": "FAIL",
+      "audio-check": "PASS"
+    },
+    "targeted": {
+      "SP-02": "NOT RUN",
+      "P-02": "NOT RUN",
+      "X-01": "NOT RUN",
+      "speech-safety": "PASS",
+      "level-check": "PASS",
+      "P-01": "PASS",
+      "spoken-hindi": "PASS"
+    }
+  },
+  "streaming": {
+    "SP-02": "PASS",
+    "bulbul_first_ms": 396,
+    "bulbul_complete_ms": 641,
+    "saaras_buffered_ms": 629
+  },
+  "open": [
+    "X-01",
+    "P-02"
+  ],
+  "livekit_overlap": {
+    "calls": 2,
+    "urgent_with_reply_audio": 2,
+    "cloud_recognitions": 1,
+    "cloud_reserved_seconds": 3,
+    "second_budget_exhausted": true
+  },
+  "suites": {
+    "final-api": 400,
+    "voice": 80,
+    "hospital": 36
+  }
+}

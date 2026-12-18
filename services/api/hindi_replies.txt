@@ -143,6 +143,8 @@ I could not confirm the outcome of that request. | उस अनुरोध क
 Your request is still being processed. | आपका अनुरोध अभी प्रक्रिया में है।
 I will not make another booking on my own. | अपने आप कोई दूसरी बुकिंग नहीं की जाएगी।
 Say speak to staff and they will check. | कहें, स्टाफ से बात कराएँ, वे जाँच कर देंगे।
+I could not understand that. | मुझे समझ नहीं आया।
+Please repeat the whole request or say staff. | कृपया पूरी बात फिर से कहें या स्टाफ बोलें।
 How can I help you today? | आज मैं आपकी क्या मदद कर सकती हूँ?
 Please choose General medicine with Dr Rao or Eye clinic with Dr Shah. | कृपया डॉ राव के साथ जनरल मेडिसिन या डॉ शाह के साथ नेत्र क्लिनिक चुनें।
 There are no available slots for those preferences. | आपकी पसंद के अनुसार कोई समय उपलब्ध नहीं है।
