@@ -82,12 +82,12 @@ Example (sanitised):
 ```text
 id: b41.e305
 event: call
-data: {"seq": 305, "call": "<call uuid>", "kind": "handoff.alerted", "at": "2026-12-12T05:20:00+00:00", "detail": {"nurse": "<nurse login>", "fallback": false}}
+data: {"seq": 305, "call": "<call uuid>", "kind": "handoff.alerted", "at": "2026-12-12T05:20:00+00:00", "detail": {"desks": true}}
 ```
 
 `GET /api/staff/calls/{call}/timeline` returns `{call, events: [...], fields: {intake, returnPurpose}}` for reception and supervisors: the newest 500 visible events for this call in sequence order, role-masked, plus the extracted intake fields (the preferred name only for supervisors). 404 for an unknown call.
 
-Audited event kinds (`audit.py`): `turn.received knowledge.answered knowledge.abstained knowledge.conflict handoff.requested handoff.alerted handoff.accepted handoff.token_issued handoff.joined handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded booking.failed booking.unknown booking.reconciled notification.queued notification.failed`. The log refuses unknown kinds and any key whose name looks like a code, token, secret or password. The stream and timeline expose the fields in `staff_stream.SHOWN`. Supervisors also see the fixed category `booking_transaction_failed` for unknown booking outcomes. This applies to historical events with free-text reasons.
+Selected audited event kinds (`audit.py`): `turn.received knowledge.answered knowledge.abstained knowledge.conflict handoff.requested handoff.alerted handoff.accepted handoff.token_issued handoff.joined handoff.confirmed handoff.page_failed handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded booking.failed booking.unknown booking.reconciled notification.queued notification.failed`. The log refuses unknown kinds and any key whose name looks like a code, token, secret or password. The stream and timeline expose the fields in `staff_stream.SHOWN`. Supervisors also see the fixed category `booking_transaction_failed` for unknown booking outcomes. This applies to historical events with free-text reasons.
 
 ## Handoff status and takeover
 
@@ -107,6 +107,32 @@ Failed communication, an unconfirmed timeout or sustained loss releases ownershi
 and alerts the shared desk again. A stale audio report cannot release the new attempt. An ended call
 stays reviewable. An outcome requires a separate staff action. See [the recovery checklist](RECOVERY_PASS.md)
 for deadlines, pager delivery limits and evidence.
+
+### Urgent admission, retries and operations
+
+A queued caller may send `/urgent` while `/wait` finishes. A successful request raises
+the same live queue entry once and creates the urgent handoff even when no room is free.
+A client receiving `admitted: true` must use the returned token. Do not reuse the
+original queued response as a media grant. An expired or closed call cannot rejoin via
+a queue retry. The phone adapter retains an unconfirmed urgent keypress for another
+hold redirect in the same process.
+
+A fresh urgent report can upgrade an active handoff without ejecting a joined responder.
+During staff control a new text turn still receives deterministic warning checks.
+Ordinary automation remains suspended. A new urgent episode after resolution archives
+the previous episode. A repeated typed turn keeps its original ID and cannot by itself
+reopen an episode. Queue history and the event stream share the staff field allowlist.
+
+An uncaught PostgreSQL operational error returns HTTP 503 with an unconfirmed outcome
+and `Cache-Control: no-store`. A dropped response alone cannot establish rollback.
+Reconcile the original request before starting another operation.
+
+`GET /api/staff/operations` and `GET /internal/metrics` include `handoffs` with
+counts of unresolved urgent calls awaiting communication confirmation
+(`urgentUnconfirmed`), unresolved ended urgent calls (`urgentFollowUp`) and open
+screening failures (`screeningReview`). The first requires staff pickup or a communication
+check, the second needs human review after hang-up and the third needs manual screening.
+See [the failure probes and measured limits](RELIABILITY_PASS.md).
 
 ## Integrations the API consumes
 

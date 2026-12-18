@@ -6,6 +6,15 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Urgent calls and service recovery
+
+The [18 December reliability pass](RELIABILITY_PASS.md) covers all eight rows below.
+API discovery passed 386 tests, hospital discovery 36, voice discovery 73 and benchmark
+tests 3. The 175-row runner passed 161 with zero failures and 14 separate cases. Eleven
+of those cases passed locally using the separate integration harness. SP-02, P-02 and
+X-01 remain external. Additional probes are outside the matrix. The full free run
+caught a Hindi contact-edit false alarm. The targeted replay passed after correction.
+
 ## Voice reliability follow-up
 
 On 18 December 2026 the [worker and transcript review](RECOVERY_PASS.md#voice-delivery-and-privacy-review)
@@ -207,14 +216,14 @@ Reports land in `tests/live/out/` (`report-speech.md`, `results-speech.json` wit
 
 | Req | Challenge requirement | Scenarios passing (all automated evidence types) | Not run | Status |
 |---|---|---|---|---|
-| 01 | Live voice | 5 | 3 | External verification pending |
-| 02 | Persistent patient journey | 33 | 0 | Automated evidence available |
-| 03 | Hospital tools | 56 | 0 | Automated evidence available |
-| 04 | Grounded knowledge | 22 | 0 | Automated evidence available |
-| 05 | Clinical safety | 42 | 0 | Automated evidence available |
-| 06 | Human handoff | 33 | 1 | External verification pending |
-| 07 | Multilingual service | 23 | 0 | Automated evidence available |
-| 08 | Supervisor dashboard | 24 | 0 | Automated evidence available |
+| 01 | Live voice | 5 | 3 | Local room and simulated phone passed. SP-02, P-02 and X-01 pending |
+| 02 | Persistent patient journey | 33 | 0 | Replay and verification checked |
+| 03 | Hospital tools | 56 | 0 | Booking and hospital simulator checked |
+| 04 | Grounded knowledge | 22 | 0 | API suite rerun |
+| 05 | Clinical safety | 42 | 0 | Warning and denial regression tests passed |
+| 06 | Human handoff | 33 | 1 | Chrome takeover passed. X-01 pending |
+| 07 | Multilingual service | 23 | 0 | Synthetic routing passed. Mixed speech remains weak |
+| 08 | Supervisor dashboard | 24 | 0 | Desk event filtering and operation counts checked |
 
 ## 2. Scenario matrix
 
