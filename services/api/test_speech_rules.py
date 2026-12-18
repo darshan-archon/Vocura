@@ -165,7 +165,7 @@ class TranscriptRoute(ReceptionApiCase):
 
     def test_unclear_voice_is_urgent_verification_without_model_even_with_pending_offer(self):
         from triage import UNCLEAR
-        for words in ("लेरी जेस्ट में तेल है", "मुझे बिंग में प्रॉब्लम है", "मुझे बिडिंग में प्रॉब्लम है",
+        for words in ("मेरी च्यास् में पेन है", "मेरी जशवी पेन है", "मेरी चस में पेन है", "लेरी जेस्ट में तेल है", "मुझे बिंग में प्रॉब्लम है", "मुझे बिडिंग में प्रॉब्लम है",
                       "मैरी जस्ट में पेन है", "मुझे बीटिंग में प्रॉब्लम है"):
             with self.subTest(words=words):
                 self.reset_call()
@@ -194,6 +194,13 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertIn("112", self.turn("मुझे बिंग में प्रॉब्लम नहीं है लेकिन सांस नहीं आ रही"))
         self.assertEqual(self.packet()["reason"], "Urgency or distress")
 
+    def test_noisy_warning_cannot_be_assumed_to_be_a_denial(self):
+        for text in ("पापा बेहुश हो गए हैं","मुझे ब्रीदिंग प्रॉब्लम मिली है"):
+            self.reset_call("hi-IN")
+            self.turn(text)
+            self.assertEqual(self.packet()["urgency"],"Urgent")
+        self.intent.assert_not_called()
+
     def test_short_vowel_chest_warning_preempts_offer_or_denial(self):
         self.reset_call()
         self.offer()
@@ -207,7 +214,7 @@ class TranscriptRoute(ReceptionApiCase):
         self.intent.assert_not_called()
 
     def test_truncated_chest_denial_cannot_suppress_second_warning(self):
-        for phrase in ("मेरी चेस्टू पे नहीं है", "मेरीे चेस्ट में पे नहीं है"):
+        for phrase in ("मेरी जशम प नहीं है","मुझे बीडिंग प्राब्लम नहीं है", "मेरी चेस्टू पे नहीं है", "मेरीे चेस्ट में पे नहीं है", "मेरी जस्ू पे नहीं है", "मेरीे चेस्म पे नहीं है"):
             self.reset_call("hi-IN")
             self.turn(phrase)
             self.assertEqual(self.packet()["urgency"], "Needs review")
@@ -228,6 +235,17 @@ class TranscriptRoute(ReceptionApiCase):
                 self.turn(text + " but I have chest pain")
                 self.assertEqual(self.packet()["urgency"], "Urgent")
         self.intent.assert_not_called()
+
+    def test_split_speech_fragments_and_contact_edits(self):
+        self.reset_call("hi-IN")
+        self.assertIn("फिर से",self.turn("ब प्रॉ"))
+        self.turn("ब प्रॉ")
+        self.assertEqual(self.packet()["reason"], "Repeated unclear speech")
+        self.reset_call()
+        self.turn("The peace changed my emergency contacts.")
+        self.assertEqual(self.packet()["urgency"],"Routine")
+        self.turn("The peace changed my emergency contacts but my son is not breathing")
+        self.assertEqual(self.packet()["urgency"],"Urgent")
 
     def test_fragment_recovery_never_guesses_a_symptom_or_retries_forever(self):
         self.reset_call("hi-IN")

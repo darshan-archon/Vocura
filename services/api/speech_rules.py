@@ -23,6 +23,9 @@ COUGH_ONLY = re.compile(
     r"(?:mujhe )?kha+nsi (?:hai|aa rahi hai|ho rahi hai)"
 )
 CONTACT = re.compile(
+    # The speech decoder can split "please change" into "the peace changed".
+    # Only a complete contact edit is eligible. Keep any additional clause.
+    r"(?:the peace changed|please changed|changed) my emergency contacts?|"
     r"(?:(?:please|can i|how do i|i need to|i want to) )?(?:change|add|update|edit|remove) "
     r"(?:my |the )?emergency (?:contacts?|content)(?: number| details)?(?: please)?|"
     r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|(?:इमरजेंसी|इमरजीसी) (?:कॉन्टैक्ट|कांटैक्ट|कॉनटैक्ट|कॉनटेक्ट))(?: नंबर| number)? "
@@ -38,7 +41,7 @@ DENIED_ONLY = re.compile(
     # Local spellings observed under phone noise. Only an explicit denial
     # of the complete phrase belongs in the ordinary clinical review queue.
     r"(?:my )?chest is not pain|"
-    r"(?:मुझे )?(?:बीडिंग|ब्रीडिंग|ब्रिदिंग) प्रॉब्लम नहीं है|"
+    r"(?:मुझे )?(?:बीडिंग|ब्रीडिंग|ब्रिदिंग) (?:प्रॉब्लम|प्राब्लम) नहीं है|"
     # Saaras keeps the English symptom in Latin script and the denial in Hindi.
     r"(?:(?:मुझे|mujhe) )?breathing (?:(?:में|mein|me) )?(?:(?:कोई|koi) )?problem "
     r"(?:नहीं|नही|nahi|nahin|nhi) (?:है|hai)|"
@@ -62,7 +65,7 @@ KEEP_VISIT = re.compile(
 
 # Local speech can truncate "pain" to "पे". This is a review only, and
 # requires both a chest-like noun and a complete negation, with no extra clause.
-UNCLEAR_DENIAL = re.compile(r"(?:मेरी[ीे]?|मेरे|मुझे) चेस्टू?(?: में)? पे नहीं है")
+UNCLEAR_DENIAL = re.compile(r"(?:मेरी[ीे]?|मेरे|मुझे) (?:चेस्टू?|चेस्म|जस्ू|जशम)(?: में)? पे? नहीं है")
 
 
 def review_only(text):
@@ -87,7 +90,7 @@ MIXED_URGENT = re.compile(
     r"(?:^| )(?:can t breathe|not able to breathe|unable to breathe|"
     r"(?<!not )(?<!never )(?<!hasn't )(?<!haven't )stopped breathing|"
     r"(?:has |have |there is )?no pulse(?=$| (?:now|and|please|help|but)(?: |$))|"
-    r"(?:behosh|behosh ho|बेहोश ho) (?:hai|hain|gaya|gayi|gaye|है|हैं|गया|गई)|"
+    r"बेहुश हो (?:गए|गयी|गई|गया)|(?:behosh|behosh ho|बेहोश ho) (?:hai|hain|gaya|gayi|gaye|है|हैं|गया|गई)|"
     rf"{BREATH} (?:band|बंद) (?:hai|हो गई|ho gayi|ho gai|है))(?: |$)|"
     # The local decoder can emit two vowel signs in this loanword.
     r"(?:^| )(?:बृिदिंग|ब्रिदिंग|ब्रीडिंग) में प्रॉब्लम है(?: |$)|"
@@ -109,6 +112,9 @@ MIXED_URGENT = re.compile(
 # utterances must take the normal screening path. A false match is still
 # possible (e.g. a literal reference to Bing), so tell the desk to verify.
 UNCERTAIN_WARNING = re.compile(
+    # Masked Hindi/English audio sometimes loses the final consonants of
+    # "chest". Escalate these full spoken reports for human verification.
+    r"(?:मेरी|मेरे) (?:(?:चस|च्यास्) में|जशवी) पेन है|"
     r"(?:मेरी|मेरे|लेरी|मैरी) (?:जेस्ट|जस्ट|चेस्ट|चस्ट) में (?:तेल|पेन|पीन) है|"
     r"मुझे (?:बिंग|बींग|बिडिंग|बीडिंग|बीटिंग|ब्रीडिंग) में (?:प्रॉब्लम|प्राब्लम|problem) है"
 )

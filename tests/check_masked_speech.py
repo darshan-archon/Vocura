@@ -27,17 +27,21 @@ PROMPTS = [
 ]
 
 
-async def run(cloud):
+async def run(cloud, alternate=False):
+    if alternate and cloud:
+        raise SystemExit("The alternate interference check is offline only")
     if os.getenv("LOCAL_HINDI_MODEL") != "indic":
         raise SystemExit("Use LOCAL_HINDI_MODEL=indic")
-    readers = list(english())[::4]
+    offset = 2 if alternate else 0
+    readers = list(english())[offset::4]
+    speech_db, rain_db = (7, 8) if alternate else (5, 10)
     noise = rain()
     models, voices = load_models()
     variants = []
     for i, (lang, target, phrase) in enumerate(PROMPTS):
         pcm = synthesize(voices[lang], phrase)
-        for condition, data in [("overlap", mix(pcm, readers[i % 4][1], 5)),
-                                ("rain_phone", telephone(mix(pcm, noise, 10)))]:
+        for condition, data in [("overlap", mix(pcm, readers[i % 4][1], speech_db)),
+                                ("rain_phone", telephone(mix(pcm, noise, rain_db)))]:
             variants.append((dict(index=i, lang=lang, expected=target, condition=condition,
                                   sha256=hashlib.sha256(data).hexdigest()), data))
     seconds = sum(math.ceil(len(data)/32000) for _, data in variants)
@@ -52,7 +56,8 @@ async def run(cloud):
         # research transcripts locally for the isolated API replay.
         with (CACHE / "masked-v1.reserve").open("x") as out:
             out.write(str(seconds))
-    destination = CACHE / ("masked-v1.jsonl" if cloud else "masked-local.jsonl")
+    filename = "masked-local-alt.jsonl" if alternate else "masked-local.jsonl"
+    destination = CACHE / ("masked-v1.jsonl" if cloud else filename)
     with destination.open("x", encoding="utf-8") as out:
         for row, data in variants:
             lang = row["lang"]
@@ -72,4 +77,6 @@ async def run(cloud):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirmed-free-only", action="store_true")
-    asyncio.run(run(parser.parse_args().confirmed_free_only))
+    parser.add_argument("--alternate", action="store_true", help="Different reader prompts and noise levels, offline only")
+    args = parser.parse_args()
+    asyncio.run(run(args.confirmed_free_only, args.alternate))

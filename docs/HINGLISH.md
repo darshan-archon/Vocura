@@ -2,6 +2,8 @@
 
 18 December 2026 · `darshan-archon/Vocura` · base `5986a0d`
 
+See the [short-turn and noisy speech follow-up](SPEECH_LATENCY.md) for the latest measurements and limitations.
+
 ## Synthetic demo setup
 
 Use [the prepared local models](OFFLINE_CHECKS.md), including IndicConformer. In the
@@ -25,17 +27,19 @@ The separate streaming `STT_PROVIDER=sarvam` mode does not use this ceiling.
 - Hindi calls use [Saaras v4 REST](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe)
   in `codemix` mode with `hi-IN`. An English browser can also be used to speak Hinglish.
   The explicit auto option sends eligible English-interface turns with `language_code=unknown`.
-  It is off by default. Recognition can switch scripts without changing the selected
-  reply language. Piper handles playback locally.
+  It is off by default. When enabled, two distinct Hindi-script words in a cloud
+  response hint Hindi code mixing on the very next utterance if it lasts at least
+  eight seconds and arrives within 45 seconds. Short replies keep automatic detection.
+  Recognition can switch scripts without changing the selected reply language. Piper handles playback locally.
 - Hybrid uses the complete finished utterance. Enabling it sends eligible audio,
   including pure English or pure Hindi, to Sarvam. The worker inhibits new uploads
   while it knows a digit response is expected, transfer polling is unconfirmed or a
   human has control. This guard cannot retract a request already sent or recognize
-  unsolicited credentials before transcription. A typed prompt or worker restart
-  may not set the spoken digit flag. Use synthetic callers only.
+  unsolicited credentials before transcription. Before each hybrid upload the worker
+  checks server-side privacy state, including typed prompts. Use synthetic callers only.
 - A shared SQLite transaction reserves seconds rounded up per attempt before sending.
   Missing keys, unavailable storage, an exhausted budget or a turn of 30 seconds or
-  longer use the local decoder. One four-second deadline covers both keys. Only an
+  longer use the local decoder. Both keys share two seconds for turns under eight seconds and four seconds otherwise. Only an
   explicit 402 permits trying the other key. Timeouts can still consume credits.
   Local fallback decodes the original audio and delivers one final transcript.
 - Workers sharing the ledger pause a key after 429 or 5xx for 30 seconds and after

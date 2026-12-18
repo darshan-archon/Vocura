@@ -25,6 +25,20 @@ try {
   await page.locator('.help-urgent').waitFor()
   assert.equal(dialCount,2)
   await page.getByText(/Voice reception hasn’t connected/).waitFor()
+  // An existing routine handoff isn't proof of urgent routing.
+  await page.route('**/api/calls/*/assist', route => route.fulfill({
+    json:{attempt:'routine',phase:'requested',urgentRecorded:false}
+  }),{times:1})
+  await page.locator('.help-urgent').click()
+  await page.getByText(/Urgent request unconfirmed/).waitFor()
+  // A silent transport should not hold the urgent control for a normal 20s turn.
+  await page.route('**/api/calls/*/assist',async route => {
+    await new Promise(resolve => setTimeout(resolve, 6000))
+    await route.abort().catch(() => {})
+  },{times:1})
+  await page.locator('.help-urgent').click()
+  await page.getByText(/Sending urgent request/).waitFor()
+  await page.getByText(/Urgent request unconfirmed/).waitFor({timeout:5500})
   await page.route('**/api/calls/*/assist', async route => {
     const response = await route.fetch()
     assert.equal((await response.json()).urgentRecorded,true)

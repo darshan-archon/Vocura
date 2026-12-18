@@ -407,6 +407,11 @@ async def entry(ctx: agents.JobContext):
         **({"aec_warmup_duration":0.0} if phone else {}),
     )
     receptionist = Receptionist(ctx.room, language, vad)
+    if hasattr(recognizer, "allow_short"):
+        # Read only simple state flags on the decoder thread. Private and
+        # verification prompts keep the original full-context recognition.
+        recognizer.allow_short = lambda: (receptionist.transfer_known and not receptionist.private
+                                         and not receptionist.awaiting_digits)
     if getattr(recognizer, "cloud", None) is not None:
         recognizer.cloud.allowed = receptionist.cloud_allowed
         recognizer.cloud.authorize = receptionist.authorize_audio

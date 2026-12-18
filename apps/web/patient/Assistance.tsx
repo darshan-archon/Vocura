@@ -38,7 +38,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
   const label = (en:string, hindi:string) => hi ? hindi : en
   async function send(path:string, fields:Record<string, unknown>) {
     const res = await fetch('/api/calls/' + access.call + '/' + path, {
-      method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(20000),
+      method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(fields.action === 'urgent' ? 3500 : 20000),
       body: JSON.stringify({secret:access.secret, ...fields})
     })
     if (!res.ok) throw Error()
@@ -61,7 +61,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
         ? !result?.ended && typeof result?.message === 'string' && result.message.trim() &&
           ((result.waiting === true && !result.admitted && Number.isInteger(result.position) && result.position > 0) ||
            (result.admitted === true && !result.waiting && typeof result.token === 'string' && result.token.trim()))
-        : typeof result?.attempt === 'string' && result.attempt.trim() &&
+        : (!urgent || result?.urgentRecorded === true) && typeof result?.attempt === 'string' && result.attempt.trim() &&
           ['requested','fallback','accepted','checking_audio','connected','connection_lost'].includes(result.phase)
       if (!recorded) throw Error()
       if (urgent) {

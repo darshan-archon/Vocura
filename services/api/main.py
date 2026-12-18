@@ -1478,7 +1478,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if intent != "book":
         # Never infer symptoms from a broken word. After normal safety and
         # workflow routing, give one retry before requesting a human.
-        if (len(words.split()) == 1 and not natural.plain_reply(words)
+        # A stray consonant plus a clipped consonant cluster can be one
+        # broken Hindi word. Do not treat it as a complete two-word request.
+        fragment = len(words.split()) == 1 or re.fullmatch(r"[क-ह] [क-ह]्[क-ह][ा-ौ]?",words)
+        if (fragment and not natural.plain_reply(words)
                 and words not in {"hello", "hey", "hi", "namaste", "नमस्ते", "हेलो", "हाँ", "हां", "जी"}):
             if previous == REPEAT_FRAGMENT:
                 return request_handoff(db, turn.call_id, "Repeated unclear speech")

@@ -4,6 +4,7 @@ from contextlib import closing
 import logging
 import math
 import os
+import re
 import sqlite3
 import time
 
@@ -12,6 +13,13 @@ from sarvam_keys import tag
 from sarvam_rest import Rejected, transcribe
 
 TURN_TIMEOUT = 4.0
+SHORT_TIMEOUT = 2.0
+# Two distinct Hindi-script words, not just punctuation or a spoken number.
+HINDI_WORD = re.compile(r"[अ-हक़-य़][ऀ-ॣ]*")
+
+
+def hindi_context(text):
+    return len(set(HINDI_WORD.findall(text))) >= 2
 
 
 class ExhaustedKey(Exception):
@@ -51,6 +59,7 @@ class FreeSpeech:
     """One instance per call. Never read the streaming provider's general billing keys."""
     def __init__(self, env=os.environ, *, language_code="hi-IN"):
         self.language_code = language_code
+        self.hindi_until = 0.0
         self.expansion = language_code == "hi-IN" and env.get("VOCURA_HI_EXPANSION") == "1"
         self.allowed = lambda: True
         self.authorize = None
@@ -63,11 +72,19 @@ class FreeSpeech:
             self.limit = 0
 
     async def recognize(self, pcm):
+        # A language hint is local to this call and consumed by the next
+        # utterance only. Never pin short replies, codes or a later caller.
+        language = self.language_code
+        if language == "unknown" and len(pcm) >= 8*32000 and time.monotonic() < self.hindi_until:
+            language = "hi-IN"
+        self.hindi_until = 0.0
         if not self.keys or len(pcm) % 2 or not 0 < len(pcm) < 30 * 32000 or not self.allowed():
             return None
         try:
             # One deadline for the entire utterance including a possible 402 failover.
-            async with asyncio.timeout(TURN_TIMEOUT):
+            budget = min(TURN_TIMEOUT, SHORT_TIMEOUT) if len(pcm) < 8*32000 else TURN_TIMEOUT
+            deadline = asyncio.get_running_loop().time() + budget
+            async with asyncio.timeout_at(deadline):
                 upload = None
                 while self.keys:
                     key = self.keys[0]
@@ -92,8 +109,11 @@ class FreeSpeech:
                     if self.authorize and (not await self.authorize() or not self.allowed()):
                         return None
                     try:
-                        text = await asyncio.to_thread(transcribe, key, upload, timeout=TURN_TIMEOUT,
-                                                       language_code=self.language_code)
+                        remaining = deadline - asyncio.get_running_loop().time()
+                        if remaining <= 0:
+                            raise TimeoutError()
+                        text = await asyncio.to_thread(transcribe, key, upload, timeout=remaining,
+                                                       language_code=language)
                     except Rejected as exc:
                         if exc.status in (401, 403, 429) or exc.status >= 500:
                             delay = 300 if exc.status in (401, 403) else 30
@@ -108,7 +128,9 @@ class FreeSpeech:
                     if (len(text) > 3000 or not any(ch.isalnum() for ch in text)
                             or any(ord(ch) < 32 and not ch.isspace() for ch in text)):
                         return None
-                    logging.info("Hybrid speech recognized via Saaras (%s)", self.language_code)
+                    if self.language_code == "unknown" and hindi_context(text):
+                        self.hindi_until = time.monotonic() + 45
+                    logging.info("Hybrid speech recognized via Saaras (%s)", language)
                     return text
         except Exception as exc:
             # Network failures affect other calls too. Do not let each new

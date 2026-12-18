@@ -58,7 +58,24 @@ def load_models(*, cpu_threads=4):
     return decoder, voices
 
 
-def reuse_first_window(model):
+# Whisper Small uses 100 frames per second. Keep two seconds of trailing
+# context even at the short-turn limit. Never shorten real input samples.
+SHORT_SAMPLES = 8 * 16000
+SHORT_FRAMES = 1000
+
+
+def clear_short_turn(audio):
+    """Keep full context on low-contrast audio. This cannot identify speakers."""
+    if not 16000 <= len(audio) <= SHORT_SAMPLES:
+        return False
+    # Power in 20 ms blocks. Ignore edge outliers and require 28 dB
+    # between quiet and strong frames. One PCM count bounds the floor.
+    frames = audio[:len(audio)//320*320].reshape(-1,320)
+    quiet, strong = np.percentile(np.mean(frames**2, axis=1), [10,90])
+    return bool(strong >= (quiet + 1 / 32768**2) * 10**2.8)
+
+
+def reuse_first_window(model, *, short=False):
     """Share exactly one identical encoder input between detection and transcription.
 
     The shallow handle owns the hook, never the shared model. A different
@@ -71,7 +88,16 @@ def reuse_first_window(model):
     def encode(features):
         nonlocal first
         if first is None:
-            output = model.encode(features)
+            # CTranslate2 can encode variable lengths. Only shorten the
+            # standard 30 s window of a known short, single-window utterance.
+            # Other backends and longer utterances keep the original path.
+            if short and features.shape[-1] == 3000:
+                try:
+                    output = model.encode(features[..., :SHORT_FRAMES])
+                except (RuntimeError, ValueError):
+                    output = model.encode(features)
+            else:
+                output = model.encode(features)
             first = (features.copy(), output)
             return output
         if np.array_equal(features, first[0]):
@@ -88,6 +114,7 @@ class LocalRecognizer(stt.STT):
         self.language = 'hi' if language.startswith('hi') else 'en'  # fixed per call, like the Sarvam configuration
         self.decoder = decoder
         self.cloud = cloud
+        self.allow_short = lambda: True
 
     @staticmethod
     def _samples(frame):
@@ -103,9 +130,13 @@ class LocalRecognizer(stt.STT):
         # A browser can start in English while the caller is speaking Hindi.
         # Only the opt-in bilingual fallback pays for a language probe. Keep
         # verification turns on their configured decoder. Never combine guesses.
-        if (self.language == "en" and detect_hindi
-                and isinstance(self.decoder, dict) and isinstance(self.decoder.get("hi"), IndicHindi)):
-            decoder = reuse_first_window(decoder)
+        bilingual = (self.language == "en" and detect_hindi and isinstance(self.decoder, dict)
+                     and isinstance(self.decoder.get("hi"), IndicHindi))
+        short = (self.language == "en" and (self.cloud is None or detect_hindi)
+                 and self.allow_short() and clear_short_turn(audio))
+        if bilingual or short:
+            decoder = reuse_first_window(decoder, short=short)
+        if bilingual:
             try:
                 # Whisper's segment decoder excludes the trailing boundary
                 # frame. Match its first window for language ID so both

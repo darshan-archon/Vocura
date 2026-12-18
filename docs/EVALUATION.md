@@ -6,6 +6,17 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Emergency latency and mixed-language speech · 19 December 2026
+
+[Decision log, public data and limitations](SPEECH_LATENCY.md) · [Per-call timing](evaluation/short-turns.csv). The source suites passed 445 API and 90 voice tests. The browser production build passed. The scenario index passed 161 and left 14 unrun. Counts overlap.
+
+| Requirements | Evidence | Result |
+| --- | --- | --- |
+| 01, 06, 08 | `tests/browser/sustained.py`, synthetic English audio | Seven waves with a trial window and three waves with the final audio guard. All 30 rooms returned audio and captions. All 20 warnings and ten queued priority calls were urgent. No bookings. Median time to observe urgent status was 4.948 s in the trial and 3.992 s in the smaller final run. |
+| 05, 06, 07 | `test_speech_rules.py`, `check_masked_calls.py` | First replay passed. Alternate interference replay failed one denial, which became a positive warning in transcription. Both replays routed 14/14 warnings by rules. No real distress recordings. |
+| 01, 07 | `test_free_speech.py`, `tests/check_mix_modes.py` | Local deadline, privacy and contextual language selection checks passed. Cached scores favor Hindi mode on the noisy mixed set. The new live comparison returned HTTP 403 and yielded no new cloud scores. |
+| 02, 03, 05, 06, 08 | `tests/browser/lost-responses.mjs`, `recovery.mjs`, `check_routing.py` | Routine attempt cannot confirm urgency. Chrome passed stalled and dropped responses, mic denial, desk takeover and backup. 116 routing fixtures passed. |
+
 ## Safety and recovery follow-up · 18–19 December 2026
 
 [Audit findings, limits, migration rehearsal and reproduction](SAFETY_RECOVERY.md) · [Room measurements](evaluation/recovery-voice.csv).

@@ -23,6 +23,31 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
                     "VOCURA_FREE_STT_SECONDS": "6", "VOCURA_FREE_STT_KEY": "first",
                     "VOCURA_FREE_STT_KEY_2": "second"}
 
+    @patch("free_speech.transcribe")
+    async def test_recent_hindi_only_hints_the_next_long_automatic_turn(self, send):
+        send.side_effect = ["मुझे doctor चाहिए", "English again", "ठीक है", "yes", "ठीक है", "hello"]
+        cloud = FreeSpeech(self.env | {"VOCURA_FREE_STT_SECONDS":"80"}, language_code="unknown")
+        for size in [1,9,9,1,9]:
+            await cloud.recognize(PCM*size)
+        cloud.hindi_until = 0
+        await cloud.recognize(PCM*9)
+        self.assertEqual([c.kwargs["language_code"] for c in send.call_args_list],
+                         ["unknown","hi-IN","unknown","unknown","unknown","unknown"])
+        self.assertLessEqual(send.call_args_list[0].kwargs["timeout"],2)
+        self.assertGreater(send.call_args_list[1].kwargs["timeout"],2)
+        self.assertEqual(cloud.language_code,"unknown")
+
+    @patch("free_speech.transcribe",return_value="मेरी booking बताएं")
+    async def test_private_gap_clears_hint_without_an_upload(self, send):
+        cloud = FreeSpeech(self.env | {"VOCURA_FREE_STT_SECONDS":"30"}, language_code="unknown")
+        await cloud.recognize(PCM)
+        cloud.allowed = lambda: False
+        self.assertIsNone(await cloud.recognize(PCM*9))
+        cloud.allowed = lambda: True
+        await cloud.recognize(PCM*9)
+        self.assertEqual(send.call_count,2)
+        self.assertEqual(send.call_args.kwargs["language_code"],"unknown")
+
     async def test_privacy_checked_for_every_attempt(self):
         from unittest.mock import AsyncMock
         cloud = FreeSpeech(self.env)
@@ -46,6 +71,37 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         decoder.encode(x)
         reuse_first_window(model).encode(x)
         self.assertEqual(model.encode.call_count,3)
+
+    def test_no_shortcut_on_continuous_audio_silence_or_long_input(self):
+        from local_speech import clear_short_turn
+        import numpy as np
+        silence = np.zeros(16000,dtype=np.float32)
+        burst = np.tile(np.array([.2,-.2],dtype=np.float32),8000)
+        self.assertTrue(clear_short_turn(np.concatenate((silence,burst))))
+        self.assertFalse(clear_short_turn(silence))
+        self.assertFalse(clear_short_turn(burst))
+        self.assertFalse(clear_short_turn(np.concatenate((burst*.1,burst))))
+        self.assertFalse(clear_short_turn(np.tile(np.concatenate((silence,burst)),5)))
+
+    def test_short_window_is_private_to_one_decode_and_can_fall_back(self):
+        import numpy as np
+        from local_speech import reuse_first_window, SHORT_FRAMES
+        from unittest.mock import Mock
+        features = np.zeros((80,3000), dtype=np.float32)
+        model = Mock()
+        handle = reuse_first_window(model,short=True)
+        result = handle.encode(features)
+        self.assertEqual(model.encode.call_args.args[0].shape, (80,SHORT_FRAMES))
+        self.assertIs(handle.encode(features.copy()),result)
+        self.assertEqual(model.encode.call_count,1)
+        handle.encode(features+1)
+        self.assertEqual(model.encode.call_args.args[0].shape, (80,3000))
+        reuse_first_window(model).encode(features)
+        self.assertIs(model.encode.call_args.args[0],features)
+        model.encode.side_effect = [ValueError("fixed length"),"full"]
+        handle = reuse_first_window(model,short=True)
+        self.assertEqual(handle.encode(features),"full")
+        self.assertIs(model.encode.call_args.args[0],features)
 
     @patch("free_speech.transcribe", return_value="test")
     async def test_long_hindi_expansion_is_opt_in_and_cloud_only(self, send):

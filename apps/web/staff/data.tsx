@@ -97,6 +97,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
   const [timeline, setTimeline] = useState('')
   const [revision, setRevision] = useState(0)
   const lastId = useRef('')
+  const wakeQueue = useRef<() => void>(() => {})
 
   // ---- booking and call-event stream (every desk) ----
   useEffect(() => {
@@ -119,6 +120,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
             })
           } else if (event === 'call') {
             const item: CallEvent = JSON.parse(data)
+            if (item.kind === 'handoff.alerted' || item.kind === 'handoff.fallback') wakeQueue.current()
             setEvents(old => old.some(previous => previous.seq === item.seq) ? old : [...old, item].sort((a, b) => a.seq - b.seq).slice(-80))
           } else if (event === 'stream.reset') {
             lastId.current = ''
@@ -137,10 +139,19 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     return () => { closed = true; clearTimeout(retry); stop() }
   }, [revision])
 
-  // ---- handoff queue ----
+  // Queue snapshots remain authoritative. Wake the poll on alerts and
+  // coalesce events during a read so an older snapshot can't overwrite a newer one.
   useEffect(() => {
-    let stopped = false, timer: ReturnType<typeof setTimeout>
+    let stopped = false, pending = false, running = false
+    let timer: ReturnType<typeof setTimeout>
+    wakeQueue.current = () => {
+      if (running) { pending = true; return }
+      clearTimeout(timer)
+      timer = setTimeout(refresh, 0)
+    }
     async function refresh() {
+      if (stopped) return
+      running = true
       try {
         const response = await fetch('/api/staff/handoffs', {cache: 'no-store', signal: AbortSignal.timeout(6000)})
         if (response.status === 401) { onSignedOut(); return }
@@ -149,10 +160,14 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
         if (!Array.isArray(data)) throw Error()
         if (!stopped) { setHandoffs(data); setQueueStatus('') }
       } catch { if (!stopped) setQueueStatus('Staff queue offline. Check the backup desk. Any calls shown may be out of date.') }
-      finally { if (!stopped) timer = setTimeout(refresh, 2000) }
+      finally {
+        running = false
+        if (!stopped) timer = setTimeout(refresh, pending ? 0 : 2000)
+        pending = false
+      }
     }
     void refresh()
-    return () => { stopped = true; clearTimeout(timer) }
+    return () => { stopped = true; wakeQueue.current = () => {}; clearTimeout(timer) }
   }, [])
 
   // ---- active calls ----
