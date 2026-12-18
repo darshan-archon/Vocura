@@ -28,7 +28,7 @@ CONTACT = re.compile(
     r"(?:the peace changed|please changed|changed) my emergency contacts?|"
     r"(?:(?:please|can i|how do i|i need to|i want to) )?(?:change|add|update|edit|remove) "
     r"(?:my |the )?emergency (?:contacts?|content)(?: number| details)?(?: please)?|"
-    r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|(?:इमरजेंसी|इमरजीसी) (?:कॉन्टैक्ट|कांटैक्ट|कॉनटैक्ट|कॉनटेक्ट))(?: नंबर| number)? "
+    r"(?:मेरा |मुझे |mera |mujhe )?(?:emergency contact|(?:इमरजेंसी|इमरजीसी) (?:कन्टैक्ट|कॉन्टैक्ट|कांटैक्ट|कॉनटैक्ट|कॉनटेक्ट))(?: नंबर| number)? "
     r"(?:बदलना(?: है)?|बदलें|अपडेट करना है|badalna hai|update karna hai)"
 )
 # Keep explicit denials for a person to review. Never consume 'not breathing',
@@ -41,7 +41,7 @@ DENIED_ONLY = re.compile(
     # Local spellings observed under phone noise. Only an explicit denial
     # of the complete phrase belongs in the ordinary clinical review queue.
     r"(?:my )?chest is not pain|"
-    r"(?:मुझे )?(?:बीडिंग|ब्रीडिंग|ब्रिदिंग) (?:प्रॉब्लम|प्राब्लम) नहीं है|"
+    r"(?:(?:मुझे|मुसेे?) )?(?:बीडिंग|ब्रीडिंग|ब्रिदिंग|ब्रिडिंग|बिदिंग) (?:प्रॉब्लम|प्राब्लम) नहीं है|"
     # Saaras keeps the English symptom in Latin script and the denial in Hindi.
     r"(?:(?:मुझे|mujhe) )?breathing (?:(?:में|mein|me) )?(?:(?:कोई|koi) )?problem "
     r"(?:नहीं|नही|nahi|nahin|nhi) (?:है|hai)|"
@@ -59,7 +59,8 @@ DENIED_ONLY = re.compile(
 # generic "no" for a different workflow (identity, registration, etc.).
 KEEP_VISIT = re.compile(
     r"(?:no )?(?:please )?(?:do not|don't|dont|never) cancel (?:my |the )?(?:appointment|booking|visit|it)(?: please)?|"
-    r"(?:(?:मेरी|मेरा|meri|mera) )?(?:booking|बुकिंग|appointment|अपॉइंटमेंट) "
+    r"no (?:you're|you are) not cancel my (?:appointment|booking)|"
+    r"(?:(?:मेरी|मेरा|meri|mera|बेिल) )?(?:booking|बुकिंग|appointment|अपॉइंटमेंट) "
     r"(?:cancel|कैंसल|कैंसिल|रद्द) (?:मत|mat) (?:करना|करो|करें|karna|karo)"
 )
 
@@ -114,9 +115,16 @@ MIXED_URGENT = re.compile(
 UNCERTAIN_WARNING = re.compile(
     # Masked Hindi/English audio sometimes loses the final consonants of
     # "chest". Escalate these full spoken reports for human verification.
-    r"(?:मेरी|मेरे) (?:(?:चस|च्यास्) में|जशवी) पेन है|"
+    r"(?:मेरी|मेरे) (?:(?:चस|चश|च्यास्) में|जशवी) पेन है|"
     r"(?:मेरी|मेरे|लेरी|मैरी) (?:जेस्ट|जस्ट|चेस्ट|चस्ट) में (?:तेल|पेन|पीन) है|"
-    r"मुझे (?:बिंग|बींग|बिडिंग|बीडिंग|बीटिंग|ब्रीडिंग) में (?:प्रॉब्लम|प्राब्लम|problem) है"
+    # A masked negation can sound like "m", "mil" or "mili". Preserve urgency but
+    # flag the ambiguous speech explicitly for the responding desk.
+    r"मुझे (?:ब्रीदिंग|ब्रिदिंग|ब्रिडिंग|ब्रीडिंग|बिदिंग) (?:प्रॉब्लम|प्राब्लम) म(?:िली?)? है|"
+    # Observed on telephone-filtered code-switching speech.
+    r"मुझे bleeding में problem है|"
+    r"(?:पापा|मम्मी) भी होुश हो (?:गए|गई) हैं|"
+    r"(?:नेरी|मेरी|मेरे) (?:जेस्ट|चेस्ट) मेंपेन है|"
+    r"मुझे (?:बिंग|बींग|बिडिंग|बीडिंग|बीटिंग|ब्रीडिंग|बिदिंग) में (?:प्रॉब्लम|प्राब्लम|problem) है"
 )
 
 

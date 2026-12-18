@@ -114,6 +114,7 @@ class LocalRecognizer(stt.STT):
         self.language = 'hi' if language.startswith('hi') else 'en'  # fixed per call, like the Sarvam configuration
         self.decoder = decoder
         self.cloud = cloud
+        self.observe = None
         self.allow_short = lambda: True
 
     @staticmethod
@@ -124,7 +125,7 @@ class LocalRecognizer(stt.STT):
         samples = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
         return samples.mean(axis=1, dtype=np.float32)
 
-    def decode(self, frame, *, detect_hindi=False):
+    def decode(self, frame, *, detect_hindi=False, secondary=False):
         audio = self._samples(frame) / 32768.0
         decoder = self.decoder[self.language] if isinstance(self.decoder, dict) else self.decoder
         # A browser can start in English while the caller is speaking Hindi.
@@ -133,7 +134,7 @@ class LocalRecognizer(stt.STT):
         bilingual = (self.language == "en" and detect_hindi and isinstance(self.decoder, dict)
                      and isinstance(self.decoder.get("hi"), IndicHindi))
         short = (self.language == "en" and (self.cloud is None or detect_hindi)
-                 and self.allow_short() and clear_short_turn(audio))
+                 and self.allow_short() and (clear_short_turn(audio) or (secondary and len(audio) <= 6*16000)))
         if bilingual or short:
             decoder = reuse_first_window(decoder, short=short)
         if bilingual:
@@ -149,7 +150,8 @@ class LocalRecognizer(stt.STT):
                 return stt.SpeechData(language="hi", text=self.decoder["hi"].transcribe(audio))
         if isinstance(decoder, IndicHindi):
             return stt.SpeechData(language="hi", text=decoder.transcribe(audio))
-        options = {}
+        # The bounded background pass needs no word timestamps or sampling retries.
+        options = {"temperature":0.0, "max_new_tokens":64} if secondary else {}
         if self.language == "hi":
             # Keep the smaller Whisper-only installation usable. No answer,
             # symptom, identity or verification code is primed. Avoid long
@@ -159,7 +161,7 @@ class LocalRecognizer(stt.STT):
                 "अस्पताल में मरीज की appointment, booking और registration. "
                 "Clinic, time, doctor, report, staff और patient number.")
         segments, info = decoder.transcribe(
-            audio, language=self.language, beam_size=3, word_timestamps=True,
+            audio, language=self.language, beam_size=1 if secondary else 3, word_timestamps=not secondary,
             condition_on_previous_text=False, task="transcribe", **options)
         parts = [segment for segment in segments if segment.no_speech_prob < 0.6]
         words = [word.probability for part in parts for word in (part.words or [])]
@@ -178,6 +180,8 @@ class LocalRecognizer(stt.STT):
             data = await asyncio.to_thread(self.decode, frame, detect_hindi=True)
         else:
             data = await asyncio.to_thread(self.decode, frame)
+        if self.observe:
+            self.observe(data.text, pcm if self.cloud is not None else self._samples(frame).astype("<i2").tobytes())
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
 
 

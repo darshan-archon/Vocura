@@ -10,7 +10,7 @@ from check_indian_speech import CACHE, english, mix, rain, telephone
 from check_hybrid_phrases import CASES
 from livekit import rtc
 from local_speech import LocalRecognizer, load_models
-from sarvam_rest import transcribe
+from sarvam_rest import transcribe, valid_key
 from stress_local_speech import synthesize
 
 
@@ -50,7 +50,7 @@ async def run(cloud, alternate=False):
         raise SystemExit("Unexpected duration")
     if cloud:
         key = os.environ["VOCURA_FREE_STT_KEY"].strip()
-        if not key or key.startswith("$"):
+        if not valid_key(key):
             raise SystemExit("Free-only key required")
         # Reserve the whole study once, even if a request fails. Keep only
         # research transcripts locally for the isolated API replay.

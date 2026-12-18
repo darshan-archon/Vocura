@@ -125,6 +125,30 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(check_startup(env, exists=lambda p: True), "hybrid")
         self.assertFalse(provider_capabilities("hybrid")["interim_results"])
 
+    @patch("sarvam_rest.http.client.HTTPSConnection")
+    async def test_unresolved_key_spends_nothing(self, connect):
+        for value in ("${SARVAM_API_KEY}", "$KEY", "%KEY%", "'key'", "bad\nheader", " "):
+            with self.assertRaisesRegex(ValueError, "credential"):
+                transcribe(value, PCM)
+            cloud = FreeSpeech(self.env | {"VOCURA_FREE_STT_KEY":value})
+            self.assertIsNone(await cloud.recognize(PCM))
+        connect.assert_not_called()
+        self.assertFalse(Path(self.env["VOCURA_FREE_STT_DB"]).exists())
+
+    @patch("free_speech.transcribe", side_effect=[Rejected(403), "recovered"])
+    async def test_forbidden_stays_local_across_calls_without_switching_keys(self, send):
+        import time
+        now = time.time()
+        with patch("free_speech.time.time", return_value=now), self.assertLogs(level="WARNING") as logs:
+            self.assertIsNone(await FreeSpeech(self.env).recognize(PCM))
+            self.assertIsNone(await FreeSpeech(self.env).recognize(PCM))
+        self.assertIn("HTTP 403", str(logs.output))
+        self.assertNotIn("first", str(logs.output))
+        send.assert_called_once()
+        with patch("free_speech.time.time", return_value=now+301):
+            self.assertEqual(await FreeSpeech(self.env).recognize(PCM), "recovered")
+        self.assertEqual([c.args[0] for c in send.call_args_list], ["first", "first"])
+
     @patch("free_speech.transcribe")
     async def test_fail_closed(self, send):
         for change in ({"VOCURA_FREE_STT_SECONDS": v} for v in ("0", "-1", "invalid")):

@@ -66,7 +66,7 @@ from notifications import visit_details, reminder_worker
 from visits import update_visit, close_callback, migrate_callbacks, callback_summary
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
-from speech_rules import KEEP_VISIT, uncertain_warning
+from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
 from hindi import clean, localize, normalize_turn, unclear_schedule
 from speech_rules import review_only
 from active_calls import active_calls
@@ -781,6 +781,52 @@ class Turn(BaseModel):
     text: str = Field(min_length=1, max_length=3000)
 
 
+class OverlapCheck(BaseModel):
+    model_config = {"extra": "forbid"}
+    turn_id: UUID
+    tracks: list[str] = Field(min_length=2, max_length=2)
+
+
+@app.post("/internal/calls/{call}/overlap-check")
+def overlap_check(call: UUID, body: OverlapCheck, x_service_token: str = Header()):
+    """Only upgrade a recent, unresolved clinical review. Never execute separated text."""
+    if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
+        raise HTTPException(403)
+    if any(len(t) > 300 for t in body.tracks):
+        raise HTTPException(422)
+    # Screen sources independently. Do not combine fragments, accept consent,
+    # persist a bystander's transcript or infer who made a statement.
+    if not any(not review_only(t) and (
+            handoff_reason(normalize_turn(t)) == "Urgency or distress"
+            or uncertain_warning(t) or DISTRESS.search(DENIAL.sub(" ", normalize_turn(t))))
+            for t in body.tracks):
+        return {"upgraded": False}
+    with transaction_slot(), psycopg.connect() as db:
+        state = db.execute("""SELECT paused FROM calls WHERE id=%s AND closed_at IS NULL
+            AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""",
+                           (call,)).fetchone()
+        if not state or not state[0]:
+            return {"upgraded": False}
+        review = db.execute("""SELECT t.said FROM turns t JOIN handoffs h ON h.call_id=t.call_id
+            WHERE t.call_id=%s AND t.turn_id=%s AND t.at>clock_timestamp()-interval '30 seconds'
+            AND h.reason IN ('Clinical question for staff','Safety screening unavailable') AND h.triage_at IS NULL
+            AND h.resolved_at IS NULL AND h.ended_at IS NULL AND h.accepted_at IS NULL
+            AND h.joined_at IS NULL AND h.requested_at<=t.at FOR UPDATE OF h""",
+                            (call,body.turn_id)).fetchone()
+        # A decoder can corrupt the symptom or pronoun enough for the
+        # first pass to fall back to safety review. Still allow an explicit
+        # warning in the other track to raise priority after a clear negative.
+        if not review:
+            return {"upgraded": False}
+        original = surface(review[0] or "")
+        if not (DENIED_ONLY.fullmatch(original) or re.search(
+                r"(?:^| )(?:नहीं|नही|nahi|nahin|nhi|no|not|don't)(?: |$)", original)):
+            return {"upgraded": False}
+        triage.assign(db, call, uncertain=True)
+        audit.record(db, call, "audio.overlap_warning", turn_id=str(body.turn_id))
+        return {"upgraded": True}
+
+
 class AudioCue(BaseModel):
     model_config = {"extra": "forbid"}
     cue: Literal["repeated_sound", "fading_speech"]
@@ -1155,16 +1201,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
         if prior and clean(prior[0] or "") in {"i can't","i cant","i cannot","i can not"}:
             reason = "Urgency or distress"
-    if reason == "Urgency or distress" or DISTRESS.search(screened):
+    unclear = not turn.typed and uncertain_warning(turn.text)
+    if unclear or reason == "Urgency or distress" or DISTRESS.search(screened):
         if paused:
-            triage.assign(db, turn.call_id)
+            triage.assign(db, turn.call_id, uncertain=unclear)
             return ""
-        return request_handoff(db, turn.call_id, "Urgency or distress")
-    if not turn.typed and uncertain_warning(turn.text):
-        if paused:
-            triage.assign(db, turn.call_id, uncertain=True)
-            return ""
-        return request_handoff(db, turn.call_id, triage.UNCLEAR)
+        return request_handoff(db, turn.call_id, triage.UNCLEAR if unclear else "Urgency or distress")
     if not paused and re.search(r"(?:i (?:cannot|can't|can not) (?:speak|talk|hear you)|"
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):

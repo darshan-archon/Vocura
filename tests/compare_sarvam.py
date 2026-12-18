@@ -20,7 +20,7 @@ from score_speech import errors, read_pcm
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/voice"))
-from sarvam_rest import SETTINGS, transcribe
+from sarvam_rest import SETTINGS, transcribe, valid_key
 
 PREVIOUS = ROOT / "docs/evaluation/speech-2026-12-18.json"
 # Computed after matching all reference strings and audio bytes to the two
@@ -80,8 +80,8 @@ def evaluate(clips, key, directory, *, auto=False):
             if row.get("settings") != settings or "scores" not in row:
                 raise RuntimeError(f"Unresolved prior attempt for {case['id']}. Check usage before continuing.")
         else:
-            if not key:
-                raise RuntimeError("Missing local score")
+            if not valid_key(key):
+                raise RuntimeError("Missing local score or unresolved free speech key")
             # Exclusive claim before sending. An interruption or uncertain charge
             # leaves a reservation that cannot be retried automatically.
             with path.open("x") as out:

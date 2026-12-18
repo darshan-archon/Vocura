@@ -10,7 +10,7 @@ import time
 
 from sarvam_keys import tag
 
-from sarvam_rest import Rejected, transcribe
+from sarvam_rest import Rejected, transcribe, valid_key
 
 TURN_TIMEOUT = 4.0
 SHORT_TIMEOUT = 2.0
@@ -63,8 +63,15 @@ class FreeSpeech:
         self.expansion = language_code == "hi-IN" and env.get("VOCURA_HI_EXPANSION") == "1"
         self.allowed = lambda: True
         self.authorize = None
-        self.keys = list(dict.fromkeys(k for name in ("VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2")
-                                       if (k := env.get(name, "").strip())))
+        self.keys = []
+        for name in ("VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2"):
+            key = env.get(name, "").strip()
+            if env.get(name) and not valid_key(key):
+                # Never silently promote a backup for a configuration error.
+                logging.warning("Invalid or unresolved %s. Check Compose interpolation.", name)
+                break
+            if key and key not in self.keys:
+                self.keys.append(key)
         self.path = env.get("VOCURA_FREE_STT_DB", "")
         try:
             self.limit = int(env.get("VOCURA_FREE_STT_SECONDS", "0"))
@@ -141,6 +148,7 @@ class FreeSpeech:
                 except (TimeoutError, sqlite3.Error):
                     logging.warning("Speech cooldown could not be persisted")
             # No response body, audio, transcript, credentials or exception details in logs.
-            logging.warning("Using local speech for the rest of this call (%s)", type(exc).__name__)
+            reason = f"HTTP {exc.status}" if isinstance(exc, Rejected) else type(exc).__name__
+            logging.warning("Using local speech for the rest of this call (%s)", reason)
             self.keys.clear()
         return None

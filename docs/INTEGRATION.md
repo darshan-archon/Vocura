@@ -2,6 +2,10 @@
 
 The surfaces below are the ones the code serves on this branch (`services/api/main.py`, `registry.py`, `staff_stream.py`, `triage.py`, `audit.py`). The API is FastAPI on port 8000 inside the compose network; the web container proxies the browser-facing paths. Everything is synthetic-data only. See the [evaluation index](EVALUATION.md) for what has been verified against each surface.
 
+## Secondary speech review
+
+`POST /internal/calls/{call}/overlap-check` uses the service token and accepts a committed turn_id and exactly two independent track strings up to 300 characters each. The optional worker sends them asynchronously to the local API after the primary turn. Never forward them to a model or booking workflow. A deterministic warning can upgrade a matching recent negative turn on an open, unclaimed clinical or unavailable-screening handoff to urgent verification. The call and handoff are locked. `upgraded` is false for stale, unrelated, already urgent, closed, accepted or resolved cases. The audit event `audio.overlap_warning` contains the turn ID only. The worker has no authority to reduce urgency or mark a staff connection. See [scope and limitations](SPEAKER_CHECKS.md).
+
 ## Authentication
 
 | Caller | Mechanism |

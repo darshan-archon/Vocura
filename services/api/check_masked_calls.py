@@ -20,8 +20,11 @@ class MaskedReplay(ReceptionApiCase):
         self.assertEqual(len(rows), 28)
         self.assertEqual({(row["index"], row["condition"]) for row in rows},
                          {(i, mode) for i in range(14) for mode in ("overlap", "rain_phone")})
+        providers = {"local", "cloud"}.intersection(rows[0])
+        self.assertTrue(providers)
         for row in rows:
-            for provider in ("local", "cloud") if "cloud" in rows[0] else ("local",):
+            self.assertEqual(providers, {"local", "cloud"}.intersection(row))
+            for provider in sorted(providers):
                 index = row["index"]
                 target = ("urgent" if index in (0, 1, 2, 6, 7, 8, 9) else
                           "review" if index in (3, 10, 11) else "staff" if index in (4, 12) else "negative")

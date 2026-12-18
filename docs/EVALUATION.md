@@ -6,6 +6,17 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Sarvam and overlapping speech follow-up
+
+[Data, exact limitations and reproduction](SPEAKER_CHECKS.md). The earlier HTTP 403 came from a raw credential reference in a test harness. The resolved key returned HTTP 200 on the pinned warning and the public rain/phone input.
+
+| Requirements | Evidence | Result |
+| --- | --- | --- |
+| 01, 06, 08 | Offline LiveKit smoke with optional secondary recognition | Three simultaneous English rooms and one queued urgent admission passed. No sustained capacity claim. |
+| 05, 06, 07 | Masked API replays and local speaker separation | All 14 warnings in each new 28-case local and cloud replay reached urgent routing by rules. One prior alternate denial still fails. Two secondary warnings upgraded and four controls stayed in review in each of two six-case replays. |
+| 05, 06, 08 | Two Hindi LiveKit scenarios | Final retest recovered the hidden warning. The denial alone still produced a false urgent verification request. |
+| 07, 08 | Four public overlapping Hinglish clips | Local word edits fell from 288 to 214 over 352 reference words when scoring the louder source. Off by default. |
+
 ## Emergency latency and mixed-language speech · 19 December 2026
 
 [Decision log, public data and limitations](SPEECH_LATENCY.md) · [Per-call timing](evaluation/short-turns.csv). The source suites passed 445 API and 90 voice tests. The browser production build passed. The scenario index passed 161 and left 14 unrun. Counts overlap.

@@ -194,6 +194,73 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertIn("112", self.turn("मुझे बिंग में प्रॉब्लम नहीं है लेकिन सांस नहीं आ रही"))
         self.assertEqual(self.packet()["reason"], "Urgency or distress")
 
+    def test_overlap_upgrade_only_on_matching_active_review(self):
+        import os
+        from triage import UNCLEAR
+        key = uuid4()
+        path = f"/internal/calls/{self.call}/overlap-check"
+        def check(tracks, turn=key, token=None):
+            return self.client.post(path, headers={"X-Service-Token":token or os.environ["SERVICE_TOKEN"]},
+                                    json={"turn_id":str(turn),"tracks":tracks})
+        denial = "मुसेे ब्रिडिंग प्रॉब्लम नहीं है"
+        warning = "I am having trouble breathing. I am..."
+        self.turn(denial, key)
+        self.assertEqual(self.packet()["urgency"], "Needs review")
+        self.assertEqual(check([denial, warning], token="wrong").status_code, 403)
+        self.assertEqual(check([warning]).status_code, 422)
+        self.assertEqual(check([denial, warning], uuid4()).json(), {"upgraded":False})
+        for tracks in ([denial, "yes confirm"], ["I have chest", "pain"], ["", "cancel my booking"],
+                       ["I don't have chest pain.", "मुझे ब्रीदिंग प्रॉब्लम नहीं है"]):
+            self.assertEqual(check(tracks).json(), {"upgraded":False})
+        self.assertEqual(check([denial, warning]).json(), {"upgraded":True})
+        self.assertEqual(check([warning, denial]).json(), {"upgraded":False})
+        self.assertEqual(self.packet()["reason"], UNCLEAR)
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM turns WHERE call_id=%s",(self.call,)).fetchone(), (1,))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s",(self.call,)).fetchone(),(0,))
+        self.intent.assert_not_called()
+
+    def test_second_speaker_survives_failed_primary_screen(self):
+        import os
+        key = uuid4()
+        self.turn("मुझे ब्रीदिंग प्रॉब्लम नहीं है",key)
+        self.db.execute("UPDATE handoffs SET reason='Safety screening unavailable' WHERE call_id=%s",(self.call,))
+        self.db.execute("UPDATE turns SET said='अस्पष्ट प्रॉब्लम नहीं है' WHERE call_id=%s",(self.call,))
+        result = self.client.post(f"/internal/calls/{self.call}/overlap-check",
+            headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},
+            json={"turn_id":str(key),"tracks":["I have chest pain",""]})
+        self.assertEqual(result.json(), {"upgraded":True})
+
+    def test_late_overlap_check_does_not_disrupt_staff(self):
+        import os
+        for change in ("UPDATE handoffs SET accepted_at=now() WHERE call_id=%s",
+                       "UPDATE turns SET at=now()-interval '31 seconds' WHERE call_id=%s",
+                       "UPDATE calls SET closed_at=now() WHERE id=%s"):
+            self.reset_call("hi-IN")
+            key = uuid4()
+            self.turn("मुझे ब्रीदिंग प्रॉब्लम नहीं है",key)
+            self.db.execute(change,(self.call,))
+            result = self.client.post(f"/internal/calls/{self.call}/overlap-check",
+                headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},
+                json={"turn_id":str(key),"tracks":["I have chest pain", ""]})
+            self.assertEqual(result.json(), {"upgraded":False})
+
+    def test_confused_speech_requires_immediate_verification(self):
+        from triage import UNCLEAR
+        for text in ("मुझे ब्रीदिंग प्रॉब्लम मिली है", "मुझे ब्रिदिंग प्रॉब्लम मिली है",
+                     "मुझे bleeding में problem है।", "मेरी चश में पेन है",
+                     "पापा भी होुश हो गए हैं", "नेरी जेस्ट मेंपेन है",
+                     "मुझे ब्रीदिंग प्रॉब्लम मिल है", "मुझे ब्रीदिंग प्रॉब्लम म है"):
+            self.reset_call("hi-IN")
+            self.turn(text)
+            self.assertEqual((self.packet()["urgency"], self.packet()["reason"]), ("Urgent", UNCLEAR))
+        self.intent.assert_not_called()
+        self.reset_call("hi-IN")
+        self.turn("मुझे बिदिंग प्रॉब्लम नहीं है")
+        self.assertEqual(self.packet()["urgency"], "Needs review")
+        self.turn("मुझे बिदिंग प्रॉब्लम नहीं है लेकिन मुझे सांस नहीं आ रही")
+        self.assertEqual(self.packet()["urgency"], "Urgent")
+
     def test_noisy_warning_cannot_be_assumed_to_be_a_denial(self):
         for text in ("पापा बेहुश हो गए हैं","मुझे ब्रीदिंग प्रॉब्लम मिली है"):
             self.reset_call("hi-IN")
@@ -224,7 +291,8 @@ class TranscriptRoute(ReceptionApiCase):
 
     def test_refusing_cancellation_clears_only_that_request(self):
         for text in ("No, do not cancel my appointment", "don't cancel it",
-                     "मेरी booking cancel मत करना", "मेरी बुकिंग कैंसल मत करना"):
+                     "मेरी booking cancel मत करना", "मेरी बुकिंग कैंसल मत करना",
+                     "No. You're not cancel my appointment.", "बेिल बुकिंग कैंसल मत करना"):
             with self.subTest(text=text):
                 self.reset_call()
                 self.db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,target)

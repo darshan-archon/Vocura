@@ -44,6 +44,13 @@ def prewarm(proc):
         # LiveKit replenishes idle processes even while active rooms are decoding.
         # Keep both languages ready, with fewer CPU threads per concurrent caller.
         proc.userdata["local_models"] = load_models(cpu_threads=2 if idle_processes > 1 else 4)
+        if os.getenv("VOCURA_OVERLAP_REVIEW") == "1" and isinstance(proc.userdata["local_models"][0], dict):
+            from speaker_split import load_separator, WEIGHTS
+            from providers import model_directory
+            try:
+                proc.userdata["separator"] = load_separator(model_directory() / WEIGHTS)
+            except Exception as exc:
+                logging.warning("Overlap review disabled (%s). Check separator weights.", type(exc).__name__)
 
 
 server.setup_fnc = prewarm
@@ -55,7 +62,7 @@ def take_models(userdata, language):
     if models is None:
         return None
     decoder, voices = models
-    if language == "hi-IN" and isinstance(decoder, dict) and "hi" in decoder:
+    if language == "hi-IN" and isinstance(decoder, dict) and "hi" in decoder and "separator" not in userdata:
         # An Indic room never calls Whisper. Release that copy while LiveKit
         # replenishes the idle pool. English can still need either decoder.
         return {"hi": decoder["hi"]}, voices
@@ -146,6 +153,7 @@ class Receptionist(Agent):
         self.checked_in = False
         self.audio_monitor = None
         self.audio_pending = False
+        self.overlap = None
         self.turn_count = 0
         self.awaiting_digits = False
         self.transfer_known = False
@@ -338,7 +346,16 @@ class Receptionist(Agent):
                 self.session.say("इंतज़ार के लिए धन्यवाद, मैं फिर से आपके साथ हूँ।" if self.hindi else "Thank you for waiting. I'm back with you.")
             self.media_paused = False
 
+    async def report_overlap(self, turn_id, tracks):
+        url = f"http://api:8000/internal/calls/{self.room.name}/overlap-check"
+        async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
+            result = await client.post(url, headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},
+                                       json={"turn_id":turn_id, "tracks":tracks})
+            result.raise_for_status()
+
     async def shutdown(self):
+        if self.overlap:
+            await self.overlap.close()
         if self.audio_monitor:
             await self.audio_monitor.close()
         if self.monitor_task:
@@ -380,6 +397,8 @@ class Receptionist(Agent):
             await asyncio.gather(timer, return_exceptions=True)
         if digits is not None and not interrupted():
             self.awaiting_digits = digits
+            if self.overlap:
+                self.overlap.committed(body["text"], body["turn_id"])
             self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
         if reply and not interrupted():
             self.session.say(reply, allow_interruptions=True)
@@ -415,6 +434,21 @@ async def entry(ctx: agents.JobContext):
     if getattr(recognizer, "cloud", None) is not None:
         recognizer.cloud.allowed = receptionist.cloud_allowed
         recognizer.cloud.authorize = receptionist.authorize_audio
+    if "separator" in ctx.proc.userdata and hasattr(recognizer, "observe"):
+        from speaker_split import OverlapReview
+        from local_speech import LocalRecognizer
+        reviewer = LocalRecognizer("en-IN", recognizer.decoder)
+        receptionist.overlap = OverlapReview(ctx.proc.userdata["separator"], reviewer,
+            lambda: not receptionist.human_in_control() and not receptionist.awaiting_digits,
+            receptionist.report_overlap)
+        # Capture only while the original turn is public. A queued handoff
+        # closes the cloud gate. Rechecking that turn stays entirely local.
+        def observe(text, pcm):
+            if receptionist.cloud_allowed():
+                receptionist.overlap.observe(text, pcm)
+            else:
+                receptionist.overlap.clear()
+        recognizer.observe = observe
     ctx.add_shutdown_callback(receptionist.shutdown)
     session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:

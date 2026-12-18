@@ -8,6 +8,12 @@ import wave
 SETTINGS = {"model": "saaras:v4", "mode": "codemix", "language_code": "hi-IN"}
 
 
+def valid_key(key):
+    """Reject shell placeholders and invalid headers without guessing provider key formats."""
+    return (isinstance(key, str) and bool(key) and key.isascii() and key.isprintable()
+            and not any(c.isspace() or c in "$%{}\"'" for c in key))
+
+
 class Rejected(RuntimeError):
     def __init__(self, status):
         self.status = status
@@ -15,6 +21,8 @@ class Rejected(RuntimeError):
 
 
 def transcribe(key, pcm, *, timeout=35, language_code="hi-IN"):
+    if not valid_key(key):
+        raise ValueError("Invalid or unresolved Sarvam credential. Use the resolved free speech setting.")
     if language_code not in ("hi-IN", "unknown"):
         raise ValueError("Unsupported speech language")
     settings = {**SETTINGS, "language_code": language_code}
