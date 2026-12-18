@@ -23,6 +23,25 @@ function deviceId() {
   } catch { return '' }
 }
 
+// Only retry operations with a stable idempotency key. Keep credentials in memory.
+async function sendLifecycle(path: string, payload: object, closing = false) {
+  const body = JSON.stringify(payload)
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise(resolve => setTimeout(resolve, i * 450))
+    try {
+      const response = await fetch(path, {method: 'POST', headers: {'Content-Type':'application/json'},
+        body, keepalive: closing, signal: AbortSignal.timeout(closing ? 3000 : 6000)})
+      if (!response.ok && response.status < 500) return {status: response.status, data: null}
+      if (response.ok) {
+        const data = await response.json()
+        if (closing ? data?.ended === true : data?.call && data?.close_secret && (data.queued || data.token))
+          return {status: response.status, data}
+      }
+    } catch { /* The server may already have committed this exact request. */ }
+  }
+  return {status: 0, data: null}
+}
+
 export default function Patient() {
   const current = useRef<Room | null>(null)
   const generation = useRef(0)
@@ -34,6 +53,8 @@ export default function Patient() {
   const [confirmed, setConfirmed] = useState(false)
   const [notice, setNotice] = useState('')
   const [urgentNotice, setUrgentNotice] = useState('')
+  const [closure, setClosure] = useState<'idle'|'pending'|'unknown'>('idle')
+  const [voiceDelayed, setVoiceDelayed] = useState(false)
   const [offline, setOffline] = useState(false)
   const [statusLost, setStatusLost] = useState(false)
   const [status, setStatus] = useState('Ready to call')
@@ -76,6 +97,10 @@ export default function Patient() {
         const data = await response.json()
         if (!stopped) {
           setStatusLost(false); setTransfer(data.status || ''); setConfirmed(Boolean(data.confirmed))
+          if (data.urgentRecorded === true && data.attempt)
+            setUrgentNotice(old => old ? (lang === 'hi'
+              ? 'आपातकाल हो तो अभी 112 डायल करें। ज़रूरी अनुरोध दर्ज हुआ। ऊपर स्टाफ की स्थिति देखें।'
+              : 'If this is an emergency, call 112 now. Urgent request recorded. Check staff status above.') : old)
           setAttempt(['checking_audio','connected','connection_lost','accepted'].includes(data.phase) ? data.attempt : undefined)
           setIdentityMode(data.registry_mode || null); setProgress(data.progress ?? null)
         }
@@ -97,7 +122,7 @@ export default function Patient() {
     const generationId = ++generation.current
     const room = new Room()
     current.current = room
-    setProgress(null); setFailure(''); setNotice('')
+    setProgress(null); setFailure(''); setNotice(''); setClosure('idle')
     const syncObservers = () => setObserved([...room.remoteParticipants.values()].some(p =>
       (p.identity.startsWith('listen-') || p.identity.startsWith('join-')) && p.identity.endsWith('-' + room.name)))
     room.on(RoomEvent.ParticipantConnected, syncObservers)
@@ -107,6 +132,15 @@ export default function Patient() {
     setActive(true); setTransfer(''); setHistory([]); setCaption(null); setStatus('Joining reception…')
     room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (track.kind === Track.Kind.Audio) {
+        if (current.current !== room) return
+        // Replacements may arrive before the retired track's unsubscribe.
+        document.querySelectorAll<HTMLAudioElement>('audio[data-speaker]').forEach(previous => {
+          const live = previous.srcObject instanceof MediaStream &&
+            previous.srcObject.getAudioTracks().some(track => track.readyState === 'live')
+          if (!live || previous.dataset.speaker === participant.identity) {
+            previous.pause(); previous.srcObject = null; previous.remove()
+          }
+        })
         const element = track.attach()
         element.dataset.speaker = participant.identity
         document.body.appendChild(element)
@@ -130,15 +164,25 @@ export default function Patient() {
     })
     room.on(RoomEvent.Disconnected, () => { if (current.current === room) { current.current = null; reset('Call ended') } })
     try {
-      const res = await fetch('/api/calls', {method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({...admissionIdentity(), language, device: deviceId()})})
-      if (!res.ok) throw Error(res.status === 429 ? t.capacity : t.unavailable)
-      let admission = await res.json()
+      const result = await sendLifecycle('/api/calls',
+        {...admissionIdentity(), language, device: deviceId(), request_id: crypto.randomUUID()})
+      if (!result.data) throw Error(result.status === 429 ? t.capacity : t.unavailable)
+      let admission = result.data
+      const closeAdmission = async () => {
+        if (generation.current === generationId) setClosure('pending')
+        const closed = await sendLifecycle('/api/calls/' + admission.call + '/end', {secret: admission.close_secret}, true)
+        if (generation.current !== generationId) return
+        setClosure(closed.data ? 'idle' : 'unknown')
+        if (closed.data?.progress) setProgress(closed.data.progress)
+        if (!closed.data) setNotice(lang === 'hi'
+          ? 'आपका कनेक्शन बंद है। अस्पताल से कॉल बंद होने की पुष्टि नहीं हुई। ज़रूरत हो तो सीधे संपर्क करें।'
+          : 'You disconnected. The hospital has not confirmed closure. Contact reception directly if you still need help.')
+      }
       if (admission.queued) {
         if (current.current === room) setWaitingAccess({call:admission.call, secret:admission.close_secret})
         // Every line is busy: wait in line, asking every few seconds (call_queue.py). Asking keeps the place.
-        const leave = () => void fetch('/api/calls/' + admission.call + '/end', {method: 'POST', keepalive: true,
-          headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret: admission.close_secret})}).catch(() => {})
+        let left = false
+        const leave = () => { if (!left) { left = true; void closeAdmission() } }
         if (current.current !== room) { leave(); return }
         cleanup.current = leave
         setQueue({position: admission.position, minutes: admission.minutes}); setStatus('Waiting for a free line')
@@ -168,11 +212,7 @@ export default function Patient() {
         if (released) return
         released = true
         releaseRegistry(call)
-        void fetch('/api/calls/' + call + '/end', {method:'POST', keepalive:true,
-          headers:{'Content-Type':'application/json'}, body:JSON.stringify({secret:close_secret})})
-          .then(r => r.ok ? r.json() : null).then(result => {
-            if (generation.current === generationId && result?.progress) setProgress(result.progress)
-          }).catch(() => {})
+        void closeAdmission()
       }
       if (current.current !== room) { release(); return }
       cleanup.current = release
@@ -205,10 +245,25 @@ export default function Patient() {
   function newCall() {
     ++generation.current
     try { localStorage.removeItem('vocura.device') } catch { /* private browsing */ }
-    setNotice(''); setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
+    setClosure('idle'); setNotice(''); setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
 
   const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
-  const [headline, helper] = !confirmed && state === 'staff-on'
+  const noAgent = !!access && state === 'connecting'
+  useEffect(() => {
+    if (!noAgent) { setVoiceDelayed(false); return }
+    const timer = setTimeout(() => setVoiceDelayed(true), 10000)
+    return () => clearTimeout(timer)
+  }, [noAgent])
+  const [headline, helper] = noAgent && voiceDelayed
+    ? (lang === 'hi' ? ['आवाज़ से संपर्क नहीं हुआ', 'लिखें या स्टाफ से बात करने के लिए कहें।']
+      : ['Voice reception hasn’t connected', 'Type instead or ask for staff.'])
+    : closure === 'unknown' && !active
+    ? (lang === 'hi' ? ['कनेक्शन बंद है', 'अस्पताल से पुष्टि नहीं हुई।']
+      : ['Disconnected', 'Call closure unconfirmed'])
+    : closure === 'pending' && !active
+    ? (lang === 'hi' ? ['कनेक्शन बंद है', 'कॉल बंद होने की पुष्टि कर रहे हैं।']
+      : ['Disconnected', 'Checking that reception closed the call.'])
+    : !confirmed && state === 'staff-on'
     ? (lang === 'hi' ? ['आवाज़ जाँच रहे हैं', 'क्या आपको स्टाफ सुनाई दे रहा है?'] : ['Checking audio', 'Can you hear the staff member?'])
     : failure ? [t.failed, failure] : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
   const staffNote = !confirmed && STAFF_ON.has(transfer) ? headline : transfer && (STAFF_ON.has(transfer) || STAFF_WAIT.has(transfer) || transfer === 'Resolved') ? transferText(lang, transfer) : ''
@@ -219,7 +274,7 @@ export default function Patient() {
     const timer = setTimeout(() => {
       ++generation.current
       setProgress(null); setHistory([]); setCaption(null); setSheet(false); setStatus('Ready to call')
-      setNotice(''); setFailure('')
+      setClosure('idle'); setNotice(''); setFailure('')
     }, 120000)
     return () => clearTimeout(timer)
   }, [ended])

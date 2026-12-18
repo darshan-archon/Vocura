@@ -23,6 +23,30 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
                     "VOCURA_FREE_STT_SECONDS": "6", "VOCURA_FREE_STT_KEY": "first",
                     "VOCURA_FREE_STT_KEY_2": "second"}
 
+    async def test_privacy_checked_for_every_attempt(self):
+        from unittest.mock import AsyncMock
+        cloud = FreeSpeech(self.env)
+        cloud.authorize = AsyncMock(side_effect=[True, False])
+        with patch("free_speech.transcribe", side_effect=Rejected(402)) as send:
+            self.assertIsNone(await cloud.recognize(PCM))
+            self.assertEqual(send.call_count, 1)
+            self.assertEqual(cloud.authorize.await_count, 2)
+
+    def test_only_identical_features_are_reused_per_utterance(self):
+        from unittest.mock import Mock
+        import numpy as np
+        from local_speech import reuse_first_window
+        model = Mock()
+        x = np.zeros((2,4))
+        decoder = reuse_first_window(model)
+        decoder.encode(x)
+        decoder.encode(x.copy())
+        self.assertEqual(model.encode.call_count,1)
+        x[0,0] = 1
+        decoder.encode(x)
+        reuse_first_window(model).encode(x)
+        self.assertEqual(model.encode.call_count,3)
+
     @patch("free_speech.transcribe", return_value="test")
     async def test_long_hindi_expansion_is_opt_in_and_cloud_only(self, send):
         from overlap_audio import expand
@@ -162,7 +186,9 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import Mock
         hi = Mock(spec=IndicHindi)
         hi.transcribe.return_value = "मुझे मदद चाहिए"
+        import numpy as np
         en = Mock()
+        en.feature_extractor.return_value = np.zeros((80,101),dtype=np.float32)
         en.transcribe.return_value = ([], Mock(language="en"))
         en.detect_language.side_effect = [("hi", .91, []), ("en", .92, []), ValueError()]
         cloud = FreeSpeech({})
@@ -176,6 +202,7 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         cloud.allowed = lambda: False
         await rec.recognize(buffer=frame)
         self.assertEqual(en.detect_language.call_count, 3)
+        self.assertEqual(en.detect_language.call_args.kwargs["features"].shape,(80,100))
         self.assertEqual(en.transcribe.call_count, 3)
         hi.transcribe.assert_called_once()
 

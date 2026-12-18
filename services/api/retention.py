@@ -8,6 +8,7 @@ Runs every six hours from the API (worker), and on demand: `python retention.py`
 """
 import asyncio
 import os
+import logging
 
 import psycopg
 
@@ -35,6 +36,8 @@ def sweep(db, keep_days=None):
     # Expire short-lived identity material independently of transcript retention.
     db.execute("""DELETE FROM hospital_sessions s USING calls c WHERE s.call_id=c.id
         AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
+    db.execute("""UPDATE calls SET admission_digest=NULL,admission_body=NULL,browser_seen=NULL
+        WHERE admission_digest IS NOT NULL AND closed_at<now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET device_digest=NULL WHERE device_digest IS NOT NULL
         AND coalesce(closed_at,opened_at)<now()-interval '2 hours'""")
     db.execute("""UPDATE handoff_archive SET episode=episode - ARRAY['summary','resolution','context','claim_session']
@@ -48,7 +51,9 @@ async def worker():
         try:
             await asyncio.to_thread(run)
         except psycopg.Error:
-            pass  # tried again next round
+            logging.warning("Retention sweep failed. Retrying in five minutes")
+            await asyncio.sleep(300)
+            continue
         await asyncio.sleep(6 * 3600)
 
 

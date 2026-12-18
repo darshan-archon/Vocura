@@ -149,9 +149,33 @@ class Receptionist(Agent):
         self.turn_count = 0
         self.awaiting_digits = False
         self.transfer_known = False
+        self.private = False
+
+    def apply_privacy(self, data):
+        self.private = data.get("cloudAllowed") is not True
+        digits = data.get("awaiting_digits")
+        if isinstance(digits, bool) and digits != self.awaiting_digits:
+            self.awaiting_digits = digits
+            self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
+
+    async def authorize_audio(self):
+        """Check immediately before each hybrid upload, including key failover."""
+        if not self.cloud_allowed():
+            return False
+        try:
+            async with httpx.AsyncClient(timeout=0.8, verify=SERVICE_TLS) as client:
+                response = await client.get(f"http://api:8000/internal/calls/{self.room.name}/transfer",
+                                            headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]})
+                response.raise_for_status()
+                data = response.json()
+                validated_transfer(data)
+                self.apply_privacy(data)
+                return data["phase"] is None and self.cloud_allowed()
+        except (httpx.HTTPError, ValueError, KeyError):
+            return False
 
     def cloud_allowed(self):
-        return self.transfer_known and not self.awaiting_digits and not self.human_in_control()
+        return self.transfer_known and not self.private and not self.awaiting_digits and not self.human_in_control()
 
     def can_listen(self):
         return (self.transfer_phase is None and not self.human_in_control()
@@ -286,6 +310,7 @@ class Receptionist(Agent):
                     unavailable = False
                 resuming = self.media_paused
                 self.update_transfer(data["phase"])
+                self.apply_privacy(data)
                 self.transfer_known = True
                 if first_status and not resuming:
                     # A replacement worker may start in the middle of a human or urgent call.
@@ -384,6 +409,7 @@ async def entry(ctx: agents.JobContext):
     receptionist = Receptionist(ctx.room, language, vad)
     if getattr(recognizer, "cloud", None) is not None:
         recognizer.cloud.allowed = receptionist.cloud_allowed
+        recognizer.cloud.authorize = receptionist.authorize_audio
     ctx.add_shutdown_callback(receptionist.shutdown)
     session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:

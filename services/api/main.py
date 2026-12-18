@@ -116,7 +116,7 @@ async def lifespan(app):
         except psycopg.Error:
             logging.exception("First hospital sync failed")
     # Every job below loops forever and must run in one API process at a time (leader.py).
-    jobs = [pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, delivery_worker]
+    jobs = [recover_calls, pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, delivery_worker]
     if hospital_link.connected():
         jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
     threading.Thread(target=model_gate.warm, daemon=True).start()
@@ -147,8 +147,8 @@ HANDOFF_TIMEOUT = timedelta(seconds=90)
 # LOCAL DEV ONLY: DEV_NO_PASSWORD=1 in .env skips staff passwords. No sign-in = the reception login;
 # any password works for a named account (e.g. mira.demo). Remove the line from .env to restore.
 # Refused outright when VOCURA_ENV=production (or pilot): a deployment can never run without staff passwords.
-if os.environ.get("DEV_NO_PASSWORD") == "1" and os.environ.get("VOCURA_ENV", "development") in ("production", "pilot"):
-    raise SystemExit("DEV_NO_PASSWORD=1 is not allowed when VOCURA_ENV is production or pilot. Remove it from .env.")
+if os.environ.get("DEV_NO_PASSWORD") == "1" and os.environ.get("VOCURA_ENV", "development") != "development":
+    raise SystemExit("DEV_NO_PASSWORD=1 is not allowed outside development (including production or pilot). Remove it from .env.")
 DEV_NO_PASSWORD = os.environ.get("DEV_NO_PASSWORD") == "1"
 
 
@@ -197,6 +197,7 @@ desk.mount(app, operator)
 
 
 class Intake(BaseModel):
+    request_id: UUID | None = None
     channel: Literal["web","phone"] = "web"
     registry_ref: UUID | None = None
     registry_token: str = Field(default="", max_length=128, repr=False)
@@ -233,17 +234,32 @@ def outstanding_handoffs(db):
     return {"urgentUnconfirmed":urgent, "urgentFollowUp":follow_up, "screeningReview":screening}
 
 
+def desk_coverage(db):
+    """A recent authenticated queue request is only a heartbeat, never a human acknowledgement."""
+    desks, oldest, changes = db.execute("""SELECT
+        (SELECT count(DISTINCT s.username) FROM desk_sessions s JOIN staff_accounts a USING(username)
+         WHERE a.active AND s.expires_at>now() AND s.queue_polled_at>now()-interval '30 seconds'),
+        floor(extract(epoch FROM now()-min(triage_at) FILTER (
+            WHERE ended_at IS NULL AND confirmed_at IS NULL)))::int,
+        count(*) FILTER (WHERE reason='Appointment change unconfirmed')
+        FROM handoffs WHERE resolved_at IS NULL""").fetchone()
+    return {"recentDeskAccounts":desks, "oldestUrgentSeconds":max(0,oldest) if oldest is not None else None,
+            "urgentWithoutDeskPoll":oldest is not None and desks==0, "unconfirmedChanges":changes}
+
+
 @app.get("/api/staff/operations")
 def operations(response: Response, user=Depends(operator)):
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect() as db:
         outstanding = outstanding_handoffs(db)
+        coverage = desk_coverage(db)
         failures = db.execute("""SELECT count(*) FROM alert_delivery d JOIN handoffs h
             ON h.attempt=d.attempt AND h.call_id=d.call_id WHERE d.sent_at IS NULL
             AND h.resolved_at IS NULL AND h.ended_at IS NULL AND h.accepted_by IS NULL""").fetchone()[0]
-    return {"handoffs":outstanding,"workerRestarts":leader.state.get("restarts",0),"leading":leader.state["leading"],
+    return {"handoffs":outstanding,"coverage":coverage,"workerRestarts":leader.state.get("restarts",0),"leading":leader.state["leading"],
             "pendingPages":failures,"pageAfter":pager.PHONE_AFTER,"joinSeconds":triage.TIMEOUT_SECONDS,
-            "graceSeconds":triage.RECONNECT_SECONDS, "localLogin":DEV_NO_PASSWORD}
+            "graceSeconds":triage.RECONNECT_SECONDS, "localLogin":DEV_NO_PASSWORD,
+            "absentSeconds":triage.ABSENT_SECONDS}
 
 
 @app.get("/api/hospital")
@@ -380,10 +396,32 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
     language = language or intake.language
     call = str(uuid4())
     close_secret = secrets.token_urlsafe(32)
+    admission = payload = None
+    if intake.request_id is not None:
+        if intake.channel != "web" or intake.request_id.version != 4:
+            raise HTTPException(422, "Expected a new browser request UUID")
+        key = os.environ["SERVICE_TOKEN"].encode()
+        def digest(value):
+            return hmac.digest(key, value.encode(), "sha256").hex()
+        admission = digest("admission:" + str(intake.request_id))
+        payload = digest("body:" + language + intake.model_dump_json())
+        close_secret = digest("close:" + admission)
     with psycopg.connect() as db:
-        # Per browser, address and phone number (limits.py); a refusal still points to 112.
-        limits.calls_allowed(db, request, intake.device, intake.caller)
         db.execute("SELECT pg_advisory_xact_lock(870041)")
+        if admission:
+            prior = db.execute("""SELECT c.id,c.admission_body,c.closed_at IS NULL
+                AND c.opened_at>now()-interval '15 minutes',q.state
+                FROM calls c LEFT JOIN call_queue q ON q.call_id=c.id
+                WHERE c.admission_digest=%s FOR UPDATE OF c""", (admission,)).fetchone()
+            if prior:
+                if prior[1] != payload or not prior[2] or prior[3] not in (None, "admitted", "waiting"):
+                    raise HTTPException(409, "Admission has changed or ended")
+                call = str(prior[0])
+                if prior[3] == "waiting":
+                    return {"call":call, "close_secret":close_secret, "queued":True, **call_queue.place(db,call)}
+                return {"token":room_token(call,language), "rtc_url":os.getenv("PUBLIC_LIVEKIT_URL"),
+                        "call":call, "close_secret":close_secret}
+        limits.calls_allowed(db, request, intake.device, intake.caller)
         # All lines busy: the caller waits in line (call_queue.py), on the web page or on the phone's hold loop.
         queued = call_queue.must_wait(db)
         if queued and call_queue.full(db):
@@ -397,6 +435,9 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
         db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language,channel)
             VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s,%s)""",
             (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language,intake.channel))
+        if admission:
+            db.execute("UPDATE calls SET admission_digest=%s,admission_body=%s,browser_seen=now() WHERE id=%s",
+                       (admission,payload,call))
         if intake.registry_ref:
             with db.cursor(row_factory=dict_row) as cur:
                 registry.link_call(cur,intake.registry_ref,intake.registry_token,UUID(call),close_secret)
@@ -441,6 +482,57 @@ class CloseCall(BaseModel):
     secret: str = Field(max_length=128)
 
 
+def recover_screens(db, call):
+    if db.execute("DELETE FROM pending_screens WHERE call_id=%s RETURNING turn_id", (call,)).fetchall():
+        request_handoff(db, call, "Safety screening unavailable")
+        audit.record(db, call, "screening.interrupted")
+
+
+def close_locked(db, call):
+    # An interrupted classification belongs to staff even when the caller has already left.
+    recover_screens(db, call)
+    db.execute("UPDATE calls SET closed_at=now() WHERE id=%s",(call,))
+    db.execute("UPDATE call_queue SET state='left', left_at=now() WHERE call_id=%s AND state='waiting'", (call,))
+    ended = db.execute("""UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL
+        AND ended_at IS NULL RETURNING joined_at""", (call,)).fetchone()
+    if ended and ended[0] is None:
+        audit.record(db, call, "handoff.failed", reason="call_closed")
+
+
+def reconcile_calls(absent=()):
+    # Lock calls before handoffs, just as a caller turn does. Never block a
+    # live transaction or expire an unadmitted queue entry here.
+    with psycopg.connect() as db:
+        due = db.execute("""SELECT c.id, c.opened_at<=now()-interval '15 minutes'
+                  OR (c.id=ANY(%s::uuid[]) AND c.browser_seen<=now()-interval '60 seconds') FROM calls c
+            WHERE c.closed_at IS NULL AND NOT EXISTS (
+                SELECT 1 FROM call_queue q WHERE q.call_id=c.id AND q.state='waiting')
+            AND (c.opened_at<=now()-interval '15 minutes' OR (c.id=ANY(%s::uuid[]) AND c.browser_seen<=now()-interval '60 seconds')
+                OR EXISTS (SELECT 1 FROM pending_screens p WHERE p.call_id=c.id
+                    AND p.started_at<=now()-interval '30 seconds'))
+            ORDER BY c.opened_at LIMIT 50 FOR UPDATE OF c SKIP LOCKED""",(list(absent),list(absent))).fetchall()
+        for call, expired in due:
+            if expired:
+                close_locked(db,call)
+                audit.record(db,call,"call.expired")
+            else:
+                recover_screens(db,call)
+
+
+async def recover_calls():
+    # A sleeping tab or an API partition can lose heartbeats while the
+    # patient is still speaking. Require positive evidence of absence.
+    async with api.LiveKitAPI(url=os.getenv("LIVEKIT_API_URL","http://livekit:7880"),
+                              timeout=ClientTimeout(total=2)) as livekit:
+        while True:
+            try:
+                absent = await triage.absent_browsers(livekit)
+                await asyncio.to_thread(reconcile_calls, absent)
+            except psycopg.Error:
+                logging.warning("Call recovery database unavailable")
+            await asyncio.sleep(5)
+
+
 @app.post("/api/calls/{call}/end")
 def end_call(call: UUID, body: CloseCall, response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -452,13 +544,7 @@ def end_call(call: UUID, body: CloseCall, response: Response):
             raise HTTPException(404)
         if row[0]:
             return {"ended":True}
-        db.execute("UPDATE calls SET closed_at=now() WHERE id=%s",(call,))
-        db.execute("UPDATE call_queue SET state='left', left_at=now() WHERE call_id=%s AND state='waiting'", (call,))
-        # A hang-up before staff joined fails the open handoff, once; the row update gates the event.
-        ended = db.execute("""UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL
-                AND ended_at IS NULL RETURNING joined_at""", (call,)).fetchone()
-        if ended and ended[0] is None:
-            audit.record(db, call, "handoff.failed", reason="call_closed")
+        close_locked(db, call)
         # A fast hangup may beat the last poll. Do not let slip rendering roll back closure.
         progress = None
         try:
@@ -638,7 +724,8 @@ def metrics(x_service_token: str = Header()):
             WHERE datname = current_database() GROUP BY 1""").fetchall())
         queue = call_queue.stats(db)
         outstanding = outstanding_handoffs(db)
-    return {"handoffs": outstanding, "model": model_gate.snapshot(), "queue": queue, "db_connections": connections,
+        coverage = desk_coverage(db)
+    return {"handoffs": outstanding, "coverage": coverage, "model": model_gate.snapshot(), "queue": queue, "db_connections": connections,
             "process": process_usage(), "leader": leader.state["leading"]}
 
 
@@ -664,6 +751,13 @@ def system_status():
         status["livekit"] = httpx.get(os.getenv("LIVEKIT_API_URL", "http://livekit:7880"), timeout=2).status_code < 500
     except httpx.HTTPError:
         status["livekit"] = False
+    # The Compose worker shares the LiveKit network namespace.
+    # This checks its HTTP health, not an end-to-end audio path.
+    try:
+        status["voiceWorker"] = httpx.get(
+            os.getenv("VOICE_HEALTH_URL","http://livekit:8081/"),timeout=1).status_code == 200
+    except httpx.HTTPError:
+        status["voiceWorker"] = False
     status["backgroundJobsHere"] = leader.state["leading"]
     return JSONResponse(status, headers={"Cache-Control": "no-store"})
 
@@ -1031,6 +1125,18 @@ def hearing_reply(db, turn, words, offered, language, previous, review):
     return request_handoff(db, turn.call_id, review or "Unclear response to audio check")
 
 
+EXPLICIT_OFFER = "Please confirm the offered time by saying yes confirm, or say cancel."
+WRONG_PATIENT = re.compile(
+    r"\b(?:wrong (?:patient|person|name|record)|not (?:my|the right) (?:name|record|patient)|"
+    r"(?:different|another) patient|galat (?:patient|naam|mareez))\b|गलत (?:मरीज़?|नाम|पेशेंट)")
+# Full utterances only. Never consume trailing safety information as a refusal.
+WITHDRAW = re.compile(
+    r"(?:(?:sorry|actually|no|yes but|please) )?(?:never ?mind|wait(?: i have to ask my (?:wife|husband))?|"
+    r"(?:do not|don't|dont) (?:book|confirm|schedule|move|reschedule)(?: (?:that|it|this|the appointment))?(?: yet)?|"
+    r"i need to think(?: first)?|i (?:did not|didn't) say yes|not (?:now|yet)|hold on|"
+    r"(?:book|confirm|बुक|कन्फर्म) (?:mat|मत) (?:karna|karo|करना|करो)|abhi nahi[n]?|अभी नहीं)(?: please)?")
+
+
 def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False, continuing=False):
     words = normalize_turn(turn.text)
     # The model groups clinical concerns and emergencies under "staff".
@@ -1044,6 +1150,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     reason = handoff_reason(screened)
     if review and screened == words:
         return request_handoff(db, turn.call_id, review)
+    if words in {"breathe","breath"}:
+        prior = db.execute("""SELECT said FROM turns WHERE call_id=%s AND at>now()-interval '15 seconds'
+            ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
+        if prior and clean(prior[0] or "") in {"i can't","i cant","i cannot","i can not"}:
+            reason = "Urgency or distress"
     if reason == "Urgency or distress" or DISTRESS.search(screened):
         if paused:
             triage.assign(db, turn.call_id)
@@ -1058,6 +1169,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
         return request_handoff(db, turn.call_id, "Needs staff assistance")
+    if not paused and WRONG_PATIENT.search(clean(turn.text)):
+        return request_handoff(db, turn.call_id, "Patient identity correction")
     if not paused and hearing_check:
         if reason or HUMAN.search(words):
             return request_handoff(db, turn.call_id, reason or "Caller requested staff")
@@ -1074,6 +1187,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
         return SLOW_DOWN
+    if not paused and WITHDRAW.fullmatch(clean(turn.text)):
+        db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
+            WHERE id=%s""", (turn.call_id,))
+        db.execute("""UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL
+            WHERE call_id=%s""", (turn.call_id,))
+        db.execute("""UPDATE hospital_sessions SET stage='done', target=NULL,updated_at=now()
+            WHERE call_id=%s AND stage IN ('move','cancel')""",(turn.call_id,))
+        return "I have stopped that request. Please ask again when ready."
     if not paused and (asks_if_automated(turn.text) or asks_if_automated(words)):
         # Asked directly, the receptionist says what it is; the call goes on, and staff are one word away.
         return AUTOMATED
@@ -1106,6 +1227,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return resume.FRESH[0]
     if guide and not hospital_desk.identifying(db, turn.call_id):
         return department_guide.respond(db, turn.call_id, guide, request_handoff)
+    if offered and clean(turn.text) in {"शायद", "maybe", "shayad"}:
+        words = "repeat"
     if offered:
         # A natural reply to the offer just read out ("yes", "okay book it", "the second one") becomes the matching
         # command, so the usual confirmation, expiry and option checks below still decide what happens.
@@ -1310,6 +1433,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return "That choice is unavailable. Ask for the next available appointment."
         db.execute("UPDATE calls SET offered=%s WHERE id=%s",(options[index],turn.call_id))
         return f"The offered time is {spoken(options[index])}. Say yes confirm to book."
+    if (offered and words in CONFIRM and previous.endswith(EXPLICIT_OFFER)
+            and clean(turn.text) in {"हाँ", "हां", "yes", "ok", "okay", "haan", "han"}):
+        return EXPLICIT_OFFER
     if offered and words in CONFIRM:
         ref = waitlist.book(db, owner, offered, visit_type=visit_type, op=turn.turn_id, call=turn.call_id, clinic=clinic) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
@@ -1331,6 +1457,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return (f"Your {department} appointment is confirmed. Your reference is {ref}. "
                 f"For a return call, your patient number is {' '.join(str(patient))} "
                 "Ask staff for a one-time verification code.")
+    if offered and clean(turn.text) in {"शायद", "maybe", "shayad"}:
+        if not valid:
+            db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
+            return "That offer expired. Ask for the next available appointment."
+        return f"The offered time is {spoken(offered)}. " + EXPLICIT_OFFER
     if offered and words in REPEAT:
         if not valid:
             db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
@@ -1338,7 +1469,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return f"The offered time is {spoken(offered)}. Say yes confirm to book."
     if offered:
         if words not in {"no","no thanks","cancel","never mind"}:
-            return "Please confirm the offered time by saying yes confirm, or say cancel."
+            # An unrecognised correction is not continuing consent.
+            db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
+                WHERE id=%s""", (turn.call_id,))
+            return "I have cleared that offer. Please ask for a new time before confirming."
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         return "I have cleared that offer. Ask for the next available appointment to start again."
     if intent != "book":
@@ -1389,14 +1523,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
 
 def stale_session(db, call):
     """True when the call's verified session no longer matches a live grant or its intake handler."""
-    return db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s)
+    return db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s) OR EXISTS(SELECT 1 FROM calls WHERE id=%s AND identity_disputed)
         OR EXISTS(SELECT 1 FROM return_sessions r WHERE r.call_id=%s
             AND r.access_id IS NOT NULL AND NOT EXISTS (
                 SELECT 1 FROM caller_access a JOIN demo_patients p USING(patient_no)
                 LEFT JOIN intake i ON i.call_id=p.origin_call WHERE a.id=r.access_id AND a.used_by=r.call_id
                 AND NOT a.revoked AND a.expires_at>clock_timestamp()
                 AND (r.purpose<>'intake' OR i.handling_call=r.call_id)))""",
-        (call, call, call)).fetchone()[0]
+        (call, call, call, call)).fetchone()[0]
 
 
 @app.post("/internal/turn")
@@ -1472,68 +1606,105 @@ def turn_once(turn, started):
             AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
         if not state:
             raise HTTPException(404)
-        recent, used, version, received = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
-            count(*) FILTER (WHERE decided_by = 'model'), count(*), clock_timestamp() FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
-        if turn_snapshot.get() is None:
-            turn_snapshot.set(version)
-        elif turn_snapshot.get() != version and not state[1]:
-            # An old model answer can no longer safely act on a newer offer.
-            if not db.execute("SELECT 1 FROM turns WHERE call_id=%s AND turn_id=%s",(turn.call_id, turn.turn_id)).fetchone():
-                raise HTTPException(409, "A newer turn changed this conversation")
-        turn_limited.set(recent >= TURNS_PER_MINUTE)
-        model_capped.set(used >= MODEL_CALLS_PER_CALL)
-        fingerprint=hmac.digest(os.environ["SERVICE_TOKEN"].encode(), turn.text.strip().encode(), "sha256").hex()
-        prior = db.execute("SELECT reply,input_digest,grant_id FROM turns WHERE call_id=%s AND turn_id=%s",
-                           (turn.call_id, turn.turn_id)).fetchone()
-        if prior and prior[1] and prior[1] != fingerprint:
-            raise HTTPException(409,"Turn ID already used for different text")
-        if state[1] and db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s
-                AND (joined_at IS NOT NULL OR resolved_at IS NOT NULL) FOR UPDATE""",(turn.call_id,)).fetchone():
-            # A typed message can still arrive during human control. Only the
-            # deterministic warning screen is allowed here, never booking or LLM.
-            if not prior:
-                screened = DENIAL.sub(" ", normalize_turn(turn.text))
-                if not review_only(turn.text) and (handoff_reason(screened) == "Urgency or distress"
-                                                  or DISTRESS.search(screened)):
-                    request_handoff(db, turn.call_id, "Urgency or distress")
-                db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by)
-                    VALUES (%s,%s,'',%s,%s,'staff')""",(turn.call_id,turn.turn_id,fingerprint,redact(turn.text)))
-            urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
-                                   AND resolved_at IS NULL""", (turn.call_id,)).fetchone()
-            return {"reply":"","triage":bool(urgent),"awaiting_digits":False,"fallback_after":None}
-        if prior:
-            if prior[2] and not db.execute("""SELECT 1 FROM caller_access WHERE id=%s AND used_by=%s
-                AND NOT revoked AND expires_at>now()""",(prior[2],turn.call_id)).fetchone():
-                return {"reply":localize("This request requires current verification.") if state[2]=="hi-IN" else "This request requires current verification.","fallback_after":None}
-            reply = prior[0]
-            stale = stale_session(db, turn.call_id)
-            if stale:
-                reply = "This request requires current verification."
+        fingerprint = hmac.digest(os.environ["SERVICE_TOKEN"].encode(), turn.text.strip().encode(), "sha256").hex()
+        pending = dict(db.execute("SELECT turn_id,input_digest FROM pending_screens WHERE call_id=%s",
+                                  (turn.call_id,)).fetchall())
+        finishing = turn.turn_id in pending
+        if finishing and pending[turn.turn_id] != fingerprint:
+            raise HTTPException(409, "Turn ID already used for different text")
+        other_screen = bool(pending.keys() - {turn.turn_id})
+        # Keep the call lock outside the savepoint. On NeedModel discard
+        # speculative workflow changes, commit the guard, then release the
+        # connection before inference. All API replicas see the same guard.
+        try:
+            with db.transaction():
+                result = locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
+        except model_memory.NeedModel as deferred:
+            need = deferred
+            if need.purpose == "intent":
+                db.execute("""INSERT INTO pending_screens(call_id,turn_id,input_digest)
+                    VALUES (%s,%s,%s) ON CONFLICT DO NOTHING""",(turn.call_id, turn.turn_id, fingerprint))
         else:
-            model_memory.decided.set("rules")
-            # Serialize with the worker timeout and typed turns under the call lock.
-            # Only a new turn consumes a question. Retries return their original reply.
-            previous, check = db.execute("""SELECT COALESCE(
-                (SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1), ''),
-                EXISTS(SELECT 1 FROM call_events e WHERE e.call_id=%s
-                AND e.kind='audio.check_in' AND NOT EXISTS (
-                    SELECT 1 FROM turns t WHERE t.call_id=e.call_id AND t.at>=e.at)
-                AND NOT EXISTS (SELECT 1 FROM call_events h WHERE h.call_id=e.call_id
-                    AND h.seq>e.seq AND h.kind='handoff.requested'))""", (turn.call_id, turn.call_id)).fetchone()
-            reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
-            # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
-            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at) VALUES (%s,%s,%s,%s,
-                (SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s)""",
-                (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, previous),
-                 model_memory.decided.get(),round((time.monotonic()-started)*1000),received))
-        reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
-        fallback_after = None
-        handoff = db.execute("SELECT requested_at,triage_at FROM handoffs WHERE call_id=%s", (turn.call_id,)).fetchone()
-        is_triage = bool(handoff and handoff[1])
-        if reply and handoff and not is_triage:
-            fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
+            if finishing:
+                db.execute("DELETE FROM pending_screens WHERE call_id=%s AND turn_id=%s",
+                           (turn.call_id, turn.turn_id))
+            return result
+    raise need
+
+
+def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
+    recent, used, version, received = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
+        count(*) FILTER (WHERE decided_by = 'model'), count(*), clock_timestamp() FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
+    if turn_snapshot.get() is None:
+        turn_snapshot.set(version)
+    changed = turn_snapshot.get() != version
+    turn_limited.set(recent >= TURNS_PER_MINUTE)
+    model_capped.set(used >= MODEL_CALLS_PER_CALL)
+    prior = db.execute("SELECT reply,input_digest,grant_id FROM turns WHERE call_id=%s AND turn_id=%s",
+                       (turn.call_id, turn.turn_id)).fetchone()
+    if prior and prior[1] and prior[1] != fingerprint:
+        raise HTTPException(409,"Turn ID already used for different text")
+    if changed and not state[1] and not prior and not finishing:
+        raise HTTPException(409, "A newer turn changed this conversation")
+    if not prior and WRONG_PATIENT.search(clean(turn.text)):
+        # Even a correction during staff takeover invalidates record access.
+        db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,
+                   identity_disputed=true,device_digest=NULL WHERE id=%s""",(turn.call_id,))
+    if (not prior and not state[1] and ((changed and finishing) or (other_screen
+            and handoff_reason(normalize_turn(turn.text)) not in ("Urgency or distress", "Caller requested staff")))):
+        # Independent voice and typed turns collided. Never treat the newer
+        # message as consent. Still screen both inputs for an urgent upgrade.
+        request_handoff(db, turn.call_id, "Safety screening unavailable")
+        state = (None, True, state[2])
+    if state[1] and not finishing and db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s
+            AND (joined_at IS NOT NULL OR resolved_at IS NOT NULL) FOR UPDATE""",(turn.call_id,)).fetchone():
+        # A typed message can still arrive during human control. Only the
+        # deterministic warning screen is allowed here, never booking or LLM.
+        if not prior:
+            screened = DENIAL.sub(" ", normalize_turn(turn.text))
+            if not review_only(turn.text) and (handoff_reason(screened) == "Urgency or distress"
+                                              or DISTRESS.search(screened)):
+                request_handoff(db, turn.call_id, "Urgency or distress")
+            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by)
+                VALUES (%s,%s,'',%s,%s,'staff')""",(turn.call_id,turn.turn_id,fingerprint,redact(turn.text)))
+        urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
+                               AND resolved_at IS NULL""", (turn.call_id,)).fetchone()
+        return {"reply":"","triage":bool(urgent),"awaiting_digits":False,"fallback_after":None}
+    if prior:
+        if prior[2] and not db.execute("""SELECT 1 FROM caller_access WHERE id=%s AND used_by=%s
+            AND NOT revoked AND expires_at>now()""",(prior[2],turn.call_id)).fetchone():
+            return {"reply":localize("This request requires current verification.") if state[2]=="hi-IN" else "This request requires current verification.","fallback_after":None}
+        reply = prior[0]
+        stale = stale_session(db, turn.call_id)
+        if stale:
+            reply = "This request requires current verification."
+    else:
+        model_memory.decided.set("rules")
+        # Serialize with the worker timeout and typed turns under the call lock.
+        # Only a new turn consumes a question. Retries return their original reply.
+        previous, check = db.execute("""SELECT COALESCE(
+            (SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1), ''),
+            EXISTS(SELECT 1 FROM call_events e WHERE e.call_id=%s
+            AND e.kind='audio.check_in' AND NOT EXISTS (
+                SELECT 1 FROM turns t WHERE t.call_id=e.call_id AND t.at>=e.at)
+            AND NOT EXISTS (SELECT 1 FROM call_events h WHERE h.call_id=e.call_id
+                AND h.seq>e.seq AND h.kind='handoff.requested'))""", (turn.call_id, turn.call_id)).fetchone()
+        reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
+        if other_screen and not reply and not finishing:
+            reply = "Your requests overlapped. I have asked staff to check. No new booking was made."
+        # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
+        db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at) VALUES (%s,%s,%s,%s,
+            (SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s)""",
+            (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, previous),
+             model_memory.decided.get(),round((time.monotonic()-started)*1000),received))
+    reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
+    fallback_after = None
+    handoff = db.execute("SELECT requested_at,triage_at FROM handoffs WHERE call_id=%s", (turn.call_id,)).fetchone()
+    is_triage = bool(handoff and handoff[1])
+    if reply and handoff and not is_triage:
+        fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
     return {"reply": localize(reply) if state[2] == "hi-IN" else reply, "fallback_after": fallback_after,
-            "triage": is_triage, "awaiting_digits": reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)}
+        "triage": is_triage, "awaiting_digits": reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)}
 
 
 NOT_CONFIRMED = ("I could not confirm the outcome of that request. I will not make another booking on my own. "
@@ -1561,6 +1732,8 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
                 db.execute("SELECT 1 FROM calls WHERE id=%s FOR SHARE NOWAIT", (call,))
         except psycopg.errors.LockNotAvailable:
             return {"status": "pending", "reply": say(STILL_PROCESSING)}
+        if db.execute("SELECT 1 FROM pending_screens WHERE call_id=%s AND turn_id=%s",(call,turn_id)).fetchone():
+            return {"status":"pending","reply":say(STILL_PROCESSING)}
         turn = db.execute("SELECT reply,grant_id FROM turns WHERE call_id=%s AND turn_id=%s", (call, turn_id)).fetchone()
         attempt = db.execute("SELECT status FROM booking_attempts WHERE coalesce(turn_id,op_id)=%s AND call_id=%s", (turn_id, call)).fetchone()
         status = attempt[0] if attempt else "none" if turn else "unknown"
@@ -1753,13 +1926,13 @@ def transfer_state(db,call):
     status = call_triage_state(db,call)
     first, welcome, urgent_line = db.execute("""SELECT c.first_time, c.welcome, coalesce(q.priority = 0, false)
         FROM calls c LEFT JOIN call_queue q ON q.call_id = c.id WHERE c.id=%s""", (call,)).fetchone() or (None, None, False)
-    media = db.execute("SELECT attempt,confirmed_at IS NOT NULL FROM handoffs WHERE call_id=%s", (call,)).fetchone()
+    media = db.execute("SELECT attempt,confirmed_at IS NOT NULL,triage_at IS NOT NULL AND resolved_at IS NULL FROM handoffs WHERE call_id=%s", (call,)).fetchone()
     phase = HANDOFF_PHASES.get(status)
     if phase == "connected" and not (media and media[1]):
         phase = "checking_audio"
     return {"attempt": str(media[0]) if media else None, "confirmed": bool(media and media[1]),
             "status":status,"phase":phase,"firstTime":bool(first),"welcome":welcome,
-            "urgentLine":urgent_line}
+            "urgentLine":urgent_line, "urgentRecorded":bool(media and media[2])}
 
 
 def iso(value):
@@ -1800,6 +1973,8 @@ def waiting_for(db, call):
 def call_progress(db, call):
     """What this caller has already been told on the call, for the patient's visit slip. Read-only, and only facts the
     receptionist has spoken: the clinic asked for, the registration fields, a time on offer, and the booking."""
+    if db.execute("SELECT identity_disputed FROM calls WHERE id=%s",(call,)).fetchone()[0]:
+        return None
     clinic, offered, offer_until, choice, department, paused, hindi_call = db.execute("""
         SELECT c.department || ' · ' || c.clinician,k.offered,k.offer_expires_at,
                k.doctor_choice, c.department, k.paused, k.language='hi-IN'
@@ -1851,10 +2026,13 @@ def call_progress(db, call):
 def patient_transfer(call: UUID, body: CloseCall, response: Response):
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect() as db:
-        row = db.execute("SELECT registry_mode FROM calls WHERE id=%s AND close_digest=%s AND closed_at IS NULL",
+        row = db.execute("SELECT registry_mode FROM calls WHERE id=%s AND close_digest=%s AND closed_at IS NULL "
+                         "AND opened_at>now()-interval '15 minutes'",
                          (call, hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
         if not row:
             raise HTTPException(404)
+        db.execute("""UPDATE calls SET browser_seen=now() WHERE id=%s AND closed_at IS NULL
+                      AND browser_seen<now()-interval '5 seconds'""", (call,))
         state = {**transfer_state(db,call),"registry_mode":row[0]}
         # The slip is a convenience: a failure here must never hide the transfer status the caller relies on.
         try:
@@ -1871,7 +2049,22 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
     if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
         raise HTTPException(403)
     with psycopg.connect() as db:
-        return transfer_state(db,call)
+        state = transfer_state(db,call)
+        # Derive privacy from committed workflow state, including typed turns
+        # and worker replacement. Do not send names, prompts or values to the worker.
+        row = db.execute("""SELECT c.closed_at IS NULL AND c.opened_at>now()-interval '15 minutes'
+            AND NOT c.paused AND c.registry_mode IS NULL
+            AND NOT EXISTS (SELECT 1 FROM pending_screens WHERE call_id=c.id)
+            AND NOT EXISTS (SELECT 1 FROM intake WHERE (call_id=c.id OR handling_call=c.id) AND stage='name'),
+            s.stage, (SELECT reply FROM turns WHERE call_id=c.id ORDER BY at DESC LIMIT 1)
+            FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",(call,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        active, stage, prompt = row
+        digits = stage in ("phone","code","dob","new_dob") or (prompt or "").endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)
+        private = digits or stage not in (None,"done","cancel","move") or (prompt or "").endswith(
+            (hospital_desk.ASK_NAME, hospital_desk.ASK_WHO))
+        return {**state, "awaiting_digits":digits, "cloudAllowed":bool(active and not private and state["phase"] is None)}
 
 
 PRIORITY = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review", "Caller requested staff": "Routine",
@@ -1879,15 +2072,22 @@ PRIORITY = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs re
 
 
 @app.get("/api/staff/handoffs")
-async def handoffs(user=Depends(operator)):
+async def handoffs(request: Request, user=Depends(operator)):
     async with await psycopg.AsyncConnection.connect() as db:
         records = await (await db.execute(
             """SELECT call_id,reason,requested_at,accepted_at,accepted_by,summary,context,triage_at,
-                assigned_nurse,joined_at,fallback_at,ended_at,lost_at,attempt,confirmed_at,
+                assigned_nurse,joined_at,fallback_at,
+                ended_at IS NOT NULL OR EXISTS(SELECT 1 FROM calls c WHERE c.id=handoffs.call_id
+                    AND (c.closed_at IS NOT NULL OR c.opened_at<=now()-interval '15 minutes')),
+                lost_at,attempt,confirmed_at,
                 EXISTS (SELECT 1 FROM call_queue q WHERE q.call_id=handoffs.call_id AND q.state='waiting')
                 FROM handoffs WHERE resolved_at IS NULL
                 ORDER BY (triage_at IS NOT NULL) DESC,requested_at ASC"""
         )).fetchall()
+        if ticket := request.headers.get("x-desk-ticket"):
+            await db.execute("""UPDATE desk_sessions SET queue_polled_at=now()
+                WHERE digest=%s AND (queue_polled_at IS NULL OR queue_polled_at<=now()-interval '10 seconds')""",
+                (hashlib.sha256(ticket.encode()).hexdigest(),))
     result = []
     # The elected monitor owns media probes. Queue reads never mutate assignments.
     for call, reason, requested, accepted, owner, summary, context, urgent_at, nurse, joined, fallback, ended, lost, attempt, confirmed, queued in records:
@@ -1926,8 +2126,9 @@ async def handoffs(user=Depends(operator)):
 @app.post("/api/staff/handoffs/{call}/accept")
 def accept_handoff(call: UUID, user=Depends(operator), x_desk_session: UUID | None = Header(None)):
     with psycopg.connect() as db:
-        route = db.execute("""SELECT h.triage_at,h.assigned_nurse,h.fallback_at,h.accepted_by,c.closed_at,h.claim_session,h.attempt FROM handoffs h
-            JOIN calls c ON c.id=h.call_id WHERE h.call_id=%s AND h.resolved_at IS NULL FOR UPDATE OF h""", (call,)).fetchone()
+        route = db.execute("""SELECT h.triage_at,h.assigned_nurse,h.fallback_at,h.accepted_by,
+            c.closed_at IS NOT NULL OR c.opened_at<=now()-interval '15 minutes',h.claim_session,h.attempt FROM handoffs h
+            JOIN calls c ON c.id=h.call_id WHERE h.call_id=%s AND h.resolved_at IS NULL FOR UPDATE OF c,h""", (call,)).fetchone()
         if not route:
             raise HTTPException(404)
         urgent_at, nurse, fallback, owner, closed, session, attempt = route
@@ -2002,6 +2203,10 @@ def handback(call: UUID,user=Depends(operator)):
         if not db.execute("SELECT 1 FROM calls WHERE id=%s AND closed_at IS NULL AND paused FOR UPDATE",
                           (call,)).fetchone():
             raise HTTPException(409,"Call is not paused and open")
+        if db.execute("SELECT identity_disputed FROM calls WHERE id=%s", (call,)).fetchone()[0]:
+            raise HTTPException(409,"Identity disputed. Start a new call and verify the patient.")
+        if db.execute("SELECT 1 FROM pending_screens WHERE call_id=%s", (call,)).fetchone():
+            raise HTTPException(409,"Safety check still in progress")
         if not archive_resolved(db, call):
             raise HTTPException(409,"Resolve the handoff before returning to AI")
         db.execute("UPDATE calls SET paused=false WHERE id=%s",(call,))

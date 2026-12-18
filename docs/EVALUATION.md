@@ -6,6 +6,19 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Safety and recovery follow-up · 18–19 December 2026
+
+[Audit findings, limits, migration rehearsal and reproduction](SAFETY_RECOVERY.md) · [Room measurements](evaluation/recovery-voice.csv).
+The source suites passed 443 API, 38 hospital and 86 voice tests. The scenario runner passed 161 and left 14 unrun. The separate checks below overlap these tests. Historical counts in earlier sections refer to those builds.
+
+| Requirements | Evidence | Result |
+| --- | --- | --- |
+| 01, 07 | `tests/check_indian_speech.py --mode local`, `tests/browser/sustained.py` and seven-wave predecessor | 72 public speech cases scored. Local Hinglish overlap WER remained 81.82% on four clips. The seven-wave probe saw 21/21 expected spoken responses with captions and 14/14 spoken warnings reach triage. The permanent test passed one additional wave. |
+| 02, 03 | `test_audit_recovery.py`, `test_hospital_desk.py`, hospital `test_api.py`, connected local Qwen race | Delayed warning preserved, zero appointments in both stores. Refusal blocked stale confirmation. Lost cancel and move replies reconciled or went to staff. |
+| 04, 07 | `check_bilingual.py` and `check_booking.py` | English and Hindi PostgreSQL journeys and local Qwen booking checks passed. No new claim about general clinical understanding. |
+| 05, 06 | `check_routing.py`, `test_triage.py`, `tests/browser/lost-responses.mjs` and `recovery.mjs` | All 116 labelled fixtures passed. Lost admission, urgent acknowledgement, microphone denial and staff recovery exercised in Chrome. Abrupt desk loss still took 24.315 s to reopen in one run. |
+| 06, 08 | `test_assistance.py`, `test_takeover_media.py` and `/api/staff/system` | Confirmed contact distinct from queue activity, timeout and follow-up. Stale queue polls, sign-out and blocked audio upload covered. |
+
 ## Capacity, urgency and local audio
 
 [Reproduction steps, results and limitations](CAPACITY.md) separate HTTP simulation, actual Qwen and LiveKit audio. These checks supplement the index. The scenario runner passed 161 cases and left 14 unexecuted. The source suites passed 424 API, 37 hospital and 83 voice tests. The focused run included rate-limit handling. The counts overlap.

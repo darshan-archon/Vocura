@@ -138,7 +138,7 @@ def check(db, call):
     if str(first) == str(call) and free:
         db.execute("UPDATE call_queue SET state='admitted', admitted_at=now() WHERE call_id=%s", (call,))
         # The conversation starts now: the 15-minute call limit counts from here, not from joining the line.
-        db.execute("UPDATE calls SET opened_at=now() WHERE id=%s", (call,))
+        db.execute("UPDATE calls SET opened_at=now(),browser_seen=CASE WHEN browser_seen IS NOT NULL THEN now() END WHERE id=%s", (call,))
         return {"admitted": True, "urgent": urgent}
     return {"waiting": True, **place(db, call)}
 

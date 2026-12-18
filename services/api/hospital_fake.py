@@ -143,6 +143,13 @@ class Hospital:
             rows = sorted((a for a in self.appointments.values() if a["patient_id"] == patient and a["status"] == "booked"
                            and self.slots[a["slot_id"]]["starts"] >= now), key=lambda a: self.slots[a["slot_id"]]["starts"])
             return self.reply(200, [self.view(a["id"]) for a in rows])
+        if parts[0] == "appointments" and len(parts)==4 and parts[2]=="receipt":
+            status, saved = self.writes.get(key,(404,{}))
+            expected = "cancelled" if parts[3]=="cancel" else "booked"
+            if (status==200 and saved.get("id")==int(parts[1]) and saved.get("status")==expected
+                    and self.view(saved["id"])==saved):
+                return self.reply(200,saved)
+            return self.reply(404,{"error":"change_unconfirmed"})
         if parts[0] == "appointments" and parts[-1] == "reschedule":
             return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now, body.get("reason", "patient")))
         if parts[0] == "appointments" and parts[-1] == "cancel":

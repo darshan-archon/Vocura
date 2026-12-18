@@ -17,7 +17,7 @@ export type HandoffEvent = {kind: string, at: string, detail: Record<string, str
 async function communicate(call: string, attempt: string, action: string) {
   const res = await fetch('/api/staff/handoffs/' + call + '/communication', {
     method:'POST', headers: {...session, 'Content-Type':'application/json'}, body: JSON.stringify({attempt, action}),
-    signal: AbortSignal.timeout(5000)
+    keepalive: action === 'failed', signal: AbortSignal.timeout(5000)
   }).catch(() => null)
   return res?.ok
 }
@@ -229,6 +229,8 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     connectionRoom.on(RoomEvent.Reconnecting, () => setConnection(c => ({...c, state: 'Reconnecting'})))
     connectionRoom.on(RoomEvent.Reconnected, () => setConnection(c => ({...c, state: ready})))
     connectionRoom.on(RoomEvent.Disconnected, () => {
+      if (room.current === connectionRoom && attempt && !leaving.current)
+        void communicate(call, attempt, 'failed')
       if (room.current === connectionRoom) { room.current = null; const state = leaving.current ? 'You left the call' : 'Disconnected from the caller'; leaving.current = false; setConnection(c => ({...c, joined: false, microphone: null, state})) }
     })
     try {
@@ -273,6 +275,16 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     } finally { accepting.current = false; setJoining(null) }
   }, [])
 
+  // Release only this authenticated tab's current attempt. If the browser
+  // dies without pagehide, server-side media monitoring remains authoritative.
+  useEffect(() => {
+    const {call, attempt, joined} = connection
+    if (!call || !attempt || !joined) return
+    const abandon = () => { void communicate(call, attempt, 'failed') }
+    window.addEventListener('pagehide', abandon)
+    return () => window.removeEventListener('pagehide', abandon)
+  }, [connection.call, connection.attempt, connection.joined])
+
   const report = useCallback(async (action: 'confirmed' | 'failed') => {
     const {call, attempt} = connection
     if (!call || !attempt) return
@@ -311,7 +323,12 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
   const value = useMemo<Live>(() => ({
     queueStatus, report, user, live, bookings, events, handoffs, calls, callsUnavailable, connection, joining, failed, error, freshUrgent, timeline, setTimeline,
     accept, toggleMicrophone, handback, resolve,
-    leave: () => { leaving.current = true; void room.current?.disconnect() },
+    leave: () => {
+      leaving.current = true
+      if (connection.call && connection.attempt && connection.joined)
+        void communicate(connection.call, connection.attempt, 'failed')
+      void room.current?.disconnect()
+    },
     clearError: () => setError(''),
     clearConnection: () => setConnection({call: null, mode: null, state: '', microphone: null, joined: false}),
     stageOf: (item: Handoff) => takeoverStage(item, joining, failed[item.call]),

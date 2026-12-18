@@ -5,6 +5,7 @@ FINAL_TRANSCRIPT, never INTERIM_TRANSCRIPT (interim_results=False). Interim reco
 Sarvam configuration only (see providers.CAPABILITIES). Models are read from SPEECH_MODELS (prepare_models.py).
 """
 import asyncio
+from copy import copy
 import json
 
 import numpy as np
@@ -57,6 +58,30 @@ def load_models(*, cpu_threads=4):
     return decoder, voices
 
 
+def reuse_first_window(model):
+    """Share exactly one identical encoder input between detection and transcription.
+
+    The shallow handle owns the hook, never the shared model. A different
+    feature shape, changed samples or later window always uses normal encoding.
+    Dropping the handle at the end of decode releases all utterance data.
+    """
+    local = copy(model)
+    first = None
+
+    def encode(features):
+        nonlocal first
+        if first is None:
+            output = model.encode(features)
+            first = (features.copy(), output)
+            return output
+        if np.array_equal(features, first[0]):
+            return first[1]
+        return model.encode(features)
+
+    local.encode = encode
+    return local
+
+
 class LocalRecognizer(stt.STT):
     def __init__(self, language, decoder, *, cloud=None):
         super().__init__(capabilities=stt.STTCapabilities(streaming=False, interim_results=False))
@@ -80,9 +105,14 @@ class LocalRecognizer(stt.STT):
         # verification turns on their configured decoder. Never combine guesses.
         if (self.language == "en" and detect_hindi
                 and isinstance(self.decoder, dict) and isinstance(self.decoder.get("hi"), IndicHindi)):
+            decoder = reuse_first_window(decoder)
             try:
-                detected, _, _ = decoder.detect_language(audio=audio)
-            except (RuntimeError, ValueError):
+                # Whisper's segment decoder excludes the trailing boundary
+                # frame. Match its first window for language ID so both
+                # operations use identical padded features, even on short clips.
+                features = decoder.feature_extractor(audio)
+                detected, _, _ = decoder.detect_language(features=features[..., :-1])
+            except (RuntimeError, ValueError, IndexError, TypeError):
                 detected = None
             if detected == "hi":
                 return stt.SpeechData(language="hi", text=self.decoder["hi"].transcribe(audio))

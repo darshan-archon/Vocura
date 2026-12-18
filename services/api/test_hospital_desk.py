@@ -1,6 +1,7 @@
 import os
 import re
 import unittest
+from unittest.mock import patch
 from datetime import date
 from uuid import uuid4
 
@@ -283,6 +284,61 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(self.hospital.slots[new]["doctor_id"], 4)
         self.assertEqual(self.db.execute("SELECT clinic,his_appointment FROM bookings WHERE call_id=%s",
                                          (self.call,)).fetchall(), [("h-mehta", booked)])
+
+    def test_confirmed_change_with_lost_reply_uses_receipt_without_second_write(self):
+        for action, kind in (("cancel","cancelled"),("reschedule","rescheduled")):
+            with self.subTest(action=action):
+                patient, phone = self.known_caller()
+                slot = next(s for s in self.hospital.slots.values() if s["status"]=="open" and s["doctor_id"]==1)
+                visit = self.hospital.make(slot["id"],patient,"new","front desk",None)
+                hospital_link_step()
+                self.new_call(patient=False)
+                self.identify(phone,ask=action+" my appointment")
+                self.assertIn("six digit code", self.turn("2 april 1985"))
+                self.turn(re.search(r"\d{6}",self.hospital.messages[-1]["body"])[0])
+                self.hospital.timeout_after_write = True
+                key = uuid4()
+                try:
+                    reply = self.turn("yes",key)
+                    self.assertIn("cancelled" if action=="cancel" else "moved to",reply)
+                    self.assertEqual(reply,self.turn("yes",key))
+                finally:
+                    self.hospital.timeout_after_write = False
+                self.assertEqual(sum(m["kind"]==kind and m["patient_id"]==patient
+                                     for m in self.hospital.messages),1)
+                self.assertEqual(sum(method=="POST" and path==f"/appointments/{visit}/{action}"
+                                     for method,path,_ in self.hospital.sources),1)
+
+    def test_no_receipt_after_cancel_pauses_without_repeating_the_change(self):
+        patient, phone = self.known_caller()
+        slot = next(s for s in self.hospital.slots.values() if s["status"]=="open" and s["doctor_id"]==1)
+        visit = self.hospital.make(slot["id"],patient,"new","front desk",None)
+        hospital_link_step()
+        self.new_call(patient=False)
+        self.identify(phone,ask="cancel my appointment")
+        self.turn("2 april 1985")
+        self.turn(re.search(r"\d{6}",self.hospital.messages[-1]["body"])[0])
+        link = hospital_desk.hospital_link
+        request = link.request
+
+        def no_receipt(method, path, **params):
+            if "/receipt/" in path:
+                raise link.Refused("missing")
+            return request(method, path, **params)
+
+        self.hospital.timeout_after_write = True
+        try:
+            with patch.object(link,"request",side_effect=no_receipt):
+                key = uuid4()
+                answer = self.turn("yes",key)
+                self.assertIn("could not confirm", answer)
+                self.assertEqual(answer,self.turn("yes",key))
+                self.turn("yes")
+        finally:
+            self.hospital.timeout_after_write = False
+        self.assertTrue(self.db.execute("SELECT paused FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
+        self.assertEqual(sum(method=="POST" and path==f"/appointments/{visit}/cancel"
+                             for method,path,_ in self.hospital.sources),1)
 
     def test_checking_and_moving_an_appointment(self):
         patient, phone = self.known_caller()

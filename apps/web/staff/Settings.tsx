@@ -9,7 +9,10 @@ import {linkWords, type Desk} from './Console'
 export const hospitalSite = () => location.protocol + '//' + location.hostname + ':8100'
 
 export default function Settings({desk}: {desk: Desk}) {
-  const ops = usePoll<{handoffs?:{urgentUnconfirmed:number,urgentFollowUp:number,screeningReview:number}, workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
+  const ops = usePoll<{
+    coverage?: {recentDeskAccounts:number, oldestUrgentSeconds:number|null, urgentWithoutDeskPoll:boolean, unconfirmedChanges:number},
+    handoffs?:{urgentUnconfirmed:number,urgentFollowUp:number,screeningReview:number}, workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,absentSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
+  const system = usePoll<{voiceWorker:boolean,livekit:boolean,hospital:boolean}>('/api/staff/system',30000)
   const o = ops.data
   const connected = Boolean(desk.link?.connected)
   return <div className="view settings-view">
@@ -19,9 +22,25 @@ export default function Settings({desk}: {desk: Desk}) {
         <Panel title="Service checks" icon="wave" tone="t-calls">
           {!o || ops.error ? <p role="status">{ops.error || 'Checking services…'}</p> : <ul className="settings-list">
             {o.localLogin && <li><b>Local demo · passwords disabled</b></li>}
-            <li><div><b>Staff audio</b><span>Join within {o.joinSeconds}s · reconnect within {o.graceSeconds}s</span></div></li>
+            <li><div><b>Voice and hospital services</b>
+              <span>{system.error || !system.data ? 'Service status unavailable' :
+                [system.data.voiceWorker ? 'Voice worker reachable' : 'Voice worker unavailable',
+                  system.data.livekit ? 'Media server reachable' : 'Media server unavailable',
+                  connected ? system.data.hospital ? 'Hospital reachable' : 'Hospital unavailable' : 'Local booking mode'].join(' · ')}</span>
+              <span>Check two-way audio before relying on the line.</span></div></li>
+            <li><div><b>Staff audio</b><span>Join within {o.joinSeconds}s · reconnect within {o.graceSeconds}s · urgent desk absent {o.absentSeconds}s after detection</span></div></li>
             <li><div><b>Pager</b><span>{desk.phones ? 'First alert after ' + o.pageAfter + 's' : 'External alerts disabled'}</span></div>
               <span className="tag">{o.pendingPages} pending</span></li>
+            {o.coverage && <>
+              <li><div><b>Desk activity</b>
+                <span>{o.coverage.recentDeskAccounts} signed-in accounts checked the queue in the last 30s.</span>
+                {o.coverage.urgentWithoutDeskPoll && <strong role="alert">Urgent call waiting. Contact the backup desk now.</strong>}
+                {o.coverage.oldestUrgentSeconds !== null && <span>Oldest urgent call awaiting contact for {o.coverage.oldestUrgentSeconds}s.</span>}
+              </div></li>
+              {o.coverage.unconfirmedChanges > 0 && <li><div><b>Appointment changes to verify</b>
+                <span>Check the hospital record before repeating a change.</span></div>
+                <span className="tag">{o.coverage.unconfirmedChanges}</span></li>}
+            </>}
             {o.handoffs ? <>
               <li><div><b>Urgent calls awaiting contact</b><span>Includes accepted calls until staff confirm audio both ways.</span></div>
                 <span className="tag">{o.handoffs.urgentUnconfirmed}</span></li>

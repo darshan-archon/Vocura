@@ -192,10 +192,15 @@ def application():
                 return res.status, data
 
     async def end(admission):
-        try:
-            await api("/api/calls/"+admission["call"]+"/end",{"secret":admission["close_secret"]})
-        except (ClientError,OSError,TimeoutError,ValueError):
-            pass  # the call closes at its 15-minute limit anyway
+        for delay in (0, .3, 1):
+            if delay:
+                await asyncio.sleep(delay)
+            try:
+                status, _ = await api("/api/calls/"+admission["call"]+"/end",{"secret":admission["close_secret"]})
+                if status < 500:
+                    return
+            except (ClientError,OSError,TimeoutError,ValueError):
+                continue
 
     def tidy():
         now=time.monotonic()

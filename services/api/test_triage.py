@@ -94,6 +94,23 @@ class UrgentRoutingTests(ControlledMediaCase):
         self.client.post(self.accept, auth=self.second).raise_for_status()
         self.assertEqual(self.packet()["owner"], self.second[0])
 
+    def test_only_confirmed_absence_shortens_urgent_grace(self):
+        self.turn("I have chest pain")
+        self.client.post(self.accept,auth=self.first).raise_for_status()
+        self.check_audio(False)
+        self.check_audio(True)
+        self.db.execute("UPDATE handoffs SET lost_at=now()-interval '6 seconds' WHERE call_id=%s", (self.call,))
+        self.check_audio(True)
+        self.assertEqual(self.packet()["owner"], self.first[0])
+        def probe(error):
+            room = SimpleNamespace(get_participant=AsyncMock(side_effect=error))
+            asyncio.run(triage.inspect_assignment(SimpleNamespace(room=room), self.call, None, self.first[0], True))
+        probe(TimeoutError())
+        self.assertEqual(self.packet()["owner"], self.first[0])
+        probe(api.TwirpError(triage.TwirpErrorCode.NOT_FOUND, "left", status=404))
+        self.assertIsNone(self.packet()["owner"])
+        self.assertTrue(self.packet()["canAccept"])
+
     def test_accepted_with_muted_audio_goes_back_to_every_desk(self):
         self.turn("I have chest pain")
         self.client.post(self.accept, auth=self.first).raise_for_status()

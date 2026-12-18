@@ -141,6 +141,27 @@ class AppointmentTests(HospitalCase):
         sms = self.db.execute("SELECT body FROM messages WHERE patient_id=%s AND kind='confirmation'", (patient,)).fetchone()[0]
         self.assertIn(body["reference"], sms)
 
+    def test_change_receipt_requires_the_right_visit_action_key_and_current_state(self):
+        patient, _ = self.patient()
+        before = self.open_slot()["id"]
+        appointment = self.book(before,patient,str(uuid4())).json()["id"]
+        path = f"/api/v1/appointments/{appointment}"
+        key = {"Idempotency-Key":str(uuid4())}
+        get = lambda: self.client.get(path+"/receipt/reschedule",headers=key)
+        self.assertEqual(get().status_code,404)
+        later = self.open_slot()["id"]
+        moved = self.client.post(path+"/reschedule",headers=key,json={"slot_id":later,"expected_slot":before})
+        self.assertEqual(moved.status_code,200)
+        self.assertEqual(get().json(),moved.json())
+        self.assertEqual(self.client.get(path+"/receipt/cancel",headers=key).status_code,404)
+        self.assertEqual(self.client.get(f"/api/v1/appointments/{appointment+1}/receipt/reschedule",
+                                         headers=key).status_code,404)
+        other = {"Idempotency-Key":str(uuid4())}
+        self.assertEqual(self.client.get(path+"/receipt/reschedule",headers=other).status_code,404)
+        self.client.post(path+"/cancel",headers=other,json={"expected_slot":later}).raise_for_status()
+        self.assertEqual(get().status_code,409)
+        self.assertEqual(self.client.get(path+"/receipt/cancel",headers=other).json()["status"],"cancelled")
+
     def test_a_retry_with_the_same_key_books_once(self):
         patient, _ = self.patient()
         slot = self.open_slot()["id"]
@@ -213,8 +234,10 @@ class DayClockTests(HospitalCase):
     def test_the_demo_clock_checks_patients_in_sees_them_and_marks_a_few_missed(self):
         import simulate
         from app import now
-        slot = self.db.execute("""SELECT id, starts FROM slots WHERE status='open' AND starts::date=%s ORDER BY starts LIMIT 1""",
-                               ((now() + timedelta(days=1)).date(),)).fetchone()
+        # Tomorrow may be a closure or Sunday. Simulate the next actual clinic day.
+        slot = self.db.execute("""SELECT id, starts FROM slots WHERE status='open' AND starts::date>%s
+                               ORDER BY starts,id LIMIT 1""", (now().date(),)).fetchone()
+        self.assertIsNotNone(slot, "Expected a future clinic session in the demo fixture")
         patient, _ = self.patient()
         appointment = self.book(slot[0], patient).json()["id"]
         missed, early, seen_after = simulate.timing(appointment)

@@ -28,7 +28,10 @@ DATES = re.compile(
     rf"|\bborn\b[^.?!]*?\b{YEAR}\b",                                                     # born in 1985
     re.IGNORECASE)
 # Take the whole run. Masking just the first ten digits can expose an adjacent code.
-RUN = re.compile(r"(?<!\d)\+?\d(?:[\s,\-]*\d){5,}(?!\d)")
+RUN = re.compile(r"(?<!\d)\+?\d(?:[\s,.\-‐‑–()]*\d){5,}(?!\d)")
+
+
+EMAIL = re.compile(r"[\w.%+-]+@[\w.-]+\.\w+")
 
 
 def _number(match):
@@ -65,7 +68,8 @@ def _spoken_digits(text):
             continue
         # Purely numeric runs have already been processed by RUN. Preserve
         # seven-digit patient identifiers, including those spoken with spaces.
-        if count >= 6 and (spoken or count != 7):
+        short_code = count >= 4 and re.search(r"\b(?:pin|otp|code|confirmation|कोड)\b", " ".join(out[-4:]), re.I)
+        if short_code or (count >= 6 and (spoken or count != 7)):
             out.append("(number)")
         else:
             out.extend(run)
@@ -88,7 +92,7 @@ def redact(said, asked=""):
     if any(prompt in asked for prompt in PHONE_PROMPTS):
         digits = re.sub(r"\D", "", text)
         return HIDDEN * 6 + digits[-4:] if len(digits) >= 4 else "(phone number)"
-    text = DATES.sub("(date)", text)
+    text = DATES.sub("(date)", EMAIL.sub("(email)", text))
     text = RUN.sub(_number, text)
     return _spoken_digits(text)
 
@@ -97,4 +101,4 @@ def spoken_back(reply):
     """Vocura's own line made safe for the transcript: it reads a phone number back to the caller ("I heard 98450
     12345"), which staff screens show only as its last four digits. Patient numbers and references stay."""
     text = DATES.sub("(date)", (reply or "").translate(DEVANAGARI))
-    return RUN.sub(_number, text)
+    return _spoken_digits(RUN.sub(_number, EMAIL.sub("(email)", text)))

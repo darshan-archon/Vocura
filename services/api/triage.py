@@ -73,14 +73,25 @@ def may_accept(user, owner):
     return owner in (None, user["username"])
 
 
+# Once LiveKit has positively removed a responder, waiting the entire
+# muted-microphone grace adds silence. Keep the longer window on network errors.
+ABSENT_SECONDS = min(RECONNECT_SECONDS, max(2, int(os.getenv("STAFF_ABSENT_SECONDS","5"))))
+
+
+ABSENT = object()
+
+
 async def microphone_connected(livekit, call, identity):
+    """True for a live mic, False for a silent participant, ABSENT for a departed one, None on failure."""
     try:
         person = await livekit.room.get_participant(api.RoomParticipantIdentity(room=str(call), identity=identity))
         return person.state == api.ParticipantInfo.ACTIVE and any(
             track.type == api.TrackType.AUDIO and track.source == api.TrackSource.MICROPHONE
             and not track.muted for track in person.tracks)
     except api.TwirpError as exc:
-        return False if exc.code == TwirpErrorCode.NOT_FOUND else None
+        if exc.code == TwirpErrorCode.NOT_FOUND:
+            return ABSENT
+        return None
     except (aiohttp.ClientError, TimeoutError):
         return None
 
@@ -94,16 +105,21 @@ async def inspect_connection(livekit, call, owner, urgent, fallback):
             coalesce(joined_at,accepted_at,triage_at,requested_at)
                 <= now() - %s * interval '1 second',
             (accepted_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM staff_accounts WHERE username=accepted_by AND active)),
-            media_identity,confirmed_at IS NOT NULL
+            media_identity,confirmed_at IS NOT NULL,
+            lost_at <= now() - %s * interval '1 second'
             FROM handoffs WHERE call_id=%s AND ended_at IS NULL AND resolved_at IS NULL
             AND accepted_by IS NOT DISTINCT FROM %s AND (triage_at IS NOT NULL)=%s
             AND (fallback_at IS NOT NULL)=%s""",
-            (RECONNECT_SECONDS,TIMEOUT_SECONDS,call,owner,urgent,fallback))).fetchone()
+            (RECONNECT_SECONDS,TIMEOUT_SECONDS,ABSENT_SECONDS,call,owner,urgent,fallback))).fetchone()
         if not row:
             return False
-        version, joined, lost, grace_elapsed, overdue, disabled, identity, confirmed = row
+        version, joined, lost, grace_elapsed, overdue, disabled, identity, confirmed, absent_elapsed = row
         identity = identity or (participant_id(call,fallback) if urgent else "staff-"+str(call))
         connected = owner and await microphone_connected(livekit,call,identity)
+        if connected is ABSENT:
+            connected = False
+            if urgent and absent_elapsed:
+                grace_elapsed = True
         if connected and not disabled and (not joined or lost) and not grace_elapsed and (lost or confirmed or not overdue):
             update,kind,data = "joined_at=clock_timestamp(),lost_at=NULL","joined",{"identity":identity}
         elif not connected and joined and not lost:
@@ -177,6 +193,26 @@ async def disconnect_retired(livekit,call,identity):
         return
     async with await psycopg.AsyncConnection.connect() as db:
         await db.execute("UPDATE takeover_grants SET checked_at=now() WHERE identity=%s",(identity,))
+
+
+async def absent_browsers(livekit):
+    async with await psycopg.AsyncConnection.connect() as db:
+        candidates = await (await db.execute("""SELECT id FROM calls c WHERE closed_at IS NULL
+            AND browser_seen<=now()-interval '60 seconds' AND NOT EXISTS (
+                SELECT 1 FROM call_queue q WHERE q.call_id=c.id AND q.state='waiting')
+            ORDER BY browser_seen LIMIT 50""")).fetchall()
+
+    async def absent(call):
+        try:
+            await livekit.room.get_participant(api.RoomParticipantIdentity(room=str(call), identity="demo-"+str(call)))
+        except api.TwirpError as exc:
+            return exc.code == TwirpErrorCode.NOT_FOUND
+        except (aiohttp.ClientError, TimeoutError):
+            return False
+        return False
+
+    missing = await asyncio.gather(*(absent(call) for call, in candidates))
+    return [row[0] for row, gone in zip(candidates,missing) if gone]
 
 
 async def refresh(livekit):

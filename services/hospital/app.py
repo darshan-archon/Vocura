@@ -572,6 +572,21 @@ def cancel_appointment(appointment_id: int, body: Cancel | None = None, key: str
         return attempt(db, key and "cancel:" + key, "cancel", write, [appointment_id,body.model_dump() if body else None])
 
 
+@api.get("/appointments/{appointment_id}/receipt/{action}")
+def change_receipt(appointment_id: int, action: Literal["cancel","reschedule"],
+                   key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=128)):
+    """Only report a confirmed write which still describes the requested visit."""
+    with connect() as db:
+        row = db.execute("""SELECT body FROM idempotent_writes
+            WHERE key=%s AND action=%s AND status=200""",(action+":"+key,action)).fetchone()
+        if not row or row[0].get("id") != appointment_id:
+            raise ApiError(404, "change_unconfirmed")
+        current = appointment(db, appointment_id)
+        if not current or any(current[k] != row[0].get(k) for k in ("patient_id","slot_id","status")):
+            raise ApiError(409, "appointment_changed")
+        return current
+
+
 @api.get("/appointments/{appointment_id}/status")
 def appointment_status(appointment_id: int):
     with connect(row_factory=dict_row) as db:

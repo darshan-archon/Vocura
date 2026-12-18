@@ -53,6 +53,7 @@ class FreeSpeech:
         self.language_code = language_code
         self.expansion = language_code == "hi-IN" and env.get("VOCURA_HI_EXPANSION") == "1"
         self.allowed = lambda: True
+        self.authorize = None
         self.keys = list(dict.fromkeys(k for name in ("VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2")
                                        if (k := env.get(name, "").strip())))
         self.path = env.get("VOCURA_FREE_STT_DB", "")
@@ -88,6 +89,8 @@ class FreeSpeech:
                             upload = await asyncio.to_thread(expand, pcm)
                             if not self.allowed():
                                 return None
+                    if self.authorize and (not await self.authorize() or not self.allowed()):
+                        return None
                     try:
                         text = await asyncio.to_thread(transcribe, key, upload, timeout=TURN_TIMEOUT,
                                                        language_code=self.language_code)

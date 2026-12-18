@@ -410,9 +410,15 @@ def turn(db, call_turn, words, language, handoff):
             save(db, call, purpose=asked)
         try:
             return converse(db, call_turn, words, language, handoff, row)
+        except hospital_link.Unreachable:
+            if row[0] in ("move","cancel"):
+                save(db,call,stage="done",target=None,new_slot=None)
+                audit.record(db, call, "hospital.change_unconfirmed", operation=row[0])
+                return "I could not confirm the appointment change. " + handoff(db,call,"Appointment change unconfirmed")
+            return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
         except hospital_link.Disabled:
             return handoff(db, call, "Voice booking switched off")
-        except (hospital_link.Unreachable, hospital_link.Refused):
+        except hospital_link.Refused:
             return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
     if not asked:
         return None
@@ -779,6 +785,25 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
             f"{selected[2]} can see you on {spoken(choices[0])} instead. Say yes to move it, or name another day.")
 
 
+def change_visit(action, appointment, turn_id, **changes):
+    """Reconcile a lost response by read-only receipt. Never repeat the write."""
+    path = f"/appointments/{appointment['id']}"
+    try:
+        result = hospital_link.request("POST", path+"/"+action, key=turn_id,
+                                       json={"expected_slot":appointment["slot_id"], **changes})
+    except hospital_link.Unreachable:
+        try:
+            result = hospital_link.request("GET", path+"/receipt/"+action, key=turn_id)
+        except (hospital_link.Refused, hospital_link.Disabled) as exc:
+            raise hospital_link.Unreachable("No verified change receipt") from exc
+    expected = {"id":appointment["id"], "patient_id":appointment["patient_id"],
+                "slot_id":changes.get("slot_id",appointment["slot_id"]),
+                "status":"cancelled" if action=="cancel" else "booked"}
+    if not isinstance(result,dict) or any(result.get(k)!=v for k,v in expected.items()):
+        raise hospital_link.Unreachable("Unconfirmed appointment change")
+    return result
+
+
 def moving(db, call_turn, words, purpose, patient, target, new_slot, language="en-IN"):
     call = call_turn.call_id
     appointment = next((a for a in upcoming(patient) if a["id"] == target), None)
@@ -789,8 +814,7 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
         return "That appointment can no longer be changed. Say speak to staff for help."
     if agreed(words) and new_slot is not None:
         try:
-            moved = hospital_link.request("POST", f"/appointments/{target}/reschedule", key=call_turn.turn_id,
-                                          json={"slot_id": new_slot, "expected_slot": appointment["slot_id"]})
+            moved = change_visit("reschedule", appointment, call_turn.turn_id, slot_id=new_slot)
         except hospital_link.Refused as refused:
             if str(refused) != "slot_taken":
                 save(db,call,stage="done")
@@ -825,7 +849,7 @@ def cancelling(db, call_turn, words, patient, target):
     if not agreed(words):
         return "Your appointment is not cancelled."
     try:
-        hospital_link.request("POST", f"/appointments/{target}/cancel", key=call_turn.turn_id, json={"expected_slot":appointment["slot_id"]})
+        change_visit("cancel", appointment, call_turn.turn_id)
     except hospital_link.Refused:
         return "That appointment can no longer be changed. Say speak to staff for help."
     db.execute("UPDATE slots SET his_status='open' WHERE his_id=%s", (appointment["slot_id"],))

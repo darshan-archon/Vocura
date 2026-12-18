@@ -29,6 +29,23 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.agent.update_transfer("checking_audio")
         self.assertFalse(self.agent.cloud_allowed())
 
+    async def test_upload_checks_current_server_permission_and_fails_closed(self):
+        state = {"status":None, "phase":None, "awaiting_digits":False, "cloudAllowed":True}
+        with patch.dict("os.environ", SERVICE_TOKEN="fixture"), patch("worker.httpx.AsyncClient") as client:
+            get = client.return_value.__aenter__.return_value.get
+            for data, expected in [(state,True), ({},False), ({"phase":None,"status":None},False),
+                                   ({**state,"awaiting_digits":True},False),
+                                   ({**state,"phase":"accepted","status":"Accepted"},False),
+                                   ({**state,"cloudAllowed":False},False)]:
+                with self.subTest(data=data):
+                    self.agent.transfer_known = True
+                    self.agent.apply_privacy(state)
+                    get.return_value = httpx.Response(200,json=data,request=httpx.Request("GET","http://api"))
+                    self.assertEqual(await self.agent.authorize_audio(),expected)
+            self.agent.apply_privacy(state)
+            get.side_effect = httpx.ReadTimeout("offline")
+            self.assertFalse(await self.agent.authorize_audio())
+
     def test_clear_phone_playback_only_for_interrupted_assistant_messages(self):
         self.assertFalse(interrupted_assistant(SimpleNamespace()))
         self.assertFalse(interrupted_assistant(SimpleNamespace(role="assistant")))

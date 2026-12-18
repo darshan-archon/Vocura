@@ -267,3 +267,10 @@ The hospital directory lists {doctors} in {clinic}. | अस्पताल क�
 To book, say a name or say earliest. | अपॉइंटमेंट के लिए किसी डॉक्टर का नाम बताएं या कहें, सबसे पहले।
 You can also ask for staff. | आप स्टाफ से भी बात कर सकते हैं।
 I could not find that service in the hospital directory. | अस्पताल की सूची में यह सेवा नहीं मिली।
+I have stopped that request. | मैंने वह अनुरोध रोक दिया है।
+Please ask again when ready. | तैयार होने पर फिर से पूछें।
+Please ask for a new time before confirming. | पुष्टि से पहले नया समय पूछें।
+Your requests overlapped. | दो अनुरोध एक साथ आए।
+I have asked staff to check. | मैंने स्टाफ से जाँच करने को कहा है।
+No new booking was made. | कोई नई बुकिंग नहीं हुई है।
+I could not confirm the appointment change. | अपॉइंटमेंट में बदलाव की पुष्टि नहीं हो सकी।

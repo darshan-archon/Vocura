@@ -141,6 +141,24 @@ class AssistanceTests(ControlledMediaCase):
         self.assertTrue(result.json()["triage"])
         self.assertEqual(self.packet()["urgency"],"Urgent")
 
+    def test_urgent_without_recent_authenticated_queue_check(self):
+        def coverage():
+            return self.client.get("/api/staff/operations",auth=self.auth).json()["coverage"]
+        self.help("urgent").raise_for_status()
+        signed = self.client.get("/api/staff/session", auth=self.auth, headers={"X-Vocura-Client":"console"})
+        ticket = {"X-Desk-Ticket":signed.headers["X-Desk-Ticket"]}
+        self.assertTrue(coverage()["urgentWithoutDeskPoll"])
+        self.client.get("/api/staff/handoffs", headers=ticket).raise_for_status()
+        active = coverage()
+        self.assertEqual(active["recentDeskAccounts"], 1)
+        self.assertIsNotNone(active["oldestUrgentSeconds"])
+        self.assertFalse(active["urgentWithoutDeskPoll"])
+        self.db.execute("UPDATE desk_sessions SET queue_polled_at=now()-interval '31 seconds'")
+        self.assertTrue(coverage()["urgentWithoutDeskPoll"])
+        self.client.get("/api/staff/handoffs", headers=ticket).raise_for_status()
+        self.client.delete("/api/staff/session",headers=ticket).raise_for_status()
+        self.assertTrue(coverage()["urgentWithoutDeskPoll"])
+
     def test_desk_ticket_revoked_on_sign_out(self):
         url = "/api/staff/session"
         signed = self.client.get(url,auth=self.auth,headers={"X-Vocura-Client":"console"})

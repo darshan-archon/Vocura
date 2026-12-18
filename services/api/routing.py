@@ -8,6 +8,14 @@ URGENT = re.compile(
     r"\b(chest pain|can(?:not|'t) breathe|struggling to breathe|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
     r"saans nahi(?:n)?|seene mein dard(?! nahi))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!\s*(?:नहीं|नही))|बेहोश|आपातकाल"
+    # Third-person reports and mixed-script warnings must survive a model outage.
+    r"|\b(?:can(?:not|'t| not)|cant) (?:get|catch) (?:my|his|her|their) breath\b"
+    r"|\b(?:he|she|they|patient|child|baby|mom|mum|mother|dad|father) (?:is |are )?not responding\b(?! to (?:my |the )?(?:email|messages?|calls?|texts?))"
+    r"|\b(?:he|she|patient|child|baby) isn't responding\b"
+    r"|\b(?:sudden(?:ly)? (?:blurry|blurred) vision|(?:my |his |her )?vision (?:has gone |is |went )?"
+    r"(?:suddenly (?:blurry|blurred)|(?:blurry|blurred) (?:all of a sudden|suddenly)))\b"
+    r"|\b(?:mummy|mumma|maa|papa|pappa|bhai|woh|vo|patient|bachcha|bachchi) uthh? (?:nahi[n]?|nhi) (?:rah[iae]|rhe)\b"
+    r"|(?:पापा|मम्मी|माँ|मां|बच्चा|बच्ची|वो|वह|मरीज|मरीज़) उठ नही[ं]? रह[ेीा]"
     # Sudden sight loss and sudden severe eye pain must preempt outpatient navigation.
     r"|\b(?:sudden(?:ly)? (?:loss of (?:sight|vision)|(?:i )?(?:cannot|can't|can not) see|severe eye pain)|"
     r"(?:i )?(?:suddenly )?lost my (?:vision|sight)(?! of)(?: suddenly)?|"
@@ -27,7 +35,8 @@ URGENT = re.compile(
     r"|\b(?:trouble breathing|short(?:ness)? of breath|gasping|can(?:not|'t) catch (?:my|his|her|their) breath)\b"
     r"|आत्महत्या|जान दे|मरना चाहत|दौरा पड़|दौरे पड़|झटके आ|लकवा|खून (?:बहुत|रुक नहीं|बंद नहीं)|बहुत खून"
 )
-STAFF = re.compile(r"\b(staff|human|nurse|front desk|real person|speak to someone|receptionist se|operator)\b"
+STAFF = re.compile(r"\b(?:interpreter|translator|can(?:not|'t| not) hear (?:the )?(?:doctor|receptionist|other person))\b|दुभाषिया|"
+                   r"\b(staff|human|nurse|front desk|real person|speak to someone|receptionist se|operator)\b"
                    r"|\b(?:speak|talk) (?:to|with) (?:a |an |the |some )?(?:person|someone|somebody|receptionist|operator|manager)\b"
                    r"|इंसान|कर्मचारी|नर्स|रिसेप्शन (?:पर|से)")
 CLINICAL = re.compile(r"\b(dosage|diagnos\w*|symptoms?|treatment|medicat\w*|prescri\w*|pain|fever|dose|bleeding|bukhar|dawai)\b|दर्द|बुखार|दवाई")

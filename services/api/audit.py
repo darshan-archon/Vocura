@@ -3,12 +3,12 @@ import re
 
 from psycopg.types.json import Jsonb
 
-KINDS = frozenset("""turn.received audio.check_in audio.unanswered knowledge.answered knowledge.abstained knowledge.conflict
+KINDS = frozenset("""screening.interrupted call.expired turn.received audio.check_in audio.unanswered knowledge.answered knowledge.abstained knowledge.conflict
     supervision.connected supervision.left supervision.failed supervision.granted handoff.connection_lost handoff.handback handoff.requested handoff.alerted handoff.paged handoff.repaged handoff.accepted handoff.token_issued handoff.joined
     handoff.confirmed handoff.page_failed handoff.page_attempt handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded
     booking.failed booking.unknown booking.reconciled notification.queued notification.failed
     hospital.lookup hospital.identified hospital.verification_failed hospital.registered hospital.code_sent
-    hospital.rescheduled hospital.cancelled waitlist.joined waitlist.moved waitlist.ended call.resumed
+    hospital.rescheduled hospital.cancelled hospital.change_unconfirmed waitlist.joined waitlist.moved waitlist.ended call.resumed
     queue.urgent queue.callback callback.requested callback.assigned callback.attempted callback.noted
     callback.completed callback.unreachable callback.cancelled followup.attempted followup.reassigned""".split())
 BOOKING_TRANSACTION_FAILED = "booking_transaction_failed"

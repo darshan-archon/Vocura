@@ -610,4 +610,23 @@ CREATE TABLE IF NOT EXISTS desk_sessions (
     digest text PRIMARY KEY, username text NOT NULL REFERENCES staff_accounts(username) ON DELETE CASCADE,
     expires_at timestamptz NOT NULL DEFAULT now()+interval '8 hours'
 );
+ALTER TABLE desk_sessions ADD COLUMN IF NOT EXISTS queue_polled_at timestamptz;
 CREATE INDEX IF NOT EXISTS desk_sessions_expiry ON desk_sessions(expires_at);
+
+-- Persist only an operation identity while slow safety classification runs outside the lock.
+CREATE TABLE IF NOT EXISTS pending_screens (
+  call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+  turn_id uuid NOT NULL,
+  input_digest text NOT NULL,
+  started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (call_id, turn_id)
+);
+CREATE INDEX IF NOT EXISTS pending_screens_age ON pending_screens(started_at);
+
+-- Only clients negotiating retry-safe admission use the browser lease.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS admission_digest text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS admission_body text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS browser_seen timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS single_admission ON calls(admission_digest) WHERE admission_digest IS NOT NULL;
+CREATE INDEX IF NOT EXISTS open_call_age ON calls(opened_at) WHERE closed_at IS NULL;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS identity_disputed boolean NOT NULL DEFAULT false;
