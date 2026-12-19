@@ -54,11 +54,16 @@ def main(argv=None):
     parser.add_argument('--output', default=os.getenv('SPEECH_MODELS'), help='target directory (default: $SPEECH_MODELS)')
     parser.add_argument('--with-events', action='store_true', help='also prepare the optional audio event model')
     parser.add_argument('--with-indic', action='store_true', help='prepare the CPU Hindi and Hinglish recognizer')
+    parser.add_argument('--with-hinglish', action='store_true', help='also fetch the optional bilingual decoder and Indic fallback')
     args = parser.parse_args(argv)
     if not args.output:
         parser.error('give --output <dir> or set SPEECH_MODELS (no default, so nothing lands on the wrong drive)')
     root = Path(args.output)
-    if args.with_indic:
+    if args.with_hinglish:
+        from hinglish import CHECKSUMS, URL
+        for name, checksum in CHECKSUMS.items():
+            fetch(f"{URL}/{name}", root / "hinglish-v2" / name, checksum)
+    if args.with_indic or args.with_hinglish:
         for name, checksum in INDIC_SHA256.items():
             fetch(f"{INDIC_URL}/{name}", root / "indic-hi" / name, checksum)
     if args.with_events:

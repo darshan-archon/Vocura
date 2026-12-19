@@ -12,12 +12,17 @@ from score_speech import errors, read_pcm
 from worker import SPEECH_PAUSE
 
 
-async def compare(root):
+async def compare(root, *, mixed=False):
     decoder, _ = load_models(cpu_threads=2)
     if not isinstance(decoder, dict):
         raise ValueError("Set LOCAL_HINDI_MODEL=indic")
+    if mixed and "mix" not in decoder:
+        raise ValueError("Prepare the pinned weights and set VOCURA_LOCAL_HINGLISH=1")
+    if "mix" in decoder and not mixed:
+        raise ValueError("Use --mixed or turn off VOCURA_LOCAL_HINGLISH")
     rec = LocalRecognizer("hi-IN", decoder)
-    totals = {pause: [0, 0, 0, 0, 0] for pause in (.43, SPEECH_PAUSE)}
+    thresholds = (SPEECH_PAUSE,) if mixed else (.43, SPEECH_PAUSE)
+    totals = {pause: [0, 0, 0, 0, 0] for pause in thresholds}
     for i, row in enumerate(json.loads((root / "mix.json").read_text(encoding="utf8"))):
         if row["split"] != "test":
             continue
@@ -33,4 +38,4 @@ async def compare(root):
 
 
 if __name__ == "__main__":
-    asyncio.run(compare(Path(sys.argv[1])))
+    asyncio.run(compare(Path(sys.argv[1]), mixed="--mixed" in sys.argv[2:]))

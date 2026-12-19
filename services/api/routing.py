@@ -8,6 +8,12 @@ URGENT = re.compile(
     r"\b(chest pain|can(?:not|'t) breathe|struggling to breathe|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
     r"saans nahi(?:n)?|seene mein dard(?! nahi))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!\s*(?:नहीं|नही))|बेहोश|आपातकाल"
+    # Do not let a request for a slot mask a time-critical warning.
+    r"|\b(?:(?:sudden(?:ly)? (?:very )?(?:severe |intense |terrible |bad )?|worst (?:ever )?)head ?ache|"
+    r"(?:my |his |her )?(?:throat|tongue|lips?) (?:is |are |has |have )?(?:swelling(?: up)?|swollen|closing up)|"
+    r"achanak (?:se )?(?:bahut )?tez (?:sir|sar) (?:mein )?dard)\b"
+    r"|अचानक (?:से )?(?:बहुत )?(?:तेज़? )?(?:सिर|सर) ?(?:में )?दर्द"
+    r"|(?:गला|जीभ|होंठ|होंठों|होंट) (?:में )?(?:सूज रह|सूजन|सूज ग)"
     # Third-person reports and mixed-script warnings must survive a model outage.
     r"|\b(?:can(?:not|'t| not)|cant) (?:get|catch) (?:my|his|her|their) breath\b"
     r"|\b(?:he|she|they|patient|child|baby|mom|mum|mother|dad|father) (?:is |are )?not responding\b(?! to (?:my |the )?(?:email|messages?|calls?|texts?))"
@@ -51,6 +57,7 @@ CLINICAL_QUESTION = re.compile(
     r"|\b(?:explain|interpret)\b.{0,16}\b(?:my|the) (?:\w+ )?(?:reports?|results?|scan|x-?ray)\b"
     r"|\bis (?:this|it|that) (?:serious|dangerous)\b"
     r"|\bis my (?:reports?|results?|scan|x-?ray|test) (?:normal|abnormal|serious|bad|ok|okay|fine)\b"
+    r"|\bwhat medicine should i take\b"
     r"|\bwhich (?:medicines?|tablets?|drugs?|pills?|medications?)\b(?!\s+(?:(?:should|do|can|shall|must|will|would) i |to )(?:bring|carry)\b)"
     r"|\bwhat (?:should i |can i |do i |to )?take for (?!(?:my |the |an? )?(?:appointments?|visits?|check|registration|id|proof|documents?|papers?))"
     r"|\b(?:double|increase|reduce|skip|change) (?:my|the) (?:doses?|medicines?|tablets?|dosage)\b"

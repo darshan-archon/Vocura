@@ -160,6 +160,7 @@ class Receptionist(Agent):
         self.awaiting_digits = False
         self.transfer_known = False
         self.private = False
+        self.mixed_opening = True
 
     def set_language(self, code):
         if self.recognizer is None or code not in ("hi-IN", "en-IN"):
@@ -173,6 +174,10 @@ class Receptionist(Agent):
     def apply_privacy(self, data):
         self.private = data.get("cloudAllowed") is not True
         digits = data.get("awaiting_digits")
+        # A resumed call can start with a readback even at worker turn zero.
+        # A later public poll must not reopen the experimental decoder.
+        if self.private or digits or data.get("reviewFirst") or data.get("welcome") or data.get("phase"):
+            self.mixed_opening = False
         if isinstance(digits, bool) and digits != self.awaiting_digits:
             self.awaiting_digits = digits
             self.pause_detector.update_options(min_silence_duration=1.6 if digits else SPEECH_PAUSE)
@@ -417,6 +422,8 @@ class Receptionist(Agent):
         def received(data):
             nonlocal pending_offer
             pending_offer = data.get("pending_offer") is True and data.get("triage") is not True
+            if pending_offer or data.get("triage") or data.get("awaiting_digits"):
+                self.mixed_opening = False
             if not interrupted() and number == self.turn_count:
                 self.set_language(data.get("language"))
 
@@ -481,6 +488,10 @@ async def entry(ctx: agents.JobContext):
     receptionist = Receptionist(ctx.room, language, vad)
     if hasattr(recognizer, "set_language"):
         receptionist.recognizer, receptionist.speaker = recognizer, speech
+        # Only try the optional model at the start of a known public
+        # interaction. Never change how later confirmations are recognized.
+        recognizer.allow_mixed = lambda: (receptionist.mixed_opening and receptionist.turn_count < 2
+                                          and recognizer.public_turn() and not receptionist.delivering)
         recognizer.public_turn = lambda: (
             receptionist.transfer_known and receptionist.transfer_phase is None
             and not receptionist.media_paused and not receptionist.private

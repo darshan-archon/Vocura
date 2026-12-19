@@ -89,7 +89,20 @@ async def run(root):
         for samples in stereo(root / name):
             turns.extend(await segments(samples))
         print(name, len(turns), flush=True)
-        compare(decoder, turns)
+        if "--mixed" in sys.argv[2:]:
+            if "mix" not in decoder:
+                raise ValueError("Prepare the pinned weights and set VOCURA_LOCAL_HINGLISH=1")
+            counts = Counter()
+            rec = LocalRecognizer("hi-IN", decoder)
+            for frame in turns:
+                data = rec.decode(frame, detect_hindi=True)
+                counts[data.language] += 1
+                if not data.text:
+                    counts["empty"] += 1
+                    counts["empty under 1.5s"] += int(frame.duration < 1.5)
+            print(dict(counts), flush=True)
+        else:
+            compare(decoder, turns)
 
 
 if __name__ == "__main__":

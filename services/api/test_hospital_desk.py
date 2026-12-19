@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import hindi
 import hospital_desk
+import hospital_link
 from test_hospital_link import SERVICE, ConnectedCase
 
 
@@ -586,6 +587,131 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(self.db.execute("SELECT stage,name FROM hospital_sessions WHERE call_id=%s",
                                         (self.call,)).fetchone(), ("name",None))
 
+    def test_reasons_for_booking_bypass_neither_identity_nor_confirmation(self):
+        self.intent.side_effect = AssertionError("appointment reason should not depend on intent inference")
+        patient, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.assertEqual(self.identify(phone, ask="Hi, I'm having a headache and need an appointment tomorrow"),
+                         hospital_desk.NEW_HINT + hospital_desk.ASK_DOB)
+        self.assertIn("Dr Kavita Iyer", self.turn("2nd April 1985"))
+        self.assertIn("Dr Anil Rao", self.turn("first doctor"))
+        self.assertTrue(self.offered())
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertIn("confirmed", self.turn("yes please"))
+        self.assertEqual(len([a for a in self.hospital.appointments.values() if a["patient_id"] == patient]), 1)
+
+    def test_scheduling_reasons_include_mixed_speech_and_preserve_dates(self):
+        self.intent.side_effect = AssertionError("closed appointment request")
+        for phrase in ("book an appointment for physical pain tomorrow morning",
+                       "im having physcial pain I want an appointment tomorrow morning",
+                       "mujhe sir dard hai kal subah appointment chahiye",
+                       "मुझे सिर में दर्द है कल सुबह appointment चाहिए",
+                       "मुझे कल सुबह सिर दर्द के लिए अपॉइंटमेंट बुक करनी है"):
+            with self.subTest(phrase=phrase):
+                self.new_call(patient=False)
+                self.assertTrue(self.spoken(phrase)["awaiting_digits"])
+                self.assertEqual(self.db.execute("""SELECT doctor_choice,period,preferred_date IS NOT NULL
+                    FROM calls WHERE id=%s""", (self.call,)).fetchone(), ("doctor","morning",True))
+                self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_reason_alone_asks_and_never_spends_an_identity_attempt(self):
+        self.intent.side_effect = AssertionError("closed reason")
+        self.new_call(patient=False)
+        self.assertIn("General Medicine", self.turn("I'm having headache"))
+        self.assertIn("General Medicine", self.turn("please repeat"))
+        self.assertIn("mobile", self.turn("yes please"))
+        self.turn("98654")
+        self.assertIn("last 5 digits", self.turn("it's for body pain"))
+        self.assertEqual(self.db.execute("SELECT stage,failures FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone(), ("phone",0))
+        self.assertFalse(self.offered())
+        self.new_call("hi-IN", patient=False)
+        self.assertIn("जनरल मेडिसिन", self.turn("मेरे सिर में दर्द है"))
+        self.assertIn("मोबाइल", self.turn("जी हाँ"))
+        self.new_call(patient=False)
+        self.assertIn("General Medicine", self.turn("body ache"))
+        self.assertIn("staff", self.turn("no"))
+        self.assertFalse(self.offered())
+
+    def test_booking_reason_does_not_dismiss_red_flags_or_treatment_questions(self):
+        self.intent.side_effect = AssertionError("must not await a model")
+        for words in ("I need an appointment for a sudden severe headache",
+                      "book for a skin allergy my throat is swelling", "I have the worst headache of my life",
+                      "मुझे अचानक बहुत तेज सिर दर्द है अपॉइंटमेंट चाहिए",
+                      "mujhe skin allergy hai saans nahi aa rahi", "book for body pain and chest pain"):
+            with self.subTest(words=words):
+                self.new_call(patient=False)
+                self.assertTrue(self.spoken(words)["triage"])
+                self.assertFalse(self.offered())
+        for words in ("book for my headache what medicine should I take", "skin allergy can I get treatment",
+                      "I need a nurse for a headache", "book an appointment for severe body pain"):
+            self.new_call(patient=False)
+            self.spoken(words)
+            self.assertTrue(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+            self.assertFalse(self.offered())
+
+    def test_reason_keeps_named_doctor_and_does_not_confirm_a_stale_offer(self):
+        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.new_call(patient=False)
+        self.turn("book an appointment with Dr Iyer")
+        self.assertTrue(self.spoken("I have a headache")["awaiting_digits"])
+        self.assertEqual(self.db.execute("SELECT clinic,doctor_choice FROM calls WHERE id=%s",
+                                         (self.call,)).fetchone(), ("h-iyer", "named"))
+        self.new_call()
+        self.turn("Dr Rao")
+        self.assertTrue(self.offered())
+        self.assertIn("General Medicine", self.turn("I have body pain"))
+        self.assertFalse(self.offered())
+        self.assertIn("Dr Kavita Iyer", self.turn("yes"))
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_do_not_launder_advice_or_unknown_qualifiers_into_an_appointment(self):
+        import department_guide
+        for phrase in ("i need medicine for headache", "headache after a fall", "book for rash and fainting",
+                       "appointment with dr rao for headache", "headache appointment today or tomorrow",
+                       "dont book for body pain", "book for my child with body pain", "skin allergy and chest pain"):
+            self.assertIsNone(department_guide.visit_reason(phrase), phrase)
+        for phrase in ("i want an appointment for a skin allergy", "मुझे स्किन एलर्जी है appointment चाहिए",
+                       "mujhe skin allergy hai appointment chahiye"):
+            self.assertEqual(department_guide.visit_reason(phrase), ("skin", True))
+
+    def test_reason_and_exact_named_doctor_preserve_the_caller_choice(self):
+        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.new_call(patient=False)
+        self.assertTrue(self.spoken("I have a headache, I'd like an appointment with Dr Iyer tomorrow")["awaiting_digits"])
+        self.assertEqual(self.db.execute("""SELECT clinic,doctor_choice,preferred_date IS NOT NULL
+            FROM calls WHERE id=%s""", (self.call,)).fetchone(), ("h-iyer","named",True))
+        self.assertFalse(self.offered())
+
+    def test_ambiguous_skin_phrase_cannot_initiate_verification_or_hide_a_warning(self):
+        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.new_call("hi-IN", patient=False)
+        with patch("doctor_choice.catalogue", return_value=[("h-kapoor", "Dermatology", "Dr Meera Kapoor", "skin", None)]):
+            reply = self.spoken("मुझे इसकी नलर्जी है")
+            self.assertIn("त्वचा रोग विभाग", reply["reply"])
+            self.assertFalse(reply["triage"] or reply["awaiting_digits"])
+            self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",
+                                             (self.call,)).fetchone())
+            self.assertTrue(self.spoken("मुझे इसकी नलर्जी है और सांस नहीं आ रही")["triage"])
+            self.assertFalse(self.offered())
+        self.new_call(patient=False)
+        self.turn("book an appointment")
+        self.assertTrue(self.spoken("मुझे इसकी नलर्जी है")["awaiting_digits"])
+        self.assertEqual(self.db.execute("SELECT doctor_choice FROM calls WHERE id=%s",
+                                         (self.call,)).fetchone()[0], "department")
+
+    def test_skin_directory_is_checked_and_booking_switch_still_applies(self):
+        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.new_call(patient=False)
+        self.assertIn("could not find", self.turn("I need an appointment for a skin allergy"))
+        self.assertFalse(self.offered())
+        self.hospital.enabled = False
+        hospital_link.step()
+        self.new_call(patient=False)
+        self.turn("book an appointment for a headache")
+        self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s",
+                                         (self.call,)).fetchone()[0], "Voice booking switched off")
+
     def test_a_known_caller_books_with_mobile_and_date_of_birth(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)
@@ -598,13 +724,26 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual([a["source"] for a in self.hospital.appointments.values() if a["patient_id"] == patient],
                          ["voice reception"])
 
+    def test_recover_a_short_number_in_two_groups_without_registering(self):
+        self.intent.side_effect = AssertionError("digit-only retry should not invoke intent")
+        self.new_call("hi-IN", patient=False)
+        self.spoken("मुझे सिर में दर्द है कल अपॉइंटमेंट बुक करनी है")
+        self.assertIn("पहले पाँच अंक", self.spoken("9987766")["reply"])
+        self.assertIn("आखिरी 5", self.spoken("99887")["reply"])
+        heard = self.spoken("76655")
+        self.assertIn("क्या यह सही", heard["reply"])
+        self.assertEqual("".join(w for w in heard["reply"] if w.isdigit()), "9988776655")
+        self.assertEqual(self.db.execute("""SELECT stage,failures,patient FROM hospital_sessions
+            WHERE call_id=%s""", (self.call,)).fetchone(), ("confirm_phone",0,None))
+        self.assertFalse(self.offered())
+
     def test_a_number_with_a_digit_missing_is_read_back_and_asked_again(self):
         _, phone = self.known_caller()
         self.new_call(patient=False)
         self.turn_full("I want to book an appointment")
         asked = self.turn_full(phone[:4] + phone[5:])
         self.assertEqual(asked["reply"], f"I heard {' '.join(phone[:4] + phone[5:])}. That is not a ten digit mobile number. "
-                                         "Please say it again, one digit at a time.")
+                                         "Please say the first five digits, then wait for me.")
         self.assertTrue(asked["awaiting_digits"])
         self.assertEqual(self.turn(say_digits(phone)), f"I heard {hospital_desk.grouped(phone)}. Is that right?")
 

@@ -346,3 +346,9 @@ If you missed the details, say no to enter them again. | अगर जानक�
 
 I cannot safely resume that call yet. | अभी पिछली कॉल जारी नहीं कर सकती।
 Say staff for help or tell me what you need. | मदद के लिए स्टाफ कहें या बताइए आपको क्या चाहिए।
+
+Would you like to book with General Medicine? | क्या आप जनरल मेडिसिन में अपॉइंटमेंट लेना चाहते हैं?
+Would you like to book with Dermatology? | क्या आप त्वचा रोग विभाग में अपॉइंटमेंट लेना चाहते हैं?
+For medical advice, say staff. | चिकित्सा सलाह के लिए स्टाफ कहें।
+
+Please say the first five digits, then wait for me. | पहले पाँच अंक बोलें और मेरे पूछने का इंतज़ार करें।

@@ -1382,6 +1382,55 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     guide = None
     if not paused and hospital_link.connected() and not continuing:
         guide = department_guide.classify(clean(turn.text), prompted=previous == department_guide.INTRO)
+    visit_preference = None
+    if (not paused and not continuing and hospital_link.connected() and not review
+            and reason in (None, department_guide.CLINICAL) and not HUMAN.search(words)):
+        raw = surface(turn.text)
+        visit = department_guide.visit_reason(raw)
+        named = None if visit else department_guide.named_visit(db, raw)
+        if named:
+            visit = named[0], True
+        pending = next((key for key, prompt in department_guide.OFFER_VISIT.items() if previous == prompt), None)
+        if pending and not offered and not hospital_desk.identifying(db, turn.call_id):
+            if conversation.REPEAT.fullmatch(raw):
+                return previous
+            if hospital_desk.agreed(words):
+                visit = pending, True
+            elif hospital_desk.answer_words(words) == "no":
+                return "For medical advice, say staff. How can I help you today?"
+        if visit and not resume.pending(db, turn.call_id):
+            code, explicit = visit
+            # This path can only start or continue a booking. It cannot
+            # confirm an offer, answer an identity question or change a visit.
+            session = db.execute("""SELECT purpose, stage FROM hospital_sessions
+                WHERE call_id=%s AND stage<>'done'""", (turn.call_id,)).fetchone()
+            if session and (session[0] != "book" or session[1] not in hospital_desk.REASK):
+                return request_handoff(db, turn.call_id, department_guide.CLINICAL)
+            if hospital_link.switched_off(db):
+                return request_handoff(db, turn.call_id, BOOKING_SWITCHED_OFF)
+            if session and department_guide.UNCLEAR_SKIN.fullmatch(natural.spelling(raw)):
+                return direct_response(db, turn.call_id, "please repeat", None)
+            if not any(r[3] == code for r in doctor_choice.catalogue(db)):
+                return department_guide.MISSING + " " + request_handoff(
+                    db, turn.call_id, "Department needs staff confirmation")
+            if not session and not explicit:
+                department_guide.clear(db, turn.call_id, None)
+                return department_guide.OFFER_VISIT[code]
+            # Avoid feeding the symptom or the generic word "doctor"
+            # into name resolution. Only carry over checked time words.
+            visit_preference = department_guide.preference(code, raw)
+            if named:
+                visit_preference += " " + named[1]
+            if session:
+                # An aside is not a correction to an explicit choice.
+                # Only fill an as-yet unknown department during verification.
+                current = db.execute("SELECT doctor_choice FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]
+                if named or current in (None, "department"):
+                    select_doctor(db, turn.call_id, visit_preference)
+                return direct_response(db, turn.call_id, "please repeat", None)
+            # Use the regular verified booking path. Do not copy symptoms
+            # into the stored registration request or send them for inference.
+            reason, guide, words = None, None, "book an appointment"
     if not paused and reason:
         if reason == department_guide.CLINICAL and guide and guide[0] == "review":
             return department_guide.respond(db, turn.call_id, guide, request_handoff)
@@ -1499,7 +1548,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         # Exact repeat / time commands contain no open-ended speech. Do not
         # wait on intent inference for a selection already held by this call.
         pass
-    elif follow_time or selected_doctor:
+    elif visit_preference or follow_time or selected_doctor:
         intent = "book"
     elif availability:
         intent = "availability"
@@ -1553,7 +1602,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if connected:
         # Legacy Hindi commands can normalize an entire department to a single doctor
         # or add "next available" to a generic booking. Use the caller's actual preference.
-        preference = "" if continuing else (raw if follow_time else clean(selected_doctor or turn.text))
+        preference = visit_preference or ("" if continuing else (raw if follow_time else clean(selected_doctor or turn.text)))
         # Free speech has already been screened above. A rejected or unrecognized doctor
         # must never leave the prior slot confirmable by a later "yes".
         if offered and intent == "other" and (

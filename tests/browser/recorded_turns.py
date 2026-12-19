@@ -67,7 +67,16 @@ async def run(which, reader):
                 assert state["phase"] and state["attempt"]
                 print("PASS staff review requested", flush=True)
                 return
-            await say("booking", "नमस्ते मुझे कल जनरल मेडिसिन में अपॉइंटमेंट बुक करनी है।", "मोबाइल")
+            if which == "skin":
+                await say("skin", "मुझे स्किन एलर्जी है।", "त्वचा रोग विभाग")
+                await say("book", "जी हाँ।", "मोबाइल")
+                _, _, state = await say("concern", "मुझे सांस नहीं आ रही है।", "112")
+                assert state.get("urgentRecorded") and state["phase"]
+                print("PASS urgent interruption before verification", flush=True)
+                return
+            opening = ("मुझे सिर में दर्द है कल अपॉइंटमेंट बुक करनी है।" if which == "headache" else
+                       "नमस्ते मुझे कल जनरल मेडिसिन में अपॉइंटमेंट बुक करनी है।")
+            await say("booking", opening, "मोबाइल")
             answer, _, _ = await say("preference", human(reader, "a0390"), "उपलब्धता|मोबाइल")
             missed = "उपलब्धता" not in answer or "दोपहर" not in answer
             print("preference acknowledged", not missed, flush=True)
@@ -79,7 +88,11 @@ async def run(which, reader):
                 assert not missed, "time preference was not acknowledged"
                 print("PASS preferences without identity submission", flush=True)
                 return
-            heard, _, _ = await say("phone", "नौ नौ आठ आठ सात सात छह छह पांच पांच।", "क्या यह सही")
+            heard, _, _ = await say("phone", "नौ नौ आठ आठ सात सात छह छह पांच पांच।",
+                                    "क्या यह सही|पहले पाँच अंक")
+            if "पहले पाँच अंक" in heard:
+                await say("first group", "नौ नौ आठ आठ सात।", "आखिरी 5 अंक")
+                heard, _, _ = await say("second group", "सात छह छह पांच पांच।", "क्या यह सही")
             assert "".join(w for w in heard if w.isdigit())=="9988776655"
             await say("readback", "जी हाँ सही है।", "पूरा नाम")
             name, _, _ = await say("name", "मेरा नाम प्रिया गुप्ता है।", "क्या यह सही")
@@ -101,6 +114,6 @@ async def run(which, reader):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("review", "booking", "readback") or sys.argv[2] not in bank.SPEAKERS:
-        raise SystemExit("Usage: recorded_turns.py review|booking|readback ASI|TNI|SVBI|RRBI")
+    if len(sys.argv) != 3 or sys.argv[1] not in ("review", "booking", "readback", "headache", "skin") or sys.argv[2] not in bank.SPEAKERS:
+        raise SystemExit("Usage: recorded_turns.py review|booking|readback|headache|skin ASI|TNI|SVBI|RRBI")
     asyncio.run(run(*sys.argv[1:]))

@@ -43,6 +43,83 @@ MISSING = "I could not find that service in the hospital directory."
 CLINICAL = "Clinical question for staff"
 
 
+# Reception can offer a department, never assess the complaint. Match one
+# complete reason plus only administrative words. In particular, do not
+# discard qualifiers (severe, sudden, after a fall), questions or denials.
+VISIT_REASON = re.compile(
+    r"(?<!\S)(?:(?P<skin>(?:skin|स्किन|त्वचा) (?:(?:ki|की) )?(?:allergy|allergies|एलर्जी|अलर्जी|एलरजी|rash|रैश)|"
+    r"(?:acne|pimples|मुंहासे))|"
+    r"head ?ache|हेडेक|सिरदर्द|(?:sir|sar|सिर|सर|head|हेड)(?: mein| me| में| मे)? (?:dard|दर्द|pain|पेन)|"
+    r"(?:body|physical|physcial|बॉडी|शरीर|badan|sharir|बदन)(?: mein| me| में| मे)? "
+    r"(?:aches?|pains?|dard|दर्द|पेन)|bodyaches?)(?!\S)")
+UNCLEAR_SKIN = re.compile(r"(?:मुझे )?(?:इसकी नलर्जी|इसकिन एलर्जी|स्किनलर्जी)(?: है)?")
+APPOINTMENT = {"appointment", "अपॉइंटमेंट", "अपॉइंटमेन्ट", "अपॉइंटमेट",
+               "अपोइंटमेंट", "अपाइंटमेंट", "अपाइंटमेट"}
+ADMIN = set("""
+hello hi hey namaste please i'd i im i'm am have having i've got a an the some my for with
+it it's is its because of and so can could would you like to me need want get give make
+book booking schedule see visit consult doctor doctors doctor's dr tomorrow today morning afternoon evening in
+mujhe muje meri mera mere hai hain ho raha rahi rha rhi ke ki ka liye mein me kal aaj subah
+chahiye chaahiye karna karni karwani karwana kar do dikhana ko se ji
+हाय नमस्ते हेलो प्लीज मुझे मेरे मेरा मेरी है हैं हो रहा रही के लिए की का को में से और
+आज कल सुबह दोपहर शाम मॉर्निंग आफ्टरनून चाहिए चाहिये बुक करना करनी करवाना करवानी कर दो दीजिए दिखाना डॉक्टर जी
+""".split())
+DEPARTMENT = {"general": "General Medicine", "skin": "Dermatology"}
+OFFER_VISIT = {code: f"Would you like to book with {name}? For medical advice, say staff."
+               for code, name in DEPARTMENT.items()}
+
+
+def visit_reason(text):
+    """Return (directory code, explicit appointment request) or defer the entire turn."""
+    text = natural.spelling(text)
+    # A quiet call split "स्किन एलर्जी" across two words ("इसकी नलर्जी").
+    # Ask which service the caller wants. No substring rewriting, no booking
+    # from this acoustic ambiguity and no other words allowed.
+    if UNCLEAR_SKIN.fullmatch(text):
+        return "skin", False
+    match = VISIT_REASON.search(text)
+    if not match:
+        return None
+    code = "skin" if match["skin"] else "general"
+    rest = text[:match.start()] + " " + text[match.end():]
+    # The directory aliases also include "medicine" and doctors' surnames.
+    # Do not consume a request for medication or erase an explicit doctor.
+    department = "general medicine|जनरल मेडिसिन" if code == "general" else "dermatology"
+    rest = re.sub(rf"(?<!\S)(?:{department})(?!\S)", " ", rest)
+    tokens = set(rest.split())
+    if tokens - ADMIN - APPOINTMENT or ({"today", "aaj", "आज"} & tokens and {"tomorrow", "kal", "कल"} & tokens):
+        return None
+    if {"morning", "subah", "सुबह", "मॉर्निंग"} & tokens and {"afternoon", "evening", "शाम", "दोपहर", "आफ्टरनून"} & tokens:
+        return None
+    explicit = bool(tokens & APPOINTMENT or tokens & {"book", "बुक", "dikhana", "दिखाना"}
+                    or (tokens & {"see", "consult", "visit"} and tokens & {"doctor", "dr"}))
+    return code, explicit
+
+
+def named_visit(db, text):
+    """Remove only an exact, unambiguous same-department doctor with title."""
+    if not VISIT_REASON.search(natural.spelling(text)):
+        return None
+    folded = natural.fold(text)
+    if not re.search(r"(?<!\S)(dr|डॉ|डॉक्टर) ", folded):
+        return None
+    matches = doctor_choice.named(doctor_choice.catalogue(db), folded)
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    for name in (*doctor_choice.names(row), *natural.surnames(row)):
+        rest, count = re.subn(rf"(?<!\S)(?:dr|डॉ|डॉक्टर) {re.escape(name)}(?!\S)", "dr", folded)
+        if count == 1 and visit_reason(rest) == (row[3], True):
+            return row[3], row[2].lower()
+    return None
+
+
+def preference(code, text):
+    times = {"today", "tomorrow", "morning", "afternoon", "evening", "kal", "aaj", "subah",
+             "आज", "कल", "सुबह", "दोपहर", "शाम", "मॉर्निंग", "आफ्टरनून"}
+    return " ".join([DEPARTMENT[code].lower()] + [w for w in text.split() if w in times])
+
+
 def classify(words, *, prompted=False):
     """A clinical answer may include directory facts only alongside a staff request."""
     # Local Hindi recognition dropped the nasal mark in "जाँच" during the

@@ -12,6 +12,17 @@ from worker import Receptionist, interrupted_assistant
 
 
 class MediaTests(IsolatedAsyncioTestCase):
+    def test_recovery_or_private_state_closes_bilingual_opening_for_this_worker(self):
+        public = {"cloudAllowed": True, "phase": None, "awaiting_digits": False}
+        for state in ({"reviewFirst": True}, {"welcome": "Resume?"}, {"cloudAllowed": False},
+                      {"awaiting_digits": True}, {"phase": "checking_audio"}):
+            agent = Receptionist(self.room, "hi-IN", Mock())
+            agent.apply_privacy(public)
+            self.assertTrue(agent.mixed_opening)
+            agent.apply_privacy({**public, **state})
+            agent.apply_privacy(public)
+            self.assertFalse(agent.mixed_opening)
+
     def setUp(self):
         self.call = str(uuid4())
         self.room = SimpleNamespace(name=self.call,remote_participants={})

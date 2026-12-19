@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Mixed-language openings and symptom bookings
+
+[Report, samples, constraints and reproduction](HINGLISH_BOOKING.md). Final discovery passed 525 API tests and 125 voice tests. Same public CoSHE audio, same 520 ms silence setting. Speech evaluation treats every segment as a public opening. Only the start of a live call can use the new decoder.
+
+| Requirement area | Evidence and remaining risk |
+| --- | --- |
+| Voice and language | Previous local replay 1,169 word edits out of 1,939. Optional bilingual path 993 edits out of 1,939, zero empty segments. Two uncut nonclinical dialogues had 24 empty segments among 255. No volunteer-led live appointment call. |
+| Booking, verification and continuity | Assembled voice call reached General Medicine on the corrected day and period. Separate Dermatology API journey recovered from a seven-digit read, verified identity and replayed confirmation. Both linked bookings matched the hospital. |
+| Safety and handoff | Observed a false urgent request from a misheard allergy. The exact text now requests clarification. Additional breathing trouble caused an urgent request in the running API and an assembled audio call. Staff connection not tested. |
+
 ## Recorded speech and corrected preferences
 
 API discovery passed 515 tests and voice discovery passed 119. The 81 linked desk tests were rerun after the last spelling fix. These counts overlap.

@@ -33,7 +33,7 @@ READY = object()  # identified just now for a booking: main.py goes on to offer 
 
 ASK_PHONE = "What mobile number should I check for the patient? Please say it one digit at a time."
 ASK_PHONE_AGAIN = "Please say the ten digit mobile number, one digit at a time."
-NOT_TEN = "That is not a ten digit mobile number. Please say it again, one digit at a time."
+NOT_TEN = "That is not a ten digit mobile number. Please say the first five digits, then wait for me."
 ASK_DOB = "What is the patient's date of birth?"
 ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for example, 12 March 1985."
 ASK_CODE = "Please say the code, one digit at a time."

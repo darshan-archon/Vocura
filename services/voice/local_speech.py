@@ -139,6 +139,13 @@ def load_models(*, cpu_threads=4):
                            cpu_threads=cpu_threads, local_files_only=True)
     if hindi_model() == "indic":
         decoder = {"en": decoder, "hi": IndicHindi(root / "indic-hi")}
+        if os.getenv("VOCURA_LOCAL_HINGLISH") == "1":
+            import logging
+            from hinglish import MixedSpeech
+            try:
+                decoder["mix"] = MixedSpeech(root / "hinglish-v2")
+            except Exception as exc:
+                logging.warning("Using standard local speech. Hinglish model unavailable (%s)", type(exc).__name__)
     voices = {lang: load_voice(root / (name + ".onnx"))
               for lang, name in [("en", "en_US-lessac-medium"), ("hi", "hi_IN-pratham-medium")]}
     return decoder, voices
@@ -266,6 +273,7 @@ class LocalRecognizer(stt.STT):
         self.allow_private_window = lambda: False
         self.collecting_digits = lambda: False
         self.public_turn = lambda: False
+        self.allow_mixed = lambda: True
 
     def set_language(self, code):
         """Keep the original provider and privacy callbacks across switches."""
@@ -293,6 +301,16 @@ class LocalRecognizer(stt.STT):
         bilingual = (detect_hindi and isinstance(self.decoder, dict)
                      and isinstance(self.decoder.get("hi"), IndicHindi)
                      and (language == "en" or (len(audio) >= 24000 and "en" in self.decoder)))
+        original = None
+        if (bilingual and language == "hi" and not secondary and "mix" in self.decoder
+                and 3 * 16000 <= len(audio) <= 30 * 16000
+                and self.allow_mixed() and not self.collecting_digits()):
+            from hinglish import public_reading
+            original = self.decoder["hi"].transcribe(audio)
+            mixed = public_reading(self.decoder["mix"], audio, original)
+            if mixed and self.allow_mixed():
+                code = "hi" if re.search(r"[\u0900-\u097f]", mixed) else "en"
+                return stt.SpeechData(language=code, text=mixed)
         if bilingual:
             decoder = self.decoder["en"]
         short = ((language == "en" or bilingual) and (self.cloud is None or detect_hindi)
@@ -347,7 +365,8 @@ class LocalRecognizer(stt.STT):
             else:
                 language = "en"
         if isinstance(decoder, IndicHindi):
-            text = decoder.transcribe(audio)
+            # Reuse this turn's reading when the optional path defers.
+            text = original if original is not None else decoder.transcribe(audio)
             if (not secondary and not detect_hindi and isinstance(self.decoder, dict)
                     and "en" in self.decoder and self.collecting_digits()):
                 recovered = local_time_readback(text, audio, self.decoder["en"])
