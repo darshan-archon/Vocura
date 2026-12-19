@@ -33,13 +33,16 @@ READY = object()  # identified just now for a booking: main.py goes on to offer 
 
 ASK_PHONE = "What mobile number should I check for the patient? Please say it one digit at a time."
 ASK_PHONE_AGAIN = "Please say the ten digit mobile number, one digit at a time."
-NOT_TEN = "That is not a ten digit mobile number. Please say the first five digits, then wait for me."
+ASK_FIRST_HALF = "Please say the first five digits, then wait for me."
+TYPE_PHONE = "You can type the full mobile number here or say staff for help."
+SPEAK_PHONE = "Say staff for help, or say the first five digits slowly."
+NOT_TEN = "That is not a ten digit mobile number. " + ASK_FIRST_HALF
 ASK_DOB = "What is the patient's date of birth?"
 ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for example, 12 March 1985."
 ASK_CODE = "Please say the code, one digit at a time."
 PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 7)}
 WAIT_FOR_DIGITS = "Of course. Take your time."
-DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE, *PARTIAL_PHONE.values())
+DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE, *PARTIAL_PHONE.values())
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
 NEW_HINT = "If the patient is new to the hospital, say new patient. "
@@ -129,7 +132,7 @@ PHONE_WORDS = {
     **WORD_DIGITS, **dict(zip("जीरो वन टू थ्री फोर फाइव सिक्स सेवन एट नाइन".split(), "0123456789")),
     "एइट": "8", "एऐट": "8", "फाईव": "5", "जिरो": "0", "छ": "6", "पाच": "5",
 }
-PHONE_LEAD = re.compile(r"^(?:(?:my |the )?(?:(?:phone|mobile) )?number(?: is)?|it is|it's|"
+PHONE_LEAD = re.compile(r"^(?:i said|i just said|मैंने कहा|maine kaha|(?:my |the )?(?:(?:phone|mobile) )?number(?: is)?|it is|it's|"
                         r"(?:मेरा )?(?:फोन |मोबाइल )?नंबर(?: है)?|(?:mera )?(?:phone |mobile )?number hai) ")
 
 
@@ -563,9 +566,13 @@ def converse(db, call_turn, words, language, handoff, row):
         if not number and phone:
             # A caller may pause after the first group. Only join a bare
             # continuation on this locked call, never two complete numbers.
-            if (piece and len(phone + piece) == 10 and not PHONE_LEAD.match(natural.spelling(words))
-                    and db.execute("""SELECT updated_at > now()-interval '60 seconds'
-                        FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()[0]):
+            fresh = db.execute("""SELECT updated_at > now()-interval '60 seconds'
+                FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()[0]
+            if fresh and piece == phone and PHONE_LEAD.match(natural.spelling(words)):
+                # Explicit restatement, not five new digits. Do not extend expiry.
+                return PARTIAL_PHONE[len(phone)]
+            if (fresh and piece and len(phone + piece) == 10
+                    and not PHONE_LEAD.match(natural.spelling(words))):
                 number = phone + piece
             else:
                 save(db, call, phone=None)

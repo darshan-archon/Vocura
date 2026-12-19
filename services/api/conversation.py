@@ -55,6 +55,39 @@ def time_preference(raw):
     return re.sub(r" (?:को|ko) ", " ", request["time"]) if request else raw
 
 
+# Limited to a department invitation or an already active registration.
+# These phrases may request availability, never authorize an appointment.
+BOOKING_TIME = re.compile(
+    r"(?:(?:yes|yeah|sure|ok|okay|ji haan|haan|han|ji|जी हाँ|जी हां|हाँ|हां|हा|जी)(?: please)? )?"
+    r"(?:(?:i said )?(?:(?:i need|i want|i'd like) (?:an? )?appointment|book(?: it| an appointment)?) )?"
+    r"(?:for )?(?P<time>.+)")
+BOOK_AGAIN = re.compile(
+    r"(?:i said )?(?:(?:(?:i need|i want|i'd like|can i get) (?:an? )?|book (?:an? )?)appointment|"
+    r"(?:mujhe )?appointment chahiye|(?:मुझे )?अपॉइंटमेंट चाहिए)(?: please)?")
+
+
+def booking_time(raw):
+    match = BOOKING_TIME.fullmatch(raw)
+    if match and not match["time"].startswith(("no ", "नहीं ", "nahi ")):
+        # Offline replays sometimes segmented "actually" as two words.
+        # Limit the repair to a complete administrative time request.
+        request = spelling(match["time"])
+        # A Hindi-only decoder sometimes splits the sound of "tomorrow".
+        # Only join it between a complete English lead-in and a period.
+        # An isolated "मारो" must never become a scheduling instruction.
+        split = re.fullmatch(r"(?:आई विल|आल|एल|अल) गो ?ओवर ट[ूु] मारो (आफ्टरनून|मॉर्निंग)", request)
+        if split:
+            request = "tomorrow " + split[1]
+        if request.startswith("एक चोली मुझे ") and request.endswith(" चाहिए"):
+            request = request.removeprefix("एक चोली ")
+        if raw.startswith(("हाँ ", "हां ", "हा ", "जी ")):
+            request = request.removesuffix(" है")
+        time = time_preference(request)
+        if re.fullmatch(rf"(?:{DAY}(?: {TIME})?|{TIME})", time):
+            return time
+    return None
+
+
 def preference_reply(day, period):
     """Read back the saved preference, never imply that an opening exists."""
     part = period if period in ("morning", "afternoon") else ""
@@ -81,6 +114,7 @@ ALREADY = re.compile(
     r"(?:(?:but )?(?:i|i have|i've) (?:already |just )(?:told you|gave you|said|answered)(?: that| this| it| my (?:number|name|date of birth))?|"
     r"you (?:already |just )?asked (?:me )?that|why are you (?:asking|repeating) (?:that )?again|"
     r"maine (?:abhi |pehle hi )?bata (?:diya|diya tha)|मैंने (?:अभी |पहले ही )?बता दिया(?: था| है)?|"
+    r"maine (?:abhi |pehle hi )?bataya(?: na| tha)?|मैंने (?:अभी |पहले ही )?बताया(?: ना| न| था)?|"
     r"फिर से क्यों पूछ रहे हैं)")
 WHY = re.compile(r"(?:why (?:do you need|are you asking for) (?:that|this|my (?:number|mobile number|date of birth))|"
                  r"number kyu chahiye|number kyun chahiye|नंबर क्यों चाहिए)")

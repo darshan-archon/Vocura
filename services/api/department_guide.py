@@ -52,7 +52,11 @@ VISIT_REASON = re.compile(
     r"head ?ache|हेडेक|सिरदर्द|(?:sir|sar|सिर|सर|head|हेड)(?: mein| me| में| मे)? (?:dard|दर्द|pain|पेन)|"
     r"(?:body|physical|physcial|बॉडी|शरीर|badan|sharir|बदन)(?: mein| me| में| मे)? "
     r"(?:aches?|pains?|dard|दर्द|पेन)|bodyaches?)(?!\S)")
-UNCLEAR_SKIN = re.compile(r"(?:मुझे )?(?:इसकी नलर्जी|इसकिन एलर्जी|स्किनलर्जी)(?: है)?")
+# The Hindi decoder can merge the last consonant of "skin" with
+# "allergy", or insert a vowel before the consonant cluster. Only a
+# complete, unqualified phrase may ask the directory question.
+UNCLEAR_SKIN = re.compile(
+    r"(?:मुझे )?(?!स्किन (?:ए|अ)लर्जी)इ?स्?क[िी] ?न(?: ?[एअ]|े)?ल(?:र्जी|रजी)(?: है)?")
 APPOINTMENT = {"appointment", "अपॉइंटमेंट", "अपॉइंटमेन्ट", "अपॉइंटमेट",
                "अपोइंटमेंट", "अपाइंटमेंट", "अपाइंटमेट"}
 ADMIN = set("""
@@ -72,7 +76,7 @@ OFFER_VISIT = {code: f"Would you like to book with {name}? For medical advice, s
 def visit_reason(text):
     """Return (directory code, explicit appointment request) or defer the entire turn."""
     text = natural.spelling(text)
-    # A quiet call split "स्किन एलर्जी" across two words ("इसकी नलर्जी").
+    # Quiet calls returned both "इसकी नलर्जी" and "इसकीनलर्जी" for "स्किन एलर्जी".
     # Ask which service the caller wants. No substring rewriting, no booking
     # from this acoustic ambiguity and no other words allowed.
     if UNCLEAR_SKIN.fullmatch(text):

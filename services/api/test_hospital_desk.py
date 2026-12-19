@@ -524,6 +524,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("मदद",self.spoken("हैलो हैलो")["reply"])
         self.assertIn("मोबाइल",self.spoken("नमस्ते मुझे कल जनरल मेडिसिन में अपॉइंटमेंट बुक करनी है")["reply"])
         for words in ("I'll go over tomorrow afternoon", "आल गो ओवर टूमारो आफ्टरनून",
+                      "आई विल गो ओवर टू मारो आफ्टरनून", "आई विल गोओवर टू मारो आफ्टरनून",
                       "एल गो ओवर टूमारो आफ्टरनून", "आई विल गो ओवर टोमोरो आफ्टरनून",
                       "अल गो टुमार आफ्टरनून", "आई विल गोओवर टुमारो आफ्टरनून", "mujhe kal ko afternoon mein chahiye"):
             self.assertIn("दोपहर की उपलब्धता", self.spoken(words)["reply"])
@@ -576,6 +577,23 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
         self.assertTrue(self.spoken("हैलो हैलो मेरे सीने में दर्द है")["triage"])
 
+    def test_short_doctor_selection_after_contact_check_uses_current_menu(self):
+        import doctor_choice
+        self.intent.side_effect = AssertionError("menu selection should not need free speech inference")
+        for text, clinic in (("फ़र्स्ट वाले एक डॉक्टर प्लीज़", "h-rao"), ("सेकंड वाले", "h-iyer"),
+                             ("फ़र्सस्ट वाले डॉक्टर प्लीज़", "h-rao")):
+            self.new_call("hi-IN")
+            self.assertIn("पहला डॉक्टर", self.spoken("जनरल मेडिसिन")["reply"])
+            self.assertIn("पहला डॉक्टर", self.spoken("हैलो")["reply"])
+            self.assertIn("पहला डॉक्टर", self.spoken("फिर से बताइए")["reply"])
+            self.assertIn("पुष्टि", self.spoken(text)["reply"])
+            self.assertEqual(self.db.execute("SELECT clinic FROM calls WHERE id=%s",
+                                             (self.call,)).fetchone()[0], clinic)
+            self.assertTrue(self.offered())
+            self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+        for extra in ("सेकंड वाले एक डॉक्टर", "फ़र्स्ट वाले डॉक्टर नहीं", "पहले वाले सांस नहीं आ रही"):
+            self.assertIsNone(doctor_choice.position(extra))
+
     def test_hindi_repeats_do_not_become_registration_answers(self):
         self.new_call(language="hi-IN", patient=False)
         self.turn("book an appointment")
@@ -613,6 +631,85 @@ class VoiceJourneyTests(ConnectedCase):
                 self.assertEqual(self.db.execute("""SELECT doctor_choice,period,preferred_date IS NOT NULL
                     FROM calls WHERE id=%s""", (self.call,)).fetchone(), ("doctor","morning",True))
                 self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_split_filler_in_time_correction_cannot_spend_phone_attempt(self):
+        self.intent.side_effect = AssertionError("complete time correction")
+        self.new_call("hi-IN", patient=False)
+        self.spoken("मुझे अपॉइंटमेंट चाहिए")
+        self.spoken("एक सेकंड प्लीज़")
+        text = "एक चोली मुझे फ़्राइडे मॉर्निंग में चाहिए"
+        data = self.spoken(text)
+        self.assertIn("शुक्रवार", data["reply"])
+        self.assertIn("सुबह", data["reply"])
+        self.assertEqual(self.db.execute("""SELECT stage,failures,period FROM hospital_sessions h
+            JOIN calls c ON c.id=h.call_id WHERE c.id=%s""", (self.call,)).fetchone(), ("phone",0,"morning"))
+        self.assertTrue(self.spoken(text + " और मुझे सांस नहीं आ रही")["triage"])
+
+    def test_invitation_time_does_not_drop_denials_or_instructions(self):
+        import conversation
+        for text in ("टू मारो आफ्टरनून", "आई विल गो ओवर टू मारो आफ्टरनून सांस नहीं आ रही",
+                     "yes tomorrow but cancel my visit", "no actually tomorrow",
+                     "yes no actually tomorrow", "not tomorrow", "हाँ कल सुबह सांस नहीं आ रही"):
+            self.assertIsNone(conversation.booking_time(text), text)
+
+    def test_department_time_answer_keeps_context_and_starts_verification_only(self):
+        self.intent.side_effect = AssertionError("closed booking follow-up")
+        for reason, answer, language in [
+                ("I have a headache", "yes tomorrow morning", "en-IN"),
+                ("I have a headache", "yes please book it for tomorrow morning", "en-IN"),
+                ("I have a headache", "tomorrow morning", "en-IN"),
+                ("मुझे सिर दर्द है", "हाँ कल सुबह", "hi-IN"),
+                ("मुझे सिर दर्द है", "हा कल सुबह है", "hi-IN"),
+                ("mujhe sir dard hai", "haan kal subah", "hi-IN")]:
+            with self.subTest(answer):
+                self.new_call(language, patient=False)
+                self.spoken(reason)
+                self.spoken("hello")
+                data = self.spoken(answer)
+                self.assertTrue(data["awaiting_digits"], data)
+                self.assertIn("morning" if language=="en-IN" else "सुबह", data["reply"])
+                self.assertEqual(self.db.execute("""SELECT stage,failures,doctor_choice,period,
+                    preferred_date IS NOT NULL, offered,his_patient FROM hospital_sessions h
+                    JOIN calls c ON c.id=h.call_id WHERE c.id=%s""", (self.call,)).fetchone(),
+                    ("phone",0,"doctor","morning",True,None,None))
+
+    def test_restating_first_group_and_booking_never_consumes_attempts(self):
+        self.intent.side_effect = AssertionError("unexpected model call")
+        self.new_call(patient=False)
+        self.spoken("book an appointment")
+        self.assertIn("General Medicine", self.spoken("i have a headache")["reply"])
+        self.assertIn("first five", self.spoken("i already told you")["reply"])
+        repair = self.spoken("yes")
+        self.assertEqual(repair["reply"], hospital_desk.TYPE_PHONE)
+        self.assertTrue(repair["awaiting_digits"])
+        self.spoken("98765")
+        self.assertEqual(self.db.execute("""SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1""",
+                                         (self.call,)).fetchone()[0], "(phone number)")
+        for text in ("yes", "I said 98765", "I need an appointment", "can you hear me",
+                     "I said I need an appointment for Friday"):
+            self.assertIn("last 5 digits", self.spoken(text)["reply"], text)
+        self.assertIn(hospital_desk.grouped("9876543210"), self.spoken("43210")["reply"])
+        self.assertEqual(self.db.execute("""SELECT stage,failures,his_patient FROM hospital_sessions h
+            JOIN calls c ON c.id=h.call_id WHERE c.id=%s""", (self.call,)).fetchone(), ("confirm_phone",0,None))
+
+    def test_repeated_acknowledgement_offers_speech_help_on_phone(self):
+        self.new_call("hi-IN", patient=False)
+        self.db.execute("UPDATE calls SET channel='phone' WHERE id=%s", (self.call,))
+        self.spoken("मुझे अपॉइंटमेंट चाहिए")
+        self.spoken("जी हाँ")
+        repair = self.spoken("जी हाँ")
+        self.assertTrue(repair["awaiting_digits"], repair)
+        self.assertIn("धीरे", repair["reply"])
+        self.assertNotIn("लिख", repair["reply"])
+        self.assertTrue(self.spoken("मुझे सांस नहीं आ रही है")["triage"])
+
+    def test_warning_with_department_followup_still_preempts_booking(self):
+        self.intent.side_effect = AssertionError("urgent warning must not wait")
+        self.new_call(patient=False)
+        self.spoken("I have a headache")
+        self.assertTrue(self.spoken("yes tomorrow morning but I cannot breathe")["triage"])
+        self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone())
 
     def test_reason_alone_asks_and_never_spends_an_identity_attempt(self):
         self.intent.side_effect = AssertionError("closed reason")
@@ -667,7 +764,8 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_do_not_launder_advice_or_unknown_qualifiers_into_an_appointment(self):
         import department_guide
-        for phrase in ("i need medicine for headache", "headache after a fall", "book for rash and fainting",
+        for phrase in ("मुझे इसकीनेलर्जी है और सांस नहीं आ रही", "मुझे इसकीनेलर्जी नहीं है",
+                       "i need medicine for headache", "headache after a fall", "book for rash and fainting",
                        "appointment with dr rao for headache", "headache appointment today or tomorrow",
                        "dont book for body pain", "book for my child with body pain", "skin allergy and chest pain"):
             self.assertIsNone(department_guide.visit_reason(phrase), phrase)
@@ -687,12 +785,16 @@ class VoiceJourneyTests(ConnectedCase):
         self.intent.side_effect = AssertionError("unexpected intent model")
         self.new_call("hi-IN", patient=False)
         with patch("doctor_choice.catalogue", return_value=[("h-kapoor", "Dermatology", "Dr Meera Kapoor", "skin", None)]):
-            reply = self.spoken("मुझे इसकी नलर्जी है")
-            self.assertIn("त्वचा रोग विभाग", reply["reply"])
-            self.assertFalse(reply["triage"] or reply["awaiting_digits"])
+            for phrase in ("मुझे इसकी नलर्जी है", "मुझे इसकीनलर्जी है", "मुझे इसकीनेलर्जी है",
+                           "मुझे इसकिन एलर्जी है", "स्किनलर्जी"):
+                reply = self.spoken(phrase)
+                self.assertIn("त्वचा रोग विभाग", reply["reply"])
+                self.assertFalse(reply["triage"] or reply["awaiting_digits"])
             self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",
                                              (self.call,)).fetchone())
             self.assertTrue(self.spoken("मुझे इसकी नलर्जी है और सांस नहीं आ रही")["triage"])
+            self.new_call("hi-IN", patient=False)
+            self.assertTrue(self.spoken("मुझे इसकीनलर्जी है और सांस नहीं आ रही")["triage"])
             self.assertFalse(self.offered())
         self.new_call(patient=False)
         self.turn("book an appointment")

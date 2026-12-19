@@ -67,9 +67,13 @@ async def run(which, reader):
                 assert state["phase"] and state["attempt"]
                 print("PASS staff review requested", flush=True)
                 return
-            if which == "skin":
+            if which in ("skin", "followup"):
                 await say("skin", "मुझे स्किन एलर्जी है।", "त्वचा रोग विभाग")
-                await say("book", "जी हाँ।", "मोबाइल")
+                if which == "followup":
+                    heard, _, _ = await say("time with yes", "हाँ कल सुबह।", "मोबाइल")
+                    assert "सुबह" in heard and "त्वचा रोग विभाग" in heard
+                else:
+                    await say("book", "जी हाँ।", "मोबाइल")
                 _, _, state = await say("concern", "मुझे सांस नहीं आ रही है।", "112")
                 assert state.get("urgentRecorded") and state["phase"]
                 print("PASS urgent interruption before verification", flush=True)
@@ -96,6 +100,10 @@ async def run(which, reader):
             assert "".join(w for w in heard if w.isdigit())=="9988776655"
             await say("readback", "जी हाँ सही है।", "पूरा नाम")
             name, _, _ = await say("name", "मेरा नाम प्रिया गुप्ता है।", "क्या यह सही")
+            if "प्रिया गुप्ता" not in name:
+                # Never confirm a near match. A real caller can supply the
+                # corrected name and must hear another complete readback.
+                name, _, _ = await say("name correction", "प्रिया गुप्ता।", "क्या यह सही")
             assert "प्रिया गुप्ता" in name
             await say("name check", "जी हाँ सही है।", "जन्म")
             await say("verification", "चौदह अप्रैल उन्नीस सौ पचासी।", "पहला डॉक्टर")
@@ -114,6 +122,6 @@ async def run(which, reader):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("review", "booking", "readback", "headache", "skin") or sys.argv[2] not in bank.SPEAKERS:
-        raise SystemExit("Usage: recorded_turns.py review|booking|readback|headache|skin ASI|TNI|SVBI|RRBI")
+    if len(sys.argv) != 3 or sys.argv[1] not in ("review", "booking", "readback", "headache", "skin", "followup") or sys.argv[2] not in bank.SPEAKERS:
+        raise SystemExit("Usage: recorded_turns.py review|booking|readback|headache|skin|followup ASI|TNI|SVBI|RRBI")
     asyncio.run(run(*sys.argv[1:]))

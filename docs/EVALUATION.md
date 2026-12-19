@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Short speech and conversation recovery
+
+[Evidence, reproduction, failed exchanges and limitations](SHORT_SPEECH.md). The ordinary demo containers were left untouched. The offline mixed model is optional. Final discovery passed 532 API and 132 voice tests. The final assembled 14-turn replay confirmed one matching hospital appointment with median first audio at 1.98 seconds. Earlier replays failed on a time change, a name and doctor selections. See the report for failures and recovery checks.
+
+| Requirement area | Observations |
+| --- | --- |
+| 01–04 · Booking, verification and continuity | Department invitation plus day and period, split number restatement, acknowledgment without a number, and short doctor choices now have linked API regressions. Three bilingual HTTP journeys switched from the voice endpoint to typing. Replaying the same typed submission left one masked turn and did not verify or book. |
+| 05–07 · Language and response time | 24 CoSHE clips with 1,939 reference words improved from 993 edits (51.21%) to 960 (49.51%) in the optional public-turn replay. In 40 short English switches the error count fell from 86 to 62. In 50 short conversational Hindi clips and 32 read Hindi clips the counts were unchanged. Short Hindi median decode time improved. English 95th percentile regressed in the paired run. |
+| 06, 08 · Safety and handoff | Two generated allergy requests were falsely marked urgent in early audio trials. API regressions cover narrow sound variants and added warning words. On the later assembled LiveKit call, breathing difficulty interrupted verification and triggered an urgent request. No test of actual staff pickup, clinical sensitivity or unscripted live patient performance. |
+
 ## Mixed-language openings and symptom bookings
 
 [Report, samples, constraints and reproduction](HINGLISH_BOOKING.md). Final discovery passed 525 API tests and 125 voice tests. Same public CoSHE audio, same 520 ms silence setting. Speech evaluation treats every segment as a public opening. Only the start of a live call can use the new decoder.

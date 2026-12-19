@@ -1,4 +1,4 @@
-"""Optional CPU recognizer for longer, public Hindi-selected utterances."""
+"""Optional CPU recognizer for public Hindi-selected openings."""
 import hashlib
 import logging
 import re
@@ -24,6 +24,57 @@ KEEP = re.compile(
 COMMAND = re.compile(r"\b(?:yes|confirm|cancel|reschedule|otp|pin|no|not|don't)\b|पुष्टि|कैंसल|रद्द|\d", re.I)
 
 
+# A count in a long narrative used to reject an entire bilingual
+# transcription. Never introduce digit sequences, codes, dates, scheduling
+# details or quantities tied to treatment. This is only for public openings.
+SENSITIVE = re.compile(
+    r"\b(?:appointments?|book\w*|schedule\w*|slots?|visits?|change|move|register\w*|reference|"
+    r"patient|code|mrn|phone|mobile|number|address|id|age|dob|birth|born|date|time|am|pm|"
+    r"today|tomorrow|morning|afternoon|evening|noon|tonight|at|years?|months?|weeks?|minutes?|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|doctor|dr|emergency|pain|"
+    r"medicine|mg|ml|tablets?|pills?|dose\w*|blood|sugar|pressure|oxygen|percent|hours?|days?)\b|"
+    r"अपॉ|अपाइ|बुक|मिलना|डॉक्टर|डॉ |तारीख|बजे|वक्त|समय|कॉल|फोन|मोबाइल|नंबर|कोड|"
+    r"आज|कल |सुबह|दोपहर|शाम|महीन|सप्ताह|मिनट|"
+    r"पता|जन्म|उम्र|साल|स्लॉट|मरीज|दवा|दर्द|गोली|खून|ब्लड|ऑक्सीजन|बुखार|घंट|दिन|प्रतिशत", re.I)
+SHORT_ACTION = re.compile(
+    r"\b(?:yeah|okay|ok|sure|correct|agreed?|book|do it|go ahead|move|change|verify|one|two|"
+    r"nope|yep|yup|all right|right|i do|accept|proceed|approve|"
+    r"three|four|five|six|seven|eight|nine|zero|haan|nahi|nahin)\b", re.I)
+
+
+def protected(text, original):
+    markers = COMMAND.findall(text)
+    if not markers:
+        return False
+    if not all(m.isdecimal() for m in markers) or len(text.split()) < 10:
+        return True
+    if not re.fullmatch(r"[^\d]*(?<!\S)[0-9]{1,2}(?!\S)[^\d]*", text):
+        return True
+    return bool(SENSITIVE.search(original) or SENSITIVE.search(text))
+
+
+# Direct Hindi greetings and time requests are already complete. Preserve
+# them without a second model. No "yes", numbers, or booking commands.
+DIRECT_HINDI = re.compile(
+    r"(?:नमस्ते|नमस्कार|हैलो|हेलो)(?: जी| हैलो| हेलो)?|"
+    r"(?:आज|कल) (?:सुबह|दोपहर|शाम)(?: में)?(?: चाहिए)?|"
+    r"(?:जी )?(?:फिर से बोलिए|फिर से बताइए|दोबारा बताइए)|"
+    r"मुझे (?:सांस|साँस) नहीं आ रही है|मेरे सीने में दर्द है")
+
+
+HINDI_CUES = frozenset("""
+मुझे मेरा मेरी मेरे मैं हम आप तुम ये वह वो है हैं था थी थे क्या क्यों कैसे कहाँ कहां भी और में को का की के
+नहीं हूं हूँ अच्छा हां हाँ जी ठीक तो तक से पर जब बहुत करना रहा रहे रही चाहिए जाता अभी उसमें फिर कुछ चलो
+वाला वाले कल सुबह शाम दोपहर नमस्ते बताओ बताइए बुकिंग डॉक्टर अपॉइंटमेंट अपाइंटमेंट अस्पताल
+""".split())
+
+# Require some phonetic evidence before starting another CPU recognizer.
+# English consonant clusters and loan sounds often appear in Indic CTC.
+LOAN_SOUND = re.compile(
+    r"ॉ|ै|्[टडसफथपकरल]|[टडफ]्|(?<!\S)(?:आई|आइ|आय|वट|व्हाट|वाट|द|इट|यू|यूज|"
+    r"माई|वी|आईम|माय|हाउ|हू|आर|ऑफ|प्लीज|प्लीज़|थैंक|यस|हेल्प|नो|गुड|मॉर्निंग|मिस)(?!\S)")
+
+
 class MixedSpeech:
     def __init__(self, root):
         import sherpa_onnx
@@ -41,7 +92,10 @@ class MixedSpeech:
         # endpointing without asking the patient to wait through silence.
         import numpy as np
         stream = self.model.create_stream()
-        stream.accept_waveform(16000, np.pad(audio, (0, 25600)))
+        # Two fewer 560 ms encoder steps on short turns. Input already
+        # includes the VAD tail. Never truncate the caller's samples.
+        tail = 7680 if len(audio) < 48000 else 25600
+        stream.accept_waveform(16000, np.pad(audio, (0, tail)))
         stream.input_finished()
         while self.model.is_ready(stream):
             self.model.decode_stream(stream)
@@ -50,14 +104,31 @@ class MixedSpeech:
 
 def public_reading(model, audio, original):
     """None resumes ordinary language detection. Never use for verification."""
+    if DIRECT_HINDI.fullmatch(original):
+        return original
     if not original or KEEP.search(original):
         return None
+    if len(audio) < 48000:
+        if HINDI_CUES.intersection(original.split()):
+            return original
+        if not LOAN_SOUND.search(original):
+            return None
     try:
         text = model.transcribe(audio)
     except Exception as exc:
         logging.warning("Hinglish decode unavailable (%s)", type(exc).__name__)
         return None
-    if not text or len(text.split()) < 3 or len(text) > 3000 or COMMAND.search(text):
+    if not text or len(text) > 3000 or protected(text, original):
+        return None
+    if len(audio) < 48000:
+        # For a brief language switch require at least two English words.
+        # A lone "yes", "no", digit, or fragment cannot justify a switch.
+        if original == text.rstrip(".!?।") and len(text.split()) >= 2:
+            return original
+        if (not text.isascii() or len(re.findall(r"[a-zA-Z]+", text)) < 2
+                or SHORT_ACTION.search(text)):
+            return None
+    elif len(text.split()) < 3:
         return None
     # Some transducer outputs include non-speech tokens. Never speak or
     # execute those. A truncated fragment needs the usual second reading.

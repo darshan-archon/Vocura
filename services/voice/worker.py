@@ -146,6 +146,7 @@ class Receptionist(Agent):
         self.media_paused = False
         self.takeovers = 0
         self.checked_in = False
+        self.blank_timer = None
         self.audio_monitor = None
         self.audio_pending = False
         self.overlap = None
@@ -260,9 +261,39 @@ class Receptionist(Agent):
                     and not publication.muted and self.can_listen() and self.session.user_state != "speaking"):
                 self.session.say(FALLBACK[self.hindi], allow_interruptions=True, add_to_chat_ctx=False)
 
+    def blank_repair(self):
+        """Capture only public state. Never turn an empty decode into a patient turn."""
+        if (not self.transfer_known or self.transfer_phase or self.private or self.awaiting_digits
+                or self.checked_in or self.audio_pending or self.delivering or self.human_in_control()):
+            return None
+        snapshot = self.speech_epoch, self.turn_count, self.takeovers
+
+        def current():
+            return (snapshot == (self.speech_epoch, self.turn_count, self.takeovers)
+                    and self.transfer_known and not self.private and not self.awaiting_digits
+                    and not self.checked_in and not self.audio_pending and not self.delivering
+                    and self.session.user_state != "speaking" and self.can_listen())
+
+        def repeat():
+            self.blank_timer = None
+            if current():
+                self.checked_in = True
+                text = ("मुझे साफ़ सुनाई नहीं दिया। फिर से बोलिए या स्टाफ कहें।" if self.hindi else
+                        "I couldn't hear that clearly. Please repeat it or say staff.")
+                self.session.say(text, allow_interruptions=True, add_to_chat_ctx=False)
+
+        def schedule():
+            if current() and not self.blank_timer:
+                self.blank_timer = asyncio.get_running_loop().call_later(1.2, repeat)
+
+        return schedule
+
     def check_in(self, event, phone=False):
         if event.new_state == "speaking":
             self.speech_epoch += 1
+            if self.blank_timer:
+                self.blank_timer.cancel()
+                self.blank_timer = None
             return
         # One gentle prompt per quiet stretch. Silence alone never determines urgency.
         if (event.new_state != "away" or self.checked_in or self.transfer_phase is not None
@@ -380,6 +411,10 @@ class Receptionist(Agent):
             result.raise_for_status()
 
     async def shutdown(self):
+        self.transfer_known = False
+        if self.blank_timer:
+            self.blank_timer.cancel()
+            self.blank_timer = None
         if self.overlap:
             await self.overlap.close()
         if self.audio_monitor:
@@ -496,6 +531,8 @@ async def entry(ctx: agents.JobContext):
             receptionist.transfer_known and receptionist.transfer_phase is None
             and not receptionist.media_paused and not receptionist.private
             and not receptionist.awaiting_digits)
+    if hasattr(recognizer, "on_blank"):
+        recognizer.on_blank = receptionist.blank_repair
     if hasattr(recognizer, "allow_short"):
         # The decoder thread reads only flags. Keep an unknown call or
         # transfer on full context. This never changes upload permissions.

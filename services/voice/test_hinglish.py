@@ -40,7 +40,7 @@ class MixedTests(TestCase):
         rec.allow_short = lambda: False
         self.models["en"].detect_language.return_value = ("hi", .95, [])
         self.hi.transcribe.return_value = "कल डॉक्टर का अपॉइंटमेंट चाहिए"
-        for n in (32000, 31*16000):
+        for n in (15999, 31*16000):
             with patch.object(rec, "_samples", return_value=np.zeros(n)):
                 rec.decode(None, detect_hindi=True)
         self.mix.transcribe.assert_not_called()
@@ -54,6 +54,35 @@ class MixedTests(TestCase):
         with self.assertLogs(level="WARNING") as log:
             self.assertIsNone(public_reading(self.mix, self.samples, self.hi.transcribe.return_value))
         self.assertNotIn("sample", str(log.output))
+
+    def test_short_switch_needs_clear_words_and_never_supplies_consent(self):
+        short = self.samples[:28000]
+        for text in ("Yes please", "that's right", "I do", "go ahead", "I agree", "one two", "confirm it", "book it",
+                     "cancel it", "नमस्ते yes", "staff", "my number 82", "I don't"):
+            self.mix.transcribe.return_value = text
+            self.assertIsNone(public_reading(self.mix, short, "प्लीज रिपीट"), text)
+        self.mix.transcribe.return_value = "Please repeat"
+        self.assertEqual(public_reading(self.mix, short, "प्लीज रिपीट"), "Please repeat")
+
+    def test_short_hindi_uses_the_original_and_no_new_model_for_native_cues(self):
+        for text in ("आप कैसे हैं", "अभी नहीं", "कल सुबह", "मुझे चाहिए"):
+            value = public_reading(self.mix, self.samples[:27500], text)
+            self.assertEqual(value or text, text)
+        self.mix.transcribe.assert_not_called()
+
+    def test_count_in_a_narrative_cannot_supply_credentials_or_scheduling_fields(self):
+        text = "the club had 12 members when we moved to the city"
+        self.mix.transcribe.return_value = text
+        self.assertEqual(public_reading(self.mix, self.samples, "हमारे क्लब में लोग थे"), text)
+        for replacement in ("12 appointments", "12 mg", "Friday at 12", "12 tomorrow", "12 years", "12 45", "001234", "code 12", "12:30", "12.4",
+                            "12 years of age", "12 percent", "no 12", "12 visits tomorrow"):
+            self.mix.transcribe.return_value = text.replace("12", replacement)
+            self.assertIsNone(public_reading(self.mix, self.samples, "क्लब में लोग थे"), replacement)
+
+    def test_complete_hindi_warnings_and_greetings_keep_the_existing_reading(self):
+        for phrase in ("मेरे सीने में दर्द है", "मुझे सांस नहीं आ रही है", "हैलो हैलो", "कल सुबह"):
+            self.assertEqual(public_reading(self.mix, self.samples, phrase), phrase)
+        self.mix.transcribe.assert_not_called()
 
     def test_fallback_reuses_the_original_turn_only(self):
         rec = LocalRecognizer("hi-IN", self.models)

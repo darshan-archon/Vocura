@@ -30,6 +30,43 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
 
+    async def test_blank_repair_is_ephemeral_and_only_once_per_quiet_stretch(self):
+        agent = self.agent
+        self.session.agent_state = "listening"
+        self.session.user_state = "listening"
+        self.assertIsNone(agent.blank_repair())
+        agent.transfer_known = True
+        with patch.object(asyncio.get_running_loop(), "call_later") as later:
+            agent.blank_repair()()
+            agent.blank_repair()()
+            later.assert_called_once()
+            delay, callback = later.call_args.args
+            self.assertGreaterEqual(delay, 1.1)
+            callback()
+        self.session.say.assert_called_once()
+        self.assertFalse(self.session.say.call_args.kwargs["add_to_chat_ctx"])
+        self.assertIsNone(agent.blank_repair())
+        self.assertEqual(agent.turn_count, 0)
+
+    async def test_blank_repair_loses_to_speech_transfer_and_pending_actions(self):
+        agent = self.agent
+        self.session.agent_state = "listening"
+        self.session.user_state = "listening"
+        agent.transfer_known = True
+        for key, new in (("awaiting_digits", True), ("private", True), ("audio_pending", True),
+                         ("delivering", {1}), ("transfer_phase", "connected"), ("turn_count", 1),
+                         ("speech_epoch", 1), ("takeovers", 1), ("transfer_known", False)):
+            with patch.object(asyncio.get_running_loop(), "call_later") as later:
+                agent.blank_repair()()
+                with patch.object(agent, key, new):
+                    later.call_args.args[1]()
+        with patch.object(asyncio.get_running_loop(), "call_later") as later:
+            schedule = agent.blank_repair()
+            agent.check_in(SimpleNamespace(new_state="speaking"))
+            schedule()
+            later.assert_not_called()
+        self.session.say.assert_not_called()
+
     def test_private_and_unconfirmed_transfer_state_keep_speech_local(self):
         self.assertFalse(self.agent.cloud_allowed())
         self.agent.transfer_known = True

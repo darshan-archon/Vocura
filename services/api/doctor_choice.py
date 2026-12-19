@@ -105,11 +105,18 @@ def pending_menu(db, call):
 def position(words):
     # Prefer the exact roster position only after the roster was read.
     # No automatic doctor selection outside the pending menu.
+    # A repeated स in the local CTC transcript is only folded inside
+    # this whole-utterance, roster-bound selection.
+    normalized = natural.spelling(words).replace("फर्सस्ट", "फर्स्ट")
     spoken = re.fullmatch(
         r"(?:(?:प्लीज|please) )?(फर्स्ट|सेकंड|थर्ड|first|second|third|पहले|दूसरे|तीसरे)"
-        r"(?: वाले| वाला| wale| wala)? (?:डॉक्टर|doctor|dr)(?: प्लीज| please)?", natural.spelling(words))
+        r"(?: वाले| वाला| wale| wala)?(?:(?P<one> एक| ek)? (?:डॉक्टर|doctor|dr))?"
+        r"(?: प्लीज| please)?", normalized)
     if spoken:
-        return {"फर्स्ट":0, "सेकंड":1, "थर्ड":2, **INDEX}[spoken[1]]
+        index = {"फर्स्ट":0, "सेकंड":1, "थर्ड":2, **INDEX}[spoken[1]]
+        # A quiet room replay produced “फ़र्स्ट वाले एक डॉक्टर”. Never
+        # ignore a conflicting number, e.g. “second ... one doctor”.
+        return None if spoken["one"] and index != 0 else index
     match = POSITION.fullmatch(words)
     return INDEX[match[1]] if match else None
 

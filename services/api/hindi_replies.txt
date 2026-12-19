@@ -352,3 +352,11 @@ Would you like to book with Dermatology? | क्या आप त्वचा �
 For medical advice, say staff. | चिकित्सा सलाह के लिए स्टाफ कहें।
 
 Please say the first five digits, then wait for me. | पहले पाँच अंक बोलें और मेरे पूछने का इंतज़ार करें।
+
+I have your request for General Medicine. | जनरल मेडिसिन के लिए अनुरोध मिला।
+I have your request for Dermatology. | त्वचा रोग विभाग के लिए अनुरोध मिला।
+I have your appointment request. | मैंने अपॉइंटमेंट के लिए आपका अनुरोध समझ लिया है।
+I don't have the full number yet. | मुझे अभी पूरा नंबर नहीं मिला है।
+
+You can type the full mobile number here or say staff for help. | आप यहाँ पूरा मोबाइल नंबर लिख सकते हैं या मदद के लिए स्टाफ कहें।
+Say staff for help, or say the first five digits slowly. | मदद के लिए स्टाफ कहें या पहले पाँच अंक धीरे-धीरे बोलें।

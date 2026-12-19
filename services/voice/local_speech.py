@@ -274,6 +274,7 @@ class LocalRecognizer(stt.STT):
         self.collecting_digits = lambda: False
         self.public_turn = lambda: False
         self.allow_mixed = lambda: True
+        self.on_blank = None
 
     def set_language(self, code):
         """Keep the original provider and privacy callbacks across switches."""
@@ -302,8 +303,9 @@ class LocalRecognizer(stt.STT):
                      and isinstance(self.decoder.get("hi"), IndicHindi)
                      and (language == "en" or (len(audio) >= 24000 and "en" in self.decoder)))
         original = None
-        if (bilingual and language == "hi" and not secondary and "mix" in self.decoder
-                and 3 * 16000 <= len(audio) <= 30 * 16000
+        if (detect_hindi and language == "hi" and not secondary and isinstance(decoder, IndicHindi)
+                and isinstance(self.decoder, dict) and "mix" in self.decoder
+                and 16000 <= len(audio) <= 30 * 16000
                 and self.allow_mixed() and not self.collecting_digits()):
             from hinglish import public_reading
             original = self.decoder["hi"].transcribe(audio)
@@ -393,6 +395,9 @@ class LocalRecognizer(stt.STT):
 
     async def _recognize_impl(self, buffer, *, language=None, conn_options=DEFAULT_API_CONNECT_OPTIONS):
         frame = rtc.combine_audio_frames(buffer)
+        # Capture the speech epoch before a slow decode. A later utterance
+        # must cancel the repair even if this recognition finishes last.
+        blank = self.on_blank() if self.on_blank and .7 <= frame.duration <= 4 else None
         text = None
         if self.cloud is not None:
             pcm = self._samples(frame).astype("<i2").tobytes()
@@ -430,6 +435,8 @@ class LocalRecognizer(stt.STT):
                 self.observe(data.text, pcm, tracks[0])
             else:
                 self.observe(data.text, pcm)
+        if blank and not data.text.strip():
+            blank()
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
 
 

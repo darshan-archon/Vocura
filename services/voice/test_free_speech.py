@@ -23,6 +23,22 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
                     "VOCURA_FREE_STT_SECONDS": "6", "VOCURA_FREE_STT_KEY": "first",
                     "VOCURA_FREE_STT_KEY_2": "second"}
 
+    async def test_only_short_blank_utterances_request_a_repair_without_rewriting_text(self):
+        from livekit import rtc
+        from livekit.agents import stt
+        from local_speech import LocalRecognizer
+        from unittest.mock import Mock
+
+        rec = LocalRecognizer("hi-IN", {})
+        repair = Mock()
+        rec.on_blank = lambda: repair
+        for duration, words in ((1, ""), (1, "नमस्ते"), (.4, ""), (5, "")):
+            n = int(duration * 16000)
+            rec.decode = Mock(return_value=stt.SpeechData(language="hi", text=words))
+            result = await rec.recognize(buffer=rtc.AudioFrame(bytes(2*n), 16000, 1, n))
+            self.assertEqual(result.alternatives[0].text, words)
+        repair.assert_called_once_with()
+
     @patch("free_speech.transcribe")
     async def test_recent_hindi_only_hints_the_next_long_automatic_turn(self, send):
         send.side_effect = ["मुझे doctor चाहिए", "English again", "ठीक है", "yes", "ठीक है", "hello"]

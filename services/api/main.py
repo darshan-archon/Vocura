@@ -1187,7 +1187,15 @@ WITHDRAW = re.compile(
     r"(?:book|confirm|बुक|कन्फर्म) (?:mat|मत) (?:karna|karo|करना|करो)|abhi nahi[n]?|अभी नहीं)(?: please)?")
 
 
-def direct_response(db, call, raw, offered):
+def booking_progress(db, call):
+    row = db.execute("""SELECT d.department FROM calls c JOIN clinics d ON d.id=c.clinic
+        WHERE c.id=%s AND c.doctor_choice IN ('doctor','named','any')""", (call,)).fetchone()
+    if row and row[0] in department_guide.DEPARTMENT.values():
+        return f"I have your request for {row[0]}. "
+    return "I have your appointment request. "
+
+
+def direct_response(db, call, raw, offered, *, previous="", current_question=False):
     """Handle small, unambiguous asides after safety and transfer checks."""
     contact = conversation.CONTACT.fullmatch(raw)
     repeat = conversation.REPEAT.fullmatch(raw)
@@ -1202,6 +1210,20 @@ def direct_response(db, call, raw, offered):
                 return hospital_desk.WAIT_FOR_DIGITS
             if row[0] == "phone" and row[3] and row[2] in hospital_desk.PARTIAL_PHONE:
                 question = hospital_desk.PARTIAL_PHONE[row[2]]
+            if current_question:
+                return question
+            # Two acknowledgements without a number are a communication
+            # problem. Offer another channel without spending a verification
+            # attempt, losing a partial number, or contacting staff unasked.
+            if (row[0] == "phone" and question == hospital_desk.ASK_PHONE_AGAIN
+                    and previous.endswith(hospital_desk.ASK_FIRST_HALF)
+                    and (conversation.ALREADY.fullmatch(raw) or hospital_desk.answer_words(raw) == "yes")):
+                channel = db.execute("SELECT channel FROM calls WHERE id=%s", (call,)).fetchone()[0]
+                return hospital_desk.TYPE_PHONE if channel == "web" else hospital_desk.SPEAK_PHONE
+            if row[0] == "phone" and hospital_desk.answer_words(raw) == "yes":
+                if question != hospital_desk.ASK_PHONE_AGAIN:
+                    return question
+                return "I need the number before I can check it. " + hospital_desk.ASK_FIRST_HALF
             if conversation.FIELD_START.fullmatch(raw) or conversation.REVISION.fullmatch(raw):
                 return question
             if row[0] == "confirm_phone" and (repair := conversation.CORRECT_DIGITS.fullmatch(raw)):
@@ -1219,19 +1241,26 @@ def direct_response(db, call, raw, offered):
                     return "I heard you. I need your confirmation. " + question
                 if row[0] == "phone" and question != hospital_desk.ASK_PHONE_AGAIN:
                     return question
+                if row[0] == "phone":
+                    return "I don't have the full number yet. You can also say staff. " + hospital_desk.ASK_FIRST_HALF
                 return "Sorry, I still need this to continue. You can also say staff. " + question
             if repeat and question == hospital_desk.ASK_PHONE_AGAIN:
                 return "You can pause after five digits. " + question
-            if repeat or contact:
+            if contact:
+                return "Yes, I am here. " + question
+            if repeat:
                 return question
             if why:
                 return "I need this to check the patient record. " + question
             if row[1] != "book" or row[0] == "code":
                 return None
-            if when:
+            if row[0] == "phone" and conversation.BOOK_AGAIN.fullmatch(raw):
+                return booking_progress(db, call) + "I need this to check the patient record. " + question
+            preference = raw if when else conversation.booking_time(raw)
+            if preference:
                 # Preserve the selected doctor. Availability will be rechecked
                 # against these preferences only after the identity step.
-                day, period = natural.when(raw, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+                day, period = natural.when(preference, datetime.now(ZoneInfo("Asia/Kolkata")).date())
                 if day or period:
                     selected, period = db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date),
                         period=coalesce(%s,period) WHERE id=%s RETURNING preferred_date,period""",
@@ -1382,7 +1411,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     guide = None
     if not paused and hospital_link.connected() and not continuing:
         guide = department_guide.classify(clean(turn.text), prompted=previous == department_guide.INTRO)
-    visit_preference = None
+    visit_preference = visit_time = None
     if (not paused and not continuing and hospital_link.connected() and not review
             and reason in (None, department_guide.CLINICAL) and not HUMAN.search(words)):
         raw = surface(turn.text)
@@ -1390,11 +1419,21 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         named = None if visit else department_guide.named_visit(db, raw)
         if named:
             visit = named[0], True
-        pending = next((key for key, prompt in department_guide.OFFER_VISIT.items() if previous == prompt), None)
+        pending = next((key for key, prompt in department_guide.OFFER_VISIT.items()
+                        if previous.removeprefix("Yes, I am here. ") == prompt), None)
         if pending and not offered and not hospital_desk.identifying(db, turn.call_id):
             if conversation.REPEAT.fullmatch(raw):
                 return previous
-            if hospital_desk.agreed(words):
+            # "Yes, tomorrow morning" answers the department invitation
+            # and supplies a preference. This cannot confirm a slot.
+            if conversation.CONTACT.fullmatch(raw):
+                return "Yes, I am here. " + department_guide.OFFER_VISIT[pending]
+            visit_time = conversation.booking_time(raw)
+            if visit_time:
+                # A time alone expresses interest in availability. The
+                # patient must still verify, choose and confirm separately.
+                visit = pending, True
+            elif hospital_desk.agreed(words):
                 visit = pending, True
             elif hospital_desk.answer_words(words) == "no":
                 return "For medical advice, say staff. How can I help you today?"
@@ -1418,7 +1457,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 return department_guide.OFFER_VISIT[code]
             # Avoid feeding the symptom or the generic word "doctor"
             # into name resolution. Only carry over checked time words.
-            visit_preference = department_guide.preference(code, raw)
+            visit_preference = (department_guide.DEPARTMENT[code].lower() + " " + visit_time
+                                if visit_time else department_guide.preference(code, raw))
             if named:
                 visit_preference += " " + named[1]
             if session:
@@ -1427,7 +1467,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 current = db.execute("SELECT doctor_choice FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]
                 if named or current in (None, "department"):
                     select_doctor(db, turn.call_id, visit_preference)
-                return direct_response(db, turn.call_id, "please repeat", None)
+                # Tell the caller what we retained. Never promise a slot
+                # or claim we changed an existing doctor on an aside.
+                question = direct_response(db, turn.call_id, raw, None, current_question=True)
+                return booking_progress(db, turn.call_id) + question
             # Use the regular verified booking path. Do not copy symptoms
             # into the stored registration request or send them for inference.
             reason, guide, words = None, None, "book an appointment"
@@ -1478,16 +1521,19 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return "Yes, I am here. " + conversation.repeat_selection(db, turn.call_id, offered)
         # Ordinals refer to the exact directory list the patient just heard.
         # Never apply a stale number to a changed roster, slot or identity question.
-        if (not offered and hospital_link.connected()
-                and (index := doctor_choice.position(raw)) is not None
-                and previous.endswith(doctor_choice.MENU_HINT)):
-            group = doctor_choice.pending_menu(db, turn.call_id)
-            if not group:
-                return choose_department(db)
-            prompt = doctor_choice.prompt(group)
-            if index >= len(group) or not previous.endswith(prompt) or turn.interrupted:
-                return prompt
-            selected_doctor = group[index][2]
+        if not offered and hospital_link.connected() and previous.endswith(doctor_choice.MENU_HINT):
+            index = doctor_choice.position(raw)
+            contact = conversation.CONTACT.fullmatch(raw)
+            if index is not None or contact or conversation.REPEAT.fullmatch(raw):
+                group = doctor_choice.pending_menu(db, turn.call_id)
+                if not group:
+                    return choose_department(db)
+                prompt = doctor_choice.prompt(group)
+                if index is None:
+                    return ("Yes, I am here. " if contact else "") + prompt
+                if index >= len(group) or not previous.endswith(prompt) or turn.interrupted:
+                    return prompt
+                selected_doctor = group[index][2]
         # Preserve the original text for safety, audit and idempotent delivery.
         # Only reduce an exact two-part correction after screening both parts.
         raw = conversation.time_preference(raw)
@@ -1497,7 +1543,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if (conversation.REPEAT.fullmatch(raw) and hospital_link.connected()
                 and hospital_desk.pending_change(db, turn.call_id)):
             return hospital_desk.turn(db, turn, "repeat", language, request_handoff)
-        clarification = direct_response(db, turn.call_id, raw, offered)
+        clarification = direct_response(db, turn.call_id, raw, offered, previous=previous)
         if clarification is not None:
             return clarification
         if conversation.MOVE_OR_BOOK.fullmatch(raw):
@@ -1624,7 +1670,16 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 and not hospital_desk.identifying(db, turn.call_id)
                 and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]):
             select_doctor(db, turn.call_id, preference)
-            return hospital_desk.begin(db, turn.call_id, "book", words)
+            question = hospital_desk.begin(db, turn.call_id, "book", words)
+            if visit_preference:
+                progress = booking_progress(db, turn.call_id)
+                if visit_time:
+                    day, period = natural.when(visit_time, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+                    if day or period:
+                        progress += conversation.preference_reply(day, period) + " "
+                        return progress + hospital_desk.ASK_PHONE_AGAIN
+                return progress + question
+            return question
         desk = hospital_desk.turn(db, turn, words, language, request_handoff)
         if desk is hospital_desk.READY:
             follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language, continuing=True)
