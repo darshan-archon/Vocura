@@ -59,7 +59,7 @@ try {
   const patient=await peer('/',990)
   await patient.locator('.call-start').click()
   await patient.locator('.help-urgent').click()
-  await desk.locator('.urgent-band button').first().click()
+  await desk.locator('.hlist .hcard.urgent .btn.danger').first().click()
   await verify(patient,desk,'audio[data-speaker^="demo-"]',990)
   await verify(desk,patient,'audio[data-speaker^="staff-"]',770)
   await desk.getByRole('button',{name:'We can hear each other'}).click()

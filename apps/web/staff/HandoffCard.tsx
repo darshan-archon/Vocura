@@ -2,7 +2,7 @@ import {Fragment, useEffect, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {clock, elapsed} from '../lib/time'
 import {useLive, type Handoff} from './data'
-import {Person} from './parts'
+import {Lang, Person} from './parts'
 
 export function Ticker({since, prefix = ''}: {since?: string, prefix?: string}) {
   const [now, setNow] = useState(Date.now())
@@ -10,6 +10,11 @@ export function Ticker({since, prefix = ''}: {since?: string, prefix?: string}) 
   const start = since ? Date.parse(since) : NaN
   if (Number.isNaN(start)) return null
   return <span className="ticker num" title="Time since the caller asked for staff">{prefix}{elapsed(start, now)}</span>
+}
+
+const REDACTED: Record<string, string> = {
+  '(date of birth)': 'Date of birth hidden', '(phone number)': 'Phone response hidden',
+  '(code)': 'Code hidden', '(number)': 'Number hidden', '(date)': 'Date hidden', '(email)': 'Email hidden',
 }
 
 const STEPS = ['Queued', 'Accepted', 'Joining', 'Joined']
@@ -54,7 +59,8 @@ export function Ladder({item, phones, privateScreen}: {item: Handoff, phones: bo
     {label: 'Vocura asked for staff', note: asked ? clock(asked.at) : '', state: 'done'},
     {label: 'Available to desks', note: alerted ? clock(alerted.at) : 'now', state: answered ? 'done' : alerted ? 'now' : 'next'},
   ]
-  if (!phones) steps.push({label: 'Phone alerts off', note: 'set up in Settings', state: 'off'})
+  if (phones == null) steps.push({label: 'Phone status unknown', note: 'check Settings', state: 'off'})
+  else if (!phones) steps.push({label: 'Phone alerts off', note: 'set up in Settings', state: 'off'})
   else {
     steps.push({label: 'Pager accepted alert', note: paged ? clock(paged.at) : answered ? 'not needed' : left !== null ? 'in ' + elapsed(now - left, now) : 'if nobody answers',
       state: paged ? 'done' : answered ? 'off' : 'next'})
@@ -71,47 +77,68 @@ export function Ladder({item, phones, privateScreen}: {item: Handoff, phones: bo
 }
 
 export default function HandoffCard({item, compact, phones = null}: {item: Handoff, compact?: boolean, phones?: boolean | null}) {
-  const {accept, resolve, connection, joining, failed, setTimeline, stageOf} = useLive()
+  const {accept, resolve, connection, joining, failed, setTimeline, stageOf, calls, callsUnavailable} = useLive()
   const stage = stageOf(item)
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  async function saveOutcome() {
+    if (saving || !note.trim()) return
+    setSaving(true)
+    try { await resolve(item.call, note.trim()) }
+    finally { setSaving(false) }
+  }
   const urgent = item.urgency === 'Urgent'
   const review = item.urgency === 'Needs review'
   const tone = urgent ? 'urgent' : review ? 'review' : 'routine'
   const busy = connection.joined || joining !== null
-  const context = [...Object.entries(item.context), ...(item.owner ? [['Taken by', item.owner]] : [])]
-  const acceptable = item.canAccept && !item.ended && stage !== 'Joined'
+  const context = Object.entries(item.context)
+  const acceptable = item.canAccept && !item.ended && !item.owner && !item.confirmed
+  const mine = connection.joined && connection.call === item.call && !!connection.attempt && connection.attempt === item.attempt
+  const lost = item.state === 'Connection lost' || connection.state === 'Reconnecting'
+  const language = callsUnavailable ? undefined : calls?.find(row => row.call === item.call)?.language
+  const state = item.ended ? 'Call ended' : item.state === 'Connection lost' ? item.state
+    : joining === item.call ? 'Connecting…'
+    : mine ? (lost ? 'Reconnecting…' : item.confirmed ? 'You confirmed contact' : 'Your call · Check audio')
+    : item.owner ? item.owner + (item.confirmed ? ' confirmed contact' : ' has this call') : item.state
   // Redaction placeholders are not quotes. Keep the order and count of private turns.
   const said: {text:string, hidden:boolean, count:number}[] = []
   for (const text of item.lastSaid ?? []) {
-    const hidden = text === '(date of birth)'
+    const hidden = Object.hasOwn(REDACTED, text) || /^•{6}\d{4}$/.test(text)
     const last = said.at(-1)
-    if (hidden && last?.hidden) last.count++
+    if (hidden && last?.hidden && last.text === text) last.count++
     else said.push({text, hidden, count:1})
   }
-  return <li className={'hcard ' + tone + (item.ended ? ' ended' : '')} data-call={item.call} data-stage={stage}>
+  return <li id={'request-' + item.call} tabIndex={-1} className={'hcard ' + tone + (item.ended ? ' ended' : '')} data-call={item.call} data-stage={stage}>
     <div className="hcard-band">
       <span className={'tag ' + (urgent ? 'urgent' : review ? 'wait' : 'ai')}>{(urgent || review) && <Icon name="alert"/>}{item.urgency}</span>
-      <Person who={item.patient} fallback="Caller not identified yet"/>
-      {!item.ended && stage !== 'Joined' && <Ticker since={item.history?.[0]?.at}/>}
+      <Person who={item.patient} fallback="Unidentified caller"/><Lang code={language}/>
+      {!item.ended && !item.owner && <Ticker since={item.history?.[0]?.at}/>}
     </div>
     <div className="hcard-body">
-      <p className="hcard-reason">{item.reason}</p>
-      {item.summary && item.summary !== item.reason && <p className="hcard-summary">{item.summary}</p>}
-      {said.length > 0 && <figure className="hcard-said"><figcaption>Recent transcript</figcaption>
+      <div className="request-label"><p className="hcard-reason">{item.reason}</p>
+        <span className="state-text">{state}</span></div>
+      {acceptable && <div className="hcard-acts">
+        <button className={'btn ' + (urgent ? 'danger lg' : 'primary')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and talk</button>
+        <span className="muted">{busy ? (joining === item.call ? 'Connecting to caller…' : 'Your line is busy. Ask another desk to answer.') : 'Microphone on · Vocura pauses'}</span>
+      </div>}
+      {item.summary && item.summary !== item.reason && item.summary !== 'Caller was speaking with outpatient reception.' && <p className="hcard-summary">{item.summary}</p>}
+      {urgent && !said.some(line => !line.hidden) && <p className="hcard-summary">No caller words available to show. Check directly with the caller.</p>}
+      {said.length > 0 && <figure className="hcard-said"><figcaption>Recent words · automatic transcript</figcaption>
         <ol>{said.map((line, i) => <li key={i}>{line.hidden
-          ? <small>Date of birth hidden{line.count > 1 ? ' × ' + line.count : ''}</small>
+          ? <small>{REDACTED[line.text] ?? 'Phone response hidden'}{line.count > 1 ? ' × ' + line.count : ''}</small>
           : <>“{line.text}”</>}</li>)}</ol></figure>}
       {!compact && context.length > 0 && <dl className="facts">{context.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
-      <div className="hcard-state"><span className="state-text">{item.ended ? 'Caller hung up' : item.owner && !item.canAccept ? item.owner + ' has this call' : item.state}</span></div>
-      {urgent && !item.ended && !compact ? <Ladder item={item} phones={phones}/> : <Steps item={item} stage={stage}/>}
-      {failed[item.call] && <p className="why"><Icon name="alert"/>Last attempt: {failed[item.call]}</p>}
-      {item.canResolve && <form className="resolve" onSubmit={e => { e.preventDefault(); void resolve(item.call, new FormData(e.currentTarget).get('note')) }}>
-        <p className="resolve-head" role="alert"><Icon name="flag"/>Record what happened</p>
-        <label className="field"><span>Outcome</span><input name="note" required maxLength={500} placeholder="What you arranged, or who will follow up"/></label>
-        <button className="btn primary sm">Mark resolved</button>
+      {urgent && !item.ended && !item.owner && phones === false && <span className="paging-note">Phone alerts off · Desk response needed</span>}
+      {!item.owner && failed[item.call] && <p className="why"><Icon name="alert"/>Last attempt: {failed[item.call]}</p>}
+      {item.canResolve && mine && !lost && <form className="resolve" onSubmit={e => { e.preventDefault(); void saveOutcome() }}>
+        <p className="resolve-head"><Icon name="flag"/>Record what happened</p>
+        <label className="field"><span>Outcome</span><input name="note" value={note} onChange={e => setNote(e.target.value)} disabled={saving} required maxLength={500} placeholder="What you arranged, or who will follow up"/></label>
+        <button className="btn primary sm" disabled={saving || !note.trim()}>{saving ? 'Saving…' : 'Mark resolved'}</button>
       </form>}
       <div className="hcard-acts">
-        {acceptable && <button className={'btn ' + (urgent ? 'danger lg' : 'primary')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and talk</button>}
-        {acceptable && urgent && <span className="muted">Joins with your microphone on.</span>}
+        <details className="alert-details"><summary>{urgent ? 'Alert history' : 'Request history'}</summary>
+          {urgent && !item.ended && !compact ? <Ladder item={item} phones={phones}/> : <Steps item={item} stage={stage}/>}
+        </details>
         <button className="btn quiet sm" aria-label={'What happened on the call with ' + (item.patient?.name ?? 'this caller')} onClick={() => setTimeline(item.call)}><Icon name="clock"/>Call details</button>
       </div>
     </div>

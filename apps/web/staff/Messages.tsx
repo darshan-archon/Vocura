@@ -27,8 +27,7 @@ export default function Messages({desk}: {desk: Desk}) {
   const [tab, setTab] = useState<Tab>('due')
   if (desk.link && !desk.link.connected) return <VisitDesk/>
   return <div className="view">
-    <header className="view-head"><div><h1>Messages</h1><p className="muted">The demo hospital records outgoing messages. Handset delivery is unverified.</p>
-      <p className="lede">Texts to patients go out on their own. Nothing needs approving; switch a kind off in Settings.</p></div></header>
+    <header className="view-head"><div><h1>Messages</h1><p className="lede">The demo records scheduled texts. Delivery to a phone is unverified.</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Message settings</a></header>
     <div className="tabs" role="tablist" aria-label="Messages">
       {([['due', 'Going out'], ['sent', 'Sent']] as [Tab, string][]).map(([id, label]) =>
         <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}

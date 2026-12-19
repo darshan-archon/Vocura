@@ -1061,9 +1061,10 @@ def select_doctor(db, call, words, *, availability=False):
 
 def confirmed_reply(db, ref, language):
     """What the caller hears once the hospital system has the appointment: where to go and how to prepare."""
-    department, location, preparation, preparation_hi = db.execute("""SELECT c.department, c.location, c.preparation,
-        c.preparation_hi FROM bookings b JOIN clinics c ON c.id=b.clinic WHERE b.ref=%s""", (ref,)).fetchone()
-    reply = f"Your {department} appointment is confirmed."
+    department, location, preparation, preparation_hi, doctor, slot = db.execute("""SELECT c.department, c.location,
+        c.preparation, c.preparation_hi, c.clinician, b.starts FROM bookings b JOIN clinics c ON c.id=b.clinic
+        WHERE b.ref=%s""", (ref,)).fetchone()
+    reply = f"Your {department} appointment is confirmed. You will see {doctor} on {spoken(slot)}."
     if location:
         reply += f" On the day, please come to {location}."
     preparation = preparation_hi if language == "hi-IN" and preparation_hi else preparation
@@ -1185,6 +1186,64 @@ WITHDRAW = re.compile(
     r"(?:book|confirm|बुक|कन्फर्म) (?:mat|मत) (?:karna|karo|करना|करो)|abhi nahi[n]?|अभी नहीं)(?: please)?")
 
 
+def direct_response(db, call, raw, offered):
+    """Handle small, unambiguous asides after safety and transfer checks."""
+    contact = conversation.CONTACT.fullmatch(raw)
+    repeat = conversation.REPEAT.fullmatch(raw)
+    why = conversation.WHY.fullmatch(raw)
+    when = conversation.CHANGE.fullmatch(raw)
+    doctors = conversation.DOCTORS.fullmatch(raw)
+    if hospital_link.connected():
+        row = db.execute("SELECT stage,purpose FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+        if row and (question := hospital_desk.REASK.get(row[0])):
+            if repeat or contact:
+                return question
+            if why:
+                return "I need this to check the patient record. " + question
+            if row[1] != "book" or row[0] == "code":
+                return None
+            if when:
+                # Preserve the selected doctor. Availability will be rechecked
+                # against these preferences only after the identity step.
+                day, period = natural.when(raw, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+                if day or period:
+                    db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date),
+                        period=coalesce(%s,period) WHERE id=%s""", (day, period, call))
+                    return "I will check that time after verification. " + question
+            # A real patient's name can be identical to a doctor's. Never
+            # treat a person's name answer as a change of clinic.
+            selecting = row[0] in ("phone", "confirm_phone", "dob", "new_dob")
+            if doctors or (selecting and not any(ch.isdigit() for ch in raw)):
+                rows = doctor_choice.catalogue(db)
+                if doctors:
+                    clinic, choice = db.execute("SELECT clinic,doctor_choice FROM calls WHERE id=%s", (call,)).fetchone()
+                    department = next((r[1] for r in rows if r[0] == clinic and choice in ("doctor","named","any")), None)
+                    if department:
+                        names = [r[2] for r in rows if r[1] == department]
+                        return f"The hospital directory lists {hospital_desk.listing(names, 'and')} in {department}. " + question
+                    return "We can choose a doctor after verification. " + question
+                if doctor_choice.exact_preference(rows, raw):
+                    prompt = select_doctor(db, call, raw)
+                    if prompt:
+                        return "We can choose a doctor after verification. " + question
+                    return "I will check that choice after verification. " + question
+            return None
+        if row and row[0] != "done":
+            return None
+    if conversation.THANKS.fullmatch(raw) and not offered and db.execute(
+            """SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL""", (call,)).fetchone():
+        return "You're welcome. Is there anything else I can help with?"
+    if contact and not offered and not db.execute(
+            """SELECT 1 FROM return_sessions WHERE call_id=%s
+            UNION ALL SELECT 1 FROM calls WHERE id=%s AND (registry_mode IS NOT NULL OR doctor_choice IS NOT NULL)
+            UNION ALL SELECT 1 FROM intake WHERE %s IN (handling_call,call_id)""", (call, call, call)).fetchone():
+        if raw in {"can you hear me", "are you there", "are you listening", "aap sun rahe ho", "sunai de raha hai",
+                   "क्या आप सुन रहे हैं", "आप सुन रहे हैं", "आवाज आ रही है"}:
+            return "Yes, I am here. How can I help you today?"
+        return "How can I help you today?"
+    return None
+
+
 def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False, continuing=False):
     words = normalize_turn(turn.text)
     # The model groups clinical concerns and emergencies under "staff".
@@ -1287,8 +1346,24 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     # Only complete follow-ups, after warnings, staff requests, hearing
     # checks and resume handling. Keep the original words for the audit.
     follow_time = False
+    selected_doctor = None
     if not paused and not continuing:
         raw = clean(turn.text)
+        # Ordinals refer to the exact directory list the patient just heard.
+        # Never apply a stale number to a changed roster, slot or identity question.
+        if (not offered and hospital_link.connected()
+                and (index := doctor_choice.position(raw)) is not None
+                and previous.endswith(doctor_choice.MENU_HINT)):
+            group = doctor_choice.pending_menu(db, turn.call_id)
+            if not group:
+                return choose_department(db)
+            prompt = doctor_choice.prompt(group)
+            if index >= len(group) or not previous.endswith(prompt) or turn.interrupted:
+                return prompt
+            selected_doctor = group[index][2]
+        clarification = direct_response(db, turn.call_id, raw, offered)
+        if clarification is not None:
+            return clarification
         if conversation.MOVE_OR_BOOK.fullmatch(raw):
             db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL WHERE id=%s",
                        (turn.call_id,))
@@ -1322,7 +1397,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                        or PUBLIC_DIRECTIONS.fullmatch(public_question)):
         # Preserve the connected hospital's precedence over its static guide below.
         intent = "facility"
-    elif follow_time:
+    elif follow_time or selected_doctor:
         intent = "book"
     elif availability:
         intent = "availability"
@@ -1376,7 +1451,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if connected:
         # Legacy Hindi commands can normalize an entire department to a single doctor
         # or add "next available" to a generic booking. Use the caller's actual preference.
-        preference = "" if continuing else clean(turn.text)
+        preference = "" if continuing else (clean(selected_doctor) if selected_doctor else clean(turn.text))
         # Free speech has already been screened above. A rejected or unrecognized doctor
         # must never leave the prior slot confirmable by a later "yes".
         if offered and intent == "other" and (
@@ -1508,7 +1583,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if not valid or not options or index >= len(options):
             return "That choice is unavailable. Ask for the next available appointment."
         db.execute("UPDATE calls SET offered=%s WHERE id=%s",(options[index],turn.call_id))
-        return f"The offered time is {spoken(options[index])}. Say yes confirm to book."
+        return conversation.repeat_selection(db, turn.call_id, options[index])
     if (offered and words in CONFIRM and previous.endswith(EXPLICIT_OFFER)
             and clean(turn.text) in {"हाँ", "हां", "yes", "ok", "okay", "haan", "han"}):
         return EXPLICIT_OFFER
@@ -1537,12 +1612,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if not valid:
             db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
             return "That offer expired. Ask for the next available appointment."
-        return f"The offered time is {spoken(offered)}. " + EXPLICIT_OFFER
+        return f"The offered time is {spoken(offered)}. " + conversation.offer_terms(db, turn.call_id) + EXPLICIT_OFFER
     if offered and words in REPEAT:
         if not valid:
             db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
             return "That offer expired. Ask for the next available appointment."
-        return f"The offered time is {spoken(offered)}. Say yes confirm to book."
+        return conversation.repeat_selection(db, turn.call_id, offered)
     if offered:
         if words not in {"no","no thanks","cancel","never mind"}:
             # An unrecognised correction is not continuing consent.
@@ -1552,6 +1627,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         return "I have cleared that offer. Ask for the next available appointment to start again."
     if intent != "book":
+        if connected and previous.endswith(doctor_choice.MENU_HINT):
+            group = doctor_choice.pending_menu(db, turn.call_id)
+            if group:
+                return "I did not catch the doctor. " + doctor_choice.prompt(group)
         # Never infer symptoms from a broken word. After normal safety and
         # workflow routing, give one retry before requesting a human.
         # A stray consonant plus a clipped consonant cluster can be one
@@ -1581,8 +1660,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',
                 wants_day=%s WHERE id=%s""", (nearest[0], nearest, day, turn.call_id))
             return (f"{doctor} has no free time on {spoken_day(day)}. The next free time after that is {spoken(nearest[0])}. "
-                    f"I can book that now and keep you on the waiting list for {spoken_day(day)}. "
-                    "If a time opens that day, I will move your appointment and send you a text. Say yes confirm to book.")
+                    + conversation.offer_terms(db, turn.call_id) + "Say yes confirm to book.")
         if nearest:
             db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',
                 wants_day=NULL WHERE id=%s""", (nearest[0], nearest, turn.call_id))
@@ -2253,10 +2331,15 @@ class Supervision(BaseModel):
 def supervise(call: UUID, action: Supervision, user=Depends(operator), x_desk_session: UUID | None = Header(None)):
     attempt = None
     with psycopg.connect() as db:
-        if not db.execute("""SELECT 1 FROM calls WHERE id=%s AND closed_at IS NULL
-                AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""",(call,)).fetchone():
+        active = db.execute("""SELECT paused FROM calls WHERE id=%s AND closed_at IS NULL
+                AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""",(call,)).fetchone()
+        if not active:
             raise HTTPException(409,"Call is no longer active")
         mode = action.mode
+        # A stale supervision control must not open a second speaking path
+        # once the automated receptionist has handed this call to the desk.
+        if active[0] and mode == "join":
+            raise HTTPException(409, "Staff assistance requested. Check the staff queue.")
         identity = f"{mode}-{uuid4()}-{call}"
         if mode == "takeover":
             row = db.execute("""SELECT triage_at,fallback_at,accepted_by,resolved_at,claim_session FROM handoffs

@@ -505,18 +505,18 @@ async def entry(ctx: agents.JobContext):
         # receptionist can do. The disclosure and the staff line are always said.
         intro = (f"नमस्ते। मैं {hospital} की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else
                  f"Hello, I'm the virtual receptionist for {hospital}.")
-        hint = ("अपॉइंटमेंट या अस्पताल की जानकारी चाहिए? " if hi else
-                "I can help with appointments and hospital information. ") if first_time else ""
-        ask = welcome or hint + ("बताइए, कैसे मदद करूँ?" if hi else "How can I help you today?")
+        ask = welcome or ("बताइए, कैसे मदद करूँ?" if hi else "How can I help you today?")
+        if first_time and not welcome:
+            ask = ("मैं अपॉइंटमेंट और जानकारी में मदद कर सकती हूँ। " if hi else "I handle appointments and hospital information. ") + ask
         if receptionist.audio_monitor:
             intro += (" जवाब देने में दिक्कत के संकेतों के लिए ऑडियो की जाँच होती है।" if hi else
-                      " I check the audio for signs you may need help responding.")
-        staff = ("स्टाफ यह कॉल सुन सकता है। कभी भी कहें, स्टाफ से बात कराएँ।" if hi else
-                 "Staff may listen to this call. Say staff at any time.")
+                      " I check audio for signs you need help responding.")
+        staff = ("स्टाफ कॉल सुन सकता है। कभी भी कहें, स्टाफ से बात कराएँ।" if hi else
+                 "Staff may listen. Say speak to staff at any time.")
         tone = ((" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if hi else
                  " A short tone signals that a staff member has joined the call.") if phone else "")
-        # Carrying on is a question, so it is asked last.
-        return f"{intro} {staff}{tone} {ask}" if welcome else f"{intro} {ask} {staff}{tone}"
+        # The final question gives callers a clear cue to speak.
+        return f"{intro} {staff}{tone} {ask}"
     receptionist.monitor_task = asyncio.create_task(receptionist.monitor_transfer(greeting))
 
 

@@ -164,7 +164,7 @@ try{
       console.log('Urgent booking interrupted. Accepted without transport. Fallback observed after',Math.round(elapsed/1000),'seconds from spoken request. Caller received the fallback message.')
     }
     await request.getByRole('button',{name:'Accept and talk'}).click()
-    await request.getByText(/Staff microphone connected|Staff joined/i).waitFor({timeout:35000})
+    await request.locator('.state-text').filter({hasText:'Your call · Check audio'}).waitFor({timeout:35000})
     await patient.locator('audio').nth(1).waitFor({state:'attached'})
     await responder.locator('audio').first().waitFor({state:'attached'})
     async function verifyAudio(sender,receiver,peerPrefix,hz){
@@ -193,7 +193,7 @@ try{
     console.log('PASS: named staff and caller each received the tone from the other microphone.')
     assert.equal(await count(),before)
     console.log('PASS: spoken staff request, authenticated acceptance, and audio tracks subscribed by both browsers.')
-    await responder.getByText('Leave the call').click()
+    await responder.getByRole('button',{name:'Leave the call'}).click()
     await request.getByText(/Connection lost/i).first().waitFor({timeout:12000})
     if(fallbackCall){
       const endpoint='http://localhost:5173/api/staff/handoffs/'+fallbackCall+'/resolve'

@@ -99,6 +99,61 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(heard, f"I heard {hospital_desk.grouped(phone)}. Is that right?")
         return self.turn("yes")
 
+    def test_direct_followups_keep_verification_and_preferences(self):
+        patient, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.assertIn("I am here", self.turn("Can you hear me?"))
+        self.assertIn("help", self.turn("I am fine."))
+        self.assertEqual(self.turn("book an appointment"), hospital_desk.ASK_PHONE)
+        for text in ("Could you please repeat that?", "tomorrow please", "morning please",
+                     "General Medicine", "which doctors are available", "phir se bolo", "why do you need that"):
+            answer = self.turn_full(text)
+            self.assertTrue(answer["awaiting_digits"], text)
+            self.assertTrue(answer["reply"].endswith(hospital_desk.ASK_PHONE_AGAIN), text)
+            if text.startswith("which"):
+                self.assertIn("Dr Anil Rao", answer["reply"])
+        self.assertEqual(self.db.execute("""SELECT failures,his_patient,offered,period,preferred_date IS NOT NULL
+            FROM hospital_sessions h JOIN calls c ON c.id=h.call_id WHERE c.id=%s""",
+            (self.call,)).fetchone(), (0,None,None,"morning",True))
+        self.assertIn("Is that right", self.turn(phone))
+        self.assertNotIn(hospital_desk.grouped(phone), self.turn("repeat"))
+        self.assertIn("date of birth", self.turn("yes"))
+        self.assertEqual(self.turn("say that again"), hospital_desk.ASK_DOB_AGAIN)
+        self.assertIn("Dr Anil Rao", self.turn("2 April 1985"))
+        self.assertIn("confirm to book", self.turn("Dr Anil Rao"))
+        self.assertFalse(any(a["patient_id"] == patient for a in self.hospital.appointments.values()))
+        key = uuid4()
+        self.assertIn("confirmed", self.turn("yes confirm", key))
+        self.assertIn("confirmed", self.turn("yes confirm", key))
+        self.assertIn("welcome", self.turn("Thank you"))
+        self.assertEqual(sum(a["patient_id"] == patient for a in self.hospital.appointments.values()), 1)
+
+    def test_plain_spoken_hindi_request_needs_no_model(self):
+        for phrase in ("मुझे कल डॉक्टर का अपॉंटमेंट चाहिए", "Hello, mujhe kal doctor ka appointment chahiye"):
+            self.new_call(language="hi-IN", patient=False)
+            self.intent.side_effect = AssertionError("plain booking should not need a model")
+            self.assertIn("मोबाइल", self.turn(phrase))
+            self.assertTrue(self.turn_full("फिर से बोलो मेरे सीने में दर्द है")["triage"])
+
+    def test_neutral_turn_does_not_override_distress(self):
+        self.new_call(patient=False)
+        self.turn("book an appointment")
+        self.assertTrue(self.turn_full("I am fine but I cannot breathe")["triage"])
+        self.assertTrue(self.turn_full("I am fine")["triage"])
+        self.assertEqual(self.turn("tomorrow please"), "")
+
+    def test_hindi_repeats_do_not_become_registration_answers(self):
+        self.new_call(language="hi-IN", patient=False)
+        self.turn("book an appointment")
+        self.assertIn("मोबाइल", self.turn("फिर से बोलो"))
+        self.assertIn("मोबाइल", self.turn("कल सुबह"))
+        self.turn("96" + str(uuid4().int)[:8])
+        self.turn("yes")
+        self.assertIn("नाम", self.turn("say that again"))
+        self.assertEqual(self.db.execute("SELECT stage,name FROM hospital_sessions WHERE call_id=%s",
+                                        (self.call,)).fetchone(), ("name",None))
+
     def test_a_known_caller_books_with_mobile_and_date_of_birth(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)
@@ -251,6 +306,29 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIsNone(self.offered())
         self.assertTrue(self.turn_full("Dr Shah but I can't breathe")["triage"])
         self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_spoken_doctor_recovery_is_bound_to_current_menu(self):
+        self.new_call()
+        self.intent.return_value = "other"
+        self.assertIn("first doctor", self.turn("General Medicine"))
+        self.assertIn("Dr Anil Rao", self.turn("Dr. L. Rowe"))
+        self.assertIsNone(self.offered())
+        self.assertIn("first doctor", self.turn("third doctor"))
+        self.assertIn("Dr Anil Rao", self.turn("the first doctor please"))
+        self.assertIsNotNone(self.offered())
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_second_doctor_in_hindi_and_changed_menu(self):
+        self.new_call("hi-IN")
+        self.assertIn("दूसरा डॉक्टर", self.turn("general medicine"))
+        self.assertIn("कविता", self.turn("दूसरा डॉक्टर"))
+        self.new_call()
+        self.turn("general medicine")
+        import doctor_choice
+        rows = doctor_choice.catalogue(self.db)
+        with patch("doctor_choice.catalogue", return_value=list(reversed(rows))):
+            self.assertIn("Which doctor", self.turn("first doctor"))
+        self.assertIsNone(self.offered())
 
     def test_doctor_correction_and_wrong_department_clear_offer(self):
         self.new_call()

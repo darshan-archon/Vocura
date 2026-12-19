@@ -101,7 +101,7 @@ export default function Patient() {
             setUrgentNotice(old => old ? (lang === 'hi'
               ? 'आपातकाल हो तो अभी 112 डायल करें। ज़रूरी अनुरोध दर्ज हुआ। ऊपर स्टाफ की स्थिति देखें।'
               : 'If this is an emergency, call 112 now. Urgent request recorded. Check staff status above.') : old)
-          setAttempt(['checking_audio','connected','connection_lost','accepted'].includes(data.phase) ? data.attempt : undefined)
+          setAttempt(['checking_audio','connected','connection_lost'].includes(data.phase) ? data.attempt : undefined)
           setIdentityMode(data.registry_mode || null); setProgress(data.progress ?? null)
         }
       } catch { if (!stopped) setStatusLost(true) }
@@ -248,7 +248,7 @@ export default function Patient() {
     setClosure('idle'); setNotice(''); setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
 
   const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
-  const noAgent = !!access && state === 'connecting'
+  const noAgent = !!access && state === 'connecting' && !transfer
   useEffect(() => {
     if (!noAgent) { setVoiceDelayed(false); return }
     const timer = setTimeout(() => setVoiceDelayed(true), 10000)
@@ -263,10 +263,17 @@ export default function Patient() {
     : closure === 'pending' && !active
     ? (lang === 'hi' ? ['कनेक्शन बंद है', 'कॉल बंद होने की पुष्टि कर रहे हैं।']
       : ['Disconnected', 'Checking that reception closed the call.'])
+    : transfer === 'Resolved'
+    ? (lang === 'hi' ? ['स्टाफ ने अनुरोध पूरा किया', 'रिसेप्शन अभी रुका है।'] : ['Staff request completed', 'Automated reception is paused.'])
+    : transfer === 'Connection lost'
+    ? (lang === 'hi' ? ['स्टाफ से संपर्क टूटा', 'कॉल पर बने रहें।'] : ['Staff connection lost', 'Stay on the line while we reconnect.'])
+    : transfer === 'Staff accepted' || transfer === 'Accepted'
+    ? (lang === 'hi' ? ['स्टाफ ने अनुरोध स्वीकार किया', 'आवाज़ जुड़ने तक लाइन पर रहें।'] : ['Staff accepted your request', 'Stay on the line while audio connects.'])
     : !confirmed && state === 'staff-on'
     ? (lang === 'hi' ? ['आवाज़ जाँच रहे हैं', 'क्या आपको स्टाफ सुनाई दे रहा है?'] : ['Checking audio', 'Can you hear the staff member?'])
     : failure ? [t.failed, failure] : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
-  const staffNote = !confirmed && STAFF_ON.has(transfer) ? headline : transfer && (STAFF_ON.has(transfer) || STAFF_WAIT.has(transfer) || transfer === 'Resolved') ? transferText(lang, transfer) : ''
+  const staffNote = transfer === 'Resolved' || STAFF_ON.has(transfer) ? headline
+    : STAFF_WAIT.has(transfer) ? transferText(lang, transfer) : ''
   const connected = active && status.startsWith('Microphone on')
   const ended = !active && (status === 'Call ended' || status === 'Call failed')
   useEffect(() => {
@@ -307,7 +314,6 @@ export default function Patient() {
             <p className="headline" role="status" aria-live="polite">{headline}</p>
             <p className="helper">{helper}</p>
             {queue && <p className="tag wait emergency" role="note"><Icon name="info"/>{t.emergency}</p>}
-            {staffNote && active && <p className={'tag ' + (STAFF_ON.has(transfer) ? 'live' : 'wait')}><Icon name="person"/>{staffNote}</p>}
             {active && observed && <p className="tag ai" role="status"><Icon name="ear"/>{t.observer}</p>}
             <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
               {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening'}/>}

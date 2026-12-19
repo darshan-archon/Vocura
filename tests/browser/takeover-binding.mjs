@@ -25,10 +25,10 @@ try {
   desk.setDefaultTimeout(14000)
   await desk.goto(url + '/staff')
   await desk.locator('button.desk').first().click()
-  await desk.getByRole('heading', {name: 'Needs you'}).waitFor()
+  await desk.getByRole('heading', {name: 'Staff requests'}).waitFor()
   const row = call => desk.locator(`li[data-call="${call}"]`)
   await row(b).waitFor()
-  const queue = desk.locator('section').filter({has: desk.getByRole('heading', {name: 'Needs you'})})
+  const queue = desk.locator('section').filter({has: desk.getByRole('heading', {name: 'Staff requests'})})
   const order = async () => queue.locator('ul.hlist > li[data-call]').evaluateAll(items => items.map(item => item.dataset.call))
 
   // Hold: while the pointer moves over the queue a new urgent call must wait at the end instead of shifting rows.
@@ -76,7 +76,7 @@ try {
   await row(a).getByRole('button', {name: 'Accept and talk'}).click()
   await desk.locator(`li[data-call="${a}"][data-stage="Joined"]`).waitFor({timeout: 35000})
   assert.ok(await row(b).getByRole('button',{name:'Accept and talk'}).count())
-  await desk.getByText('Leave the call').click()
+  await desk.getByRole('button', {name:'Leave the call'}).click()
   console.log('PASS: queue held under pointer; accept bound to the selected call; mismatched grants refused; B unchanged.')
 } finally {
   for (const {call, secret} of callers) await fetch(`${url}/api/calls/${call}/end`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({secret})}).catch(() => {})

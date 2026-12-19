@@ -48,7 +48,7 @@ async def run(path):
             caller = Caller(client,language)
             try:
                 await caller.connect()
-                await caller.hear("कराएँ" if is_hi else "at any time",timeout=55)
+                await caller.hear("कैसे मदद" if is_hi else "help you today",timeout=55)
                 await asyncio.sleep(.65)
                 if path:
                     await emit(caller,pcm,"Can you hear me")

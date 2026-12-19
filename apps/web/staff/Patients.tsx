@@ -54,7 +54,7 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
     <div className="people">
       <section className="panel people-find" aria-label="Find a patient">
         <label className="search big"><Icon name="search"/><span className="sr">Find a patient</span>
-          <input type="search" autoFocus placeholder="Name, MRN or last 4 digits of phone" value={text} onChange={e => setText(e.target.value)}/></label>
+          <input type="search" autoFocus placeholder="Name, MRN or last 4 digits" value={text} onChange={e => setText(e.target.value)}/></label>
         <p className="people-hint">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : 'Called today'}</p>
         {found.error && q.length >= 2 && <p className="notice warn">{found.error}</p>}
         {list && list.length ? <ul className="people-list">{[...new Map(list.map(p => [p.id, p])).values()].map(p => <li key={p.id}>

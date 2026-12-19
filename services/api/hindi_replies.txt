@@ -283,3 +283,15 @@ I stopped speaking. | मैंने बोलना रोक दिया ह
 Please tell me what you would like to do. | कृपया बताएं कि आप क्या करना चाहते हैं।
 Do you want a new appointment or to move an existing one? | क्या आपको नया अपॉइंटमेंट चाहिए या पुराने का समय बदलना है?
 Say book or reschedule. | बुक करें या समय बदलें कहें।
+Yes, I am here. | जी, मैं यहाँ हूँ।
+Was the number correct? | क्या नंबर सही था?
+Was the name correct? | क्या नाम सही था?
+I need this to check the patient record. | मरीज का रिकॉर्ड जाँचने के लिए यह जानकारी चाहिए।
+I will check that time after verification. | पहचान की पुष्टि के बाद मैं उस समय की उपलब्धता देखूँगी।
+We can choose a doctor after verification. | पहचान की पुष्टि के बाद डॉक्टर चुन सकते हैं।
+I will check that choice after verification. | पहचान की पुष्टि के बाद मैं आपकी पसंद के अनुसार देखूँगी।
+You will see {doctor} on {slot} India time. | आप {doctor} से {slot} भारतीय समय पर मिलेंगे।
+You're welcome. | आपका स्वागत है।
+Is there anything else I can help with? | क्या मैं किसी और चीज़ में मदद कर सकती हूँ?
+Say a name, first doctor, second doctor, or earliest. | नाम बताएं, या कहें पहला डॉक्टर, दूसरा डॉक्टर या सबसे पहले।
+I did not catch the doctor. | मुझे डॉक्टर का नाम समझ नहीं आया।

@@ -144,7 +144,12 @@ try {
       assert.equal(await nav.getByRole('link', {name}).count(), 1, 'menu has ' + name)
     for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
-    const band = page.locator('.urgent-band')
+    const band = page.locator('.hlist .hcard.urgent')
+    assert.equal(await page.locator('.urgent-band').count(),0,'single live queue')
+    assert.equal(await page.locator('.calllist [data-call="' + urgent + '"]').count(),0)
+    assert.equal(await page.getByRole('button',{name:'Accept and talk'}).count(),1)
+    assert.equal(await band.locator('.supervise').count(),0)
+    await band.locator('summary').click()
     await band.getByText('Ramesh Iyer').waitFor()
     await band.getByText('MRN 2410118').waitFor()
     await band.getByText('Chest pain and breathlessness').waitFor()
@@ -168,7 +173,8 @@ try {
     await page.setViewportSize({width:1280, height:860})
     const row = page.locator('.calllist li').filter({hasText: 'Sunita Patel'})
     await row.getByText('MRN 2410311').waitFor()
-    for (const name of ['Listen', 'Join', 'Take over']) await row.getByRole('button', {name, exact: true}).waitFor()
+    await row.getByText('Call options',{exact:true}).click()
+    for (const name of ['Listen', 'Speak alongside Vocura', 'Take over']) await row.getByRole('button', {name, exact: true}).waitFor()
     assert.equal(await page.getByText(callA.slice(0, 8)).count(), 0, 'no call ids on the page')
 
     // The caller who hung up is not waiting: it sits in its own folded list, written up on demand by anyone.
@@ -225,6 +231,8 @@ try {
 
     // The book reads like the hospital's: time down the side, a column per doctor, name, MRN and visit type in the cell.
     await nav.getByRole('link', {name: 'Appointments'}).click()
+    await page.locator('.urgent-band').getByRole('button', {name:'Accept and talk'}).waitFor()
+    assert.equal(await page.getByRole('button',{name:'Accept and talk'}).count(),1)
     await page.getByRole('heading', {level: 1, name: 'Appointments'}).waitFor()
     const book = page.locator('table.book')
     await book.getByRole('columnheader', {name: /Dr Anil Rao/}).waitFor()
@@ -285,6 +293,8 @@ try {
     const {page} = await desk(browser, 'mira.demo', {takenBy: 'arun.demo'})
     const card = page.locator(`.hlist li[data-call="${urgent}"]`)
     await card.getByText('arun.demo has this call').waitFor()
+    assert.equal(await page.locator('.calllist [data-call="' + urgent + '"]').count(),0)
+    assert.equal(await page.locator('.appnav a[href="#live"] .count').count(),0)
     assert.equal(await card.getByRole('button', {name: /Accept/}).count(), 0, 'no accept once taken')
     assert.equal(await page.locator('.urgent-band').count(), 0, 'no urgent band once a desk has the call')
     await page.close()

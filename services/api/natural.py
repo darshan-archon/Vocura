@@ -106,14 +106,14 @@ possible there available earliest soon soonest as early late and or one
 mujhe hame humein mera meri mere milna milne dikhana dikhane karna karwana chahiye hai ka ke ki se mein kal aaj subah
 shaam dopahar aankh aankhon liye appointment
 मुझे हमें मैं मेरे मेरी मेरा अपने अपनी को के की का से में पर है हैं हो चाहिए चाहता चाहती करना करनी करवाना करवानी कराना
-लेना लेनी मिलना मिलने दिखाना दिखाने दिखवाना बुक अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट डॉक्टर डॉ डाक्टर क्लिनिक विभाग आँख आंख
+लेना लेनी मिलना मिलने दिखाना दिखाने दिखवाना बुक अपॉंटमेंट अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट डॉक्टर डॉ डाक्टर क्लिनिक विभाग आँख आंख
 आँखों आंखों नेत्र सामान्य जनरल मेडिसिन फिजिशियन कल आज परसों सुबह दोपहर शाम कृपया प्लीज जी हाँ हां एक माँ मां मम्मी पिता
 पापा बेटे बेटा बेटी पत्नी पति दादी दादा नानी नाना भाई बहन लिए वाले वाला शाह राव चेकअप जांच हड्डी हड्डियों त्वचा
 स्किन बच्चों बच्चे शिशु ईएनटी विशेषज्ञ
 """.split())
 BOOKING_SIGNAL = frozenset(spelling(w) for w in """
 book booking appointment appointments consult consultation see meet visit schedule slot slots checkup dr physician
-specialist clinic ophthalmologist gp milna milne dikhana dikhane appointment बुक अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट मिलना
+specialist clinic ophthalmologist gp milna milne dikhana dikhane appointment बुक अपॉंटमेंट अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट मिलना
 मिलने दिखाना दिखाने दिखवाना चेकअप जांच डॉक्टर डॉ डाक्टर क्लिनिक
 """.split())
 

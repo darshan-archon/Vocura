@@ -9,7 +9,7 @@ async def main():
         caller = Caller(client, "hi-IN")
         try:
             await caller.connect()
-            await caller.hear("बात कराएँ")
+            await caller.hear("कैसे मदद")
             await caller.say("Report लेने का तरीका क्या है?", "संग्रह काउंटर")
             print("PASS mixed-language report collection with Hindi reply audio")
         finally:

@@ -48,7 +48,7 @@ async function start(hi=false){
   await patient.locator('.call-start').click()
   ;({call,close_secret:secret}=await (await response).json())
   assert.ok(call&&secret)
-  await hear(hi?/कराएँ|कराएं/:/at any time/i)
+  await hear(hi?/कैसे मदद/:/help you today/i)
   await patient.waitForTimeout(500)
 }
 async function hear(pattern){

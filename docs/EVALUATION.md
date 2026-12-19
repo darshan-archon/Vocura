@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Single staff action and quiet conversations
+
+[Workflow, conditions, failures and reproduction](RECEPTION_WORKFLOW.md)
+
+| Requirements | Checks | Result |
+| --- | --- | --- |
+| 01, 02, 03, 04 | Direct contact, repeats, verification, doctor choice and appointment receipt | 469 API tests passed. A 12-turn quiet English synthetic call recovered a misheard doctor by position. One booking matched the linked demonstration hospital. |
+| 05, 06, 07 | Local voice and safety during identity checks | 109 offline voice tests passed. Two-turn English staff request stayed routine. Three-turn Hindi synthetic interruption recorded urgency without a booking. No new evidence on noisy audio or human accents. |
+| 06, 08 | Accept once, check audio, requeue, resolve, return control | Chrome fixtures and disposable LiveKit checks passed with synthetic tones and simulated human confirmation. Returning to the same room and hanging up after resolution have regression checks. |
+
 ## Reception redesign and noisy speech
 
 [Conditions, failed checks and reproduction](DESK_AND_VOICE.md) · [21 waves](evaluation/desk-voice-waves.csv)

@@ -22,6 +22,19 @@ class DayWaitTests(ConnectedCase):
         # Each test uses its own day: the fake hospital is shared by the class.
         return datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=ahead)
 
+    def test_repeating_a_backup_time_includes_the_automatic_move(self):
+        day = self.wanted_day(1)
+        self.fill(day)
+        self.new_call()
+        self.turn(f"Book a general medicine appointment for {day:%A}")
+        self.assertIn("waiting list", self.turn("earliest"))
+        for words in ("repeat", "which doctor was that", "could you please repeat that", "maybe"):
+            reply = self.turn(words)
+            self.assertIn("waiting list", reply)
+            self.assertIn("move your appointment", reply)
+            self.assertNotIn("इस उत्तर", hindi.localize(reply))
+        self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
     def ask_and_book(self, day):
         self.new_call()
         self.assertIn("Which doctor", self.turn(f"Book a general medicine appointment for {day:%A}"))

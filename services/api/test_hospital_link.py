@@ -131,6 +131,9 @@ class BookingTests(ConnectedCase):
         key = uuid4()
         reply = self.turn("yes book it", key)
         self.assertIn("Your Ophthalmology appointment is confirmed.", reply)
+        from returning import spoken
+        doctor = self.db.execute("SELECT clinician FROM clinics WHERE id=%s", (clinic,)).fetchone()[0]
+        self.assertIn(f"You will see {doctor} on {spoken(starts)}.", reply)
         self.assertIn("First floor, Block B", reply)
         self.assertIn("Bring your current glasses.", reply)
         self.assertNotIn("waitlist", reply)

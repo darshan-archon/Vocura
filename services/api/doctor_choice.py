@@ -43,6 +43,15 @@ def named(rows, text):
         re.search(natural.whole(n), rest) for n in natural.surnames(row))]
 
 
+def exact_preference(rows, words):
+    """Allow a complete catalogue entry, never extract one from a longer sentence."""
+    text = natural.fold(words)
+    if text in {"any dr", "earliest", "koi bhi dr", "कोई भी डॉक्टर"}:
+        return True
+    return any(text == natural.fold(row[1].lower()) or
+               any(text in {name, "dr " + name} for name in names(row)) for row in rows)
+
+
 def plain(rows, words):
     """Only closed scheduling language plus literal catalogue names can bypass free speech screening."""
     text = natural.fold(words)
@@ -72,8 +81,30 @@ def listing(rows):
     return ", ".join(r[2] for r in rows[:-1]) + " or " + rows[-1][2] if len(rows) > 1 else rows[0][2]
 
 
+MENU_HINT = "Say a name, first doctor, second doctor, or earliest."
+POSITION = re.compile(
+    r"(?:please )?(?:the )?(first|second|third|पहले|पहला|दूसरा|दूसरे|तीसरा|तीसरे|pehla|dusra|doosra)"
+    r"(?: doctor| dr| one| डॉक्टर)?(?: please)?")
+INDEX = {word: i for i, group in enumerate(("first पहले पहला pehla", "second दूसरा दूसरे dusra doosra",
+                                           "third तीसरा तीसरे")) for word in group.split()}
+
+
 def prompt(rows):
-    return f"Which doctor would you like in {rows[0][1]}: {listing(rows)}? Say a name or say earliest."
+    hint = MENU_HINT if len(rows) >= 2 else "Say a name or say earliest."
+    return f"Which doctor would you like in {rows[0][1]}: {listing(rows)}? {hint}"
+
+
+def pending_menu(db, call):
+    department = db.execute("""SELECT k.department FROM calls c JOIN clinics k ON k.id=c.clinic
+        WHERE c.id=%s AND c.doctor_choice='doctor' AND c.offered IS NULL AND NOT c.identity_disputed
+        AND NOT EXISTS (SELECT 1 FROM hospital_sessions s WHERE s.call_id=c.id AND s.stage<>'done')""",
+        (call,)).fetchone()
+    return [r for r in catalogue(db) if r[1] == department[0]] if department else []
+
+
+def position(words):
+    match = POSITION.fullmatch(words)
+    return INDEX[match[1]] if match else None
 
 
 def resolve(db, rows, words, clinic, state, day, period, *, availability=False):

@@ -97,6 +97,13 @@ class SupervisionTests(ControlledMediaCase):
                          ["supervision.granted","supervision.failed"])
         self.assertFalse(self.db.execute("SELECT paused FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
 
+    def test_stale_join_cannot_bypass_staff_request(self):
+        self.turn("Speak to staff")
+        self.assertEqual(self.action("join",self.lead).status_code,409)
+        self.assertTrue(self.packet()["canAccept"])
+        self.assertIsNone(self.packet()["owner"])
+        self.assertFalse(self.db.execute("SELECT 1 FROM supervision_sessions WHERE call_id=%s", (self.call,)).fetchone())
+
     def test_takeover_respects_whoever_accepted_the_urgent_caller(self):
         self.turn("I have chest pain")
         self.client.post(f"/api/staff/handoffs/{self.call}/accept",auth=self.nurse).raise_for_status()

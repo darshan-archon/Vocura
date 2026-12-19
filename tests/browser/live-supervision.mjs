@@ -42,6 +42,18 @@ async function device(role,hz){
   const page=await context.newPage()
   page.setDefaultTimeout(18000)
   await page.goto(web+(role?'/staff':'/'))
+  if (role) {
+    await page.locator('button.desk, input[name="username"]').first().waitFor()
+    const login = process.env['TEST_'+role+'_LOGIN']
+    if (await page.locator('button.desk').count()) {
+      await page.locator('button.desk').filter({hasText:login}).click()
+    } else {
+      await page.locator('input[name="username"]').fill(login)
+      await page.locator('input[name="password"]').fill(process.env['TEST_'+role+'_PASSWORD'])
+      await page.getByRole('button',{name:'Sign in'}).click()
+    }
+    await page.locator('#staff-nav').waitFor()
+  }
   return page
 }
 async function tone(sender,receiver,identity,hz,label){
@@ -85,7 +97,7 @@ try {
   const active=lead.locator('.calllist li[data-call="'+call+'"]')
   // The caller page shows the handoff state as a status line.
   const progress=caller
-  const state=async text=>progress.getByText(text,{exact:true}).waitFor()
+  const state=async text=>progress.locator('.headline').filter({hasText:text}).waitFor()
   const turn=async text=>{
     const body=JSON.stringify({call_id:call,turn_id:randomUUID(),text})
     if (!api) return JSON.parse(execFileSync('docker',['compose','exec','-T','api','python','-c',inject],
@@ -95,50 +107,58 @@ try {
     assert.equal(res.status,200)
     return (await res.json()).reply
   }
+  await active.locator('summary').click()
   await click(active,'Listen')
   await caller.getByText('A staff member is listening to this call.',{exact:true}).waitFor()
   await tone(caller,lead,'demo-',990,'listen patient to staff')
   assert.equal(await lead.evaluate(()=>window.micGains.length),0)
   await click(lead,'Leave the call')
   await caller.getByText('A staff member is listening to this call.',{exact:true}).waitFor({state:'hidden'})
-  await click(active,'Join')
+  await active.locator('summary').click()
+  await click(active,'Speak alongside Vocura')
   await tone(lead,caller,'join-',770,'consult staff to patient')
   await tone(caller,lead,'demo-',990,'consult patient to staff')
   await click(lead,'Leave the call')
   const ack=await turn('Mujhe saans nahi aa rahi')
   assert.match(ack,/urgent/i)
-  const row=other.locator('li[data-call="'+call+'"]')
+  const row=other.locator('.hcard[data-call="'+call+'"]')
   await click(row,'Accept and talk')
-  await state('Staff joined')
+  await state('Checking audio')
   assert.equal(await turn('Book a general medicine appointment'),'')
   await tone(other,caller,'staff-',660,'takeover second desk to patient')
   await tone(caller,other,'demo-',990,'takeover patient to second desk')
   let start=performance.now()
   await click(other,'Mute my microphone')
-  await state('Connection lost')
+  await state('Staff connection lost')
   status('mute to caller loss indicator',performance.now()-start)
   start=performance.now()
   await click(other,'Unmute my microphone')
-  await state('Staff joined')
+  await state('Checking audio')
   status('unmute to caller reconnection indicator',performance.now()-start)
   start=performance.now()
   await click(other,'Leave the call')
-  await state('Connection lost')
-  await progress.getByText('Waiting for staff to join',{exact:true}).waitFor({timeout:30000})
+  // Explicit release can return directly to the queue between two browser polls.
+  await state('Getting a staff member')
   status('leave to caller fallback indicator',performance.now()-start)
-  await click(active,'Take over')
-  await state('Staff joined')
+  await click(lead.locator('.hcard[data-call="'+call+'"]'),'Accept and talk')
+  await state('Checking audio')
   await tone(lead,caller,'staff-',770,'fallback staff to patient')
   await tone(caller,lead,'demo-',990,'fallback patient to staff')
-  const item=lead.locator('li[data-call="'+call+'"]')
+  const item=lead.locator('.hcard[data-call="'+call+'"]')
+  const remote = lead.locator('audio[data-speaker="demo-'+call+'"]')
+  assert.equal(await remote.count(),1,'one live track after listening, leaving and accepting the same call')
+  await lead.waitForFunction(id => [...document.querySelectorAll('audio[data-speaker]')].some(el =>
+    el.dataset.speaker === 'demo-' + id && !el.paused && !el.muted && el.currentTime > 0),call)
+  await click(lead,'We can hear each other')
+  await state('You are with hospital staff')
   await item.getByLabel('Outcome').fill('Synthetic two-way media confirmed')
   await click(item,'Mark resolved')
-  await state('Resolved')
+  await state('Staff request completed')
   assert.equal(await turn('book an appointment'),'')
   await click(lead,'Leave the call')
   await click(active,'Hand back to Vocura')
-  await progress.getByText('Resolved',{exact:true}).waitFor({state:'hidden'})
-  assert.match(await turn('book an appointment'),/confirm to book/i)
+  await progress.locator('.headline').filter({hasText:'Staff request completed'}).waitFor({state:'hidden'})
+  assert.match(await turn('book an appointment'),/confirm to book|mobile number/i)
   await click(caller,'End call')
   console.log('PASS live WebRTC with synthetic tones and API text turns',JSON.stringify(results))
 } finally {await browser.close()}

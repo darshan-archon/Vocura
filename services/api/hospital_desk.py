@@ -438,6 +438,17 @@ def turn(db, call_turn, words, language, handoff):
         return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
 
 
+# Repeat only an approved question for the locked stage. Never use the last
+# transcript or a stored answer as a prompt. A request to repeat is not a
+# failed verification, consent to register, or a replacement patient name.
+REASK = {
+    "phone": ASK_PHONE_AGAIN, "dob": ASK_DOB_AGAIN, "new_dob": ASK_DOB_AGAIN,
+    "who": ASK_WHO, "name": ASK_NAME, "code": ASK_CODE,
+    "confirm_name": "Was the name correct? Say yes or no.",
+    "confirm_phone": "Was the number correct? Say yes or no.",
+}
+
+
 def converse(db, call_turn, words, language, handoff, row):
     call = call_turn.call_id
     stage, purpose, phone, candidates, patient, name, born, code, failures, target, new_slot = row

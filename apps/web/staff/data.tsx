@@ -35,7 +35,7 @@ export const STAGES: Record<string, string> = {requested: 'Queued', alerted: 'Qu
   connection_lost: 'Connection lost', fallback: 'Failed or timed out', failed: 'Failed or timed out'}
 export function takeoverStage(item: Handoff, joining: string | null, failed: string | undefined) {
   if (item.ended) return item.history.some(event => event.kind === 'joined') ? 'Joined' : 'Failed or timed out'
-  if (failed && joining !== item.call) return 'Failed or timed out'
+  if (failed && !item.owner && joining !== item.call) return 'Failed or timed out'
   const last = [...item.history].reverse().find(event => event.kind in STAGES)
   const stage = last ? STAGES[last.kind] : 'Queued'
   if (joining === item.call && stage !== 'Joined') return 'Joining'
@@ -120,7 +120,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
             })
           } else if (event === 'call') {
             const item: CallEvent = JSON.parse(data)
-            if (item.kind === 'handoff.alerted' || item.kind === 'handoff.fallback') wakeQueue.current()
+            if (item.kind.startsWith('handoff.')) wakeQueue.current()
             setEvents(old => old.some(previous => previous.seq === item.seq) ? old : [...old, item].sort((a, b) => a.seq - b.seq).slice(-80))
           } else if (event === 'stream.reset') {
             lastId.current = ''
@@ -176,9 +176,10 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
       try {
-        const response = await fetch('/api/staff/active-calls', {signal: controller.signal, cache: 'no-store'})
+        const response = await fetch('/api/staff/active-calls', {signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]), cache: 'no-store'})
         if (!response.ok) throw Error()
         const snapshot: ActiveCall[] = await response.json()
+        if (!Array.isArray(snapshot)) throw Error()
         if (!controller.signal.aborted) { setCalls(snapshot); setCallsUnavailable(false) }
       } catch { if (!controller.signal.aborted) setCallsUnavailable(true) }
       finally { if (!controller.signal.aborted) timer = setTimeout(refresh, 2000) }
@@ -200,14 +201,17 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
 
   // ---- this tab's staff audio connection ----
   const room = useRef<Room | null>(null)
+  const speakers = useRef(new Set<HTMLMediaElement>())
   const [connection, setConnection] = useState<Connection>({call: null, mode: null, state: '', microphone: null, joined: false})
   // Evidence of playback, not proof of human hearing. Keep confirmation explicit.
   useEffect(() => {
     if (!connection.joined || !connection.attempt) return
     const check = () => {
-      const audio = [...document.querySelectorAll<HTMLAudioElement>('audio[data-speaker]')]
-        .find(el => el.dataset.speaker === 'demo-' + connection.call)
-      const playback = Boolean(audio && !audio.paused && !audio.muted && audio.currentTime > 0 &&
+      // This browser may have listened to the same room earlier. Only this
+      // connection's live caller track can unlock the human audio check.
+      const playback = [...speakers.current].some(audio =>
+        audio.dataset.speaker === 'demo-' + connection.call && audio.isConnected &&
+        !audio.paused && !audio.muted && audio.volume > 0 && audio.currentTime > 0 &&
         audio.srcObject instanceof MediaStream && audio.srcObject.getAudioTracks().some(t => t.readyState === 'live'))
       setConnection(c => c.playback === playback ? c : {...c, playback})
     }
@@ -217,6 +221,8 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
   }, [connection.joined, connection.attempt, connection.call])
   const accepting = useRef(false)
   const leaving = useRef(false)
+  // Suppress late hang-up reports only for the exact attempt saved by this tab.
+  const savedAttempt = useRef<string | null>(null)
   const [joining, setJoining] = useState<string | null>(null)
   const [failed, setFailed] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
@@ -225,34 +231,55 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
   const accept = useCallback(async (call: string, mode?: Mode) => {
     if (room.current || accepting.current) return
     accepting.current = true
+    savedAttempt.current = null
+    leaving.current = false
     setJoining(call)
     setConnection({call, mode: mode ?? 'handoff', state: 'Connecting', microphone: null, joined: false})
     setFailed(({[call]: _, ...rest}) => rest)
     setError('')
     const connectionRoom = new Room()
     room.current = connectionRoom
+    const attached = new Set<HTMLMediaElement>()
+    speakers.current = attached
+    const releaseAudio = () => {
+      for (const element of attached) {
+        element.pause()
+        element.srcObject = null
+        element.remove()
+      }
+      attached.clear()
+    }
     connectionRoom.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
-      if (track.kind === Track.Kind.Audio) {
+      if (room.current === connectionRoom && track.kind === Track.Kind.Audio) {
         const element = track.attach()
+        attached.add(element)
         element.dataset.speaker = participant.identity
         document.body.appendChild(element)
       }
     })
-    connectionRoom.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(el => el.remove()))
+    connectionRoom.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(el => {
+      attached.delete(el)
+      el.remove()
+    }))
     let attempt: string | undefined
     const ready = mode === 'listen' ? 'Listening' : mode === 'join' ? 'In the conversation' : mode === 'takeover' ? 'Checking audio' : 'Checking audio'
     connectionRoom.on(RoomEvent.Reconnecting, () => setConnection(c => ({...c, state: 'Reconnecting'})))
     connectionRoom.on(RoomEvent.Reconnected, () => setConnection(c => ({...c, state: ready})))
     connectionRoom.on(RoomEvent.Disconnected, () => {
-      if (room.current === connectionRoom && attempt && !leaving.current)
-        void communicate(call, attempt, 'failed')
-      if (room.current === connectionRoom) { room.current = null; const state = leaving.current ? 'You left the call' : 'Disconnected from the caller'; leaving.current = false; setConnection(c => ({...c, joined: false, microphone: null, state})) }
+      releaseAudio()
+      if (room.current !== connectionRoom) return
+      if (attempt && !leaving.current && attempt !== savedAttempt.current) void communicate(call, attempt, 'failed')
+      room.current = null
+      const state = leaving.current ? 'You left the call' : attempt && savedAttempt.current === attempt ? 'Audio ended · Outcome saved' : 'Disconnected from the caller'
+      leaving.current = false
+      setConnection(c => ({...c, joined: false, microphone: null, state}))
     })
     try {
       const response = mode
-        ? await fetch('/api/staff/calls/' + call + '/supervision', {method: 'POST', headers: {...session, 'Content-Type': 'application/json'}, body: JSON.stringify({mode})})
-        : await fetch('/api/staff/handoffs/' + call + '/accept', {method: 'POST', headers: session})
-      if (response.status === 409) {
+        ? await fetch('/api/staff/calls/' + call + '/supervision', {method: 'POST', headers: {...session, 'Content-Type': 'application/json'}, signal: AbortSignal.timeout(10000), body: JSON.stringify({mode})})
+        : await fetch('/api/staff/handoffs/' + call + '/accept', {method: 'POST', headers: session, signal: AbortSignal.timeout(10000)})
+      if (response.status === 409 || response.status === 403 || response.status === 404) {
+        wakeQueue.current()
         room.current = null
         const detail = (await response.json()).detail || 'This call is unavailable'
         setFailed(old => ({...old, [call]: detail}))
@@ -264,6 +291,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
       const grant = await response.json()
       const {token, rtc_url, call: granted} = grant
       attempt = grant.attempt
+      wakeQueue.current()
       if (granted !== call || grantRoom(token) !== call) {
         room.current = null
         setFailed(old => ({...old, [call]: 'This grant does not match the selected call'}))
@@ -282,6 +310,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
       setConnection({attempt, call, mode: mode ?? 'handoff', state: ready, microphone, joined: true})
     } catch {
       if (attempt) void communicate(call, attempt, 'failed')
+      releaseAudio()
       await connectionRoom.disconnect()
       room.current = null
       setFailed(old => ({...old, [call]: 'Could not connect'}))
@@ -295,7 +324,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
   useEffect(() => {
     const {call, attempt, joined} = connection
     if (!call || !attempt || !joined) return
-    const abandon = () => { void communicate(call, attempt, 'failed') }
+    const abandon = () => { if (savedAttempt.current !== attempt) void communicate(call, attempt, 'failed') }
     window.addEventListener('pagehide', abandon)
     return () => window.removeEventListener('pagehide', abandon)
   }, [connection.call, connection.attempt, connection.joined])
@@ -308,7 +337,11 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
       setError('Could not update this connection. Check the staff queue and retry.')
       return
     }
-    if (action === 'failed') await current?.disconnect()
+    wakeQueue.current()
+    if (action === 'failed' && current) {
+      leaving.current = true
+      await current.disconnect()
+    }
   }, [connection])
 
   const toggleMicrophone = useCallback(async () => {
@@ -328,19 +361,21 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
 
   const resolve = useCallback(async (call: string, note: FormDataEntryValue | null) => {
     try {
-      const res = await fetch('/api/staff/handoffs/' + call + '/resolve', {method: 'POST', headers: {...session, 'Content-Type': 'application/json'}, body: JSON.stringify({note})})
+      const res = await fetch('/api/staff/handoffs/' + call + '/resolve', {method: 'POST', signal: AbortSignal.timeout(10000), headers: {...session, 'Content-Type': 'application/json'}, body: JSON.stringify({note})})
       if (!res.ok) throw Error()
+      if (connection.call === call && connection.attempt) savedAttempt.current = connection.attempt
       setHandoffs(old => old?.filter(i => i.call !== call) ?? old)
+      wakeQueue.current()
       return true
     } catch { setError('Saving the outcome failed. Refresh and retry.'); return false }
-  }, [])
+  }, [connection.call, connection.attempt])
 
   const value = useMemo<Live>(() => ({
     queueStatus, report, user, live, bookings, events, handoffs, calls, callsUnavailable, connection, joining, failed, error, freshUrgent, timeline, setTimeline,
     accept, toggleMicrophone, handback, resolve,
     leave: () => {
       leaving.current = true
-      if (connection.call && connection.attempt && connection.joined)
+      if (connection.call && connection.attempt && connection.joined && savedAttempt.current !== connection.attempt)
         void communicate(connection.call, connection.attempt, 'failed')
       void room.current?.disconnect()
     },

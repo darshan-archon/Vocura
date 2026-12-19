@@ -53,36 +53,62 @@ try {
   await button(patient,'Send').click()
   await wall.locator('.wall.red').waitFor()
   await patient.getByText(/Urgent request recorded/).waitFor()
-  await desk.locator('.urgent-band button').first().click()
+  await desk.locator('.hlist .hcard.urgent .btn.danger').first().click()
   await button(desk,'We can hear each other').waitFor()
+  // Reproduce the short desktop viewport and the narrowest patient device.
+  for (const [width,height] of [[1280,660],[1024,720],[390,844],[320,568],[1280,660]]) {
+    await desk.setViewportSize({width,height})
+    await desk.evaluate(() => document.fonts.ready)
+    assert.ok(await desk.evaluate(() => {
+      const dock = document.querySelector('.dock')
+      const title = document.querySelector('.dock-what')
+      const nav = document.querySelector('#staff-nav')
+      return document.querySelector('.stage').getBoundingClientRect().bottom <= dock.getBoundingClientRect().top + 1
+        && dock.scrollWidth <= dock.clientWidth + 1 && title.clientWidth >= 170
+        && (innerWidth < 1024 || nav.scrollHeight <= nav.clientHeight + 1)
+    }), 'dedicated call row and full navigation at ' + width)
+    assert.equal(await desk.locator('.calllist .callrow').count(),0,'one handoff, no duplicate call')
+  }
   await patient.locator('audio[data-speaker^="staff"]').first().waitFor({state:'attached'})
   await desk.locator('audio[data-speaker^="demo-"]').first().waitFor({state:'attached'})
   await button(patient,'I can’t hear staff').waitFor()
   if (process.env.CHECK_TIMEOUT === '1') {
     // Leave the mic live without confirming. The server must release this claim.
     await desk.locator('ul.hlist li[data-stage="Joined"]').first().waitFor()
-    await second.locator('.urgent-band').waitFor({state:'hidden'})
+    await second.locator('.hlist .hcard.urgent .btn.danger').waitFor({state:'hidden'})
     const start = Date.now()
-    await second.locator('.urgent-band button').first().waitFor({timeout:115000})
+    await second.locator('.hlist .hcard.urgent .btn.danger').first().waitFor({timeout:115000})
     assert.ok(Date.now()-start > 75000, 'Claim released before the configured test deadline')
     console.log('PASS H-02 unconfirmed live microphone expired at the server deadline')
   } else await button(desk,'Audio failed · requeue').click()
-  await second.locator('.urgent-band button').first().waitFor()
+  await second.locator('.hlist .hcard.urgent .btn.danger').first().waitFor()
   await wall.getByRole('heading',{name:/1 waiting/}).waitFor()
-  await second.locator('.urgent-band button').first().click()
+  await second.locator('.hlist .hcard.urgent .btn.danger').first().click()
   await button(second,'We can hear each other').waitFor()
   for(const page of [second,patient]) {
     await page.waitForFunction(() => [...document.querySelectorAll('audio[data-speaker]')].some(a=>!a.paused && a.currentTime>0.2 && a.srcObject?.getAudioTracks().some(t=>t.readyState==='live')))
   }
   // Synthetic stand-in for staff reporting the result of a verbal check.
+  await second.locator('#staff-nav a[href="#appointments"]').click()
+  await second.getByRole('heading',{name:'Appointments',level:1}).waitFor()
   await button(second,'We can hear each other').click()
   await second.getByText('Two-way communication confirmed').waitFor()
   await wall.locator('.wall:not(.red)').waitFor()
-  await second.locator('.resolve input').first().fill('Synthetic contact confirmed')
+  await second.getByRole('link',{name:'View staff request'}).click()
+  const outcome = second.locator('.resolve input').first()
+  await outcome.waitFor()
+  assert.ok(await button(second,'Mark resolved').isDisabled())
+  await outcome.fill('Synthetic contact confirmed')
   await button(second,'Mark resolved').click()
   await second.locator('.resolve input').first().waitFor({state:'hidden'})
+  const lateReports = []
+  second.on('request', request => {
+    if (request.url().endsWith('/communication')) lateReports.push(request.method())
+  })
   await patient.locator('.controls .danger').click()
   await patient.close()
+  await second.getByText('Audio ended · Outcome saved').waitFor()
+  assert.deepEqual(lateReports, [], 'a resolved attempt should not report a late audio failure')
   patient = await browser.newPage({viewport:{width:390,height:844}})
   patient.setDefaultTimeout(12000)
   await patient.addInitScript(() => {

@@ -69,7 +69,7 @@ async def speak(caller, wave, slot, warning):
 async def join(caller):
     caller.input_end = time.monotonic()
     await caller.connect()
-    await caller.hear("at any time",timeout=75)
+    await caller.hear("help you today",timeout=75)
 
 
 async def run(waves):

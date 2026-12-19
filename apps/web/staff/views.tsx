@@ -5,9 +5,13 @@ import {useLive, type Booking, type Handoff} from './data'
 import HandoffCard from './HandoffCard'
 import {Empty, Panel, Person, VISIT_TONE, VisitActions} from './parts'
 
-const order = (a: Handoff, b: Handoff) => (b.urgency === 'Urgent' ? 1 : 0) - (a.urgency === 'Urgent' ? 1 : 0)
+const rank = (item: Handoff) => (item.owner ? 3 : 0) + (item.urgency === 'Urgent' ? 0 : item.urgency === 'Needs review' ? 1 : 2)
+const order = (a: Handoff, b: Handoff) => rank(a) - rank(b)
 // Callers still on the line and waiting for staff.
 export const waitingOn = (items: Handoff[] | null) => (items ?? []).filter(item => !item.ended && !item.confirmed)
+
+// Count requests another desk can still pick up, including a priority line pending.
+export const unassigned = (items: Handoff[] | null) => waitingOn(items).filter(item => !item.owner)
 
 // ---------------------------------------------------------------- Handoffs
 // The queue keeps its order while the pointer is over it, so a card never jumps from under a click. The hold lifts
@@ -26,14 +30,21 @@ export function Handoffs({phones = null}: {phones?: boolean | null}) {
   useEffect(() => () => clearTimeout(timer.current), [])
   const ordered = held ? [...held.flatMap(id => items.filter(item => item.call === id)), ...items.filter(item => !held.includes(item.call))] : items
   const rows = ordered.filter(item => !item.ended)
-  const gone = ordered.filter(item => item.ended)
+
   return <>
     {queueStatus && !rows.length ? null : handoffs === null ? <p className="muted" role="status">Loading the queue…</p>
       : rows.length === 0 ? <Empty icon="check" title="No callers waiting on the line"/>
       : <ul className="hlist" data-held={held ? 'true' : undefined} onPointerMove={hold} onPointerLeave={release}>
-        {rows.map(item => <HandoffCard key={item.call} item={item} phones={phones}/>)}</ul>}
-    {gone.length > 0 && <details className="writeups" open={gone.some(item => item.canResolve) && gone.length <= 2}>
-      <summary><b>Ended calls to review</b><span className="count num">{gone.length}</span><span className="muted">Review outcome</span></summary>
+        {rows.map(item => <HandoffCard key={item.call + (item.attempt ?? '')} item={item} phones={phones}/>)}</ul>}
+  </>
+}
+
+export function EndedReviews() {
+  const {handoffs} = useLive()
+  const gone = (handoffs ?? []).filter(item => item.ended).sort(order)
+  return <>
+    {gone.length > 0 && <details className="writeups">
+      <summary><b>Ended calls to review</b><span className="count num">{gone.length}</span></summary>
       <ul>{gone.map(item => <WriteUp key={item.call} item={item}/>)}</ul></details>}
   </>
 }

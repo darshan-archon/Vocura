@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {dayName, shiftDay, slotTime, todayIST} from '../lib/time'
 import {usePoll} from './poll'
@@ -62,6 +62,21 @@ function DayBookView({desk}: {desk: Desk}) {
 
 // Time down the side, one column per doctor, the way the hospital's own book reads.
 function Book({book, desk}: {book: DayBook, desk: Desk}) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({left:false, right:false})
+  useEffect(() => {
+    const el = wrap.current!
+    const check = () => setEdges({left: el.scrollLeft > 1, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1})
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    observer.observe(el.querySelector('table')!)
+    el.addEventListener('scroll', check)
+    return () => { el.removeEventListener('scroll', check); observer.disconnect() }
+  }, [])
+  const move = (direction: number) => {
+    const el = wrap.current!
+    el.scrollBy({left:direction * Math.max(150, el.clientWidth - 230)})
+  }
   const times = [...new Set(book.doctors.flatMap(d => d.slots.map(s => s.starts.slice(11, 16))))].sort()
   const now = book.now.slice(11, 16)
   const isToday = book.day === book.now.slice(0, 10)
@@ -69,7 +84,12 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
   const current = isToday ? times.find(t => minutes(now) >= minutes(t) && minutes(now) < minutes(t) + 15) : undefined
   const cells = new Map(book.doctors.map(d => [d.id, new Map(d.slots.map(s => [s.starts.slice(11, 16), s]))]))
   return <>
-    <div className="book-wrap" tabIndex={0} aria-label="Appointment book. Scroll sideways for more doctors.">
+    {(edges.left || edges.right) && <div className="book-pager">
+      <span>{book.doctors.length} doctors</span>
+      <button className="btn sm" disabled={!edges.left} onClick={() => move(-1)}><Icon name="left"/>Previous doctors</button>
+      <button className="btn sm" disabled={!edges.right} onClick={() => move(1)}>More doctors<Icon name="right"/></button>
+    </div>}
+    <div ref={wrap} className="book-wrap" tabIndex={0} aria-label="Appointment book. Scroll sideways for more doctors.">
       <table className="book">
         <thead><tr><th scope="col" className="t">Time</th>
           {book.doctors.map(d => <th key={d.id} scope="col" className={deptClass(d.department_code)}><b><i className="dept-dot" aria-hidden="true"/>{d.name}</b><small>{d.department}, room {d.room}</small></th>)}</tr></thead>

@@ -7,7 +7,7 @@ from knowledge import answer_question
 
 REPEAT = re.compile(
     r"(?:please )?(?:repeat(?: that| the options| the offer)?|say that again|what did you say|"
-    r"can you (?:repeat that|say that again)|i (?:missed|didn't hear) that|phir se (?:bolo|batao)|"
+    r"(?:can|could) you (?:please )?(?:repeat(?: that)?|say that again)|i (?:missed|didn't hear) that|phir se (?:bolo|batao)|"
     r"dobara batao|फिर से (?:बोलो|बताओ|बताएं)|दोबारा बताइए|दोहराएं)(?: please)?")
 DETAILS = re.compile(
     r"(?:which (?:doctor|department|clinic)(?: was that| is that| did i choose)?|who (?:was that|is it with)|"
@@ -25,7 +25,28 @@ CHANGE = re.compile(
 MOVE_OR_BOOK = re.compile(r"(?:please )?move (?:the |my )?next available appointment")
 CLARIFY = "Do you want a new appointment or to move an existing one? Say book or reschedule."
 NO_CONTEXT = "Please tell me which appointment or department you mean."
+# Entire, neutral utterances only. A symptom or a request for help in the
+# same turn must still reach the normal screening path.
+CONTACT = re.compile(
+    r"(?:hello|hi|hey|namaste|नमस्ते|हेलो|हैलो|are you there|can you hear me|are you listening|"
+    r"i am fine|i'm fine|i am fine thanks|i am fine thank you|main theek hoon|मैं ठीक हूँ|"
+    r"aap sun rahe ho|sunai de raha hai|क्या आप सुन रहे हैं|आप सुन रहे हैं|आवाज आ रही है)")
+THANKS = re.compile(r"(?:thanks|thank you|thanks a lot|thank you so much|धन्यवाद|शुक्रिया|shukriya)(?: bye| goodbye)?")
+WHY = re.compile(r"(?:why (?:do you need|are you asking for) (?:that|this|my (?:number|mobile number|date of birth))|"
+                 r"number kyu chahiye|number kyun chahiye|नंबर क्यों चाहिए)")
+DOCTORS = re.compile(r"(?:which doctors(?: are available)?|who is available|what doctors are available|"
+                     r"kaun se doctor hain|कौन से डॉक्टर हैं)")
 RESET_REPLY = "I cleared the appointment preferences for this call. No existing appointment was changed."
+
+
+def offer_terms(db, call):
+    """A repeat, interruption or option change must not hide an automatic move."""
+    wanted = db.execute("SELECT wants_day FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    if not wanted:
+        return ""
+    day = wanted.strftime("%A %B %d")
+    return (f"I can book that now and keep you on the waiting list for {day}. "
+            "If a time opens that day, I will move your appointment and send you a text. ")
 
 
 def follow_up(db, turn, text, language, offered, previous):
@@ -94,7 +115,7 @@ def follow_up(db, turn, text, language, offered, previous):
         for label, slot in zip(("one","two","three"), choices):
             if slot != offered:
                 result += f" Say option {label} for {spoken(slot)}."
-    return result + " Say yes confirm to book this slot."
+    return result + " " + offer_terms(db, call) + "Say yes confirm to book this slot."
 
 
 INTERRUPTED = "I stopped speaking. Please tell me what you would like to do."
@@ -105,4 +126,4 @@ def repeat_selection(db, call, offered):
     if not valid:
         db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL WHERE id=%s",(call,))
         return "That offer expired. Ask for the next available appointment."
-    return f"The offered time is {spoken(offered)}. Say yes confirm to book."
+    return f"The offered time is {spoken(offered)}. " + offer_terms(db, call) + "Say yes confirm to book."

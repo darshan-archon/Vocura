@@ -45,8 +45,8 @@ function journeyOf(stage: string) {
   return 0
 }
 
-export function CallRow({item, controls}: {item: ActiveCall, controls?: boolean}) {
-  const {accept, connection, joining, setTimeline, handback} = useLive()
+function CallRow({item}: {item: ActiveCall}) {
+  const {accept, connection, joining, setTimeline, handback, queueStatus} = useLive()
   const busy = connection.joined || joining !== null
   const staff = item.stage === 'Staff handoff'
   const step = journeyOf(item.stage)
@@ -56,28 +56,30 @@ export function CallRow({item, controls}: {item: ActiveCall, controls?: boolean}
     <span className={'voice' + (staff ? ' held' : '')} aria-hidden="true"><i/><i/><i/><i/></span>
     <div className="callrow-main">
       <div className="callrow-top"><Person who={item.patient}/><Lang code={item.language}/>
-        {mine && <span className="tag live">You are on this call</span>}</div>
-      <div className="callrow-stage"><span className={staff ? 'stage-staff' : ''}>{staff ? 'Waiting for staff' : item.stage}</span>
+        {mine && <span className="tag live">{connection.mode === 'listen' ? 'Listening' : 'You are speaking'}</span>}</div>
+      <div className="callrow-stage"><span className={staff ? 'stage-staff' : ''}>{item.resolved ? 'Outcome recorded' : staff ? 'Checking handoff status…' : item.stage}</span>
         {!staff && <span className="journey" aria-hidden="true">{JOURNEY.map((label, i) => <i key={label} className={i <= step ? 'on' : ''} title={label}/>)}</span>}</div>
     </div>
     <div className="callrow-acts">
-      {controls && <>
-        <button className="btn sm" disabled={busy} title="Hear the call. The caller is told a staff member is listening." onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen</button>
-        <button className="btn sm" disabled={busy} title="Speak alongside Vocura" onClick={() => void accept(item.call, 'join')}><Icon name="join"/>Join</button>
-        <button className="btn sm" disabled={busy || item.resolved} title="Vocura goes quiet and you handle the caller" onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Take over</button>
-        {item.resolved && <button className="btn sm go" disabled={busy && !mine} onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to Vocura</button>}
-      </>}
+      {!busy && !staff && !item.resolved && !queueStatus && <details className="supervise">
+        <summary>Call options</summary>
+        <button className="btn sm" onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen</button>
+        <button className="btn sm" onClick={() => void accept(item.call, 'join')}><Icon name="join"/>Speak alongside Vocura</button>
+        <button className="btn sm" onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Take over</button>
+        <p>Listening keeps your mic off. Taking over pauses Vocura.</p>
+      </details>}
+      {item.resolved && !busy && <button className="btn sm go" onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to Vocura</button>}
       <button className="icon-btn" aria-label={'What happened on the call with ' + name} title="What happened on this call" onClick={() => setTimeline(item.call)}><Icon name="clock"/></button>
     </div>
   </li>
 }
 
-export function CallList({controls, limit}: {controls?: boolean, limit?: number}) {
-  const {calls, callsUnavailable} = useLive()
+export function CallList({calls, separate}: {calls: ActiveCall[] | null, separate: boolean}) {
+  const {callsUnavailable} = useLive()
   if (callsUnavailable) return <p className="notice warn" role="status"><Icon name="refresh"/>Live call status is unavailable. Reconnecting…</p>
   if (calls === null) return <p className="muted" role="status">Checking for callers on the line…</p>
-  if (!calls.length) return <Empty icon="phone" title="No one is on the line"/>
-  return <ul className="calllist">{calls.slice(0, limit).map(item => <CallRow key={item.call} item={item} controls={controls}/>)}</ul>
+  if (!calls.length) return <Empty icon="phone" title={separate ? 'No other live calls' : 'No live calls'}/>
+  return <ul className="calllist">{calls.map(item => <CallRow key={item.call} item={item}/>)}</ul>
 }
 
 type Line = {key: string, at: string, actor: Actor, text: string, who?: Caller | FrontDesk['patient'], call?: string, by?: string}

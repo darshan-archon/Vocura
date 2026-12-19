@@ -1,0 +1,17 @@
+# Only on a disposable stack. Apply after recovery.compose.yaml and offline.compose.yaml.
+# Deliberately use the synthetic hospital and no provider keys.
+services:
+  api:
+    environment:
+      HOSPITAL_API_URL: http://hospital:8100
+      OLLAMA_URL: http://host.docker.internal:11434
+      MAX_ACTIVE_CALLS: "12"
+  voice:
+    environment:
+      STT_PROVIDER: hybrid
+      VOCURA_HYBRID_AUTO_EN: "1"
+      LOCAL_HINDI_MODEL: indic
+      VOCURA_VOICE_IDLE: "3"
+      OPENBLAS_NUM_THREADS: "1"
+      VOCURA_FREE_STT_SECONDS: "0"
+      VOCURA_OVERLAP_REVIEW: "0"

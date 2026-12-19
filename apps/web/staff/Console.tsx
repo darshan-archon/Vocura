@@ -17,7 +17,7 @@ import Messages from './Messages'
 import Patients, {PatientDrawer} from './Patients'
 import Settings from './Settings'
 import Wall from './Wall'
-import {waitingOn} from './views'
+import {unassigned} from './views'
 
 installStaffFetch()
 
@@ -96,13 +96,14 @@ function useAnnouncements(handoffs: Handoff[] | null) {
 }
 
 function Console({onSignOut}: {onSignOut: () => void}) {
-  const {user, live, queueStatus, handoffs, calls, callsUnavailable, connection, joining, accept} = useLive()
+  const {user, live, queueStatus, handoffs, callsUnavailable, connection, joining, accept} = useLive()
   const [hash, setHash] = useState(() => location.hash.slice(1))
   const [menu, setMenu] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const main = useRef<HTMLElement>(null)
   const first = useRef(true)
   useEffect(() => {
-    const sync = () => { setHash(location.hash.slice(1)); setMenu(false) }
+    const sync = () => { setHash(location.hash.slice(1)); setMenu(false); setExpanded(false) }
     addEventListener('hashchange', sync)
     return () => removeEventListener('hashchange', sync)
   }, [])
@@ -119,7 +120,11 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     if (first.current) { first.current = false; return }
     const h1 = main.current?.querySelector('h1')
     if (h1) { h1.tabIndex = -1; h1.focus({preventScroll: false}) }
+    main.current?.scrollTo({top: 0})
     window.scrollTo({top: 0})
+    if (view.id === 'live' && connection.joined && connection.call) {
+      document.getElementById('request-' + connection.call)?.scrollIntoView({block:'nearest'})
+    }
   }, [view.id])
 
   const link = usePoll<LinkState>('/api/staff/desk/link?brief=1', 10000).data
@@ -129,8 +134,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const [patient, setPatient] = useState<number | null>(null)
   const go = (id: string, q?: string) => { setPatient(null); location.hash = id + (q ? '?' + q : '') }
   const desk: Desk = {link, phones, go, open: setPatient}
-  const people = waitingOn(handoffs).length
-  const count: Record<string, number | null> = {live: people || null, calls: callsUnavailable ? null : calls?.length || null}
+  const people = unassigned(handoffs).length
   const now = useClock()
   const day = now.toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short'})
   const time = now.toLocaleTimeString('en-IN', {timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit'})
@@ -140,13 +144,16 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   return <div className={'console' + (connection.joined ? ' has-dock' : '')}>
     <a className="skip" href="#main" onClick={e => {e.preventDefault(); main.current?.focus()}}>Skip to content</a>
     <header className="appbar">
-      <a href="#live" className="appbar-brand" aria-label="Vocura desk, Live"><Brand/><span className="desk-name">Reception desk</span></a>
-      <nav id="staff-nav" className="appnav" aria-label="Desk pages">
+      <a href="#live" onClick={() => setExpanded(false)} className="appbar-brand" aria-label="Vocura desk, Live"><Brand/><span className="desk-name">Reception desk</span></a>
+      <button className="nav-toggle btn sm" aria-controls="staff-nav" aria-expanded={expanded}
+        onClick={() => setExpanded(open => !open)}>{expanded ? 'Close' : 'Menu'}</button>
+      <nav id="staff-nav" className={'appnav' + (expanded ? ' open' : '')} aria-label="Desk pages">
         {VIEWS.map((item, i) => <Fragment key={item.id}>
           {VIEWS[i-1]?.group !== item.group && <span className="nav-section">{item.group}</span>}
-          <a href={'#' + item.id} className={item.tone} aria-current={item.id === view.id ? 'page' : undefined}>
+          <a href={'#' + item.id} onClick={() => setExpanded(false)} className={item.tone} aria-current={item.id === view.id ? 'page' : undefined}>
           <Icon name={item.icon}/><span className="appnav-label">{item.label}</span>
-          {count[item.id] != null && <span className={'count num' + (item.id === 'live' ? alerts.waiting.length ? ' hot' : ' warm' : '')}>{count[item.id]}<span className="sr">{item.id === 'live' ? ' need a person' : ' on the line'}</span></span>}
+          {item.id === 'live' && people > 0 && <span className={'count num ' + (alerts.waiting.length ? 'hot' : 'warm')}>
+            {people}<span className="sr"> waiting for staff</span></span>}
         </a></Fragment>)}
       </nav>
       <div className="appbar-right">
@@ -178,19 +185,19 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     <main tabIndex={-1} id="main" className={'stage ' + view.tone} ref={main}>
       {linked && linked.tone === 'bad' && <p className="link-band" role="status"><Icon name="alert"/><b>{linked.text}.</b> {linked.more}</p>}
       {queueStatus && <p className="dock-error" role="alert">{queueStatus}</p>}
-      {first_urgent && <section className={'urgent-band' + (view.id === 'live' ? ' concise' : '')} aria-labelledby="urgent-title">
+      {first_urgent && view.id !== 'live' && <section className="urgent-band" aria-labelledby="urgent-title">
         <div className="urgent-who">
           <span className="urgent-icon" aria-hidden="true"><Icon name="alert"/></span>
           <div><h2 id="urgent-title">{alerts.waiting.length > 1 ? alerts.waiting.length + ' urgent callers waiting' : 'Urgent caller waiting'}</h2>
             <p><Person who={first_urgent.patient} fallback="Caller not identified yet"/> <span className="urgent-reason">{first_urgent.reason}</span> <Ticker since={first_urgent.history[0]?.at}/></p></div>
         </div>
-        {view.id !== 'live' && <Ladder item={first_urgent} phones={phones}/>}
+        <details className="alert-details"><summary>Alert history</summary><Ladder item={first_urgent} phones={phones}/></details>
         <div className="urgent-acts">
           {first_urgent.canAccept ? <button className="btn lg on-urgent" disabled={connection.joined || joining !== null} onClick={() => void accept(first_urgent.call)}><Icon name="phone"/>Accept and talk</button>
             : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? first_urgent.owner + ' has taken this call.' : 'Another desk is answering.'}</p>}
         </div>
       </section>}
-      {view.id === 'live' && <Live desk={desk}/>}
+      {view.id === 'live' && <Live desk={desk} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk}/>}
       {view.id === 'departments' && <Departments desk={desk} query={query}/>}
@@ -200,7 +207,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     </main>
     <Timeline/>
     {patient != null && <PatientDrawer id={patient} desk={desk} onClose={() => setPatient(null)}/>}
-    <Dock/>
+    <Dock onLive={view.id === 'live'}/>
     <div className="sr" aria-live="assertive" aria-atomic="true">{say.urgent}</div>
     <div className="sr" aria-live="polite" aria-atomic="true">{say.polite}</div>
   </div>

@@ -93,7 +93,8 @@ try {
     actions.push([route.request().url().split('/').at(-2), route.request().postDataJSON().mode])
     return route.fulfill({json: {call, token: 'mismatched', rtc_url: 'ws://127.0.0.1:1'}})
   })
-  for (const [label, mode] of [['Listen', 'listen'], ['Join', 'join'], ['Take over', 'takeover']]) {
+  for (const [label, mode] of [['Listen', 'listen'], ['Speak alongside Vocura', 'join'], ['Take over', 'takeover']]) {
+    if (!await row.locator('details').evaluate(el => el.open)) await row.locator('summary').click()
     await row.getByRole('button', {name: label, exact: true}).click()
     await page.getByRole('alert').filter({hasText: 'This grant does not match the selected call'}).waitFor()
     assert.deepEqual(actions.at(-1), [call, mode])

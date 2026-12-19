@@ -7,7 +7,7 @@ import {counts, deptClass, type DayBook} from './hospital'
 import {CallList, Empty, Panel, Person, VISIT_TONE} from './parts'
 import Callbacks from './Callbacks'
 import type {CallItem} from './Calls'
-import {Handoffs, waitingOn} from './views'
+import {EndedReviews, Handoffs, unassigned} from './views'
 import type {Desk} from './Console'
 
 const tomorrow = () => {
@@ -38,7 +38,7 @@ function Count({value}: {value: number}) {
 
 // The home page, read at a glance. Calls first: who needs a person, who is on the line, who to call back. Then the day
 // in two pictures (patients and calls), then every doctor's room: who is waiting and who comes next.
-export default function Live({desk}: {desk: Desk}) {
+export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: string, urgentCount: number}) {
   const {handoffs, calls, callsUnavailable} = useLive()
   const connected = Boolean(desk.link?.connected)
   const today = usePoll<DayBook>(connected ? '/api/staff/desk/day' : null, 20000)
@@ -46,22 +46,48 @@ export default function Live({desk}: {desk: Desk}) {
   const phone = usePoll<History>('/api/staff/calls?day=' + todayIST(), 15000)
   const line = usePoll<{waiting: number, longestSeconds: number}>('/api/staff/line', 5000)
   const inLine = line.data?.waiting ?? 0
-  const people = waitingOn(handoffs).length
-  const hour = Number(new Date().toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false}))
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  // The queue and the media list arrive independently. A handoff wins even if
+  // the media list still says the automated receptionist is talking.
+  const active = (handoffs ?? []).filter(item => !item.ended)
+  const requests = new Set((handoffs ?? []).map(item => item.call))
+  const other = calls?.filter(item => !requests.has(item.call)) ?? null
+  const waiting = unassigned(handoffs).length
   const date = new Date().toLocaleDateString('en-IN', {timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long'})
-
+  const [hiddenUrgent, setHiddenUrgent] = useState<string>()
+  useEffect(() => {
+    if (!urgent) return
+    const target = document.getElementById('request-' + urgent)
+    if (!target) return
+    const observer = new IntersectionObserver(([entry]) => {
+      setHiddenUrgent(entry.isIntersecting ? undefined : urgent)
+    }, {root:target.closest('main'), rootMargin:'-74px 0px 0px 0px'})
+    observer.observe(target.querySelector('.hcard-acts .btn') ?? target)
+    return () => observer.disconnect()
+  }, [urgent])
+  function showUrgent() {
+    const card = document.getElementById('request-' + urgent)
+    card?.scrollIntoView({block:'center'})
+    const target = card?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? card
+    target?.focus({preventScroll:true})
+  }
   return <div className="view live-view">
-    <header className="view-head"><div><h1>Live reception</h1><p className="lede">{greeting} · {date}</p></div></header>
+    <header className="view-head shift-head">
+      <h1>Live reception</h1>
+      {urgent && urgent === hiddenUrgent ? <button className="btn sm danger" onClick={showUrgent}><Icon name="alert"/>{urgentCount} urgent · Show caller<Icon name="right"/></button>
+        : <span className="shift-date">{urgent && urgentCount > 1 ? urgentCount + ' urgent callers waiting' : date}</span>}
+    </header>
 
-    <div className={'live-top' + (handoffs?.length ? ' occupied' : '')}>
-      <Panel title="Needs you" icon="person" tone="t-depts" count={people || null}><Handoffs phones={desk.phones}/></Panel>
-      <Panel title="On the line" icon="wave" tone="t-calls" count={callsUnavailable ? null : calls?.length || null}>
+    <div className={'live-top' + (active.length ? ' occupied' : '')}>
+      <Panel title="Staff requests" icon="person" tone="t-depts" aside={active.length ? <span className="queue-count">{waiting} waiting · {active.length - waiting} assigned</span> : null}>
+        <Handoffs phones={desk.phones}/>
+      </Panel>
+      <Panel title={active.length ? "Other live calls" : "Live calls"} icon="wave" tone="t-calls" count={callsUnavailable ? null : other?.length || null}>
         {inLine > 0 && <p className="line-wait" role="status"><Icon name="clock"/>{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</p>}
-        <CallList controls/>
+        <CallList calls={other} separate={!!active.length}/>
       </Panel>
       <Panel title="Callbacks" icon="phone" tone="t-msgs"><Callbacks/></Panel>
     </div>
+    <EndedReviews/>
 
     <div className="live-day">
       {connected && <PatientsToday book={today.data}/>}
