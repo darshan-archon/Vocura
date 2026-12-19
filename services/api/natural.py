@@ -228,6 +228,12 @@ def routine_booking(words):
     # the utterance subject to the closed vocabulary and safety checks.
     words = re.sub(r"^(?:नमस्ते|हेलो|हैलो|हैेलो|हाय|नमस्कार) ", "", words)
     words = re.sub(rf"(?<!\S){SPOKEN_APPOINTMENT}(?!\S)", "अपॉइंटमेंट", words)
+    # Observed local pronunciation error. Only normalize this department
+    # pair in the booking whitelist, never the transcript or safety screen.
+    words = re.sub(r"(?<!\S)जनरल मेडिसम(?!\S)", "जनरल मेडिसिन", words)
+    words = re.sub(r"(?<!\S)अपॉइंटमेंट चाह दे$", "अपॉइंटमेंट चाहिए", words)
+    # A clipped doctor consonant only in a request for an appointment.
+    words = re.sub(r"(?<!\S)डॉपटर (का|की) अपॉइंटमेंट(?!\S)", r"डॉक्टर \1 अपॉइंटमेंट", words)
     # "kal" sometimes arrives as "kya". The complete request is clear
     # but its date is not. Never introduce a day that was not recognized.
     if words == "मुझे क्या डॉक्टर का अपॉइंटमेंट चाहिए":

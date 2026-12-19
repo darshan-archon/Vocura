@@ -37,14 +37,22 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
   const [picked, setPicked] = useState<number | null>(opened)
   useEffect(() => { setPicked(opened) }, [opened])
   useEffect(() => { const timer = setTimeout(() => setQ(text.trim()), 250); return () => clearTimeout(timer) }, [text])
-  const found = usePoll<Card[]>(q.length >= 2 ? '/api/staff/desk/patients?q=' + encodeURIComponent(q) : null)
+  const searching = text.trim() !== q
+  const found = usePoll<Card[]>(!searching && q.length >= 2 ? '/api/staff/desk/patients?q=' + encodeURIComponent(q) : null)
   // Before a search: the patients who called Vocura today, newest first, with what came of the call.
   const calls = usePoll<{calls: CallItem[]}>(q.length < 2 ? '/api/staff/calls?day=' + todayIST() : null, 15000)
   const called = new Map<number, CallItem>()
   for (const c of calls.data?.calls ?? []) if (c.patient?.id && !called.has(c.patient.id)) called.set(c.patient.id, c)
   const recent = calls.data ? [...called.values()].map(c => ({id: c.patient!.id!, name: c.patient!.name, mrn: c.patient!.mrn ?? '',
     called: c})) : null
-  const list: (Card & {called?: CallItem})[] | null = q.length >= 2 ? found.data : recent
+  const list: (Card & {called?: CallItem})[] | null = searching ? null : q.length >= 2 ? found.data : recent
+  const change = (value: string) => {
+    setText(value)
+    if (picked !== null || initial) {
+      setPicked(null)
+      desk.go('patients')
+    }
+  }
   const pick = (id: number) => { setPicked(id); desk.go('patients', 'id=' + id) }
 
   return <div className="view">
@@ -52,10 +60,11 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
     <div className="people">
       <section className="panel people-find" aria-label="Find a patient">
         <label className="search big"><Icon name="search"/><span className="sr">Find a patient</span>
-          <input type="search" autoFocus placeholder="Name, MRN or last 4 digits" value={text} onChange={e => setText(e.target.value)}/></label>
-        <p className="people-hint" role="status">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : q.length === 1 ? 'Type one more character to search' : 'Called today'}</p>
+          <input type="search" autoFocus placeholder="Name, MRN or last 4 digits" value={text} onChange={e => change(e.target.value)}/></label>
+        <p className="people-hint" role="status">{searching ? 'Updating results…' : found.error ? 'Search unavailable' : q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : q.length === 1 ? 'Type one more character to search' : 'Called today'}</p>
         {q.length < 2 && calls.error && <p className="notice warn" role="status">{calls.error}</p>}
-        {found.error && q.length >= 2 && <p className="notice warn">{found.error}</p>}
+        {found.error && q.length >= 2 && <p className="notice warn" role="alert">{found.error}
+          <button className="btn sm" onClick={found.refresh}>Retry search</button></p>}
         {list && list.length ? <ul className="people-list">{[...new Map(list.map(p => [p.id, p])).values()].map(p => <li key={p.id}>
           <button className={picked === p.id ? 'on' : ''} aria-current={picked === p.id ? 'true' : undefined} onClick={() => pick(p.id)}>
             <Person who={p}/>{p.age != null && <span className="muted">{p.age} y{p.sex ? ', ' + (SEX[p.sex] ?? p.sex) : ''}</span>}
@@ -93,6 +102,7 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
   const record = usePoll<Record>('/api/staff/desk/patients/' + id, 15000)
   if (record.error) return <section className="panel"><p className="notice warn" role="alert"><Icon name="alert"/>{record.error}</p></section>
   if (!record.data) return <section className="panel"><p className="muted" role="status">Opening the record…</p></section>
+  if (record.data.id !== id) return <p className="notice warn" role="alert">This record could not be verified. Search again.</p>
   const r = record.data
   const upcoming = r.appointments.filter(a => a.appointment.status === 'booked' || a.appointment.status === 'arrived')
   const past = r.appointments.filter(a => !upcoming.includes(a))

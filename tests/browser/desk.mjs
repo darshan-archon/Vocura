@@ -305,6 +305,32 @@ try {
     await page.close()
   }
 
+  // A new search must immediately retire both the selected record and old matches.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    await page.route('**/api/staff/desk/patients?*', route => {
+      const q = new URL(route.request().url()).searchParams.get('q')
+      if (q === 'bad') return route.fulfill({status:200,contentType:'application/json',body:'{'})
+      return route.fulfill({json:q === 'Sun' ? [sunita] : [ramesh]})
+    })
+    await page.goto(base + 'staff#patients')
+    const search = page.getByRole('searchbox')
+    await search.fill('Sun')
+    await page.locator('.people-list button').filter({hasText:sunita.name}).click()
+    await page.locator('.record-head').getByText(sunita.name).waitFor()
+    await search.fill('Ram')
+    assert.equal(await page.locator('.record-head').count(),0)
+    assert.equal(await page.locator('.people-list').getByText(sunita.name).count(),0)
+    await page.locator('.people-list').getByText(ramesh.name).waitFor()
+    await search.fill('bad')
+    await page.getByRole('button',{name:'Retry search'}).waitFor()
+    assert.equal(await page.locator('.people-list button').count(),0)
+    await page.route('**/api/staff/desk/patients?*', route => route.fulfill({json:[]}))
+    await page.getByRole('button',{name:'Retry search'}).click()
+    await page.getByText('Nobody matches').waitFor()
+    await page.close()
+  }
+
   // Phone width: every page fits.
   {
     const {page} = await desk(browser, 'mira.demo', {width: 390})

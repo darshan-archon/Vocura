@@ -113,6 +113,28 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await asyncio.wait_for(self.deliver(handler), 2), (FALLBACK[0], None))
         self.assertEqual(methods, ["POST", "GET"])
 
+    async def test_lost_response_restores_controls_only_for_committed_turn(self):
+        for status, taken in (("none", False), ("pending", False), ("none", True)):
+            controls, requests = [], []
+            def handler(request):
+                requests.append(request.method)
+                if request.method == "POST":
+                    raise httpx.ReadError("reply dropped")
+                self.assertEqual(request.url.params["voice"], "true")
+                return httpx.Response(200, json={"status":status, "reply":"question", "language":"hi-IN",
+                                                 "pending_offer":True,"triage":False,"awaiting_digits":False})
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                with self.assertLogs(level="WARNING"):
+                    result = await deliver_turn(client, {**self.body, "bilingual":True}, {}, False,
+                                                lambda: taken and "GET" in requests, controls.append)
+            self.assertEqual(requests, ["POST","GET"])
+            self.assertEqual(result, ("", None) if taken else ("question", False if status=="none" else None))
+            if taken or status == "pending":
+                self.assertFalse(controls)
+            else:
+                self.assertEqual(controls[0]["language"],"hi-IN")
+                self.assertTrue(controls[0]["pending_offer"])
+
     async def test_cancelled_delivery_does_not_retry(self):
         started = asyncio.Event()
         methods = []

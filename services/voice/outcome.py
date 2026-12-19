@@ -19,20 +19,24 @@ def reply_data(response):
     return data
 
 
-async def recovered_reply(client, call_id, turn_id, headers, hindi):
+async def _recover(client, call_id, turn_id, headers, hindi, voice):
     """Read only the original outcome. Never infer a booking or a successful handoff."""
     try:
         async with asyncio.timeout(LOOKUP_SECONDS):
             response = await client.get(f"http://api:8000/internal/calls/{call_id}/outcome",
-                                        params={"turn_id": turn_id}, headers=headers, timeout=LOOKUP_SECONDS)
+                                        params={"turn_id": turn_id, **({"voice": "true"} if voice else {})}, headers=headers, timeout=LOOKUP_SECONDS)
             response.raise_for_status()
             data = reply_data(response)
             if data.get("status") not in ("succeeded", "failed", "none", "pending", "unknown"):
                 raise ValueError("Invalid outcome status")
-            return data["reply"]
+            return data
     except (httpx.HTTPError, ValueError, TimeoutError):
         logging.warning("Voice turn outcome unavailable")
-        return FALLBACK[hindi]
+        return {"reply": FALLBACK[hindi]}
+
+
+async def recovered_reply(client, call_id, turn_id, headers, hindi):
+    return (await _recover(client, call_id, turn_id, headers, hindi, False))["reply"]
 
 
 async def deliver_turn(client, body, headers, hindi, interrupted, on_result=None):
@@ -71,4 +75,16 @@ async def deliver_turn(client, body, headers, hindi, interrupted, on_result=None
     if interrupted():
         return "", None
     logging.warning("Checking voice turn outcome after uncertain delivery")
-    return await recovered_reply(client, body["call_id"], body["turn_id"], headers, hindi), None
+    data = await _recover(client, body["call_id"], body["turn_id"], headers, hindi, body.get("bilingual") is True)
+    if interrupted():
+        return "", None
+    # Older servers, unknown outcomes and unconfirmed writes have no
+    # authoritative controls. Keep the worker's prior privacy settings.
+    digits = data.get("awaiting_digits")
+    if (data.get("status") in ("none", "succeeded", "failed") and isinstance(digits, bool)
+            and isinstance(data.get("pending_offer"), bool) and isinstance(data.get("triage"), bool)
+            and data.get("language") in ("hi-IN", "en-IN")):
+        if on_result:
+            on_result(data)
+        return data["reply"], digits
+    return data["reply"], None

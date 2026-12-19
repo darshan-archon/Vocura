@@ -1,0 +1,106 @@
+"""Quiet, assembled calls in a disposable hospital. Audio is never exported.
+See docs/QUIET_MIXED_CALLS.md for sources, setup, and evidence limits.
+"""
+import asyncio
+from datetime import datetime
+from io import BytesIO
+import os
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+
+import httpx
+
+from check_quiet_dialogue import segments, stereo
+from direct_calls import Caller, audio, emit, load_voice, model_directory
+import prepare_indian_english as bank
+from score_speech import read_pcm
+
+
+bank.CACHE = Path("/fixtures")
+
+
+def human(speaker, clip):
+    with ZipFile(bank.verified(speaker)) as archive:
+        return read_pcm(BytesIO(archive.read(f"{speaker}/wav/arctic_{clip}.wav")))
+
+
+async def greeting():
+    # Pin extraction independent of future production VAD tuning.
+    side = stereo(Path("/fixtures/datahive/hi_000004.mp3"))[0]
+    return bytes((await segments(side, pause=.43))[1].data)
+
+
+async def run(which, reader):
+    if (not __debug__ or os.getenv("LIVEKIT_API_KEY") != "recovery"
+            or os.getenv("TEST_STAFF_LOGIN") != "trial1" or os.getenv("VOCURA_FREE_STT_SECONDS") != "0"
+            or any(os.getenv(k) for k in ("VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2", "SARVAM_API_KEY"))):
+        raise SystemExit("Only the offline, isolated demo stack is supported")
+    hello = await greeting()
+    voice = load_voice(model_directory() / "hi_IN-pratham-medium.onnx") if which != "review" else None
+    async with httpx.AsyncClient(base_url="http://api:8000", timeout=10) as client:
+        c = Caller(client, "hi-IN")
+
+        async def say(label, sample, expected):
+            await asyncio.sleep(1)
+            print("Testing", label, flush=True)
+            pcm = audio(voice, sample) if isinstance(sample, str) else sample
+            heard = await emit(c, pcm, expected, timeout=28)
+            resp = await client.post(f"/api/calls/{c.call}/transfer", json={"secret": c.close_secret})
+            resp.raise_for_status()
+            state = resp.json()
+            print("first audio", label, round(c.reply_start - c.input_end, 2), "hold", "एक पल" in heard, flush=True)
+            assert "हिंदी भाषा में पुष्टि नहीं" not in heard
+            if label != "concern":
+                assert not state["phase"]
+            progress = state.get("progress") or {}
+            if label not in ("confirm", "thanks"):
+                assert not progress.get("booking")
+            return heard, progress, state
+
+        try:
+            await c.connect()
+            await c.hear("कैसे मदद", timeout=70)
+            await say("greeting", hello, "क्या मदद|कैसे मदद")
+            if which == "review":
+                _, _, state = await say("concern", human(reader, "b0396"), "स्टाफ|कर्मचारी|staff")
+                assert state["phase"] and state["attempt"]
+                print("PASS staff review requested", flush=True)
+                return
+            await say("booking", "नमस्ते मुझे कल जनरल मेडिसिन में अपॉइंटमेंट बुक करनी है।", "मोबाइल")
+            answer, _, _ = await say("preference", human(reader, "a0390"), "उपलब्धता|मोबाइल")
+            missed = "उपलब्धता" not in answer or "दोपहर" not in answer
+            print("preference acknowledged", not missed, flush=True)
+            await say("pause", "एक सेकंड प्लीज़।", "आराम से")
+            changed, _, _ = await say("correction", "एक्चुअली मुझे फ्राइडे मॉर्निंग में चाहिए।", "उपलब्धता")
+            assert "शुक्रवार" in changed and "सुबह" in changed
+            await say("repeat", "प्लीज़ एक बार रिपीट कर दीजिए।", "मोबाइल")
+            if which == "readback":
+                assert not missed, "time preference was not acknowledged"
+                print("PASS preferences without identity submission", flush=True)
+                return
+            heard, _, _ = await say("phone", "नौ नौ आठ आठ सात सात छह छह पांच पांच।", "क्या यह सही")
+            assert "".join(w for w in heard if w.isdigit())=="9988776655"
+            await say("readback", "जी हाँ सही है।", "पूरा नाम")
+            name, _, _ = await say("name", "मेरा नाम प्रिया गुप्ता है।", "क्या यह सही")
+            assert "प्रिया गुप्ता" in name
+            await say("name check", "जी हाँ सही है।", "जन्म")
+            await say("verification", "चौदह अप्रैल उन्नीस सौ पचासी।", "पहला डॉक्टर")
+            _, offer, _ = await say("doctor", "फर्स्ट वाले डॉक्टर प्लीज़।", "पुष्टि करें")
+            slot = datetime.fromisoformat(offer["offer"])
+            assert slot.weekday() == 4 and slot.hour < 13 and "Dr Anil Rao" in offer["clinic"]
+            _, receipt, _ = await say("confirm", "हाँ पुष्टि करें।", "पुष्टि हो गई")
+            booked = receipt["booking"]
+            assert booked["slot"] == offer["offer"] and booked["reference"] and not booked["cancelled"]
+            _, after, _ = await say("thanks", "थैंक यू सो मच।", "स्वागत")
+            assert after["booking"] == booked
+            assert not missed, "time preference was not acknowledged"
+            print("PASS appointment", flush=True)
+        finally:
+            await c.close()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] not in ("review", "booking", "readback") or sys.argv[2] not in bank.SPEAKERS:
+        raise SystemExit("Usage: recorded_turns.py review|booking|readback ASI|TNI|SVBI|RRBI")
+    asyncio.run(run(*sys.argv[1:]))

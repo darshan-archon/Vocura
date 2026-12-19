@@ -42,6 +42,19 @@ async function sendLifecycle(path: string, payload: object, closing = false) {
   return {status: 0, data: null}
 }
 
+// The slip is optional. A partial response must not take down the call
+// controls or turn a missing booking status into a confirmation.
+function readProgress(value?: Progress | null): Progress | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const strings = (items: unknown) => Array.isArray(items) && items.every(s => typeof s === 'string')
+  const {booking, times, selection} = value
+  if (booking && (typeof booking.cancelled !== 'boolean' || typeof booking.reference !== 'string'
+      || !booking.reference.trim())) return null
+  if (times && (!strings(times.slots) || !strings(times.options))) return null
+  if (selection && (!strings(selection.names) || (selection.labels != null && !strings(selection.labels)))) return null
+  return value
+}
+
 export default function Patient() {
   const current = useRef<Room | null>(null)
   const generation = useRef(0)
@@ -96,16 +109,29 @@ export default function Patient() {
         if (!response.ok) throw Error()
         const data = await response.json()
         if (!stopped) {
-          setStatusLost(false); setTransfer(data.status || ''); setConfirmed(Boolean(data.confirmed))
+          if (!data || (data.status !== null && typeof data.status !== 'string')
+              || typeof data.confirmed !== 'boolean'
+              || (data.attempt != null && typeof data.attempt !== 'string')) throw Error()
+          setStatusLost(false); setTransfer(data.status || ''); setConfirmed(data.confirmed === true)
           if (data.urgentRecorded === true && data.attempt)
-            setUrgentNotice(old => old ? (lang === 'hi'
+            setUrgentNotice(old => old ? ((data.language ?? language) === 'hi-IN'
               ? 'आपातकाल हो तो अभी 112 डायल करें। ज़रूरी अनुरोध दर्ज हुआ। ऊपर स्टाफ की स्थिति देखें।'
               : 'If this is an emergency, call 112 now. Urgent request recorded. Check staff status above.') : old)
           setAttempt(['checking_audio','connected','connection_lost'].includes(data.phase) ? data.attempt : undefined)
           if (data.language === 'hi-IN' || data.language === 'en-IN') setLanguage(data.language)
-          setIdentityMode(data.registry_mode || null); setProgress(data.progress ?? null)
+          setIdentityMode(data.registry_mode || null); setProgress(readProgress(data.progress))
         }
-      } catch { if (!stopped) setStatusLost(true) }
+      } catch {
+        if (!stopped) {
+          setStatusLost(true)
+          setConfirmed(false)
+          // Keep staff help available. Do not reuse a stale audio attempt
+          // or let ending an offline call reveal a previous offer.
+          setTransfer('')
+          setAttempt(undefined)
+          setProgress(null)
+        }
+      }
       finally { if (!stopped) timer = setTimeout(refresh, 2000) }
     }
     void refresh()
@@ -174,7 +200,7 @@ export default function Patient() {
         const closed = await sendLifecycle('/api/calls/' + admission.call + '/end', {secret: admission.close_secret}, true)
         if (generation.current !== generationId) return
         setClosure(closed.data ? 'idle' : 'unknown')
-        if (closed.data?.progress) setProgress(closed.data.progress)
+        if (closed.data?.progress) setProgress(readProgress(closed.data.progress))
         if (!closed.data) setNotice(lang === 'hi'
           ? 'आपका कनेक्शन बंद है। अस्पताल से कॉल बंद होने की पुष्टि नहीं हुई। ज़रूरत हो तो सीधे संपर्क करें।'
           : 'You disconnected. The hospital has not confirmed closure. Contact reception directly if you still need help.')
@@ -255,7 +281,10 @@ export default function Patient() {
     const timer = setTimeout(() => setVoiceDelayed(true), 10000)
     return () => clearTimeout(timer)
   }, [noAgent])
-  const [headline, helper] = noAgent && voiceDelayed
+  const [headline, helper] = statusLost && active
+    ? (lang === 'hi' ? ['कॉल की स्थिति जाँच रहे हैं', 'लाइन पर रहें। हम फिर से जाँच कर रहे हैं।']
+      : ['Checking call status', 'Stay on the line while we reconnect to reception.'])
+    : noAgent && voiceDelayed
     ? (lang === 'hi' ? ['आवाज़ से संपर्क नहीं हुआ', 'लिखें या स्टाफ से बात करने के लिए कहें।']
       : ['Voice reception hasn’t connected', 'Type instead or ask for staff.'])
     : closure === 'unknown' && !active
@@ -273,7 +302,7 @@ export default function Patient() {
     : !confirmed && state === 'staff-on'
     ? (lang === 'hi' ? ['आवाज़ जाँच रहे हैं', 'क्या आपको स्टाफ सुनाई दे रहा है?'] : ['Checking audio', 'Can you hear the staff member?'])
     : failure ? [t.failed, failure] : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
-  const staffNote = transfer === 'Resolved' || STAFF_ON.has(transfer) ? headline
+  const staffNote = statusLost ? '' : transfer === 'Resolved' || STAFF_ON.has(transfer) ? headline
     : STAFF_WAIT.has(transfer) ? transferText(lang, transfer) : ''
   const connected = active && status.startsWith('Microphone on')
   const ended = !active && (status === 'Call ended' || status === 'Call failed')
@@ -347,14 +376,17 @@ export default function Patient() {
         </footer>}
       </section>
 
-      {active && progress?.times ? <FreeTimes times={progress.times} lang={lang}/> : (active || ended) && <div className="say">
+      {active && !statusLost && progress?.times ? <FreeTimes times={progress.times} lang={lang}/> : (active || ended) && <div className="say">
         <h2>{t.sayTitle}</h2>
         <ul>{t.say.map(line => <li key={line} lang={lang}>“{line}”</li>)}</ul>
       </div>}
       </div>
 
       <aside className="side">
-        {active || ended || progress ? <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>
+        {statusLost && active ? <p className="notice warn">{lang === 'hi'
+          ? 'अपॉइंटमेंट की ताज़ा जानकारी अभी उपलब्ध नहीं है।'
+          : 'Appointment details will return when the hospital confirms the latest status.'}</p>
+          : active || ended || progress ? <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>
           : <Prepare lang={lang} connected={Boolean(hospital?.connected)}/>}
         {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear this session · new caller'}</button>}
         {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}

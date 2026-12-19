@@ -3,6 +3,7 @@ import re
 
 from returning import spoken
 from knowledge import answer_question
+from natural import spelling
 
 
 REPEAT = re.compile(
@@ -11,8 +12,9 @@ REPEAT = re.compile(
     r"could you say that more slowly|say that again slowly|sorry (?:what was that|can you repeat that)|"
     r"pardon(?: me)?|sorry what(?: was that again)?|(?:sorry )?i (?:didn't|did not) catch that|one more time|"
     r"dobara batao|(?:ek baar )?(?:phir|fir) se (?:boliye|bataiye|bolo|batao)|"
-    r"(?:(?:एक बार|ज़रा|जरा|कृपया) )?(?:फिर(?: से)?|दोबारा|वापस) (?:बोलो|बोलिए|बताओ|बताएं|बताइए|बताइय|बताइये)|"
-    r"(?:प्लीज |प्लीज़ )?रिपीट (?:करें|कीजिए)|दोहराएं)(?: please)?")
+    r"(?:(?:एक बार|ज़रा|जरा|कृपया) )?(?:फिर(?: से)?|दोबारा|वापस) (?:बोलो|बोला|बोलिए|बोलिये|बोलें|बताओ|बताएं|बताइए|बताइय|बताइये)|"
+    r"(?:(?:प्लीज|प्लीज़|please) )?(?:एक बार |ek baar )?(?:रिपीट|repeat) "
+    r"(?:करें|कीजिए|कर दीजिए|कर दो|karo|kar do|kar dijiye)|दोहराएं)(?: please)?")
 DETAILS = re.compile(
     r"(?:which (?:doctor|department|clinic)(?: was that| is that| did i choose)?|who (?:was that|is it with)|"
     r"what (?:time was that|were the options|have i selected|did i choose)|remind me|"
@@ -26,16 +28,55 @@ TIME = r"(?:morning|afternoon|subah|dopahar|सुबह|दोपहर|मॉ�
 CHANGE = re.compile(
     rf"(?:(?:actually|instead|what about|how about|make it|can we do|same doctor|no|नहीं) )?"
     rf"(?:{DAY}(?: {TIME})?|{TIME})(?: instead| please| ko| mein| में| को| प्लीज| प्लीज़)?")
+# Only complete time preferences, after safety screening. Do not feed
+# transliterations into identity, clinical or consent handling.
+TIME_REQUEST = re.compile(
+    r"(?:(?:actually|एक्चुअली|अक्चुअली|no actually) )?"
+    r"(?:(?:mujhe|मुझे|i want|i prefer|(?:i can|i will|i'll) (?:come|go)(?: over)?|"
+    r"(?:(?:आल|अल|एल|इल|आइल|आईल)|आई विल) गो(?: ?(?:ओवर|और))?) )?"
+    rf"(?P<time>{DAY}(?:(?: को| ko)? {TIME})?|{TIME})"
+    r"(?: को| ko| mein| में)?(?: चाहिए| chahiye| चलेगा| works| is fine| ठीक है)?(?: please| प्लीज)?")
+TIME_WORDS = {"मॉर्निग":"morning", "मॉर्निंग":"morning", "आफ्टरनून":"afternoon", "आफ्टरनुन":"afternoon"}
+
+
+def time_preference(raw):
+    # Indic CTC has no Latin alphabet. Only recover the sound of
+    # "tomorrow" inside a complete scheduling phrase. Keep the raw turn.
+    text = spelling(raw)
+    text = re.sub(r"(?<!\S)ट[ुूो]म[ाोॉ]{1,2}रो?(?!\S)", "tomorrow", text)
+    text = " ".join(TIME_WORDS.get(w, w) for w in text.split())
+    request = TIME_REQUEST.fullmatch(text)
+    if not request:
+        # In a self-correction both sides must be complete preferences.
+        # Never cut off a symptom, number or extra instruction at "nahi".
+        pieces = re.split(r" (?:नहीं|नही|nahi|nahin|sorry|सॉरी|i mean) ", text)
+        if len(pieces) == 2 and TIME_REQUEST.fullmatch(pieces[0]):
+            request = TIME_REQUEST.fullmatch(pieces[1])
+    return re.sub(r" (?:को|ko) ", " ", request["time"]) if request else raw
+
+
+def preference_reply(day, period):
+    """Read back the saved preference, never imply that an opening exists."""
+    part = period if period in ("morning", "afternoon") else ""
+    if day:
+        when = day.strftime("%A %B %d")
+        if part:
+            return f"I will check availability for {when} in the {part} after verification."
+        return f"I will check availability for {when} after verification."
+    return f"I will check {part} availability after verification."
+
+
 MOVE_OR_BOOK = re.compile(r"(?:please )?move (?:the |my )?next available appointment")
 CLARIFY = "Do you want a new appointment or to move an existing one? Say book or reschedule."
 NO_CONTEXT = "Please tell me which appointment or department you mean."
 # Entire, neutral utterances only. A symptom or a request for help in the
 # same turn must still reach the normal screening path.
 CONTACT = re.compile(
-    r"(?:hello|hi|hey|namaste|नमस्ते|हेलो|हैलो|are you there|can you hear me|are you listening|"
+    r"(?:(?:(?:जी|हा|हाँ|हां|haan) )?(?:hello|हेलो|हैलो|हलो)(?: (?:hello|हेलो|हैलो|हलो)){0,2}|"
+    r"hi|hey|namaste|नमस्ते|are you there|can you hear me|are you listening|"
     r"i am fine|i'm fine|i am fine thanks|i am fine thank you|main theek hoon|मैं ठीक हूँ|"
     r"aap sun rahe ho|sunai de raha hai|क्या आप सुन रहे हैं|आप सुन रहे हैं|आवाज आ रही है)")
-THANKS = re.compile(r"(?:thanks|thank you|thanks a lot|thank you so much|धन्यवाद|शुक्रिया|shukriya)(?: bye| goodbye)?")
+THANKS = re.compile(r"(?:thanks|thank you|thanks a lot|thank you so much|धन्यवाद|शुक्रिया|shukriya|थैंक ?यू(?: सो मच)?)(?: bye| goodbye)?")
 ALREADY = re.compile(
     r"(?:(?:but )?(?:i|i have|i've) (?:already |just )(?:told you|gave you|said|answered)(?: that| this| it| my (?:number|name|date of birth))?|"
     r"you (?:already |just )?asked (?:me )?that|why are you (?:asking|repeating) (?:that )?again|"
@@ -159,7 +200,8 @@ def language_request(text):
 PAUSE = re.compile(
     r"(?:please )?(?:(?:can you |could you )?(?:give me |wait |hold on |just )?"
     r"(?:a|one) (?:second|sec|minute|moment)|hang on|hold on|let me check|"
-    r"ek (?:minute|second) (?:ruko|rukiye)|एक (?:मिनट|सेकंड|सेकेंड)(?: रुकिए| रुको)?)(?: please)?")
+    r"(?:ek|एक) (?:minute|second|मिनट|सेक(?:े?ं{1,2}ड|ेनड|ण्ड))(?: रुकिए| रुको| ruko| rukiye)?"
+    r")(?: please| प्लीज| प्लीज़)?")
 
 CONTINUE = re.compile(
     r"(?:(?:yes|ok|okay|sure) )?(?:please )?(?:carry on|continue|go on|go ahead|"

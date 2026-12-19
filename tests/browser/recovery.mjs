@@ -34,6 +34,32 @@ try {
   const second = await signIn('/staff',1)
   const wall = await signIn('/wall',0)
   await patient.locator('.call-start').click()
+  // Lose the feed after a plausible snapshot. Old times and positive
+  // staff status must disappear until the server answers again.
+  let phase = 'snapshot'
+  const before = {status:'Staff accepted',phase:'accepted',confirmed:false,language:'en-IN',
+    progress:{clinic:'Synthetic clinic', offer:'2030-01-01T09:30:00'}}
+  await patient.route('**/api/calls/*/transfer', route => {
+    if (phase === 'snapshot') return route.fulfill({json:before})
+    if (phase === 'brokenSlip') return route.fulfill({json:{...before,progress:{
+      booking:{reference:'UNVERIFIED'}, times:{slots:null}}}})
+    if (phase === 'outage') return route.fulfill({json:{...before,status:{}}})
+    return route.continue()
+  })
+  await patient.locator('.slip').getByText('Synthetic clinic').waitFor()
+  phase = 'brokenSlip'
+  await patient.locator('.slip').getByText('Synthetic clinic').waitFor({state:'hidden'})
+  assert.equal(await patient.getByText('UNVERIFIED').count(), 0)
+  await patient.getByText('Staff accepted your request', {exact:true}).first().waitFor()
+  phase = 'outage'
+  await patient.getByText('Checking call status', {exact:true}).waitFor()
+  assert.equal(await patient.locator('.slip').count(),0)
+  assert.equal(await patient.getByText('Staff accepted your request').count(),0)
+  await patient.getByRole('button',{name:'Ask for staff'}).waitFor()
+  phase = 'restored'
+  await patient.getByText('Checking call status', {exact:true}).waitFor({state:'hidden'})
+  await patient.locator('.slip').waitFor()
+  console.log('PASS stale patient status hidden and live polling restored')
   // A 200 with a malformed body is no more evidence than a network failure.
   await patient.route('**/api/calls/*/assist', route => route.fulfill({
     json:{attempt:'synthetic',phase:'unexpected'}

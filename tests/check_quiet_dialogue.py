@@ -37,8 +37,8 @@ def stereo(path):
     return np.concatenate(frames, axis=1)
 
 
-async def segments(samples):
-    detector = silero.VAD.load(min_silence_duration=SPEECH_PAUSE)
+async def segments(samples, *, pause=SPEECH_PAUSE):
+    detector = silero.VAD.load(min_silence_duration=pause)
     stream = detector.stream()
     try:
         for start in range(0, len(samples), 1600):

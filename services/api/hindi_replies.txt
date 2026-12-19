@@ -287,6 +287,11 @@ Yes, I am here. | जी, मैं यहाँ हूँ।
 Was the number correct? | क्या नंबर सही था?
 Was the name correct? | क्या नाम सही था?
 I need this to check the patient record. | मरीज का रिकॉर्ड जाँचने के लिए यह जानकारी चाहिए।
+I will check availability for {day} in the morning after verification. | पहचान की पुष्टि के बाद मैं {day} की सुबह की उपलब्धता देखूँगी।
+I will check availability for {day} in the afternoon after verification. | पहचान की पुष्टि के बाद मैं {day} की दोपहर की उपलब्धता देखूँगी।
+I will check availability for {day} after verification. | पहचान की पुष्टि के बाद मैं {day} की उपलब्धता देखूँगी।
+I will check morning availability after verification. | पहचान की पुष्टि के बाद मैं सुबह की उपलब्धता देखूँगी।
+I will check afternoon availability after verification. | पहचान की पुष्टि के बाद मैं दोपहर की उपलब्धता देखूँगी।
 I will check that time after verification. | पहचान की पुष्टि के बाद मैं उस समय की उपलब्धता देखूँगी।
 We can choose a doctor after verification. | पहचान की पुष्टि के बाद डॉक्टर चुन सकते हैं।
 I will check that choice after verification. | पहचान की पुष्टि के बाद मैं आपकी पसंद के अनुसार देखूँगी।

@@ -6,6 +6,30 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Recorded speech and corrected preferences
+
+API discovery passed 515 tests and voice discovery passed 119. The 81 linked desk tests were rerun after the last spelling fix. These counts overlap.
+
+[Quiet mixed-language replay, failures, timing, data sources and reproducible setup](QUIET_MIXED_CALLS.md).
+
+| Requirement area | Validation and limits |
+| --- | --- |
+| Voice and bilingual recognition | 24 public mixed clips with speech segmentation. The 430 ms baseline had 1,171 word edits and the selected 520 ms setting had 1,169 out of 1,939 words. A 580 ms experiment regressed. |
+| Patient identification, booking and continuity | A 14-turn assembled booking with two recorded human turns and twelve synthetic turns reached a matching patient, doctor, day and time. The more specific Hindi date readback was verified separately. |
+| Human handoff and safety | Four assembled, short, human-recording calls reached staff requests. One misrecognition caused inconsistent prioritization. Follow-up covers explicit injury routing and urgent precedence. No claim of a human connection. |
+
+## Linked visit safety and interrupted calls
+
+[Reproduction, measured results and outstanding failures](RECOVERY_CHECKS.md). Local branch based on 57229bc. These observations supplement the previous scenarios. They are not hospital approval.
+
+| Requirement area | New evidence | Scope |
+| --- | --- | --- |
+| Verification, cancellation and rescheduling | Seven conflicting replies leave the linked appointment unchanged and no live proposal. A mid-transaction expiry prevents a write and replay of the old question. | FastAPI plus PostgreSQL and simulated hospital, `test_hospital_desk.VoiceJourneyTests` |
+| Continuity, privacy and safety | Identity readbacks, interrupted approval, digit collection after a mismatch, wrong-field answers, language changes and urgent overrides. | API and voice suites, simulated lost responses in `test_outcome.DeliveryTests` |
+| Language routing | English decoder selection went from 13/16 to 15/16 clips. Paired English edits fell from 39 to 17 out of 155 words. Total decode time rose 7.1%. The 24 mixed clips still have 1,298 edits for 1,939 reference words. | Offline local recognition, no patient data |
+| Linked voice journeys | The 17-turn switching booking completed and matched the hospital record. The fused reschedule initially failed. Audio and a separate replay of the exact text then reached verification. Final Hindi repeat and urgent follow-up passed. | Local LiveKit and synthetic callers. Final service discovery passed 511 API and 118 voice tests. |
+| Staff and patient recovery | Stale patient search and unavailable transfer updates, routine and urgent help, lost admission and close responses. | Browser fixtures and isolated LiveKit with synthetic media |
+
 ## Quiet mixed-language scheduling and latency
 
 [Recording sources, measured delays, failed attempts, fixes and rerun steps](HINGLISH_TURNS.md)

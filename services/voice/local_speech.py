@@ -197,6 +197,15 @@ def reuse_first_window(model, *, short=False, frames=SHORT_FRAMES):
     return local
 
 
+def english_lead(language, confidence, ranked):
+    """Require strong English support with little competing Hindi evidence."""
+    if language != "en" or confidence < .80 or not ranked:
+        return False
+    scores = dict(ranked)
+    return (scores.get("hi", 1) + scores.get("ur", 1) <= .10
+            and scores.get("en", 0) >= .80)
+
+
 def language_window(samples, normal_frames):
     """Bound only the zero padding for a public Hindi language check.
 
@@ -205,6 +214,40 @@ def language_window(samples, normal_frames):
     """
     seconds = (samples + 15999) // 16000
     return min(normal_frames, max(600, (seconds + 2) * 100))
+
+
+# During a digit prompt we deliberately skip public language detection.
+# A patient can still interrupt in English. Indic CTC has no Latin tokens.
+# A complete phonetic time phrase can request a *local* second reading.
+# Both readings must agree on the day and period. Never accept arbitrary
+# alternate text for a number, person, symptom, negation or confirmation.
+SPOKEN_TIME = re.compile(
+    r"(?:(?:(?:आ|अ|ए|इ|आई)?ल|(?:ई|आई|आइ) विल) गो(?: ?(?:ओवर|और))? )?"
+    r"ट[ुूो ]?म[ाोॉ]{1,2}रो? (आफ्टरन[ूु]न|मॉर्निंग|मॉर्निग)")
+ENGLISH_TIME = re.compile(
+    r"(?:(?:i'll|i will|i can) (?:come|go)(?: over)? |i prefer )?tomorrow (morning|afternoon)")
+
+
+def local_time_readback(text, audio, whisper):
+    """Return English only for concordant, intact time preferences."""
+    match = SPOKEN_TIME.fullmatch(text)
+    if not match or not 16000 <= len(audio) <= 6 * 16000:
+        return None
+    expected = "morning" if match[1].startswith("मॉ") else "afternoon"
+    try:
+        parts, _ = reuse_first_window(whisper, short=True).transcribe(
+            audio, language="en", task="transcribe", beam_size=1,
+            temperature=0.0, condition_on_previous_text=False, max_new_tokens=24)
+        parts = list(parts)
+        if len(parts) != 1 or parts[0].no_speech_prob >= .6:
+            return None
+        candidate = parts[0].text.strip()
+        alternate = ENGLISH_TIME.fullmatch(candidate.lower().rstrip(".!?"))
+        if alternate and alternate[1] == expected:
+            return candidate
+    except (RuntimeError, ValueError, TypeError, IndexError):
+        pass
+    return None
 
 
 class LocalRecognizer(stt.STT):
@@ -221,6 +264,7 @@ class LocalRecognizer(stt.STT):
         self.observe = None
         self.allow_short = lambda: True
         self.allow_private_window = lambda: False
+        self.collecting_digits = lambda: False
         self.public_turn = lambda: False
 
     def set_language(self, code):
@@ -259,6 +303,7 @@ class LocalRecognizer(stt.STT):
             decoder = reuse_first_window(decoder, short=short or private,
                                          frames=PRIVATE_FRAMES if private else SHORT_FRAMES)
         if bilingual:
+            consistent_english = False
             try:
                 # Keep the existing transcription window. When Hindi is
                 # selected the English decoder is usually needed only for
@@ -278,7 +323,15 @@ class LocalRecognizer(stt.STT):
                 # English leads, recheck with the standard transcription
                 # window. Its encoding is reusable for the English decode.
                 if probe is not decoder and detected == "en":
+                    shorter = english_lead(detected, confidence, ranked)
                     detected, confidence, ranked = decoder.detect_language(features=window)
+                    # These are two views of the same sound, not independent
+                    # probabilities. Never add them or change the call's
+                    # reply language on acoustic evidence alone.
+                    # One-word acknowledgements can fool both windows.
+                    # Retain the stronger threshold for short answers.
+                    consistent_english = (len(audio) >= 3 * 16000 and shorter
+                                          and english_lead(detected, confidence, ranked))
                 # Whisper can split support between Hindi and Urdu on Hindi
                 # speech. Only choose the supported Hindi decoder when English
                 # is far behind and Hindi itself has substantial support.
@@ -288,12 +341,18 @@ class LocalRecognizer(stt.STT):
                         detected = "hi"
             except (RuntimeError, ValueError, IndexError, TypeError):
                 detected = None
-            if detected == "hi" or (language == "hi" and not (detected == "en" and confidence >= 0.90)):
+            switch = detected == "en" and (confidence >= .90 or consistent_english)
+            if detected == "hi" or (language == "hi" and not switch):
                 decoder = self.decoder["hi"]
             else:
                 language = "en"
         if isinstance(decoder, IndicHindi):
             text = decoder.transcribe(audio)
+            if (not secondary and not detect_hindi and isinstance(self.decoder, dict)
+                    and "en" in self.decoder and self.collecting_digits()):
+                recovered = local_time_readback(text, audio, self.decoder["en"])
+                if recovered:
+                    return stt.SpeechData(language="en", text=recovered)
             return stt.SpeechData(language="hi", text=text)
         # The bounded background pass needs no word timestamps or sampling retries.
         options = {"temperature":0.0, "max_new_tokens":64} if secondary else {}

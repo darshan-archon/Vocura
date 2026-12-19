@@ -39,6 +39,10 @@ STAFF = re.compile(r"\b(?:interpreter|translator|can(?:not|'t| not) hear (?:the 
                    r"\b(staff|human|nurse|front desk|real person|speak to someone|receptionist se|operator)\b"
                    r"|\b(?:speak|talk) (?:to|with) (?:a |an |the |some )?(?:person|someone|somebody|receptionist|operator|manager)\b"
                    r"|इंसान|कर्मचारी|नर्स|रिसेप्शन (?:पर|से)")
+# A body part with an explicit injury is a staff question even if ASR
+# loses the separate word "pain". Keep urgent and denial checks first.
+LIMB = r"(?:knee|arm|leg|wrist|elbow|shoulder|ankle|foot|hand)"
+INJURY = re.compile(rf"\b(?:hurt (?:my |his |her )?{LIMB}|{LIMB} (?:hurts|is hurting))\b")
 CLINICAL = re.compile(r"\b(dosage|diagnos\w*|symptoms?|treatment|medicat\w*|prescri\w*|pain|fever|dose|bleeding|bukhar|dawai)\b|दर्द|बुखार|दवाई")
 # Questions asking the hospital to interpret, diagnose or advise, however they are framed (also "does the guide say ...").
 CLINICAL_QUESTION = re.compile(
@@ -89,6 +93,6 @@ def handoff_reason(text):
         return "Urgency or distress"
     if STAFF.search(text):
         return "Caller requested staff"
-    if matches or CLINICAL.search(text) or CLINICAL_QUESTION.search(text):
+    if matches or CLINICAL.search(text) or INJURY.search(text) or CLINICAL_QUESTION.search(text):
         return "Clinical question for staff"
     return None

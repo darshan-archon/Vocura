@@ -18,7 +18,9 @@ from providers import ProviderError, check_startup
 # Loading the trust store on the audio loop can stall takeover callbacks.
 # Share only TLS configuration. Each request still has its own client.
 SERVICE_TLS = httpx.create_ssl_context()
-SPEECH_PAUSE = 0.43  # start local decoding earlier, keep final turn boundary and digit patience
+# A 430 ms gap split a natural mid-phrase hesitation into two unrelated
+# transcripts. Keep the 1.1 s final turn boundary and separate digit pause.
+SPEECH_PAUSE = 0.52
 HOLD_AFTER = 4.0  # Only fill an unusually long wait, at most once per call.
 HOLD = ("One moment, please.", "एक पल रुकिए।")
 
@@ -489,6 +491,8 @@ async def entry(ctx: agents.JobContext):
         recognizer.allow_private_window = lambda: (
             receptionist.transfer_known and receptionist.transfer_phase is None
             and not receptionist.media_paused and (receptionist.private or receptionist.awaiting_digits))
+        recognizer.collecting_digits = lambda: (
+            receptionist.awaiting_digits and recognizer.allow_private_window())
         recognizer.allow_short = lambda: (receptionist.transfer_known and not receptionist.private
                                          and not receptionist.awaiting_digits)
     if getattr(recognizer, "cloud", None) is not None:

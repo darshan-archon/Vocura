@@ -91,7 +91,10 @@ PHRASES = [
 # spend a code or select a person, time or clinic. Do not drop trailing words.
 VISIT = rf"(?:appointment|{SPOKEN_APPOINTMENT}|अपॉइंटमेन्ट|अपॉइंटमें|अपॉइंटमैंट|बुकिंग|booking)"
 MOVE_WORD = r"र[िी] ?शेड्य[ूु]ल"
-UNRESOLVED_MOVE = re.compile(rf"(?<!\S)(?:{MOVE_WORD}|र शेड्यूल)(?!\S)")
+# A clipped "re" can be joined to the preceding noun (ट्र) as
+# well as separated by whitespace. Neither supplies unambiguous consent.
+CLIPPED_MOVE = r"(?: र|्?र) शेड्य[ूु]ल"
+UNRESOLVED_MOVE = re.compile(rf"(?:(?<!\S){MOVE_WORD}|(?<!\S)र शेड्य[ूु]ल|ट्?र शेड्य[ूु]ल)(?!\S)")
 PLEASE = r"(?:(?:please|प्लीज|प्लीज़|कृपया|kripya) )?"
 OWNER = r"(?:(?:i want to|i need to|मुझे|मुझी|mujhe|मेरा|मेरी|mera|meri|my|अपना|apna|अपनी|apni|एक|ek|an) ){0,2}"
 DO = r"(?:kar do|karo|karna hai|karni hai|karwana hai|kar dijiye|karein|करना है|करनी है|कर दो|कर दीजिए|कर दीजिये|करें|करो|करवानी है|करवाना है)"
@@ -103,7 +106,9 @@ MIXED_REQUESTS = [
     (rf"{VISIT} (?:chahiye|चाहिए|लेना है|lena hai)", "book the next available appointment"),
     # Requests for an existing visit are not requests for a new slot.
     # Match both scripts at word boundaries, including a single greeting.
-    (rf"{VISIT} (?:कब|kab|कितने बजे|kitne baje) (?:है|hai)", "check my appointment"),
+    # Local ASR can hear मेरी as बेरी. Only accept it in the full
+    # appointment-time question, never substitute a caller's name.
+    (rf"(?:बेरी )?{VISIT} (?:कब|kab|कितने बजे|kitne baje) (?:है|hai)", "check my appointment"),
     (rf"{VISIT} (?:reschedule|{MOVE_WORD}|शिफ्ट|shift|change|चेंज) {DO}", "reschedule"),
     (rf"(?:{VISIT}|time|समय|samay|टाइम) (?:बदलना है|बडलना है|वदलना है|बदल दीजिए|badalna hai|badal do|badal dijiye)", "reschedule"),
     (rf"{VISIT} (?:cancel|कैंसल|कैंसिल|रद्द) {DO}", "cancel my appointment"),
@@ -126,7 +131,7 @@ NUMBERS.update({"जीरो":"0","ज़ीरो":"0","पाँच":"5","छ
 def unclear_schedule(words):
     # A clipped "re-" can leave "schedule". Ask, without silently starting a
     # booking or treating the fragment as proof of an existing appointment.
-    if re.fullmatch(GREETING + PLEASE + OWNER + VISIT + r" र शेड्यूल " + DO, spelling(words)):
+    if re.fullmatch(GREETING + PLEASE + OWNER + VISIT + CLIPPED_MOVE + " " + DO, spelling(words)):
         return True
     return bool(re.fullmatch(
         r"my (?:appointment|booking) (?:will )?schedule|"

@@ -103,6 +103,13 @@ def pending_menu(db, call):
 
 
 def position(words):
+    # Prefer the exact roster position only after the roster was read.
+    # No automatic doctor selection outside the pending menu.
+    spoken = re.fullmatch(
+        r"(?:(?:प्लीज|please) )?(फर्स्ट|सेकंड|थर्ड|first|second|third|पहले|दूसरे|तीसरे)"
+        r"(?: वाले| वाला| wale| wala)? (?:डॉक्टर|doctor|dr)(?: प्लीज| please)?", natural.spelling(words))
+    if spoken:
+        return {"फर्स्ट":0, "सेकंड":1, "थर्ड":2, **INDEX}[spoken[1]]
     match = POSITION.fullmatch(words)
     return INDEX[match[1]] if match else None
 

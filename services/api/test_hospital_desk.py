@@ -74,6 +74,14 @@ class ParsingTests(unittest.TestCase):
             self.assertFalse(hospital_desk.agreed(said) or hospital_desk.NO.fullmatch(said), said)
         self.assertEqual(hospital_desk.full_name("no it is meera joshi"), "Meera Joshi")
 
+    def test_approval_is_specific_to_the_requested_change(self):
+        for operation, other, explicit in (("cancel","move","yes cancel it"), ("move","cancel","yes move it")):
+            for words in ("yes","yes please","yes confirm","जी हाँ सही है",explicit):
+                self.assertTrue(hospital_desk.change_consent(operation,words))
+            self.assertFalse(hospital_desk.change_consent(other, explicit))
+            for unclear in ("yes keep it","yes i think","yes book it","same please","yes do not cancel"):
+                self.assertFalse(hospital_desk.change_consent(operation,unclear))
+
     def test_directions_are_not_account_requests(self):
         self.assertIsNone(hospital_desk.purpose_of("where do i pay my bill"))
         self.assertEqual(hospital_desk.purpose_of("bill status"), "bill")
@@ -215,6 +223,19 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("Which department", self.turn("2 April 1985"))
         self.assertEqual(self.db.execute("SELECT his_patient,period FROM calls WHERE id=%s",
                                         (self.call,)).fetchone(), (patient,"morning"))
+
+    def test_action_words_cannot_acknowledge_an_identity_readback(self):
+        self.new_call(patient=False)
+        self.turn("book an appointment")
+        self.turn("96" + str(uuid4().int)[:8])
+        self.spoken("yes book it")
+        self.assertEqual(hospital_desk.session(self.db,self.call)[0], "confirm_phone")
+        self.assertIn("full name",self.turn("yes"))
+        self.turn("Meera Joshi")
+        self.spoken("yes move it")
+        row = hospital_desk.session(self.db,self.call)
+        self.assertEqual((row[0],row[5]), ("confirm_name","Meera Joshi"))
+        self.assertIn("date of birth", self.turn("yes that's right"))
 
     def test_readback_confirmation_is_specific_to_the_pending_field(self):
         self.assertFalse(hospital_desk.readback_yes("confirm_name", "yes that is my number"))
@@ -406,6 +427,22 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertNotEqual(self.hospital.appointments[key]["slot_id"], slot["id"])
         self.assertEqual(len([a for a in self.hospital.appointments.values() if a["patient_id"] == patient]), 1)
 
+    def test_fused_move_fragment_must_not_start_a_second_booking(self):
+        self.intent.side_effect = AssertionError("unexpected intent classification")
+        phrase = "प्लीज़ मेरा अपॉइं्टमेट्र शेड्यूल कर दीजिए"
+        for fragment in (phrase, "मेरा अपॉइंटमेंटर शेड्युल कर दो"):
+            self.new_call("hi-IN", patient=False)
+            reply = self.spoken(fragment)
+            self.assertIn("जानना चाहते हैं या बदलना", reply["reply"])
+            self.assertFalse(reply["awaiting_digits"])
+            self.assertIsNone(hospital_desk.session(self.db,self.call))
+            self.assertIn("मोबाइल",self.spoken("मेरा अपॉइंटमेंट बदलना है")["reply"])
+            self.assertEqual(hospital_desk.session(self.db,self.call)[1],"reschedule")
+            self.assertTrue(self.spoken(fragment + " मेरे सीने में दर्द है")["triage"])
+        self.new_call("hi-IN",patient=False)
+        self.assertIn("मोबाइल",self.spoken("हेलो बेरी अपॉइंटमेंट कब है")["reply"])
+        self.assertEqual(hospital_desk.session(self.db,self.call)[1],"check")
+
     def test_clipped_move_prompts_before_verification_and_never_masks_warning(self):
         self.intent.side_effect = AssertionError("unexpected model call")
         self.new_call("hi-IN", patient=False)
@@ -431,8 +468,18 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("मोबाइल", self.spoken("actually मंडे morning please")["reply"])
         self.assertEqual(preference(), (1, "morning", clinic))
 
+    def test_local_department_variant_still_screens_the_full_request(self):
+        self.new_call(language="hi-IN", patient=False)
+        self.intent.side_effect = AssertionError("plain booking should not need a model")
+        words = "मुझे जनरल मेडिसम का अपॉं्टमेंट चाहिए"
+        self.assertIn("मोबाइल", self.spoken(words)["reply"])
+        self.assertEqual(self.db.execute("""SELECT purpose,stage FROM hospital_sessions
+            WHERE call_id=%s""", (self.call,)).fetchone(), ("book","phone"))
+        self.assertTrue(self.spoken(words + " मेरे सीने में दर्द है")["triage"])
+
     def test_plain_spoken_hindi_request_needs_no_model(self):
-        for phrase in ("मुझे कल डॉक्टर का अपॉंटमेंट चाहिए", "Hello, mujhe kal doctor ka appointment chahiye"):
+        for phrase in ("मुझे कल डॉक्टर का अपॉंटमेंट चाहिए", "मुझे कल डॉक्टर का अपॉं्टमेेंट चाह दे",
+                       "मुझे कल डॉपटर का अपॉइं्टमेंट चाहिए", "Hello, mujhe kal doctor ka appointment chahiye"):
             self.new_call(language="hi-IN", patient=False)
             self.intent.side_effect = AssertionError("plain booking should not need a model")
             self.assertIn("मोबाइल", self.turn(phrase))
@@ -457,6 +504,76 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(self.db.execute("SELECT failures FROM hospital_sessions WHERE call_id=%s",
                                         (self.call,)).fetchone()[0],0)
         self.assertTrue(self.turn_full("एक बार फिर बताइए मेरे सीने में दर्द है")["triage"])
+
+    def test_local_repeat_variant_does_not_spend_a_phone_attempt(self):
+        self.new_call(language="hi-IN", patient=False)
+        self.intent.side_effect = AssertionError("no model for a bounded repeat")
+        self.spoken("मुझे कल डॉक्टर का अपॉइंटमेंट चाहिए")
+        for phrase in ("फिर से बोला", "दोबारा बोलिये", "एक बार फिर बोलें"):
+            result = self.spoken(phrase)
+            self.assertIn("मोबाइल",result["reply"])
+            self.assertTrue(result["awaiting_digits"])
+        row = hospital_desk.session(self.db,self.call)
+        self.assertEqual((row[0],row[8]),("phone",0))
+        self.assertTrue(self.spoken("फिर से बोला मेरे सीने में दर्द है")["triage"])
+
+    def test_quiet_hinglish_booking_repairs_across_script_and_private_fields(self):
+        self.new_call("hi-IN",patient=False)
+        self.intent.side_effect = AssertionError("do not classify a complete administrative phrase")
+        self.assertIn("मदद",self.spoken("हैलो हैलो")["reply"])
+        self.assertIn("मोबाइल",self.spoken("नमस्ते मुझे कल जनरल मेडिसिन में अपॉइंटमेंट बुक करनी है")["reply"])
+        for words in ("I'll go over tomorrow afternoon", "आल गो ओवर टूमारो आफ्टरनून",
+                      "एल गो ओवर टूमारो आफ्टरनून", "आई विल गो ओवर टोमोरो आफ्टरनून",
+                      "अल गो टुमार आफ्टरनून", "आई विल गोओवर टुमारो आफ्टरनून", "mujhe kal ko afternoon mein chahiye"):
+            self.assertIn("दोपहर की उपलब्धता", self.spoken(words)["reply"])
+            self.assertEqual(self.db.execute("""SELECT period,preferred_date=
+                (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date+1 FROM calls WHERE id=%s""",
+                (self.call,)).fetchone(), ("afternoon",True))
+        for text in ("एक सेकेनड प्लीज़","एक सेकेंंड प्लीज़","एक सेकंड प्लीज"):
+            self.assertIn("आराम", self.spoken(text)["reply"])
+        self.assertIn("मोबाइल",self.spoken("प्लीज़ एक बार रिपीट कर दीजिए")["reply"])
+        answer = self.spoken("एक्चुअली मुझे फ़्राइडे मॉर्निंग में चाहिए")
+        self.assertIn("शुक्रवार",answer["reply"])
+        self.assertIn("सुबह की उपलब्धता",answer["reply"])
+        self.assertTrue(answer["awaiting_digits"])
+        self.assertEqual(self.db.execute("SELECT period,extract(isodow FROM preferred_date) FROM calls WHERE id=%s",
+                                        (self.call,)).fetchone(),("morning",5))
+        row = hospital_desk.session(self.db,self.call)
+        self.assertEqual((row[0],row[8]),("phone",0))
+        self.assertTrue(self.spoken("एक सेकंड प्लीज़ मुझे सांस नहीं आ रही")["triage"])
+
+    def test_two_part_time_correction_cannot_drop_urgent_words_or_select_a_slot(self):
+        self.new_call("hi-IN",patient=False)
+        self.intent.side_effect = AssertionError("no model for a bounded time correction")
+        self.spoken("मुझे जनरल मेडिसिन का अपॉइंटमेंट चाहिए")
+        for text in ("kal morning nahi friday afternoon chahiye",
+                     "कल मॉर्निंग नहीं फ़्राइडे को आफ्टरनून में चाहिए"):
+            result = self.spoken(text)
+            self.assertIn("शुक्रवार", result["reply"])
+            self.assertIn("दोपहर की उपलब्धता", result["reply"])
+            self.assertTrue(result["awaiting_digits"])
+            self.assertFalse(self.offered())
+        self.assertTrue(self.spoken("कल मॉर्निंग नहीं फ़्राइडे को आफ्टरनून में चाहिए मुझे सांस नहीं आ रही")["triage"])
+
+    def test_injury_report_survives_lost_pain_word_and_preserves_emergency_priority(self):
+        self.intent.side_effect = AssertionError("do not await the model for an explicit injury")
+        for text in ("The plane from my hurt knee was agonizing", "I hurt my ankle", "my knee hurts"):
+            self.new_call(patient=False)
+            self.spoken(text)
+            self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s",
+                                             (self.call,)).fetchone()[0], "Clinical question for staff")
+        self.new_call(patient=False)
+        self.assertTrue(self.spoken("I hurt my ankle and I cannot breathe")["triage"])
+
+    def test_mixed_ordinal_requires_the_exact_menu_and_separate_consent(self):
+        self.new_call("hi-IN")
+        self.assertIn("पहला डॉक्टर",self.spoken("जनरल मेडिसिन")["reply"])
+        self.assertIn("पहला डॉक्टर",self.spoken("फ़र्स्ट वाले डॉक्टर प्लीज़",interrupted=True)["reply"])
+        self.assertFalse(self.offered())
+        self.assertIn("पुष्टि",self.spoken("फ़र्स्ट वाले डॉक्टर प्लीज़")["reply"])
+        self.assertTrue(self.offered())
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        self.assertTrue(self.spoken("हैलो हैलो मेरे सीने में दर्द है")["triage"])
 
     def test_hindi_repeats_do_not_become_registration_answers(self):
         self.new_call(language="hi-IN", patient=False)
@@ -773,6 +890,121 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertNotEqual(self.hospital.appointments[appointment]["slot_id"], slot["id"])
         self.assertEqual(self.hospital.slots[slot["id"]]["status"], "open")
 
+    def test_change_purpose_preserves_verification_and_replaces_request(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        sent = len(self.hospital.messages)
+        self.turn("book an appointment")
+        self.turn(phone)
+        self.turn("move my appointment to friday")
+        row = self.db.execute("SELECT purpose, stage, request, phone, failures FROM hospital_sessions WHERE call_id=%s",
+                              (self.call,)).fetchone()
+        self.assertEqual(row, ("reschedule","confirm_phone","move my appointment to friday",phone,0))
+        self.assertIn("date of birth", self.turn("yes"))
+        self.assertIn("date of birth", self.turn("check my appointment"))
+        self.assertIn("no upcoming appointments", self.turn("2 april 1985"))
+        self.assertEqual(len(self.hospital.messages),sent)
+
+    def test_failed_dob_response_retains_digit_mode_and_transcript_privacy(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.identify(phone)
+        miss = self.spoken("1 january 1980")
+        self.assertIn("does not match", miss["reply"])
+        self.assertTrue(miss["awaiting_digits"])
+        self.spoken("april second nineteen eighty five")
+        self.assertEqual(self.db.execute("SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
+                                        (self.call,)).fetchone()[0], "(date of birth)")
+
+    def test_worker_recovery_and_interrupted_readback_cannot_accept_unheard_number(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.spoken("book an appointment")
+        key = str(uuid4())
+        body = {"call_id": self.call, "turn_id": key, "text": phone, "bilingual": True}
+        readback = self.client.post("/internal/turn", headers=SERVICE, json=body).json()
+        self.assertTrue(readback["pending_offer"])
+        params = {"turn_id": key, "voice": "true"}
+        path = f"/internal/calls/{self.call}/outcome"
+        recovered = self.client.get(path, headers=SERVICE, params=params).json()
+        for field in ("language","pending_offer","awaiting_digits","reply","triage"):
+            self.assertEqual(recovered[field],readback[field])
+        self.spoken("that's my number", interrupted=True)
+        self.assertEqual(self.db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone()[0], "confirm_phone")
+        self.assertIn("date of birth",self.turn("yes"))
+        stale = self.client.get(path, headers=SERVICE, params=params).json()
+        self.assertFalse(stale["reply"])
+        self.assertTrue(stale["awaiting_digits"])
+
+    def test_conflicting_assent_never_changes_an_existing_appointment(self):
+        for command, reply in (
+            ("cancel my appointment","yes keep it as it is"),
+            ("cancel my appointment","yes move it"),
+            ("cancel my appointment","yes book it"),
+            ("cancel my appointment","haan rehne do"),
+            ("reschedule","yes cancel it"),
+            ("reschedule","yes keep it"),
+            ("reschedule","हाँ रद्द कर दो"),
+        ):
+            with self.subTest(command=command, reply=reply):
+                patient, phone = self.known_caller()
+                slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
+                key = self.hospital.make(slot["id"], patient, "new", "front desk", None)
+                hospital_link_step()
+                self.new_call(patient=False)
+                self.identify(phone, ask=command)
+                self.turn("2 april 1985")
+                code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+                self.assertTrue(self.spoken(code)["pending_offer"])
+                self.spoken(reply)
+                self.assertEqual(self.hospital.appointments[key]["status"], "booked")
+                self.assertEqual(self.hospital.appointments[key]["slot_id"],slot["id"])
+                self.assertFalse(self.db.execute("""SELECT 1 FROM hospital_sessions
+                    WHERE call_id=%s AND stage IN ('move','cancel')""",(self.call,)).fetchone())
+
+    def test_language_switch_and_staff_request_retire_cancellation_safely(self):
+        patient, phone = self.known_caller()
+        slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
+        key = self.hospital.make(slot["id"], patient, "new", "front desk", None)
+        hospital_link_step()
+        self.new_call(patient=False)
+        self.identify(phone, ask="cancel my appointment")
+        self.turn("2 april 1985")
+        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        self.assertTrue(self.spoken(code)["pending_offer"])
+        self.assertIn("रद्द कर दूँ", self.spoken("Can we speak in Hindi please")["reply"])
+        self.assertIn("रद्द कर दूँ", self.spoken("yes cancel my appointment", interrupted=True)["reply"])
+        self.assertTrue(self.spoken("I cannot breathe")["triage"])
+        self.assertEqual(self.db.execute("""SELECT stage,target,code_digest,new_slot FROM hospital_sessions
+            WHERE call_id=%s""",(self.call,)).fetchone(), ("done",None,None,None))
+        self.assertEqual(self.hospital.appointments[key]["status"], "booked")
+
+    def test_repeat_during_a_change_keeps_exact_choice_and_does_not_consent(self):
+        for command in ("cancel my appointment","reschedule"):
+            with self.subTest(command=command):
+                patient, phone = self.known_caller()
+                slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
+                key = self.hospital.make(slot["id"], patient, "new", "front desk", None)
+                hospital_link_step()
+                self.new_call(patient=False)
+                self.identify(phone, ask=command)
+                self.turn("2 april 1985")
+                code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+                prompt = self.spoken(code)
+                self.assertTrue(prompt["pending_offer"])
+                self.assertEqual(self.spoken("could you please repeat that")["reply"],prompt["reply"])
+                self.assertIn("stopped speaking", self.spoken("yes",interrupted=True)["reply"])
+                self.assertEqual(self.spoken("please repeat")["reply"],prompt["reply"])
+                self.assertEqual(self.hospital.appointments[key]["status"],"booked")
+                self.assertEqual(self.hospital.appointments[key]["slot_id"],slot["id"])
+                self.db.execute("UPDATE hospital_sessions SET code_until=now()-interval '1 second' WHERE call_id=%s",
+                                (self.call,))
+                self.assertIn("no longer be changed",self.spoken("please repeat")["reply"])
+                self.turn("yes")
+                self.assertEqual(self.hospital.appointments[key]["status"],"booked")
+                self.assertEqual(self.hospital.appointments[key]["slot_id"],slot["id"])
+
     def test_cancelling_needs_the_code_sent_to_the_phone_on_record(self):
         patient, phone = self.known_caller()
         slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
@@ -793,6 +1025,32 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertNotEqual(self.hospital.appointments[appointment]["status"], "cancelled")
         self.assertEqual(self.turn("yes"), "Your appointment is cancelled.")
         self.assertEqual(self.hospital.appointments[appointment]["status"], "cancelled")
+
+    def test_change_expiry_is_checked_inside_the_open_transaction(self):
+        patient, phone = self.known_caller()
+        slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
+        key = self.hospital.make(slot["id"], patient, "new", "front desk", None)
+        hospital_link_step()
+        self.new_call(patient=False)
+        self.identify(phone, ask="cancel my appointment")
+        self.turn("2 april 1985")
+        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        body = {"call_id":self.call, "turn_id":str(uuid4()), "text":code, "bilingual":True}
+        self.assertTrue(self.client.post("/internal/turn", headers=SERVICE, json=body).json()["pending_offer"])
+        with self.db.transaction():
+            self.assertTrue(hospital_desk.verified_visit(self.db,self.call,patient,key))
+            self.db.execute("UPDATE hospital_sessions SET code_until=now()+interval '10 ms' WHERE call_id=%s",
+                            (self.call,))
+            self.db.execute("SELECT pg_sleep(0.02)")
+            self.assertIsNone(hospital_desk.verified_visit(self.db,self.call,patient,key))
+        replay = self.client.post("/internal/turn", headers=SERVICE, json=body).json()
+        recovered = self.client.get(f"/internal/calls/{self.call}/outcome", headers=SERVICE,
+                                    params={"turn_id":body["turn_id"],"voice":"true"}).json()
+        for result in (replay, recovered):
+            self.assertIn("requires current verification",result["reply"])
+            self.assertFalse(result["pending_offer"])
+        self.assertIn("no longer be changed",self.turn("yes"))
+        self.assertEqual(self.hospital.appointments[key]["status"],"booked")
 
     def test_expired_verification_code_cannot_authorize_a_change(self):
         _, phone = self.known_caller()

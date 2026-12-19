@@ -1008,6 +1008,7 @@ def request_handoff(db, call_id, reason):
         ON CONFLICT DO NOTHING""", (call_id, reason, summary, Jsonb(context))).rowcount:
         audit.record(db, call_id, "handoff.requested", reason=reason)
     db.execute("UPDATE calls SET paused=true,offered=NULL WHERE id=%s", (call_id,))
+    hospital_desk.retire_change(db, call_id)
     db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
     if reason == triage.UNCLEAR:
         triage.assign(db, call_id, uncertain=True)
@@ -1232,9 +1233,10 @@ def direct_response(db, call, raw, offered):
                 # against these preferences only after the identity step.
                 day, period = natural.when(raw, datetime.now(ZoneInfo("Asia/Kolkata")).date())
                 if day or period:
-                    db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date),
-                        period=coalesce(%s,period) WHERE id=%s""", (day, period, call))
-                    return "I will check that time after verification. " + question
+                    selected, period = db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date),
+                        period=coalesce(%s,period) WHERE id=%s RETURNING preferred_date,period""",
+                        (day, period, call)).fetchone()
+                    return conversation.preference_reply(selected, period) + " " + question
             # A real patient's name can be identical to a doctor's. Never
             # treat a person's name answer as a change of clinic.
             selecting = row[0] in ("phone", "confirm_phone", "dob", "new_dob")
@@ -1320,6 +1322,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         prefix = "Of course. "
         if offered:
             return prefix + conversation.repeat_selection(db, turn.call_id, offered)
+        if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
+            return prefix + hospital_desk.turn(db, turn, "repeat", target, request_handoff)
         question = direct_response(db, turn.call_id, "please repeat", None)
         if not question and previous.endswith(VERIFY):
             question = VERIFY
@@ -1345,11 +1349,16 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 "I have not sent a cancellation request.")
     if (not paused and turn.interrupted and not turn.typed
             and (words in CONFIRM or hospital_desk.agreed(words)
+                 or any(hospital_desk.readback_yes(stage, words) for stage in ("confirm_phone","confirm_name"))
+                 or any(hospital_desk.change_consent(stage, words) for stage in ("move","cancel"))
                  or words in {"yes confirm to cancel", "confirm to cancel"})):
         # A caller responding before the prompt finished may be acknowledging
         # a partial statement. Never interpret that as consent to a write.
         if offered:
             return conversation.repeat_selection(db, turn.call_id, offered)
+        if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
+            question = hospital_desk.turn(db, turn, "repeat", language, request_handoff)
+            return "I stopped speaking. " + question
         return conversation.INTERRUPTED
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
@@ -1432,9 +1441,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             selected_doctor = group[index][2]
         # Preserve the original text for safety, audit and idempotent delivery.
         # Only reduce an exact two-part correction after screening both parts.
+        raw = conversation.time_preference(raw)
         replacement = conversation.REPLACEMENT.fullmatch(raw)
         if replacement:
             raw = replacement["new"]
+        if (conversation.REPEAT.fullmatch(raw) and hospital_link.connected()
+                and hospital_desk.pending_change(db, turn.call_id)):
+            return hospital_desk.turn(db, turn, "repeat", language, request_handoff)
         clarification = direct_response(db, turn.call_id, raw, offered)
         if clarification is not None:
             return clarification
@@ -1647,7 +1660,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         matches = natural.mentioned_clinics(rows, scheduling_words)
         unknown_doctor = natural.unknown_doctor(scheduling_words, matches)
         named_request = natural.names_unknown_place(scheduling_words)
-        asked_day, asked_period = natural.when(clean(turn.text) if follow_time else words,
+        asked_day, asked_period = natural.when(raw if follow_time else words,
                                               datetime.now(ZoneInfo("Asia/Kolkata")).date())
         if len(matches) > 1 and len({row[3] for row in matches}) == 1:
             # One department with several doctors: offer whoever is free first.
@@ -1784,15 +1797,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
 
 
 def stale_session(db, call):
-    """True when the call's verified session no longer matches a live grant or its intake handler."""
+    """A stored reply cannot outlive its verification or intake handler."""
     return db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s) OR EXISTS(SELECT 1 FROM calls WHERE id=%s AND identity_disputed)
+        OR EXISTS(SELECT 1 FROM hospital_sessions h WHERE h.call_id=%s AND h.stage IN ('cancel','move')
+            AND (h.code_digest IS DISTINCT FROM 'verified' OR h.code_until IS NULL OR h.code_until<=clock_timestamp()))
         OR EXISTS(SELECT 1 FROM return_sessions r WHERE r.call_id=%s
             AND r.access_id IS NOT NULL AND NOT EXISTS (
                 SELECT 1 FROM caller_access a JOIN demo_patients p USING(patient_no)
                 LEFT JOIN intake i ON i.call_id=p.origin_call WHERE a.id=r.access_id AND a.used_by=r.call_id
                 AND NOT a.revoked AND a.expires_at>clock_timestamp()
                 AND (r.purpose<>'intake' OR i.handling_call=r.call_id)))""",
-        (call, call, call, call)).fetchone()[0]
+        (call, call, call, call, call)).fetchone()[0]
 
 
 @app.post("/internal/turn")
@@ -1897,6 +1912,24 @@ def turn_once(turn, started):
     raise need
 
 
+def voice_controls(db, call, reply, triage, *, recovering=None):
+    """Return live controls for a committed turn, including after a dropped HTTP response."""
+    language, offered, stage, latest, paused = db.execute("""SELECT c.language, c.offered IS NOT NULL,
+        CASE WHEN s.stage NOT IN ('cancel','move') OR (s.code_digest='verified' AND s.code_until>clock_timestamp())
+             THEN s.stage END,
+        CASE WHEN %s THEN (SELECT t.turn_id FROM turns t WHERE t.call_id=c.id ORDER BY t.at DESC LIMIT 1) END,
+        c.paused OR c.closed_at IS NOT NULL
+        FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",
+        (recovering is not None, call)).fetchone()
+    # A superseded reply must not re-enable digit mode for a later field.
+    digits = stage in ("phone","dob","new_dob","code") or (
+        recovering in (None, latest) and reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS))
+    confirm = offered or stage in ("confirm_phone","confirm_name","move","cancel")
+    controls = {"language":language, "pending_offer":bool(confirm and not paused and not triage),
+                "awaiting_digits":bool(digits and not paused), "triage":bool(triage)}
+    return controls, recovering is not None and (latest != recovering or (paused and not triage))
+
+
 def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
     recent, used, version, received = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
         count(*) FILTER (WHERE decided_by = 'model'), count(*), clock_timestamp() FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
@@ -1960,13 +1993,20 @@ def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
                     and not previous.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)):
                 db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
                 state = (*state[:2], target)
+        # Keep the question context from before this answer advanced the
+        # workflow. Retry wording and intervening asides can omit the field.
+        stage = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s",(turn.call_id,)).fetchone()
+        privacy_prompt = previous
+        if (stage and stage[0] in ("code","dob","new_dob","phone")
+                and not previous.endswith(hospital_desk.DIGIT_PROMPTS)):
+            privacy_prompt = hospital_desk.REASK[stage[0]]
         reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
         if other_screen and not reply and not finishing:
             reply = "Your requests overlapped. I have asked staff to check. No new booking was made."
         # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
         db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at) VALUES (%s,%s,%s,%s,
             (SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s)""",
-            (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, previous),
+            (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, privacy_prompt),
              model_memory.decided.get(),round((time.monotonic()-started)*1000),received))
     reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
     fallback_after = None
@@ -1974,14 +2014,15 @@ def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
     is_triage = bool(handoff and handoff[1])
     if reply and handoff and not is_triage:
         fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
-    language = state[2]
-    control = {}
-    if turn.bilingual:
-        language, pending_offer = db.execute("SELECT language, offered IS NOT NULL FROM calls WHERE id=%s",
-                                             (turn.call_id,)).fetchone()
-        control = {"language": language, "pending_offer": pending_offer and not handoff}
-    return {**control, "reply": localize(reply) if language == "hi-IN" else reply, "fallback_after": fallback_after,
-        "triage": is_triage, "awaiting_digits": reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)}
+    control, superseded = voice_controls(db, turn.call_id, reply, is_triage,
+                                          recovering=turn.turn_id if turn.bilingual and prior else None)
+    language = control["language"]
+    if superseded:
+        reply = ""
+    if not turn.bilingual:
+        control.pop("language")
+        control.pop("pending_offer")
+    return {**control, "reply": localize(reply) if language == "hi-IN" else reply, "fallback_after": fallback_after}
 
 
 NOT_CONFIRMED = ("I could not confirm the outcome of that request. I will not make another booking on my own. "
@@ -1990,7 +2031,7 @@ STILL_PROCESSING = "Your request is still being processed. " + NOT_CONFIRMED.spl
 
 
 @app.get("/internal/calls/{call}/outcome")
-def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
+def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header(), voice: bool = False):
     """What became of a turn whose HTTP response the voice worker never received.
 
     succeeded/failed: a booking attempt committed with the turn, so its stored reply is the answer.
@@ -2028,6 +2069,13 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header()):
             reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
         else:
             reply = NOT_CONFIRMED
+        if voice and turn:
+            urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
+                AND resolved_at IS NULL""",(call,)).fetchone()
+            controls, superseded = voice_controls(db, call, reply, urgent, recovering=turn_id)
+            if superseded:
+                reply = ""
+            return {"status":status, "reply":localize(reply) if controls["language"]=="hi-IN" else reply, **controls}
         return {"status": status, "reply": say(reply)}
 
 
@@ -2513,6 +2561,7 @@ def handback(call: UUID,user=Depends(operator)):
             raise HTTPException(409,"Safety check still in progress")
         if not archive_resolved(db, call):
             raise HTTPException(409,"Resolve the handoff before returning to AI")
+        hospital_desk.retire_change(db, call)
         db.execute("UPDATE calls SET paused=false WHERE id=%s",(call,))
         audit.record(db,call,"handoff.handback",by=user["username"])
     return {"status":"Returned to AI"}

@@ -269,6 +269,33 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         for seconds in range(2, 28):
             self.assertGreaterEqual(language_window(seconds * 16000, 3000), 100 * (seconds + 2))
 
+    def test_local_time_readback_requires_agreement_and_whole_phrases(self):
+        from local_speech import local_time_readback
+        from unittest.mock import Mock, patch
+
+        turn = "ई विल गो ओवर ट मारो आफ्टरनून"
+        with patch("local_speech.reuse_first_window") as window:
+            decode = window.return_value.transcribe
+            for phrase in ("हाँ", turn+" नहीं", "नौ आठ "+turn, turn+" सांस नहीं आ रही", "कल"):
+                self.assertIsNone(local_time_readback(phrase, bytes(32000), None))
+            decode.assert_not_called()
+            for candidate in ("Yes", "Tomorrow morning", "Tomorrow afternoon I cannot breathe", "Not tomorrow afternoon"):
+                decode.return_value = ([Mock(no_speech_prob=.02, text=candidate)],None)
+                self.assertIsNone(local_time_readback(turn, bytes(32000), None))
+            decode.return_value = ([Mock(no_speech_prob=.02, text="I'll go over tomorrow afternoon.")], None)
+            for phrase in (turn, "ल गो ओवर ट मारो आफ्टरनून", "ई विल गो ओवर टमारो आफ्टरनून"):
+                self.assertEqual(local_time_readback(phrase, bytes(32000), None), "I'll go over tomorrow afternoon.")
+            decode.side_effect = RuntimeError()
+            self.assertIsNone(local_time_readback(turn,bytes(32000),None))
+
+    def test_mixed_evidence_keeps_the_selected_decoder(self):
+        from local_speech import english_lead
+        for guess, confidence, scores in [
+                ("en",.79, [("en",.79), ("hi",.01), ("ur",.01)]),
+                ("hi",.91, [("hi",.91)]), ("en",.84, []), ("en",.84, [("en",.84)]),
+                ("en",.82, [("en",.82), ("hi",.10), ("ur",.05)])]:
+            self.assertFalse(english_lead(guess,confidence,scores))
+
     async def test_public_probe_is_reversible_and_declines_weak_evidence(self):
         from livekit import rtc
         from local_speech import LocalRecognizer, IndicHindi
@@ -283,9 +310,13 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
             ("ur", .65, [("hi", .33), ("en", .01)]),
             ("ur", .65, [("hi", .2), ("en", .1)]),
             # Compare the shorter probe with the ordinary window. Only
-            # the latter can authorize a language change.
+            # the latter can authorize a change on short turns.
             ("en", .99, []), ("en", .85, []),
-            ("en", .86, []), ("en", .98, []), ValueError()]
+            ("en", .86, []), ("en", .98, []), ValueError(),
+            ("en", .84, [("en",.84), ("hi",.03), ("ur",.04)]),
+            ("en", .85, [("en",.85), ("hi",.05), ("ur",.03)]),
+            ("en", .84, [("en",.84), ("hi",.03), ("ur",.04)]),
+            ("en", .85, [("en",.85), ("hi",.05), ("ur",.03)])]
         rec = LocalRecognizer("en-IN", {"hi":hi,"en":en})
         frame = rtc.AudioFrame(bytes(64000),16000,1,32000)
         rec.public_turn = lambda: True
@@ -298,9 +329,12 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await language(),"hi")
         self.assertEqual(await language(),"en")
         self.assertEqual(await language(),"hi")
+        self.assertEqual(await language(),"hi")
+        frame = rtc.AudioFrame(bytes(128000),16000,1,64000)
+        self.assertEqual(await language(),"en")
         rec.public_turn = lambda: False
         self.assertEqual(await language(),"hi")
-        self.assertEqual(en.detect_language.call_count,7)
+        self.assertEqual(en.detect_language.call_count,11)
 
     async def test_auto_fallback_routes_hindi_only_on_explicit_detection(self):
         from livekit import rtc
