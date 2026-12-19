@@ -7,7 +7,31 @@ from pathlib import Path
 import numpy as np
 
 from hinglish import MixedSpeech, public_reading
-from local_speech import LocalRecognizer, IndicHindi
+from local_speech import LocalRecognizer, IndicHindi, _load_mixed
+
+
+class MixedStartupTests(TestCase):
+    @patch("time.sleep")
+    @patch("hinglish.MixedSpeech")
+    def test_retry_one_transient_read_before_fallback(self, load, sleep):
+        model = object()
+        load.side_effect = [OSError(5, "read failed"), model]
+        self.assertIs(_load_mixed(Path("/models")), model)
+        sleep.assert_called_once_with(0.5)
+        load.reset_mock()
+        load.side_effect = OSError(5, "still unavailable")
+        with self.assertRaises(OSError):
+            _load_mixed(Path("/models"))
+        self.assertEqual(load.call_count, 2)
+
+    @patch("hinglish.MixedSpeech")
+    def test_do_not_retry_missing_unreadable_or_untrusted_weights(self, load):
+        for error in (ValueError(), FileNotFoundError(), PermissionError(), NotADirectoryError()):
+            load.reset_mock()
+            load.side_effect = error
+            with self.assertRaises(type(error)):
+                _load_mixed(Path("/models"))
+            load.assert_called_once()
 
 
 class MixedTests(TestCase):
@@ -17,6 +41,7 @@ class MixedTests(TestCase):
         self.mix = Mock()
         self.mix.transcribe.return_value = "कल doctor का appointment चाहिए"
         self.models = {"en": Mock(), "hi": self.hi, "mix": self.mix}
+        self.models["en"].feature_extractor.return_value = np.zeros((80, 40), np.float32)
         self.samples = np.zeros(64000, np.float32)
 
     def test_local_bilingual_on_public_opening_only(self):
@@ -28,6 +53,38 @@ class MixedTests(TestCase):
             rec.allow_short = lambda: False
             self.assertEqual(rec.decode(None, detect_hindi=True, secondary=True).text, self.hi.transcribe.return_value)
             rec.allow_mixed = lambda: False
+            self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
+        self.mix.transcribe.assert_called_once()
+
+    def test_english_start_detects_hindi_once_and_obeys_privacy(self):
+        rec = LocalRecognizer("en-IN", self.models)
+        rec.allow_short = lambda: False
+        self.models["en"].detect_language.return_value = ("hi", .95, [])
+        with patch.object(rec, "_samples", return_value=self.samples):
+            self.assertEqual(rec.decode(None, detect_hindi=True).text, self.mix.transcribe.return_value)
+            self.hi.transcribe.assert_called_once()
+            self.assertEqual(rec.language, "en")
+            self.hi.transcribe.return_value = "मुझे सांस नहीं आ रही है और appointment चाहिए"
+            self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
+            self.hi.transcribe.return_value = "कल डॉक्टर का अपॉइंटमेंट चाहिए"
+            rec.allow_mixed = lambda: False
+            self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
+            rec.allow_mixed = lambda: True
+            rec.collecting_digits = lambda: True
+            self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
+        self.mix.transcribe.assert_called_once()
+
+    def test_late_privacy_change_discards_bilingual_reading(self):
+        rec = LocalRecognizer("en-IN", self.models)
+        rec.allow_short = lambda: False
+        self.models["en"].detect_language.return_value = ("hi", .95, [])
+
+        def enter_verification(audio):
+            rec.collecting_digits = lambda: True
+            return "कल doctor का appointment चाहिए"
+
+        self.mix.transcribe.side_effect = enter_verification
+        with patch.object(rec, "_samples", return_value=self.samples):
             self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
         self.mix.transcribe.assert_called_once()
 
@@ -63,6 +120,16 @@ class MixedTests(TestCase):
             self.assertIsNone(public_reading(self.mix, short, "प्लीज रिपीट"), text)
         self.mix.transcribe.return_value = "Please repeat"
         self.assertEqual(public_reading(self.mix, short, "प्लीज रिपीट"), "Please repeat")
+
+    def test_brief_code_switch_preserves_native_anchors_and_rejects_consent(self):
+        short = self.samples[:45000]
+        original = "मुझे स्किन दिखाना"
+        self.mix.transcribe.return_value = "मुझे skin दिखाना"
+        self.assertEqual(public_reading(self.mix, short, original), "मुझे skin दिखाना")
+        for text in ("दिखाना skin मुझे", "मुझे confirm दिखाना", "मुझे book दिखाना",
+                     "मुझे skin 123", "मुझे skin <unk>", "मुझे skin नहीं दिखाना"):
+            self.mix.transcribe.return_value = text
+            self.assertIsNone(public_reading(self.mix, short, original), text)
 
     def test_short_hindi_uses_the_original_and_no_new_model_for_native_cues(self):
         for text in ("आप कैसे हैं", "अभी नहीं", "कल सुबह", "मुझे चाहिए"):

@@ -1256,7 +1256,16 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
                 return None
             if row[0] == "phone" and conversation.BOOK_AGAIN.fullmatch(raw):
                 return booking_progress(db, call) + "I need this to check the patient record. " + question
-            preference = raw if when else conversation.booking_time(raw)
+            # Reduce only complete corrections, and only when no live
+            # appointment is being changed. "Same day" needs a saved date.
+            correction = re.fullmatch(
+                r"(?:actually no i meant|sorry i meant|actually make that|no i meant|नहीं|नही) (.+)", raw)
+            same_day = conversation.SAME_DAY.fullmatch(raw)
+            preference = raw if when else conversation.booking_time(correction[1] if correction else raw)
+            if same_day:
+                if not db.execute("SELECT preferred_date FROM calls WHERE id=%s", (call,)).fetchone()[0]:
+                    return "I do not have a day yet. " + question
+                preference = same_day[1]
             if preference:
                 # Preserve the selected doctor. Availability will be rechecked
                 # against these preferences only after the identity step.
@@ -1269,15 +1278,32 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
             # A real patient's name can be identical to a doctor's. Never
             # treat a person's name answer as a change of clinic.
             selecting = row[0] in ("phone", "confirm_phone", "dob", "new_dob")
+            if selecting and conversation.NO_NAME.fullmatch(raw):
+                return "You can say any doctor or ask for the list. " + question
             if doctors or (selecting and not any(ch.isdigit() for ch in raw)):
                 rows = doctor_choice.catalogue(db)
-                if doctors:
+                ask_doctor = conversation.ASK_DOCTOR.fullmatch(raw)
+                if doctors or ask_doctor or conversation.LIST_DOCTORS.fullmatch(raw):
                     clinic, choice = db.execute("SELECT clinic,doctor_choice FROM calls WHERE id=%s", (call,)).fetchone()
-                    department = next((r[1] for r in rows if r[0] == clinic and choice in ("doctor","named","any")), None)
-                    if department:
-                        names = [r[2] for r in rows if r[1] == department]
-                        return f"The hospital directory lists {hospital_desk.listing(names, 'and')} in {department}. " + question
+                    selected = next((r for r in rows if r[0] == clinic and choice in ("doctor","named","any")), None)
+                    if selected:
+                        if ask_doctor and choice == "named":
+                            return f"I will check availability with {selected[2]} after verification. " + question
+                        names = [r[2] for r in rows if r[1] == selected[1]]
+                        return f"The hospital directory lists {hospital_desk.listing(names, 'and')} in {selected[1]}. " + question
                     return "We can choose a doctor after verification. " + question
+                if conversation.ANY_DOCTOR.fullmatch(raw):
+                    choice = db.execute("SELECT doctor_choice FROM calls WHERE id=%s", (call,)).fetchone()[0]
+                    if choice not in ("doctor", "named", "any"):
+                        return "We can choose a department after verification. " + question
+                    raw = "earliest"
+                elif requested := conversation.DOCTOR_REQUEST.fullmatch(raw):
+                    raw = requested["choice"]
+                    candidates = doctor_choice.titled_matches(rows, raw)
+                    if len(candidates) > 1:
+                        return "More than one doctor has that name. We can choose a doctor after verification. " + question
+                    if candidates:
+                        raw = next(doctor_choice.names(candidates[0]))
                 if doctor_choice.exact_preference(rows, raw):
                     prompt = select_doctor(db, call, raw)
                     if prompt:

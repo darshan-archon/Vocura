@@ -76,11 +76,18 @@ OFFER_VISIT = {code: f"Would you like to book with {name}? For medical advice, s
 def visit_reason(text):
     """Return (directory code, explicit appointment request) or defer the entire turn."""
     text = natural.spelling(text)
+    # Reuse the booking parser's bounded ASR spelling variants here too.
+    # The rest of the reason and every qualifier still have to match.
+    text = re.sub(rf"(?<!\S){natural.SPOKEN_APPOINTMENT}(?!\S)", "अपॉइंटमेंट", text)
     # Quiet calls returned both "इसकी नलर्जी" and "इसकीनलर्जी" for "स्किन एलर्जी".
     # Ask which service the caller wants. No substring rewriting, no booking
     # from this acoustic ambiguity and no other words allowed.
     if UNCLEAR_SKIN.fullmatch(text):
         return "skin", False
+    if APPOINTMENT.intersection(text.split()):
+        # Past-progressive phrasing still needs a complete, unqualified
+        # reason and an explicit booking request below.
+        text = re.sub(r"^(i have|i've) been having ", "i have ", text)
     match = VISIT_REASON.search(text)
     if not match:
         return None

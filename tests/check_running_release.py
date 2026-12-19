@@ -6,15 +6,15 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
-    "api": ("main.py", "model_memory.py", "model_gate.py", "speech_rules.py", "hindi.py", "hindi_replies.txt", "safety.py",
+    "api": ("main.py", "redact.py", "model_memory.py", "model_gate.py", "speech_rules.py", "hindi.py", "hindi_replies.txt", "safety.py",
             "routing.py", "conversation.py", "natural.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql"),
     "hospital": ("app.py",),
-    "voice": ("worker.py", "outcome.py", "acoustics.py", "local_speech.py", "free_speech.py",
+    "voice": ("worker.py", "hinglish.py", "outcome.py", "acoustics.py", "local_speech.py", "free_speech.py",
               "overlap_audio.py", "sarvam_rest.py", "providers.py", "phone.py"),
 }
 API_FLAGS = ("MAX_ACTIVE_CALLS", "MODEL_CONCURRENCY", "MODEL_WAIT_SECONDS", "MODEL_TURN_SECONDS",
              "MODEL_TIMEOUT_SECONDS")
-FLAGS = ("OMP_NUM_THREADS", "OMP_WAIT_POLICY", "OPENBLAS_NUM_THREADS", "STT_PROVIDER", "VOCURA_HYBRID_AUTO_EN", "LOCAL_HINDI_MODEL",
+FLAGS = ("VOCURA_LOCAL_HINGLISH", "VOCURA_STARTUP_PROBE", "OMP_NUM_THREADS", "OMP_WAIT_POLICY", "OPENBLAS_NUM_THREADS", "STT_PROVIDER", "VOCURA_HYBRID_AUTO_EN", "LOCAL_HINDI_MODEL",
          "VOCURA_AUDIO_CHECKS", "VOCURA_FREE_STT_SECONDS", "VOCURA_VOICE_IDLE", "VOCURA_HI_EXPANSION")
 
 

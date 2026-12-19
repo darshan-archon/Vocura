@@ -136,9 +136,15 @@ PHONE_LEAD = re.compile(r"^(?:i said|i just said|मैंने कहा|maine
                         r"(?:मेरा )?(?:फोन |मोबाइल )?नंबर(?: है)?|(?:mera )?(?:phone |mobile )?number hai) ")
 
 
-def phone_piece(words):
+REMAINDER = re.compile(r"(?:(?:the )?rest (?:is|are)|(?:the )?remaining digits are|baaki|baki|बाकी) (.+)")
+
+
+def phone_piece(words, *, continuation=False):
     """Accept only a complete sequence of literal digits and digit words."""
-    text = PHONE_LEAD.sub("", natural.spelling(words).strip()).removesuffix(" है").split()
+    text = natural.spelling(words).strip()
+    if not continuation:
+        text = PHONE_LEAD.sub("", text)
+    text = text.removesuffix(" है").split()
     if not text or any(t not in PHONE_WORDS and not re.fullmatch("[0-9]+", t) for t in text):
         return ""
     return "".join(PHONE_WORDS.get(t, t) for t in text)
@@ -448,6 +454,8 @@ def plain_answer(db, call, words, heard=""):
     stage = row and row[0]
     if NEW_REQUEST.fullmatch(words) or NO_PHONE.fullmatch(words) or readback_yes(stage, words):
         return True
+    if stage == "phone" and (continuation := REMAINDER.fullmatch(words)):
+        return bool(phone_piece(continuation[1], continuation=True))
     if stage in ("phone", "confirm_phone"):
         return (bool(phone_number(words)) or agreed(words) or bool(NO.fullmatch(words))
                 or (stage == "phone" and 3 <= len(phone_piece(words)) <= 9))
@@ -561,8 +569,9 @@ def converse(db, call_turn, words, language, handoff, row):
         if NEW_REQUEST.fullmatch(words) and purpose == "book":
             save(db, call, phone=None)
             return "I can help you register. I need a mobile number for the new record. " + ASK_PHONE_AGAIN
-        number = phone_number(words)
-        piece = phone_piece(words)
+        continuation = REMAINDER.fullmatch(words)
+        number = None if continuation else phone_number(words)
+        piece = phone_piece(continuation[1], continuation=True) if continuation else phone_piece(words)
         if not number and phone:
             # A caller may pause after the first group. Only join a bare
             # continuation on this locked call, never two complete numbers.
@@ -576,7 +585,7 @@ def converse(db, call_turn, words, language, handoff, row):
                 number = phone + piece
             else:
                 save(db, call, phone=None)
-        elif not number and len(piece) in PARTIAL_PHONE and piece[0] in "6789":
+        elif not number and not continuation and len(piece) in PARTIAL_PHONE and piece[0] in "6789":
             save(db, call, phone=piece)
             return PARTIAL_PHONE[len(piece)]
         if not number:

@@ -168,6 +168,7 @@ services:
       VOCURA_OVERLAP_REVIEW: ${VOCURA_OVERLAP_REVIEW:-0}
       VOCURA_HI_EXPANSION: ${VOCURA_HI_EXPANSION:-0}
       SPEECH_MODELS: /models
+      VOCURA_STARTUP_PROBE: "1"
       VOCURA_LOCAL_HINGLISH: ${VOCURA_LOCAL_HINGLISH:-0}
       LOCAL_HINDI_MODEL: ${LOCAL_HINDI_MODEL:-small}
       VOCURA_AUDIO_CHECKS: ${VOCURA_AUDIO_CHECKS:-0}
@@ -184,7 +185,8 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/', timeout=2)"]
+      test: ["CMD","python","-c","from pathlib import Path; from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/', timeout=2); Path('/tmp/vocura-voice-warmed').stat()"]
+      start_period: 180s
       interval: 5s
       timeout: 3s
       retries: 12

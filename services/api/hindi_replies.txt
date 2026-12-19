@@ -360,3 +360,10 @@ I don't have the full number yet. | मुझे अभी पूरा नं�
 
 You can type the full mobile number here or say staff for help. | आप यहाँ पूरा मोबाइल नंबर लिख सकते हैं या मदद के लिए स्टाफ कहें।
 Say staff for help, or say the first five digits slowly. | मदद के लिए स्टाफ कहें या पहले पाँच अंक धीरे-धीरे बोलें।
+
+You can say any doctor or ask for the list. | आप कोई भी डॉक्टर कह सकते हैं या डॉक्टरों की सूची माँग सकते हैं।
+We can choose a department after verification. | पहचान की पुष्टि के बाद विभाग चुन सकते हैं।
+More than one doctor has that name. | इस नाम के एक से ज़्यादा डॉक्टर हैं।
+
+I do not have a day yet. | अभी दिन तय नहीं हुआ है।
+I will check availability with {doctor} after verification. | पहचान की पुष्टि के बाद मैं {doctor} की उपलब्धता देखूँगी।

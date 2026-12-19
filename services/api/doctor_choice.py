@@ -43,6 +43,14 @@ def named(rows, text):
         re.search(natural.whole(n), rest) for n in natural.surnames(row))]
 
 
+def titled_matches(rows, words):
+    """Require a title and the entire name or surname, never a substring."""
+    title = re.fullmatch(r"(?:dr|डॉक्टर|डॉ) (.+)", natural.fold(words))
+    if not title:
+        return []
+    return [row for row in rows if title[1] in (*names(row), *natural.surnames(row))]
+
+
 def exact_preference(rows, words):
     """Allow a complete catalogue entry, never extract one from a longer sentence."""
     text = natural.fold(words)

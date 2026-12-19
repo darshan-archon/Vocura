@@ -4,6 +4,7 @@ import os
 import re
 import sys
 from uuid import uuid4
+from pathlib import Path
 
 import httpx
 from livekit import agents, api, rtc
@@ -29,7 +30,12 @@ HOLD = ("One moment, please.", "एक पल रुकिए।")
 idle_processes = int(os.getenv("VOCURA_VOICE_IDLE", "1"))
 if not 1 <= idle_processes <= 6:
     raise ValueError("VOCURA_VOICE_IDLE must be between 1 and 6")
-server = agents.AgentServer(num_idle_processes=idle_processes, initialize_process_timeout=60)
+# Concurrent disk reads and cold ONNX initialization can exceed one
+# minute. This deadline is for starting a process, never for a caller turn.
+mixed_start = os.getenv("VOCURA_LOCAL_HINGLISH") == "1"
+server = agents.AgentServer(num_idle_processes=idle_processes,
+                            initialize_process_timeout=180 if mixed_start else 60)
+STARTED = Path("/tmp/vocura-voice-warmed")
 
 
 def prewarm(proc):
@@ -54,6 +60,11 @@ def prewarm(proc):
                 proc.userdata["separator"] = load_separator(model_directory() / WEIGHTS)
             except Exception as exc:
                 logging.warning("Overlap review disabled (%s). Check separator weights.", type(exc).__name__)
+
+    # The SDK's HTTP probe reports registration even before any child
+    # loads its models. Mark first successful startup only in Compose.
+    if os.environ.get("VOCURA_STARTUP_PROBE") == "1":
+        STARTED.touch()
 
 
 server.setup_fnc = prewarm
@@ -624,6 +635,8 @@ async def entry(ctx: agents.JobContext):
 
 if __name__ == "__main__":
     if sys.argv[1:2] != ["download-files"]:  # the image build runs download-files without credentials or models
+        if os.environ.get("VOCURA_STARTUP_PROBE") == "1":
+            STARTED.unlink(missing_ok=True)
         try:
             check_startup()
         except ProviderError as error:

@@ -131,6 +131,22 @@ def load_voice(path):
     return PiperVoice(config=config, session=session)
 
 
+def _load_mixed(root):
+    """A failed shared-drive read should not disable mixed speech for a whole worker."""
+    import logging
+    import time
+    from hinglish import MixedSpeech
+
+    for attempt in range(2):
+        try:
+            return MixedSpeech(root)
+        except OSError as exc:
+            if attempt or isinstance(exc, (FileNotFoundError, PermissionError, NotADirectoryError)):
+                raise
+            logging.warning("Hinglish model read failed (errno %s). Retrying once at startup", exc.errno)
+            time.sleep(0.5)
+
+
 def load_models(*, cpu_threads=4):
     """Prepare both languages before any caller joins, including the local fallback."""
     from faster_whisper import WhisperModel
@@ -141,9 +157,8 @@ def load_models(*, cpu_threads=4):
         decoder = {"en": decoder, "hi": IndicHindi(root / "indic-hi")}
         if os.getenv("VOCURA_LOCAL_HINGLISH") == "1":
             import logging
-            from hinglish import MixedSpeech
             try:
-                decoder["mix"] = MixedSpeech(root / "hinglish-v2")
+                decoder["mix"] = _load_mixed(root / "hinglish-v2")
             except Exception as exc:
                 logging.warning("Using standard local speech. Hinglish model unavailable (%s)", type(exc).__name__)
     voices = {lang: load_voice(root / (name + ".onnx"))
@@ -293,6 +308,16 @@ class LocalRecognizer(stt.STT):
         samples = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
         return samples.mean(axis=1, dtype=np.float32)
 
+    def _public_mixed(self, audio, original):
+        from hinglish import public_reading
+        if not self.allow_mixed() or self.collecting_digits():
+            return None
+        mixed = public_reading(self.decoder["mix"], audio, original)
+        if mixed and self.allow_mixed() and not self.collecting_digits():
+            code = "hi" if re.search(r"[\u0900-\u097f]", mixed) else "en"
+            return stt.SpeechData(language=code, text=mixed)
+        return None
+
     def decode(self, frame, *, detect_hindi=False, secondary=False):
         audio = self._samples(frame) / 32768.0
         language = self.language
@@ -303,16 +328,14 @@ class LocalRecognizer(stt.STT):
                      and isinstance(self.decoder.get("hi"), IndicHindi)
                      and (language == "en" or (len(audio) >= 24000 and "en" in self.decoder)))
         original = None
-        if (detect_hindi and language == "hi" and not secondary and isinstance(decoder, IndicHindi)
-                and isinstance(self.decoder, dict) and "mix" in self.decoder
-                and 16000 <= len(audio) <= 30 * 16000
-                and self.allow_mixed() and not self.collecting_digits()):
-            from hinglish import public_reading
+        opening = (detect_hindi and not secondary and isinstance(self.decoder, dict)
+                   and isinstance(self.decoder.get("hi"), IndicHindi) and "mix" in self.decoder
+                   and 16000 <= len(audio) <= 30 * 16000
+                   and self.allow_mixed() and not self.collecting_digits())
+        if opening and language == "hi":
             original = self.decoder["hi"].transcribe(audio)
-            mixed = public_reading(self.decoder["mix"], audio, original)
-            if mixed and self.allow_mixed():
-                code = "hi" if re.search(r"[\u0900-\u097f]", mixed) else "en"
-                return stt.SpeechData(language=code, text=mixed)
+            if result := self._public_mixed(audio, original):
+                return result
         if bilingual:
             decoder = self.decoder["en"]
         short = ((language == "en" or bilingual) and (self.cloud is None or detect_hindi)
@@ -369,6 +392,12 @@ class LocalRecognizer(stt.STT):
         if isinstance(decoder, IndicHindi):
             # Reuse this turn's reading when the optional path defers.
             text = original if original is not None else decoder.transcribe(audio)
+            # An English browser can still begin in Hinglish. Only use
+            # the optional decoder after language ID chose Hindi. Do not
+            # pin the next language or re-run the first Hindi decode.
+            if opening and language == "en" and original is None:
+                if result := self._public_mixed(audio, text):
+                    return result
             if (not secondary and not detect_hindi and isinstance(self.decoder, dict)
                     and "en" in self.decoder and self.collecting_digits()):
                 recovered = local_time_readback(text, audio, self.decoder["en"])

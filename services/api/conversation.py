@@ -7,7 +7,7 @@ from natural import spelling
 
 
 REPEAT = re.compile(
-    r"(?:please )?(?:repeat(?: that| the options| the offer)?|say that again|what did you say|"
+    r"(?:please )?(?:what do you need again|what did you need|repeat(?: that| the options| the offer)?|say that again|what did you say|"
     r"(?:can|could) you (?:please )?(?:repeat(?: that)?|say that again)|i (?:missed|didn't hear) that|"
     r"could you say that more slowly|say that again slowly|sorry (?:what was that|can you repeat that)|"
     r"pardon(?: me)?|sorry what(?: was that again)?|(?:sorry )?i (?:didn't|did not) catch that|one more time|"
@@ -58,12 +58,32 @@ def time_preference(raw):
 # Limited to a department invitation or an already active registration.
 # These phrases may request availability, never authorize an appointment.
 BOOKING_TIME = re.compile(
-    r"(?:(?:yes|yeah|sure|ok|okay|ji haan|haan|han|ji|जी हाँ|जी हां|हाँ|हां|हा|जी)(?: please)? )?"
+    r"(?:(?:yes|yeah|sure|ok|okay|ji haan|haan ji|haan|han|ji|जी हाँ|जी हां|हाँ जी|हां जी|हाँ|हां|हा|जी)(?: please)? )?"
+    r"(?:(?:can|could) (?:you |i (?:get an appointment |see a doctor )))?"
     r"(?:(?:i said )?(?:(?:i need|i want|i'd like) (?:an? )?appointment|book(?: it| an appointment)?) )?"
-    r"(?:for )?(?P<time>.+)")
+    r"(?:for )?(?P<time>.+?)"
+    r"(?: ka appointment de dijiye| (?:का )?(?:अपॉइंटमेंट|appointment) (?:चाहिए|दे दीजिए)| if possible)?")
 BOOK_AGAIN = re.compile(
     r"(?:i said )?(?:(?:(?:i need|i want|i'd like|can i get) (?:an? )?|book (?:an? )?)appointment|"
     r"(?:mujhe )?appointment chahiye|(?:मुझे )?अपॉइंटमेंट चाहिए)(?: please)?")
+
+
+# These are asides during an active booking, never changes to an
+# existing visit or approval to choose an unverified doctor.
+NO_NAME = re.compile(
+    r"(?:i (?:don't|do not) (?:know|remember) (?:the |any )?(?:doctor's name|doctors name|doctor|doctors)|"
+    r"mujhe doctor ka naam (?:nahi|nahin) pata|मुझे डॉक्टर का नाम नहीं पता)")
+LIST_DOCTORS = re.compile(
+    r"(?:(?:give me|tell me|read|show me) )?(?:the )?(?:doctor )?list(?: please)?|"
+    r"list (?:the )?doctors|doctors ki list|डॉक्टरों की सूची|सूची बताइए")
+ASK_DOCTOR = re.compile(r"(?:who's|who is) (?:the|my) doctor|कौन से डॉक्टर हैं|doctor kaun hai")
+ANY_DOCTOR = re.compile(
+    r"any doctor(?: is fine| will do| works)?|koi bhi doctor(?: chalega)?|"
+    r"कोई भी डॉक्टर(?: चलेगा)?|किसी भी डॉक्टर से दिखा दीजिए")
+DOCTOR_REQUEST = re.compile(
+    r"(?:(?:i'd like|i would like|can i see|i prefer|please) )?"
+    r"(?P<choice>(?:dr|doctor|डॉक्टर|डॉ) .+?)(?: please)?")
+SAME_DAY = re.compile(rf"(?:(?:can we do|make it) )?(?:the )?same day(?: but)? ({TIME})(?: instead| please)?")
 
 
 def booking_time(raw):
@@ -72,6 +92,8 @@ def booking_time(raw):
         # Offline replays sometimes segmented "actually" as two words.
         # Limit the repair to a complete administrative time request.
         request = spelling(match["time"])
+        request = re.sub(r"(?<!\S)parso(?!\S)", "parson", request)
+        request = re.sub(r" around (?:the )?(morning|afternoon)$", r" \1", request)
         # A Hindi-only decoder sometimes splits the sound of "tomorrow".
         # Only join it between a complete English lead-in and a period.
         # An isolated "मारो" must never become a scheduling instruction.
@@ -111,7 +133,7 @@ CONTACT = re.compile(
     r"aap sun rahe ho|sunai de raha hai|क्या आप सुन रहे हैं|आप सुन रहे हैं|आवाज आ रही है)")
 THANKS = re.compile(r"(?:thanks|thank you|thanks a lot|thank you so much|धन्यवाद|शुक्रिया|shukriya|थैंक ?यू(?: सो मच)?)(?: bye| goodbye)?")
 ALREADY = re.compile(
-    r"(?:(?:but )?(?:i|i have|i've) (?:already |just )(?:told you|gave you|said|answered)(?: that| this| it| my (?:number|name|date of birth))?|"
+    r"(?:(?:but )?(?:i|i have|i've) (?:already |just )(?:told you|gave you|given you|said|answered)(?: that| this| it| my (?:number|name|date of birth))?|"
     r"you (?:already |just )?asked (?:me )?that|why are you (?:asking|repeating) (?:that )?again|"
     r"maine (?:abhi |pehle hi )?bata (?:diya|diya tha)|मैंने (?:अभी |पहले ही )?बता दिया(?: था| है)?|"
     r"maine (?:abhi |pehle hi )?bataya(?: na| tha)?|मैंने (?:अभी |पहले ही )?बताया(?: ना| न| था)?|"

@@ -109,9 +109,13 @@ def public_reading(model, audio, original):
     if not original or KEEP.search(original):
         return None
     if len(audio) < 48000:
-        if HINDI_CUES.intersection(original.split()):
-            return original
-        if not LOAN_SOUND.search(original):
+        native = HINDI_CUES.intersection(original.split())
+        if native:
+            # A brief phrase can contain both languages. Preserve short
+            # native replies unless there is also a clear English sound.
+            if len(native) > 1 or len(original.split()) < 3 or not LOAN_SOUND.search(original):
+                return original
+        elif not LOAN_SOUND.search(original):
             return None
     try:
         text = model.transcribe(audio)
@@ -121,12 +125,22 @@ def public_reading(model, audio, original):
     if not text or len(text) > 3000 or protected(text, original):
         return None
     if len(audio) < 48000:
-        # For a brief language switch require at least two English words.
-        # A lone "yes", "no", digit, or fragment cannot justify a switch.
+        # Require two English words for a full switch, or two matching
+        # Hindi anchors for an English word inside a mixed sentence.
         if original == text.rstrip(".!?।") and len(text.split()) >= 2:
             return original
-        if (not text.isascii() or len(re.findall(r"[a-zA-Z]+", text)) < 2
-                or SHORT_ACTION.search(text)):
+        if SHORT_ACTION.search(text):
+            return None
+        if not text.isascii():
+            # Accept a mixed switch only if the surrounding Hindi words
+            # agree and the second model supplied an English word.
+            candidate, prior = text.split(), original.split()
+            hindi = [(i, w) for i, w in enumerate(candidate) if not w.isascii()]
+            if (not re.search(r"[a-zA-Z]{3}", text) or len(hindi) < 2
+                    or len(candidate) != len(prior)
+                    or any(prior[i] != w for i, w in hindi)):
+                return None
+        elif len(re.findall(r"[a-zA-Z]+", text)) < 2:
             return None
     elif len(text.split()) < 3:
         return None

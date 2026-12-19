@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Mixed-language openings and reception follow-ups
+
+[Detailed measurements, failed call and reproduction](MIXED_RECEPTION.md). Local, offline evaluation against c6db660. Final discovery passed 537 API and 137 voice tests. An API test run also logged a background hospital sync error with a relative URL while using a test fixture. No live hospital was contacted. Investigate fixture isolation before using these tests to claim sync reliability.
+
+| Requirement area | Evidence |
+| --- | --- |
+| 01–04 · Booking and verification | Linked regressions for department and schedule memory, doctor asides, mobile continuation and spoken appointment variants. A 14-turn assembled LiveKit replay ended in one confirmed booking checked in both databases. |
+| 05–07 · Language and timing | Same 24 recordings, Hindi-start WER 49.51% → 49.20%, English-start 53.27% → 45.64%. On 16 additional recordings the Hindi path was unchanged and English-start improved from 57.12% to 53.00%. One successful assembled call had 2.41 s median first audio. |
+| 08 · Safety | An urgent interruption during a Dermatology booking request was recorded before verification. No booking, staff pickup or response-time guarantee in that case. |
+
 ## Short speech and conversation recovery
 
 [Evidence, reproduction, failed exchanges and limitations](SHORT_SPEECH.md). The ordinary demo containers were left untouched. The offline mixed model is optional. Final discovery passed 532 API and 132 voice tests. The final assembled 14-turn replay confirmed one matching hospital appointment with median first audio at 1.98 seconds. Earlier replays failed on a time change, a name and doctor selections. See the report for failures and recovery checks.

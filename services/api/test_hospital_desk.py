@@ -645,6 +645,75 @@ class VoiceJourneyTests(ConnectedCase):
             JOIN calls c ON c.id=h.call_id WHERE c.id=%s""", (self.call,)).fetchone(), ("phone",0,"morning"))
         self.assertTrue(self.spoken(text + " और मुझे सांस नहीं आ रही")["triage"])
 
+    def test_directory_reply_and_preference_survive_registration_asides(self):
+        self.intent.side_effect = AssertionError("closed reception exchange")
+        for reason, yes, who, change, department, weekday in (
+                ("I have a headache", "yes please, can you book it for tomorrow morning",
+                 "any doctor is fine", "actually no I meant Friday afternoon", "General Medicine", 5),
+                ("मुझे सिर में दर्द है", "जी हाँ कल सुबह का अपॉइंटमेंट चाहिए",
+                 "किसी भी डॉक्टर से दिखा दीजिए", "नहीं कल नहीं शुक्रवार सुबह", "General Medicine", 5),
+                ("mujhe sir dard hai", "haan ji kal subah ka appointment de dijiye",
+                 "koi bhi doctor chalega", "kal nahi parso subah", "General Medicine", None)):
+            with self.subTest(reason):
+                self.new_call(patient=False)
+                self.spoken(reason)
+                for words in (yes, "I don't remember the doctor's name", who, change):
+                    result = self.spoken(words)
+                    self.assertTrue(result["awaiting_digits"], result)
+                row = self.db.execute("""SELECT k.department,c.doctor_choice,h.failures,h.stage,
+                    extract(isodow from preferred_date),preferred_date=(now() AT TIME ZONE 'Asia/Kolkata')::date+2
+                    FROM calls c JOIN clinics k ON k.id=c.clinic JOIN hospital_sessions h ON h.call_id=c.id
+                    WHERE c.id=%s""", (self.call,)).fetchone()
+                self.assertEqual(row[:4],(department,"any",0,"phone"))
+                if weekday:
+                    self.assertEqual(row[4], weekday)
+                else:
+                    self.assertTrue(row[5])
+                self.assertFalse(self.offered())
+
+    def test_time_doctor_and_split_digits_in_one_exchange(self):
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("do not send closed follow-ups to a model")
+        for text in ("I've been having a headache, can I get an appointment please",
+                     "tomorrow around the morning if possible", "actually no I meant Friday afternoon",
+                     "can we do the same day but morning instead", "who's the doctor",
+                     "I'd like Dr Rao", "my phone number is 98765", "one second please",
+                     "what do you need again", "I've already given you that"):
+            self.assertTrue(self.spoken(text)["awaiting_digits"], text)
+        self.assertIn(hospital_desk.grouped("9876543210"), self.spoken("the rest is 43210")["reply"])
+        self.assertEqual(self.db.execute("""SELECT c.clinic,c.doctor_choice,h.stage,h.failures,period,
+            extract(isodow from preferred_date),his_patient FROM calls c JOIN hospital_sessions h ON h.call_id=c.id
+            WHERE c.id=%s""",(self.call,)).fetchone(),("h-rao","named","confirm_phone",0,"morning",5,None))
+        self.assertFalse(self.offered())
+
+    def test_doctor_list_and_selected_doctor_are_distinct_during_verification(self):
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("bounded directory follow-ups")
+        self.spoken("book an appointment for a headache")
+        self.assertIn("do not have a day", self.spoken("same day morning")["reply"])
+        self.assertIn("Dr Kavita Iyer", self.spoken("the list please")["reply"])
+        self.spoken("I'd like Dr Rao")
+        question = self.spoken("who's the doctor")
+        self.assertIn("Dr Anil Rao", question["reply"])
+        self.assertNotIn("Iyer", question["reply"])
+        self.assertTrue(question["awaiting_digits"])
+        self.assertFalse(self.offered())
+
+    def test_qualifiers_and_ambiguous_doctors_cannot_skip_safety_or_choose_a_patient(self):
+        import doctor_choice
+        import department_guide
+        for text in ("I've been having a severe headache and need an appointment",
+                     "I've been having a headache after a fall, can I get an appointment"):
+            self.assertIsNone(department_guide.visit_reason(text))
+        rows = [("a","Medicine","Dr Anil Rao","general",None), ("b","Medicine","Dr Priya Rao","general",None)]
+        self.assertEqual(doctor_choice.titled_matches(rows, "dr rao"), rows)
+        self.assertEqual(doctor_choice.titled_matches(rows, "dr rao right now"), [])
+        self.new_call(patient=False)
+        self.spoken("book an appointment")
+        self.spoken("98765")
+        self.assertTrue(self.spoken("the rest is 43210 but I can't breathe")["triage"])
+        self.assertFalse(self.offered())
+
     def test_invitation_time_does_not_drop_denials_or_instructions(self):
         import conversation
         for text in ("टू मारो आफ्टरनून", "आई विल गो ओवर टू मारो आफ्टरनून सांस नहीं आ रही",
@@ -825,6 +894,18 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("Your General Medicine appointment is confirmed.", self.turn("yes please"))
         self.assertEqual([a["source"] for a in self.hospital.appointments.values() if a["patient_id"] == patient],
                          ["voice reception"])
+
+    def test_spoken_appointment_spelling_with_headache(self):
+        import department_guide
+        words = "मुझे सिर में दर्द है कल अपॉइं्टमेंट बुक करनी है"
+        self.new_call("hi-IN", patient=False)
+        self.assertIn("मोबाइल", self.spoken(words)["reply"])
+        self.assertEqual(self.db.execute("""SELECT s.stage, s.failures, c.preferred_date IS NOT NULL
+            FROM hospital_sessions s JOIN calls c ON s.call_id=c.id
+            WHERE c.id=%s""", (self.call,)).fetchone(), ("phone", 0, True))
+        self.assertFalse(self.offered())
+        for extra in (" नहीं", " सांस नहीं आ रही", " दवा बताओ"):
+            self.assertIsNone(department_guide.visit_reason(words + extra))
 
     def test_recover_a_short_number_in_two_groups_without_registering(self):
         self.intent.side_effect = AssertionError("digit-only retry should not invoke intent")
