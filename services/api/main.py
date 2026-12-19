@@ -9,6 +9,7 @@ import registry
 import waitlist
 import hospital_link
 import hospital_desk
+import desk_dialogue
 import doctor_choice
 import department_guide
 import callers
@@ -1251,7 +1252,8 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
             if repeat:
                 return question
             if why:
-                return "I need this to check the patient record. " + question
+                ctx = desk_dialogue.context(db, call, previous, "en-IN")
+                return desk_dialogue.say(desk_dialogue.reason(ctx), "ask")
             if row[1] != "book" or row[0] == "code":
                 return None
             if row[0] == "phone" and conversation.BOOK_AGAIN.fullmatch(raw):
@@ -1379,6 +1381,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return prefix + conversation.repeat_selection(db, turn.call_id, offered)
         if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
             return prefix + hospital_desk.turn(db, turn, "repeat", target, request_handoff)
+        if hospital_link.connected():
+            ctx = desk_dialogue.context(db, turn.call_id, previous, target)
+            # A language change is not permission to resume data collection.
+            # Preserve an incomplete number, but stay with a public aside.
+            if not ctx.partial and (ctx.last or desk_dialogue.valid_question(previous)):
+                return desk_dialogue.say("listen") if ctx.last == "listen" else prefix + desk_dialogue.say("specify")
         question = direct_response(db, turn.call_id, "please repeat", None)
         if not question and previous.endswith(VERIFY):
             question = VERIFY
@@ -1533,10 +1541,54 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return resume.FRESH[0]
     # Only complete follow-ups, after warnings, staff requests, hearing
     # checks and resume handling. Keep the original words for the audit.
+    ctx = None
     follow_time = False
     selected_doctor = None
     if not paused and not continuing:
         raw = clean(turn.text)
+        if hospital_link.connected():
+            ctx = desk_dialogue.context(db, turn.call_id, previous, language, offered)
+            if ctx.field != "failed":
+                move = desk_dialogue.quick(raw, ctx)
+                if ctx.field in {"offer", "move", "cancel"} and (
+                        move == "resume" or (desk_dialogue.after_aside(ctx, previous) and
+                        (hospital_desk.agreed(words) or words in CONFIRM or
+                         (not offered and hospital_desk.change_consent(ctx.field, words))))):
+                    if offered:
+                        return conversation.repeat_selection(db, turn.call_id, offered)
+                    return hospital_desk.turn(db, turn, "repeat", language, request_handoff)
+                if move:
+                    if turn.bilingual and not turn.typed and ctx.active:
+                        target = desk_dialogue.language_for_aside(raw, conversation.automatic_language(raw) or language)
+                        if target != language:
+                            db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
+                    return desk_dialogue.response(db, turn, ctx, move, previous, request_handoff)
+                parts = desk_dialogue.compound(raw, ctx, lambda clause: (
+                    PUBLIC_FACILITY.fullmatch(clause) or PUBLIC_DIRECTIONS.fullmatch(clause)
+                    or PUBLIC_INFORMATION.fullmatch(clause) or natural.facility_question(clause)))
+                if parts:
+                    return " ".join(desk_dialogue.response(
+                        db, turn.model_copy(update={"text": clause}), ctx, action, previous, request_handoff)
+                        for action, clause in parts)
+                if ctx.active and ctx.field in {"confirm_name", "confirm_phone"} and (
+                        hospital_desk.confirms_identity(ctx.field, words)
+                        and not previous.endswith(("Is that right?", hospital_desk.REASK[ctx.field], conversation.INTERRUPTED))):
+                    # A yes to an aside is not permission to look up or register a patient.
+                    return hospital_desk.REASK[ctx.field]
+                if ctx.active and not ctx.partial and conversation.CONTACT.fullmatch(raw):
+                    # A line check does not mean "repeat the verification prompt".
+                    return "Yes, I am here."
+                if ctx.active and conversation.ALREADY.fullmatch(raw):
+                    if not ctx.partial:
+                        return desk_dialogue.response(db, turn, ctx, "progress", previous, request_handoff)
+                if ctx.active and ctx.last in {"ask", "resume", "repeat"} and hospital_desk.agreed(words):
+                    if ctx.last == "repeat" and ctx.field == "phone":
+                        return hospital_desk.TYPE_PHONE if ctx.web else hospital_desk.SPEAK_PHONE
+                    return desk_dialogue.response(db, turn, ctx, "resume", previous, request_handoff)
+                if ctx.declined and ctx.last == "ask" and hospital_desk.agreed(words):
+                    if ctx.purpose == "declined_book" and not turn.interrupted:
+                        return hospital_desk.begin(db, turn.call_id, "book")
+                    return desk_dialogue.say("specify")
         if conversation.OPENING.fullmatch(raw) and not offered and not hospital_desk.identifying(db,turn.call_id):
             return conversation.OPEN_REPLY
         if offered and conversation.REVISION.fullmatch(raw):
@@ -1631,12 +1683,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
               and doctor_choice.plain(doctor_choice.catalogue(db), words))):
         # A clinic named on its own, or a plain request to book or see a doctor: every word is from a closed
         # administrative vocabulary (no symptom or distress words), so there is no free speech to screen.
+        # A closed scheduling phrase can change who the visit is for.
+        # It is never an unsuccessful attempt at giving their phone number.
+        if ctx and ctx.field == "phone" and desk_dialogue.for_relative(raw):
+            return desk_dialogue.response(db, turn, ctx, "family", previous, request_handoff)
         intent = "book"
     elif text and hospital_link.connected() and (hospital_desk.plain_answer(db, turn.call_id, words, turn.text)
                                                  or words == 'reschedule' or natural.routine_change(words)):
         pass  # a mobile number, date of birth, code, yes/no or name answer, or a plain "move my appointment" request
     elif (text and hospital_link.connected() and natural.plain_question(words)
-          and not hospital_desk.identifying(db, turn.call_id)
           and hospital_desk.about(db, turn.call_id, words, turn.text, language)):
         pass  # a plain question the hospital's own records answer (where, what to bring, which doctors): answered below
     elif text and (words in {"hello", "hi", "hey", "namaste", "नमस्ते", "हेलो"} or natural.plain_reply(words)
@@ -1646,8 +1701,18 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         intent = "facility"  # parking, toilets, pharmacy hours...: closed words, answered from the guide below
     elif text and words not in WAIT_COMMANDS | OPTIONS.keys() | ADMIN_COMMANDS | CONFIRM | {"no", "no thanks", "cancel", "never mind", "am i already registered", "am i registered", "find my patient record", "find my record", "look up my record"}:
         try:
-            # The same words screened before give the same decision without waiting (model_memory.py).
+            # Keep the original independent safety screen. An administrative
+            # conversation plan can never overrule a medical escalation.
             intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
+            if ctx and intent != "staff":
+                aside = desk_dialogue.is_aside(ctx, words, turn.text)
+                question = (not hospital_desk.purpose_of(words) and re.search(
+                    r"\b(?:why|how|what|can|could|tell|understand|instead|rather|prefer|question|would|where|when|which)\b|"
+                    r"क्या|कैसे|क्यों|बताओ|बताइए", raw))
+                if (aside or ctx.declined or (question and (intent != "book" or ctx.field in {"offer", "move", "cancel"}))):
+                    answer = desk_dialogue.converse(db, turn, text, ctx, previous, request_handoff)
+                    if answer is not None:
+                        return answer
         except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
             return "" if paused else request_handoff(db, turn.call_id, "Safety screening unavailable")
     if intent == "staff":
@@ -1659,7 +1724,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return ""
-    if hospital_link.connected() and not hospital_desk.identifying(db, turn.call_id):
+    if hospital_link.connected() and (not hospital_desk.identifying(db, turn.call_id)
+                                     or natural.plain_question(words)):
         about = hospital_desk.about(db, turn.call_id, words, turn.text, language)
         if about:
             return about
@@ -1692,6 +1758,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL WHERE id=%s",
                        (turn.call_id,))
             return conversation.CLARIFY
+        if ctx and ctx.declined and (intent == "book" or purpose == "book"):
+            # A specialty named after declining verification can be a
+            # directory choice. Never restart collection implicitly.
+            listing = hospital_desk.about(db, turn.call_id, "which doctors", raw, language)
+            if listing:
+                return listing
+            if ctx.purpose == "declined_book":
+                return desk_dialogue.response(db, turn, ctx, "resume", previous, request_handoff)
+            return desk_dialogue.say("limit", "public")
         if ((purpose == "book" or (not purpose and intent == "book"))
                 and not hospital_desk.identifying(db, turn.call_id)
                 and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]):
@@ -1706,6 +1781,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                         return progress + hospital_desk.ASK_PHONE_AGAIN
                 return progress + question
             return question
+        if ctx and ctx.active and ctx.field in {"name", "confirm_name"} and (
+                not hospital_desk.answer_words(words) and not hospital_desk.NEW_REQUEST.fullmatch(words)
+                and not hospital_desk.date_of_birth(words) and not hospital_desk.readback_yes(ctx.field, words)
+                and not desk_dialogue.name_candidate(words, turn.text) and len(words.split()) > 1):
+            return desk_dialogue.response(db, turn, ctx, "unknown", previous, request_handoff)
         desk = hospital_desk.turn(db, turn, words, language, request_handoff)
         if desk is hospital_desk.READY:
             follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language, continuing=True)
@@ -1974,7 +2054,7 @@ def run_turn(turn):
     try:
         queued = started - (ordinary_since.get() or started)
         with model_gate.turn_budget(max(0, model_gate.TURN_SECONDS - queued)):
-            for _ in range(3):
+            for _ in range(4):
                 hospital_link.wrote.set(False)
                 try:
                     return turn_once(turn, started)

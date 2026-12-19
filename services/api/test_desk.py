@@ -232,6 +232,9 @@ class HospitalViewTests(DeskCase):
         self.assertIsInstance(body["suggestions"], list)
 
     def test_staff_take_a_caller_off_the_waiting_list_and_the_call_shows_who(self):
+        # This test needs a waiting entry, not a race with the real matcher.
+        # Keep the requested date full until staff take the caller off the list.
+        self.enterContext(patch("day_wait.free_time", return_value=None))
         appointment, patient = self.visit(3, name="Kiran Rao")
         self.new_call(patient=False)
         self.db.execute("UPDATE calls SET his_patient=%s WHERE id=%s", (patient, self.call))
@@ -270,7 +273,11 @@ class HospitalViewTests(DeskCase):
         self.client.get("/api/staff/desk/day", auth=self.desk)
         self.assertEqual(self.client.get("/api/staff/desk/link", auth=self.other).json(),
                          {"connected": True, "enabled": True, "problem": None})
-        self.assertEqual(self.hospital.sources[-1], ("GET", "/schedule", "desk"))
+        # The independent change poller may append a sync request afterwards.
+        schedule = [source for method, path, source in self.hospital.sources
+                    if (method, path) == ("GET", "/schedule")]
+        self.assertTrue(schedule)
+        self.assertEqual(schedule[-1], "desk")
         self.new_call()
         self.assertIn("Say yes confirm to book", self.turn("eye clinic tomorrow morning earliest"))
         self.turn("yes confirm")

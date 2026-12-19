@@ -7,7 +7,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
     "api": ("main.py", "redact.py", "model_memory.py", "model_gate.py", "speech_rules.py", "hindi.py", "hindi_replies.txt", "safety.py",
-            "routing.py", "conversation.py", "natural.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql"),
+            "routing.py", "desk_dialogue.py", "conversation.py", "natural.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql"),
     "hospital": ("app.py",),
     "voice": ("worker.py", "hinglish.py", "outcome.py", "acoustics.py", "local_speech.py", "free_speech.py",
               "overlap_audio.py", "sarvam_rest.py", "providers.py", "phone.py"),

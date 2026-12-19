@@ -22,7 +22,7 @@ SERVICE_TLS = httpx.create_ssl_context()
 # A 430 ms gap split a natural mid-phrase hesitation into two unrelated
 # transcripts. Keep the 1.1 s final turn boundary and separate digit pause.
 SPEECH_PAUSE = 0.52
-HOLD_AFTER = 4.0  # Only fill an unusually long wait, at most once per call.
+HOLD_AFTER = 6.0  # Only fill an unusually long wait, at most once per call.
 HOLD = ("One moment, please.", "एक पल रुकिए।")
 
 # LiveKit reserves a share of the available load per idle process while it
@@ -475,7 +475,8 @@ class Receptionist(Agent):
 
         async def hold():
             await asyncio.sleep(HOLD_AFTER)
-            if (not self.hold_used and not interrupted() and epoch == self.speech_epoch
+            if (not self.hold_used and number == self.turn_count
+                    and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
                 self.hold_used = True
                 self.session.say(HOLD[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)

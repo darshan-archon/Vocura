@@ -1,0 +1,220 @@
+"""Reception turns through the API. Synthetic patients and isolated hospital only."""
+import json
+from unittest.mock import Mock, patch
+from uuid import uuid4
+
+import desk_dialogue
+import test_hospital_desk as journey
+from test_hospital_link import ConnectedCase
+
+
+# Reuse the journey client helpers without duplicating the existing suite.
+class ConversationTests(ConnectedCase):
+    spoken = journey.VoiceJourneyTests.spoken
+    turn_full = journey.VoiceJourneyTests.turn_full
+    known_caller = journey.VoiceJourneyTests.known_caller
+    identify = journey.VoiceJourneyTests.identify
+
+    def setUp(self):
+        super().setUp()
+        self.new_call(patient=False)
+        self.spoken("book an appointment")
+
+    def state(self):
+        return self.db.execute("""SELECT stage,failures,phone,patient,name,code_digest,offered
+            FROM hospital_sessions h JOIN calls c ON c.id=h.call_id WHERE h.call_id=%s""",
+            (self.call,)).fetchone()
+
+    def test_declining_does_not_burn_attempts_or_use_old_fragments(self):
+        self.spoken("98765")
+        self.assertIn("comfortable", self.spoken("why u need my number")["reply"])
+        declined = self.spoken("no")
+        self.assertFalse(declined["awaiting_digits"])
+        self.assertIn("stop asking", declined["reply"])
+        self.assertEqual(self.state(), ("done", 0, None, None, None, None, None))
+        self.assertIn("Ophthalmology", self.spoken("what departments do you have")["reply"])
+        self.assertIn("comfortable", self.spoken("let's get back to booking")["reply"])
+        self.assertFalse(self.spoken("yes", interrupted=True)["awaiting_digits"])
+        self.spoken("resume booking")
+        self.assertTrue(self.spoken("yes")["awaiting_digits"])
+        self.assertNotIn("Is that right", self.spoken("43210")["reply"])
+
+    def test_private_data_does_not_enter_the_dialogue_prompt(self):
+        self.spoken("98765")
+        plan = self.enterContext(patch("desk_dialogue.plan", return_value=["family"]))
+        self.assertIn("patient's details", self.spoken("there are two of us and I am calling on their behalf")["reply"])
+        self.assertEqual(self.state()[:3], ("phone", 0, "98765"))
+        self.assertNotIn("98765", str(plan.call_args))
+        self.assertTrue(plan.call_args.args[1]["partial"])
+        self.assertIn("Is that right", self.spoken("43210")["reply"])
+
+    def test_readback_aside_cannot_authorize_lookup(self):
+        self.spoken("9888888888")
+        self.spoken("could i ask a question")
+        self.assertIn("Was the number correct", self.spoken("yes")["reply"])
+        self.assertEqual(self.state()[0], "confirm_phone")
+        self.spoken("I prefer not to share that")
+        self.assertIsNone(self.state()[2])
+
+    def test_readback_refusal_is_never_a_new_name(self):
+        self.spoken("9988776655")
+        self.spoken("yes")
+        self.assertEqual(self.state()[0], "name")
+        self.enterContext(patch("desk_dialogue.plan", return_value=["unknown", "Are you asking about registration?"]))
+        self.assertEqual(self.spoken("could you explain more")["reply"], "Are you asking about registration?")
+        self.assertEqual(self.state()[4], None)
+        self.spoken("please don't register me")
+        self.assertEqual(self.state()[0], "done")
+        self.assertIsNone(self.state()[4])
+
+    def test_replayed_directory_question_cannot_book_or_count_twice(self):
+        self.spoken("tomorrow morning")
+        key = str(uuid4())
+        for _ in range(2):
+            answer = self.spoken("Actually before booking can you tell me what departments are available?", turn_id=key)
+            self.assertIn("General Medicine", answer["reply"])
+        row = self.db.execute("""SELECT period,preferred_date IS NOT NULL,(SELECT count(*) FROM turns
+            WHERE turn_id=%s) FROM calls WHERE id=%s""", (key, self.call)).fetchone()
+        self.assertEqual(row, ("morning", True, 1))
+        self.assertEqual(self.state()[:2], ("phone", 0))
+        self.assertTrue(self.spoken("back to booking")["awaiting_digits"])
+
+    def test_clarify_and_return_from_unrelated_question(self):
+        self.enterContext(patch("desk_dialogue.plan", return_value=["offtopic"]))
+        self.assertIn("hospital reception", self.spoken("did you watch the match")["reply"])
+        self.assertIn("mobile", self.spoken("yes")["reply"])
+        self.assertEqual(self.state()[:2], ("phone", 0))
+
+    def test_compound_asks_two_public_things_without_spending_an_attempt(self):
+        self.intent.side_effect = AssertionError("No intent call needed")
+        with patch("knowledge.pick", return_value=1):
+            reply = self.spoken("where is parking and why do you need my number")["reply"]
+        self.assertIn("parking", reply.lower())
+        self.assertIn("hospital record", reply)
+        self.assertEqual(self.state()[:2], ("phone", 0))
+
+    def test_language_switch_and_stop(self):
+        self.assertIn("रिकॉर्ड", self.spoken("आपको मेरा नंबर क्यों चाहिए")["reply"])
+        self.assertIn("दोबारा", self.spoken("मैं अपना नंबर नहीं देना चाहता")["reply"])
+        self.assertFalse(self.spoken("what can you do")["awaiting_digits"])
+
+    def test_warning_during_objection_still_wins(self):
+        self.assertTrue(self.spoken("I won't share that and I can't breathe")["triage"])
+        self.assertIsNone(self.state()[6])
+
+    def test_model_cannot_grant_consent_or_invent_patient_facts(self):
+        for text in ("Dr Smith is free at noon", "Give me your OTP", "Can I book it?"):
+            result = Mock()
+            result.json.return_value = {"message": {"content": json.dumps({"act": "unknown", "ask": text})}}
+            with patch("model_gate.chat", return_value=result):
+                self.assertEqual(desk_dialogue.plan("question", {"language": "en-IN"}), ["unknown"])
+        self.assertIsNone(self.state()[6])
+
+    def test_no_booking_after_casual_yes_to_an_aside(self):
+        _, phone = self.known_caller()
+        self.spoken(phone)
+        self.spoken("yes")
+        self.spoken("2 april 1985")
+        offer = self.spoken("Dr Anil Rao")
+        self.assertTrue(offer["pending_offer"])
+        original = self.state()[6]
+        self.assertIn("Ophthalmology", self.spoken("what departments do you have")["reply"])
+        self.assertIn("confirm", self.spoken("yes")["reply"])
+        self.assertEqual(self.state()[6], original)
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertIn("confirmed", self.spoken("yes confirm")["reply"])
+
+    def test_model_never_overrules_the_safety_screen(self):
+        self.intent.return_value = "staff"
+        with patch("desk_dialogue.plan", side_effect=AssertionError("planner cannot suppress safety")):
+            self.assertTrue(self.spoken("I need to ask you about a strange feeling")["triage"])
+
+    def test_no_credential_request_after_language_switch_on_public_detour(self):
+        self.spoken("can I ask a question")
+        self.assertNotIn("मोबाइल", self.spoken("Hindi please")["reply"])
+        self.assertEqual(self.spoken("English please")["reply"].count("Of course"), 1)
+        self.assertEqual(self.state()[:2], ("phone", 0))
+
+    def test_planner_failure_preserves_partial_number(self):
+        self.spoken("98765")
+        self.intent.return_value = "other"
+        with patch("desk_dialogue.plan", side_effect=ValueError("malformed plan")):
+            self.assertIn("continue", self.spoken("I was wondering about something unusual")["reply"])
+        self.assertEqual(self.state()[:3], ("phone", 0, "98765"))
+
+    def test_direct_human_request_cannot_be_lost_to_a_planner_timeout(self):
+        self.intent.side_effect = AssertionError("unnecessary inference")
+        self.spoken("could somebody else help us please")
+        self.assertTrue(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_anonymous_question_keeps_the_booking_optional(self):
+        self.intent.return_value = "other"
+        with patch("desk_dialogue.plan", side_effect=AssertionError("known privacy boundary")):
+            answer = self.spoken("what if I want to stay anonymous")["reply"]
+        self.assertIn("general questions", answer)
+        self.assertEqual(self.state()[:3], ("phone", 0, None))
+
+    def test_asking_about_current_task_is_not_a_policy_search(self):
+        self.intent.return_value = "other"
+        with patch("desk_dialogue.plan", side_effect=AssertionError("live task state is known")):
+            status = self.spoken("I am confused about where we are in scheduling")["reply"]
+            self.assertIn("identity check", status)
+            steps = self.spoken("What do we need to do before you show the slots")["reply"]
+            self.assertIn("patient record", steps)
+            self.assertEqual(self.state()[:3], ("phone", 0, None))
+
+    def test_waiting_for_a_relative_is_not_booking_for_them(self):
+        self.intent.return_value = "other"
+        self.spoken("98765")
+        self.assertIn("Take your time", self.spoken("could we wait until my father arrives")["reply"])
+        self.assertEqual(self.state()[:3], ("phone", 0, "98765"))
+        answer = self.spoken("the appointment is for my father")["reply"]
+        self.assertIn("patient's details", answer)
+        self.assertIn("earlier digits", answer)
+        self.assertEqual(self.state()[:3], ("phone", 0, None))
+        self.assertNotIn("Is that right", self.spoken("43210")["reply"])
+
+    def test_line_check_does_not_restart_the_interview(self):
+        self.assertEqual(self.spoken("can you hear me")["reply"], "Yes, I am here.")
+        self.assertEqual(self.state()[:3], ("phone", 0, None))
+
+    def test_model_can_discuss_a_decision_without_committing_or_discarding_it(self):
+        self.intent.return_value = "other"
+        self.spoken("98765")
+        question = "Would you like to discuss your options first?"
+        with patch("desk_dialogue.plan", return_value=["decide", question]):
+            answer = self.spoken("can we decide about this another day")["reply"]
+        self.assertTrue(answer.endswith(question), answer)
+        self.assertIn("haven't booked", answer)
+        self.assertEqual(self.state()[:3], ("phone", 0, "98765"))
+        self.assertIn("Is that right", self.spoken("43210")["reply"])
+
+    def test_original_question_is_allowed_but_claims_are_not(self):
+        for unsafe in ("Would you like to confirm your booking?", "What are your details?",
+                       "Do you have your information?", "Your appointment is booked."):
+            self.assertFalse(desk_dialogue.valid_question(unsafe))
+
+        self.assertTrue(desk_dialogue.valid_question("Which part of the visit would you like help with?"))
+        result = Mock()
+        question = "Which department or service are you hoping to visit?"
+        result.json.return_value = {"message": {"content": json.dumps({"act": "ask", "question": question})}}
+        with patch("model_gate.chat", return_value=result):
+            self.assertEqual(desk_dialogue.plan("unsure", {"language": "en-IN"}), ["unknown", question])
+            self.assertEqual(desk_dialogue.plan("unsure", {"language": "hi-IN"}), ["unknown"])
+
+    def test_public_explanation_not_repeat_and_no_lookup(self):
+        self.intent.return_value = "other"
+        first = self.spoken("can you tell me how this works")
+        second = self.spoken("can you give me an idea of the steps")
+        self.assertNotEqual(first["reply"], second["reply"])
+        self.assertIn("registration", second["reply"])
+        self.assertIn("new appointment", self.spoken("how do the different types of visits work")["reply"])
+        self.assertEqual(self.state()[:3], ("phone", 0, None))
+
+    def test_doctor_enquiry_after_refusal_does_not_collect_details(self):
+        self.spoken("I won't give my number")
+        self.intent.return_value = "other"
+        answer = self.spoken("mujhe bas doctors ke baare mein jaanna tha")
+        self.assertIn("Ophthalmology", answer["reply"])
+        self.assertFalse(answer["awaiting_digits"])
+        self.assertIsNone(self.state()[2])

@@ -30,7 +30,7 @@ from psycopg.types.json import Jsonb
 import model_gate
 
 MODEL = "qwen3.5:4b"
-VERSIONS = {"intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
+VERSIONS = {"dialogue": "dialogue-v1", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
 SAFE_AT_ONCE = {"intent": {"staff"}}
 AGREE = 2
 
@@ -137,6 +137,19 @@ def learn(db, purpose, digest, answer):
 def ask(db, purpose, text, model, evidence=None):
     """The answer for `text`: from memory when safe, otherwise from `model()` (and remembered). Sets `decided`."""
     digest = key(purpose, text, evidence)
+    if purpose == "dialogue":
+        # A conversational answer belongs to this single turn. No retention,
+        # replay across calls, or shared inference based on another caller.
+        fetched = ready.get()
+        if fetched is None or deferral_unsafe():
+            return model()
+        if (purpose, digest) not in fetched:
+            raise NeedModel(purpose, digest, model)
+        answer = fetched[purpose, digest]
+        decided.set("model")
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
     with db.transaction():
         known, conflict = recall(db, purpose, digest)
     fetched = ready.get()

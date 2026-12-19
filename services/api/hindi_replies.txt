@@ -367,3 +367,64 @@ More than one doctor has that name. | इस नाम के एक से ज�
 
 I do not have a day yet. | अभी दिन तय नहीं हुआ है।
 I will check availability with {doctor} after verification. | पहचान की पुष्टि के बाद मैं {doctor} की उपलब्धता देखूँगी।
+
+The mobile number helps me find the right hospital record before booking. | मोबाइल नंबर से मुझे बुकिंग से पहले सही अस्पताल रिकॉर्ड ढूँढ़ने में मदद मिलती है।
+I use the mobile number to look up the patient's hospital record. | मैं मोबाइल नंबर से मरीज़ का अस्पताल रिकॉर्ड ढूँढ़ती हूँ।
+The date of birth helps me check that I have the right patient. | जन्मतिथि से मुझे सही मरीज़ की पहचान जाँचने में मदद मिलती है।
+I need the patient's details to complete the new registration. | नए पंजीकरण के लिए मरीज़ की जानकारी चाहिए।
+The code checks access to the phone on the hospital record before I can continue. | आगे बढ़ने से पहले कोड से रिकॉर्ड में दिए गए फ़ोन की जाँच होती है।
+Are you comfortable continuing? | क्या आप आगे बढ़ना चाहेंगे?
+We can leave that for now. | अभी इसे छोड़ सकते हैं।
+That's okay, I'll stop asking. | ठीक है, मैं दोबारा नहीं पूछूँगी।
+I can't finish this booking without verification. | पहचान की पुष्टि के बिना मैं बुकिंग पूरी नहीं कर सकती।
+I can't access private records without verification. | पहचान की पुष्टि के बिना मैं निजी रिकॉर्ड नहीं खोल सकती।
+You can still ask about doctors or facilities, or speak with reception. | आप फिर भी डॉक्टरों या सुविधाओं के बारे में पूछ सकते हैं या रिसेप्शन से बात कर सकते हैं।
+For general questions you don't need to share personal details. | सामान्य सवालों के लिए निजी जानकारी देना ज़रूरी नहीं है।
+First I check the patient record, then we can choose a doctor and time. | पहले मैं मरीज़ का रिकॉर्ड जाँचती हूँ, फिर हम डॉक्टर और समय चुन सकते हैं।
+I'll ask before confirming a booking. | बुकिंग पक्की करने से पहले मैं आपसे पूछूँगी।
+For someone else, use the patient's details rather than your own. | किसी और के लिए बुकिंग करते समय उनकी जानकारी दें।
+If you'd rather not say it aloud, you can type it in this call. | अगर आप बोलना नहीं चाहते तो इसी कॉल में लिख सकते हैं।
+If speaking isn't convenient, I can ask reception to help. | अगर बोलना सुविधाजनक नहीं है तो मैं रिसेप्शन से मदद माँग सकती हूँ।
+I'm not sure what you meant. | मुझे आपकी बात ठीक से समझ नहीं आई।
+Would you like to continue, ask a question or pause here? | क्या आप आगे बढ़ना चाहेंगे, कुछ पूछेंगे या अभी रुकना चाहेंगे?
+I can help with appointments, explain registration or look up hospital information. | मैं अपॉइंटमेंट, पंजीकरण और अस्पताल की जानकारी में मदद कर सकती हूँ।
+I can only help with hospital reception. | मैं केवल अस्पताल के रिसेप्शन से जुड़े कामों में मदद कर सकती हूँ।
+Of course, what's on your mind? | ज़रूर, आप क्या पूछना चाहते हैं?
+Sorry, I was repeating myself. | माफ़ कीजिए, मैं एक ही बात दोहरा रही थी।
+Let's start again. | चलिए फिर से शुरू करते हैं।
+I've stopped this request without changing any appointments. | मैंने इस अनुरोध को रोक दिया है, किसी भी अपॉइंटमेंट में बदलाव नहीं हुआ है।
+We can come back to the booking whenever you're ready. | जब आप तैयार हों, हम बुकिंग पर वापस आ सकते हैं।
+I have a number waiting for confirmation. | मेरे पास एक नंबर है जिसकी पुष्टि बाकी है।
+Sorry, I don't have a complete number to check. | माफ़ कीजिए, मेरे पास जाँचने के लिए पूरा नंबर नहीं है।
+Would it help to try the first five digits, or would you prefer to pause? | क्या पहले पाँच अंक बताना आसान होगा, या आप अभी रुकना चाहेंगे?
+Let me put it another way. | मैं इसे दूसरे तरीके से समझाती हूँ।
+I have a name waiting for confirmation. | मेरे पास एक नाम है जिसकी पुष्टि बाकी है।
+I haven't completed that check yet. | अभी वह जाँच पूरी नहीं हुई है।
+Would you like to go back to your request? | क्या आप अपने अनुरोध पर वापस जाना चाहेंगे?
+What would you like to know about the hospital? | आप अस्पताल के बारे में क्या जानना चाहते हैं?
+You can say staff if you'd prefer to talk to someone. | किसी से बात करने के लिए आप स्टाफ कह सकते हैं।
+I heard two different times. | मुझे दो अलग समय सुनाई दिए।
+Which time should I use? | कौन सा समय रखूँ?
+Before we continue, please check the detail I read back. | आगे बढ़ने से पहले कृपया बताई गई जानकारी की जाँच करें।
+What can I help with instead? | मैं और किस तरह आपकी मदद कर सकती हूँ?
+Which department would you like to hear about? | आप किस विभाग के बारे में जानना चाहते हैं?
+I can't verify that from the hospital information I have. | उपलब्ध अस्पताल की जानकारी से मैं इसकी पुष्टि नहीं कर सकती।
+We can discuss general information without that check. | हम इस जाँच के बिना भी सामान्य जानकारी पर बात कर सकते हैं।
+I won't ask for personal details while we're discussing general information. | सामान्य जानकारी की बात करते समय मैं निजी जानकारी नहीं माँगूँगी।
+I have only part of the number. | मेरे पास नंबर का सिर्फ़ एक हिस्सा है।
+Let's pick up where we left off. | जहाँ रुके थे वहीं से आगे बढ़ते हैं।
+
+Yes, you can type in this call. | हाँ, आप इसी कॉल में लिख सकते हैं।
+Say resume booking when you want to start the check again. | जब दोबारा जाँच शुरू करनी हो, तो कहें, बुकिंग जारी रखें।
+
+A new booking needs a doctor and a time. | नई बुकिंग के लिए डॉक्टर और समय चुनना होता है।
+For a visit already booked, I can help you check or change it after verification. | पहले से बुक अपॉइंटमेंट की जानकारी जाँचने या बदलने में मैं पहचान की पुष्टि के बाद मदद कर सकती हूँ।
+Do you mean a new appointment or one you already have? | आप नया अपॉइंटमेंट चाहते हैं या पहले से बुक अपॉइंटमेंट की बात कर रहे हैं?
+If I find a matching record, I check the patient's identity. | रिकॉर्ड मिलने पर मैं मरीज़ की पहचान जाँचती हूँ।
+For a new patient, I can help with registration before we look at times. | नए मरीज़ के लिए समय देखने से पहले मैं पंजीकरण में मदद कर सकती हूँ।
+
+You can decide later. I haven't booked anything for this request. | आप बाद में तय कर सकते हैं। मैंने इस अनुरोध पर अभी कोई बुकिंग नहीं की है।
+
+We're still at the identity check for this booking. I haven't booked a visit for this request. | इस बुकिंग के लिए अभी पहचान की जाँच बाकी है। मैंने इस अनुरोध पर कोई अपॉइंटमेंट बुक नहीं किया है।
+
+I won't use the earlier digits. Please start with the patient's full mobile number when you're ready. | मैं पहले बताए अंक इस्तेमाल नहीं करूँगी। जब आप तैयार हों तो मरीज़ का पूरा मोबाइल नंबर बताइए।

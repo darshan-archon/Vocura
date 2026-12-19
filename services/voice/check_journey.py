@@ -48,6 +48,19 @@ class Caller:
         response.raise_for_status()
         admission = response.json()
         self.close_secret = admission["close_secret"]
+        if admission.get("queued"):
+            # Preserve the original close secret so finally: close() can also
+            # clean up a test caller whose admission expires.
+            self.call = admission["call"]
+            async with asyncio.timeout(95):
+                while not admission.get("token"):
+                    await asyncio.sleep(2)
+                    result = await self.client.post(f"/api/calls/{self.call}/wait",
+                                                    json={"secret": self.close_secret})
+                    result.raise_for_status()
+                    admission = result.json()
+                    if admission.get("ended"):
+                        raise AssertionError("Test caller left the queue before admission")
         token = admission["token"]
         payload = token.split(".")[1]
         self.call = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["video"]["room"]

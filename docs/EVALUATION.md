@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Conversation-first reception
+
+[Before and after traces, complete example calls, known failures and reproduction](CONVERSATION_AUDIT.md). This is a linked synthetic hospital evaluation against 6de61e1. API and voice suite counts are documented separately. The media trials ran during development before the last dialogue refinements.
+
+| Requirements | Observed evidence and boundaries |
+| --- | --- |
+| 01–04 · Booking and verification | Same 90 transcript turns in 22 calls. Bare mobile retries fell from 34 to one, following a rejected readback. The verification failure counter stayed at zero in the new run. No unintended bookings. A separate 14-turn LiveKit booking matched across both databases. |
+| 05–07 · Language, continuity and timing | Six English and five Hindi media turns passed. The separate mixed booking included a recorded greeting and a recorded English preference. First audio took 4.75–8.57 s on the English call. Most test speech was generated. No new WER or real-patient estimate. |
+| 08 · Safety and staff | Both urgent turns and five non-urgent human requests produced the expected handoff rows. An urgent audio interruption passed during verification. This does not demonstrate connected two-way staff audio or validate clinical sensitivity. |
+
 ## Mixed-language openings and reception follow-ups
 
 [Detailed measurements, failed call and reproduction](MIXED_RECEPTION.md). Local, offline evaluation against c6db660. Final discovery passed 537 API and 137 voice tests. An API test run also logged a background hospital sync error with a relative URL while using a test fixture. No live hospital was contacted. Investigate fixture isolation before using these tests to claim sync reliability.

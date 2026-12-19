@@ -361,7 +361,12 @@ class VoiceJourneyTests(ConnectedCase):
                      "General Medicine", "which doctors are available", "phir se bolo", "why do you need that"):
             answer = self.turn_full(text)
             self.assertTrue(answer["awaiting_digits"], text)
-            self.assertTrue(answer["reply"].endswith(hospital_desk.ASK_PHONE_AGAIN), text)
+            if text == "why do you need that":
+                self.assertIn("hospital record", answer["reply"])
+                self.assertIn("comfortable", answer["reply"])
+                self.assertNotIn(hospital_desk.ASK_PHONE_AGAIN, answer["reply"])
+            else:
+                self.assertTrue(answer["reply"].endswith(hospital_desk.ASK_PHONE_AGAIN), text)
             if text.startswith("which"):
                 self.assertIn("Dr Anil Rao", answer["reply"])
         self.assertEqual(self.db.execute("""SELECT failures,his_patient,offered,period,preferred_date IS NOT NULL
