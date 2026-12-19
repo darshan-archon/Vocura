@@ -9,6 +9,7 @@ patient numbers (MRN) and booking references stay, because staff need them to fi
 import re
 
 from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_PHONE, ASK_PHONE_AGAIN, MONTHS, NOT_TEN, PARTIAL_PHONE
+from hospital_desk import WAIT_FOR_DIGITS
 from returning import VERIFY
 
 HIDDEN = "•"
@@ -85,6 +86,9 @@ def redact(said, asked=""):
     if not text:
         return ""
     asked = asked or ""
+    if asked.endswith(WAIT_FOR_DIGITS):
+        # The pause may precede a short number fragment, DOB or code.
+        return "(verification response)"
     if any(prompt in asked for prompt in DOB_PROMPTS):
         return "(date of birth)"
     if any(prompt in asked for prompt in CODE_PROMPTS):

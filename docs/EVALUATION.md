@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Quiet English and live language switching
+
+[Scope, paired timing data, limitations and rerun instructions](QUIET_VOICE.md)
+
+| Requirements | Scenarios | Observed result |
+| --- | --- | --- |
+| 01, 02, 03, 04 | Four language changes, split phone, registration, doctor, booking, return verification and directions | The 17-turn booking rerun and eight-turn lookup left one matching appointment in both synthetic databases. An earlier pause failed and prevented the dependent lookup. |
+| 05, 06, 07 | Human audio replay and synthetic spoken recovery | 32 quiet English clips, pooled median local verification decode 2.652 to 2.300 s, 19 edits each way. Hindi and mixed test sets still had 53/520 and 1,298/1,939 word edits respectively. |
+| 06, 08 | Urgent interruption during spoken verification, Hindi warning and routine request for staff | Both warnings recorded urgency without booking. The routine request entered staff routing without urgency. No person answered as part of this test. |
+
 ## Quiet patient conversations
 
 [Direct dialogue, reproducible fixtures and remaining limitations](DIRECT_DIALOGUE.md)

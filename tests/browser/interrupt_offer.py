@@ -1,4 +1,5 @@
 """Interrupt a spoken offer with a new urgent request, using isolated LiveKit only."""
+import argparse
 import asyncio
 import os
 import httpx
@@ -7,7 +8,7 @@ from livekit import rtc
 from check_local_room import Caller, emit, pcm16
 
 
-async def run():
+async def run(verification=False):
     if (os.getenv("TEST_STAFF_LOGIN") != "trial1" or os.getenv("LIVEKIT_API_KEY") != "recovery"
             or os.getenv("STT_PROVIDER") != "hybrid" or os.getenv("VOCURA_FREE_STT_SECONDS") != "0"
             or any(os.getenv(k) for k in ("SARVAM_API_KEY","VOCURA_FREE_STT_KEY","VOCURA_FREE_STT_KEY_2"))):
@@ -28,20 +29,31 @@ async def run():
                 result = await client.post(f"/api/calls/{caller.call}/transfer",json={"secret":caller.close_secret})
                 result.raise_for_status()
                 return result.json()
+            async def ready():
+                if not verification:
+                    return bool(((await status()).get("progress") or {}).get("offer"))
+                response = await client.get(f"/internal/calls/{caller.call}/transfer",
+                                            headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]})
+                response.raise_for_status()
+                return response.json().get("awaiting_digits") is True
+
             async with asyncio.timeout(30):
-                while not ((await status()).get("progress") or {}).get("offer"):
+                while not await ready():
                     await asyncio.sleep(.15)
                 count = sum(caller.audio.values())
                 while sum(caller.audio.values()) < count+35:
                     await asyncio.sleep(.05)
             await emit(caller,pcm16("/browser/urgent.wav"),"112",timeout=45)
             state = await status()
-            if not state.get("urgentRecorded") or (state.get("progress") or {}).get("offer"):
-                raise AssertionError("Spoken warning did not replace the offer")
-            print("PASS interrupted a live offer with urgent speech")
+            progress = state.get("progress") or {}
+            if not state.get("urgentRecorded") or progress.get("offer") or progress.get("booking"):
+                raise AssertionError("Spoken warning did not preempt booking")
+            print("PASS urgent interruption during", "verification" if verification else "offer")
         finally:
             await caller.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verification", action="store_true", help="Use the linked synthetic hospital")
+    asyncio.run(run(parser.parse_args().verification))

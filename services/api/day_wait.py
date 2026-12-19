@@ -101,7 +101,7 @@ def match(db):
 def step():
     hospital_link.source.set("messages")
     with psycopg.connect() as db:
-        db.execute("SELECT pg_advisory_xact_lock(870049)")  # one pass at a time across API workers
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (hospital_link.WAITLIST_LOCK,))
         return match(db)
 
 

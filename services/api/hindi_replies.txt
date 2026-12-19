@@ -321,3 +321,7 @@ The appointment details have changed. | अपॉइंटमेंट की �
 Please ask me to check your appointment again. | कृपया मुझे फिर से अपॉइंटमेंट जाँचने के लिए कहें।
 
 You can pause after five digits. | आप पाँच अंक बोलकर रुक सकते हैं।
+
+Of course. | जी, बिल्कुल।
+
+Take your time. | आराम से बताइए।

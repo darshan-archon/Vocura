@@ -17,6 +17,7 @@ import psycopg
 
 import hindi
 
+WAITLIST_LOCK = 870049
 PREFIX = "h-"  # Vocura clinic id of a hospital doctor: h-<doctor code>
 VISIT_TYPES = {"Follow-up": "follow-up", "referral": "referral"}
 
@@ -218,6 +219,10 @@ def step(full=False):
         try:
             with db.transaction():
                 if full or stale:
+                    # A full refresh writes clinics then slots. A waiting-list
+                    # move writes slots then checks a clinic foreign key, after
+                    # a hospital write. Serialize before taking either row lock.
+                    db.execute("SELECT pg_advisory_xact_lock(%s)", (WAITLIST_LOCK,))
                     sync_catalogue(db)
                     sync_slots(db)
                 else:

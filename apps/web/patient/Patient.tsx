@@ -102,6 +102,7 @@ export default function Patient() {
               ? 'आपातकाल हो तो अभी 112 डायल करें। ज़रूरी अनुरोध दर्ज हुआ। ऊपर स्टाफ की स्थिति देखें।'
               : 'If this is an emergency, call 112 now. Urgent request recorded. Check staff status above.') : old)
           setAttempt(['checking_audio','connected','connection_lost'].includes(data.phase) ? data.attempt : undefined)
+          if (data.language === 'hi-IN' || data.language === 'en-IN') setLanguage(data.language)
           setIdentityMode(data.registry_mode || null); setProgress(data.progress ?? null)
         }
       } catch { if (!stopped) setStatusLost(true) }

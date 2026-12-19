@@ -57,16 +57,8 @@ server.setup_fnc = prewarm
 
 
 def take_models(userdata, language):
-    """Each process serves one room. Return only the decoders its fixed input path can use."""
-    models = userdata.pop("local_models", None)
-    if models is None:
-        return None
-    decoder, voices = models
-    if language == "hi-IN" and isinstance(decoder, dict) and "hi" in decoder and "separator" not in userdata:
-        # An Indic room never calls Whisper. Release that copy while LiveKit
-        # replenishes the idle pool. English can still need either decoder.
-        return {"hi": decoder["hi"]}, voices
-    return models
+    """Both decoders must remain available for mid-call language changes."""
+    return userdata.pop("local_models", None)
 
 
 async def speech_providers(provider, language, models=None):
@@ -158,9 +150,22 @@ class Receptionist(Agent):
         self.speech_epoch = 0
         self.hold_used = False
         self.last_reply = None
+        self.unheard_question = False
+        self.delivering = set()
+        self.recognizer = self.speaker = None
+        self.language_revision = 0
         self.awaiting_digits = False
         self.transfer_known = False
         self.private = False
+
+    def set_language(self, code):
+        if self.recognizer is None or code not in ("hi-IN", "en-IN"):
+            return
+        if self.hindi != (code == "hi-IN"):
+            self.recognizer.set_language(code)
+            self.speaker.update_options(target_language_code=code)
+            self.hindi = code == "hi-IN"
+            self.language_revision += 1
 
     def apply_privacy(self, data):
         self.private = data.get("cloudAllowed") is not True
@@ -308,6 +313,7 @@ class Receptionist(Agent):
         async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS) as client:
             while True:
                 try:
+                    revision = self.language_revision
                     response = await client.get(url, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
                     response.raise_for_status()
                     data = response.json()
@@ -324,6 +330,10 @@ class Receptionist(Agent):
                     unavailable = False
                 resuming = self.media_paused
                 self.update_transfer(data["phase"])
+                # Recover after a lost POST or worker replacement. An older
+                # poll must not undo the switch just applied by a turn.
+                if revision == self.language_revision:
+                    self.set_language(data.get("language"))
                 self.apply_privacy(data)
                 self.transfer_known = True
                 if first_status and not resuming:
@@ -381,9 +391,14 @@ class Receptionist(Agent):
         self.checked_in = False
         self.turn_count += 1
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
-        if self.last_reply is not None and self.last_reply.interrupted is True:
+        if self.recognizer is not None:
+            body["bilingual"] = True
+        if self.delivering or self.unheard_question or (
+                self.last_reply is not None and self.last_reply.interrupted is True):
             body["interrupted"] = True
         self.last_reply = None
+        self.unheard_question = False
+        number = self.turn_count
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
         # An old response cannot re-enter a call even after explicit hand-back.
         before = self.takeovers
@@ -391,6 +406,14 @@ class Receptionist(Agent):
 
         def interrupted():
             return self.takeovers != before or self.human_in_control()
+
+        pending_offer = False
+
+        def received(data):
+            nonlocal pending_offer
+            pending_offer = data.get("pending_offer") is True and data.get("triage") is not True
+            if not interrupted() and number == self.turn_count:
+                self.set_language(data.get("language"))
 
         async def hold():
             await asyncio.sleep(HOLD_AFTER)
@@ -400,20 +423,31 @@ class Receptionist(Agent):
                 self.session.say(HOLD[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.
+        self.delivering.add(number)
         timer = asyncio.create_task(hold())
         try:
             async with httpx.AsyncClient(timeout=15, verify=SERVICE_TLS) as client:
-                reply, digits = await deliver_turn(client, body, headers, self.hindi, interrupted)
+                reply, digits = await deliver_turn(client, body, headers, self.hindi, interrupted, received)
         finally:
+            self.delivering.discard(number)
             timer.cancel()
             await asyncio.gather(timer, return_exceptions=True)
         if digits is not None and not interrupted():
-            self.awaiting_digits = digits
             if self.overlap:
                 self.overlap.committed(body["text"], body["turn_id"])
-            self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
+            if number == self.turn_count:
+                self.awaiting_digits = digits
+                self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
         if reply and not interrupted():
-            self.last_reply = self.session.say(reply, allow_interruptions=True)
+            # The caller can start answering while the server is still
+            # preparing a question. Do not read a stale prompt over them or
+            # interpret their next "yes" as agreement to an unheard offer.
+            # Keep urgent guidance, receipts and uncertain outcomes audible.
+            if (digits or pending_offer) and (epoch != self.speech_epoch or number != self.turn_count):
+                if number == self.turn_count:
+                    self.unheard_question = True
+            else:
+                self.last_reply = self.session.say(reply, allow_interruptions=True)
         raise StopResponse()
 
 
@@ -423,7 +457,7 @@ async def entry(ctx: agents.JobContext):
     patient = await ctx.wait_for_participant(identity="demo-" + ctx.room.name)
     phone = patient.metadata.startswith("phone:")
     language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
-    vad = silero.VAD.load()
+    vad = silero.VAD.load(min_silence_duration=0.55)
     recognizer, speech = await speech_providers(check_startup(), language, take_models(ctx.proc.userdata, language))
     session = AgentSession(
         vad=vad,
@@ -440,9 +474,14 @@ async def entry(ctx: agents.JobContext):
         aec_warmup_duration=0.0,
     )
     receptionist = Receptionist(ctx.room, language, vad)
+    if hasattr(recognizer, "set_language"):
+        receptionist.recognizer, receptionist.speaker = recognizer, speech
     if hasattr(recognizer, "allow_short"):
-        # Read only simple state flags on the decoder thread. Private and
-        # verification prompts keep the original full-context recognition.
+        # The decoder thread reads only flags. Keep an unknown call or
+        # transfer on full context. This never changes upload permissions.
+        recognizer.allow_private_window = lambda: (
+            receptionist.transfer_known and receptionist.transfer_phase is None
+            and not receptionist.media_paused and (receptionist.private or receptionist.awaiting_digits))
         recognizer.allow_short = lambda: (receptionist.transfer_known and not receptionist.private
                                          and not receptionist.awaiting_digits)
     if getattr(recognizer, "cloud", None) is not None:

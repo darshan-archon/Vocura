@@ -99,6 +99,69 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(heard, f"I heard {hospital_desk.grouped(phone)}. Is that right?")
         return self.turn("yes")
 
+    def spoken(self, text, **fields):
+        response = self.client.post("/internal/turn", headers=SERVICE, json={
+            "call_id": self.call, "turn_id": str(uuid4()), "text": text, "bilingual": True, **fields})
+        response.raise_for_status()
+        return response.json()
+
+    def test_language_request_preserves_partial_number_and_does_not_spend_attempts(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.turn("book an appointment")
+        self.turn(phone[:5])
+        key = str(uuid4())
+        changed = self.spoken("Can we speak in Hindi please?", turn_id=key)
+        self.assertEqual(changed["language"], "hi-IN")
+        self.assertIn("5", changed["reply"])
+        self.assertTrue(changed["awaiting_digits"])
+        self.assertIn("5", self.spoken("इंग्लिश में बात करो।")["reply"])
+        self.assertEqual(self.spoken("Can we speak in Hindi please?", turn_id=key)["language"], "en-IN")
+        self.assertIn("last 5 digits", self.spoken("Sorry, I didn't catch that.")["reply"])
+        self.assertIn(hospital_desk.grouped(phone), self.turn(phone[5:]))
+        self.assertEqual(self.db.execute("SELECT stage,failures FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone(), ("confirm_phone",0))
+
+    def test_asking_for_time_keeps_number_private_and_does_not_consume_attempt(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.turn("book an appointment")
+        self.turn(phone[:5])
+        for words in ("Give me a second please", "एक मिनट रुकिए", "let me check"):
+            wait = self.spoken(words)
+            self.assertTrue(wait["awaiting_digits"])
+            self.assertEqual(wait["reply"], hospital_desk.WAIT_FOR_DIGITS)
+        self.assertIn(hospital_desk.grouped(phone), self.turn(phone[5:]))
+        self.assertEqual(self.db.execute("SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
+                                         (self.call,)).fetchone(), ("(verification response)",))
+
+    def test_switch_with_an_offer_needs_a_new_complete_confirmation(self):
+        self.new_call()
+        self.turn("Dr Rao")
+        slot = self.offered()
+        changed = self.spoken("Hindi mein bolo", interrupted=True)
+        self.assertTrue(changed["pending_offer"])
+        self.assertIn("पुष्टि", changed["reply"])
+        self.assertEqual(self.offered(), slot)
+        self.assertIn("confirm", self.spoken("English please")["reply"])
+        self.assertIn("offered time", self.spoken("Are you there?")["reply"])
+        self.spoken("Yes confirm", interrupted=True)
+        self.assertEqual(self.offered(), slot)
+        self.assertIn("confirmed", self.spoken("Yes confirm")["reply"])
+
+    def test_a_language_word_never_hides_an_emergency_or_staff_request(self):
+        import conversation
+        for phrase in ("hindi", "english", "a doctor who speaks english", "hindi please yes confirm"):
+            self.assertIsNone(conversation.language_request(phrase))
+        for phrase, urgent in (("Hindi please I cannot breathe", True), ("English please speak to staff", False)):
+            self.new_call(patient=False)
+            data = self.spoken(phrase)
+            self.assertEqual(data["triage"], urgent)
+            self.assertEqual(data["language"], "en-IN")
+            self.assertTrue(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+
     def test_two_groups_do_not_spend_attempts_or_confirm_the_patient(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)

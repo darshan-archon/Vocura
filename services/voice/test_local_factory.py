@@ -61,12 +61,49 @@ class PreloadedModelTests(unittest.TestCase):
         self.assertEqual(decoder.model.decode_stream.call_count, 2)
         english.transcribe.assert_not_called()
 
-    def test_only_fixed_indic_rooms_can_release_whisper(self):
+    def test_private_window_is_opt_in_and_keeps_all_samples_and_search(self):
+        from livekit import rtc
+        from local_speech import LocalRecognizer, PRIVATE_FRAMES
+        model = mock.Mock()
+        model.transcribe.return_value = ([], mock.Mock(language="en"))
+        rec = LocalRecognizer("en-IN", {"en":model})
+        rec.allow_short = lambda: False
+        tone = b"\x01\x20" * 12000
+        frame = rtc.AudioFrame(bytes(8000) + tone, 16000, 1, 16000)
+        with mock.patch("local_speech.reuse_first_window", return_value=model) as window:
+            rec.decode(frame)
+            window.assert_not_called()
+            rec.allow_private_window = lambda: True
+            rec.decode(rtc.AudioFrame(bytes(32000),16000,1,16000))
+            window.assert_not_called()
+            rec.decode(frame)
+            window.assert_called_once_with(model, short=True, frames=PRIVATE_FRAMES)
+            a, kw = model.transcribe.call_args
+            self.assertEqual(len(a[0]), 16000)
+            self.assertEqual(kw["beam_size"], 3)
+            self.assertTrue(kw["word_timestamps"])
+            model.detect_language.assert_not_called()
+
+    def test_switch_preserves_existing_cloud_policy(self):
+        from local_speech import LocalRecognizer
+        cloud = mock.Mock(language_code="hi-IN", hindi_until=42)
+        with mock.patch.dict("os.environ", VOCURA_HYBRID_AUTO_EN="0"):
+            rec = LocalRecognizer("hi-IN", {}, cloud=cloud)
+            rec.set_language("en-IN")
+            self.assertIsNone(rec.cloud)
+            rec.set_language("hi-IN")
+            self.assertIs(rec.cloud, cloud)
+            self.assertEqual(cloud.hindi_until, 0)
+            offline = LocalRecognizer("en-IN", {})
+            offline.set_language("hi-IN")
+            self.assertIsNone(offline.cloud)
+
+    def test_both_decoders_retained_for_language_switching(self):
         models = {"hi": object(), "en": object()}, {"en": object(), "hi": object()}
         userdata = {"local_models": models, "classifier": True}
         decoder, voices = worker.take_models(userdata, "hi-IN")
         self.assertEqual(userdata, {"classifier": True})
-        self.assertEqual(decoder, {"hi": models[0]["hi"]})
+        self.assertIs(decoder, models[0])
         self.assertIs(voices, models[1])
         self.assertIs(worker.take_models({"local_models": models}, "en-IN"), models)
         whisper = object(), voices

@@ -35,7 +35,7 @@ async def recovered_reply(client, call_id, turn_id, headers, hindi):
         return FALLBACK[hindi]
 
 
-async def deliver_turn(client, body, headers, hindi, interrupted):
+async def deliver_turn(client, body, headers, hindi, interrupted, on_result=None):
     """Return (reply, awaiting_digits). None leaves the existing VAD setting alone."""
     try:
         async with asyncio.timeout(TURN_SECONDS):
@@ -46,6 +46,8 @@ async def deliver_turn(client, body, headers, hindi, interrupted):
                     response = await client.post("http://api:8000/internal/turn", json=body, headers=headers)
                     response.raise_for_status()
                     data = reply_data(response)
+                    if on_result:
+                        on_result(data)
                     digits = data.get("awaiting_digits", False)
                     return data["reply"], digits if isinstance(digits, bool) else None
                 except httpx.HTTPStatusError as exc:

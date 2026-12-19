@@ -7,6 +7,7 @@ Sarvam configuration only (see providers.CAPABILITIES). Models are read from SPE
 import asyncio
 from copy import copy
 import json
+import os
 import re
 
 import numpy as np
@@ -147,6 +148,9 @@ def load_models(*, cpu_threads=4):
 # context even at the short-turn limit. Never shorten real input samples.
 SHORT_SAMPLES = 8 * 16000
 SHORT_FRAMES = 1000
+# Additional tail for quiet identity and number turns. Keep the complete
+# recording, original search and confidence alignment, and no language probe.
+PRIVATE_FRAMES = 1400
 
 
 def clear_short_turn(audio):
@@ -160,7 +164,7 @@ def clear_short_turn(audio):
     return bool(strong >= (quiet + 1 / 32768**2) * 10**2.8)
 
 
-def reuse_first_window(model, *, short=False):
+def reuse_first_window(model, *, short=False, frames=SHORT_FRAMES):
     """Share exactly one identical encoder input between detection and transcription.
 
     The shallow handle owns the hook, never the shared model. A different
@@ -178,7 +182,7 @@ def reuse_first_window(model, *, short=False):
             # Other backends and longer utterances keep the original path.
             if short and features.shape[-1] == 3000:
                 try:
-                    output = model.encode(features[..., :SHORT_FRAMES])
+                    output = model.encode(features[..., :frames])
                 except (RuntimeError, ValueError):
                     output = model.encode(features)
             else:
@@ -196,13 +200,26 @@ def reuse_first_window(model, *, short=False):
 class LocalRecognizer(stt.STT):
     def __init__(self, language, decoder, *, cloud=None):
         super().__init__(capabilities=stt.STTCapabilities(streaming=False, interim_results=False))
-        self.language = 'hi' if language.startswith('hi') else 'en'  # fixed per call, like the Sarvam configuration
+        self.language = 'hi' if language.startswith('hi') else 'en'
         self.decoder = decoder
         self.cloud = cloud
+        self._hybrid = cloud
+        self._automatic = cloud is not None and (
+            getattr(cloud, "language_code", None) == "unknown" or os.getenv("VOCURA_HYBRID_AUTO_EN") == "1")
         self.recheck = lambda: False
         self.separator = None
         self.observe = None
         self.allow_short = lambda: True
+        self.allow_private_window = lambda: False
+
+    def set_language(self, code):
+        """Keep the original provider and privacy callbacks across switches."""
+        self.language = "hi" if code == "hi-IN" else "en"
+        self.cloud = self._hybrid if self.language == "hi" or self._automatic else None
+        if self.cloud:
+            self.cloud.language_code = "hi-IN" if self.language == "hi" else "unknown"
+            self.cloud.hindi_until = 0.0
+            self.cloud.expansion = self.language == "hi" and os.getenv("VOCURA_HI_EXPANSION") == "1"
 
     @staticmethod
     def _samples(frame):
@@ -222,8 +239,11 @@ class LocalRecognizer(stt.STT):
                      and isinstance(self.decoder.get("hi"), IndicHindi))
         short = (self.language == "en" and (self.cloud is None or detect_hindi)
                  and self.allow_short() and (clear_short_turn(audio) or (secondary and len(audio) <= 6*16000)))
-        if bilingual or short:
-            decoder = reuse_first_window(decoder, short=short)
+        private = (self.language == "en" and not secondary and not detect_hindi
+                   and not short and self.allow_private_window() and clear_short_turn(audio))
+        if bilingual or short or private:
+            decoder = reuse_first_window(decoder, short=short or private,
+                                         frames=PRIVATE_FRAMES if private else SHORT_FRAMES)
         if bilingual:
             try:
                 # Whisper's segment decoder excludes the trailing boundary

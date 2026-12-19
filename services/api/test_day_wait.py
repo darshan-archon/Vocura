@@ -11,6 +11,19 @@ from test_hospital_link import ConnectedCase
 class DayWaitTests(ConnectedCase):
     """A caller wants a full day: Vocura books the nearest time as a backup and moves them when their day opens."""
 
+    def test_full_sync_holds_waitlist_lock_before_updating_the_catalogue(self):
+        from unittest.mock import patch
+        from psycopg import connect
+
+        def catalogue(db):
+            with connect() as other:
+                locked = other.execute("SELECT pg_try_advisory_xact_lock(%s)",
+                                       (hospital_link.WAITLIST_LOCK,)).fetchone()[0]
+                self.assertFalse(locked)
+        with patch.object(hospital_link, "sync_catalogue", side_effect=catalogue) as sync:
+            hospital_link.step(full=True)
+            sync.assert_called_once()
+
     def fill(self, day):
         """Book every General Medicine slot on `day` at the front desk; returns those appointment ids."""
         made = [self.hospital.desk_book(s["id"]) for s in list(self.hospital.slots.values())

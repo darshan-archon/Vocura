@@ -778,6 +778,7 @@ class Turn(BaseModel):
     # Only the trusted service endpoint receives microphone transcripts.
     typed: bool = False
     interrupted: bool = False
+    bilingual: bool = False  # worker can switch both recognition and playback
     call_id: UUID
     turn_id: UUID
     text: str = Field(min_length=1, max_length=3000)
@@ -1197,6 +1198,8 @@ def direct_response(db, call, raw, offered):
         row = db.execute("""SELECT stage,purpose,length(phone),updated_at > now()-interval '60 seconds'
             FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()
         if row and (question := hospital_desk.REASK.get(row[0])):
+            if conversation.PAUSE.fullmatch(raw) and row[0] in ("phone", "dob", "new_dob", "code"):
+                return hospital_desk.WAIT_FOR_DIGITS
             if row[0] == "phone" and row[3] and row[2] in hospital_desk.PARTIAL_PHONE:
                 question = hospital_desk.PARTIAL_PHONE[row[2]]
             if conversation.ALREADY.fullmatch(raw):
@@ -1294,6 +1297,22 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return request_handoff(db, turn.call_id, "Clinical question for staff")
     if not paused and WRONG_PATIENT.search(clean(turn.text)):
         return request_handoff(db, turn.call_id, "Patient identity correction")
+    if (turn.bilingual and not turn.typed and not paused and not continuing
+            and not reason and not turn_limited.get()
+            and (target := conversation.language_request(surface(turn.text)))):
+        # Change only the language under the existing call lock. Reconstruct
+        # a safe question, never replay the caller's previous private reply.
+        db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
+        prefix = "Of course. "
+        if offered:
+            return prefix + conversation.repeat_selection(db, turn.call_id, offered)
+        question = direct_response(db, turn.call_id, "please repeat", None)
+        if not question and previous.endswith(VERIFY):
+            question = VERIFY
+        if not question and previous.endswith(doctor_choice.MENU_HINT):
+            group = doctor_choice.pending_menu(db, turn.call_id)
+            question = doctor_choice.prompt(group) if group else None
+        return prefix + (question or "How can I help you today?")
     if not paused and hearing_check:
         if reason or HUMAN.search(words):
             return request_handoff(db, turn.call_id, reason or "Caller requested staff")
@@ -1362,6 +1381,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     selected_doctor = None
     if not paused and not continuing:
         raw = clean(turn.text)
+        if offered and conversation.CONTACT.fullmatch(raw):
+            return "Yes, I am here. " + conversation.repeat_selection(db, turn.call_id, offered)
         # Ordinals refer to the exact directory list the patient just heard.
         # Never apply a stale number to a changed roster, slot or identity question.
         if (not offered and hospital_link.connected()
@@ -1899,7 +1920,13 @@ def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
     is_triage = bool(handoff and handoff[1])
     if reply and handoff and not is_triage:
         fallback_after = max(0, (handoff[0] + HANDOFF_TIMEOUT - datetime.now(timezone.utc)).total_seconds())
-    return {"reply": localize(reply) if state[2] == "hi-IN" else reply, "fallback_after": fallback_after,
+    language = state[2]
+    control = {}
+    if turn.bilingual:
+        language, pending_offer = db.execute("SELECT language, offered IS NOT NULL FROM calls WHERE id=%s",
+                                             (turn.call_id,)).fetchone()
+        control = {"language": language, "pending_offer": pending_offer and not handoff}
+    return {**control, "reply": localize(reply) if language == "hi-IN" else reply, "fallback_after": fallback_after,
         "triage": is_triage, "awaiting_digits": reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)}
 
 
@@ -2120,15 +2147,15 @@ HANDOFF_PHASES = {"Queued":"requested","Accepted":"accepted","Staff accepted":"a
 
 def transfer_state(db,call):
     status = call_triage_state(db,call)
-    first, welcome, urgent_line = db.execute("""SELECT c.first_time, c.welcome, coalesce(q.priority = 0, false)
-        FROM calls c LEFT JOIN call_queue q ON q.call_id = c.id WHERE c.id=%s""", (call,)).fetchone() or (None, None, False)
+    first, welcome, language, urgent_line = db.execute("""SELECT c.first_time, c.welcome, c.language, coalesce(q.priority = 0, false)
+        FROM calls c LEFT JOIN call_queue q ON q.call_id = c.id WHERE c.id=%s""", (call,)).fetchone() or (None, None, None, False)
     media = db.execute("SELECT attempt,confirmed_at IS NOT NULL,triage_at IS NOT NULL AND resolved_at IS NULL FROM handoffs WHERE call_id=%s", (call,)).fetchone()
     phase = HANDOFF_PHASES.get(status)
     if phase == "connected" and not (media and media[1]):
         phase = "checking_audio"
     return {"attempt": str(media[0]) if media else None, "confirmed": bool(media and media[1]),
             "status":status,"phase":phase,"firstTime":bool(first),"welcome":welcome,
-            "urgentLine":urgent_line, "urgentRecorded":bool(media and media[2])}
+            "language":language, "urgentLine":urgent_line, "urgentRecorded":bool(media and media[2])}
 
 
 def iso(value):

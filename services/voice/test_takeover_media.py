@@ -94,6 +94,55 @@ class MediaTests(IsolatedAsyncioTestCase):
             self.assertTrue(delivery.call_args.args[1]["interrupted"])
             self.assertEqual(delivery.call_args.args[1]["text"],"yes")
 
+    async def test_new_speech_preempts_an_unheard_offer_but_not_warning_or_receipt(self):
+        async def pending(*args):
+            self.agent.check_in(SimpleNamespace(new_state="speaking"))
+            args[-1]({"pending_offer": True, "language": "hi-IN"})
+            return "Unheard offer", False
+        self.agent.recognizer = Mock()
+        self.agent.speaker = Mock()
+        with patch.dict("os.environ", SERVICE_TOKEN="test"):
+            with patch("worker.deliver_turn", pending), self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None,SimpleNamespace(text_content="appointment"))
+            self.agent.recognizer.set_language.assert_called_once_with("hi-IN")
+            self.agent.speaker.update_options.assert_called_once_with(target_language_code="hi-IN")
+            self.session.say.assert_not_called()
+            for reply in ("Urgent guidance", "Receipt"):
+                async def important(*args):
+                    self.agent.check_in(SimpleNamespace(new_state="speaking"))
+                    if reply == "Urgent guidance":
+                        self.assertTrue(args[1]["interrupted"])
+                    return reply, False
+                with patch("worker.deliver_turn", important), self.assertRaises(StopResponse):
+                    await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="yes"))
+                self.session.say.assert_called_with(reply, allow_interruptions=True)
+
+    async def test_concurrent_yes_cannot_accept_an_inflight_question(self):
+        ready = asyncio.Event()
+        finish = asyncio.Event()
+
+        async def pending(*args):
+            if args[1]["text"] == "appointment":
+                ready.set()
+                await finish.wait()
+                args[-1]({"pending_offer": True})
+                return "Old offer", False
+            self.assertTrue(args[1]["interrupted"])
+            return "Please review the time", False
+
+        async def answer(words):
+            with self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content=words))
+
+        with patch.dict("os.environ", SERVICE_TOKEN="test"), patch("worker.deliver_turn", pending):
+            original = asyncio.create_task(answer("appointment"))
+            await asyncio.wait_for(ready.wait(), 2)
+            await answer("yes")
+            finish.set()
+            await original
+        self.assertFalse(self.agent.delivering)
+        self.session.say.assert_called_once_with("Please review the time", allow_interruptions=True)
+
     async def test_no_hold_announcement_over_new_speech(self):
         async def pending(*args):
             self.agent.check_in(SimpleNamespace(new_state="speaking"))
