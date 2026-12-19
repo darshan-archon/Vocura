@@ -19,7 +19,9 @@ def audio(voice, phrase):
 
 
 async def test(client, name):
-    hi = name == "hindi"
+    hi = name in ("hindi", "register-hi", "return-mixed")
+    mobile = "9988776655" if name == "register-hi" else "9876543211" if name in ("split", "check") else "9876543210"
+    holds = 0
     voice = load_voice(model_directory() / ("hi_IN-pratham-medium.onnx" if hi else "en_US-lessac-medium.onnx"))
     caller = Caller(client, "hi-IN" if hi else "en-IN")
 
@@ -29,21 +31,58 @@ async def test(client, name):
         return response.json()
 
     async def say(label, phrase, expected):
+        nonlocal holds
         await asyncio.sleep(.9)
         print("Testing", name, label, flush=True)
         heard = await emit(caller, audio(voice, phrase), expected, timeout=58)
+        holds += heard.count("One moment, please.") + heard.count("एक पल रुकिए")
+        assert holds <= 1, "repeated waiting message"
+        assert "हिंदी भाषा में पुष्टि नहीं" not in heard, "untranslated reply"
         if label == "number":
-            assert "9876543210" == "".join(ch for ch in heard if ch.isdigit()), "wrong number read back"
+            assert mobile == "".join(ch for ch in heard if ch.isdigit()), "wrong number read back"
         if label == "name":
-            assert "david martin" in heard.lower(), "wrong name read back"
+            assert ("प्रिया गुप्ता" if hi else "david martin") in heard.lower(), "wrong name read back"
         result = await state()
-        print("PASS", label, "heard reply and received caption", flush=True)
+        print("PASS", label, "first audio", round(caller.reply_start - caller.input_end, 2),
+              "seconds (including any wait prompt), holds so far", holds, flush=True)
         return result
 
     try:
         await caller.connect()
         await caller.hear("कैसे मदद" if hi else "help you today", timeout=80)
-        if hi:
+        if name == "check":
+            # The split caller already has a confirmed visit on this disposable hospital.
+            await say("check", "Hello, I would like to check my appointment.", "mobile number")
+            await say("first group", "My number is nine eight seven six five.", "last 5 digits")
+            await say("number", "Four three two one one.", "Is that right")
+            await say("frustration", "I already told you that.", "need your confirmation")
+            await say("number check", "Yes, that's correct.", "date of birth")
+            await say("verification", "April fourteenth nineteen eighty five.", "next appointment is with Dr Anil Rao")
+            await say("destination", "Where do I go?", "Ground floor, Block A")
+            result = await say("thanks", "Thank you.", "welcome")
+            assert not result.get("phase") and not (result.get("progress") or {}).get("offer")
+        elif name in ("register-hi", "return-mixed"):
+            new = name == "register-hi"
+            await say("appointment", "मुझे जनरल मेडिसिन का अपॉइंटमेंट चाहिए।" if new else
+                      "हेलो मुझे जनरल मेडिसिन का अपॉइंटमेंट चाहिए।", "मोबाइल")
+            await say("number", "नौ नौ आठ आठ सात सात छह छह पांच पांच।" if new else
+                      "नाइन एट सेवन सिक्स फाइव फोर थ्री टू वन जीरो।", "क्या यह सही")
+            await say("number check", "जी हाँ सही है।", "पूरा नाम" if new else "जन्म")
+            if new:
+                await say("name", "मेरा नाम प्रिया गुप्ता है।", "क्या यह सही")
+                await say("name check", "जी हाँ सही है।", "जन्म")
+            result = await say("birth date", "चौदह अप्रैल उन्नीस सौ पचासी।", "पहला डॉक्टर")
+            assert not (result.get("progress") or {}).get("booking")
+            result = await say("doctor", "पहला डॉक्टर।", "पुष्टि करें")
+            offer = result["progress"]
+            assert offer.get("offer") and not offer.get("booking") and "Dr Anil Rao" in offer["clinic"]
+            result = await say("confirmation", "हाँ पुष्टि करें।", "पुष्टि हो गई")
+            booked = result["progress"]["booking"]
+            assert booked["slot"] == offer["offer"] and "Dr Anil Rao" in booked["clinic"]
+            assert booked["reference"] and not booked["cancelled"]
+            result = await say("thanks", "धन्यवाद।", "स्वागत")
+            assert result["progress"]["booking"] == booked
+        elif hi:
             await say("appointment", "मुझे कल डॉक्टर का अपॉइंटमेंट चाहिए।", "मोबाइल")
             await say("repeat", "फिर से बोलो।", "मोबाइल")
             result = await say("urgent", "मेरे सीने में दर्द है।", "112")
@@ -57,9 +96,13 @@ async def test(client, name):
             await say("preference", "Tomorrow morning please.", "verification")
             await say("repeat", "Could you please repeat that?", "ten digit mobile")
             # Check the readback before agreeing to any private data or booking.
-            await say("number", "Nine eight seven six five four three two one zero.", "Is that right")
+            if name == "split":
+                await say("first group", "My phone number is nine eight seven six five.", "last 5 digits")
+                await say("number", "Four three two one one.", "Is that right")
+            else:
+                await say("number", "Nine eight seven six five four three two one zero.", "Is that right")
             await say("number check", "Yes, that's correct.", "date of birth|full name")
-            if name == "new":
+            if name in ("new", "split"):
                 await say("name", "My name is David Martin.", "Is that right")
                 await say("name check", "Yes, that's correct.", "date of birth")
             result = await say("verification", "April fourteen nineteen eighty five.", "confirm to book|which doctor|which department")
@@ -94,8 +137,8 @@ async def main():
     failed = []
     async with httpx.AsyncClient(base_url="http://api:8000", timeout=10) as client:
         for name in sys.argv[1:] or ("new","staff","hindi"):
-            if name not in ("new", "booking", "staff", "hindi"):
-                raise SystemExit("Expected new, booking, staff or hindi")
+            if name not in ("new", "booking", "staff", "hindi", "split", "check", "register-hi", "return-mixed"):
+                raise SystemExit("Unknown synthetic scenario")
             try:
                 await test(client, name)
             except Exception as exc:

@@ -36,7 +36,8 @@ NOT_TEN = "That is not a ten digit mobile number. Please say it again, one digit
 ASK_DOB = "What is the patient's date of birth?"
 ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for example, 12 March 1985."
 ASK_CODE = "Please say the code, one digit at a time."
-DIGIT_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE)
+PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 7)}
+DIGIT_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE, *PARTIAL_PHONE.values())
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
 NEW_HINT = "If the patient is new to the hospital, say new patient. "
@@ -120,8 +121,26 @@ def digits(words):
     return "".join(out)
 
 
+# Only for a mobile-number question. Never interpret transliterations as
+# identity codes, dates, consent or a name. Full readback still precedes lookup.
+PHONE_WORDS = {
+    **WORD_DIGITS, **dict(zip("जीरो वन टू थ्री फोर फाइव सिक्स सेवन एट नाइन".split(), "0123456789")),
+    "एइट": "8", "एऐट": "8", "फाईव": "5", "जिरो": "0", "छ": "6", "पाच": "5",
+}
+PHONE_LEAD = re.compile(r"^(?:(?:my |the )?(?:(?:phone|mobile) )?number(?: is)?|it is|it's|"
+                        r"(?:मेरा )?(?:फोन |मोबाइल )?नंबर(?: है)?|(?:mera )?(?:phone |mobile )?number hai) ")
+
+
+def phone_piece(words):
+    """Accept only a complete sequence of literal digits and digit words."""
+    text = PHONE_LEAD.sub("", natural.spelling(words).strip()).removesuffix(" है").split()
+    if not text or any(t not in PHONE_WORDS and not re.fullmatch("[0-9]+", t) for t in text):
+        return ""
+    return "".join(PHONE_WORDS.get(t, t) for t in text)
+
+
 def phone_number(words):
-    found = digits(words)
+    found = phone_piece(words) or digits(words)
     if len(found) == 12 and found.startswith("91"):
         found = found[2:]
     if len(found) == 11 and found.startswith("0"):
@@ -368,15 +387,23 @@ def only_a_name(words, heard):
     return (led or len(rest) >= 2) and len(said) == len(rest) and all(word[:1].isupper() for word in said)
 
 
+def readback_yes(stage, words):
+    """Acknowledge a specific readback only. Never booking or cancellation consent."""
+    subject = {"confirm_phone": r"(?:mobile |phone )?number", "confirm_name": r"(?:full )?name"}.get(stage)
+    return bool(subject and re.fullmatch(
+        rf"(?:(?:yes|yeah|correct) )?(?:that's|thats|that is|this is) my {subject}(?: yes)?", words))
+
+
 def plain_answer(db, call, words, heard=""):
     """True for a digits, date, yes/no or name-only answer to the question just asked: nothing in it needs screening.
     Any other free speech still goes through the intent model."""
     row = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
     stage = row and row[0]
-    if NEW_REQUEST.fullmatch(words) or NO_PHONE.fullmatch(words):
+    if NEW_REQUEST.fullmatch(words) or NO_PHONE.fullmatch(words) or readback_yes(stage, words):
         return True
     if stage in ("phone", "confirm_phone"):
-        return bool(phone_number(words)) or agreed(words) or bool(NO.fullmatch(words))
+        return (bool(phone_number(words)) or agreed(words) or bool(NO.fullmatch(words))
+                or (stage == "phone" and 3 <= len(phone_piece(words)) <= 9))
     if stage in ("dob", "new_dob"):
         return date_of_birth(words) is not None
     if stage == "code":
@@ -449,36 +476,68 @@ REASK = {
 }
 
 
+def clarify(db, call, failures, handoff, prompt):
+    """Give a concrete repair, then involve the desk instead of looping."""
+    if failures >= 2:
+        return handoff(db, call, "Patient verification needs staff assistance")
+    save(db, call, failures=failures + 1)
+    return prompt
+
+
 def converse(db, call_turn, words, language, handoff, row):
     call = call_turn.call_id
     stage, purpose, phone, candidates, patient, name, born, code, failures, target, new_slot = row
     if stage in ("dob", "who") and NEW_REQUEST.fullmatch(words):
-        if purpose != "book" or failures:
+        # After the second family-name miss we explicitly invite a new
+        # registration. A failed date check can never take that path.
+        invited = stage == "who" and failures == 2
+        if purpose != "book" or (failures and not invited):
             return handoff(db, call, "Patient verification needs staff assistance")
         save(db, call, stage="name", patient=None, candidates=[], failures=0)
         return ASK_NAME
     if stage == "phone":
+        if NEW_REQUEST.fullmatch(words) and purpose == "book":
+            save(db, call, phone=None)
+            return "I can help you register. I need a mobile number for the new record. " + ASK_PHONE_AGAIN
         number = phone_number(words)
+        piece = phone_piece(words)
+        if not number and phone:
+            # A caller may pause after the first group. Only join a bare
+            # continuation on this locked call, never two complete numbers.
+            if (piece and len(phone + piece) == 10 and not PHONE_LEAD.match(natural.spelling(words))
+                    and db.execute("""SELECT updated_at > now()-interval '60 seconds'
+                        FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()[0]):
+                number = phone + piece
+            else:
+                save(db, call, phone=None)
+        elif not number and len(piece) in PARTIAL_PHONE and piece[0] in "6789":
+            save(db, call, phone=piece)
+            return PARTIAL_PHONE[len(piece)]
         if not number:
             if failures >= 2:
                 return handoff(db, call, "Patient verification failed")
             save(db, call, failures=failures + 1)
-            heard = digits(words)
+            heard = piece or digits(words)
             if 6 <= len(heard) <= 13:  # a digit lost or doubled on the way: say what was heard
                 return f"I heard {spaced(heard)}. {NOT_TEN}"
+            if agreed(words):
+                return "I need the number before I can check it. " + ASK_PHONE_AGAIN
             return ASK_PHONE_AGAIN
         save(db, call, stage="confirm_phone", phone=number, failures=0)
         return f"I heard {grouped(number)}. Is that right?"
     if stage == "confirm_phone":
+        if phone_piece(words) == phone:
+            return clarify(db, call, failures, handoff, "That matches what I heard. " + REASK["confirm_phone"])
         if NO.fullmatch(words):
-            save(db, call, stage="phone", phone=None)
+            save(db, call, stage="phone", phone=None, failures=0)
             return ASK_PHONE_AGAIN
         number = phone_number(words)
         if number:  # the caller corrected it straight away
-            save(db, call, phone=number)
+            save(db, call, phone=number, failures=0)
             return f"I heard {grouped(number)}. Is that right?"
-        if not agreed(words):
-            return f"I heard {grouped(phone)}. Is that right?"
+        if not agreed(words) and not readback_yes(stage, words):
+            return clarify(db, call, failures, handoff, REASK["confirm_phone"])
+        save(db, call, failures=0)
         found = hospital_link.request("GET", "/patients/lookup", params={"phone": phone})["patients"]
         audit.record(db, call, "hospital.lookup", matches=len(found))
         if not found:
@@ -497,8 +556,10 @@ def converse(db, call_turn, words, language, handoff, row):
     if stage == "who":
         chosen = match_name(words, candidates)
         if not chosen:
+            if failures >= 2:
+                return handoff(db, call, "Patient verification needs staff assistance")
             if failures >= 1:
-                save(db, call, failures=0)
+                save(db, call, failures=2)
                 return ("I could not match that name to this number. If the patient is new to the hospital, say new patient. "
                         "Otherwise say speak to staff.")
             save(db, call, failures=failures + 1)
@@ -508,7 +569,7 @@ def converse(db, call_turn, words, language, handoff, row):
     if stage == "dob":
         said = date_of_birth(words)
         if not said:
-            return ASK_DOB_AGAIN
+            return clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
         try:
             verified = hospital_link.request("POST", f"/patients/{patient}/verify",
                                              json={"date_of_birth": said.isoformat()})["verified"]
@@ -527,27 +588,32 @@ def converse(db, call_turn, words, language, handoff, row):
         first = next((c["first_name"] for c in candidates if c["id"] == patient), "")
         return identified(db, call_turn, words, language, handoff, purpose, patient, first)
     if stage == "name":
+        if date_of_birth(words):
+            return clarify(db, call, failures, handoff, "I need the name first, then the date of birth. " + ASK_NAME)
         said = full_name(words)
-        if not said:
-            return ASK_NAME
-        save(db, call, stage="confirm_name", name=said)
+        if not said or answer_words(words) or NEW_REQUEST.fullmatch(words):
+            return clarify(db, call, failures, handoff, "Please say the first and last name together.")
+        save(db, call, stage="confirm_name", name=said, failures=0)
         return f"I have the name as {said}. Is that right?"
     if stage == "confirm_name":
         if NO.fullmatch(words):
-            save(db, call, stage="name", name=None)
+            save(db, call, stage="name", name=None, failures=0)
             return "Please say the full name again."
-        corrected = full_name(words) if not agreed(words) else None
-        if corrected and len(corrected.split()) >= 2:
-            save(db, call, name=corrected)
+        yes = agreed(words) or readback_yes(stage, words)
+        corrected = None if yes else full_name(words)
+        if corrected and corrected.casefold() == name.casefold():
+            return clarify(db, call, failures, handoff, "That matches what I heard. " + REASK["confirm_name"])
+        if corrected and len(corrected.split()) >= 2 and not NEW_REQUEST.fullmatch(words):
+            save(db, call, name=corrected, failures=0)
             return f"I have the name as {corrected}. Is that right?"
-        if not agreed(words):
-            return f"I have the name as {name}. Is that right?"
-        save(db, call, stage="new_dob")
+        if not yes:
+            return clarify(db, call, failures, handoff, REASK["confirm_name"])
+        save(db, call, stage="new_dob", failures=0)
         return ASK_DOB
     if stage == "new_dob":
         said = date_of_birth(words)
         if not said:
-            return ASK_DOB_AGAIN
+            return clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
         made = hospital_link.request("POST", "/patients", key=call_turn.turn_id, json={
             "full_name": name, "date_of_birth": said.isoformat(), "phone": phone, "language": language[:2]})
         if not made["created"]:
@@ -639,6 +705,44 @@ def clinic_of(db, appointment):
 
 def starts(appointment):
     return datetime.fromisoformat(appointment["starts"])
+
+
+def check_summary(first, department, doctor, count):
+    more = f" You have {count - 1} more after that." if count > 1 else ""
+    return f"Your next appointment is with {doctor}, {department}, on {spoken(starts(first))}.{more}"
+
+
+def checked_visit(db, call, previous, language, *, location, prepare):
+    """Use only a just-verified check on this call. Never reuse a pending booking preference."""
+    marker = "Your next appointment is with "
+    if marker not in previous:
+        return None
+    linked = db.execute("""SELECT h.patient FROM hospital_sessions h JOIN calls c ON c.id=h.call_id
+        WHERE h.call_id=%s AND h.stage='done' AND h.purpose='check' AND h.patient=c.his_patient
+        AND NOT c.identity_disputed AND h.updated_at > now()-interval '3 minutes'""",(call,)).fetchone()
+    if not linked:
+        return None
+    unavailable = "Please ask reception to check the visit details. Say staff to speak to a person."
+    try:
+        found = upcoming(linked[0])
+    except (hospital_link.Unreachable, hospital_link.Refused, hospital_link.Disabled):
+        return unavailable
+    if not found:
+        return unavailable
+    first = found[0]
+    row = db.execute("""SELECT department,clinician,location,preparation,preparation_hi
+        FROM clinics WHERE active AND his_doctor=%s""", (first["doctor_id"],)).fetchone()
+    if not row:
+        return unavailable
+    department, doctor, floor, prep, prep_hi = row
+    current = check_summary(first, department, doctor, len(found))
+    if not previous.endswith(current):
+        return "The appointment details have changed. Please ask me to check your appointment again."
+    if location:
+        return f"On the day, please come to {floor}." if floor else unavailable
+    if prepare:
+        return (prep_hi if language == "hi-IN" else prep) or unavailable
+    return current
 
 
 def visit_day(db, doctor, language):
@@ -739,9 +843,8 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
             save(db,call,original_slot=first["slot_id"])
         _, department, doctor = clinic_of(db, first)
         if purpose == "check":
-            more = f" You have {len(found) - 1} more after that." if len(found) > 1 else ""
             save(db, call, stage="done")
-            return f"Your next appointment is with {doctor}, {department}, on {spoken(starts(first))}.{more}"
+            return check_summary(first, department, doctor, len(found))
         if purpose == "cancel":
             save(db, call, stage="cancel", target=first["id"])
             return f"Shall I cancel your appointment with {doctor} on {spoken(starts(first))}?"

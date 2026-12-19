@@ -295,3 +295,29 @@ You're welcome. | आपका स्वागत है।
 Is there anything else I can help with? | क्या मैं किसी और चीज़ में मदद कर सकती हूँ?
 Say a name, first doctor, second doctor, or earliest. | नाम बताएं, या कहें पहला डॉक्टर, दूसरा डॉक्टर या सबसे पहले।
 I did not catch the doctor. | मुझे डॉक्टर का नाम समझ नहीं आया।
+
+I got {count} digits. | मुझे {count} अंक सुनाई दिए।
+Please say the last {remaining} digits. | कृपया आखिरी {remaining} अंक बोलें।
+I need the name first, then the date of birth. | पहले नाम बताइए, फिर मैं जन्म तिथि पूछूँगी।
+
+I need the number before I can check it. | जाँच के लिए पहले नंबर चाहिए।
+Please say the first and last name together. | कृपया नाम और उपनाम साथ में बताइए।
+I heard you. | मैंने आपकी बात सुनी।
+I need your confirmation. | मुझे आपकी पुष्टि चाहिए।
+Sorry, I still need this to continue. | माफ़ कीजिए, आगे बढ़ने के लिए यह जानकारी अभी भी चाहिए।
+You can also say staff. | आप स्टाफ से बात करने के लिए भी कह सकते हैं।
+
+Option two is {second} and option three is {third}. | दूसरा विकल्प {second} और तीसरा विकल्प {third} है।
+Option two is {second}. | दूसरा विकल्प {second} है।
+Say yes confirm to book the first time, or choose another option. | पहले समय के लिए कहें हाँ पुष्टि करें, या दूसरा विकल्प चुनें।
+
+That matches what I heard. | मैंने भी यही सुना था।
+I can help you register. | मैं पंजीकरण में मदद कर सकती हूँ।
+I need a mobile number for the new record. | नए रिकॉर्ड के लिए मोबाइल नंबर चाहिए।
+
+Please ask reception to check the visit details. | कृपया रिसेप्शन से मुलाकात की जानकारी जाँचने को कहें।
+Say staff to speak to a person. | किसी से बात करने के लिए स्टाफ कहें।
+The appointment details have changed. | अपॉइंटमेंट की जानकारी बदल गई है।
+Please ask me to check your appointment again. | कृपया मुझे फिर से अपॉइंटमेंट जाँचने के लिए कहें।
+
+You can pause after five digits. | आप पाँच अंक बोलकर रुक सकते हैं।

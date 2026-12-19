@@ -18,7 +18,7 @@ from providers import ProviderError, check_startup
 # Loading the trust store on the audio loop can stall takeover callbacks.
 # Share only TLS configuration. Each request still has its own client.
 SERVICE_TLS = httpx.create_ssl_context()
-HOLD_AFTER = 1.8  # seconds of silence before the caller hears HOLD while a reply is worked out
+HOLD_AFTER = 4.0  # Only fill an unusually long wait, at most once per call.
 HOLD = ("One moment, please.", "एक पल रुकिए।")
 
 # LiveKit reserves a share of the available load per idle process while it
@@ -156,6 +156,7 @@ class Receptionist(Agent):
         self.overlap = None
         self.turn_count = 0
         self.speech_epoch = 0
+        self.hold_used = False
         self.last_reply = None
         self.awaiting_digits = False
         self.transfer_known = False
@@ -393,7 +394,9 @@ class Receptionist(Agent):
 
         async def hold():
             await asyncio.sleep(HOLD_AFTER)
-            if not interrupted() and epoch == self.speech_epoch:
+            if (not self.hold_used and not interrupted() and epoch == self.speech_epoch
+                    and self.session.user_state != "speaking"):
+                self.hold_used = True
                 self.session.say(HOLD[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.

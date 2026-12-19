@@ -8,7 +8,7 @@ patient numbers (MRN) and booking references stay, because staff need them to fi
 """
 import re
 
-from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_PHONE, ASK_PHONE_AGAIN, MONTHS, NOT_TEN
+from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_PHONE, ASK_PHONE_AGAIN, MONTHS, NOT_TEN, PARTIAL_PHONE
 from returning import VERIFY
 
 HIDDEN = "•"
@@ -89,9 +89,11 @@ def redact(said, asked=""):
         return "(date of birth)"
     if any(prompt in asked for prompt in CODE_PROMPTS):
         return "(code)"
+    if any(prompt in asked for prompt in PARTIAL_PHONE.values()):
+        return "(phone number)"
     if any(prompt in asked for prompt in PHONE_PROMPTS):
         digits = re.sub(r"\D", "", text)
-        return HIDDEN * 6 + digits[-4:] if len(digits) >= 4 else "(phone number)"
+        return HIDDEN * 6 + digits[-4:] if len(digits) >= 10 else "(phone number)"
     text = DATES.sub("(date)", EMAIL.sub("(email)", text))
     text = RUN.sub(_number, text)
     return _spoken_digits(text)

@@ -7,8 +7,11 @@ from knowledge import answer_question
 
 REPEAT = re.compile(
     r"(?:please )?(?:repeat(?: that| the options| the offer)?|say that again|what did you say|"
-    r"(?:can|could) you (?:please )?(?:repeat(?: that)?|say that again)|i (?:missed|didn't hear) that|phir se (?:bolo|batao)|"
-    r"dobara batao|फिर से (?:बोलो|बताओ|बताएं)|दोबारा बताइए|दोहराएं)(?: please)?")
+    r"(?:can|could) you (?:please )?(?:repeat(?: that)?|say that again)|i (?:missed|didn't hear) that|"
+    r"could you say that more slowly|say that again slowly|sorry (?:what was that|can you repeat that)|"
+    r"dobara batao|(?:ek baar )?(?:phir|fir) se (?:boliye|bataiye|bolo|batao)|"
+    r"(?:(?:एक बार|ज़रा|जरा|कृपया) )?(?:फिर(?: से)?|दोबारा|वापस) (?:बोलो|बोलिए|बताओ|बताएं|बताइए|बताइय|बताइये)|"
+    r"(?:प्लीज |प्लीज़ )?रिपीट (?:करें|कीजिए)|दोहराएं)(?: please)?")
 DETAILS = re.compile(
     r"(?:which (?:doctor|department|clinic)(?: was that| is that| did i choose)?|who (?:was that|is it with)|"
     r"what (?:time was that|were the options|have i selected|did i choose)|remind me|"
@@ -32,6 +35,11 @@ CONTACT = re.compile(
     r"i am fine|i'm fine|i am fine thanks|i am fine thank you|main theek hoon|मैं ठीक हूँ|"
     r"aap sun rahe ho|sunai de raha hai|क्या आप सुन रहे हैं|आप सुन रहे हैं|आवाज आ रही है)")
 THANKS = re.compile(r"(?:thanks|thank you|thanks a lot|thank you so much|धन्यवाद|शुक्रिया|shukriya)(?: bye| goodbye)?")
+ALREADY = re.compile(
+    r"(?:(?:but )?(?:i|i have|i've) (?:already |just )(?:told you|gave you|said|answered)(?: that| this| it| my (?:number|name|date of birth))?|"
+    r"you (?:already |just )?asked (?:me )?that|why are you (?:asking|repeating) (?:that )?again|"
+    r"maine (?:abhi |pehle hi )?bata (?:diya|diya tha)|मैंने (?:अभी |पहले ही )?बता दिया(?: था| है)?|"
+    r"फिर से क्यों पूछ रहे हैं)")
 WHY = re.compile(r"(?:why (?:do you need|are you asking for) (?:that|this|my (?:number|mobile number|date of birth))|"
                  r"number kyu chahiye|number kyun chahiye|नंबर क्यों चाहिए)")
 DOCTORS = re.compile(r"(?:which doctors(?: are available)?|who is available|what doctors are available|"

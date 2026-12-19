@@ -28,7 +28,8 @@ COMMANDS = {
     "book an appointment with dr rao": ("डॉक्टर राव के साथ अपॉइंटमेंट बुक करें", "जनरल मेडिसिन में अपॉइंटमेंट बुक करें"),
     "option one": ("पहला विकल्प",), "option two": ("दूसरा विकल्प",), "option three": ("तीसरा विकल्प",),
     "speak to staff": ("स्टाफ","कर्मचारी"),
-    "what time": ("कितने बजे","समय क्या है"), "repeat": ("फिर से बताइए","फिर से बताएं"),
+    "what time": ("कितने बजे","समय क्या है"), "repeat": ("फिर से बताइए","फिर से बताएं",
+        "फिर से बताइय","फिर से बताइये","फिर से बताइए जी"),
     "join waitlist": ("प्रतीक्षा सूची में जोड़ें",), "waitlist status": ("प्रतीक्षा सूची की स्थिति",),
     "accept waitlist offer": ("प्रतीक्षा सूची का प्रस्ताव स्वीकार करें",),
     "decline waitlist offer": ("प्रतीक्षा सूची का प्रस्ताव अस्वीकार करें",),
@@ -209,6 +210,9 @@ def localize(reply):
                         if date:
                             day,month,number,time,period = date.groups()
                             value = f"{VALUES.get(day,day)}, {int(number)} {VALUES.get(month,month)}, {VALUES[period]} {time} बजे"
+                    elif field in {"second", "third"}:
+                        time, _, period = value.partition(" ")
+                        value = f"{VALUES.get(period, period)} {time} बजे"
                     elif field == "day":
                         date = re.fullmatch(r"(\w+) (\w+) (\d{2})", value)
                         if date:

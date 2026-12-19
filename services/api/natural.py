@@ -109,7 +109,7 @@ shaam dopahar aankh aankhon liye appointment
 लेना लेनी मिलना मिलने दिखाना दिखाने दिखवाना बुक अपॉंटमेंट अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट डॉक्टर डॉ डाक्टर क्लिनिक विभाग आँख आंख
 आँखों आंखों नेत्र सामान्य जनरल मेडिसिन फिजिशियन कल आज परसों सुबह दोपहर शाम कृपया प्लीज जी हाँ हां एक माँ मां मम्मी पिता
 पापा बेटे बेटा बेटी पत्नी पति दादी दादा नानी नाना भाई बहन लिए वाले वाला शाह राव चेकअप जांच हड्डी हड्डियों त्वचा
-स्किन बच्चों बच्चे शिशु ईएनटी विशेषज्ञ
+स्किन बच्चों बच्चे शिशु ईएनटी विशेषज्ञ मॉर्निंग
 """.split())
 BOOKING_SIGNAL = frozenset(spelling(w) for w in """
 book booking appointment appointments consult consultation see meet visit schedule slot slots checkup dr physician
@@ -218,6 +218,10 @@ def facility_question(words):
 
 def routine_booking(words):
     """True for a plain request to book or see a doctor, every word of it from the closed booking vocabulary."""
+    # A greeting can precede a complete request. Keep the entire rest of
+    # the utterance subject to the closed vocabulary and safety checks.
+    words = re.sub(r"^(?:नमस्ते|हेलो|हैलो|हैेलो|हाय|नमस्कार) ", "", words)
+    words = re.sub(r"(?<!\S)अपॉ(?:इ?ं्ट|इंट्ट)मे{1,2}ंट(?!\S)", "अपॉइंटमेंट", words)
     tokens = fold(words).split()
     return bool(tokens) and all(t in ROUTINE_VOCAB for t in tokens) and any(t in BOOKING_SIGNAL for t in tokens)
 
@@ -300,7 +304,7 @@ def when(words, today):
                 day = today + timedelta(days=ahead or 7) if re.search(rf"\bnext {name}\b", text) else today + timedelta(days=ahead)
                 break
     period = None
-    if re.search(r"\bmorning\b|\bsubah\b|" + hindi_word("सुबह"), text):
+    if re.search(r"\bmorning\b|\bsubah\b|" + hindi_word("(?:सुबह|मॉर्निंग)"), text):
         period = "morning"
     elif re.search(r"\b(?:afternoon|evening|noon)\b|\b(?:dopahar|shaam)\b|" + hindi_word("(?:दोपहर|शाम)"), text):
         period = "afternoon"

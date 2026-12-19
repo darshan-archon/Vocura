@@ -154,6 +154,16 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.assertEqual(said, ["One moment, please.", "Visitor parking is outside the main lobby."])
         self.assertFalse(self.session.say.call_args_list[0].kwargs["add_to_chat_ctx"])
 
+    async def test_wait_prompt_is_not_a_refrain_or_spoken_over_the_caller(self):
+        self.session.user_state = "speaking"
+        await self.reply_after(.10)
+        self.assertFalse(self.agent.hold_used)
+        self.session.user_state = "listening"
+        await self.reply_after(.10)
+        said = await self.reply_after(.10)
+        self.assertEqual(said.count("One moment, please."), 1)
+        self.assertEqual(len(said), 4)
+
     async def test_a_quick_reply_has_no_hold_phrase(self):
         self.assertEqual(await self.reply_after(0), ["Visitor parking is outside the main lobby."])
 

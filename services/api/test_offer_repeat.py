@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from test_escalation import ReceptionApiCase
 
 
@@ -52,8 +54,9 @@ class HindiOfferRepeatTests(Offer, ReceptionApiCase):
     def test_hindi_phrases_repeat_selected_option_without_booking(self):
         reply, second = self.chosen()
         self.assertNotIn("पुष्टि नहीं हो सकी", reply)
-        for phrase in ("कितने बजे?", "कितने बजे", "समय क्या है", "फिर से बताइए"):
-            self.assertEqual(self.turn(phrase), reply)
+        with patch("main.booking_intent", side_effect=AssertionError("unexpected model on exact repeat")):
+            for phrase in ("कितने बजे?", "कितने बजे", "समय क्या है", "फिर से बताइए", "फिर से बताइय", "फिर से बताइये"):
+                self.assertEqual(self.turn(phrase), reply)
         self.assertEqual(self.bookings(), 0)
 
     def test_hindi_expired_offer(self):

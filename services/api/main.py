@@ -1194,8 +1194,19 @@ def direct_response(db, call, raw, offered):
     when = conversation.CHANGE.fullmatch(raw)
     doctors = conversation.DOCTORS.fullmatch(raw)
     if hospital_link.connected():
-        row = db.execute("SELECT stage,purpose FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+        row = db.execute("""SELECT stage,purpose,length(phone),updated_at > now()-interval '60 seconds'
+            FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()
         if row and (question := hospital_desk.REASK.get(row[0])):
+            if row[0] == "phone" and row[3] and row[2] in hospital_desk.PARTIAL_PHONE:
+                question = hospital_desk.PARTIAL_PHONE[row[2]]
+            if conversation.ALREADY.fullmatch(raw):
+                if row[0] in ("confirm_phone", "confirm_name"):
+                    return "I heard you. I need your confirmation. " + question
+                if row[0] == "phone" and question != hospital_desk.ASK_PHONE_AGAIN:
+                    return question
+                return "Sorry, I still need this to continue. You can also say staff. " + question
+            if repeat and question == hospital_desk.ASK_PHONE_AGAIN:
+                return "You can pause after five digits. " + question
             if repeat or contact:
                 return question
             if why:
@@ -1230,6 +1241,8 @@ def direct_response(db, call, raw, offered):
             return None
         if row and row[0] != "done":
             return None
+        if row and row[1] == "check" and not offered and conversation.THANKS.fullmatch(raw):
+            return "You're welcome. Is there anything else I can help with?"
     if conversation.THANKS.fullmatch(raw) and not offered and db.execute(
             """SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL""", (call,)).fetchone():
         return "You're welcome. Is there anything else I can help with?"
@@ -1368,7 +1381,18 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL WHERE id=%s",
                        (turn.call_id,))
             return conversation.CLARIFY
-        reply = conversation.follow_up(db, turn, raw, language, offered, previous)
+        if not offered and hospital_link.connected():
+            location = conversation.LOCATION.fullmatch(raw)
+            prepare = conversation.PREPARE.fullmatch(raw)
+            if location or prepare or conversation.DETAILS.fullmatch(raw) or conversation.REPEAT.fullmatch(raw):
+                checked = hospital_desk.checked_visit(db, turn.call_id, previous, language,
+                                                      location=location, prepare=prepare)
+                if checked:
+                    return checked
+        # A translated "repeat" or "what time" refers to the selected slot.
+        # Let the expiry-aware offer path below handle it without listing every alternative.
+        reply = None if offered and words in REPEAT else conversation.follow_up(
+            db, turn, raw, language, offered, previous)
         if reply is not None:
             return reply
         follow_time = bool(offered and conversation.CHANGE.fullmatch(raw)
@@ -1397,6 +1421,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                        or PUBLIC_DIRECTIONS.fullmatch(public_question)):
         # Preserve the connected hospital's precedence over its static guide below.
         intent = "facility"
+    elif offered and not paused and words in REPEAT:
+        # Exact repeat / time commands contain no open-ended speech. Do not
+        # wait on intent inference for a selection already held by this call.
+        pass
     elif follow_time or selected_doctor:
         intent = "book"
     elif availability:
@@ -1672,7 +1700,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return "There are no available slots." + hint
     db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',wants_day=NULL
         WHERE id=%s""", (slots[0], slots, turn.call_id))
-    reply = f"{department} with {doctor} has an appointment on {spoken(slots[0])}. Say yes confirm to book this slot."
+    first = f"{department} with {doctor} has an appointment on {spoken(slots[0])}."
+    # Only omit a repeated date when every option is on that exact day.
+    # Keep the default choice explicit, particularly after reading other times.
+    if connected and len(slots) in (2, 3) and all(s.date() == slots[0].date() for s in slots):
+        choices = f"Option two is {slots[1]:%I:%M %p}"
+        if len(slots) == 3:
+            choices += f" and option three is {slots[2]:%I:%M %p}"
+        return f"{first} {choices}. Say yes confirm to book the first time, or choose another option."
+    reply = first + " Say yes confirm to book this slot."
     for label, slot in zip(("two","three"),slots[1:]):
         reply += f" Say option {label} for {spoken(slot)}."
     return reply + hint

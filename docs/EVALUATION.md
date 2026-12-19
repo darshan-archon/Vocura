@@ -6,6 +6,18 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Quiet patient conversations
+
+[Direct dialogue, reproducible fixtures and remaining limitations](DIRECT_DIALOGUE.md)
+
+| Requirements | Scenarios | Result |
+| --- | --- | --- |
+| 01, 02, 03, 04 | Split number, registration, explicit confirmation, appointment lookup and directions | Three bookings matched both disposable databases. Checking a visit again left the same three bookings. |
+| 05, 06, 07 | English, Hindi and mixed-language synthetic room calls, repeats and caller frustration | Six completed scripts covering 41 turns during development. Local English verification still had multi-second pauses. Limited code-switch samples and no new human speech accuracy results. |
+| 06, 08 | Routine staff request and Hindi emergency during identification | Recorded urgency, no new booking. No measurement of a human answering. |
+
+Final local discovery passed 480 API tests and 110 voice tests. A live Hindi option-two repeat preserved the time without booking. The final room replay measured 1.60 seconds to first audio on that repeat. See the linked report for failures, retests and limitations.
+
 ## Patient, staff and front office interface
 
 [Design, test setup and evidence limits](INTERFACE.md)
