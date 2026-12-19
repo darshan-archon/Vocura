@@ -358,6 +358,79 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("welcome", self.turn("Thank you"))
         self.assertEqual(sum(a["patient_id"] == patient for a in self.hospital.appointments.values()), 1)
 
+    def test_mixed_requests_keep_existing_visit_separate_from_new_booking(self):
+        self.intent.side_effect = AssertionError("closed requests should not need the model")
+        for phrase, purpose in (
+                ("हेलो मेरी अपॉइंटमेंट कब है", "check"),
+                ("hello meri appointment कब है", "check"),
+                ("मेरी appointment kab hai", "check"),
+                ("मेरी appointment kab है", "check"),
+                ("मेरा अपॉइंटमेंट kitne baje hai", "check"),
+                ("प्लीज़ मेरा अपॉइंटमेंट री शेड्यूल कर दीजिए", "reschedule"),
+                ("प्लीज़ मेरा अपॉइंटमेेंट रिशेड्यूल कर दीजिए", "reschedule"),
+                ("प्लीज़ मेरा अपॉंटमेेंट रिशेड्यूल कर दीजिए", "reschedule"),
+                ("मुझे क्या डॉक्टर का अपॉं्टमेंट चाहिए", "book"),
+                ("hello meri appointment reschedule karni hai", "reschedule"),
+                ("mujhe kal general medicine ki appointment book karni hai", "book")):
+            with self.subTest(phrase=phrase):
+                self.new_call("en-IN", patient=False)
+                result = self.spoken(phrase)
+                self.assertIn("मोबाइल", result["reply"])
+                self.assertTrue(result["awaiting_digits"])
+                self.assertEqual(self.db.execute("SELECT stage,purpose FROM hospital_sessions WHERE call_id=%s",
+                                                 (self.call,)).fetchone(), ("phone", purpose))
+                self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+
+    def test_unrecognized_visit_with_move_word_never_defaults_to_booking(self):
+        self.new_call("hi-IN", patient=False)
+        self.intent.return_value = "book"
+        reply = self.spoken("मेरा अपॉइ रिशेड्यूल कर दीजिए")
+        self.assertIn("पुराने का समय बदलना", reply["reply"])
+        self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertTrue(self.spoken("मेरा अपॉइ रिशेड्यूल कर दीजिए मुझे सांस नहीं आ रही")["triage"])
+
+    def test_mixed_move_rechecks_identity_code_and_confirmation(self):
+        patient, phone = self.known_caller()
+        slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 3)
+        key = self.hospital.make(slot["id"], patient, "new", "front desk", None)
+        hospital_link_step()
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("unexpected intent classification")
+        self.identify(phone, ask="प्लीज़ मेरा अपॉंटमेेंट रिशेड्यूल कर दीजिए")
+        self.assertIn("six digit code", self.turn("2 april 1985"))
+        self.assertEqual(self.hospital.appointments[key]["slot_id"], slot["id"])
+        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        self.assertIn("Dr Neha Shah can see you on", self.turn(code))
+        self.assertEqual(self.hospital.appointments[key]["slot_id"], slot["id"])
+        self.assertIn("Your appointment is moved to", self.turn("yes"))
+        self.assertNotEqual(self.hospital.appointments[key]["slot_id"], slot["id"])
+        self.assertEqual(len([a for a in self.hospital.appointments.values() if a["patient_id"] == patient]), 1)
+
+    def test_clipped_move_prompts_before_verification_and_never_masks_warning(self):
+        self.intent.side_effect = AssertionError("unexpected model call")
+        self.new_call("hi-IN", patient=False)
+        phrase = "प्लीज़ मेरा अपॉइंट्टमेट र शेड्यूल कर दीजिए"
+        reply = self.spoken(phrase)
+        self.assertIn("जानना चाहते हैं या बदलना", reply["reply"])
+        self.assertFalse(reply["awaiting_digits"])
+        self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertIn("मोबाइल", self.spoken("मेरी बुकिंग बताएं")["reply"])
+        self.assertTrue(self.spoken(phrase + " मेरे सीने में दर्द है")["triage"])
+
+    def test_spoken_mixed_weekday_and_time_repair_during_verification(self):
+        self.intent.side_effect = AssertionError("unexpected model call")
+        self.new_call("hi-IN", patient=False)
+        self.assertIn("मोबाइल", self.spoken("मुझे फ्राइडे मॉर्निंग जनरल मेडिसिन का अपॉइंटमेंट चाहिए")["reply"])
+        def preference():
+            return self.db.execute("SELECT extract(isodow FROM preferred_date),period,clinic FROM calls WHERE id=%s",
+                                   (self.call,)).fetchone()
+        day, period, clinic = preference()
+        self.assertEqual((day,period), (5, "morning"))
+        self.assertIn("मोबाइल", self.spoken("मॉर्निंग नहीं आफ्टरनून में")["reply"])
+        self.assertEqual(preference(), (5, "afternoon", clinic))
+        self.assertIn("मोबाइल", self.spoken("actually मंडे morning please")["reply"])
+        self.assertEqual(preference(), (1, "morning", clinic))
+
     def test_plain_spoken_hindi_request_needs_no_model(self):
         for phrase in ("मुझे कल डॉक्टर का अपॉंटमेंट चाहिए", "Hello, mujhe kal doctor ka appointment chahiye"):
             self.new_call(language="hi-IN", patient=False)

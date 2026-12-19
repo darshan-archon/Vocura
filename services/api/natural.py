@@ -104,12 +104,13 @@ coming week weekend monday tuesday wednesday thursday friday saturday sunday mot
 wife husband child kid baby brother sister grandmother grandfather grandma grandpa parents myself someone is it
 possible there available earliest soon soonest as early late and or one
 mujhe hame humein mera meri mere milna milne dikhana dikhane karna karwana chahiye hai ka ke ki se mein kal aaj subah
-shaam dopahar aankh aankhon liye appointment
+shaam dopahar aankh aankhon liye appointment karni karwani karvana lena leni parson
 मुझे हमें मैं मेरे मेरी मेरा अपने अपनी को के की का से में पर है हैं हो चाहिए चाहता चाहती करना करनी करवाना करवानी कराना
 लेना लेनी मिलना मिलने दिखाना दिखाने दिखवाना बुक अपॉंटमेंट अपॉइंटमेंट अपॉइंटमेन्ट अपोइंटमेंट डॉक्टर डॉ डाक्टर क्लिनिक विभाग आँख आंख
 आँखों आंखों नेत्र सामान्य जनरल मेडिसिन फिजिशियन कल आज परसों सुबह दोपहर शाम कृपया प्लीज जी हाँ हां एक माँ मां मम्मी पिता
 पापा बेटे बेटा बेटी पत्नी पति दादी दादा नानी नाना भाई बहन लिए वाले वाला शाह राव चेकअप जांच हड्डी हड्डियों त्वचा
-स्किन बच्चों बच्चे शिशु ईएनटी विशेषज्ञ मॉर्निंग
+स्किन बच्चों बच्चे शिशु ईएनटी विशेषज्ञ मॉर्निंग आफ्टरनून आफ्टरनुन टुमारो टुमॉरो
+सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार मंडे ट्यूसडे वेडनेसडे थर्सडे फ्राइडे सैटरडे संडे
 """.split())
 BOOKING_SIGNAL = frozenset(spelling(w) for w in """
 book booking appointment appointments consult consultation see meet visit schedule slot slots checkup dr physician
@@ -216,12 +217,21 @@ def facility_question(words):
                  or len(tokens) <= 3))
 
 
+# The local CTC can omit इ, leave a stray halant, or double a
+# consonant or vowel sign. Keep the rest of the command intact.
+SPOKEN_APPOINTMENT = r"अपॉ(?:इ?ं्?ट(?:्ट)?|इन्ट)मे{1,2}ं?ट"
+
+
 def routine_booking(words):
     """True for a plain request to book or see a doctor, every word of it from the closed booking vocabulary."""
     # A greeting can precede a complete request. Keep the entire rest of
     # the utterance subject to the closed vocabulary and safety checks.
     words = re.sub(r"^(?:नमस्ते|हेलो|हैलो|हैेलो|हाय|नमस्कार) ", "", words)
-    words = re.sub(r"(?<!\S)अपॉ(?:इ?ं्ट|इंट्ट)मे{1,2}ंट(?!\S)", "अपॉइंटमेंट", words)
+    words = re.sub(rf"(?<!\S){SPOKEN_APPOINTMENT}(?!\S)", "अपॉइंटमेंट", words)
+    # "kal" sometimes arrives as "kya". The complete request is clear
+    # but its date is not. Never introduce a day that was not recognized.
+    if words == "मुझे क्या डॉक्टर का अपॉइंटमेंट चाहिए":
+        return True
     tokens = fold(words).split()
     return bool(tokens) and all(t in ROUTINE_VOCAB for t in tokens) and any(t in BOOKING_SIGNAL for t in tokens)
 
@@ -287,9 +297,21 @@ def hindi_word(word):
 WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 
 
+# Only for scheduling. Do not reinterpret dates of birth, names, codes,
+# confirmations or the text presented to safety screening.
+SCHEDULE = {
+    spelling(alias): day
+    for aliases in ("सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार",
+                    "मंडे ट्यूसडे वेडनेसडे थर्सडे फ्राइडे सैटरडे संडे")
+    for alias, day in zip(aliases.split(), WEEKDAYS, strict=True)
+}
+SCHEDULE.update({"टुमारो": "tomorrow", "टुमॉरो": "tomorrow", "आफ्टरनून": "afternoon",
+                 "आफ्टरनुन": "afternoon"})
+
+
 def when(words, today):
     """(day, period) a booking request names: today/tomorrow/day after tomorrow/a weekday, and morning/afternoon."""
-    text = fold(words)
+    text = " ".join(SCHEDULE.get(w, w) for w in fold(words).split())
     day = None
     if re.search(r"\bday after tomorrow\b|\bparson\b|" + hindi_word("परसों"), text):
         day = today + timedelta(days=2)

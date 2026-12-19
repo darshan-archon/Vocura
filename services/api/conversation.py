@@ -21,11 +21,11 @@ LOCATION = re.compile(r"where (?:is (?:it|that|the clinic)|do i go)|which floor|
 PREPARE = re.compile(r"how (?:do|should) i prepare|what (?:do i need to|should i) bring|kya lana hai|क्या लाना है")
 RESET = re.compile(r"(?:please )?(?:start over|forget (?:the|my) (?:time|doctor|booking) preferences|"
                    r"reset my preferences|dobara shuru karo|फिर से शुरू करो)")
-DAY = r"(?:today|tomorrow|day after tomorrow|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|aaj|kal|parson|आज|कल|परसों)"
-TIME = r"(?:morning|afternoon|subah|dopahar|सुबह|दोपहर)"
+DAY = r"(?:today|tomorrow|day after tomorrow|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|aaj|kal|parson|आज|कल|परसों|टुमारो|टुमॉरो|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|मंडे|ट्यूसडे|वेडनेसडे|थर्सडे|फ्राइडे|सैटरडे|संडे)"
+TIME = r"(?:morning|afternoon|subah|dopahar|सुबह|दोपहर|मॉर्निंग|आफ्टरनून|आफ्टरनुन)"
 CHANGE = re.compile(
     rf"(?:(?:actually|instead|what about|how about|make it|can we do|same doctor|no|नहीं) )?"
-    rf"(?:{DAY}(?: {TIME})?|{TIME})(?: instead| please| ko| में| को)?")
+    rf"(?:{DAY}(?: {TIME})?|{TIME})(?: instead| please| ko| mein| में| को| प्लीज| प्लीज़)?")
 MOVE_OR_BOOK = re.compile(r"(?:please )?move (?:the |my )?next available appointment")
 CLARIFY = "Do you want a new appointment or to move an existing one? Say book or reschedule."
 NO_CONTEXT = "Please tell me which appointment or department you mean."
@@ -181,10 +181,19 @@ REPLACEMENT = re.compile(
     rf"(?:(?:no |actually )?(?:i meant|i mean|make that|make it|change it to|instead make it)|"
     rf"(?:not )?(?:{DAY}(?: {TIME})?|{TIME}) (?:no|sorry|actually|i mean|rather|नहीं|nahi|nahin)|"
     rf"not (?:{DAY}(?: {TIME})?|{TIME})) "
-    rf"(?P<new>{DAY}(?: {TIME})?|{TIME})(?: instead| please)?")
+    rf"(?P<new>{DAY}(?: {TIME})?|{TIME})(?: instead| please| mein| में| को| प्लीज| प्लीज़)?")
 CORRECT_DIGITS = re.compile(
     r"(?:no |sorry |actually )?(?:i meant|it should be|the correct number is|"
     r"the (?:last|final) (?P<count>two|three|four|five|2|3|4|5) digits (?:are|should be)) (?P<digits>.+)")
+
+
+HINDI_CUES = {token: pair[0] for pair in (
+    ("मुझे", "mujhe"), ("चाहिए", "chahiye"), ("मेरा", "mera"), ("मेरी", "meri"),
+    ("मेरे", "mere"), ("है", "hai"), ("हैं", "hain"), ("आप", "aap"), ("क्या", "kya"),
+    ("करना", "karna"), ("करनी", "karni"), ("चाहता",), ("चाहती",), ("कल", "kal"),
+    ("लिए",), ("करें",), ("बताओ", "batao"), ("कहाँ",), ("मैं",), ("सुन",),
+    ("रहे",), ("बोल",), ("कराना",), ("कब", "kab"), ("दीजिए","दीजिये","dijiye"),
+) for token in pair}
 
 
 def automatic_language(text):
@@ -192,10 +201,8 @@ def automatic_language(text):
     parts = set(text.split())
     if len(parts) < 3 or LANGUAGE.fullmatch(text):
         return None
-    if len(parts & {"मुझे","चाहिए","मेरा","मेरी","मेरे","है","हैं","आप","क्या","करना","चाहता","चाहती",
-                    "कल","लिए","करें","बताओ","कहाँ","मैं","सुन","रहे","बोल","कराना"}) >= 2:
-        return "hi-IN"
-    if len(parts & {"mujhe","chahiye","mera","meri","hai","karna","batao","aap","kya"}) >= 2:
+    # Count the same Hindi word only once even if both scripts occur.
+    if len({HINDI_CUES[word] for word in parts if word in HINDI_CUES}) >= 2:
         return "hi-IN"
     if not re.search(r"[\u0900-\u097f]", text) and len(parts & {
             "can","could","you","me","i","would","like","want","where","is","the","need",

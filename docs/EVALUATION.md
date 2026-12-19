@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Quiet mixed-language scheduling and latency
+
+[Recording sources, measured delays, failed attempts, fixes and rerun steps](HINGLISH_TURNS.md)
+
+| Requirement area | Evidence |
+| --- | --- |
+| Bilingual speech and latency | Two uncut public conversations, 262 detected segments. Paired median local decode seconds 0.412 → 0.312 and 0.469 → 0.367. First recording p95 regressed. All segment texts unchanged, including 24 empty results. Original CoSHE test WER unchanged at 66.94%. |
+| Identification and scheduling | Linked synthetic rooms completed registration, confirmation and return lookup. A misrouted reschedule was fixed and rerun to the verification-code gate. Linked API coverage checks the subsequent change and original slot. |
+| Safety and handoff | The Hindi room requested urgent help without a booking. The separate staff request was non-urgent. No staff audio connection claimed. |
+
 ## Conversation continuity and redial
 
 [Recovery rules, evidence, failure cases and rerun instructions](CONTINUITY.md)

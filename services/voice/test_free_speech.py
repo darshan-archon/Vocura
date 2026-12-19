@@ -260,6 +260,15 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(bytes(decode.call_args.args[0].data), PCM)
         self.assertEqual(send.call_args.kwargs["language_code"], "unknown")
 
+    def test_hindi_language_probe_only_shortens_padding(self):
+        from local_speech import language_window
+        self.assertEqual(language_window(24000, 3000), 600)
+        self.assertEqual(language_window(64001, 3000), 700)
+        self.assertEqual(language_window(16 * 16000, 3000), 1800)
+        self.assertEqual(language_window(31 * 16000, 3000), 3000)
+        for seconds in range(2, 28):
+            self.assertGreaterEqual(language_window(seconds * 16000, 3000), 100 * (seconds + 2))
+
     async def test_public_probe_is_reversible_and_declines_weak_evidence(self):
         from livekit import rtc
         from local_speech import LocalRecognizer, IndicHindi
@@ -273,7 +282,10 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         en.detect_language.side_effect = [
             ("ur", .65, [("hi", .33), ("en", .01)]),
             ("ur", .65, [("hi", .2), ("en", .1)]),
-            ("en", .85, []), ("en", .98, []), ValueError()]
+            # Compare the shorter probe with the ordinary window. Only
+            # the latter can authorize a language change.
+            ("en", .99, []), ("en", .85, []),
+            ("en", .86, []), ("en", .98, []), ValueError()]
         rec = LocalRecognizer("en-IN", {"hi":hi,"en":en})
         frame = rtc.AudioFrame(bytes(64000),16000,1,32000)
         rec.public_turn = lambda: True
@@ -288,7 +300,7 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await language(),"hi")
         rec.public_turn = lambda: False
         self.assertEqual(await language(),"hi")
-        self.assertEqual(en.detect_language.call_count,5)
+        self.assertEqual(en.detect_language.call_count,7)
 
     async def test_auto_fallback_routes_hindi_only_on_explicit_detection(self):
         from livekit import rtc

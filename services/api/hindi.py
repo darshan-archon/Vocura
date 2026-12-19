@@ -3,6 +3,7 @@ import re
 import unicodedata
 from pathlib import Path
 from string import Formatter
+from natural import SPOKEN_APPOINTMENT
 from safety import DENIAL, DISTRESS
 from speech_rules import mixed_urgent, review_only, surface as clean
 
@@ -88,17 +89,22 @@ PHRASES = [
 
 # Closed request grammar. These start existing flows, never confirm an offer,
 # spend a code or select a person, time or clinic. Do not drop trailing words.
-VISIT = r"(?:appointment|अपॉइंटमेंट|अपॉइंटमेन्ट|अपॉइंटमेट|अपॉइंटमें|अपॉइंटमैंट|अपॉइन्टमेंट|बुकिंग|booking)"
+VISIT = rf"(?:appointment|{SPOKEN_APPOINTMENT}|अपॉइंटमेन्ट|अपॉइंटमें|अपॉइंटमैंट|बुकिंग|booking)"
+MOVE_WORD = r"र[िी] ?शेड्य[ूु]ल"
+UNRESOLVED_MOVE = re.compile(rf"(?<!\S)(?:{MOVE_WORD}|र शेड्यूल)(?!\S)")
 PLEASE = r"(?:(?:please|प्लीज|प्लीज़|कृपया|kripya) )?"
 OWNER = r"(?:(?:i want to|i need to|मुझे|मुझी|mujhe|मेरा|मेरी|mera|meri|my|अपना|apna|अपनी|apni|एक|ek|an) ){0,2}"
-DO = r"(?:kar do|karo|karna hai|karni hai|karwana hai|kar dijiye|karein|करना है|करनी है|कर दो|कर दीजिए|करें|करो|करवानी है)"
+DO = r"(?:kar do|karo|karna hai|karni hai|karwana hai|kar dijiye|karein|करना है|करनी है|कर दो|कर दीजिए|कर दीजिये|करें|करो|करवानी है|करवाना है)"
 MIXED_REQUESTS = [
     # The recognizer can format the article "ek" as 1. This full phrase only
     # requests an offer. Never strip a number from a choice or a confirmation.
     (r"1 appointment book (?:करनी है|करना है|karni hai|karna hai)", "book the next available appointment"),
     (rf"{VISIT} (?:book|बुक) {DO}", "book the next available appointment"),
     (rf"{VISIT} (?:chahiye|चाहिए|लेना है|lena hai)", "book the next available appointment"),
-    (rf"{VISIT} (?:reschedule|रीशेड्यूल|रीशेड्युल|शिफ्ट|shift|change|चेंज) {DO}", "reschedule"),
+    # Requests for an existing visit are not requests for a new slot.
+    # Match both scripts at word boundaries, including a single greeting.
+    (rf"{VISIT} (?:कब|kab|कितने बजे|kitne baje) (?:है|hai)", "check my appointment"),
+    (rf"{VISIT} (?:reschedule|{MOVE_WORD}|शिफ्ट|shift|change|चेंज) {DO}", "reschedule"),
     (rf"(?:{VISIT}|time|समय|samay|टाइम) (?:बदलना है|बडलना है|वदलना है|बदल दीजिए|badalna hai|badal do|badal dijiye)", "reschedule"),
     (rf"{VISIT} (?:cancel|कैंसल|कैंसिल|रद्द) {DO}", "cancel my appointment"),
     (rf"{VISIT} (?:का |ka )?(?:time|टाइम|समय|status|स्टेटस) (?:बताएं|बताओ|batao|bataye|kya hai|क्या है)", "check my appointment"),
@@ -109,7 +115,8 @@ MIXED_REQUESTS = [
     (r"(?:न|नस|नर्?स)(?: जी)? से बात (?:करनी है|करवाएं|करा दो)", "speak to staff"),
     (r"(?:staff|स्टाफ|receptionist|रिसेप्शन|nurse|नर्स) (?:से|se) (?:baat|बात) (?:करनी है|karni hai|karao|karwa do|कराओ|कराएं)", "speak to staff"),
 ]
-PHRASES += [(re.compile(PLEASE + OWNER + expression + r"(?: please| प्लीज)?"), command)
+GREETING = r"(?:(?:hello|hi|namaste|हेलो|हैलो|नमस्ते)(?: जी| ji)? )?"
+PHRASES += [(re.compile(GREETING + PLEASE + OWNER + expression + r"(?: please| प्लीज)?"), command)
             for expression, command in MIXED_REQUESTS]
 
 NUMBERS = dict(zip("शून्य एक दो तीन चार पांच छह सात आठ नौ".split(),"0123456789"))
@@ -119,6 +126,8 @@ NUMBERS.update({"जीरो":"0","ज़ीरो":"0","पाँच":"5","छ
 def unclear_schedule(words):
     # A clipped "re-" can leave "schedule". Ask, without silently starting a
     # booking or treating the fragment as proof of an existing appointment.
+    if re.fullmatch(GREETING + PLEASE + OWNER + VISIT + r" र शेड्यूल " + DO, spelling(words)):
+        return True
     return bool(re.fullmatch(
         r"my (?:appointment|booking) (?:will )?schedule|"
         r"(?:मेरी|मेरा) (?:अपॉइंटमेंट|बुकिंग)(?:री[ीि]?)? (?:शेड्यूल|स से डूल) कर दो", words))

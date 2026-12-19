@@ -68,7 +68,7 @@ from visits import update_visit, close_callback, migrate_callbacks, callback_sum
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
-from hindi import clean, localize, normalize_turn, unclear_schedule
+from hindi import UNRESOLVED_MOVE, clean, localize, normalize_turn, unclear_schedule
 from speech_rules import BROKEN_SPEECH, review_only
 from active_calls import active_calls
 
@@ -1499,7 +1499,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         # administrative vocabulary (no symptom or distress words), so there is no free speech to screen.
         intent = "book"
     elif text and hospital_link.connected() and (hospital_desk.plain_answer(db, turn.call_id, words, turn.text)
-                                                 or natural.routine_change(words)):
+                                                 or words == 'reschedule' or natural.routine_change(words)):
         pass  # a mobile number, date of birth, code, yes/no or name answer, or a plain "move my appointment" request
     elif (text and hospital_link.connected() and natural.plain_question(words)
           and not hospital_desk.identifying(db, turn.call_id)
@@ -1550,6 +1550,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         # Callers are found in (or registered into) the hospital's own records by voice; Vocura's registry, intake
         # and return codes are not used.
         purpose = hospital_desk.purpose_of(words)
+        # If ASR mangles the appointment noun, even a clear "reschedule"
+        # can get the model's generic book label. After full screening, block
+        # that new booking and any stale offer until the caller clarifies.
+        if (not purpose and UNRESOLVED_MOVE.search(words)
+                and not hospital_desk.identifying(db, turn.call_id)):
+            db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL WHERE id=%s",
+                       (turn.call_id,))
+            return conversation.CLARIFY
         if ((purpose == "book" or (not purpose and intent == "book"))
                 and not hospital_desk.identifying(db, turn.call_id)
                 and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]):

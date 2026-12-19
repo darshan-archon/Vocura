@@ -197,6 +197,16 @@ def reuse_first_window(model, *, short=False, frames=SHORT_FRAMES):
     return local
 
 
+def language_window(samples, normal_frames):
+    """Bound only the zero padding for a public Hindi language check.
+
+    Always keep the whole utterance and at least two seconds of context
+    on shortened inputs. Very long inputs keep the normal Whisper path.
+    """
+    seconds = (samples + 15999) // 16000
+    return min(normal_frames, max(600, (seconds + 2) * 100))
+
+
 class LocalRecognizer(stt.STT):
     def __init__(self, language, decoder, *, cloud=None):
         super().__init__(capabilities=stt.STTCapabilities(streaming=False, interim_results=False))
@@ -250,11 +260,25 @@ class LocalRecognizer(stt.STT):
                                          frames=PRIVATE_FRAMES if private else SHORT_FRAMES)
         if bilingual:
             try:
-                # Whisper's segment decoder excludes the trailing boundary
-                # frame. Match its first window for language ID so both
-                # operations use identical padded features, even on short clips.
+                # Keep the existing transcription window. When Hindi is
+                # selected the English decoder is usually needed only for
+                # language ID. Avoid encoding 30 s of padding for short turns.
+                # If the caller switches to English, transcribe the original
+                # audio with the ordinary context, never the probe handle.
+                probe = decoder
+                if language == "hi" and not secondary and self.allow_short():
+                    normal = SHORT_FRAMES if short else 3000
+                    frames = language_window(len(audio), normal)
+                    if frames < normal:
+                        probe = reuse_first_window(self.decoder["en"], short=True, frames=frames)
                 features = decoder.feature_extractor(audio)
-                detected, confidence, ranked = decoder.detect_language(features=features[..., :-1])
+                window = features[..., :-1]
+                detected, confidence, ranked = probe.detect_language(features=window)
+                # A short probe must never decide a switch on its own. If
+                # English leads, recheck with the standard transcription
+                # window. Its encoding is reusable for the English decode.
+                if probe is not decoder and detected == "en":
+                    detected, confidence, ranked = decoder.detect_language(features=window)
                 # Whisper can split support between Hindi and Urdu on Hindi
                 # speech. Only choose the supported Hindi decoder when English
                 # is far behind and Hindi itself has substantial support.

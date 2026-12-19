@@ -19,9 +19,10 @@ def audio(voice, phrase):
 
 
 async def test(client, name):
-    hi = name in ("hindi", "register-hi", "return-mixed")
-    mobile = "9988776655" if name == "register-hi" else "9876543211" if name in ("split", "check", "switch") else "9876543210"
+    hi = name in ("hindi", "register-hi", "return-mixed", "check-mixed", "repair-mixed")
+    mobile = "9988776655" if name in ("register-hi", "check-mixed", "repair-mixed") else "9876543211" if name in ("split", "check", "switch") else "9876543210"
     holds = 0
+    last_reply = ""
     voice = load_voice(model_directory() / ("hi_IN-pratham-medium.onnx" if hi else "en_US-lessac-medium.onnx"))
     hindi_voice = load_voice(model_directory() / "hi_IN-pratham-medium.onnx") if name == "switch" else None
     caller = Caller(client, "hi-IN" if hi else "en-IN")
@@ -32,10 +33,11 @@ async def test(client, name):
         return response.json()
 
     async def say(label, phrase, expected, *, use_hindi=False, language=None):
-        nonlocal holds
+        nonlocal holds, last_reply
         await asyncio.sleep(.9)
         print("Testing", name, label, flush=True)
         heard = await emit(caller, audio(hindi_voice if use_hindi else voice, phrase), expected, timeout=58)
+        last_reply = heard
         holds += heard.count("One moment, please.") + heard.count("एक पल रुकिए")
         assert holds <= 1, "repeated waiting message"
         assert "हिंदी भाषा में पुष्टि नहीं" not in heard, "untranslated reply"
@@ -53,7 +55,24 @@ async def test(client, name):
     try:
         await caller.connect()
         await caller.hear("कैसे मदद" if hi else "help you today", timeout=80)
-        if name == "check":
+        if name in ("check-mixed", "repair-mixed"):
+            # Run after register-hi on the same disposable hospital. No new
+            # offer or commitment should be made while looking up that visit.
+            if name == "repair-mixed":
+                # The same audio can lose the vowel in "re". In that case
+                # disambiguate. Both paths must reach the change-code gate.
+                await say("move", "प्लीज़ मेरा अपॉइंटमेंट रीशेड्यूल कर दीजिए।", "जानना चाहते हैं या बदलना|पुराने का समय बदलना|मोबाइल")
+                if "मोबाइल" not in last_reply:
+                    await say("clarify", "मेरा अपॉइंटमेंट बदलना है।", "मोबाइल")
+            else:
+                await say("check", "हेलो, मेरी अपॉइंटमेंट कब है?", "मोबाइल")
+            await say("number", "नौ नौ आठ आठ सात सात छह छह पांच पांच।", "क्या यह सही")
+            await say("number check", "जी हाँ सही है।", "जन्म")
+            expected = "छह अंकों का कोड" if name == "repair-mixed" else "आपका अगला अपॉइंटमेंट"
+            result = await say("verified visit", "चौदह अप्रैल उन्नीस सौ पचासी।", expected)
+            assert not result.get("phase") and not (result.get("progress") or {}).get("offer")
+            assert not holds, "unexpected hold during lookup"
+        elif name == "check":
             # The split caller already has a confirmed visit on this disposable hospital.
             await say("check", "Hello, I would like to check my appointment.", "mobile number")
             await say("first group", "My number is nine eight seven six five.", "last 5 digits")
@@ -150,7 +169,7 @@ async def main():
     failed = []
     async with httpx.AsyncClient(base_url="http://api:8000", timeout=10) as client:
         for name in sys.argv[1:] or ("new","staff","hindi"):
-            if name not in ("new", "booking", "staff", "hindi", "split", "switch", "check", "register-hi", "return-mixed"):
+            if name not in ("new", "booking", "staff", "hindi", "split", "switch", "check", "register-hi", "return-mixed", "check-mixed", "repair-mixed"):
                 raise SystemExit("Unknown synthetic scenario")
             try:
                 await test(client, name)
