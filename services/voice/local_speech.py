@@ -211,6 +211,7 @@ class LocalRecognizer(stt.STT):
         self.observe = None
         self.allow_short = lambda: True
         self.allow_private_window = lambda: False
+        self.public_turn = lambda: False
 
     def set_language(self, code):
         """Keep the original provider and privacy callbacks across switches."""
@@ -231,15 +232,18 @@ class LocalRecognizer(stt.STT):
 
     def decode(self, frame, *, detect_hindi=False, secondary=False):
         audio = self._samples(frame) / 32768.0
-        decoder = self.decoder[self.language] if isinstance(self.decoder, dict) else self.decoder
-        # A browser can start in English while the caller is speaking Hindi.
-        # Only the opt-in bilingual fallback pays for a language probe. Keep
-        # verification turns on their configured decoder. Never combine guesses.
-        bilingual = (self.language == "en" and detect_hindi and isinstance(self.decoder, dict)
-                     and isinstance(self.decoder.get("hi"), IndicHindi))
-        short = (self.language == "en" and (self.cloud is None or detect_hindi)
+        language = self.language
+        decoder = self.decoder[language] if isinstance(self.decoder, dict) else self.decoder
+        # Probe public turns only. Keep short Hindi acknowledgements and
+        # verification on the selected decoder. Ambiguity keeps the current language.
+        bilingual = (detect_hindi and isinstance(self.decoder, dict)
+                     and isinstance(self.decoder.get("hi"), IndicHindi)
+                     and (language == "en" or (len(audio) >= 24000 and "en" in self.decoder)))
+        if bilingual:
+            decoder = self.decoder["en"]
+        short = ((language == "en" or bilingual) and (self.cloud is None or detect_hindi)
                  and self.allow_short() and (clear_short_turn(audio) or (secondary and len(audio) <= 6*16000)))
-        private = (self.language == "en" and not secondary and not detect_hindi
+        private = (language == "en" and not secondary and not detect_hindi
                    and not short and self.allow_private_window() and clear_short_turn(audio))
         if bilingual or short or private:
             decoder = reuse_first_window(decoder, short=short or private,
@@ -250,17 +254,26 @@ class LocalRecognizer(stt.STT):
                 # frame. Match its first window for language ID so both
                 # operations use identical padded features, even on short clips.
                 features = decoder.feature_extractor(audio)
-                detected, _, _ = decoder.detect_language(features=features[..., :-1])
+                detected, confidence, ranked = decoder.detect_language(features=features[..., :-1])
+                # Whisper can split support between Hindi and Urdu on Hindi
+                # speech. Only choose the supported Hindi decoder when English
+                # is far behind and Hindi itself has substantial support.
+                if detected == "ur" and ranked:
+                    scores = dict(ranked)
+                    if scores.get("hi", 0) >= 0.25 and scores.get("en", 1) < 0.02:
+                        detected = "hi"
             except (RuntimeError, ValueError, IndexError, TypeError):
                 detected = None
-            if detected == "hi":
+            if detected == "hi" or (language == "hi" and not (detected == "en" and confidence >= 0.90)):
                 decoder = self.decoder["hi"]
+            else:
+                language = "en"
         if isinstance(decoder, IndicHindi):
             text = decoder.transcribe(audio)
             return stt.SpeechData(language="hi", text=text)
         # The bounded background pass needs no word timestamps or sampling retries.
         options = {"temperature":0.0, "max_new_tokens":64} if secondary else {}
-        if self.language == "hi":
+        if language == "hi":
             # Keep the smaller Whisper-only installation usable. No answer,
             # symptom, identity or verification code is primed. Avoid long
             # sampling retries on code switches.
@@ -269,7 +282,7 @@ class LocalRecognizer(stt.STT):
                 "अस्पताल में मरीज की appointment, booking और registration. "
                 "Clinic, time, doctor, report, staff और patient number.")
         segments, info = decoder.transcribe(
-            audio, language=self.language, beam_size=1 if secondary else 3, word_timestamps=not secondary,
+            audio, language=language, beam_size=1 if secondary else 3, word_timestamps=not secondary,
             condition_on_previous_text=False, task="transcribe", **options)
         parts = [segment for segment in segments if segment.no_speech_prob < 0.6]
         words = [word.probability for part in parts for word in (part.words or [])]
@@ -284,7 +297,8 @@ class LocalRecognizer(stt.STT):
             text = await self.cloud.recognize(pcm)
         if text:
             data = stt.SpeechData(language=self.language, text=text)
-        elif self.language == "en" and self.cloud is not None and self.cloud.allowed():
+        elif ((self.language == "en" and self.cloud is not None and self.cloud.allowed())
+              or (self.public_turn() and (self.cloud is None or self.cloud.allowed()))):
             data = await asyncio.to_thread(self.decode, frame, detect_hindi=True)
         else:
             data = await asyncio.to_thread(self.decode, frame)

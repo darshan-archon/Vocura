@@ -162,6 +162,38 @@ class VoiceJourneyTests(ConnectedCase):
             self.assertEqual(data["language"], "en-IN")
             self.assertTrue(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 
+    def test_fragments_and_corrections_before_consent(self):
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("No inference for a closed phrase")
+        self.assertIn("Go ahead",self.spoken("I would like to...")["reply"])
+        self.spoken("book an appointment")
+        self.assertIn("mobile", self.spoken("My phone number is...")["reply"])
+        self.spoken("9876543210")
+        repaired = self.spoken("Actually the last two digits are five six",interrupted=True)
+        self.assertIn(hospital_desk.grouped("9876543256"),repaired["reply"])
+        self.assertEqual(self.db.execute("SELECT stage,failures FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone(),("confirm_phone",0))
+        self.assertTrue(self.spoken("Actually the last two digits are five six I cannot breathe")["triage"])
+
+    def test_unfinished_correction_retires_offer_then_new_time_is_read(self):
+        self.new_call()
+        self.turn("Dr Rao")
+        self.assertIn("cleared",self.spoken("Actually...", interrupted=True)["reply"])
+        self.assertIsNone(self.offered())
+        self.assertIn("confirm",self.spoken("morning no afternoon")["reply"])
+        self.assertEqual(self.db.execute("SELECT period FROM calls WHERE id=%s",(self.call,)).fetchone()[0],
+                         "afternoon")
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+
+    def test_automatic_reply_language_conservative_for_short_and_private_answers(self):
+        self.new_call(patient=False)
+        self.assertEqual(self.spoken("क्या आप सुन रहे हैं")["language"], "hi-IN")
+        self.assertEqual(self.spoken("hello")["language"], "hi-IN")
+        self.assertEqual(self.spoken("Can you hear me?")["language"], "en-IN")
+        self.assertEqual(self.spoken("मुझे कल डॉक्टर का अपॉइंटमेंट चाहिए")["language"], "hi-IN")
+        self.assertEqual(self.spoken("Can you hear me?")["language"], "hi-IN")
+        self.assertEqual(self.spoken("English please")["language"], "en-IN")
+
     def test_two_groups_do_not_spend_attempts_or_confirm_the_patient(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)

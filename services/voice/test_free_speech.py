@@ -260,6 +260,36 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(bytes(decode.call_args.args[0].data), PCM)
         self.assertEqual(send.call_args.kwargs["language_code"], "unknown")
 
+    async def test_public_probe_is_reversible_and_declines_weak_evidence(self):
+        from livekit import rtc
+        from local_speech import LocalRecognizer, IndicHindi
+        from unittest.mock import Mock
+        import numpy as np
+
+        hi, en = Mock(spec=IndicHindi), Mock()
+        hi.transcribe.return_value = "हिंदी"
+        en.feature_extractor.return_value = np.zeros((80,101), dtype=np.float32)
+        en.transcribe.return_value = ([], Mock(language="en"))
+        en.detect_language.side_effect = [
+            ("ur", .65, [("hi", .33), ("en", .01)]),
+            ("ur", .65, [("hi", .2), ("en", .1)]),
+            ("en", .85, []), ("en", .98, []), ValueError()]
+        rec = LocalRecognizer("en-IN", {"hi":hi,"en":en})
+        frame = rtc.AudioFrame(bytes(64000),16000,1,32000)
+        rec.public_turn = lambda: True
+
+        async def language():
+            return (await rec.recognize(buffer=frame)).alternatives[0].language
+        self.assertEqual(await language(),"hi")
+        self.assertEqual(await language(),"en")
+        rec.set_language("hi-IN")
+        self.assertEqual(await language(),"hi")
+        self.assertEqual(await language(),"en")
+        self.assertEqual(await language(),"hi")
+        rec.public_turn = lambda: False
+        self.assertEqual(await language(),"hi")
+        self.assertEqual(en.detect_language.call_count,5)
+
     async def test_auto_fallback_routes_hindi_only_on_explicit_detection(self):
         from livekit import rtc
         from local_speech import LocalRecognizer, IndicHindi

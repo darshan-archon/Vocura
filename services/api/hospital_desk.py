@@ -25,6 +25,7 @@ import day_wait
 import doctor_choice
 import hospital_link
 import natural
+import resume
 import waitlist
 from returning import spoken
 
@@ -655,7 +656,8 @@ def converse(db, call_turn, words, language, handoff, row):
 def identified(db, call_turn, words, language, handoff, purpose, patient, first, greet=True):
     call = call_turn.call_id
     db.execute("UPDATE calls SET his_patient=%s WHERE id=%s", (patient, call))
-    save(db, call, stage="done", patient=patient, failures=0)
+    purpose = resume.after_verification(db, call, patient, purpose)
+    save(db, call, stage="done", purpose=purpose, patient=patient, failures=0)
     audit.record(db, call, "hospital.identified", purpose=purpose)
     if purpose == "book":
         save(db, call, name=first)
@@ -949,6 +951,7 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
                 + visit_day(db, moved["doctor_id"], language))
     if NO.fullmatch(words) and not natural.when(words, date.today())[0]:
         save(db, call, stage="done")
+        audit.record(db, call, "call.withdrawn")
         return f"Your appointment stays on {spoken(starts(appointment))}."
     return propose_move(db, call, words, appointment, new_slot, choosing=new_slot is None)
 
@@ -962,6 +965,7 @@ def cancelling(db, call_turn, words, patient, target):
     if not appointment or not verified[1] or verified[0] != appointment["slot_id"]:
         return "That appointment can no longer be changed. Say speak to staff for help."
     if not agreed(words):
+        audit.record(db, call, "call.withdrawn")
         return "Your appointment is not cancelled."
     try:
         change_visit("cancel", appointment, call_turn.turn_id)

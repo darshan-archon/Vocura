@@ -160,3 +160,45 @@ PAUSE = re.compile(
     r"(?:please )?(?:(?:can you |could you )?(?:give me |wait |hold on |just )?"
     r"(?:a|one) (?:second|sec|minute|moment)|hang on|hold on|let me check|"
     r"ek (?:minute|second) (?:ruko|rukiye)|एक (?:मिनट|सेकंड|सेकेंड)(?: रुकिए| रुको)?)(?: please)?")
+
+CONTINUE = re.compile(
+    r"(?:(?:yes|ok|okay|sure) )?(?:please )?(?:carry on|continue|go on|go ahead|"
+    r"pick up where we left off|resume|continue (?:the |my )?(?:previous |last )?(?:call|request)|"
+    r"जारी रखो|जारी रखें|आगे बढ़िए|हाँ जारी रखें|continue karo|haan continue karo)(?: please)?")
+
+# Only complete administrative phrases. Do not join free text across
+# utterances, infer consent or interpret a fragment as a patient's name.
+OPENING = re.compile(r"(?:um |uh |well )?(?:i(?:'d| would) like to|can i|could i|i want to|"
+                     r"i (?:want|need) (?:a|an)|मुझे एक|मुझे अपॉइंटमेंट के लिए|mujhe ek)")
+OPEN_REPLY = "Go ahead. What would you like help with?"
+FIELD_START = re.compile(r"(?:well |uh )?(?:(?:my |the )?(?:mobile number|phone number|number|full name|name|"
+                         r"date of birth|birthday|code) is|it is|it's|मेरा नाम|मेरा नंबर है|मेरा नाम है|"
+                         r"mera naam hai|mera number hai)")
+REVISION = re.compile(r"(?:actually|no actually|sorry i meant|i meant|sorry let me start again|"
+                      r"i made a mistake|let me correct that|नहीं मेरा मतलब|मेरा मतलब है)")
+REVISE = "I have cleared that offer. Which doctor or time would you prefer?"
+REPLACEMENT = re.compile(
+    rf"(?:(?:no |actually )?(?:i meant|i mean|make that|make it|change it to|instead make it)|"
+    rf"(?:not )?(?:{DAY}(?: {TIME})?|{TIME}) (?:no|sorry|actually|i mean|rather|नहीं|nahi|nahin)|"
+    rf"not (?:{DAY}(?: {TIME})?|{TIME})) "
+    rf"(?P<new>{DAY}(?: {TIME})?|{TIME})(?: instead| please)?")
+CORRECT_DIGITS = re.compile(
+    r"(?:no |sorry |actually )?(?:i meant|it should be|the correct number is|"
+    r"the (?:last|final) (?P<count>two|three|four|five|2|3|4|5) digits (?:are|should be)) (?P<digits>.+)")
+
+
+def automatic_language(text):
+    """Require sentence evidence. Loan words, numbers and names are weak signals."""
+    parts = set(text.split())
+    if len(parts) < 3 or LANGUAGE.fullmatch(text):
+        return None
+    if len(parts & {"मुझे","चाहिए","मेरा","मेरी","मेरे","है","हैं","आप","क्या","करना","चाहता","चाहती",
+                    "कल","लिए","करें","बताओ","कहाँ","मैं","सुन","रहे","बोल","कराना"}) >= 2:
+        return "hi-IN"
+    if len(parts & {"mujhe","chahiye","mera","meri","hai","karna","batao","aap","kya"}) >= 2:
+        return "hi-IN"
+    if not re.search(r"[\u0900-\u097f]", text) and len(parts & {
+            "can","could","you","me","i","would","like","want","where","is","the","need",
+            "please","my","an","for","how","do","book","appointment","hear","check"}) >= 3:
+        return "en-IN"
+    return None

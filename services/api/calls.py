@@ -73,7 +73,11 @@ def step(event):
         case "waitlist.ended":
             return f"Taken off the waiting list for {short_day(d.get('wanted'))} by {d.get('by')}"
         case "call.resumed":
-            return "Called back after the last call dropped; offered to carry on"
+            return {"accepted": "Caller chose to continue. Identity check required",
+                    "verified": "Previous request matched after fresh verification",
+                    "offered": "Offered to continue an earlier request"}.get(d.get("step"), "Possible return call")
+        case "call.withdrawn":
+            return "Caller stopped the request"
         case "knowledge.answered":
             return f"Answered from the hospital guide: {d.get('heading')}"
         case "knowledge.abstained":

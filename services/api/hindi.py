@@ -134,6 +134,9 @@ def normalize_turn(text):
         return "urgent"
     if PERSON.search(words):
         return "speak to staff"
+    # Observed local segmentation of appointment. Keep all surrounding
+    # words and run this only after the full warning and human checks.
+    words = words.replace("अप पॉइं्टमेंट", "अपॉइंटमेंट")
     key = spelling(words)
     if key in ALIASES:
         return ALIASES[key]

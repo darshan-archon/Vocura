@@ -446,24 +446,23 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
             db.execute("UPDATE calls SET registry_mode=%s WHERE id=%s",(intake.registry_mode,call))
         urgent_again = False
         if key := resume.caller_key(intake.channel, intake.device, intake.caller):
-            # The same browser or phone number calling back (resume.py): a first call hears what the receptionist can
-            # do; one who hung up waiting for staff goes straight back to staff; one whose last call finished something
-            # just before it ended hears that it went through; one whose call dropped mid-request may carry on.
+            # A shared device is a hint only. Never announce old outcomes or restore identity.
             db.execute("UPDATE calls SET device_digest=%s, first_time=%s WHERE id=%s",
                        (key, resume.first_time(db, key, call), call))
             if staff := resume.waiting_for_staff(db, key, call):
-                welcome, reason, summary = resume.staff_again(db, call, staff, language)
+                welcome, reason = resume.staff_again(db, call, staff, language)
                 db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (welcome, call))
                 request_handoff(db, call, reason)
                 db.execute("UPDATE handoffs SET summary=%s WHERE call_id=%s",
                            ("Possible return call. Verify identity before linking. Review any earlier callback separately.", call))
                 urgent_again = bool(staff[2])
             elif hospital_link.connected():
-                if done := resume.finished_before(db, key, call):
-                    db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (resume.finished_words(done, language), call))
-                elif unfinished := resume.earlier(db, key, call):
+                prior = resume.latest(db, key, call)
+                if resume.finished_before(db, prior):
+                    db.execute("UPDATE calls SET welcome=%s WHERE id=%s", (resume.finished_words(language), call))
+                elif unfinished := resume.earlier(db, key, prior):
                     db.execute("UPDATE calls SET welcome=%s WHERE id=%s",
-                               (resume.carry(db, call, unfinished, language, say_name=intake.channel == "web"), call))
+                               (resume.carry(db, call, unfinished, language), call))
         if queued:
             place = call_queue.join(db, call)
             if urgent_again and call_queue.mark_urgent(db, call):  # urgent before stays urgent: to the front of the line
@@ -1202,6 +1201,18 @@ def direct_response(db, call, raw, offered):
                 return hospital_desk.WAIT_FOR_DIGITS
             if row[0] == "phone" and row[3] and row[2] in hospital_desk.PARTIAL_PHONE:
                 question = hospital_desk.PARTIAL_PHONE[row[2]]
+            if conversation.FIELD_START.fullmatch(raw) or conversation.REVISION.fullmatch(raw):
+                return question
+            if row[0] == "confirm_phone" and (repair := conversation.CORRECT_DIGITS.fullmatch(raw)):
+                replacement = hospital_desk.phone_piece(repair["digits"])
+                count = repair["count"]
+                n = {"two":2, "three":3, "four":4, "five":5}.get(count, int(count) if count and count.isdigit() else 10)
+                if len(replacement) == n:
+                    old = db.execute("SELECT phone FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
+                    corrected = (old or "")[:-n] + replacement
+                    if len(corrected) == 10 and corrected[0] in "6789":
+                        hospital_desk.save(db, call, phone=corrected, failures=0)
+                        return f"I heard {hospital_desk.grouped(corrected)}. Is that right?"
             if conversation.ALREADY.fullmatch(raw):
                 if row[0] in ("confirm_phone", "confirm_name"):
                     return "I heard you. I need your confirmation. " + question
@@ -1303,6 +1314,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         # Change only the language under the existing call lock. Reconstruct
         # a safe question, never replay the caller's previous private reply.
         db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
+        if resume.pending(db, turn.call_id):
+            db.execute("UPDATE calls SET welcome=%s WHERE id=%s",(resume.PROMPT[target], turn.call_id))
+            return resume.PROMPT["en-IN"]
         prefix = "Of course. "
         if offered:
             return prefix + conversation.repeat_selection(db, turn.call_id, offered)
@@ -1323,7 +1337,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         db.execute("UPDATE return_sessions SET pending_cancel=NULL WHERE call_id=%s AND pending_cancel IS NOT NULL",
                    (turn.call_id,))
         db.execute("""UPDATE hospital_sessions SET stage='done', target=NULL, updated_at=now()
-            WHERE call_id=%s AND stage='cancel'""", (turn.call_id,))
+            WHERE call_id=%s AND purpose='cancel' AND stage<>'done'""", (turn.call_id,))
+        if db.execute("SELECT 1 FROM calls WHERE id=%s AND resume_purpose='cancel'", (turn.call_id,)).fetchone():
+            resume.forget(db, turn.call_id)
+        audit.record(db, turn.call_id, "call.withdrawn")
         return ("मैंने रद्द करने का अनुरोध नहीं भेजा है।" if language == "hi-IN" else
                 "I have not sent a cancellation request.")
     if (not paused and turn.interrupted and not turn.typed
@@ -1337,13 +1354,18 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
         return SLOW_DOWN
+    if not paused and clean(turn.text) == "hold on" and previous.endswith(hospital_desk.DIGIT_PROMPTS):
+        return hospital_desk.WAIT_FOR_DIGITS
     if not paused and WITHDRAW.fullmatch(clean(turn.text)):
         db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
             WHERE id=%s""", (turn.call_id,))
         db.execute("""UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL
             WHERE call_id=%s""", (turn.call_id,))
-        db.execute("""UPDATE hospital_sessions SET stage='done', target=NULL,updated_at=now()
-            WHERE call_id=%s AND stage IN ('move','cancel')""",(turn.call_id,))
+        db.execute("""UPDATE hospital_sessions SET stage='done', target=NULL, new_slot=NULL, code_digest=NULL,
+            code_until=NULL, phone=NULL, candidates=NULL, name=NULL, updated_at=now()
+            WHERE call_id=%s AND stage NOT IN ('failed','done')""",(turn.call_id,))
+        resume.forget(db, turn.call_id)
+        audit.record(db, turn.call_id, "call.withdrawn")
         return "I have stopped that request. Please ask again when ready."
     if not paused and (asks_if_automated(turn.text) or asks_if_automated(words)):
         # Asked directly, the receptionist says what it is; the call goes on, and staff are one word away.
@@ -1365,15 +1387,22 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and (words in ("समय बतले", "समय बतलें", "समय बताएं", "समय बताइए")
                        or (not offered and unclear_schedule(clean(turn.text)))):
         return "Do you want to check or change the time? Say check my appointment or reschedule."
-    if not paused and (carried := resume.pending(db, turn.call_id)):
-        purpose, request, patient = carried
-        accepted = hospital_desk.agreed(words) or bool(re.fullmatch(r"(?:yes |ok |okay )?(?:please )?(?:carry on|continue|go on|go ahead)(?: please)?", words))
-        resume.settle(db, turn.call_id, accepted)
-        if accepted and purpose == "book" and patient:
-            return reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language, continuing=True)
-        if accepted:
-            return hospital_desk.begin(db, turn.call_id, purpose, request)
-        if hospital_desk.answer_words(words) == "no" or words in ("start fresh","someone else","new caller","नई शुरुआत"):
+    if (not paused and not continuing and clean(turn.text) in resume.DROPPED
+            and hospital_link.connected() and not resume.pending(db, turn.call_id)):
+        return resume.late_offer(db, turn.call_id, language, request_handoff)
+    if not paused and not continuing and resume.pending(db, turn.call_id):
+        raw = clean(turn.text)
+        if (conversation.CONTACT.fullmatch(raw) or conversation.REPEAT.fullmatch(raw)
+                or conversation.PAUSE.fullmatch(raw) or raw in resume.DROPPED):
+            return resume.PROMPT["en-IN"]
+        if hospital_desk.agreed(words) or conversation.CONTINUE.fullmatch(raw):
+            purpose = resume.accept(db, turn.call_id)
+            if purpose:
+                return hospital_desk.begin(db, turn.call_id, purpose)
+            return "Please start again. How can I help you today?"
+        resume.forget(db, turn.call_id)
+        if hospital_desk.answer_words(words) == "no" or raw in {
+                "start fresh", "start over", "someone else", "new caller", "नई शुरुआत", "नए सिरे से"}:
             return resume.FRESH[0]
     # Only complete follow-ups, after warnings, staff requests, hearing
     # checks and resume handling. Keep the original words for the audit.
@@ -1381,6 +1410,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     selected_doctor = None
     if not paused and not continuing:
         raw = clean(turn.text)
+        if conversation.OPENING.fullmatch(raw) and not offered and not hospital_desk.identifying(db,turn.call_id):
+            return conversation.OPEN_REPLY
+        if offered and conversation.REVISION.fullmatch(raw):
+            db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
+                          WHERE id=%s""", (turn.call_id,))
+            return conversation.REVISE
         if offered and conversation.CONTACT.fullmatch(raw):
             return "Yes, I am here. " + conversation.repeat_selection(db, turn.call_id, offered)
         # Ordinals refer to the exact directory list the patient just heard.
@@ -1395,6 +1430,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             if index >= len(group) or not previous.endswith(prompt) or turn.interrupted:
                 return prompt
             selected_doctor = group[index][2]
+        # Preserve the original text for safety, audit and idempotent delivery.
+        # Only reduce an exact two-part correction after screening both parts.
+        replacement = conversation.REPLACEMENT.fullmatch(raw)
+        if replacement:
+            raw = replacement["new"]
         clarification = direct_response(db, turn.call_id, raw, offered)
         if clarification is not None:
             return clarification
@@ -1416,7 +1456,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db, turn, raw, language, offered, previous)
         if reply is not None:
             return reply
-        follow_time = bool(offered and conversation.CHANGE.fullmatch(raw)
+        follow_time = bool((offered or previous == conversation.REVISE) and conversation.CHANGE.fullmatch(raw)
                            and not hospital_desk.identifying(db, turn.call_id))
     if guide and not hospital_desk.identifying(db, turn.call_id):
         return department_guide.respond(db, turn.call_id, guide, request_handoff)
@@ -1500,7 +1540,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if connected:
         # Legacy Hindi commands can normalize an entire department to a single doctor
         # or add "next available" to a generic booking. Use the caller's actual preference.
-        preference = "" if continuing else (clean(selected_doctor) if selected_doctor else clean(turn.text))
+        preference = "" if continuing else (raw if follow_time else clean(selected_doctor or turn.text))
         # Free speech has already been screened above. A rejected or unrecognized doctor
         # must never leave the prior slot confirmable by a later "yes".
         if offered and intent == "other" and (
@@ -1906,6 +1946,12 @@ def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
                 SELECT 1 FROM turns t WHERE t.call_id=e.call_id AND t.at>=e.at)
             AND NOT EXISTS (SELECT 1 FROM call_events h WHERE h.call_id=e.call_id
                 AND h.seq>e.seq AND h.kind='handoff.requested'))""", (turn.call_id, turn.call_id)).fetchone()
+        if turn.bilingual and not turn.typed and not state[1] and not other_screen:
+            target = conversation.automatic_language(clean(turn.text))
+            if (target and target != state[2] and not hospital_desk.identifying(db, turn.call_id)
+                    and not previous.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)):
+                db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
+                state = (*state[:2], target)
         reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
         if other_screen and not reply and not finishing:
             reply = "Your requests overlapped. I have asked staff to check. No new booking was made."
@@ -2279,11 +2325,33 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
             AND NOT c.paused AND c.registry_mode IS NULL
             AND NOT EXISTS (SELECT 1 FROM pending_screens WHERE call_id=c.id)
             AND NOT EXISTS (SELECT 1 FROM intake WHERE (call_id=c.id OR handling_call=c.id) AND stage='name'),
-            s.stage, (SELECT reply FROM turns WHERE call_id=c.id ORDER BY at DESC LIMIT 1)
+            s.stage, (SELECT reply FROM turns WHERE call_id=c.id ORDER BY at DESC LIMIT 1),
+            c.offered IS NOT NULL, s.updated_at>clock_timestamp()-interval '60 seconds'
             FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",(call,)).fetchone()
         if not row:
             raise HTTPException(404)
-        active, stage, prompt = row
+        active, stage, prompt, offered, recent = row
+        # Never treat the first yes after worker replacement as consent
+        # to a question that was playing before the interruption.
+        if active and not state["phase"] and (offered or stage in ("cancel", "move", "confirm_phone", "confirm_name")):
+            state["reviewFirst"] = True
+            if offered:
+                question = "Say repeat to hear the current offer before confirming."
+            elif stage in ("move", "cancel"):
+                question = "Please review the request with staff before confirming a change."
+            else:
+                question = "If you missed the details, say no to enter them again."
+            state["welcome"] = localize(question) if state["language"] == "hi-IN" else question
+            state["firstTime"] = False
+        elif active and not state["phase"] and stage in hospital_desk.REASK:
+            # A new worker has no chat history. Offer only the fixed stage
+            # prompt. Do not read back a stored answer, number or name.
+            question = hospital_desk.REASK[stage]
+            if stage == "phone" and prompt and recent:
+                question = next((s for s in hospital_desk.PARTIAL_PHONE.values()
+                                 if prompt.endswith(s)), question)
+            state["welcome"] = localize(question) if state["language"] == "hi-IN" else question
+            state["firstTime"] = False
         digits = stage in ("phone","code","dob","new_dob") or (prompt or "").endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)
         private = digits or stage not in (None,"done","cancel","move") or (prompt or "").endswith(
             (hospital_desk.ASK_NAME, hospital_desk.ASK_WHO))

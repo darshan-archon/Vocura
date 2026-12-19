@@ -86,6 +86,9 @@ def redact(said, asked=""):
     if not text:
         return ""
     asked = asked or ""
+    if (asked.startswith("I heard ") and "Is that right?" in asked
+            and re.search(r"(?i)\b(?:digits|number|i meant)\b", text)):
+        return "(phone number)"
     if asked.endswith(WAIT_FOR_DIGITS):
         # The pause may precede a short number fragment, DOB or code.
         return "(verification response)"

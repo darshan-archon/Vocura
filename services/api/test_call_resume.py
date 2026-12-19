@@ -154,8 +154,8 @@ class CallBackTests(ConnectedCase):
         earlier, request = self.hung_up_waiting(device)
         self.assertIsNotNone(self.db.execute("SELECT ended_at FROM handoffs WHERE call_id=%s", (earlier,)).fetchone()[0])
         self.call_from(device)
-        self.assertEqual(self.opening()["welcome"], "Welcome back. Your last call ended while you were waiting for a member "
-                         "of staff, so I have asked them to join this call now. Please stay on the line.")
+        self.assertIn("asked hospital staff", self.opening()["welcome"])
+        self.assertNotIn("last call", self.opening()["welcome"])
         reason, summary = self.db.execute("SELECT reason, summary FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()
         self.assertEqual(reason, "Caller requested staff")
         self.assertIn("Verify identity", summary)
@@ -190,6 +190,135 @@ class CallBackTests(ConnectedCase):
         made = self.client.post("/api/calls", json={"language": "hi-IN", "device": device}).json()
         self.call = made["call"]
         self.assertIn("स्टाफ", self.opening()["welcome"])
+
+    def close(self, admission):
+        self.client.post(f"/api/calls/{admission['call']}/end",
+                         json={"secret":admission["close_secret"]}).raise_for_status()
+
+    def interrupted_booking(self, device):
+        body = self.call_from(device)
+        number = "98" + str(uuid4().int)[:8]
+        patient = self.hospital.register("Asha Verma","1985-04-02",number)
+        self.assertIn("mobile", self.turn("Book an appointment with Dr Rao tomorrow morning"))
+        self.assertIn("Is that right", self.turn(number))
+        self.assertIn("birth", self.turn("yes"))
+        self.assertIn("confirm", self.turn("2 April 1985"))
+        self.assertTrue(self.offered())
+        self.close(body)
+        return body["call"], number, patient
+
+    def test_reverify_after_two_drops_and_reprice_offer(self):
+        device = str(uuid4())
+        source, phone, patient = self.interrupted_booking(device)
+        second = self.call_from(device)
+        self.assertIn("start fresh", self.turn("Hello"))
+        self.assertIn("start fresh", self.turn("My call got disconnected"))
+        self.assertEqual(self.turn("continue please"),hospital_desk.ASK_PHONE)
+        self.assertIn("last 5 digits",self.turn(phone[:5]))
+        self.close(second)
+        self.call_from(device)
+        self.assertIn("start fresh",self.opening()["welcome"])
+        self.assertEqual(self.turn("pick up where we left off"),hospital_desk.ASK_PHONE)
+        self.assertEqual(self.db.execute("""SELECT resumed_from::text,his_patient,doctor_choice,period,
+            offered,preferred_date FROM calls WHERE id=%s""",(self.call,)).fetchone(),
+            (source,None,None,"any",None,None))
+        self.turn(phone)
+        self.turn("yes")
+        self.assertIn("verification",self.turn("Actually make that afternoon"))
+        reply = self.turn("2 April 1985")
+        self.assertIn("Dr Anil Rao",reply)
+        self.assertEqual(self.db.execute("SELECT his_patient,period,doctor_choice FROM calls WHERE id=%s",
+                                         (self.call,)).fetchone(),(patient,"afternoon","named"))
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        key = uuid4()
+        booked = self.turn("yes confirm",key)
+        self.assertIn("confirmed",booked)
+        self.assertEqual(self.turn("yes confirm",key),booked)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s",
+                                         (self.call,)).fetchone()[0],1)
+
+    def test_shared_device_wrong_patient_gets_no_earlier_preferences(self):
+        device = str(uuid4())
+        self.interrupted_booking(device)
+        phone = "97" + str(uuid4().int)[:8]
+        self.hospital.register("Maya Singh","1980-01-15",phone)
+        self.call_from(device)
+        self.turn("continue")
+        self.turn(phone)
+        self.turn("yes")
+        reply = self.turn("15 January 1980")
+        self.assertIn("How can I help", reply)
+        self.assertNotIn("Rao",reply)
+        self.assertEqual(self.db.execute("SELECT resumed_from,doctor_choice,offered FROM calls WHERE id=%s",
+                                        (self.call,)).fetchone(), (None,None,None))
+
+    def test_no_extension_no_competing_resume_no_withdrawn_request(self):
+        device = str(uuid4())
+        earlier,_ = self.dropped(device)
+        second = self.call_from(device)
+        self.call_from(device)
+        self.assertIsNone(self.opening()["welcome"])
+        self.call = second["call"]
+        self.db.execute("UPDATE calls SET closed_at=now()-interval '31 minutes' WHERE id=%s",(earlier,))
+        self.assertIn("start again", self.turn("yes"))
+        self.assertIsNone(self.db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone())
+        device = str(uuid4())
+        self.dropped(device)
+        body = self.call_from(device)
+        self.turn("continue")
+        self.turn("never mind")
+        self.close(body)
+        self.call_from(device)
+        self.assertIsNone(self.opening()["welcome"])
+
+    def test_urgent_return_outranks_later_routine_wait_and_never_describes_the_prior_call(self):
+        device = str(uuid4())
+        first,_ = self.hung_up_waiting(device, reason="Needs staff assistance", urgent=True)
+        self.call_from(device)
+        self.assertIn("112", self.opening()["welcome"])
+        self.assertNotIn("last call",self.opening()["welcome"])
+        self.assertTrue(self.opening()["urgentRecorded"])
+
+    def test_absence_must_be_confirmed_before_recovery_and_a_fresh_offer_requires_review(self):
+        import main
+        device = str(uuid4())
+        first = self.client.post("/api/calls",json={"device":device,"request_id":str(uuid4())}).json()
+        self.call = first["call"]
+        self.turn("Book with Dr Rao")
+        self.db.execute("UPDATE calls SET browser_seen=now()-interval '65 seconds' WHERE id=%s",(self.call,))
+        main.reconcile_calls()
+        self.assertIsNone(self.db.execute("SELECT closed_at FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
+        main.reconcile_calls([self.call])
+        self.call_from(device)
+        self.assertIn("start fresh",self.opening()["welcome"])
+        self.turn("continue")
+        self.assertTrue(self.opening()["awaiting_digits"])
+        self.turn("98765")
+        prompt = self.opening()
+        self.assertIn("last 5 digits",prompt["welcome"])
+        self.assertNotIn("98765",prompt["welcome"])
+        self.assertFalse(prompt["cloudAllowed"])
+        self.turn("43210")
+        self.assertTrue(self.opening()["reviewFirst"])
+        self.new_call()
+        self.turn("Dr Rao")
+        self.assertTrue(self.opening()["reviewFirst"])
+
+    def test_fast_redial_waits_for_closure_then_offers_fresh_verification(self):
+        device = str(uuid4())
+        first = self.call_from(device)
+        self.turn("Book an appointment")
+        self.call_from(device)
+        self.assertIsNone(self.opening()["welcome"])
+        self.assertIn("cannot safely resume",self.turn("My call dropped"))
+        self.close(first)
+        self.assertIn("start fresh", self.turn("We got disconnected"))
+        self.assertEqual(self.turn("continue"),hospital_desk.ASK_PHONE)
+        self.assertEqual(self.turn("hold on"),hospital_desk.WAIT_FOR_DIGITS)
+        self.assertIn("stopped", self.turn("never mind"))
+        self.assertEqual(self.db.execute("SELECT stage,phone FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone(),("done",None))
 
     def test_a_different_browser_is_a_new_caller(self):
         self.dropped(str(uuid4()))

@@ -18,6 +18,7 @@ from providers import ProviderError, check_startup
 # Loading the trust store on the audio loop can stall takeover callbacks.
 # Share only TLS configuration. Each request still has its own client.
 SERVICE_TLS = httpx.create_ssl_context()
+SPEECH_PAUSE = 0.43  # start local decoding earlier, keep final turn boundary and digit patience
 HOLD_AFTER = 4.0  # Only fill an unusually long wait, at most once per call.
 HOLD = ("One moment, please.", "एक पल रुकिए।")
 
@@ -172,7 +173,7 @@ class Receptionist(Agent):
         digits = data.get("awaiting_digits")
         if isinstance(digits, bool) and digits != self.awaiting_digits:
             self.awaiting_digits = digits
-            self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
+            self.pause_detector.update_options(min_silence_duration=1.6 if digits else SPEECH_PAUSE)
 
     async def authorize_audio(self):
         """Check immediately before each hybrid upload, including key failover."""
@@ -339,7 +340,9 @@ class Receptionist(Agent):
                 if first_status and not resuming:
                     # A replacement worker may start in the middle of a human or urgent call.
                     if state is None and not self.human_in_control():
-                        self.session.say(greeting(data.get("firstTime"), data.get("welcome")), allow_interruptions=True)
+                        self.unheard_question = data.get("reviewFirst") is True
+                        self.last_reply = self.session.say(
+                            greeting(data.get("firstTime"), data.get("welcome")), allow_interruptions=True)
                     elif data.get("welcome") and not self.human_in_control():
                         # Staff were asked for as the call opened (said it was urgent while waiting in line, or called
                         # back after hanging up while waiting for staff): say so, with the disclosure.
@@ -437,7 +440,7 @@ class Receptionist(Agent):
                 self.overlap.committed(body["text"], body["turn_id"])
             if number == self.turn_count:
                 self.awaiting_digits = digits
-                self.pause_detector.update_options(min_silence_duration=1.6 if digits else 0.55)
+                self.pause_detector.update_options(min_silence_duration=1.6 if digits else SPEECH_PAUSE)
         if reply and not interrupted():
             # The caller can start answering while the server is still
             # preparing a question. Do not read a stale prompt over them or
@@ -457,7 +460,7 @@ async def entry(ctx: agents.JobContext):
     patient = await ctx.wait_for_participant(identity="demo-" + ctx.room.name)
     phone = patient.metadata.startswith("phone:")
     language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
-    vad = silero.VAD.load(min_silence_duration=0.55)
+    vad = silero.VAD.load(min_silence_duration=SPEECH_PAUSE)
     recognizer, speech = await speech_providers(check_startup(), language, take_models(ctx.proc.userdata, language))
     session = AgentSession(
         vad=vad,
@@ -476,6 +479,10 @@ async def entry(ctx: agents.JobContext):
     receptionist = Receptionist(ctx.room, language, vad)
     if hasattr(recognizer, "set_language"):
         receptionist.recognizer, receptionist.speaker = recognizer, speech
+        recognizer.public_turn = lambda: (
+            receptionist.transfer_known and receptionist.transfer_phase is None
+            and not receptionist.media_paused and not receptionist.private
+            and not receptionist.awaiting_digits)
     if hasattr(recognizer, "allow_short"):
         # The decoder thread reads only flags. Keep an unknown call or
         # transfer on full context. This never changes upload permissions.
@@ -538,11 +545,12 @@ async def entry(ctx: agents.JobContext):
         await asyncio.gather(deadline, return_exceptions=True)
     ctx.add_shutdown_callback(stop_timer)
     # One honest line says this is the hospital's virtual receptionist; after that it simply works like the desk.
-    hospital = os.environ.get("HOSPITAL_NAME_HI" if language == "hi-IN" else "HOSPITAL_NAME") or (
-        "अस्पताल" if language == "hi-IN" else "the hospital")
-    hi = language == "hi-IN"
-
     def greeting(first_time=False, welcome=None):
+        # A replacement worker can open after a language change. The room's
+        # participant metadata still contains the initial browser locale.
+        hi = receptionist.hindi
+        hospital = os.environ.get("HOSPITAL_NAME_HI" if hi else "HOSPITAL_NAME") or (
+            "अस्पताल" if hi else "the hospital")
         # A caller whose last call dropped mid-request is offered to carry on; a first-time caller hears what the
         # receptionist can do. The disclosure and the staff line are always said.
         intro = (f"नमस्ते। मैं {hospital} की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else

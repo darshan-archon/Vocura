@@ -6,6 +6,18 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Conversation continuity and redial
+
+[Recovery rules, evidence, failure cases and rerun instructions](CONTINUITY.md)
+
+| Requirements | Scenarios | Observed result |
+| --- | --- | --- |
+| 01, 02, 03, 04 | Interrupted registration and booking, same device with a different patient, repeated redial, partial phone correction and preference changes | A seven-turn registration and offer followed by a five-turn verified return after a service restart left one appointment matching both disposable databases. Fresh confirmation was required. |
+| 05, 06, 07 | Two language directions, fragments, public human speech and turn timing | Synthetic room probes switched replies in both directions. One Hindi routing error recovered. English and Hinglish word edits were unchanged. Recognition medians increased on the separate replay. |
+| 06, 08 | Urgent speech during verification, a prior unresolved warning, absence detection and refusal to resume | Urgent interruption reached the queue without a booking. API tests checked neutral urgent greetings and no automatic link to a still-live call. |
+
+Final discovery passed 494 API and 115 voice tests. The API process logged an asynchronous PostgreSQL connection cleanup warning at shutdown. The suite did not identify the owner of that connection.
+
 ## Quiet English and live language switching
 
 [Scope, paired timing data, limitations and rerun instructions](QUIET_VOICE.md)

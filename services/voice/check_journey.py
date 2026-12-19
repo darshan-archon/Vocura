@@ -38,8 +38,13 @@ class Caller:
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    async def connect(self):
-        response = await self.client.post("/api/calls", params={"language": self.language})
+    async def connect(self, *, device=None):
+        params = {"language": self.language}
+        if device:
+            from uuid import uuid4
+            response = await self.client.post("/api/calls", json={**params, "device": device, "request_id":str(uuid4())})
+        else:
+            response = await self.client.post("/api/calls", params=params)
         response.raise_for_status()
         admission = response.json()
         self.close_secret = admission["close_secret"]

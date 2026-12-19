@@ -325,3 +325,19 @@ You can pause after five digits. | आप पाँच अंक बोलकर
 Of course. | जी, बिल्कुल।
 
 Take your time. | आराम से बताइए।
+
+Welcome back. | दोबारा कॉल करने के लिए धन्यवाद।
+Shall we continue the previous request, or start fresh? | पिछला अनुरोध जारी रखें या नई शुरुआत करें?
+Please start again. | कृपया फिर से शुरू करें।
+
+Go ahead. | जी, बताइए।
+What would you like help with? | मैं आपकी क्या मदद कर सकती हूँ?
+I have cleared that offer. | मैंने वह समय हटा दिया है।
+Which doctor or time would you prefer? | आपको कौन से डॉक्टर या कौन सा समय पसंद है?
+
+Say repeat to hear the current offer before confirming. | पुष्टि से पहले समय फिर से सुनने के लिए कहें, दोबारा बताइए।
+Please review the request with staff before confirming a change. | बदलाव की पुष्टि से पहले कृपया स्टाफ से अनुरोध की जाँच कराएँ।
+If you missed the details, say no to enter them again. | अगर जानकारी सुनाई नहीं दी तो दोबारा बताने के लिए नहीं कहें।
+
+I cannot safely resume that call yet. | अभी पिछली कॉल जारी नहीं कर सकती।
+Say staff for help or tell me what you need. | मदद के लिए स्टाफ कहें या बताइए आपको क्या चाहिए।
