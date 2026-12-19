@@ -62,13 +62,12 @@ export function Icon({name, className}: {name: IconName, className?: string}) {
   return <svg className={className ? 'i ' + className : 'i'} viewBox="0 0 24 24" aria-hidden="true" focusable="false">{paths[name]}</svg>
 }
 
-// The Vocura mark: three voice bars, the middle one crossed, so it reads as both a voice and a care sign.
+// Voice bars form the V in Vocura.
 export function Mark({size = 28}: {size?: number}) {
   return <svg className="mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-    <rect width="32" height="32" rx="9" fill="var(--brand)"/>
-    <path d="M9 13v6M23 13v6" stroke="#fff" strokeWidth="2.6" strokeLinecap="round"/>
-    <path d="M16 8v16M11.5 16h9" stroke="#fff" strokeWidth="2.6" strokeLinecap="round"/>
-    <circle cx="24.5" cy="7.5" r="3" fill="#5FE0B0" stroke="var(--brand)" strokeWidth="1.5"/>
+    <rect width="32" height="32" rx="10" fill="#3154d5"/>
+    <path d="M6.5 13v4m4.75-7v11M16 15v10m4.75-14v10" stroke="#fff" strokeWidth="3.1" strokeLinecap="round"/>
+    <path d="M25.5 7v7" stroke="#87f0db" strokeWidth="3.1" strokeLinecap="round"/>
   </svg>
 }
 

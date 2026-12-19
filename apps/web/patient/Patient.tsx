@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {Room, RoomEvent, Track} from 'livekit-client'
-import {Icon} from '../ui/Icons'
+import {Brand, Icon} from '../ui/Icons'
 import {useOrbState} from '../useOrbState'
 import {transferText, STAFF_ON, STAFF_WAIT} from '../orbState'
 import VoiceTrace from './VoiceTrace'
@@ -289,9 +289,9 @@ export default function Patient() {
   const shown = !active && history.length ? history[history.length - 1] : caption
 
   return <div className="pt" lang={lang}>
-    <a className="skip" href="#call">{lang === 'hi' ? 'कॉल पर जाएँ' : 'Skip to the call'}</a>
-    <header className="pt-top">
-      <span className="brand hospital"><span className="h-mark" aria-hidden="true"><Icon name="plus"/></span><span className="brand-name">{hospitalName && !['Hospital','अस्पताल'].includes(hospitalName) ? hospitalName : 'Vocura'}</span><span className="brand-sub">{lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception'}</span></span>
+    <a inert={sheet} className="skip" href="#call">{lang === 'hi' ? 'कॉल पर जाएँ' : 'Skip to the call'}</a>
+    <header className="pt-top" inert={sheet}>
+      <Brand sub={hospitalName && !['Hospital','अस्पताल'].includes(hospitalName) ? hospitalName : (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception')}/>
       <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
         {[['en-IN', 'English'], ['hi-IN', 'हिन्दी']].map(([value, label]) =>
           <label key={value} className={language === value ? 'on' : ''} lang={value === 'hi-IN' ? 'hi' : 'en'}>
@@ -301,24 +301,23 @@ export default function Patient() {
     </header>
     <p className="emergency-band" role="note"><Icon name="alert"/><span>{t.emergency999}</span></p>
 
-    <main className="pt-main" inert={sheet}>
+    <main className={'pt-main' + (!active && !ended && !progress ? ' welcome' : '')} inert={sheet}>
       <div className="call-col">
       <section className={'call stage' + (active ? ' on' : '') + (!active && !ended ? ' pre' : '') + ' s-' + state} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
         <div className="line">
-          {!active && !ended ? <label className="orb-start" htmlFor="start-voice" aria-hidden="true">
-            <VoiceTrace state={state} getLevel={getLevel}/></label> : <VoiceTrace state={failure ? 'ended' : state} getLevel={getLevel}/>}
+          {!active && !ended ? <img className="courtyard" src="/courtyard.svg" alt="" width="760" height="420" fetchPriority="high"/>
+            : <VoiceTrace state={failure ? 'ended' : state} getLevel={getLevel}/>}
           <div className="line-state">
-              {!active && !ended && <span className="reception-label"><Icon name="wave"/>{lang === 'hi' ? 'वॉइस रिसेप्शन' : 'Voice reception'}</span>}
             <h1 className={active || ended ? 'sr' : ''}>{t.title}</h1>
             {!active && !ended && <p className="lede">{t.lede}</p>}
             <p className="headline" role="status" aria-live="polite">{headline}</p>
-            <p className="helper">{helper}</p>
+            <p className="helper">{!active && !ended && <Icon name="mic"/>}{helper}</p>
             {queue && <p className="tag wait emergency" role="note"><Icon name="info"/>{t.emergency}</p>}
             {active && observed && <p className="tag ai" role="status"><Icon name="ear"/>{t.observer}</p>}
             <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
               {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening'}/>}
               {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{queue ? t.leave : t.end}</button>
-                : <button id="start-voice" aria-label={t.start} className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}</button>}
+                : <button id="start-voice" aria-label={t.start} className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}{!ended && <span className="voice-glyph" aria-hidden="true"><i/><i/><i/><i/><i/></span>}</button>}
               {ended && history.length > 0 && <button type="button" className="btn lg ghost" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
             </div>
           </div>
@@ -342,8 +341,8 @@ export default function Patient() {
         </figure>}
 
         {!ended && <footer className="stage-foot">
-          <p className="disclosure"><Icon name="info"/>{t.disclosure}</p>
-          {!active && <p className="tip"><Icon name="info"/>{t.tip}</p>}
+          <p className="disclosure"><Icon name="wave"/>{t.disclosure}</p>
+          {!active && <p className="tip"><Icon name="sound"/>{t.tip}</p>}
         </footer>}
       </section>
 
@@ -359,7 +358,7 @@ export default function Patient() {
         {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear this session · new caller'}</button>}
         {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}
         {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
-        <p className="fine">{t.consent}</p>
+        <p className="fine"><Icon name="shield"/>{t.consent}</p>
       </aside>
     </main>
 
@@ -380,7 +379,7 @@ function Transcript({lines, lang, onClose}: {lines: {id: string, text: string, w
   return <div className="scrim" onClick={onClose}>
     <div className="sheet" role="dialog" aria-modal="true" aria-label={T[lang].transcript === 'Full transcript' ? 'Call transcript' : 'कॉल ट्रांसक्रिप्ट'} onClick={e => e.stopPropagation()}>
       <header><h2>{T[lang].transcript}</h2><button ref={close} className="icon-btn" aria-label={T[lang].closeTranscript} onClick={onClose}><Icon name="x"/></button></header>
-      {lines.length ? <ol className="talk">{lines.map(line => <li key={line.id} className={'w-' + line.who}><b>{who(line.who)}</b><p>{line.text}</p></li>)}</ol>
+      {lines.length ? <ol tabIndex={0} className="talk">{lines.map(line => <li key={line.id} className={'w-' + line.who}><b>{who(line.who)}</b><p>{line.text}</p></li>)}</ol>
         : <p className="slip-hint">{T[lang].noTranscript}</p>}
     </div>
   </div>

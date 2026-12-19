@@ -5,6 +5,7 @@ import {checkSession, signInOptions, type Operator, type SignInOptions} from '..
 export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: Operator) => void, notice?: string, wall?: boolean}) {
   const [options, setOptions] = useState<SignInOptions | null>(null)
   const [error, setError] = useState(notice ?? '')
+  const [reveal, setReveal] = useState(false)
   const [busy, setBusy] = useState('')
   useEffect(() => { void signInOptions().then(setOptions) }, [])
 
@@ -23,17 +24,13 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
   }
 
   return <div className="signin">
-    <section className="signin-art" aria-hidden="true">
-      <Brand sub="Nivara Hospital"/>
+    <section className="signin-art">
+      <Brand/>
       <div className="signin-copy">
-        <p className="signin-quote">Hospital reception,<br/>all in one place.</p>
-        <svg viewBox="0 0 600 170" className="signal-art" aria-hidden="true">
-          {Array.from({length: 22}, (_, i) => <path key={i}
-            d={'M-5 87 C90 ' + (85 - i * 2) + ' 120 ' + (135 + i * 2) + ' 215 85 S325 ' +
-               (6 + i * 8) + ' 394 84 S530 ' + (30 + i * 5) + ' 605 85'}/>)}
-        </svg>
+        <p className="signin-quote">{wall ? 'Wall screen' : 'Hospital reception'}</p>
+        <p className="signin-foot">For hospital staff. Use for administrative support only.</p>
       </div>
-      <p className="signin-foot">For hospital staff. Administrative support only, not for clinical decisions.</p>
+      <img src="/courtyard.svg" alt="" width="760" height="420"/>
     </section>
     <main className="signin-main">
       <div className="signin-card">
@@ -42,7 +39,7 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
         {error && <p className="notice bad" role="alert"><Icon name="alert"/>{error}</p>}
         {!options ? <p className="muted" role="status">Loading sign-in options…</p>
           : !options.passwordRequired && options.accounts.length ? <>
-          <p className="notice warn"><Icon name="key"/>Passwords are off on this machine. Pick who you are.</p>
+          <p className="notice warn"><Icon name="key"/>Demo access · Passwords are off. Choose your staff account.</p>
           <ul className="desk-list">{options.accounts.map(account => <li key={account.username}>
             <button className="desk" disabled={Boolean(busy)} onClick={() => void attempt(account.username, '')}>
               <span className="desk-icon" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
@@ -51,9 +48,14 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
             </button></li>)}</ul>
         </> : <form className="stack" onSubmit={submit}>
           <label className="field"><span>Username</span><input name="username" autoComplete="username" required autoFocus/></label>
-          <label className="field"><span>Password</span><input name="password" type="password" autoComplete="current-password" required/></label>
+          <div className="field"><label htmlFor="desk-password">Password</label>
+            <div className="password-field">
+              <input id="desk-password" name="password" type={reveal ? 'text' : 'password'} autoComplete="current-password" required/>
+              <button type="button" className="btn quiet sm" onClick={() => setReveal(v => !v)} aria-controls="desk-password">{reveal ? 'Hide' : 'Show'}</button>
+            </div>
+          </div>
           <button className="btn primary lg" disabled={Boolean(busy)}>{busy ? 'Signing in…' : 'Sign in'}</button>
-          <p className="fine">Staff accounts are created by an administrator with <code>accounts.py</code>.</p>
+          <p className="fine">Need access? Contact your hospital administrator.</p>
         </form>}
         <a className="back-link" href="/"><Icon name="phone"/>Open the patient call page</a>
       </div>

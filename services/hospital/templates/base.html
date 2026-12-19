@@ -8,6 +8,7 @@
 </head>
 <body>
 {% if user %}
+<a class="skip" href="#main">Skip to content</a>
 <div class="shell">
   <nav class="side" aria-label="Front office">
     <div class="org"><span class="org-mark" aria-hidden="true">+</span><span><b>{{ hospital }}</b><small>Front Office System</small></span></div>
@@ -24,7 +25,7 @@
     </ul>
     <form method="post" action="/sign-out" class="who"><span>{{ user }}</span><button>Sign out</button></form>
   </nav>
-  <main id="main" {% block live %}{% endblock %}>
+  <main id="main" tabindex="-1" {% block live %}{% endblock %}>
     <header class="bar"><h1>{% block heading %}{% endblock %}</h1><span class="date">{{ today | day }}</span></header>
     {% block body %}{% endblock %}
   </main>
@@ -33,11 +34,22 @@
 // Screens marked live refresh in place every few seconds, so changes made by phone or voice appear without a reload.
 const main = document.getElementById('main')
 if (main && main.dataset.live) setInterval(async () => {
-  if (document.activeElement && document.activeElement.closest('form')) return
+  if (main.querySelector('form:focus-within, details[open]')) return
   try {
     const html = await (await fetch(location.href, {headers: {'X-Live': '1'}})).text()
     const next = new DOMParser().parseFromString(html, 'text/html').getElementById('main')
-    if (next && next.innerHTML !== main.innerHTML) main.innerHTML = next.innerHTML
+    // Keep a scrolled book on the same doctor. A refresh must not move an
+    // active keyboard target, close an expanded log or replace a form being edited.
+    if (!next || next.innerHTML === main.innerHTML || main.querySelector('a:focus, form:focus-within, details[open]')) return
+    const panes = '.grid-wrap,.list-wrap'
+    const offsets = [...main.querySelectorAll(panes)].map(el => [el.scrollLeft, el.scrollTop, el === document.activeElement])
+    main.innerHTML = next.innerHTML
+    main.querySelectorAll(panes).forEach((el,i) => {
+      if (!offsets[i]) return
+      const [left, top, focused] = offsets[i]
+      el.scrollTo(left, top)
+      if (focused) el.focus({preventScroll:true})
+    })
   } catch {}
 }, Number(main.dataset.live))
 </script>

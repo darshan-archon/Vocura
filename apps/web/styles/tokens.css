@@ -1,44 +1,31 @@
-/* Nivara Hospital · Vocura design tokens.
-
-   "Follow the coloured line." Indian hospitals paint a line on the floor for each department so a patient can walk to
-   it without asking. The desk and the caller page use the same six line colours wherever a department appears, so a
-   colour always means a place. Status keeps its own colours and always has words beside it: green is seen or done,
-   amber is waiting for a person, red is urgent. Violet is Vocura, the automated receptionist. Light paper and
-   white carry everything; colour is used only where it means something. */
+/* Vocura · shared interactive, surface and status colours. */
 :root {
-  --paper: #f3f6f8;
-  --paper-2: #E9EDF7;
-  --surface: #FFFFFF;
-  --sunk: #eef3f5;
-  --line: #dde5e9;
-  --line-strong: #c6d3d9;
-
-  --ink: #142c38;
-  --ink-2: #475e6b;
-  --ink-3: #586e7c;
-  --ink-wash: #E7EBF5;
-  --ink-hover: #1D2850;
-
-  /* night navy: the desk rail, the wall screen, dark bands */
-  --rail: #0c2935;
-  --rail-2: #163b48;
-  --rail-line: #30505c;
-  --rail-text: #DCE2F7;
-  --rail-dim: #8F9AC2;
-
-  /* the action colour: buttons and what is selected */
-  --brand: #007568;
-  --brand-hover: #07665D;
-  --brand-ink: #055f56;
-  --brand-wash: #dcf4eb;
-  --brand-soft: #EFF8F6;
-  --brand-deep: #04403A;
-  --hero: linear-gradient(160deg, #F4FBF9 0%, #EEF6FB 55%, #F3F1FD 100%);
-
-  /* Vocura, the automated receptionist */
-  --ai: #6B4EFF;
-  --ai-ink: #4B32C9;
-  --ai-wash: #EDE9FF;
+  --paper:#f5f7fc;
+  --paper-2:#e9eef9;
+  --surface:#fff;
+  --sunk:#f1f4fa;
+  --line:#dfe5ef;
+  --line-strong:#c1cbdd;
+  --ink:#152342;
+  --ink-2:#42516d;
+  --ink-3:#596983;
+  --ink-wash:#eaf0fc;
+  --ink-hover:#12244c;
+  --rail:#16294e;
+  --rail-2:#233964;
+  --rail-line:#41537a;
+  --rail-text:#edf3ff;
+  --rail-dim:#c3cfec;
+  --brand:#3154d5;
+  --brand-hover:#213eb0;
+  --brand-ink:#2546bb;
+  --brand-wash:#e7eeff;
+  --brand-soft:#f0f4ff;
+  --brand-deep:#1c3280;
+  --hero:linear-gradient(110deg,#f0f6ff,#daecff);
+  --ai:#6553c8;
+  --ai-ink:#533ca9;
+  --ai-wash:#f0edff;
 
   /* the department lines */
   --d-general: #0FA38F;
@@ -55,9 +42,9 @@
   --d-skin-wash: #FCE4ED;
 
   /* seen, done, connected */
-  --scrub: #1C8A55;
-  --scrub-ink: #126A40;
-  --scrub-wash: #DFF3E7;
+  --scrub: #087756;
+  --scrub-ink: #076447;
+  --scrub-wash: #def6ee;
 
   /* waiting for a person */
   --marigold: #D08A0A;
@@ -65,35 +52,35 @@
   --marigold-wash: #FFF2D6;
 
   /* urgent */
-  --sindoor: #c73142;
-  --sindoor-ink: #a01f32;
-  --sindoor-wash: #ffedef;
+  --sindoor: #c82c45;
+  --sindoor-ink: #a41e32;
+  --sindoor-wash: #fff0f2;
 
   /* quiet information, the hospital system */
   --slate: #4E6A8E;
   --slate-ink: #334E70;
   --slate-wash: #E4ECF6;
 
-  --display: "Segoe UI", system-ui, "Anek Devanagari Variable", sans-serif;
-  --text: "Segoe UI", system-ui, "Mukta", sans-serif;
+  --display: "DM Sans Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --text: "DM Sans Variable", "Mukta", system-ui, sans-serif;
 
   /* type scale, major third */
   --t-xs: 0.8125rem;   /* 13 */
   --t-sm: 0.875rem;    /* 14 */
   --t-md: 1rem;        /* 16 */
-  --t-lg: 1.0875rem;   /* 19 */
+  --t-lg: 1.125rem;   /* 18 */
   --t-xl: 1.5rem;      /* 24 */
   --t-2xl: 1.875rem;   /* 30 */
   --t-3xl: 2.5rem;     /* 40 */
   --t-4xl: 3.375rem;   /* 54 */
 
   /* radius follows hierarchy: controls are crisp, containers soften, sheets are softest */
-  --r-control: 8px;
-  --r-card: 15px;
+  --r-control: 10px;
+  --r-card: 16px;
   --r-sheet: 20px;
   --r-pill: 999px;
 
-  --lift: 0 2px 4px #193c4705, 0 6px 18px #193c4704;
+  --lift: 0 1px 2px #14265605, 0 5px 14px -6px #20336e0c;
   --lift-hover: 0 2px 4px rgb(18 26 51 / 6%), 0 16px 32px -14px rgb(18 26 51 / 26%);
   --float: 0 2px 6px rgb(14 22 48 / 10%), 0 28px 56px -18px rgb(14 22 48 / 38%);
 

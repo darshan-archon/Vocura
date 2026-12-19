@@ -1,5 +1,5 @@
 import {createRoot} from 'react-dom/client'
-import '@fontsource-variable/anek-latin/wdth.css'
+import '@fontsource-variable/dm-sans/index.css'
 import '@fontsource-variable/anek-devanagari/wdth.css'
 import '@fontsource/mukta/400.css'
 import '@fontsource/mukta/500.css'
@@ -9,6 +9,7 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/patient.css'
 import './styles/staff.css'
+import './styles/desk.css'
 import Patient from './patient/Patient'
 import {lazy, Suspense} from 'react'
 const Staff = lazy(() => import('./staff/Console'))
@@ -25,6 +26,6 @@ function NotFound() {
 
 function App() {
   const path = location.pathname.replace(/\/+$/, '') || '/'
-  return path === '/staff' || path === '/wall' ? <Suspense fallback={<p role="status">Opening desk…</p>}><Staff wall={path === '/wall'}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
+  return path === '/staff' || path === '/wall' ? <Suspense fallback={<div className="boot" role="status"><Brand/>Opening desk…</div>}><Staff wall={path === '/wall'}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

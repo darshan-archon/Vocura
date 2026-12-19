@@ -44,7 +44,7 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
   const move = (by: number) => { setDay(d => shiftDay(d, by)); setOpen(null) }
 
   return <div className="view calls-view">
-    <header className="view-head"><div><h1>Calls</h1><p className="lede">Every call and what was said.</p></div></header>
+    <header className="view-head"><div><h1>Calls</h1><p className="lede">Review calls, outcomes and transcripts.</p></div></header>
     <div className="toolbar">
       <div className="daynav">
         <button className="icon-btn" aria-label="Previous day" onClick={() => move(-1)}><Icon name="left"/></button>
@@ -66,6 +66,7 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
       <div><dt>Passed to staff</dt><dd className="num">{totals.toStaff}</dd></div>
       {totals.urgent > 0 && <div className="urgent"><dt>Urgent</dt><dd className="num">{totals.urgent}</dd></div>}
     </dl>}
+    {(page > 1 || history.data?.more) && <p className="muted">Search, filters and totals apply to this page of calls.</p>}
     <div className="seg filters" role="radiogroup" aria-label="Show">
       {FILTERS.map(([value, label]) => {
         const n = value === 'all' ? all.length : all.filter(c => value === 'staff' ? c.reason : c.flags.includes(value)).length
@@ -79,7 +80,8 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
           : !history.data ? <p className="muted pad" role="status">Loading calls…</p>
           : rows.length ? <ul className="call-log">{rows.map(c => <CallLine key={c.call} item={c} open={open === c.call} pick={() => setOpen(open === c.call ? null : c.call)}/>)}</ul>
           : <Empty icon="phone" title={all.length ? 'No calls match' : day === todayIST() ? 'No calls yet today' : 'No calls on this day'}>
-            {all.length ? 'Clear the search or pick another filter.' : 'Calls appear here as soon as a caller connects.'}</Empty>}
+            {all.length ? 'Clear the search or pick another filter.' : 'Calls appear here as soon as a caller connects.'}
+            {all.length > 0 && <button className="btn sm" onClick={() => {setText(''); setFilter('all')}}>Clear filters</button>}</Empty>}
       </section>
       <aside className="calls-side">
         {open && ((!q && filter === 'all') || rows.some(c => c.call === open)) ? <TranscriptPanel call={open} close={() => setOpen(null)}/>

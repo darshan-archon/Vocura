@@ -93,3 +93,34 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
+/* Focus stays visible even on controls with a hover shadow. */
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+:where(button, a, input, select, summary) { scroll-margin-block: 80px; }
+:where(button, a, summary, input, select, textarea) { -webkit-tap-highlight-color: #3154d520; }
+.btn, .icon-btn, .field input, .input, .field textarea, .field select, summary {
+  transition: background-color .16s, color .16s, border-color .16s, box-shadow .16s, transform .12s;
+}
+.btn { line-height:1.25; }
+.btn:disabled { opacity:.64; }
+.btn.sm { min-height:34px; }
+.btn.primary:not(:disabled) { box-shadow:0 2px 4px #2846ad24; }
+.field :is(input,select,textarea):hover:not(:disabled), .input:hover:not(:disabled) { border-color:#8397bf; }
+.field :is(input,select,textarea):focus-visible, .input:focus-visible { outline:none; box-shadow:0 0 0 3px var(--brand-wash); }
+:where(input,textarea)::placeholder { color:var(--ink-3); opacity:1; }
+:where(input[type=radio],input[type=checkbox]) { accent-color:var(--brand); }
+:where(figure, blockquote, .notice, .fine, .muted, .drawer, .sheet, .field, .person, .callrow, .visit-card) { overflow-wrap:anywhere; }
+.brand .brand-name { font-size:1.44rem; letter-spacing:-.055em; font-weight:780; line-height:1.2; }
+.brand .mark { height:34px; width:34px; flex:none; }
+:lang(hi) { letter-spacing:normal; }
+.boot::after { content:""; width:96px; height:3px; background:var(--brand); border-radius:6px; }
+@media (pointer:coarse) {
+  .btn.sm, .icon-btn { min-height:40px; }
+  .field :is(input,select,textarea), .input { font-size:1rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
+}
+@media (forced-colors:active) {
+  :focus-visible { outline:3px solid Highlight !important; }
+  [aria-current=page], [aria-pressed=true], .lang label.on { border:2px solid Highlight; }
+}

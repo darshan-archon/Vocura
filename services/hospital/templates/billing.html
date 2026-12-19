@@ -3,23 +3,23 @@
 {% block heading %}Billing and lab{% endblock %}
 {% block body %}
 <p class="hint">Visits seen in the last 10 days. Patients can ask Vocura for these statuses by phone once verified.</p>
-<table class="list">
+<div class="list-wrap" role="region" tabindex="0" aria-label="Billing and laboratory records"><table class="list">
   <thead><tr><th>Seen</th><th>Patient</th><th>Doctor</th><th>Bill</th><th>Lab</th></tr></thead>
   <tbody>
   {% for r in rows %}
-  <tr><td>{{ r.starts | day }}</td><td><a href="/patients/{{ r.patient_id }}">{{ r.full_name }}</a> <small>{{ r.mrn }}</small></td>
-    <td>{{ r.doctor }}</td>
-    <td><form method="post" action="/billing/{{ r.id }}" class="inline">
+  <tr><td data-column="Seen">{{ r.starts | day }}</td><td data-column="Patient"><a href="/patients/{{ r.patient_id }}">{{ r.full_name }}</a> <small>{{ r.mrn }}</small></td>
+    <td data-column="Doctor">{{ r.doctor }}</td>
+    <td data-column="Bill"><form method="post" action="/billing/{{ r.id }}" class="inline">
       {% if r.amount %}<span class="amount">₹{{ r.amount }}</span>{% endif %}
       <select name="status" aria-label="Bill status" onchange="this.form.submit()">
         {% for s in ["processing", "payment due", "settled"] %}<option {% if s == r.bill %}selected{% endif %}>{{ s }}</option>{% endfor %}
       </select></form></td>
-    <td>{% for l in r.lab or [] %}<form method="post" action="/lab/{{ l.id }}" class="inline"><span>{{ l.test }}</span>
+    <td data-column="Lab">{% for l in r.lab or [] %}<form method="post" action="/lab/{{ l.id }}" class="inline"><span>{{ l.test }}</span>
       <select name="status" aria-label="{{ l.test }} status" onchange="this.form.submit()">
         {% for s in ["processing", "ready for collection"] %}<option {% if s == l.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
       </select></form>{% else %}<span class="muted">None ordered</span>{% endfor %}</td></tr>
   {% else %}<tr><td colspan="5" class="empty">No visits in the last 10 days.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endblock %}

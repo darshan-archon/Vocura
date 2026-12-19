@@ -18,7 +18,7 @@ export function Panel({title, aside, children, id, className, count, icon, tone}
 }
 
 export function Empty({icon, title, children}: {icon: IconName, title: string, children?: React.ReactNode}) {
-  return <div className="empty"><span className="empty-icon"><Icon name={icon}/></span><div><b>{title}</b>{children && <p>{children}</p>}</div></div>
+  return <div className="empty"><span className="empty-icon"><Icon name={icon}/></span><div><b>{title}</b>{children && <div className="empty-description">{children}</div>}</div></div>
 }
 
 // A patient as staff know them: name first, MRN beside it. New callers show the name they gave.
@@ -131,4 +131,23 @@ export function VisitActions({row}: {row: Booking}) {
 export function Note({value}: {value: {ok: boolean, text: string} | null}) {
   if (!value) return null
   return <p className={'notice ' + (value.ok ? 'ok' : 'bad')} role={value.ok ? 'status' : 'alert'}><Icon name={value.ok ? 'check' : 'alert'}/>{value.text}</p>
+}
+
+export function DeskTabs<T extends string>({label, items, selected, onSelect}: {
+  label: string, items: [T, string][], selected: T, onSelect: (tab: T) => void
+}) {
+  function move(e: React.KeyboardEvent<HTMLDivElement>) {
+    const current = items.findIndex(([id]) => id === selected)
+    const index = {Home: 0, End: items.length - 1, ArrowLeft: (current + items.length - 1) % items.length,
+      ArrowRight: (current + 1) % items.length}[e.key]
+    if (index === undefined) return
+    e.preventDefault()
+    e.currentTarget.querySelectorAll('button')[index].focus()
+    onSelect(items[index][0])
+  }
+  return <div className="tabs" role="tablist" aria-label={label} onKeyDown={move}>
+    {items.map(([id, text]) => <button key={id} id={'tab-' + id} role="tab" aria-selected={selected === id}
+      aria-controls="desk-tab-content" tabIndex={selected === id ? 0 : -1} className={selected === id ? 'on' : ''}
+      onClick={() => onSelect(id)}>{text}</button>)}
+  </div>
 }

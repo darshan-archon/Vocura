@@ -33,8 +33,8 @@ export default function Wall() {
         <h1>{waiting.length} waiting · {urgent.length - waiting.length} connecting</h1>
         <p className="wall-reason">{first.state === 'Priority line pending' ? 'Waiting for a free priority line.' : waiting.length ? 'Accept on a Vocura desk.' : 'Two-way communication still unconfirmed.'}</p>
         <Ladder item={first} phones={phones} privateScreen/>
-      </section> : !queueStatus && <section className="wall-calm">
-        <span className="wall-ok" aria-hidden="true"><Icon name="check"/></span>
+      </section> : !queueStatus && <section className={'wall-calm' + (review ? ' review' : '')}>
+        <span className="wall-ok" aria-hidden="true"><Icon name={review ? "clock" : "check"}/></span>
         <h1>{review ? 'Urgent follow-up pending' : 'No urgent callers waiting'}</h1>
         <p>Open a staff desk to review call details.</p>
       </section>}

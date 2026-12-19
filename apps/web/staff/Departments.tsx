@@ -65,7 +65,7 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
             {working.length ? <ul className="doc-list">{working.map(d => <li key={d.id}>
               <button className={'doc' + (chosen === d.id ? ' on' : '')} aria-pressed={chosen === d.id} onClick={() => setDoctor(d.id)}>
                 <span className="doc-name"><b>{d.name}</b><small>Room {d.room}</small></span>
-                <span className="doc-count"><b className="num">{d.booked}</b><small>patients</small></span>
+                <span className="doc-count"><b className="num">{d.booked}</b><small>{d.booked === 1 ? 'patient' : 'patients'}</small></span>
                 <span className="doc-day">{d.seen} seen{today && <> · {d.free_left} free</>}{d.waiting > 0 && <> · <span className="wait-text">{d.waiting} waiting</span></>}</span>
               </button></li>)}</ul>
               : <Empty icon="cal" title={'No ' + department.name + ' clinic on this day'}/>}

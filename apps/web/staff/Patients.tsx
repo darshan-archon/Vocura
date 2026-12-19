@@ -3,7 +3,7 @@ import {Icon} from '../ui/Icons'
 import {clock, slotDate, slotFull, stamp, todayIST} from '../lib/time'
 import {usePoll} from './poll'
 import {SMS_KIND, VISIT_STATE, type Card, type Sms} from './hospital'
-import {Empty, Lang, Panel, Person} from './parts'
+import {DeskTabs, Empty, Lang, Panel, Person} from './parts'
 import {Registry, Verify} from './desk'
 import {TONE, type CallItem} from './Calls'
 import type {Desk} from './Console'
@@ -21,13 +21,11 @@ export default function Patients({desk, query}: {desk: Desk, query: URLSearchPar
   if (desk.link === null) return <div className="view"><p className="muted" role="status">Checking the hospital connection…</p></div>
   if (!desk.link.connected) return <div className="view">
     <header className="view-head"><div><h1>Patients</h1><p className="lede">Check callers and settle records that might be the same person.</p></div></header>
-    <>
-      <div className="tabs" role="tablist" aria-label="Patient tools">
-        <button role="tab" aria-selected={tab === 'codes'} className={tab === 'codes' ? 'on' : ''} onClick={() => setTab('codes')}>Caller codes</button>
-        <button role="tab" aria-selected={tab === 'duplicates'} className={tab === 'duplicates' ? 'on' : ''} onClick={() => setTab('duplicates')}>Duplicate checks</button>
-      </div>
+    <DeskTabs<'codes' | 'duplicates'> label="Patient tools" items={[['codes', 'Caller codes'], ['duplicates', 'Duplicate checks']]}
+      selected={tab} onSelect={setTab}/>
+    <div id="desk-tab-content" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0}>
       {tab === 'codes' ? <Verify/> : <Registry/>}
-    </>
+    </div>
   </div>
   return <Find desk={desk} opened={Number(query.get('id')) || null} initial={query.get('q') ?? ''}/>
 }
@@ -50,12 +48,13 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
   const pick = (id: number) => { setPicked(id); desk.go('patients', 'id=' + id) }
 
   return <div className="view">
-    <header className="view-head"><div><h1>Patients</h1><p className="lede">Look anyone up in the hospital's records.</p></div></header>
+    <header className="view-head"><div><h1>Patients</h1><p className="lede">Search by name, MRN or the last four phone digits.</p></div></header>
     <div className="people">
       <section className="panel people-find" aria-label="Find a patient">
         <label className="search big"><Icon name="search"/><span className="sr">Find a patient</span>
           <input type="search" autoFocus placeholder="Name, MRN or last 4 digits" value={text} onChange={e => setText(e.target.value)}/></label>
-        <p className="people-hint">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : 'Called today'}</p>
+        <p className="people-hint" role="status">{q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : q.length === 1 ? 'Type one more character to search' : 'Called today'}</p>
+        {q.length < 2 && calls.error && <p className="notice warn" role="status">{calls.error}</p>}
         {found.error && q.length >= 2 && <p className="notice warn">{found.error}</p>}
         {list && list.length ? <ul className="people-list">{[...new Map(list.map(p => [p.id, p])).values()].map(p => <li key={p.id}>
           <button className={picked === p.id ? 'on' : ''} aria-current={picked === p.id ? 'true' : undefined} onClick={() => pick(p.id)}>
@@ -63,7 +62,7 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
             {p.called && <span className="muted">{clock(p.called.at).replace(/:\d\d(?= )/, '')} · {p.called.outcome}</span>}</button></li>)}</ul>
           : list && <Empty icon="search" title={q.length >= 2 ? 'Nobody matches' : 'Nobody identified on a call yet today'}>{q.length >= 2 ? 'Try the MRN, or the last four digits of their phone.' : 'Search above to find anyone else.'}</Empty>}
       </section>
-      {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="person" title="Pick a patient to see their visits, calls and messages"/></section>}
+      {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="file" title="Patient record">Select a patient to review visits, calls and messages.</Empty></section>}
     </div>
   </div>
 }
@@ -85,7 +84,7 @@ export function PatientDrawer({id, desk, onClose}: {id: number, desk: Desk, onCl
           <button className="btn quiet sm" onClick={() => desk.go('patients', 'id=' + id)}>Open in Patients</button>
           <button ref={close} className="icon-btn" aria-label="Close patient details" onClick={onClose}><Icon name="x"/></button>
         </div></header>
-      <div className="drawer-body"><PatientRecord id={id} desk={desk}/></div>
+      <div className="drawer-body" tabIndex={0}><PatientRecord id={id} desk={desk}/></div>
     </div>
   </div>
 }

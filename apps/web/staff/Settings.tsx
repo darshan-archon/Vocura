@@ -16,12 +16,12 @@ export default function Settings({desk}: {desk: Desk}) {
   const o = ops.data
   const connected = Boolean(desk.link?.connected)
   return <div className="view settings-view">
-    <header className="view-head"><div><h1>Settings</h1></div></header>
+    <header className="view-head"><div><h1>Settings</h1><p className="lede">Check connected services, alerts and reception preferences.</p></div></header>
     <div className="split">
       <div className="col"><Urgent desk={desk}/>
         <Panel title="Service checks" icon="wave" tone="t-calls">
           {!o || ops.error ? <p role="status">{ops.error || 'Checking services…'}</p> : <ul className="settings-list">
-            {o.localLogin && <li><b>Local demo · passwords disabled</b></li>}
+            {o.localLogin && <li className="demo-mode"><Icon name="key"/><b>Local demo · passwords disabled</b></li>}
             <li><div><b>Voice and hospital services</b>
               <span>{system.error || !system.data ? 'Service status unavailable' :
                 [system.data.voiceWorker ? 'Voice worker reachable' : 'Voice worker unavailable',
@@ -29,7 +29,7 @@ export default function Settings({desk}: {desk: Desk}) {
                   connected ? system.data.hospital ? 'Hospital reachable' : 'Hospital unavailable' : 'Local booking mode'].join(' · ')}</span>
               <span>Check two-way audio before relying on the line.</span></div></li>
             <li><div><b>Staff audio</b><span>Join within {o.joinSeconds}s · reconnect within {o.graceSeconds}s · urgent desk absent {o.absentSeconds}s after detection</span></div></li>
-            <li><div><b>Pager</b><span>{desk.phones ? 'First alert after ' + o.pageAfter + 's' : 'External alerts disabled'}</span></div>
+            <li><div><b>Pager</b><span>{desk.phones == null ? 'Checking pager status…' : desk.phones ? 'First alert after ' + o.pageAfter + 's' : 'External alerts disabled'}</span></div>
               <span className="tag">{o.pendingPages} pending</span></li>
             {o.coverage && <>
               <li><div><b>Desk activity</b>
@@ -67,8 +67,8 @@ function Urgent({desk}: {desk: Desk}) {
   return <Panel title="Urgent callers" icon="alert" tone="t-people">
     <ul className="settings-list">
       <li><div><b>Desk alerts</b><span>Check sound permissions on each desk.</span></div></li>
-      <li><div><b>Staff phones</b><span>{desk.phones ? 'After the configured wait or a failed connection.' : 'Not set up.'}</span></div>
-        {desk.phones ? <button className="btn sm" onClick={() => void test()}><Icon name="send"/>Send a test</button> : <span className="tag">Off</span>}</li>
+      <li><div><b>Staff phones</b><span>{desk.phones == null ? 'Checking status…' : desk.phones ? 'After the configured wait or a failed connection.' : 'Not set up.'}</span></div>
+        {desk.phones ? <button className="btn sm" onClick={() => void test()}><Icon name="send"/>Send a test</button> : <span className="tag">{desk.phones == null ? 'Unknown' : 'Off'}</span>}</li>
       <li><div><b>Emergency fallback</b><span>Urgent prompts include 112. Verify the caller heard the instructions.</span></div></li>
     </ul>
     <Note value={note}/>

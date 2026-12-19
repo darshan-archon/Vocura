@@ -39,23 +39,23 @@
       changes checked {{ (link.changes_read_at | ist).strftime("%H:%M:%S") if link.changes_read_at else "not yet" }}{% if sync.failed %}, {{ sync.failed }} failed reads today{% endif %}.
       Staff screen reads are not listed.</p>
   </div>
-  <table class="list api-log">
+  <div class="list-wrap" role="region" tabindex="0" aria-label="Integration history"><table class="list api-log">
     <thead><tr><th>Time</th><th>What</th><th>Patient</th><th>Why</th><th>Result</th><th class="num">Took</th></tr></thead>
     <tbody>
     {% for r in log %}
     <tr class="{{ 'refused' if r.status >= 300 else '' }}">
-      <td class="when">{{ (r.at | ist).strftime("%H:%M:%S") }}</td>
-      <td>{{ r.action }}{% if r.appointment_id %} <small>APT-{{ r.appointment_id }}</small>{% endif %}</td>
-      <td>{% if r.patient_id and r.full_name %}<a href="/patients/{{ r.patient_id }}">{{ r.full_name }}</a> <small>{{ r.mrn }}</small>{% else %}<span class="hint">–</span>{% endif %}</td>
-      <td>{{ {"call": "On a call", "messages": "Patient message", "other": "Other"}.get(r.source, r.source) }}</td>
-      <td>{% if r.status < 300 %}Done{% else %}<b>{{ (r.error or "error").replace("_", " ") | capitalize }}</b>{% endif %}
+      <td data-column="Time" class="when">{{ (r.at | ist).strftime("%H:%M:%S") }}</td>
+      <td data-column="What">{{ r.action }}{% if r.appointment_id %} <small>APT-{{ r.appointment_id }}</small>{% endif %}</td>
+      <td data-column="Patient">{% if r.patient_id and r.full_name %}<a href="/patients/{{ r.patient_id }}">{{ r.full_name }}</a> <small>{{ r.mrn }}</small>{% else %}<span class="hint">–</span>{% endif %}</td>
+      <td data-column="Why">{{ {"call": "On a call", "messages": "Patient message", "other": "Other"}.get(r.source, r.source) }}</td>
+      <td data-column="Result">{% if r.status < 300 %}Done{% else %}<b>{{ (r.error or "error").replace("_", " ") | capitalize }}</b>{% endif %}
         <details class="tech"><summary>Details</summary><code>{{ r.method }} /api/v1{{ r.path }} → {{ r.status }}</code></details></td>
-      <td class="num">{{ r.ms }} ms</td>
+      <td data-column="Took" class="num">{{ r.ms }} ms</td>
     </tr>
     {% else %}<tr><td colspan="6" class="empty">Nothing yet. Requests appear here as Vocura answers calls and sends messages.</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% if show != "all" and log|length >= 40 %}<p><a href="/integrations?show=all">Show more</a></p>{% endif %}
 </section>
 <section class="panel">

@@ -2,7 +2,7 @@ import {Icon} from '../ui/Icons'
 import {useLive} from './data'
 
 // Keep the controls in a dedicated row across page changes. Only this tab can confirm its own attempt.
-export default function Dock({onLive}: {onLive: boolean}) {
+export default function Dock({onLive,inactive}: {onLive: boolean, inactive: boolean}) {
   const {report, connection, joining, error, clearError, clearConnection, toggleMicrophone, leave, handback, calls, handoffs, callerOf} = useLive()
   const show = connection.state || connection.joined || joining
   const lost = connection.state !== 'You left the call' && connection.call && handoffs?.some(item => item.call === connection.call && item.state === 'Connection lost')
@@ -21,7 +21,7 @@ export default function Dock({onLive}: {onLive: boolean}) {
     : claim && !connection.playback ? 'Waiting for caller audio'
     : claim ? 'Ask if the caller can hear you' : resolved && connection.joined ? 'Outcome saved' : connection.state
   const settled = !connection.joined && !joining
-  return <div className="dock" aria-live="polite">
+  return <div className="dock" inert={inactive} aria-live="polite">
     {error && <div className="dock-error"><Icon name="alert"/><p role="alert">{error}</p><button className="btn sm" onClick={clearError}>Dismiss</button></div>}
     {show && <div className={'dock-bar' + ((trouble || replaced) ? ' bad' : connection.mode === 'listen' ? ' listen' : '')} role="region" aria-label="Your call connection">
       <span className={'dock-dot' + (connection.joined ? ' on' : joining ? ' wait' : '')} aria-hidden="true"></span>

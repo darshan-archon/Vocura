@@ -88,7 +88,9 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
     appointments: [{appointment: {id: 501, reference: 'APT-501', status: 'booked', visit_type: 'new', source: 'voice reception',
       starts: '2026-12-18T09:30', doctor: 'Dr Anil Rao', department: 'General Medicine', room: 'A-04', token: null}, bill: null, lab: []}],
     messages: [], calls: [callItem], due: [{id: 7, kind: 'reminder', dueAt: ago(-3600), visitAt: '2026-12-18T09:30'}]}))
-  await page.route(url => url.pathname === '/api/staff/calls', route => json(route, history))
+  await page.route(url => url.pathname === '/api/staff/calls', route =>
+    json(route, new URL(route.request().url()).searchParams.has('page') ? history : {
+      ...history, calls:[{...callItem, live:true, seconds:null, outcome:'Still on the line'}, callItem]}))
   await page.route('**/api/staff/calls/*/transcript', route => json(route, transcript))
   await page.route(url => url.pathname === '/api/staff/outreach', route =>
     json(route, new URL(route.request().url()).searchParams.get('view') === 'due' ? [message] : []))
@@ -145,6 +147,9 @@ try {
     for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.hlist .hcard.urgent')
+    await page.locator('.calls-today .report-time').waitFor()
+    assert.equal(await page.locator('.calls-today .reasons li').count(),1)
+    assert.doesNotMatch(await page.locator('.calls-today .reasons').innerText(),/Still on the line/)
     assert.equal(await page.locator('.urgent-band').count(),0,'single live queue')
     assert.equal(await page.locator('.calllist [data-call="' + urgent + '"]').count(),0)
     assert.equal(await page.getByRole('button',{name:'Accept and talk'}).count(),1)

@@ -8,13 +8,13 @@ import {Icon, type IconName} from '../ui/Icons'
 // One requestAnimationFrame loop, paused when the tab is hidden; under reduced motion it draws one still frame per state.
 type Look = {color: string, base: number, gain: number, speed: number, spin?: boolean, icon: IconName}
 const LOOK: Record<OrbState, Look> = {
-  idle: {color: '#0A7D72', base: 0.025, gain: 0, speed: 0.5, icon: 'phone'},
-  connecting: {color: '#0A7D72', base: 0.02, gain: 0, speed: 1.6, spin: true, icon: 'phone'},
-  listening: {color: '#0FA38F', base: 0.03, gain: 1, speed: 1.2, icon: 'ear'},
-  processing: {color: '#6B4EFF', base: 0.03, gain: 0, speed: 2.2, spin: true, icon: 'wave'},
-  speaking: {color: '#6B4EFF', base: 0.03, gain: 1.1, speed: 1.5, icon: 'sound'},
-  'staff-wait': {color: '#D08A0A', base: 0.02, gain: 0, speed: 1.1, spin: true, icon: 'person'},
-  'staff-on': {color: '#0FA38F', base: 0.03, gain: 1, speed: 1.2, icon: 'person'},
+  idle: {color: '#3154d5', base: 0.025, gain: 0, speed: 0.5, icon: 'phone'},
+  connecting: {color: '#3154d5', base: 0.02, gain: 0, speed: 1.6, spin: true, icon: 'phone'},
+  listening: {color: '#087756', base: 0.03, gain: 1, speed: 1.2, icon: 'ear'},
+  processing: {color: '#5147bc', base: 0.03, gain: 0, speed: 2.2, spin: true, icon: 'wave'},
+  speaking: {color: '#5147bc', base: 0.03, gain: 1.1, speed: 1.5, icon: 'sound'},
+  'staff-wait': {color: '#ae6707', base: 0.02, gain: 0, speed: 1.1, spin: true, icon: 'person'},
+  'staff-on': {color: '#087756', base: 0.03, gain: 1, speed: 1.2, icon: 'person'},
   ended: {color: '#9AA5BE', base: 0, gain: 0, speed: 0.2, icon: 'phone'},
 }
 

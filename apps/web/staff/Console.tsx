@@ -100,6 +100,16 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const [hash, setHash] = useState(() => location.hash.slice(1))
   const [menu, setMenu] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const accountButton = useRef<HTMLButtonElement>(null)
+  const navButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!expanded) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setExpanded(false); navButton.current?.focus() }
+    }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [expanded])
   const main = useRef<HTMLElement>(null)
   const first = useRef(true)
   useEffect(() => {
@@ -109,7 +119,11 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   }, [])
   useEffect(() => {
     if (!menu) return
-    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.account')) setMenu(false) }
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === 'Escape') { setMenu(false); accountButton.current?.focus() }
+      } else if (!(e.target as Element).closest?.('.account')) setMenu(false)
+    }
     document.addEventListener('pointerdown', close); document.addEventListener('keydown', close)
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close) }
   }, [menu])
@@ -142,11 +156,11 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const linked = linkWords(link)
 
   return <div className={'console' + (connection.joined ? ' has-dock' : '')}>
-    <a className="skip" href="#main" onClick={e => {e.preventDefault(); main.current?.focus()}}>Skip to content</a>
-    <header className="appbar">
-      <a href="#live" onClick={() => setExpanded(false)} className="appbar-brand" aria-label="Vocura desk, Live"><Brand/><span className="desk-name">Reception desk</span></a>
-      <button className="nav-toggle btn sm" aria-controls="staff-nav" aria-expanded={expanded}
-        onClick={() => setExpanded(open => !open)}>{expanded ? 'Close' : 'Menu'}</button>
+    <a inert={patient !== null} className="skip" href="#main" onClick={e => {e.preventDefault(); main.current?.focus()}}>Skip to content</a>
+    <header className="appbar" inert={patient !== null}>
+      <a href="#live" onClick={() => setExpanded(false)} className="appbar-brand"><Brand/> <span className="desk-name">Reception desk</span><span className="sr"> · Live</span></a>
+      <button ref={navButton} className="nav-toggle btn sm" aria-controls="staff-nav" aria-expanded={expanded}
+        onClick={() => setExpanded(open => !open)}><Icon name={expanded ? 'x' : 'text'}/>{expanded ? 'Close' : 'Menu'}</button>
       <nav id="staff-nav" className={'appnav' + (expanded ? ' open' : '')} aria-label="Desk pages">
         {VIEWS.map((item, i) => <Fragment key={item.id}>
           {VIEWS[i-1]?.group !== item.group && <span className="nav-section">{item.group}</span>}
@@ -162,9 +176,10 @@ function Console({onSignOut}: {onSignOut: () => void}) {
           <span className="conn-text">{queueStatus || live !== 'live' ? 'Reconnecting…' : callsUnavailable ? 'Call status unavailable' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>
         <p className="topbar-clock"><b className="num">{time}</b><small>{day}</small></p>
         <div className="account">
-          <button className="account-btn" aria-expanded={menu} aria-controls="account-menu" onClick={() => setMenu(m => !m)}>
+          <button ref={accountButton} className="account-btn" aria-expanded={menu} aria-controls="account-menu" onClick={() => setMenu(m => !m)}>
             <span className="who-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
             <span className="account-caption" aria-hidden="true">{user.username}<small>Account &amp; alerts</small></span>
+            <Icon name={menu ? "x" : "down"} className="account-caret"/>
             <span className="sr">Account and alerts for {user.username}</span>
             {!alerts.sound && <i className="account-flag" title="Urgent call sound is off" aria-hidden="true"/>}
           </button>
@@ -182,7 +197,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         </div>
       </div>
     </header>
-    <main tabIndex={-1} id="main" className={'stage ' + view.tone} ref={main}>
+    <main inert={patient !== null} tabIndex={-1} id="main" className={'stage ' + view.tone} ref={main}>
       {linked && linked.tone === 'bad' && <p className="link-band" role="status"><Icon name="alert"/><b>{linked.text}.</b> {linked.more}</p>}
       {queueStatus && <p className="dock-error" role="alert">{queueStatus}</p>}
       {first_urgent && view.id !== 'live' && <section className="urgent-band" aria-labelledby="urgent-title">
@@ -205,9 +220,9 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       {view.id === 'messages' && <Messages desk={desk}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}
     </main>
-    <Timeline/>
+    <Timeline inactive={patient !== null}/>
     {patient != null && <PatientDrawer id={patient} desk={desk} onClose={() => setPatient(null)}/>}
-    <Dock onLive={view.id === 'live'}/>
+    <Dock inactive={patient !== null} onLive={view.id === 'live'}/>
     <div className="sr" aria-live="assertive" aria-atomic="true">{say.urgent}</div>
     <div className="sr" aria-live="polite" aria-atomic="true">{say.polite}</div>
   </div>

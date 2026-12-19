@@ -1,3 +1,4 @@
+import {Icon} from '../ui/Icons'
 import {useEffect, useRef, useState} from 'react'
 import type {Room} from 'livekit-client'
 import type {Progress} from './VisitSlip'
@@ -115,13 +116,13 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
     {quiet && <p role="status">{label('Still there? You can type or reach staff if speaking is difficult.', 'क्या आप लाइन पर हैं? आप लिख सकते हैं या स्टाफ को बुला सकते हैं।')}</p>}
     <div className="assist-actions">
       {!queued && <>
-        <button className="btn sm" onClick={() => void mic(muted)}>{muted ? label('Turn mic on','माइक चालू करें') : label('Mute','म्यूट करें')}</button>
-        <button className="btn sm" aria-expanded={typing} onClick={() => setTyping(!typing)}><span>{label('Type instead','लिखें')}</span></button>
-        {!transfer && <button className="btn sm" onClick={() => void help('staff')}>{label('Ask for staff','स्टाफ बुलाएँ')}</button>}
+        <button className="btn sm" onClick={() => void mic(muted)}><Icon name={muted ? "mic" : "micoff"}/>{muted ? label('Turn mic on','माइक चालू करें') : label('Mute','म्यूट करें')}</button>
+        <button className="btn sm" aria-expanded={typing} onClick={() => setTyping(!typing)}><Icon name="text"/><span>{label('Type instead','लिखें')}</span></button>
+        {!transfer && <button className="btn sm" onClick={() => void help('staff')}><Icon name="person"/>{label('Ask for staff','स्टाफ बुलाएँ')}</button>}
         {attempt && <button className="btn sm" onClick={() => void help('audio_failed')}>{label('I can’t hear staff','स्टाफ की आवाज़ नहीं आ रही')}</button>}
       </>}
       {queued && <button className="btn sm" aria-expanded={callback} onClick={() => setCallback(!callback)}>{label('Request a call back','वापस कॉल करें')}</button>}
-      <button className="btn sm help-urgent" onClick={() => void help('urgent')}>{label('Urgent help','तुरंत मदद')}</button>
+      <button className="btn sm help-urgent" onClick={() => void help('urgent')}><Icon name="alert"/>{label('Urgent help','तुरंत मदद')}</button>
     </div>
     {!queued && !transfer && selection && selection.names.length > 0 && <section>
       <p>{selection.kind === 'doctor' ? label('Choose a doctor', 'डॉक्टर चुनें') : label('Choose a department', 'विभाग चुनें')}</p>

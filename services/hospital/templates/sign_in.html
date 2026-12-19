@@ -4,6 +4,7 @@
 <main class="sign-in">
   <form method="post" action="/sign-in">
     <div class="org"><span class="org-mark" aria-hidden="true">+</span><span><b>{{ hospital }}</b><small>Front Office System</small></span></div>
+    <h1>Staff sign in</h1>
     <label>Staff ID <input name="username" autocomplete="username" required autofocus></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" {% if not no_password %}required{% endif %}></label>
     {% if failed %}<p class="error" role="alert">That staff ID and password do not match.</p>{% endif %}

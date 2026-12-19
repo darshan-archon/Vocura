@@ -13,6 +13,6 @@ export default function Prepare({lang, connected}: {lang: Lang, connected: boole
         <div><b>{title}</b><q lang={lang}>{say}</q></div>
       </li>)}
     </ul>
-    {connected && <p className="ready"><Icon name="key"/><span>{t.ready}</span></p>}
+    {connected && <p className="ready"><Icon name="info"/><span>{t.ready}</span></p>}
   </section>
 }

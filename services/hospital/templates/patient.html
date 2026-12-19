@@ -18,15 +18,15 @@
 <section class="panel">
   <h2>Appointments</h2>
   {% if visits %}
-  <table class="list"><thead><tr><th>When</th><th>Doctor</th><th>Type</th><th>Status</th><th>Booked by</th><th>Bill</th><th></th></tr></thead><tbody>
+  <div class="list-wrap" role="region" tabindex="0" aria-label="Patient visits"><table class="list"><thead><tr><th>When</th><th>Doctor</th><th>Type</th><th>Status</th><th>Booked by</th><th>Bill</th><th></th></tr></thead><tbody>
   {% for v in visits %}
-  <tr><td>{{ v.starts | day }}, {{ v.starts | time }}</td><td>{{ v.doctor }} <small>{{ v.department }}</small></td><td>{{ v.visit_type }}</td>
-    <td><span class="state {{ v.status }}">{{ v.status }}</span></td>
-    <td>{% if v.source == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td>
-    <td>{{ v.bill or "" }}</td>
-    <td>{% if v.status == 'booked' and v.starts > now %}<form method="post" action="/appointments/{{ v.id }}/cancel"><button class="link">Cancel</button></form>{% endif %}</td></tr>
+  <tr><td data-column="When">{{ v.starts | day }}, {{ v.starts | time }}</td><td data-column="Doctor">{{ v.doctor }} <small>{{ v.department }}</small></td><td data-column="Type">{{ v.visit_type }}</td>
+    <td data-column="Status"><span class="state {{ v.status }}">{{ v.status }}</span></td>
+    <td data-column="Booked by">{% if v.source == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td>
+    <td data-column="Bill">{{ v.bill or "" }}</td>
+    <td data-column="Actions">{% if v.status == 'booked' and v.starts > now %}<form method="post" action="/appointments/{{ v.id }}/cancel"><button class="link">Cancel</button></form>{% endif %}</td></tr>
   {% endfor %}
-  </tbody></table>
+  </tbody></table></div>
   {% else %}<p class="empty">No appointments yet.</p>{% endif %}
 </section>
 <section class="panel">

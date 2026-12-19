@@ -4,16 +4,16 @@
 {% block live %}data-live="3000"{% endblock %}
 {% block body %}
 <p class="hint">Outgoing SMS, newest first. Without an SMS gateway configured they are kept here and not sent to a phone network.</p>
-<table class="list sms-table">
+<div class="list-wrap" role="region" tabindex="0" aria-label="Patient messages"><table class="list sms-table">
   <thead><tr><th>Sent</th><th>To</th><th>Kind</th><th>Message</th><th>By</th></tr></thead>
   <tbody>
   {% for m in rows %}
-  <tr><td>{{ (m.created_at | ist).strftime("%d %b %H:%M") }}</td>
-    <td>{% if m.patient_id %}<a href="/patients/{{ m.patient_id }}">{{ m.full_name }}</a>{% endif %}<small>{{ m.phone }}</small></td>
-    <td><span class="kind">{{ m.kind }}</span></td><td>{{ m.body }}</td>
-    <td>{% if m.source == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td></tr>
+  <tr><td data-column="Sent">{{ (m.created_at | ist).strftime("%d %b %H:%M") }}</td>
+    <td data-column="To">{% if m.patient_id %}<a href="/patients/{{ m.patient_id }}">{{ m.full_name }}</a>{% endif %}<small>{{ m.phone }}</small></td>
+    <td data-column="Kind"><span class="kind">{{ m.kind }}</span></td><td data-column="Message">{{ m.body }}</td>
+    <td data-column="By">{% if m.source == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td></tr>
   {% else %}<tr><td colspan="5" class="empty">No messages yet.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endblock %}

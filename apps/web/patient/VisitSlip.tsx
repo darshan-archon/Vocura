@@ -39,7 +39,6 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
   const editing = (!active && !progress) || (active && !facts)
 
   return <section className={'slip' + (booked ? ' is-booked' : booking?.cancelled ? ' is-cancelled' : '')} aria-labelledby="slip-title">
-    <div className="slip-perf" aria-hidden="true"></div>
     <header className="slip-head">
       <h2 id="slip-title">{t.title}</h2>
       <span className={'tag ' + tone} role="status">{status}</span>
@@ -63,7 +62,6 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
       {!active && !booking && !progress?.change && <div className="slip-empty"><dd>{lang === 'hi' ? 'बुकिंग की पुष्टि यहाँ उपलब्ध नहीं है। दोबारा बुक करने से पहले स्टाफ से पूछें।' : 'No booking confirmation here. Check with staff before booking again.'}</dd></div>}
     </dl>}
 
-    {booking && <div className={'stamp' + (booking.cancelled ? ' void' : '')} aria-hidden="true"><span>{booking.cancelled ? t.stampCancel : t.stampOk}</span><small className="num">{booking.reference}</small></div>}
     {booked && <p className="slip-keep"><Icon name="flag"/>{t.keep}</p>}
   </section>
 }

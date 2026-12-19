@@ -3,7 +3,7 @@ import {Icon} from '../ui/Icons'
 import {slotDate, slotFull, slotTime, stamp, todayIST} from '../lib/time'
 import {act, usePoll} from './poll'
 import {SMS_KIND, type Sms} from './hospital'
-import {Empty, Lang, Note, Panel, Person} from './parts'
+import {DeskTabs, Empty, Lang, Note, Panel, Person} from './parts'
 import {VisitDesk} from './desk'
 import type {Desk} from './Console'
 
@@ -26,13 +26,12 @@ type Tab = 'due' | 'sent'
 export default function Messages({desk}: {desk: Desk}) {
   const [tab, setTab] = useState<Tab>('due')
   if (desk.link && !desk.link.connected) return <VisitDesk/>
-  return <div className="view">
+  return <div className="view messages-view">
     <header className="view-head"><div><h1>Messages</h1><p className="lede">The demo records scheduled texts. Delivery to a phone is unverified.</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Message settings</a></header>
-    <div className="tabs" role="tablist" aria-label="Messages">
-      {([['due', 'Going out'], ['sent', 'Sent']] as [Tab, string][]).map(([id, label]) =>
-        <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}
+    <DeskTabs<Tab> label="Messages" items={[['due', 'Going out'], ['sent', 'Sent']]} selected={tab} onSelect={setTab}/>
+    <div id="desk-tab-content" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0}>
+      {tab === 'due' ? <Due/> : <Sent/>}
     </div>
-    {tab === 'due' ? <Due/> : <Sent/>}
   </div>
 }
 

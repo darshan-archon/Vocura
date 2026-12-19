@@ -20,7 +20,7 @@
 {% if not times %}
 <p class="empty">No OPD sessions on this day. Pick another day.</p>
 {% else %}
-<div class="grid-wrap">
+<div class="grid-wrap" role="region" aria-label="Appointment timetable" tabindex="0">
 <table class="grid">
   <thead><tr><th scope="col" class="t">Time</th>
     {% for d in doctors %}<th scope="col"><b>{{ d.name }}</b><small>{{ d.department }} · {{ d.room }}</small></th>{% endfor %}

@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Patient, staff and front office interface
+
+[Design, test setup and evidence limits](INTERFACE.md)
+
+| Requirements | Checks | Result |
+| --- | --- | --- |
+| 01, 02, 03, 04 | Entry, language switch, day book, appointment list, records and front office forms | Built Chrome app, 24 screens and states checked across five viewport widths. No axe violations on the selected rules at 390 and 1440. 38 hospital tests passed. |
+| 05, 06, 07 | In-call UI, English and Hindi, typed fallback, alerts | Patient, desk and timeline suites passed. A synthetic caller denied microphone access and used text on the same call. No new speech accuracy result. |
+| 06, 08 | Selected call, two-way audio, failed audio, takeover, resolution | Four isolated Chrome media suites passed with LiveKit and synthetic tones. A staff confirmation was simulated. No physical handset or clinical validation. |
+
 ## Single staff action and quiet conversations
 
 [Workflow, conditions, failures and reproduction](RECEPTION_WORKFLOW.md)

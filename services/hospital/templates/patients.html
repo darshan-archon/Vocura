@@ -8,15 +8,15 @@
 </form>
 {% if not q %}<p class="hint">Newest registrations first.</p>{% endif %}
 {% if rows %}
-<table class="list">
+<div class="list-wrap" role="region" tabindex="0" aria-label="Patient matches"><table class="list">
   <thead><tr><th>Name</th><th>MRN</th><th>Age</th><th>Sex</th><th>Mobile</th><th>Registered by</th></tr></thead>
   <tbody>
   {% for p in rows %}
-  <tr><td><a href="/patients/{{ p.id }}">{{ p.full_name }}</a></td><td>{{ p.mrn }}</td><td>{{ p.date_of_birth | age }}</td>
-    <td>{{ p.sex or "" }}</td><td>{{ p.phone }}</td>
-    <td>{% if p.registered_via == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td></tr>
+  <tr><td data-column="Name"><a href="/patients/{{ p.id }}">{{ p.full_name }}</a></td><td data-column="MRN">{{ p.mrn }}</td><td data-column="Age">{{ p.date_of_birth | age }}</td>
+    <td data-column="Sex">{{ p.sex or "" }}</td><td data-column="Mobile">{{ p.phone }}</td>
+    <td data-column="Registered by">{% if p.registered_via == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% else %}<p class="empty">No patient matches “{{ q }}”.</p>{% endif %}
 {% endblock %}

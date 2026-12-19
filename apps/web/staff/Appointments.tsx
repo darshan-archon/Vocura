@@ -25,7 +25,9 @@ function DayBookView({desk}: {desk: Desk}) {
   const [department, setDepartment] = useState('')
   const book = usePoll<DayBook>('/api/staff/desk/day?day=' + day, 10000)
   const departments = [...new Map((book.data?.doctors ?? []).map(d => [d.department_code, d.department])).entries()]
-  const doctors = (book.data?.doctors ?? []).filter(d => !department || d.department_code === department)
+  // Never show an empty book under "All departments" when a filter is absent on the new day.
+  const selected = departments.some(([code]) => code === department) ? department : ''
+  const doctors = (book.data?.doctors ?? []).filter(d => !selected || d.department_code === selected)
   const shown = book.data ? {...book.data, doctors} : null
   const totals = counts(shown)
 
@@ -39,7 +41,7 @@ function DayBookView({desk}: {desk: Desk}) {
       </div>
       <div className="toolbar-right">
         <label className="select"><span className="sr">Department</span>
-          <select value={department} onChange={e => setDepartment(e.target.value)}>
+          <select value={selected} onChange={e => setDepartment(e.target.value)}>
             <option value="">All departments</option>{departments.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select></label>
         <div className="seg" role="radiogroup" aria-label="Show as">
@@ -49,9 +51,9 @@ function DayBookView({desk}: {desk: Desk}) {
       </div>
     </div>
     {shown && <p className="daysum">
-      <span><b className="num">{totals.booked}</b> patients</span><span><b className="num">{totals.seen}</b> seen</span>
+      <span><b className="num">{totals.booked}</b> {totals.booked === 1 ? 'patient' : 'patients'}</span><span><b className="num">{totals.seen}</b> seen</span>
       <span><b className="num">{totals.arrived}</b> in waiting room</span>
-      {totals.missed > 0 && <span className="warn-text"><b className="num">{totals.missed}</b> missed</span>}<span><b className="num">{totals.open}</b> free times left</span></p>}
+      {totals.missed > 0 && <span className="warn-text"><b className="num">{totals.missed}</b> missed</span>}<span><b className="num">{totals.open}</b> {totals.open === 1 ? 'time available' : 'times available'}</span></p>}
     {book.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{book.error}</p>
       : !shown ? <p className="muted" role="status">Reading the appointment book…</p>
       : !shown.doctors.length ? <Empty icon="cal" title="No clinics on this day">The hospital has no outpatient sessions on this date. Pick another day.</Empty>
@@ -75,7 +77,14 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
   }, [])
   const move = (direction: number) => {
     const el = wrap.current!
-    el.scrollBy({left:direction * Math.max(150, el.clientWidth - 230)})
+    // Align the next doctor to the sticky time column even after a partial swipe.
+    const time = el.querySelector('thead .t')!.getBoundingClientRect().right
+    const offsets = Array.from(el.querySelectorAll('thead th:not(.t)'), th =>
+      th.getBoundingClientRect().left - time + el.scrollLeft)
+    const left = direction > 0
+      ? offsets.find(x => x > el.scrollLeft + 1) ?? el.scrollWidth
+      : offsets.reverse().find(x => x < el.scrollLeft - 1) ?? 0
+    el.scrollTo({left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
   }
   const times = [...new Set(book.doctors.flatMap(d => d.slots.map(s => s.starts.slice(11, 16))))].sort()
   const now = book.now.slice(11, 16)
@@ -85,7 +94,7 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
   const cells = new Map(book.doctors.map(d => [d.id, new Map(d.slots.map(s => [s.starts.slice(11, 16), s]))]))
   return <>
     {(edges.left || edges.right) && <div className="book-pager">
-      <span>{book.doctors.length} doctors</span>
+      <span>{book.doctors.length} {book.doctors.length === 1 ? 'doctor' : 'doctors'}</span>
       <button className="btn sm" disabled={!edges.left} onClick={() => move(-1)}><Icon name="left"/>Previous doctors</button>
       <button className="btn sm" disabled={!edges.right} onClick={() => move(1)}>More doctors<Icon name="right"/></button>
     </div>}
@@ -132,7 +141,7 @@ function List({book, desk}: {book: DayBook, desk: Desk}) {
   const rows = book.doctors.flatMap(doctor => doctor.slots.filter(slot => slot.appointment).map(slot => ({doctor, slot, visit: slot.appointment!})))
     .sort((a, b) => a.slot.starts.localeCompare(b.slot.starts) || a.doctor.name.localeCompare(b.doctor.name))
   return <section className="panel flush" aria-label="Booked visits">
-    {rows.length ? <table className="table">
+    {rows.length ? <table className="table visit-list">
       <thead><tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col">Doctor</th><th scope="col">Visit</th><th scope="col">Status</th></tr></thead>
       <tbody>{rows.map(({doctor, slot, visit}) => <tr key={visit.id} className={'is-' + visit.status}>
         <td className="num"><b>{slotTime(slot.starts)}</b></td>

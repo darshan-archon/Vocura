@@ -74,7 +74,7 @@ function Details({call, latest}: {call: string, latest: number}) {
   </div>
 }
 
-export default function Timeline() {
+export default function Timeline({inactive}: {inactive: boolean}) {
   const {timeline: open, setTimeline, events} = useLive()
   const close = useRef<HTMLButtonElement>(null)
   const latest = events.reduce((last, event) => event.call === open ? Math.max(last, event.seq) : last, 0)
@@ -87,8 +87,8 @@ export default function Timeline() {
     return () => { document.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus() }
   }, [!open])
   if (!open) return null
-  return <aside className="drawer" aria-label="Call timeline">
+  return <aside inert={inactive} className="drawer" aria-label="Call timeline">
     <header><h2>What happened on this call</h2><button ref={close} className="icon-btn" aria-label="Close timeline" onClick={() => setTimeline('')}><Icon name="x"/></button></header>
-    <div className="drawer-body"><Details key={open} call={open} latest={latest}/></div>
+    <div className="drawer-body" tabIndex={0}><Details key={open} call={open} latest={latest}/></div>
   </aside>
 }

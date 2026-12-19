@@ -1,0 +1,6 @@
+# For the disposable synthetic recovery stack only. Never add to the demo or a deployment.
+services:
+  hospital:
+    ports: ["127.0.0.1:18100:8100"]
+    environment:
+      DEV_NO_PASSWORD: "1"
