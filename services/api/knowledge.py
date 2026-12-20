@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 
 import audit
+import dialogue_state
 import model_gate
 import model_memory
 from hindi import clean
@@ -55,11 +56,22 @@ def seed_knowledge(db):
 
 def answer_question(db, turn, language="en-IN"):
     lang = "hi" if language == "hi-IN" else "en"
+    if turn.call_id and dialogue_state.snapshot():
+        import dialogue_tools
+        if answer := dialogue_tools.multi(db, turn, language):
+            return answer
     reply, kind, data = _answer(db, turn, lang)
     if turn.call_id:
         if kind == "knowledge.answered":
             db.execute("INSERT INTO answer_sources VALUES (%s,%s,%s,%s,%s,%s)",
                        (turn.call_id, turn.turn_id, data["doc_id"], data["version"], data["heading"], reply))
+            fact = db.execute("""SELECT fact_key FROM knowledge_sections
+                              WHERE doc_id=%s AND version=%s AND heading=%s""",
+                              (data["doc_id"], data["version"], data["heading"])).fetchone()
+            dialogue_state.aside(fact[0] if fact and fact[0] else "guide", mode="public", author="guide")
+            dialogue_state.record(sources=[data])
+        else:
+            dialogue_state.aside("guide", mode="clarify")
         audit.record(db, turn.call_id, kind, lang=lang, **data)
     return reply
 

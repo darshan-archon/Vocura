@@ -30,6 +30,19 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
 
+    def test_aside_changes_endpointing_without_releasing_private_audio(self):
+        agent = self.agent
+        agent.transfer_known = True
+        agent.apply_privacy(dict(cloudAllowed=False, awaiting_digits=True))
+        agent.pause_detector.update_options.assert_called_with(min_silence_duration=1.6)
+        agent.apply_privacy(dict(cloudAllowed=False, awaiting_digits=True, conversational=True))
+        from worker import SPEECH_PAUSE
+        agent.pause_detector.update_options.assert_called_with(min_silence_duration=SPEECH_PAUSE)
+        self.assertTrue(agent.awaiting_digits)
+        self.assertFalse(agent.cloud_allowed())
+        agent.apply_privacy(dict(cloudAllowed=False, awaiting_digits=True))
+        agent.pause_detector.update_options.assert_called_with(min_silence_duration=1.6)
+
     async def test_blank_repair_is_ephemeral_and_only_once_per_quiet_stretch(self):
         agent = self.agent
         self.session.agent_state = "listening"

@@ -20,7 +20,7 @@ Sarvam recognition on both call languages, cumulative credit limits and local re
 
 See the [18 December recovery and verification notes](docs/RECOVERY_PASS.md) for the current handoff protocol, deployment steps, test boundaries and outstanding checks.
 
-Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to hospital staff at once: every staff desk is alerted, and the first to accept takes the call. FastAPI, PostgreSQL and a deterministic safety precedence decide everything; the language model only proposes an intent. Synthetic data only, not clinically validated.
+Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk: it registers new patients, books, reschedules and cancels appointments, answers from reviewed hospital guides, reports queue, bill and report status after verification, and hands urgent or unclear calls to hospital staff at once: every staff desk is alerted, and the first to accept takes the call. The [conversation engine](docs/CONVERSATION_V2.md) uses local AI for intent, public information requests and follow-up questions. The API enforces safety, verification, permissions and appointment changes. Synthetic data only, not clinically validated.
 
 - [Architecture](docs/ARCHITECTURE.md): the parts, how each caller turn is decided, where the AI is and is not.
 - [Hospital system](docs/HOSPITAL_SYSTEM.md): the hospital's own records, front-office screens (http://localhost:8100) and the API Vocura books through.

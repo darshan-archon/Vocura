@@ -17,7 +17,7 @@ TOPICS = {
 }
 BY_WORD = {natural.spelling(word): code for code, words in TOPICS.items() for word in words.split()}
 FILLER = set(natural.spelling("""
-a an the i my me for with which what who where should do can could go to see consult visit handles treats
+a an the i my me we us our ask about for with which what who where should do can could go to see consult visit handles treats
 help find need please want does deal deals is are there dr doctors specialist department clinic hospital
 have has in on and or of this check checkup up test exam tests screening care would like get you tell
 mujhe mere meri mera ko mein me ka ki ke liye hai hain kisko kise kis kaun konsa kaunsa kaunse se sa si
@@ -162,10 +162,11 @@ def classify(words, *, prompted=False):
     return None
 
 
-def respond(db, call, match, handoff):
+def respond(db, call, match, handoff, *, browse=False):
     kind, code = match
     if kind == "ask":
-        clear(db, call, None)
+        if not browse:
+            clear(db, call, None)
         return INTRO
     rows = [row for row in doctor_choice.catalogue(db) if row[3] == code]
     if kind == "review":
@@ -175,6 +176,8 @@ def respond(db, call, match, handoff):
         return reply + f" The hospital directory lists {doctor_choice.listing(rows)} in {rows[0][1]}."
     if not rows:
         return MISSING + " " + handoff(db, call, "Department needs staff confirmation")
+    if browse:
+        return f"The hospital directory lists {doctor_choice.listing(rows)} in {rows[0][1]}."
     clear(db, call, rows[0][0])
     return (f"The hospital directory lists {doctor_choice.listing(rows)} in {rows[0][1]}. "
             "To book, say a name or say earliest. You can also ask for staff.")

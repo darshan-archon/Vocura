@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Conversation tools and privacy boundaries
+
+[Architecture, reproduction steps and evidence](CONVERSATION_V2.md)
+
+| Requirements | Observed evidence and boundaries |
+| --- | --- |
+| 01–04 · Booking and verification | Mixed-language booking matched once across the two test databases. Independent information requests and refusals preserved the intended verification boundaries. |
+| 05–07 · Language, memory and timing | The same 33 transcript turns returned all expected approved passages on 14/14 targeted turns, previously 2/14. The separate indirect-phrasing set covers 10 turns. Warm intent memory affects timings. An earlier Hindi refusal failed during the media test and passed after revision. |
+| 08 · Safety and staff | The 90-turn regression set produced two urgent and five requested staff handoffs. A separate urgent audio interruption passed. Connected two-way staff audio remains outside these results. |
+
 ## Conversation-first reception
 
 [Before and after traces, complete example calls, known failures and reproduction](CONVERSATION_AUDIT.md). This is a linked synthetic hospital evaluation against 6de61e1. API and voice suite counts are documented separately. The media trials ran during development before the last dialogue refinements.

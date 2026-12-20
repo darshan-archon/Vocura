@@ -452,6 +452,8 @@ UPDATE staff_accounts SET role='receptionist' WHERE role<>'receptionist';
 ALTER TABLE turns ADD COLUMN IF NOT EXISTS said text;
 ALTER TABLE turns ADD COLUMN IF NOT EXISTS at timestamptz DEFAULT now();
 ALTER TABLE turns ADD COLUMN IF NOT EXISTS decided_by text;
+-- Nullable for pre-v2 turns. No raw prompts, codes or patient records.
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS dialogue jsonb;
 
 -- Model answers remembered by a hash of the exact question (model_memory.py). No caller text is kept.
 CREATE TABLE IF NOT EXISTS model_memory (

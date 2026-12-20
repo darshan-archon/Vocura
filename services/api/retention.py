@@ -28,7 +28,7 @@ def sweep(db, keep_days=None):
              OR EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id = calls.id AND h.summary <> %s))""",
         (keep_days, REMOVED)).fetchall()]
     if old:
-        db.execute("UPDATE turns SET said = NULL, reply = '' WHERE call_id = ANY(%s)", (old,))
+        db.execute("UPDATE turns SET said = NULL, reply = '', dialogue = NULL WHERE call_id = ANY(%s)", (old,))
         db.execute("""UPDATE handoffs SET summary = %s, context = '{}',
             resolution = CASE WHEN resolution IS NULL THEN NULL ELSE %s END WHERE call_id = ANY(%s)""",
                    (REMOVED, REMOVED, old))

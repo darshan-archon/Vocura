@@ -28,9 +28,10 @@ from dataclasses import dataclass
 from psycopg.types.json import Jsonb
 
 import model_gate
+import dialogue_state
 
 MODEL = "qwen3.5:4b"
-VERSIONS = {"dialogue": "dialogue-v1", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
+VERSIONS = {"dialogue": "dialogue-v2", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
 SAFE_AT_ONCE = {"intent": {"staff"}}
 AGREE = 2
 
@@ -146,6 +147,7 @@ def ask(db, purpose, text, model, evidence=None):
         if (purpose, digest) not in fetched:
             raise NeedModel(purpose, digest, model)
         answer = fetched[purpose, digest]
+        dialogue_state.step(purpose, "model")
         decided.set("model")
         if isinstance(answer, Exception):
             raise answer
@@ -158,6 +160,7 @@ def ask(db, purpose, text, model, evidence=None):
         # A concurrently learned administrative answer must not replace a
         # fresh warning or hide a failed screen. A remembered warning wins too.
         if purpose == "intent" and known == "staff":
+            dialogue_state.step(purpose, "memory")
             decided.set("memory")
             return known
         if isinstance(answer, Exception):
@@ -165,6 +168,7 @@ def ask(db, purpose, text, model, evidence=None):
         if isinstance(answer, SharedIntent) and conflict and answer.label != "staff":
             raise model_gate.Unavailable("Conflicting safety screen")
     elif known is not None:
+        dialogue_state.step(purpose, "memory")
         decided.set("memory")
         return known
     elif fetched is None or deferral_unsafe():
@@ -177,6 +181,7 @@ def ask(db, purpose, text, model, evidence=None):
         if purpose == "intent" and not conflict:
             flight_key = (digest, hashlib.sha256(text.encode()).digest())
         raise NeedModel(purpose, digest, model, flight_key)
+    dialogue_state.step(purpose, "model")
     decided.set("model")
     if isinstance(answer, SharedIntent):
         return answer.label

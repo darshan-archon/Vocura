@@ -170,6 +170,7 @@ class Receptionist(Agent):
         self.recognizer = self.speaker = None
         self.language_revision = 0
         self.awaiting_digits = False
+        self.conversational = False
         self.transfer_known = False
         self.private = False
         self.mixed_opening = True
@@ -190,9 +191,17 @@ class Receptionist(Agent):
         # A later public poll must not reopen the experimental decoder.
         if self.private or digits or data.get("reviewFirst") or data.get("welcome") or data.get("phase"):
             self.mixed_opening = False
-        if isinstance(digits, bool) and digits != self.awaiting_digits:
-            self.awaiting_digits = digits
-            self.pause_detector.update_options(min_silence_duration=1.6 if digits else SPEECH_PAUSE)
+        if isinstance(digits, bool):
+            self.listen_for(digits, data.get("conversational") is True)
+
+    def listen_for(self, digits, conversational):
+        # Keep awaiting_digits as the privacy gate even on an ordinary aside.
+        if (digits, conversational) == (self.awaiting_digits, getattr(self, "conversational", False)):
+            return
+        self.awaiting_digits = digits
+        self.conversational = conversational
+        self.pause_detector.update_options(
+            min_silence_duration=1.6 if digits and not conversational else SPEECH_PAUSE)
 
     async def authorize_audio(self):
         """Check immediately before each hybrid upload, including key failover."""
@@ -465,8 +474,11 @@ class Receptionist(Agent):
 
         pending_offer = False
 
+        conversational = False
+
         def received(data):
-            nonlocal pending_offer
+            nonlocal pending_offer, conversational
+            conversational = data.get("conversational") is True
             pending_offer = data.get("pending_offer") is True and data.get("triage") is not True
             if pending_offer or data.get("triage") or data.get("awaiting_digits"):
                 self.mixed_opening = False
@@ -495,8 +507,7 @@ class Receptionist(Agent):
             if self.overlap:
                 self.overlap.committed(body["text"], body["turn_id"])
             if number == self.turn_count:
-                self.awaiting_digits = digits
-                self.pause_detector.update_options(min_silence_duration=1.6 if digits else SPEECH_PAUSE)
+                self.listen_for(digits, conversational)
         if reply and not interrupted():
             # The caller can start answering while the server is still
             # preparing a question. Do not read a stale prompt over them or
@@ -552,7 +563,7 @@ async def entry(ctx: agents.JobContext):
             receptionist.transfer_known and receptionist.transfer_phase is None
             and not receptionist.media_paused and (receptionist.private or receptionist.awaiting_digits))
         recognizer.collecting_digits = lambda: (
-            receptionist.awaiting_digits and recognizer.allow_private_window())
+            receptionist.awaiting_digits and not receptionist.conversational and recognizer.allow_private_window())
         recognizer.allow_short = lambda: (receptionist.transfer_known and not receptionist.private
                                          and not receptionist.awaiting_digits)
     if getattr(recognizer, "cloud", None) is not None:
