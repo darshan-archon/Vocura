@@ -12,7 +12,7 @@ REPEAT = re.compile(
     r"could you say that more slowly|say that again slowly|sorry (?:what was that|can you repeat that)|"
     r"pardon(?: me)?|sorry what(?: was that again)?|(?:sorry )?i (?:didn't|did not) catch that|one more time|"
     r"dobara batao|(?:ek baar )?(?:phir|fir) se (?:boliye|bataiye|bolo|batao)|"
-    r"(?:(?:एक बार|ज़रा|जरा|कृपया) )?(?:फिर(?: से)?|दोबारा|वापस) (?:बोलो|बोला|बोलिए|बोलिये|बोलें|बताओ|बताएं|बताइए|बताइय|बताइये)|"
+    r"(?:(?:एक बार|ज़रा|जरा|कृपया) )?(?:फिर(?: से)?|दोबारा|वापस) (?:बोला?[\u094bओ]|बोला|बोलिए|बोलिये|बोलें|बताओ|बताएं|बताइए|बताइय|बताइये)|"
     r"(?:(?:प्लीज|प्लीज़|please) )?(?:एक बार |ek baar )?(?:रिपीट|repeat) "
     r"(?:करें|कीजिए|कर दीजिए|कर दो|karo|kar do|kar dijiye)|दोहराएं)(?: please)?")
 DETAILS = re.compile(

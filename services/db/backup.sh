@@ -1,6 +1,7 @@
 #!/bin/sh
 # Backups of both databases, run by the `backup` service (compose.yaml).
-#   loop            dump now, then every BACKUP_EVERY_HOURS (default 24); keep the newest BACKUP_KEEP (default 14)
+#   loop            dump now, then every BACKUP_EVERY_HOURS (default 24); keep the newest BACKUP_KEEP (default 14).
+#                   After a failure, try again in BACKUP_RETRY_SECONDS (default 60, doubling up to an hour)
 #   once            dump now
 #   verify          restore the newest dump of each database into a scratch database, check it, then drop it
 #   restore DB FILE replace database DB with FILE (stops nothing: stop api/hospital first). Needs CONFIRM=yes.
@@ -10,6 +11,7 @@ set -eu
 DIR=/backups
 KEEP="${BACKUP_KEEP:-14}"
 EVERY="${BACKUP_EVERY_HOURS:-24}"
+RETRY="${BACKUP_RETRY_SECONDS:-60}"
 DATABASES="vocura ${HOSPITAL_DB:-hospital}"
 
 # A manifest is the commit marker. A failed pair never rotates a previous complete set.
@@ -69,9 +71,19 @@ case "${1:-loop}" in
     pg_restore --clean --if-exists --exit-on-error -d "$2" "$DIR/$(basename "$3")"
     echo "Restored $2 from $(basename "$3")" ;;
   loop)
+    # A restarted container can get here before PostgreSQL accepts connections. Never wait a whole round for that.
+    wait=$RETRY
     while true; do
-      dump || echo "Backup failed; trying again next round"
-      sleep "$((EVERY * 3600))"
+      if dump; then
+        wait=$RETRY
+        sleep "$((EVERY * 3600))"
+      else
+        rm -f -- .*-"$stamp.partial" ".$stamp.partial"
+        echo "Backup failed; trying again in $wait seconds"
+        sleep "$wait"
+        wait=$((wait * 2))
+        [ "$wait" -le 3600 ] || wait=3600
+      fi
     done ;;
   *) echo "Use loop, once, verify or restore"; exit 2 ;;
 esac

@@ -77,7 +77,8 @@ PHRASES = [
     (re.compile(r"(?:मुझे )?(?:डॉक्टर ने )?रेफर किया (?:गया )?है"), "referral"),
     # These homophones can start a verified search only. Never use fuzzy
     # matching for numbers, access codes or confirmation.
-    (re.compile(r"(?:(?:मेरा|मेरी) )?(?:समय|अपॉइंटमेंट) (?:बदल|बडल)ें?"), "reschedule"),
+    # The recognizer can also double the vowel sign ("बदलेें").
+    (re.compile(r"(?:(?:मेरा|मेरी) )?(?:समय|अपॉइंटमेंट) (?:बदल|बडल)\u0947{1,2}\u0902?"), "reschedule"),
     # Spoken Hindi often loses the nasal mark on "haan" and "karein". Require
     # all three affirmative words, with no extra words or negative qualifiers.
     (re.compile(r"(?:जी )?हां? पुष्ट[िी] करें?"), "yes confirm"),
