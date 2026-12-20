@@ -1405,6 +1405,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return prefix + hospital_desk.turn(db, turn, "repeat", target, request_handoff)
         if hospital_link.connected():
             ctx = desk_dialogue.context(db, turn.call_id, previous, target)
+            if ctx.expects == "select_provider":
+                return public_schedule.missing_choice()
             if ctx.mode == "public":
                 schedule = public_schedule.render_again(db, turn.call_id)
                 if schedule:
@@ -1616,6 +1618,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 if boundary:
                     return boundary
                 if not offered and ctx.field not in {"move", "cancel"}:
+                    if (ctx.expects == "select_provider" and not ctx.field
+                            and desk_dialogue.STOP.fullmatch(surface(turn.text))):
+                        # Only a public enquiry exists. Close it without touching any records.
+                        dialogue_state.aside("stop", mode="reset")
+                        return desk_dialogue.say("withdraw", "how")
                     start = public_schedule.booking_request(db, turn, ctx)
                     if start:
                         return start

@@ -1,8 +1,9 @@
-"""No provider calls. Exercise the same integration and validation for both tags."""
+"""No provider calls. Exercise the same integration and validation for every supported tag."""
 import os
 import unittest
 from unittest.mock import patch
 
+import desk_dialogue
 import dialogue_tools
 import knowledge
 import main
@@ -13,6 +14,19 @@ from test_hospital_link import ConnectedCase
 
 
 class ModelSelection(unittest.TestCase):
+    def test_safe_clarification_and_private_requests(self):
+        evidence = dict(language="en-IN", task="book", clarify=True)
+        question = "What part of the booking process would you like explained?"
+        with patch.object(dialogue_tools, "propose") as propose:
+            propose.return_value = (["unknown"], question, None)
+            self.assertIn(question, desk_dialogue.plan("I'm unsure", evidence))
+            for unsafe in ("What is your name?", "What is your phone number?",
+                           "Which of your details would you like explained?",
+                           "What time would you like to book?"):
+                propose.return_value = (["unknown"], unsafe, None)
+                with self.assertRaises(ValueError):
+                    desk_dialogue.plan("I'm unsure", evidence)
+
     def test_requests(self):
         for name in sorted(model_gate.SUPPORTED):
             with patch.dict(os.environ, VOCURA_MODEL=name, VOCURA_DIALOGUE_MODEL=""), patch("model_gate.chat") as chat:
@@ -36,7 +50,8 @@ class ModelSelection(unittest.TestCase):
         for name in model_gate.SUPPORTED:
             with patch.object(model_memory, "MODEL", name):
                 keys.add(model_memory.key("intent", "hello"))
-        self.assertEqual(len(keys), 2)
+        self.assertIn("qwen2.5:3b", model_gate.SUPPORTED)
+        self.assertEqual(len(keys), len(model_gate.SUPPORTED))
         with patch.dict(os.environ, VOCURA_MODEL="", VOCURA_DIALOGUE_MODEL="qwen2.5:3b"):
             self.assertEqual(model_gate.model(), "qwen3.5:4b")
             self.assertEqual(dialogue_tools.model(), "qwen2.5:3b")
@@ -82,3 +97,34 @@ class ReceptionBoundaries(ConnectedCase):
         self.db.execute("UPDATE slots SET his_status='blocked' WHERE clinic='h-rao'")
         self.assertIn("don't see an opening", self.spoken("Is Dr Rao free tomorrow morning?")["reply"])
         self.assertIsNone(self.offered())
+
+    def test_unavailable_ordinal_survives_language_switch_without_collecting_identity(self):
+        self.new_call(patient=False)
+        self.db.execute("UPDATE slots SET his_status='blocked' WHERE clinic='h-mehta'")
+        self.spoken("Which eye doctors are available tomorrow morning?")
+        self.assertIn("didn't list", self.spoken("What about the second one?")["reply"])
+        self.assertIn("विकल्प", self.spoken("Hindi mein batao")["reply"])
+        self.assertIn("didn't list", self.spoken("Okay English mein explain karo")["reply"])
+        self.assertIn("doctor or department", self.spoken("Book that")["reply"])
+        self.assertIsNone(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone())
+        self.assertIn("Shah", self.spoken("Is Dr Shah free tomorrow morning?")["reply"])
+        self.assertIn("mobile", self.spoken("Book that")["reply"])
+
+    def test_stop_unresolved_public_selection(self):
+        self.new_call(patient=False)
+        self.db.execute("UPDATE slots SET his_status='blocked' WHERE clinic='h-mehta'")
+        self.spoken("Which eye doctors are available tomorrow morning?")
+        self.spoken("What about the second one?")
+        self.assertIn("Nothing is reserved", self.spoken("Book that")["reply"])
+        self.assertIn("stopped", self.spoken("stop")["reply"])
+        self.assertIsNone(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone())
+
+    def test_parking_lookup_after_privacy_refusal(self):
+        self.new_call(patient=False)
+        self.spoken("I need an appointment")
+        self.spoken("I don't want to share my number")
+        self.intent.side_effect = AssertionError("No model needed for the plain guide question")
+        self.assertIn("parking", self.spoken("Where can I park?")["reply"].lower())
+        self.assertTrue(self.spoken("Where can I park, he can't breathe")["triage"])

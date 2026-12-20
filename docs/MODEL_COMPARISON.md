@@ -1,5 +1,7 @@
 # Choosing a local receptionist model
 
+See the [subsequent 3B comparison](QWEN_3B.md) for the new server-wide qwen2.5:3b option. The original run below predates this change.
+
 Baseline 1833415 on Darshan's feature branch. The work covers API configuration, the model cache, conversation repair, Compose, the release check, synthetic replay and the evaluation index. The first comparison predates the shared privacy, pause and frustration corrections described below.
 
 ## Decision and configuration

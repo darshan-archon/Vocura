@@ -95,6 +95,15 @@ def write_focus(rows, day, period, topic):
                  expects="schedule_detail")
 
 
+MISSING_CHOICE = "I didn't list that option. Which doctor or department should I check?"
+
+
+def missing_choice():
+    state.aside("schedule", mode="clarify")
+    state.record(expects="select_provider")
+    return MISSING_CHOICE
+
+
 def clarify(text=WHICH):
     state.aside("schedule", mode="clarify")
     state.record(expects="schedule_detail")
@@ -210,7 +219,7 @@ def resolve(db, turn, ctx, *, screened=False):
             shown = state.recent(db, turn.call_id)[0].get("presented", ids if prior["kind"] == "directory" else [])
             position = doctor_choice.position(ordinal.group())
             if position is None or position >= len(shown):
-                return clarify()
+                return missing_choice()
             ids = [shown[position]]
         elif len(ids) > 1 and re.search(r"\b(?:that|same|this) dr\b|\b(?:he|she|him|her)\b", text):
             return clarify()
@@ -254,6 +263,10 @@ def booking_request(db, turn, ctx):
     if (ctx.field not in {"", "phone"} or ctx.declined or ctx.purpose not in {"", "book"}
             or not (BOOK_FROM_LIST.fullmatch(raw) or raw in {"yes", "ok", "okay", "haan", "हाँ", "हां"})):
         return None
+    if ctx.expects == "select_provider":
+        state.aside("schedule", mode="clarify")
+        state.record(expects="select_provider")
+        return NOT_HELD + " " + WHICH
     last = state.recent(db, turn.call_id)
     if not last or last[0].get("enquiry", {}).get("kind") != "schedule":
         return None
@@ -270,7 +283,7 @@ def booking_request(db, turn, ctx):
         return clarify(ASK_TO_CHOOSE)
     index = doctor_choice.position(pos.group()) if pos else 0
     if index is None or index >= len(shown):
-        return clarify(ASK_TO_CHOOSE)
+        return missing_choice()
     selection = {"clinic": shown[index], "start": last[0]["displayed_starts"][index],
                  "period": last[0]["enquiry"]["period"]}
     if ctx.suspended:

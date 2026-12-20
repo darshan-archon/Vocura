@@ -341,7 +341,7 @@ HINDI_GOAL = frozenset("""क्या कौन किस आप कैसे �
 QUESTION_WORDS = frozenset("""would you like are asking about do mean which what to know help with your
 a an the of or and is it this that me can i we how for more information on hospital visit appointment booking
 registration process next step steps hoping doctors doctor department departments facilities directions hours
-timings parking reception someone else another question something continue pause stop clarify explain
+timings parking reception someone else another question something continue pause stop clarify explain explained
 discuss speak talk options instead first interested in general services service need want assistance scheduling
 time day preferred change ask today looking find hear start again part before after check status existing
 new one appointments book make specific already mind details have some understand

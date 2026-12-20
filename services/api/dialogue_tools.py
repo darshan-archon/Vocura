@@ -18,7 +18,7 @@ insurance registration registration_policy booking_policy cancellation_policy fo
 referral_papers report_collection billing_process""".split())
 ACTS = frozenset("""why next help decline anonymous pause decide frustrated family type
 departments offtopic unknown person alternatives explain progress guide orient recap""".lower().split())
-MODELS = model_gate.SUPPORTED | {"qwen2.5:3b"}
+MODELS = model_gate.SUPPORTED
 
 
 def model():
@@ -357,6 +357,7 @@ _FRAMES = {
         + _POSSESSIVE + r"(?:opd |outpatient )?consultation(?: cost)?|"
         r"how much (?:a |an |the |my )?(?:opd |outpatient )?consultation costs"),
     "parking": (
+        rf"where (?:can|could|should|do) {_SUBJECT} park|"
         rf"where (?:can|could|should|do) {_SUBJECT} (?:park|leave) "
         + _POSSESSIVE + r"(?:car|vehicle|bike)(?: while (?:we|i) (?:see (?:a|the) doctor|wait))?"),
     "visiting_hours": r"(?:(?:what|when) are )?(?:your |the )?(?:visiting|visitor) (?:hours|times|timings)",

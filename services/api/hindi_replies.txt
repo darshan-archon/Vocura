@@ -487,3 +487,5 @@ The schedule has changed. | उपलब्ध समय बदल गया ह
 Would directions or parking information help with the drive? | आप आने का रास्ता या पार्किंग की जानकारी चाहेंगे?
 Would you like to check what to bring or where to check in? | आप जानना चाहेंगे कि क्या लाना है या कहाँ चेक इन करना है?
 Would you like directions or a list of what to bring? | आपको आने का रास्ता जानना है या क्या लाना है उसकी सूची चाहिए?
+I didn't list that option. | मैंने वह विकल्प नहीं बताया था।
+Which doctor or department should I check? | किस डॉक्टर या विभाग का समय देखूँ?

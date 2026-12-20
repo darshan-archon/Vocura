@@ -6,6 +6,10 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Local Qwen2.5 3B comparison
+
+[Paired measurements, failure cases and configuration](QWEN_3B.md) and [synthetic evidence](QWEN_3B_RESULTS.json). See rows 01–04 for operational boundaries, 05–07 for dialogue and voice and 08 for staff routing. The paired sample tests refusal, clarification, language changes, guide questions and handoff requests. No booking was intended. Staff connection, real callers, sustained load and clinical validation are outside this sample.
+
 ## Model selection and reception latency
 
 [Dual model results and reproduction](MODEL_COMPARISON.md) compare local Qwen3.5 4B and 9B. The earlier workflow and speech evidence below remains separate.

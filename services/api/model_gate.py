@@ -263,7 +263,7 @@ def snapshot():
 
 
 DEFAULT_MODEL = "qwen3.5:4b"
-SUPPORTED = {DEFAULT_MODEL, "qwen3.5:9b"}
+SUPPORTED = {DEFAULT_MODEL, "qwen3.5:9b", "qwen2.5:3b"}
 
 
 def model():
