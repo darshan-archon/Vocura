@@ -38,3 +38,7 @@ If interrupted, check the private Docker project first. With its database still 
 * stream measures a separate model probe. The real application waits for validated output. First streamed content on the probe is not patient audio.
 * voice and barge hold measured receiver events. early in voice*.trace.jsonl is work overlapping the silence window. The stt measurement starts at the normal final endpoint and now includes only the remaining work. Use comparison.json for the entire interval from end of input through recognition. Do not add overlapping durations.
 * Read the original test matrices before interpreting counts. These are bursts at 1, 2, 3 and 5 simultaneous API calls and single-room audio scenarios. They cannot establish sustained multi-room capacity or safety on hospital traffic. review.csv is a blinded worksheet for a future human review.
+
+## Recheck the follow-up
+
+The full timed benchmark is preserved at commit 9046435. For the subsequent functional follow-up, run `pwsh -NoProfile -File tests/qwen_retest/followup.ps1` from the final tree in the same isolated setup. This overwrites the followup outputs only, uses a fresh test project per tag, and stops the private runner. The final checks compare both runs to the original challenge and inspect actual guide use, registration state, partial digits and emergency handling. followup-source.json records changed service file digests relative to the timed run.

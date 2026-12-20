@@ -73,6 +73,34 @@ class Conversation(ConnectedCase):
         self.assertEqual(self.draft()[0], "name")
         self.assertFalse(self.db.execute("SELECT name FROM hospital_sessions WHERE call_id=%s",(self.call,)).fetchone()[0])
 
+    def test_registration_assistance_is_not_permission_to_start_registration(self):
+        self.intent.return_value = "book"
+        question = self.spoken("I got lost halfway through filling in the registration form. Could you help?")
+        self.assertIn("documents", question["reply"])
+        self.assertIsNone(self.draft())
+        self.assertIn("register", self.spoken("the first one")["reply"].lower())
+        self.assertTrue(self.last()["sources"])
+        self.assertIsNone(self.draft())
+
+    def test_preparation_question_preserves_partial_digits_and_uses_public_guide(self):
+        self.intent.return_value = "book"
+        for text in ("Mummy ka first visit hai, kaunse documents leke aana padega?",
+                     "Papa ke appointment ke liye kaun se papers lane honge?"):
+            self.assertIn("photo", self.spoken(text)["reply"].lower())
+            self.assertTrue(self.last()["sources"])
+            self.assertIsNone(self.draft())
+        self.spoken("Book an appointment")
+        self.spoken("98765")
+        self.spoken("Kaun se documents chahiye?")
+        self.assertTrue(self.last()["sources"])
+        self.assertEqual(self.draft()[:2], ("phone", "98765"))
+
+    def test_warning_wins_over_preparation_and_form_help(self):
+        self.intent.return_value = "staff"
+        self.assertTrue(self.spoken("I need help with my registration form and I feel strange")["triage"])
+        self.new_call(patient=False)
+        self.assertTrue(self.spoken("Kaunse documents chahiye, papa ko saans nahi aa rahi hai")["triage"])
+
     def test_worry_about_company_leads_to_grounded_option(self):
         reply = self.spoken("My aunt is worried about coming alone")["reply"]
         self.assertIn("come along",reply)

@@ -64,6 +64,7 @@ INTRO = re.compile(r"^(?:(?:okay|actually|no thanks|well|sorry|no thank you) ){1
 # Clarifications name two actual public tools. Only the immediate reply
 # can select one, without touching any doctor, appointment or identity.
 VISIT_CHOICES = {
+    "form": (("registration", "documents"), "Would it help to explain registration or check what documents to bring?"),
     "company": (("companions", "directions"), "Would it help to check who can come along or how to get here?"),
     "first": (("documents", "check_in"), "Would you like to know what to bring or where to check in?"),
     "travel": (("directions", "parking"), "Would directions or parking information help with the drive?"),
@@ -76,6 +77,13 @@ def visit_question(raw):
     """A worry about coming alone or a first visit isn't consent to book.
     Only after safety screening. Return an actionable choice, not a guessed policy.
     """
+    # A form is the subject of the request. An intent classifier may
+    # correctly recognise "registration" but cannot give consent to begin it.
+    if (re.search(r"\b(?:forms?|paperwork)\b|फॉर्म|फ़ॉर्म", raw)
+            and re.search(r"\b(?:registration|register\w*|patient|admission|sign up|panjikaran)\b|पंजीकरण|रजिस्ट्रेशन", raw)
+            and re.search(r"\b(?:stuck|lost|help|confus\w*|trouble|explain|unsure|understand|madad|samajh)\b|मदद|समझ", raw)
+            and not re.search(r"\b(?:insurance|cancel|reschedule|staff|speak to|talk to|payment)\b", raw)):
+        return offer("form")
     if (re.search(r"\b(?:alone|by (?:my|her|him|them)sel(?:f|ves)|on (?:my|her|his|their) own)\b", raw)
             and re.search(r"\b(?:worr\w*|nervous|anxious|afraid|concern\w*|uneasy)\b", raw)):
         return offer("company")

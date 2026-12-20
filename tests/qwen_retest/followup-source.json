@@ -1,0 +1,6 @@
+{
+  "services/api/dialogue_tools.py": "cb3207e133f8722c63dad63c6a43bae3bdcd56857d75316759c51097a19e6a66",
+  "services/api/exploring.py": "a22681f432fd81e0f25c8b94a2675eaaf9fa0c50569da13569717a3be35666b5",
+  "services/api/hindi_replies.txt": "aeb1cee683490dc11ff03efc37fbb85c2fee54211fdec5d426b2d59fc8541527",
+  "services/api/test_reception_memory.py": "884cafac1290596e8aa17004be6202b45e6ee1d90b9f75f3581bd8d9fbf12a5b"
+}

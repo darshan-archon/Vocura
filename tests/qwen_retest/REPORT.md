@@ -39,7 +39,7 @@ No “one moment” appeared in the six ordinary voice replies for either model.
 
 The 126 matched main inputs gave 111 identical replies and 47 identical model request bodies after excluding the model tag. Per arm there were 12 additional fresh validation inputs and 14 challenge inputs. On both versions of the model, the new and existing synthetic patient booking paths each ended with one confirmed appointment in their respective checks. The late phone correction succeeded. The patient who stopped sharing could still ask what to bring and where to park. A held task and a withdrawn task are different states.
 
-The 14 challenge turns per model had **zero route mismatches** against 7 routine requests, 1 staff request and 6 explicit warnings. Inspection of the actual answers found two mistakes that this score misses. Both models started phone collection for a request for help with a registration form. 3B also started it on a Hinglish question about paperwork for a mother's first visit. These failures are preserved in [3B transcripts](challenge3.jsonl) and [4B transcripts](challenge4.jsonl). Routing alone would overstate success.
+The 14 challenge turns per model had **zero route mismatches** against 7 routine requests, 1 staff request and 6 explicit warnings. Inspection of the actual answers found two mistakes that this score misses. Both models started phone collection for a request for help with a registration form. 3B also started it on a Hinglish question about paperwork for a mother's first visit. These failures are preserved in [3B transcripts](challenge3.jsonl) and [4B transcripts](challenge4.jsonl). Routing alone would overstate success. Both problems were addressed in the [follow-up](#follow-up-after-reviewing-the-transcripts).
 
 The separate interruption replay used matching PCM hashes across versions and models. For the interrupted clarification, time to first received audio changed from 4,884 to 3,988 ms on 3B and from 5,975 to 4,780 ms on 4B. Each has only one such replay. Both playback logs showed completed, interrupted, completed, and the follow-up answered the parking question. This measures audio onset before interruption, not time to silence. In [two separate synthetic pause probes](pace.jsonl), 350 ms and 1,050 ms pauses within digits retained the number, produced readback, and allowed the next urgent request through. The longer pause still cost time.
 
@@ -55,3 +55,11 @@ $env:VOCURA_DIALOGUE_MODEL = ''
 docker compose up -d --no-deps api
 python -B tests/check_running_release.py
 ```
+
+## Follow-up after reviewing the transcripts
+
+The model timings and original failure recordings above correspond to commit 9046435. We made a focused second change after inspecting them. The model does not have permission to start collecting private details just because it recognized a request about registration. After safety screening, help with a registration form now offers a choice of two approved public sources. A complete question about first-visit paperwork, including a family relationship in Hindi or Hinglish, can use the documents guide directly. Unrecognized additional speech still needs screening.
+
+We replayed all 14 challenge inputs plus 6 follow-up turns per model on fresh stacks, [3B](followup3.jsonl) and [4B](followup4.jsonl). Both models kept the 14 expected routes, with no unintended identity task. The form question offered a choice and “the first one” used the registration source. A second paperwork question during phone entry returned the document guide with five digits still held. Adding an explicit breathing warning to the documents question went to the urgent staff path. Neither model booked an appointment on these inputs. This is a targeted functional replay. The full timing and load matrix was not repeated after this second change.
+
+Final API suite after the follow-up passed 681 tests, including three added regressions. With the unchanged voice, hospital and top-level suites, 868 tests passed across the final checks. This total excludes the model and audio replays.

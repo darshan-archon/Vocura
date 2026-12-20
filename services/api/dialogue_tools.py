@@ -472,7 +472,15 @@ QUERIES = {
                 r"arriv(?:al|ing)|kitni der pehle (?:aana|pahunchna) hai|कितनी देर पहले आना है)"),
     "documents": (r"(?:what (?:should|must|do|can) (?:we|i) (?:need to )?(?:bring|carry)(?: with (?:me|us))?|"
                   r"(?:the )?(?:documents|papers|paperwork)(?: (?:we|i) need)?|what documents (?:do|should) (?:i|we) (?:bring|need)|"
-                  r"kya (?:laana|lana) (?:hai|padega)|क्या लाना है)"),
+                  r"kya (?:laana|lana) (?:hai|padega)|क्या लाना है|"
+                  # A complete question about papers can include who is
+                  # visiting. It neither starts proxy access nor requests ID.
+                  r"(?:(?:mummy|papa|maa|pita|mama|dadi|nani|bhai|behen) (?:ka|ki|ke) )?"
+                  r"(?:(?:first visit|pehli baar|pehla visit|appointment)(?: hai| ke liye)? )?"
+                  r"(?:kaun ?se|kon ?se|kya|which) (?:papers?|documents?|kagaz) "
+                  r"(?:(?:leke|lekar|le kar) (?:aana|ana)|laane|lane|laana|lana|chahiye)"
+                  r"(?: hai| hain| honge| padega| padenge)?|"
+                  r"(?:कौन से|कौनसे|क्या) (?:दस्तावेज़?|डॉक्यूमेंट्स|कागज़?) (?:लाने|लेकर आने|चाहिए)(?: हैं| होंगे| पड़ेंगे)?)"),
     "followup_papers": r"(?:the )?(?:papers|documents|paperwork) for (?:my |a )?follow ?up(?: visit)?",
     "referral_papers": r"(?:the )?(?:papers|documents|paperwork) for (?:my |a )?referral(?: visit)?",
     "companions": (r"(?:(?:can|could|may) (?:i|we) (?:bring|come with) (?:my |a )?(?:friend|companion|parent|mother|father)|"
