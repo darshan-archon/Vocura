@@ -70,7 +70,9 @@ def project(rows):
             break
     return {"recent": topics[::-1], "interrupted": snapshot().get("interrupted", False),
             "previous": latest.get("mode", "workflow"),
-            "open": latest.get("open", [])}
+            "open": latest.get("open", []),
+            "party": snapshot().get("party"), "barrier": snapshot().get("barrier"),
+            "exploring": bool(snapshot().get("exploring")), "expects": latest.get("expects")}
 
 
 def last_mode(db, call):
@@ -81,3 +83,48 @@ def last_mode(db, call):
 
 def ordinary(mode):
     return mode in {"aside", "clarify", "objection", "pause", "public"}
+
+
+def inherit(previous, text, active):
+    """Carry semantic state across turns, without replaying a transcript.
+
+    The relationship describes conversation only. It never supplies an
+    authorized patient, a grant or a booking preference.
+    """
+    from speech_rules import surface
+    raw = surface(text)
+    if previous.get("mode") == "reset":
+        previous = {}
+    if active and previous.get("suspended") is True:
+        record(suspended=True)
+        if previous.get("barrier") in {"aloud", "existing", "explore"}:
+            record(barrier=previous["barrier"])
+    if previous.get("exploring"):
+        record(exploring=True)
+    party = previous.get("party")
+    if any(term in raw for term in ("for myself", "actually for me", "mere liye", "मेरे लिए")):
+        party = "self"
+    elif "for my " in raw:
+        role = raw.split("for my ")[-1].split()
+        if role and role[0] in {"mother", "father", "mum", "dad", "wife", "husband", "sister",
+                                "brother", "parent", "son", "daughter", "child", "friend"}:
+            party = role[0]
+    if party:
+        record(party=party)
+
+
+def finish(paused):
+    meta = snapshot()
+    if not meta.get("suspended"):
+        meta.pop("barrier", None)
+    if paused or meta.get("mode") == "reset":
+        for key in ("party", "barrier", "exploring"):
+            meta.pop(key, None)
+    if meta.get("mode") in {"permission", "workflow"}:
+        meta.pop("exploring", None)
+    if meta.get("suspended") and not meta.get("mode"):
+        record(mode="objection")
+    if "expects" not in meta and meta.get("mode"):
+        record(expects={"permission": "resume_consent", "public": "followup",
+                        "clarify": "clarification", "objection": "new_goal",
+                        "pause": "continue"}.get(meta["mode"], "open"))

@@ -1491,8 +1491,16 @@ class HospitalInformationTests(ConnectedCase):
             self.assertIn("112", self.ask(phrase))
             self.assertIsNone(self.offered())
 
-    def test_availability_questions_still_book(self):
-        self.assertIn(hospital_desk.ASK_PHONE, self.ask("Which doctor is free tomorrow in the eye clinic?"))
+    def test_public_availability_precedes_explicit_booking(self):
+        reply = self.ask("Which doctor is free tomorrow in the eye clinic?")
+        self.assertIn("Dr Neha Shah", reply)
+        self.assertIn("Nothing is reserved", reply)
+        self.assertNotIn(hospital_desk.ASK_PHONE, reply)
+        self.assertIsNone(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertIn(hospital_desk.ASK_PHONE, self.turn("Book the second one"))
+        self.assertEqual(self.db.execute("SELECT clinic,offered FROM calls WHERE id=%s",
+                                         (self.call,)).fetchone(), ("h-mehta", None))
+        self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_asked_directly_it_says_it_is_automated(self):
         reply = self.ask("Am I talking to a real person?")

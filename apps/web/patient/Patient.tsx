@@ -69,6 +69,7 @@ export default function Patient() {
   const [language, setLanguage] = useState(() => navigator.language.toLowerCase().startsWith('hi') ? 'hi-IN' : 'en-IN')
   const [waitingAccess, setWaitingAccess] = useState<Access | null>(null)
   const [attempt, setAttempt] = useState<string>()
+  const [verificationPaused, setVerificationPaused] = useState(false)
   const [correction, setCorrection] = useState<{id: string, mode: 'review' | 'withdraw' | 'noted'}>()
   const [confirmed, setConfirmed] = useState(false)
   const [notice, setNotice] = useState('')
@@ -130,6 +131,7 @@ export default function Patient() {
             setUrgentNotice((data.language ?? language) === 'hi-IN'
               ? 'आपातकाल हो तो अभी 112 डायल करें। ज़रूरी अनुरोध दर्ज हुआ। ऊपर स्टाफ की स्थिति देखें।'
               : 'If this is an emergency, call 112 now. Urgent request recorded. Check staff status above.')
+          setVerificationPaused(data.verificationPaused === true)
           setCorrection(data.attempt && ['withdraw','review','noted'].includes(data.correctionMode)
             ? {id: data.attempt, mode: data.correctionMode} : undefined)
           if (data.status === 'Resolved') setUrgentNotice('')
@@ -146,6 +148,7 @@ export default function Patient() {
           setTransfer('')
           setAttempt(undefined)
           setCorrection(undefined)
+          setVerificationPaused(false)
           setProgress(null)
         }
       }
@@ -157,6 +160,7 @@ export default function Patient() {
 
   function reset(message: string) {
     cleanup.current = null
+    setVerificationPaused(false)
     setCorrection(undefined); setSheet(false); setObserved(false)
     setUrgentNotice(''); setWaitingAccess(null); setConfirmed(false); setAttempt(undefined); setStatusLost(false)
     setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setQueue(null); setStatus(message)
@@ -413,7 +417,7 @@ export default function Patient() {
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
           onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
           selection={statusLost ? null : progress?.selection}
-          correction={correction} attempt={attempt} transfer={transfer} activity={caption?.text ?? ''}
+          verificationPaused={verificationPaused} correction={correction} attempt={attempt} transfer={transfer} activity={caption?.text ?? ''}
           onCallback={message => {setNotice(message); void end()}}
           onLine={(id,who,text) => {setCaption({who,text}); setHistory(old => [...old,{id,who,text}])}}/>}
         {(shown || (active && connected)) && <figure className="caption" aria-live="polite">

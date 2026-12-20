@@ -178,6 +178,22 @@ class MediaTests(IsolatedAsyncioTestCase):
                     await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="yes"))
                 self.session.say.assert_called_with(reply, allow_interruptions=True)
 
+    async def test_new_speech_supersedes_public_information_only(self):
+        self.agent.recognizer = Mock()
+        self.agent.speaker = Mock()
+        with patch.dict("os.environ", SERVICE_TOKEN="test"):
+            for warning in (False, True):
+                async def late(*args):
+                    self.agent.check_in(SimpleNamespace(new_state="speaking"))
+                    args[-1]({"interruptible": True, "triage": warning})
+                    return "Urgent guidance" if warning else "Previous schedule", False
+                with patch("worker.deliver_turn", late), self.assertRaises(StopResponse):
+                    await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="when"))
+                if warning:
+                    self.session.say.assert_called_once_with("Urgent guidance", allow_interruptions=True)
+                else:
+                    self.session.say.assert_not_called()
+
     async def test_concurrent_yes_cannot_accept_an_inflight_question(self):
         ready = asyncio.Event()
         finish = asyncio.Event()

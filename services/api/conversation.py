@@ -47,6 +47,16 @@ def time_preference(raw):
     text = " ".join(TIME_WORDS.get(w, w) for w in text.split())
     request = TIME_REQUEST.fullmatch(text)
     if not request:
+        # Indic CTC sometimes drops the vowel in Friday or segments
+        # "actually". Only recover a whole, explicit day + period request,
+        # never free speech, an isolated sound or an identity response.
+        mixed = re.fullmatch(
+            r"(?:(?:अ|ए|आ)?क्? ?च(?:ुअ|ु|ू|ो)?ली |actually )?"
+            r"(?:मुझे |mujhe )?(फ्राइडे|फ्राडे|फ्रायडे|फ्राईडे|friday) "
+            r"(morning|afternoon|मॉरनिंग|मार्निंग|मॉर्निंग|सुबह|दोपहर)"
+            r"(?: में| mein| को| ko)?(?: चाहिए| चाहिये| chahiye| please| प्लीज)?", text)
+        if mixed:
+            return "friday " + ("afternoon" if mixed[2] in {"afternoon", "दोपहर"} else "morning")
         # In a self-correction both sides must be complete preferences.
         # Never cut off a symptom, number or extra instruction at "nahi".
         pieces = re.split(r" (?:नहीं|नही|nahi|nahin|sorry|सॉरी|i mean) ", text)
@@ -248,7 +258,7 @@ LANGUAGE = re.compile(
 
 
 def language_request(text):
-    match = LANGUAGE.fullmatch(text)
+    match = LANGUAGE.fullmatch(re.sub(r" (mein|me|में) (?:explain|समझा) (?:karo|do|करो|दो)$", r" \1 batao", text))
     if not match or text == match["lang"]:
         return None
     return "hi-IN" if match["lang"] in ("hindi", "हिंदी", "हिन्दी") else "en-IN"

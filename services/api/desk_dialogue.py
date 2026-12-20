@@ -108,6 +108,7 @@ class Context:
     language: str
     mode: str = ""
     suspended: bool = False
+    expects: str = ""
 
     @property
     def active(self):
@@ -122,7 +123,7 @@ class Context:
         day, period, doctor = db.execute("""SELECT preferred_date IS NOT NULL, period, doctor_choice
             FROM calls WHERE id=%s""", (call,)).fetchone()
         # Include preference state but no dates, clinician or patient identifiers.
-        return dict(version=9, planner=tools.model(), field=self.field, task=self.purpose, partial=self.partial,
+        return dict(version=10, planner=tools.model(), field=self.field, task=self.purpose, partial=self.partial,
                     has_day=day, period=period if period in {"morning", "afternoon"} else None,
                     doctor_choice=doctor,
                     language=self.language, typing=self.web, suspended=self.suspended,
@@ -166,7 +167,7 @@ def context(db, call, previous, language, offered=None):
         field, purpose = "offer", "book"
     prior = prior or {}
     return Context(field or "", purpose or "", channel == "web", bool(partial), last, language,
-                   prior.get("mode", ""), bool(prior.get("suspended")))
+                   prior.get("mode", ""), bool(prior.get("suspended")), prior.get("expects", ""))
 
 
 # Full-utterance fast path for frequent unambiguous conversation. Any extra
@@ -214,6 +215,7 @@ RECEPTION = re.compile(
     r"(?:(?:can|could|would) you )?(?:please )?(?:connect|put|transfer|pass|switch) (?:me|us) "
     r"(?:through )?(?:to|with) (?:a |the )?(?:real |live )?(?:person|receptionist|operator|reception)(?: please)?|"
     r"(?:(?:can|could|may) i (?:speak|talk) to )?(?:a |the )?(?:real |live )?(?:receptionist|person|operator)(?: please)?|"
+    r"(?:(?:can|could|would) you |please )?(?:get me|connect me to|let me speak to) (?:someone|somebody)(?: else)?(?: please)?|"
     r"(?:(?:can|could|would) )?(?:somebody else|someone else|a (?:real )?(?:human|person|receptionist)|"
     r"another (?:person|receptionist)) (?:please )?(?:help|assist|speak to|talk to) (?:me|us)(?: please)?")
 TYPE = re.compile(r"(?:can|could|may) i (?:just )?(?:type|write|text)(?: it| that)?(?: instead)?")
@@ -367,7 +369,8 @@ ORDINAL = re.compile(r"(?:the )?(first|second|former|latter|पहला|दू�
 
 def clarification_answer(db, turn, ctx, previous):
     if (ctx.mode != "clarify" or not ctx.active or ctx.suspended or turn.interrupted
-            or not previous.endswith(LINES["narrow"])):
+            or not (ctx.expects == "identity_or_schedule" or
+                    not ctx.expects and previous.endswith(LINES["narrow"]))):
         return None
     choices = state.recent(db, turn.call_id)[0].get("choices")
     if choices != ["identity", "scheduling"]:
@@ -576,11 +579,12 @@ def response(db, turn, ctx, move, previous, handoff):
                     return say("simpler") + " " + tools.explain_passage(parts[0])
         if ctx.suspended or ctx.declined:
             return say("anonymous", "choose")
-        if ctx.mode == "clarify" and previous.endswith((LINES["narrow"], LINES["uncertain"])):
+        if ctx.mode == "clarify" and (ctx.expects == "identity_or_schedule"
+                                    or previous.endswith((LINES["narrow"], LINES["uncertain"]))):
             return say("different" if ctx.web else "desk")
         if ctx.active:
             if ctx.purpose == "book":
-                state.record(choices=["identity", "scheduling"])
+                state.record(choices=["identity", "scheduling"], expects="identity_or_schedule")
                 return say("simpler", "narrow")
             return say("simpler", "uncertain")
         return say("welcome", "choose")
@@ -589,6 +593,7 @@ def response(db, turn, ctx, move, previous, handoff):
     if move == "resume":
         if ctx.suspended:
             state.aside("resume", mode="permission")
+            state.record(expects="resume_consent")
             return say("limit" if ctx.purpose == "book" else "private", "ask")
         if ctx.active:
             prompt = hospital_desk.REASK[ctx.field]

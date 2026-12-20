@@ -149,6 +149,10 @@ def scene(context):
         "Hindi" if context.get("language") == "hi-IN" else "English",
         "task=" + (context.get("task") or "enquiry"),
         "paused" if context.get("suspended") else "",
+        "for=" + context["party"] if context.get("party") else "",
+        "barrier=" + context["barrier"] if context.get("barrier") else "",
+        "exploring only" if context.get("exploring") else "",
+        "reply_to=" + context["expects"] if context.get("expects") else "",
         "interrupted" if context.get("interrupted") else "",
         "partial" if context.get("partial") else "",
         "recent=" + "/".join("+".join(group) for group in recent) if recent else "",
@@ -164,7 +168,7 @@ def options(text, evidence):
     # Do not offer a tool that can page a person or list clinical services
     # merely because the field is "phone". Explicit requests still bypass
     # the planner via the independent safety and handoff routes.
-    if re.search(r"\b(?:talk|speak|connect|transfer|person|somebody|someone|agent|reception|operator|"
+    if re.search(r"\b(?:talk|speak|connect|transfer|person|agent|reception|operator|"
                  r"receptionist|representative|human|insaan|baat)\b|इंसान|बात|रिसेप्शन", text, re.I):
         allowed.add("person")
     if re.search(r"\b(?:department\w*|special\w*|doctor\w*|clinic\w*|services|units|team|vibhag)\b|विभाग|डॉक्टर", text, re.I):
@@ -341,6 +345,12 @@ _CARD = _POSSESSIVE + r"(?:cash|upi|(?:debit |credit )?cards?)"
 _DRINK = r"(?:a cup of |some )?(?:tea|coffee|food|lunch|breakfast|snacks?|something to eat)"
 _FRAMES = {
     "consultation_fee": (
+        # Unqualified fees can only elicit the published OPD consultation
+        # amount. Never infer the cost of a test, facility or patient balance.
+        r"(?:(?:what (?:are|is)|how much (?:is|are)|about|explain) )?(?:the |your )?"
+        r"(?:(?:opd |outpatient )?(?:consultation |visit ))?(?:fees?|charges?)"
+        r"(?: (?:first|before (?:i|we) (?:decide|come in|visit)))?|"
+        r"(?:opd |consultation |ओपीडी )?(?:ki |की )?(?:fees?|फीस) (?:kitni hai|kya hai|कितनी है|क्या है)|"
         rf"(?:{_ASK}(?:have to |need to )?pay(?: anything)? for |"
         rf"how much (?:is |does |(?:do|will|would) you charge for |do {_SUBJECT} (?:have to |need to )?pay for )|"
         r"what (?:is|are) (?:the )?(?:fee|charges?|cost) for )"
@@ -428,7 +438,9 @@ def administrative_subject(raw):
 
 # Only the isolated spoken question is phonetically ambiguous on our
 # fixture. Never map pain, symptoms, negatives or additional words to billing.
-UNCERTAIN_AUDIO = re.compile(r"(?:and )?(?:what|how) about (?:ping|peeing|peing|p ing)")
+UNCERTAIN_AUDIO = re.compile(
+    r"(?:and )?(?:(?:what|how) about (?:the |my )?)?(?:ping|peeing|peing|p ing|paying|pay in|pay)|"
+    r"(?:and )?(?:what|how) about (?:the |my )?payment")
 HEALTH_CHOICE = re.compile(r"(?:a |the |my )?(?:health concern|symptom|symptoms|medical concern|health problem)|तबीयत")
 CLARIFY_AUDIO = "I may have misheard. Do you mean payment, or do you need staff for a health concern?"
 BILLING_CORRECTION = re.compile(

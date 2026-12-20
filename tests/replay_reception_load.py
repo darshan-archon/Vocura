@@ -190,7 +190,11 @@ def priority():
                 warning_ms, warning = send(3, "I was asking about paying but now my chest hurts")
                 payment_ms, payment = send(4, "What about paying?")
                 print("pending", in_flight, "warning_ms", warning_ms, "payment_ms", payment_ms, flush=True)
-                assert warning["triage"] and not payment["triage"] and "UPI" in payment["reply"]
+                assert warning["triage"] and not payment["triage"]
+                assert "health concern" in payment["reply"] and "UPI" not in payment["reply"]
+                answer_ms, answer = send(4, "I meant payment")
+                print("billing_after_clarification_ms", answer_ms, flush=True)
+                assert not answer["triage"] and "UPI" in answer["reply"]
                 with psycopg.connect() as db:
                     rows = db.execute("SELECT call_id::text,triage_at IS NOT NULL FROM handoffs "
                                       "WHERE call_id IN (%s,%s)", (calls[3]["call"], calls[4]["call"])).fetchall()
@@ -199,6 +203,8 @@ def priority():
                     ms, result = job.result()
                     print("concurrent", i, ms, result["reply"], flush=True)
                     assert result["reply"] and not result["triage"] and "mobile" not in result["reply"].lower()
+                    expected = ("directions", "check in", "parking")[i]
+                    assert expected in result["reply"].lower(), (i, "missing visit context")
                 with psycopg.connect() as db:
                     for call in calls:
                         assert not db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (call["call"],)).fetchone()

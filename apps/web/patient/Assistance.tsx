@@ -10,6 +10,7 @@ type Props = {
   queued: boolean
   transfer: string
   attempt?: string
+  verificationPaused?: boolean
   correction?: {id: string, mode: "withdraw" | "review" | "noted"}
   selection?: Progress["selection"]
   activity: string
@@ -19,7 +20,7 @@ type Props = {
 }
 
 // No second conversation: typed and spoken turns are attached to the same admission.
-export default function Assistance({access, room, hi, queued, transfer, attempt, correction, activity, selection, onLine, onCallback, onUrgent}: Props) {
+export default function Assistance({access, room, hi, queued, transfer, attempt, verificationPaused, correction, activity, selection, onLine, onCallback, onUrgent}: Props) {
   const [muted, setMuted] = useState(!room.localParticipant.isMicrophoneEnabled)
   const [typing, setTyping] = useState(muted)
   const [value, setValue] = useState('')
@@ -134,6 +135,14 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
     finally { setBusy(false) }
   }
   return <div className="assistance">
+    {verificationPaused && !transfer && !queued && <div className="assist-recovery">
+      <p role="status">{label('Verification paused. You can still ask questions or check times.',
+        'पहचान की जाँच रुकी है। आप अब भी सवाल पूछ सकते हैं या समय देख सकते हैं।')}</p>
+      <button type="button" className="btn sm" disabled={busy || Boolean(value.trim())}
+        onClick={() => void submit(label('Resume booking', 'बुकिंग जारी रखें'))}>
+        <Icon name="back"/>{label('Resume verification', 'पहचान की जाँच जारी रखें')}
+      </button>
+    </div>}
     {correction && transfer && !queued && <div className="assist-recovery">
       {correction.mode === 'noted'
         ? <p role="status">{label('Correction recorded. Staff will still need to check on you. You can ask general questions while waiting.',
@@ -159,7 +168,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       {queued && <button className="btn sm" aria-expanded={callback} onClick={() => setCallback(!callback)}>{label('Request a call back','वापस कॉल करें')}</button>}
       <button className="btn sm help-urgent" onClick={() => void help('urgent')}><Icon name="alert"/>{label('Urgent help','तुरंत मदद')}</button>
     </div>
-    {!queued && !transfer && selection && selection.names.length > 0 && <section>
+    {!queued && !transfer && !verificationPaused && selection && selection.names.length > 0 && <section>
       <p>{selection.kind === 'doctor' ? label('Choose a doctor', 'डॉक्टर चुनें') : label('Choose a department', 'विभाग चुनें')}</p>
       <div className="assist-actions">
         {selection.names.map((name, index) => <button type="button" key={name} className="btn sm"

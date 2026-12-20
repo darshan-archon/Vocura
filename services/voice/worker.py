@@ -473,11 +473,13 @@ class Receptionist(Agent):
             return self.takeovers != before or self.human_in_control()
 
         pending_offer = False
+        interruptible = False
 
         conversational = False
 
         def received(data):
-            nonlocal pending_offer, conversational
+            nonlocal pending_offer, conversational, interruptible
+            interruptible = data.get("interruptible") is True and data.get("triage") is not True
             conversational = data.get("conversational") is True
             pending_offer = data.get("pending_offer") is True and data.get("triage") is not True
             if pending_offer or data.get("triage") or data.get("awaiting_digits"):
@@ -513,7 +515,7 @@ class Receptionist(Agent):
             # preparing a question. Do not read a stale prompt over them or
             # interpret their next "yes" as agreement to an unheard offer.
             # Keep urgent guidance, receipts and uncertain outcomes audible.
-            if (digits or pending_offer) and (epoch != self.speech_epoch or number != self.turn_count):
+            if (digits or pending_offer or interruptible) and (epoch != self.speech_epoch or number != self.turn_count):
                 if number == self.turn_count:
                     self.unheard_question = True
             else:

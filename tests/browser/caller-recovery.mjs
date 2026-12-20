@@ -15,6 +15,28 @@ try {
     const button = name => page.getByRole('button',{name,exact:true}).first()
     await page.goto(base)
     await page.locator('.call-start').click()
+    await button('Type instead').click()
+    const field = page.getByLabel('Type a message on this call')
+    async function sent(text) {
+      const response = page.waitForResponse(r => r.url().endsWith('/text'))
+      if (text) {
+        await field.fill(text)
+        await button('Send').click()
+      } else {
+        await button('Resume verification').click()
+      }
+      const reply = await (await response).json()
+      assert.ok(reply.reply && !reply.triage)
+      return reply.reply
+    }
+    await sent('Book an appointment')
+    await sent("I'd rather not say it aloud")
+    await button('Resume verification').waitFor()
+    assert.match(await sent('Is Dr Rao available tomorrow?'), /Rao|opening/)
+    assert.match(await sent(), /comfortable/)
+    await button('Resume verification').waitFor({state:'hidden'})
+    await sent('stop')
+    await button('Type instead').click()
     await button('Ask for staff').click()
     await button('Cancel staff request and return to Vocura').click()
     await page.getByText(/Staff request withdrawn/).waitFor()
@@ -42,7 +64,7 @@ try {
     }
     assert.equal((await (await receipt).json()).ended, true)
     await page.close()
-    console.log('PASS',width,'withdraw, urgent correction, immediate hang-up and server receipt')
+    console.log('PASS',width,'verification pause, public enquiry, consent prompt, withdraw, urgent correction, immediate hang-up and server receipt')
   }
   assert.deepEqual(errors, [])
 } finally {

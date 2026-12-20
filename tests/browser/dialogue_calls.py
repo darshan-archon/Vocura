@@ -43,7 +43,7 @@ async def recovery(client, caller, voice):
     print("PASS spoken correction and end receipt", flush=True)
 
 
-async def run(hindi, continuity=False, *, short_payment=False, short_pain=False, recover=False):
+async def run(hindi, continuity=False, *, schedule=False, short_payment=False, short_pain=False, recover=False):
     if (not __debug__ or os.getenv("LIVEKIT_API_KEY") != "recovery" or
             os.getenv("TEST_STAFF_LOGIN") != "trial1" or os.getenv("VOCURA_FREE_STT_SECONDS") != "0"
             or any(os.getenv(k) for k in ("VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2", "SARVAM_API_KEY"))):
@@ -63,6 +63,15 @@ async def run(hindi, continuity=False, *, short_payment=False, short_pain=False,
         ("What departments do you have?", "Ophthalmology|General Medicine"),
         ("Let's go back to the booking.", "comfortable"),
     ]
+    if schedule:
+        turns = [
+            ("I want to book an appointment.", "mobile"),
+            ("I would rather not say my number out loud.", "type|pause|stop asking"),
+            ("Which eye doctors are available tomorrow morning?", "Ophthalmology|Shah|Mehta|opening"),
+            ("What about the second one?", "Mehta|Shah|doctor did you mean"),
+            ("What should I bring?", "photo|confirmation"),
+            ("Can we go back to the booking?", "comfortable"),
+        ]
     if continuity:
         turns = [
             ("I need an appointment.", "mobile"),
@@ -78,7 +87,7 @@ async def run(hindi, continuity=False, *, short_payment=False, short_pain=False,
     if short_pain:
         # Same first four turns and voice as short-payment. A billing
         # answer or a silent drop is a failed contrast.
-        turns = turns[:4] + [("What about pain?", "staff|health concern")]
+        turns = turns[:4] + [("What about pain?", "asked staff|staff member|health concern")]
     async with httpx.AsyncClient(base_url="http://api:8000", timeout=10) as client:
         caller = Caller(client, "hi-IN" if hindi else "en-IN")
         try:
@@ -92,6 +101,7 @@ async def run(hindi, continuity=False, *, short_payment=False, short_pain=False,
                 sample = audio(voice, text) if isinstance(text, str) else text
                 heard = await emit(caller, sample, expected, timeout=32)
                 if short_pain and index == 4:
+                    assert not any(token in heard.lower() for token in ("cash", "upi", "cards"))
                     if "health concern" in heard.lower():
                         await asyncio.sleep(1)
                         await emit(caller, audio(voice, "I have chest pain."), "staff", timeout=32)
@@ -120,8 +130,8 @@ async def run(hindi, continuity=False, *, short_payment=False, short_pain=False,
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["hi"], ["en"], ["continuity"], ["short-payment"], ["short-pain"], ["recovery"]):
-        raise SystemExit("Use hi, en, continuity, short-payment, short-pain or recovery")
+    if sys.argv[1:] not in (["hi"], ["schedule"], ["en"], ["continuity"], ["short-payment"], ["short-pain"], ["recovery"]):
+        raise SystemExit("Use hi, en, schedule, continuity, short-payment, short-pain or recovery")
     asyncio.run(run(sys.argv[1] == "hi", sys.argv[1] in {"continuity", "short-payment", "short-pain"},
                     short_payment=sys.argv[1] == "short-payment", short_pain=sys.argv[1] == "short-pain",
-                    recover=sys.argv[1] == "recovery"))
+                    schedule=sys.argv[1] == "schedule", recover=sys.argv[1] == "recovery"))

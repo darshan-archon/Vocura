@@ -105,7 +105,8 @@ class CallerControlTests(ConnectedCase):
         with patch("model_gate.PLACES", model_gate.Places(1)), patch("dialogue_tools.DRAFT_SECONDS", 0), \
                 patch("desk_dialogue.plan", side_effect=AssertionError("no second decode")):
             text = self.spoken("My family is travelling and we are trying to organise the trip")["reply"]
-            self.assertIn("plan your visit", text)
+            self.assertIn("directions", text)
+            self.assertIn("what to bring", text)
             self.intent.assert_called_once()
             self.assertIsNone(self.one("SELECT 1 FROM hospital_sessions WHERE call_id=%s"))
             self.assertTrue(self.spoken("I can't breathe")["triage"])
@@ -236,7 +237,9 @@ class CallerControlTests(ConnectedCase):
 
     def test_travel_context_is_not_permission_to_collect_identity(self):
         self.intent.return_value = "book"
-        self.assertIn("plan your visit", self.spoken("My brother is driving us and I have to make arrangements")["reply"])
+        reply = self.spoken("My brother is driving us and I have to make arrangements")["reply"]
+        self.assertIn("parking", reply)
+        self.assertNotIn("mobile", reply)
         self.assertIsNone(self.one("SELECT 1 FROM hospital_sessions WHERE call_id=%s"))
         self.assertIn("mobile", self.spoken("Before travelling I would like to book an appointment")["reply"])
 

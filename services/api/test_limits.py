@@ -47,9 +47,12 @@ class CallLimitTests(ReceptionApiCase):
             self.assertEqual(limits.client_address(request("172.18.0.5", "1.2.3.4, 93.184.216.34")), "93.184.216.34")
 
     def test_counters_are_per_window_and_shared(self):
-        for _ in range(3):
+        # Fix now() across the test even at a minute boundary, and do
+        # not race the retention sweeper for the artificially aged row.
+        with self.db.transaction():
+            for _ in range(3):
+                self.assertTrue(limits.hit(self.db, "k", 3))
+            self.assertFalse(limits.hit(self.db, "k", 3))
+            self.db.execute("UPDATE rate_counters SET window_start = window_start - interval '2 days'")
             self.assertTrue(limits.hit(self.db, "k", 3))
-        self.assertFalse(limits.hit(self.db, "k", 3))
-        self.db.execute("UPDATE rate_counters SET window_start = window_start - interval '2 days'")
-        self.assertTrue(limits.hit(self.db, "k", 3))
-        self.assertEqual(limits.forget(self.db), 1)
+            self.assertEqual(limits.forget(self.db), 1)

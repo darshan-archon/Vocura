@@ -10,6 +10,8 @@ import waitlist
 import hospital_link
 import hospital_desk
 import desk_dialogue
+import public_schedule
+import exploring
 import dialogue_state
 import dialogue_tools
 import handoff_recovery
@@ -1404,6 +1406,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if hospital_link.connected():
             ctx = desk_dialogue.context(db, turn.call_id, previous, target)
             if ctx.mode == "public":
+                schedule = public_schedule.render_again(db, turn.call_id)
+                if schedule:
+                    return schedule
                 # Keep the subject when translating. Always use currently
                 # approved records in the requested language.
                 latest = dialogue_state.recent(db, turn.call_id)[0]
@@ -1467,6 +1472,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             dialogue_state.aside("pause", mode="pause")
             return hospital_desk.WAIT_FOR_DIGITS
     if not paused and WITHDRAW.fullmatch(clean(turn.text)):
+        dialogue_state.aside("stop", mode="reset")
+        dialogue_state.record(suspended=False)
         db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
             WHERE id=%s""", (turn.call_id,))
         db.execute("""UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL
@@ -1592,8 +1599,29 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         raw = clean(turn.text)
         if hospital_link.connected():
             ctx = desk_dialogue.context(db, turn.call_id, previous, language, offered)
+            # Short spoken pay/pain collisions precede guide follow-ups,
+            # digit parsing and offers. A clear warning was already handled.
+            # Never classify a longer statement by finding a fragment in it.
+            checking = ctx.expects == "health_or_payment" or previous == dialogue_tools.CLARIFY_AUDIO
+            if not turn.typed and dialogue_tools.UNCERTAIN_AUDIO.fullmatch(surface(turn.text)):
+                if checking:
+                    return request_handoff(db, turn.call_id, "Clinical question for staff")
+                dialogue_state.aside("uncertain_audio", mode="clarify")
+                dialogue_state.record(expects="health_or_payment")
+                return dialogue_tools.CLARIFY_AUDIO
+            if checking and dialogue_tools.HEALTH_CHOICE.fullmatch(surface(turn.text)):
+                return request_handoff(db, turn.call_id, "Clinical question for staff")
             if ctx.field != "failed":
+                boundary = exploring.boundary(db, turn, ctx, previous, request_handoff)
+                if boundary:
+                    return boundary
                 if not offered and ctx.field not in {"move", "cancel"}:
+                    start = public_schedule.booking_request(db, turn, ctx)
+                    if start:
+                        return start
+                    schedule = public_schedule.resolve(db, turn, ctx)
+                    if schedule:
+                        return schedule
                     reference = dialogue_tools.reference(db, turn, raw, language, ctx.mode)
                     if reference:
                         return reference
@@ -1619,8 +1647,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 if ctx.active and ctx.suspended:
                     # A model-inferred refusal freezes the draft. Only an
                     # explicit return followed by consent can restart collection.
-                    if ctx.mode == "permission" and hospital_desk.agreed(words) and not turn.interrupted:
+                    if (ctx.mode == "permission" and ctx.expects == "resume_consent"
+                            and hospital_desk.agreed(words) and not turn.interrupted):
+                        if ctx.purpose == "book" and ctx.field == "phone":
+                            pending = dialogue_state.recent(db, turn.call_id)[0].get("requested")
+                            if pending:
+                                return public_schedule.start(db, turn, ctx, pending)
                         dialogue_state.record(suspended=False, mode="workflow")
+                        if ctx.partial:
+                            length = db.execute("SELECT length(phone) FROM hospital_sessions WHERE call_id=%s",
+                                                (turn.call_id,)).fetchone()[0]
+                            return hospital_desk.PARTIAL_PHONE.get(length, hospital_desk.REASK[ctx.field])
                         return hospital_desk.REASK[ctx.field]
                     if move is None and (hospital_desk.answer_words(words)
                             or hospital_desk.plain_answer(db, turn.call_id, words, turn.text)):
@@ -1716,15 +1753,6 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db, turn, raw, language, offered, previous)
         if reply is not None:
             return reply
-        if ctx and not turn.typed and dialogue_tools.UNCERTAIN_AUDIO.fullmatch(surface(turn.text)):
-            # A minimal acoustic collision has no reliable billing or clinical
-            # meaning. Never consume it as identity data or confirmation.
-            if previous == dialogue_tools.CLARIFY_AUDIO:
-                return request_handoff(db, turn.call_id, "Clinical question for staff")
-            dialogue_state.aside("uncertain_audio", mode="clarify")
-            return dialogue_tools.CLARIFY_AUDIO
-        if ctx and previous == dialogue_tools.CLARIFY_AUDIO and dialogue_tools.HEALTH_CHOICE.fullmatch(surface(turn.text)):
-            return request_handoff(db, turn.call_id, "Clinical question for staff")
         # A complete request for orientation gets one model-written
         # question instead of two sequential model calls. No free-form
         # content, identifiers, consent, clinical words or mutations.
@@ -1810,9 +1838,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             # conversation plan can never overrule a medical escalation.
             intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
             if ctx and intent != "staff":
-                if intent == "book" and not offered and desk_dialogue.needs_goal(raw, ctx):
-                    dialogue_state.aside("visit_help", mode="clarify")
-                    return desk_dialogue.say("visit_help")
+                schedule = public_schedule.resolve(db, turn, ctx, screened=True)
+                if schedule:
+                    return schedule
+                if intent in {"book", "other"} and not offered and desk_dialogue.needs_goal(raw, ctx):
+                    return exploring.orient(raw)
                 aside = desk_dialogue.is_aside(ctx, words, turn.text)
                 question = (not hospital_desk.purpose_of(words) and re.search(
                     r"\b(?:why|how|what|can|could|tell|understand|instead|rather|prefer|question|would|where|when|which)\b|"
@@ -2275,8 +2305,14 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
     confirm = offered or stage in ("confirm_phone","confirm_name","move","cancel")
     controls = {"language":language, "pending_offer":bool(confirm and not paused and not triage),
                 "awaiting_digits":bool(digits and not paused), "triage":bool(triage)}
-    if controls["awaiting_digits"] and dialogue_state.ordinary(dialogue_state.last_mode(db, call)):
-        controls["conversational"] = True
+    if not paused and not triage:
+        mode = dialogue_state.last_mode(db, call)
+        if controls["awaiting_digits"] and dialogue_state.ordinary(mode):
+            controls["conversational"] = True
+        # Only a non-transactional answer can go stale if the caller
+        # changes course while it is being composed.
+        if mode in {"public", "clarify", "aside"} and not confirm:
+            controls["interruptible"] = True
     return controls, recovering is not None and (latest != recovering or (paused and not triage))
 
 
@@ -2358,15 +2394,12 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         if (stage and stage[0] in ("code","dob","new_dob","phone")
                 and not previous.endswith(hospital_desk.DIGIT_PROMPTS)):
             privacy_prompt = hospital_desk.REASK[stage[0]]
-        if stage and stage[0] in desk_dialogue.FIELDS:
-            last = db.execute("""SELECT dialogue->'suspended' FROM turns WHERE call_id=%s
-                                 ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
-            if last and last[0] is True:
-                dialogue_state.record(suspended=True)
+        prior_meta = db.execute("""SELECT dialogue FROM turns WHERE call_id=%s
+                                  ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
+        dialogue_state.inherit((prior_meta[0] if prior_meta else None) or {}, turn.text,
+                               stage and stage[0] in desk_dialogue.FIELDS)
         reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
-        metadata = dialogue_state.snapshot()
-        if metadata.get("suspended") and not metadata.get("mode"):
-            dialogue_state.record(mode="objection")
+        dialogue_state.finish(state[1])
         if other_screen and not reply and not finishing:
             reply = "Your requests overlapped. I have asked staff to check. No new booking was made."
         # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
@@ -2389,6 +2422,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
     if not turn.bilingual:
         control.pop("language")
         control.pop("pending_offer")
+        control.pop("interruptible", None)
     return {**control, "reply": localize(reply) if language == "hi-IN" else reply, "fallback_after": fallback_after}
 
 
@@ -2745,6 +2779,15 @@ def patient_transfer(call: UUID, body: CloseCall, response: Response):
         try:
             with db.transaction():  # a savepoint, so a failed lookup leaves the connection usable
                 state["progress"] = call_progress(db,call)
+                if not state["phase"] and db.execute("""
+                    SELECT 1 FROM hospital_sessions s JOIN calls c ON c.id=s.call_id
+                    CROSS JOIN LATERAL (SELECT dialogue FROM turns WHERE call_id=s.call_id
+                                         ORDER BY at DESC LIMIT 1) t
+                    WHERE s.call_id=%s AND s.purpose='book' AND NOT c.paused AND NOT c.identity_disputed
+                    AND s.stage IN ('phone','confirm_phone','dob','new_dob','name','confirm_name','code','who')
+                    AND t.dialogue->>'suspended'='true' AND t.dialogue->>'mode'<>'permission'
+                    """, (call,)).fetchone():
+                    state["verificationPaused"] = True
         except Exception:
             logging.exception("call progress unavailable")
             state["progress"] = None

@@ -6,6 +6,17 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Public enquiries, consent and spoken corrections
+
+[Reproduction, checks and limits](ENQUIRIES.md) cover the current pass. Keep the previous evidence below for historical comparison.
+
+| Requirements | Scenario | Observed result | Boundary |
+|---|---|---|---|
+| 05, 06 | Mixed Hindi and English, interrupted public responses | Local 14-turn booking replay completed, late response handling tested with a simulated interruption | Assembled recordings and synthesis |
+| 01–04 | Pause, compare providers and times, then verify | 36 enquiry turns, 52 continuity turns and 10 indirect turns passed. Duplicate confirmation produced one booking in both stores | Synthetic API and PostgreSQL with a test hospital |
+| 08 | Payment and symptom collision, escalation, withdrawal, immediate hang-up | Clarification led to a payment answer or urgent request according to the follow-up. Chrome passed at 390 and 1,280 pixels | No evidence of staff response time |
+| 07 | Competing callers, stale schedules and recovery | 48 turns under three-way contention plus a five-caller priority probe. Three open responses took up to 13.714 s | Shared CPU, internal HTTP, short runs |
+
 ## Caller control, short speech and concurrent reception
 
 [Reproduction, measurements, missed cases and scope](RECEPTION_RECOVERY.md) supersede the earlier short-payment result below. The prior failure is retained for comparison.
