@@ -14,11 +14,17 @@ import {STATE, T, type Lang} from './copy'
 
 type Access = {call: string, secret: string}
 
-// A random id for this browser, so a call that drops can be picked up again on the next call. Only its digest is kept.
+// Reading the start screen must not create a caller before the first call.
+function savedDeviceId() {
+  try { return localStorage.getItem('vocura.device') } catch { return null }
+}
+
 function deviceId() {
+  const saved = savedDeviceId()
+  if (saved) return saved
   try {
-    let id = localStorage.getItem('vocura.device')
-    if (!id) { id = crypto.randomUUID(); localStorage.setItem('vocura.device', id) }
+    const id = crypto.randomUUID()
+    localStorage.setItem('vocura.device', id)
     return id
   } catch { return '' }
 }
@@ -270,9 +276,16 @@ export default function Patient() {
   }
   async function end() { const room = current.current; current.current = null; cleanup.current?.(); await room?.disconnect(); reset('Call ended') }
   function newCall() {
+    try { localStorage.removeItem('vocura.device') } catch {
+      if (savedDeviceId()) {
+        setNotice(lang === 'hi' ? 'सत्र साफ़ नहीं हुआ। निजी विंडो में खोलें।' : 'Could not clear this session. Open a private window for a new caller.')
+        return
+      }
+    }
     ++generation.current
-    try { localStorage.removeItem('vocura.device') } catch { /* private browsing */ }
-    setClosure('idle'); setNotice(''); setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('') }
+    setClosure('idle'); setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('')
+    setNotice(lang === 'hi' ? 'नए कॉलर के लिए तैयार है।' : 'Ready for a new caller.')
+  }
 
   const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
   const noAgent = !!access && state === 'connecting' && !transfer
@@ -350,6 +363,10 @@ export default function Patient() {
                 : <button id="start-voice" aria-label={t.start} className="btn lg call-start" onClick={() => void start()}><Icon name="phone"/>{t.start}{!ended && <span className="voice-glyph" aria-hidden="true"><i/><i/><i/><i/><i/></span>}</button>}
               {ended && history.length > 0 && <button type="button" className="btn lg ghost" onClick={() => setSheet(true)}><Icon name="text"/>{t.transcript}</button>}
             </div>
+            {!active && (ended || (hospital?.connected && savedDeviceId())) &&
+              <button type="button" className="btn quiet sm new-call" onClick={newCall}>
+                <Icon name="refresh"/>{lang === 'hi' ? 'नए कॉलर के लिए सत्र साफ़ करें' : 'Clear this session · new caller'}
+              </button>}
           </div>
         </div>
 
@@ -388,7 +405,6 @@ export default function Patient() {
           : 'Appointment details will return when the hospital confirms the latest status.'}</p>
           : active || ended || progress ? <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>
           : <Prepare lang={lang} connected={Boolean(hospital?.connected)}/>}
-        {ended && <button className="btn quiet sm new-call" onClick={newCall}><Icon name="refresh"/>{lang === 'hi' ? 'नई कॉल के लिए पर्ची साफ़ करें' : 'Clear this session · new caller'}</button>}
         {/* Connected to the hospital system, callers identify themselves by voice (mobile number and date of birth). */}
         {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
         <p className="fine"><Icon name="shield"/>{t.consent}</p>

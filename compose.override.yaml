@@ -1,0 +1,9 @@
+# Local Windows demo. LiveKit offers its Docker address to the agent
+# and its loopback address to the browser on this PC.
+services:
+  livekit:
+    command: ["--config", "/rtc.yaml", "--rtc.enable_loopback_candidate"]
+    ports: !override
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
