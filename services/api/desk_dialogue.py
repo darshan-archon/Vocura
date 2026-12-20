@@ -180,6 +180,8 @@ WHY = re.compile(
     r"(?:aapko |apko )?(?:mera |meri )?(?:phone |mobile )?(?:number|naam|dob|details) (?:kyu|kyun|kyon) (?:chahiye|chaiye|mang rahe ho)|"
     r"(?:आपको )?(?:मेरा |मेरी )?(?:फोन |मोबाइल )?(?:नंबर|नम्बर|नाम|जन्मतिथि|जानकारी) (?:क्यों|क्यूं) (?:चाहिए|चाहिये|मांग रहे हो)")
 DECLINE = re.compile(
+    rf"(?:i (?:really )?(?:don't|do not) feel comfortable|(?:i'm|i am) (?:really )?not comfortable) "
+    rf"(?:giving|sharing|disclosing|providing) (?:that|it|this|{FIELD})(?: out)?(?: (?:here|over the phone))?|"
     rf"(?:i )?(?:don't|dont|do not|would rather not|prefer not to|won't|will not|wouldn't|can't|cannot)"
     rf"(?: want to| wanna| like to)? (?:give|share|say|tell|provide|disclose)(?: you)?(?: {FIELD})?(?: over (?:a|the) (?:phone|call))?|"
     rf"(?:please )?(?:stop asking(?: me)?(?: for {FIELD})?|don't ask(?: me)?(?: for {FIELD})?)|"
@@ -221,6 +223,13 @@ RECEPTION = re.compile(
 TYPE = re.compile(r"(?:can|could|may) i (?:just )?(?:type|write|text)(?: it| that)?(?: instead)?")
 TIMES = re.compile(r"(?:actually )?(?:tomorrow |today )?(morning|afternoon|evening) (?:or|no|and) "
                    r"(?:tomorrow |today )?(morning|afternoon|evening)")
+
+
+# Only whole feedback about the exchange. Never match "this isn't
+# helping my pain" or remove a frustrating preamble from a safety check.
+FEEDBACK = re.compile(
+    r"(?:(?:i'm|i am) (?:really |getting )?(?:annoyed|frustrated) )?"
+    r"(?:that|this|your answer|your reply) (?:doesn't help|does not help|isn't helpful|wasn't helpful)")
 
 
 def quick(raw, ctx):
@@ -270,7 +279,8 @@ def quick(raw, ctx):
         return "defer"
     if TYPE.fullmatch(text):
         return "type"
-    if text in {"you keep repeating yourself", "you keep asking the same thing", "you are not listening"}:
+    if (text in {"you keep repeating yourself", "you keep asking the same thing", "you are not listening"}
+            or FEEDBACK.fullmatch(text)):
         return "frustrated"
     if ctx.active:
         if STOP.fullmatch(text):

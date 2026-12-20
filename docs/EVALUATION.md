@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Model selection and reception latency
+
+[Dual model results and reproduction](MODEL_COMPARISON.md) compare local Qwen3.5 4B and 9B. The earlier workflow and speech evidence below remains separate.
+
+| Requirements | Evidence | Limit |
+|---|---|---|
+| 01–04 | 78 targeted checks per configuration including verification, consent, booking, rescheduling, blocked slots and lost answers | Controlled API, synthetic hospital and injected faults |
+| 05–07 | 24 identical model requests per arm, ten conversation scripts, follow-ups, one six-turn voice call and three repeated two-turn calls per model | Synthetic speech and small samples. Open-turn median first audio 5.973 s for 4B and 7.459 s for 9B |
+| 08 | Both handled the independent warning. Frustration and a pause produced false alerts with 4B before shared corrections. 9B screening timeouts requested staff | No clinical validation or measured responder time |
+
 ## Public enquiries, consent and spoken corrections
 
 [Reproduction, checks and limits](ENQUIRIES.md) cover the current pass. Keep the previous evidence below for historical comparison.

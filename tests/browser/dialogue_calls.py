@@ -2,6 +2,7 @@
 import asyncio
 import os
 import sys
+import time
 
 import httpx
 
@@ -100,6 +101,10 @@ async def run(hindi, continuity=False, *, schedule=False, short_payment=False, s
                 print("Sending", index + 1, flush=True)
                 sample = audio(voice, text) if isinstance(text, str) else text
                 heard = await emit(caller, sample, expected, timeout=32)
+                # Both containers share the same VM clock. Allows pairing
+                # the end of sent audio with turns.at + turns.ms in the API.
+                print("input_end_epoch", round(time.time() - asyncio.get_running_loop().time()
+                                                + caller.input_end, 3), flush=True)
                 if short_pain and index == 4:
                     assert not any(token in heard.lower() for token in ("cash", "upi", "cards"))
                     if "health concern" in heard.lower():

@@ -18,13 +18,13 @@ insurance registration registration_policy booking_policy cancellation_policy fo
 referral_papers report_collection billing_process""".split())
 ACTS = frozenset("""why next help decline anonymous pause decide frustrated family type
 departments offtopic unknown person alternatives explain progress guide orient recap""".lower().split())
-MODELS = {"qwen3.5:4b", "qwen2.5:3b"}
+MODELS = model_gate.SUPPORTED | {"qwen2.5:3b"}
 
 
 def model():
     # Never allow caller-supplied URLs/models. Only the configured local gateway.
-    name = os.getenv("VOCURA_DIALOGUE_MODEL", "qwen3.5:4b")
-    return name if name in MODELS else "qwen3.5:4b"
+    name = os.getenv("VOCURA_DIALOGUE_MODEL")
+    return name if name in MODELS else model_gate.model()
 
 
 def index(db, language, text, recent):
@@ -191,7 +191,7 @@ def options(text, evidence):
     if re.search(r"\b(?:whose|family|mine|relative|behalf|mother|father|son|daughter)\b|परिवार",text):
         allowed.add("family")
     if re.search(r"\b(?:personal|anonymous|privac\w*|number|phone|type|sharing|share|details|"
-                 r"why|data|refuse|information|disclose|give|rather not)\b|नंबर|निजी|नहीं", text):
+                 r"why|data|refuse|information|disclose|give|giving|disclosing|comfortable|rather not)\b|नंबर|निजी|नहीं", text):
         allowed.update({"why", "decline", "anonymous", "alternatives", "type"})
     if evidence.get("clarify"):
         allowed.intersection_update({"unknown", "help", "pause", "person"})

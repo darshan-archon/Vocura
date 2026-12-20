@@ -154,7 +154,7 @@ def pick(question, options):
     """The model's choice of passage for a question: an option id, or 0 for none."""
     selection = {"type": "integer", "enum": list(range(len(options) + 1))}
     result = model_gate.chat(verify=ollama_tls(), priority=model_gate.GUIDE, body={
-        "model": "qwen3.5:4b", "think": False, "stream": False, "format": selection,
+        "model": model_gate.model(), "think": False, "stream": False, "format": selection,
         "options": {"temperature": 0, "num_predict": 8},
         "messages": [
             # Callers ask casually ("where do I leave my car?"); the examples stop the model refusing those.

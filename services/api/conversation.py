@@ -264,7 +264,7 @@ def language_request(text):
     return "hi-IN" if match["lang"] in ("hindi", "हिंदी", "हिन्दी") else "en-IN"
 
 PAUSE = re.compile(
-    r"(?:please )?(?:(?:can you |could you )?(?:give me |wait |hold on |just )?"
+    r"(?:please )?(?:(?:i (?:just )?need |(?:can you |could you )?(?:give me |wait |hold on |just )?)"
     r"(?:a|one) (?:second|sec|minute|moment)|hang on|hold on|let me check|"
     r"(?:ek|एक) (?:minute|second|मिनट|सेक(?:े?ं{1,2}ड|े(?:न|ण)?ड|ण्ड))(?: रुकिए| रुको| ruko| rukiye)?"
     r")(?: please| प्लीज| प्लीज़)?")

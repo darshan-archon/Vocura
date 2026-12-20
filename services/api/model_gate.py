@@ -262,11 +262,22 @@ def snapshot():
             "model_p50_s": percentile(took, .5), "model_p95_s": percentile(took, .95)}
 
 
-def warm(model="qwen3.5:4b"):
+DEFAULT_MODEL = "qwen3.5:4b"
+SUPPORTED = {DEFAULT_MODEL, "qwen3.5:9b"}
+
+
+def model():
+    name = os.getenv("VOCURA_MODEL") or DEFAULT_MODEL
+    if name not in SUPPORTED:
+        raise ValueError("Unsupported VOCURA_MODEL")
+    return name
+
+
+def warm(name=None):
     """Load the model when the API starts, so the first caller is not the one who waits for it to load."""
     try:
         with httpx.Client(timeout=120) as client:
-            client.post(os.environ["OLLAMA_URL"] + "/api/chat", json={"model": model, "messages": [],
+            client.post(os.environ["OLLAMA_URL"] + "/api/chat", json={"model": name or model(), "messages": [],
                                                                      "keep_alive": KEEP_ALIVE})
     except (httpx.HTTPError, KeyError):
         pass  # the first real request reports the model as unavailable, as before
