@@ -27,8 +27,24 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.call = str(uuid4())
         self.room = SimpleNamespace(name=self.call,remote_participants={})
         self.agent = Receptionist(self.room,"en-IN",Mock())
+        # The media unit tests simulate delivery. No background HTTP tasks
+        # may escape their fake transport or contact the running API.
+        self.agent.receipt = Mock()
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
+
+    async def test_playback_telemetry_contains_only_turn_and_phase(self):
+        agent = Receptionist(self.room, "en-IN", Mock())
+        tid = str(uuid4())
+        post = AsyncMock(return_value=Mock())
+        with patch.dict("os.environ", SERVICE_TOKEN="fixture"), patch("worker.httpx.AsyncClient") as client:
+            client.return_value.__aenter__.return_value.post = post
+            agent.receipt(tid, "interrupted")
+            await asyncio.gather(*agent.receipts)
+        post.assert_awaited_once_with(f"http://api:8000/internal/calls/{self.call}/playback",
+                                     headers={"X-Service-Token": "fixture"},
+                                     json={"turn_id": tid, "phase": "interrupted"})
+        self.assertFalse(agent.receipts)
 
     def test_aside_changes_endpointing_without_releasing_private_audio(self):
         agent = self.agent

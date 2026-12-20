@@ -6,6 +6,7 @@ import re
 import audit
 import dialogue_state as state
 import knowledge
+import reception
 import model_gate
 from speech_rules import surface
 
@@ -213,10 +214,15 @@ def propose(text, context):
                   "No facts, identifying details or confirmation. " + goal + " " + system)
         if context.get("language") == "hi-IN":
             prompt = "अस्पताल के रिसेप्शन पर आप एक छोटा सवाल पूछें। कोई निजी जानकारी न पूछें। " + goal
-        question = draft({"type": "string"}, prompt, text, 35)
+        if context.get("separate"):
+            prompt = "Several patients. Ask whose visit to discuss first in " + (
+                "Hindi (Devanagari)." if context["language"] == "hi-IN" else "English.") + " No names or private details."
+        question = draft({"type": "string"}, prompt, reception.message(text, context), 35)
         if not isinstance(question, str):
             raise ValueError("Expected a question")
         return ["unknown"], question, None
+    if "memory" in context:
+        return reception.compose(text, context, topics, system, draft)
     selecting = bool(available)
     limit = min(3, len(available) + 1) if selecting else 1
     # A single structured response for each remaining open turn. A read
@@ -312,15 +318,21 @@ def mentions(raw):
     raw = REPLACEMENT.split(raw)[-1]
     found = {key: m.start() for key, pattern in WORDS.items()
              if (m := pattern.search(raw)) and not CORRECTION.search(raw[:m.start()])}
+    # A separate fee question can accompany another question. Parking
+    # charges and consultation fees are different, even on the same call.
+    fee = re.search(r"(?:^|\b(?:aur|and|plus) )(?:opd )?fees?(?= (?:and|aur|plus|batao)|$)", raw)
+    if fee and re.search(r"\b(?:aur|and|plus)\b", raw):
+        found["consultation_fee"] = fee.start()
     if "arrival" in found and "directions" in found and re.search(r"\bget(?:ting)? (?:there|here) early\b", raw):
         del found["directions"]
     if "documents" in found:
         specific = "followup_papers" if FOLLOWUP.search(raw) else "referral_papers" if REFERRAL.search(raw) else ""
         if specific:
             found[specific] = found.pop("documents")
+    # An outpatient visit for a family member is not an accompaniment policy.
     if (match := PARTY.search(raw)) and COMPANY.search(raw) and not re.search(
             r"\b(?:not|without|on behalf|book|record|number|instead|details|reports?|cannot|unable|difficulty|"
-            r"manage|leave|pick up|appointment|when|visiting hours)\b|can't", raw):
+            r"manage|leave|pick up|appointment|when|visiting hours|prefer\w*|morning|afternoon|evening)\b|can't", raw):
         found.setdefault("companions", match.start())
     if (match := PAY_BY.search(raw)) and PAYMENT.search(raw) and not re.search(
             r"\b(?:insurance|identity|id|health|not|forgot|lost|without)\b", raw):

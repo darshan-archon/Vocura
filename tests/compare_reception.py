@@ -40,11 +40,39 @@ FOLLOWUP = {
 }
 
 
+STORIES = {
+    "planning": ["Book an appointment", "I'm trying to figure out the logistics for my mother",
+                 "We are both struggling to figure it out", "Could we bring a companion?",
+                 "I don't feel comfortable reading that out", "Where could I leave my car?"],
+    "unclear": ["I'm new to all this and feel a bit lost",
+                "I have no idea how to organise everything", "Could we talk about the paperwork?"],
+    "family": ["My dad prefers an afternoon visit but my mother wants a morning one",
+               "I meant the appointment for my mother", "Where do we go for coffee while we wait?"],
+    "hindi": ["Hindi please", "मुझे एक बात समझ में नहीं आ रही है", "पार्किंग कहाँ है"],
+    "mixed": ["Mujhe appointment chahiye", "number nahi dena chahta", "fees aur parking batao"],
+    "policy": ["Are emotional support dogs allowed in the waiting room?"],
+}
+
+
+FOCUSED = {
+    "policy": STORIES["policy"],
+    "planning": STORIES["planning"],
+    "privacy": ["Book an appointment", "I really don’t feel comfortable giving that out", "What should I bring?"],
+    "family": STORIES["family"],
+}
+
+
 def run():
-    assert __debug__ and os.environ["PGPASSWORD"].startswith("isolated-")
-    assert os.getenv("LIVEKIT_API_KEY") == "recovery" and os.getenv("HOSPITAL_API_URL") == "http://hospital:8100"
+    if not (__debug__ and os.getenv("PGPASSWORD", "").startswith("isolated-") and
+            os.getenv("LIVEKIT_API_KEY") == "recovery" and
+            os.getenv("HOSPITAL_API_URL") == "http://hospital:8100"):
+        raise RuntimeError("Requires isolated stack with synthetic hospital")
     with httpx.Client(base_url="http://localhost:8000", timeout=35) as client, psycopg.connect(autocommit=True) as db:
         cases = FOLLOWUP if '--followup' in sys.argv else CASES
+        if "--stories" in sys.argv:
+            cases = STORIES
+        elif "--focused" in sys.argv:
+            cases = FOCUSED
         for scenario, lines in cases.items():
             call = client.post("/api/calls", json={}).raise_for_status().json()
             try:
@@ -66,7 +94,9 @@ def run():
                     print(json.dumps(dict(model=model_gate.model(), scenario=scenario, turn=i, text=text,
                                           answer=result["reply"], ms=ms, stage=stage, digits=length, errors=errors,
                                           staff=staff, urgent=result["triage"], dispatch=meta.get("dispatch"),
-                                          topics=meta.get("topics")), ensure_ascii=False), flush=True)
+                                          topics=meta.get("topics"), author=meta.get("author"),
+                                          context_ms=meta.get("context_ms"), recovery=meta.get("recovery"),
+                                          context_turns=meta.get("context_turns"), tool=meta.get("tool")), ensure_ascii=False), flush=True)
                     if staff:
                         break
             finally:

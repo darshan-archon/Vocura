@@ -277,9 +277,16 @@ NAME_LEAD = re.compile(r"^(?:no|nahi|नहीं)?,?\s*(?:call me|my name is|th
                        r"the patient is|it'?s|it is|मेरा नाम|उनका नाम|मरीज का नाम|नाम)\s+", re.IGNORECASE)
 
 
+# A clinician's title is ambiguous during both initial entry and correction.
+# Ask for the patient's own name without the title before storing anything.
+CLINICIAN_TITLE = re.compile(r"(?:dr|doctor|doc|डॉ|डॉक्टर|डाक्टर)\.?(?:\s|$)", re.I)
+
+
 def full_name(words):
     """A name said on its own or as 'my name is ...' / 'the name is ...' / 'it's ...'."""
     text = NAME_LEAD.sub("", words.strip())
+    if CLINICIAN_TITLE.match(text):
+        return None
     text = re.sub(r"\s+(?:है|हैं|please)$", "", text)
     parts = text.split()
     if not 1 <= len(parts) <= 4 or any(

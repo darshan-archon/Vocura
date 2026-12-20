@@ -7,9 +7,9 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
     "api": ("main.py", "handoff_recovery.py", "exploring.py", "public_schedule.py", "audit.py", "redact.py", "model_memory.py", "model_gate.py", "speech_rules.py", "hindi.py", "hindi_replies.txt", "safety.py",
-            "routing.py", "desk_dialogue.py", "dialogue_state.py", "dialogue_tools.py", "knowledge.py", "retention.py", "conversation.py", "natural.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql"),
+            "routing.py", "reception.py", "reception_memory.py", "desk_dialogue.py", "dialogue_state.py", "dialogue_tools.py", "knowledge.py", "retention.py", "conversation.py", "natural.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql"),
     "hospital": ("app.py",),
-    "voice": ("worker.py", "hinglish.py", "outcome.py", "acoustics.py", "local_speech.py", "free_speech.py",
+    "voice": ("worker.py", "hinglish.py", "outcome.py", "acoustics.py", "local_speech.py", "decode_ahead.py", "free_speech.py",
               "overlap_audio.py", "sarvam_rest.py", "providers.py", "phone.py"),
 }
 API_FLAGS = ("VOCURA_MODEL", "VOCURA_DIALOGUE_MODEL", "MAX_ACTIVE_CALLS", "MODEL_CONCURRENCY", "MODEL_WAIT_SECONDS", "MODEL_TURN_SECONDS",

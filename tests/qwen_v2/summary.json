@@ -1,0 +1,756 @@
+{
+  "3": {
+    "model": "qwen2.5:3b",
+    "hospital_rows": [
+      1
+    ],
+    "runner": {
+      "peak_process_tree_RSS_GB": 2.3,
+      "core_equivalents": {
+        "n": 193,
+        "median": 0.0,
+        "p95": 7.85,
+        "max": 8.11
+      },
+      "observed_seconds": 103.3,
+      "core_seconds": 291.2,
+      "low_available_GB": 0.76,
+      "residency": [
+        [
+          "qwen2.5:3b",
+          2168371280,
+          0,
+          4096
+        ]
+      ]
+    },
+    "cold": {
+      "model": "qwen2.5:3b",
+      "rep": 0,
+      "i": 0,
+      "first": 5236,
+      "ms": 5612,
+      "count": 6,
+      "eval": 385510000,
+      "load": 3087118200,
+      "output": "{\"intent\":\"book\"}"
+    },
+    "warm_first": {
+      "n": 11,
+      "median": 133,
+      "p95": 2321,
+      "max": 2321
+    },
+    "warm_finish": {
+      "n": 11,
+      "median": 1057,
+      "p95": 3250,
+      "max": 3250
+    },
+    "warm_tps": {
+      "n": 11,
+      "median": 14.85,
+      "p95": 34.64,
+      "max": 34.64
+    },
+    "ollama_ms": {
+      "n": 51,
+      "median": 555.36,
+      "p95": 3053.09,
+      "max": 3955.11
+    },
+    "ollama_tps": {
+      "n": 51,
+      "median": 19.42,
+      "p95": 22.42,
+      "max": 33.32
+    },
+    "ollama_outcomes": {
+      "200": 51
+    },
+    "single": {
+      "http": {
+        "n": 90,
+        "median": 32.0,
+        "p95": 2997,
+        "max": 4706
+      },
+      "dispatched": {
+        "n": 24,
+        "median": 1132.5,
+        "p95": 4019,
+        "max": 4706
+      },
+      "recovery": {
+        "subject": 1,
+        "invalid": 4
+      },
+      "dispatch_results": {
+        "answered": 28,
+        "error": 5
+      },
+      "source": {
+        "backend": 51,
+        "guide": 35,
+        "model+tools": 2,
+        "model": 2
+      },
+      "staff": 2,
+      "urgent": 1,
+      "errors": 0
+    },
+    "distinct": {
+      "http": {
+        "n": 11,
+        "median": 1236,
+        "p95": 4984,
+        "max": 4984
+      },
+      "dispatched": {
+        "n": 11,
+        "median": 1236,
+        "p95": 4984,
+        "max": 4984
+      },
+      "recovery": {
+        "unavailable": 4
+      },
+      "dispatch_results": {
+        "answered": 13,
+        "error": 4
+      },
+      "source": {
+        "backend": 7,
+        "guide": 2,
+        "model": 1,
+        "model+tools": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "repeated": {
+      "http": {
+        "n": 22,
+        "median": 80.0,
+        "p95": 637,
+        "max": 637
+      },
+      "dispatched": {
+        "n": 4,
+        "median": 613.0,
+        "p95": 637,
+        "max": 637
+      },
+      "recovery": {},
+      "dispatch_results": {
+        "answered": 3,
+        "shared": 1
+      },
+      "source": {
+        "backend": 22
+      },
+      "staff": 11,
+      "urgent": 11,
+      "errors": 0
+    },
+    "1": {
+      "http": {
+        "n": 1,
+        "median": 730,
+        "p95": 730,
+        "max": 730
+      },
+      "dispatched": {
+        "n": 1,
+        "median": 730,
+        "p95": 730,
+        "max": 730
+      },
+      "recovery": {},
+      "dispatch_results": {
+        "answered": 1
+      },
+      "source": {
+        "backend": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "2": {
+      "http": {
+        "n": 2,
+        "median": 942.0,
+        "p95": 1183,
+        "max": 1183
+      },
+      "dispatched": {
+        "n": 2,
+        "median": 942.0,
+        "p95": 1183,
+        "max": 1183
+      },
+      "recovery": {
+        "unavailable": 1
+      },
+      "dispatch_results": {
+        "answered": 2,
+        "error": 1
+      },
+      "source": {
+        "backend": 1,
+        "guide": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "3": {
+      "http": {
+        "n": 3,
+        "median": 1236,
+        "p95": 4254,
+        "max": 4254
+      },
+      "dispatched": {
+        "n": 3,
+        "median": 1236,
+        "p95": 4254,
+        "max": 4254
+      },
+      "recovery": {},
+      "dispatch_results": {
+        "answered": 4
+      },
+      "source": {
+        "backend": 2,
+        "model": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "5": {
+      "http": {
+        "n": 5,
+        "median": 1855,
+        "p95": 4984,
+        "max": 4984
+      },
+      "dispatched": {
+        "n": 5,
+        "median": 1855,
+        "p95": 4984,
+        "max": 4984
+      },
+      "recovery": {
+        "unavailable": 3
+      },
+      "dispatch_results": {
+        "answered": 6,
+        "error": 3
+      },
+      "source": {
+        "backend": 3,
+        "guide": 1,
+        "model+tools": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "audio": [
+      {
+        "trial": 0,
+        "i": 0,
+        "first": 2700,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 37,
+        "dispatch": [],
+        "source": "backend",
+        "recovery": null,
+        "endpoint_to_stt": 655,
+        "stt": 1696,
+        "tts_first_pcm": 149,
+        "pcm_to_receiver": 132
+      },
+      {
+        "trial": 0,
+        "i": 1,
+        "first": 4848,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 1298,
+        "dispatch": [
+          {
+            "ms": 1214,
+            "outcome": "answered",
+            "purpose": "dialogue"
+          }
+        ],
+        "source": "model",
+        "recovery": null,
+        "endpoint_to_stt": 1622,
+        "stt": 1494,
+        "tts_first_pcm": 230,
+        "pcm_to_receiver": 175
+      },
+      {
+        "trial": 1,
+        "i": 0,
+        "first": 2286,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 25,
+        "dispatch": [],
+        "source": "backend",
+        "recovery": null,
+        "endpoint_to_stt": 653,
+        "stt": 1352,
+        "tts_first_pcm": 119,
+        "pcm_to_receiver": 117
+      },
+      {
+        "trial": 1,
+        "i": 1,
+        "first": 4478,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 919,
+        "dispatch": [
+          {
+            "ms": 858,
+            "outcome": "answered",
+            "purpose": "dialogue"
+          }
+        ],
+        "source": "model",
+        "recovery": null,
+        "endpoint_to_stt": 1617,
+        "stt": 1623,
+        "tts_first_pcm": 196,
+        "pcm_to_receiver": 97
+      },
+      {
+        "trial": 1,
+        "i": 2,
+        "first": 2050,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 23,
+        "dispatch": [],
+        "source": "guide",
+        "recovery": null,
+        "endpoint_to_stt": 499,
+        "stt": 1251,
+        "tts_first_pcm": 133,
+        "pcm_to_receiver": 126
+      },
+      {
+        "trial": 1,
+        "i": 3,
+        "first": 2386,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 30,
+        "dispatch": [],
+        "source": "guide",
+        "recovery": null,
+        "endpoint_to_stt": 605,
+        "stt": 1450,
+        "tts_first_pcm": 148,
+        "pcm_to_receiver": 129
+      }
+    ]
+  },
+  "4": {
+    "model": "qwen3.5:4b",
+    "hospital_rows": [
+      1
+    ],
+    "runner": {
+      "peak_process_tree_RSS_GB": 4.38,
+      "core_equivalents": {
+        "n": 342,
+        "median": 7.56,
+        "p95": 7.99,
+        "max": 8.14
+      },
+      "observed_seconds": 183.1,
+      "core_seconds": 915.0,
+      "low_available_GB": 0.68,
+      "residency": [
+        [
+          "qwen3.5:4b",
+          3146734631,
+          0,
+          4096
+        ]
+      ]
+    },
+    "cold": {
+      "model": "qwen3.5:4b",
+      "rep": 0,
+      "i": 0,
+      "first": 8125,
+      "ms": 8612,
+      "count": 6,
+      "eval": 494196000,
+      "load": 4858372800,
+      "output": "{\"intent\":\"book\"}"
+    },
+    "warm_first": {
+      "n": 11,
+      "median": 259,
+      "p95": 3375,
+      "max": 3375
+    },
+    "warm_finish": {
+      "n": 11,
+      "median": 1591,
+      "p95": 3508,
+      "max": 3508
+    },
+    "warm_tps": {
+      "n": 11,
+      "median": 10.18,
+      "p95": 22.01,
+      "max": 22.01
+    },
+    "ollama_ms": {
+      "n": 54,
+      "median": 3554.45,
+      "p95": 3983.9,
+      "max": 4211.23
+    },
+    "ollama_tps": {
+      "n": 54,
+      "median": 13.15,
+      "p95": 15.55,
+      "max": 18.38
+    },
+    "ollama_outcomes": {
+      "200": 54,
+      "ReadTimeout": 1
+    },
+    "single": {
+      "http": {
+        "n": 90,
+        "median": 32.0,
+        "p95": 6717,
+        "max": 7847
+      },
+      "dispatched": {
+        "n": 24,
+        "median": 3809.0,
+        "p95": 7740,
+        "max": 7847
+      },
+      "recovery": {
+        "subject": 1
+      },
+      "dispatch_results": {
+        "answered": 32,
+        "error": 1
+      },
+      "source": {
+        "backend": 49,
+        "guide": 35,
+        "model+tools": 2,
+        "model": 4
+      },
+      "staff": 2,
+      "urgent": 1,
+      "errors": 0
+    },
+    "distinct": {
+      "http": {
+        "n": 11,
+        "median": 7536,
+        "p95": 14091,
+        "max": 14091
+      },
+      "dispatched": {
+        "n": 11,
+        "median": 7536,
+        "p95": 14091,
+        "max": 14091
+      },
+      "recovery": {
+        "unavailable": 4
+      },
+      "dispatch_results": {
+        "answered": 9,
+        "error": 3,
+        "skipped": 3
+      },
+      "source": {
+        "backend": 8,
+        "guide": 3
+      },
+      "staff": 2,
+      "urgent": 0,
+      "errors": 0
+    },
+    "repeated": {
+      "http": {
+        "n": 22,
+        "median": 119.0,
+        "p95": 4483,
+        "max": 5899
+      },
+      "dispatched": {
+        "n": 14,
+        "median": 993.5,
+        "p95": 5899,
+        "max": 5899
+      },
+      "recovery": {
+        "unavailable": 7
+      },
+      "dispatch_results": {
+        "answered": 8,
+        "shared": 2,
+        "error": 7
+      },
+      "source": {
+        "backend": 18,
+        "model+tools": 4
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "1": {
+      "http": {
+        "n": 1,
+        "median": 4295,
+        "p95": 4295,
+        "max": 4295
+      },
+      "dispatched": {
+        "n": 1,
+        "median": 4295,
+        "p95": 4295,
+        "max": 4295
+      },
+      "recovery": {},
+      "dispatch_results": {
+        "answered": 1
+      },
+      "source": {
+        "backend": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "2": {
+      "http": {
+        "n": 2,
+        "median": 6072.5,
+        "p95": 8013,
+        "max": 8013
+      },
+      "dispatched": {
+        "n": 2,
+        "median": 6072.5,
+        "p95": 8013,
+        "max": 8013
+      },
+      "recovery": {
+        "unavailable": 1
+      },
+      "dispatch_results": {
+        "answered": 2,
+        "error": 1
+      },
+      "source": {
+        "backend": 1,
+        "guide": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "3": {
+      "http": {
+        "n": 3,
+        "median": 7394,
+        "p95": 11059,
+        "max": 11059
+      },
+      "dispatched": {
+        "n": 3,
+        "median": 7394,
+        "p95": 11059,
+        "max": 11059
+      },
+      "recovery": {
+        "unavailable": 1
+      },
+      "dispatch_results": {
+        "answered": 3,
+        "skipped": 1
+      },
+      "source": {
+        "backend": 2,
+        "guide": 1
+      },
+      "staff": 0,
+      "urgent": 0,
+      "errors": 0
+    },
+    "5": {
+      "http": {
+        "n": 5,
+        "median": 11473,
+        "p95": 14091,
+        "max": 14091
+      },
+      "dispatched": {
+        "n": 5,
+        "median": 11473,
+        "p95": 14091,
+        "max": 14091
+      },
+      "recovery": {
+        "unavailable": 2
+      },
+      "dispatch_results": {
+        "answered": 3,
+        "skipped": 2,
+        "error": 2
+      },
+      "source": {
+        "guide": 1,
+        "backend": 4
+      },
+      "staff": 2,
+      "urgent": 0,
+      "errors": 0
+    },
+    "audio": [
+      {
+        "trial": 0,
+        "i": 0,
+        "first": 2315,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 24,
+        "dispatch": [],
+        "source": "backend",
+        "recovery": null,
+        "endpoint_to_stt": 624,
+        "stt": 1383,
+        "tts_first_pcm": 134,
+        "pcm_to_receiver": 131
+      },
+      {
+        "trial": 0,
+        "i": 1,
+        "first": 6108,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 2362,
+        "dispatch": [
+          {
+            "ms": 2288,
+            "outcome": "answered",
+            "purpose": "dialogue"
+          }
+        ],
+        "source": "model",
+        "recovery": null,
+        "endpoint_to_stt": 1650,
+        "stt": 1769,
+        "tts_first_pcm": 229,
+        "pcm_to_receiver": 74
+      },
+      {
+        "trial": 1,
+        "i": 0,
+        "first": 2268,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 23,
+        "dispatch": [],
+        "source": "backend",
+        "recovery": null,
+        "endpoint_to_stt": 587,
+        "stt": 1373,
+        "tts_first_pcm": 137,
+        "pcm_to_receiver": 128
+      },
+      {
+        "trial": 1,
+        "i": 1,
+        "first": 5192,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 1576,
+        "dispatch": [
+          {
+            "ms": 1525,
+            "outcome": "answered",
+            "purpose": "dialogue"
+          }
+        ],
+        "source": "model",
+        "recovery": null,
+        "endpoint_to_stt": 1651,
+        "stt": 1661,
+        "tts_first_pcm": 210,
+        "pcm_to_receiver": 73
+      },
+      {
+        "trial": 1,
+        "i": 2,
+        "first": 2175,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 23,
+        "dispatch": [],
+        "source": "guide",
+        "recovery": null,
+        "endpoint_to_stt": 575,
+        "stt": 1286,
+        "tts_first_pcm": 138,
+        "pcm_to_receiver": 130
+      },
+      {
+        "trial": 1,
+        "i": 3,
+        "first": 2223,
+        "matches": 1,
+        "recognitions": 1,
+        "hold": false,
+        "api": 21,
+        "dispatch": [],
+        "source": "guide",
+        "recovery": null,
+        "endpoint_to_stt": 593,
+        "stt": 1332,
+        "tts_first_pcm": 127,
+        "pcm_to_receiver": 131
+      }
+    ]
+  },
+  "unpaired": [],
+  "matched_inputs": 126,
+  "same_answers": 103,
+  "identical_request_bodies_excluding_tag": 47
+}

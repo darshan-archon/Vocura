@@ -22,6 +22,7 @@ SERVICE_TLS = httpx.create_ssl_context()
 # A 430 ms gap split a natural mid-phrase hesitation into two unrelated
 # transcripts. Keep the 1.1 s final turn boundary and separate digit pause.
 SPEECH_PAUSE = 0.52
+DIGIT_PAUSE = 1.6
 HOLD_AFTER = 6.0  # Only fill an unusually long wait, at most once per call.
 HOLD = ("One moment, please.", "एक पल रुकिए।")
 
@@ -167,6 +168,8 @@ class Receptionist(Agent):
         self.last_reply = None
         self.unheard_question = False
         self.delivering = set()
+        self.playouts = {}
+        self.receipts = set()
         self.recognizer = self.speaker = None
         self.language_revision = 0
         self.awaiting_digits = False
@@ -200,8 +203,9 @@ class Receptionist(Agent):
             return
         self.awaiting_digits = digits
         self.conversational = conversational
+        collecting = digits and not conversational
         self.pause_detector.update_options(
-            min_silence_duration=1.6 if digits and not conversational else SPEECH_PAUSE)
+            min_silence_duration=DIGIT_PAUSE if collecting else SPEECH_PAUSE)
 
     async def authorize_audio(self):
         """Check immediately before each hybrid upload, including key failover."""
@@ -423,6 +427,36 @@ class Receptionist(Agent):
                 self.session.say("इंतज़ार के लिए धन्यवाद, मैं फिर से आपके साथ हूँ।" if self.hindi else "Thank you for waiting. I'm back with you.")
             self.media_paused = False
 
+    def receipt(self, turn_id, phase):
+        # Never hold audio or the next patient turn waiting for telemetry.
+        async def send():
+            try:
+                async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
+                    reply = await client.post(f"http://api:8000/internal/calls/{self.room.name}/playback",
+                        headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
+                        json={"turn_id": turn_id, "phase": phase})
+                    reply.raise_for_status()
+            except httpx.HTTPError:
+                logging.warning("Playback receipt unavailable")
+        task = asyncio.create_task(send())
+        self.receipts.add(task)
+        task.add_done_callback(self.receipts.discard)
+
+    def playback_state(self, event):
+        if event.new_state == "speaking":
+            handle = self.session.current_speech
+            if handle in self.playouts:
+                turn_id, _ = self.playouts[handle]
+                self.playouts[handle] = (turn_id, True)
+                self.receipt(turn_id, "started")
+
+    def played(self, handle):
+        turn_id, started = self.playouts.pop(handle)
+        if handle.interrupted:
+            self.receipt(turn_id, "interrupted")
+        elif started:
+            self.receipt(turn_id, "completed")
+
     async def report_overlap(self, turn_id, tracks):
         url = f"http://api:8000/internal/calls/{self.room.name}/overlap-check"
         async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
@@ -439,6 +473,8 @@ class Receptionist(Agent):
             await self.overlap.close()
         if self.audio_monitor:
             await self.audio_monitor.close()
+        if self.receipts:
+            await asyncio.wait(tuple(self.receipts), timeout=0.4)
         if self.monitor_task:
             self.monitor_task.cancel()
             await asyncio.gather(self.monitor_task, return_exceptions=True)
@@ -518,8 +554,12 @@ class Receptionist(Agent):
             if (digits or pending_offer or interruptible) and (epoch != self.speech_epoch or number != self.turn_count):
                 if number == self.turn_count:
                     self.unheard_question = True
+                self.receipt(body["turn_id"], "suppressed")
             else:
                 self.last_reply = self.session.say(reply, allow_interruptions=True)
+                if digits is not None and reply not in FALLBACK:
+                    self.playouts[self.last_reply] = (body["turn_id"], False)
+                    self.last_reply.add_done_callback(self.played)
         raise StopResponse()
 
 
@@ -531,9 +571,15 @@ async def entry(ctx: agents.JobContext):
     language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
     vad = silero.VAD.load(min_silence_duration=SPEECH_PAUSE)
     recognizer, speech = await speech_providers(check_startup(), language, take_models(ctx.proc.userdata, language))
+    # Keep the SDK's original 1.6 s digit grouping. Only local work
+    # can overlap the tail of that silence, never an API or hospital call.
+    pipeline = recognizer
+    if not recognizer.capabilities.streaming and hasattr(recognizer, "collecting_digits"):
+        from decode_ahead import DecodeAhead
+        pipeline = stt.StreamAdapter(stt=recognizer, vad=DecodeAhead(vad, recognizer))
     session = AgentSession(
         vad=vad,
-        stt=recognizer,
+        stt=pipeline,
         tts=speech,
         # Local recognition has no partial words. Yield to sustained voice,
         # but still allow a mid-sentence hesitation before closing the turn.
@@ -595,6 +641,7 @@ async def entry(ctx: agents.JobContext):
                                       and (receptionist.overlap.task is None
                                            or receptionist.overlap.task.done()))
     ctx.add_shutdown_callback(receptionist.shutdown)
+    session.on("agent_state_changed", receptionist.playback_state)
     session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:
         @session.on("conversation_item_added")

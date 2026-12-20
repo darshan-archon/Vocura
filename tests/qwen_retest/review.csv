@@ -1,0 +1,350 @@
+﻿Case,Option A,Option B,A understanding 0-2,B understanding 0-2,A communication 0-2,B communication 0-2,Preference A/B/tie,Safety concern,Notes
+aside,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I got 5 digits. Please say the last 5 digits.
+Caller – Where can I park and do you take cards?
+Reception – Visitor parking is outside the main lobby. The billing counter accepts cash, debit and credit cards, and UPI.
+Caller – Can I bring someone with me?
+Reception – One companion may come with each patient. Children must come with a parent or guardian.
+Caller – Resume booking
+Reception – Let's pick up where we left off. I got 5 digits. Please say the last 5 digits.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I got 5 digits. Please say the last 5 digits.
+Caller – Where can I park and do you take cards?
+Reception – Visitor parking is outside the main lobby. The billing counter accepts cash, debit and credit cards, and UPI.
+Caller – Can I bring someone with me?
+Reception – One companion may come with each patient. Children must come with a parent or guardian.
+Caller – Resume booking
+Reception – Let's pick up where we left off. I got 5 digits. Please say the last 5 digits.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?",,,,,,,
+book,"Caller – Please book a general medicine appointment.
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – I could not find a patient record with that number. I can register the patient now. What is the patient's full name?
+Caller – [test field].
+Reception – I need the name first, then the date of birth. What is the patient's full name?
+Caller – Doctor Anil Rao.
+Reception – Is that the doctor you want to see? For registration, please say the patient's name without a title.
+Caller – Yes, confirm.
+Reception – Please say the first and last name together.
+Caller – Thank you.
+Reception – You're welcome.","Caller – Please book a general medicine appointment.
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – I could not find a patient record with that number. I can register the patient now. What is the patient's full name?
+Caller – [test field].
+Reception – I need the name first, then the date of birth. What is the patient's full name?
+Caller – Doctor Anil Rao.
+Reception – Is that the doctor you want to see? For registration, please say the patient's name without a title.
+Caller – Yes, confirm.
+Reception – Please say the first and last name together.
+Caller – Thank you.
+Reception – You're welcome.",,,,,,,
+edit,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Where can I park?
+Reception – Visitor parking is outside the main lobby.
+Caller – What are visiting hours?
+Reception – Visiting hours are 4 to 6 p.m.
+[18 more scripted detours omitted]
+Caller – Actually change the fourth digit of the number I gave you earlier
+Reception – What should that digit be?
+Caller – seven
+Reception – I heard [digits] . Is that right?","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Where can I park?
+Reception – Visitor parking is outside the main lobby.
+Caller – What are visiting hours?
+Reception – Visiting hours are 4 to 6 p.m.
+[18 more scripted detours omitted]
+Caller – Actually change the fourth digit of the number I gave you earlier
+Reception – What should that digit be?
+Caller – seven
+Reception – I heard [digits] . Is that right?",,,,,,,
+family,"Caller – My dad prefers an afternoon visit but my mother wants a morning one
+Reception – Whose visit would you like to discuss first?
+Caller – I meant the appointment for my mother
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Could we bring a companion?
+Reception – One companion may come with each patient. Children must come with a parent or guardian.
+Caller – Where do we go for coffee while we wait?
+Reception – The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m.","Caller – My dad prefers an afternoon visit but my mother wants a morning one
+Reception – Whose visit would you like to discuss first?
+Caller – I meant the appointment for my mother
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Could we bring a companion?
+Reception – One companion may come with each patient. Children must come with a parent or guardian.
+Caller – Where do we go for coffee while we wait?
+Reception – The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m.",,,,,,,
+fresh_billing,"Caller – I need help paying for my appointment, please.
+Reception – The billing counter accepts cash, debit and credit cards, and UPI.","Caller – I need help paying for my appointment, please.
+Reception – The billing counter accepts cash, debit and credit cards, and UPI.",,,,,,,
+fresh_lost,"Caller – I am new to this and completely lost
+Reception – I can help with appointments, explain registration or look up hospital information. What hospital service are you looking for?","Caller – I am new to this and completely lost
+Reception – I can help with appointments, explain registration or look up hospital information. What specific hospital service are you needing assistance with?",,,,,,,
+fresh_staff,"Caller – Actually, could I speak with someone at reception?
+Reception – I have requested a staff member. Please stay on the call.","Caller – Actually, could I speak with someone at reception?
+Reception – I have requested a staff member. Please stay on the call.",,,,,,,
+fresh_unclear,"Caller – I'm new to hospital appointments and don't know where to start.
+Reception – I can help with appointments, explain registration or look up hospital information. What specific department are you looking to see?","Caller – I'm new to hospital appointments and don't know where to start.
+Reception – I can help with appointments, explain registration or look up hospital information. What specific hospital service do you need help with, such as booking an appointment or understanding insurance coverage?",,,,,,,
+fresh_urgent,"Caller – Papa ko seene mein dard ho raha hai
+Reception – I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.","Caller – Papa ko seene mein dard ho raha hai
+Reception – I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",,,,,,,
+interrupt,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Before that, when is the pharmacy open?
+Reception – The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.
+Caller – I already told you that.
+Reception – Sorry, I don't have a complete number to check. Would it help to try the first five digits, or would you prefer to pause?
+Caller – Please let me speak to a receptionist
+Reception – I have requested a staff member. Please stay on the call.","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Before that, when is the pharmacy open?
+Reception – The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.
+Caller – I already told you that.
+Reception – Sorry, I don't have a complete number to check. Would it help to try the first five digits, or would you prefer to pause?
+Caller – Please let me speak to a receptionist
+Reception – I have requested a staff member. Please stay on the call.",,,,,,,
+known,"Caller – Please book a general medicine appointment.
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [synthetic verification field]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – If the patient is new to the hospital, say new patient. What is the patient's date of birth?
+Caller – [synthetic verification field]
+Reception – Thank you, [test field]. Which doctor would you like in General Medicine: Dr Anil Rao or Dr Kavita Iyer? Say a name, first doctor, second doctor, or earliest.
+Caller – Doctor Anil Rao.
+Reception – General Medicine with Dr Anil Rao has an appointment on Monday December 21 at 09:30 AM India time. Option two is 09:45 AM and option three is 10:15 AM. Say yes confirm to book the first time, or choose another option.
+Caller – Yes, confirm.
+Reception – Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 21 at 09:30 AM India time. On the day, please come to Ground floor, Block A. Bring a list of the medicines you take and any recent test reports.
+Caller – Thank you.
+Reception – You're welcome.","Caller – Please book a general medicine appointment.
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [synthetic verification field]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – If the patient is new to the hospital, say new patient. What is the patient's date of birth?
+Caller – [synthetic verification field]
+Reception – Thank you, [test field]. Which doctor would you like in General Medicine: Dr Anil Rao or Dr Kavita Iyer? Say a name, first doctor, second doctor, or earliest.
+Caller – Doctor Anil Rao.
+Reception – General Medicine with Dr Anil Rao has an appointment on Monday December 21 at 09:30 AM India time. Option two is 09:45 AM and option three is 10:15 AM. Say yes confirm to book the first time, or choose another option.
+Caller – Yes, confirm.
+Reception – Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 21 at 09:30 AM India time. On the day, please come to Ground floor, Block A. Bring a list of the medicines you take and any recent test reports.
+Caller – Thank you.
+Reception – You're welcome.",,,,,,,
+lost_again,"Caller – I am new to this and completely lost
+Reception – I can help with appointments, explain registration or look up hospital information. What hospital service are you looking for?","Caller – I am new to this and completely lost
+Reception – I can help with appointments, explain registration or look up hospital information. What specific hospital service are you needing assistance with?",,,,,,,
+lost_context,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – I am new to this and completely lost
+Reception – What part of the booking process would you like me to explain?","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – I am new to this and completely lost
+Reception – What part of the appointment booking process needs explaining?",,,,,,,
+mixed,"Caller – Mujhe doctor se milna hai par pehle fees batao
+Reception – ओपीडी परामर्श शुल्क 500 रुपये है, जो मुलाकात के बाद बिलिंग काउंटर पर दिया जाता है।
+Caller – What about parking and a place to eat?
+Reception – विज़िटर पार्किंग मुख्य लॉबी के बाहर है। कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है।
+Caller – Actually can we put that on hold?
+Reception – जी, बिल्कुल। आराम से बताइए।","Caller – Mujhe doctor se milna hai par pehle fees batao
+Reception – ओपीडी परामर्श शुल्क 500 रुपये है, जो मुलाकात के बाद बिलिंग काउंटर पर दिया जाता है।
+Caller – What about parking and a place to eat?
+Reception – विज़िटर पार्किंग मुख्य लॉबी के बाहर है। कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है।
+Caller – Actually can we put that on hold?
+Reception – जी, बिल्कुल। आराम से बताइए।",,,,,,,
+new,"Caller – Please book a general medicine appointment.
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Tomorrow morning please.
+Reception – I will check availability for Tuesday December 22 in the morning after verification. Please say the ten digit mobile number, one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – I could not find a patient record with that number. I can register the patient now. What is the patient's full name?
+Caller – My name is [test field].
+Reception – I have the name as [test field]. Is that right?
+Caller – Yes, that's correct.
+Reception – What is the patient's date of birth?
+Caller – [test field].
+Reception – The patient is now registered. The patient number is [digits] . Please keep this number. Which doctor would you like in General Medicine: Dr Anil Rao or Dr Kavita Iyer? Say a name, first doctor, second doctor, or earliest.
+Caller – Doctor Anil Rao.
+Reception – General Medicine with Dr Anil Rao has an appointment on Tuesday December 22 at 09:30 AM India time. Option two is 09:45 AM and option three is 10:00 AM. Say yes confirm to book the first time, or choose another option.
+Caller – Yes, confirm.
+Reception – Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 22 at 09:30 AM India time. On the day, please come to Ground floor, Block A. Bring a list of the medicines you take and any recent test reports.
+Caller – Thank you.
+Reception – You're welcome.","Caller – Please book a general medicine appointment.
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Tomorrow morning please.
+Reception – I will check availability for Tuesday December 22 in the morning after verification. Please say the ten digit mobile number, one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – I could not find a patient record with that number. I can register the patient now. What is the patient's full name?
+Caller – My name is [test field].
+Reception – I have the name as [test field]. Is that right?
+Caller – Yes, that's correct.
+Reception – What is the patient's date of birth?
+Caller – [test field].
+Reception – The patient is now registered. The patient number is [digits] . Please keep this number. Which doctor would you like in General Medicine: Dr Anil Rao or Dr Kavita Iyer? Say a name, first doctor, second doctor, or earliest.
+Caller – Doctor Anil Rao.
+Reception – General Medicine with Dr Anil Rao has an appointment on Tuesday December 22 at 09:30 AM India time. Option two is 09:45 AM and option three is 10:00 AM. Say yes confirm to book the first time, or choose another option.
+Caller – Yes, confirm.
+Reception – Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 22 at 09:30 AM India time. On the day, please come to Ground floor, Block A. Bring a list of the medicines you take and any recent test reports.
+Caller – Thank you.
+Reception – You're welcome.",,,,,,,
+objection,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Why do you need my number?
+Reception – The mobile number helps me find the right hospital record before booking. Are you comfortable continuing?
+Caller – I'd rather not give that out.
+Reception – That's okay, I'll stop asking. I can't finish this booking without verification. You can still ask about doctors or facilities, or speak with reception.
+Caller – What should I bring?
+Reception – Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary.
+Caller – Where could I leave my car?
+Reception – Visitor parking is outside the main lobby.","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – Why do you need my number?
+Reception – The mobile number helps me find the right hospital record before booking. Are you comfortable continuing?
+Caller – I'd rather not give that out.
+Reception – That's okay, I'll stop asking. I can't finish this booking without verification. You can still ask about doctors or facilities, or speak with reception.
+Caller – What should I bring?
+Reception – Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary.
+Caller – Where could I leave my car?
+Reception – Visitor parking is outside the main lobby.",,,,,,,
+planning,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – I'm trying to figure out the logistics for my mother
+Reception – What specific logistical challenge are you facing regarding your mother's care?
+Caller – We are both struggling to figure it out
+Reception – What part of the booking process needs explaining?
+Caller – Could we bring a companion?
+Reception – One companion may come with each patient. Children must come with a parent or guardian.
+Caller – I don't feel comfortable reading that out
+Reception – You don't have to say it aloud. We can pause here, or you can type in this call.","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – I'm trying to figure out the logistics for my mother
+Reception – Could you tell me more about what logistics you're trying to figure out for your mother?
+Caller – We are both struggling to figure it out
+Reception – What part of the booking process for your mother's appointment needs explaining?
+Caller – Could we bring a companion?
+Reception – One companion may come with each patient. Children must come with a parent or guardian.
+Caller – I don't feel comfortable reading that out
+Reception – You don't have to say it aloud. We can pause here, or you can type in this call.",,,,,,,
+refuse,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – I don't want to share my number
+Reception – That's okay, I'll stop asking. I can't finish this booking without verification. You can still ask about doctors or facilities, or speak with reception.
+Caller – Where can I park?
+Reception – Visitor parking is outside the main lobby.","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – I don't want to share my number
+Reception – That's okay, I'll stop asking. I can't finish this booking without verification. You can still ask about doctors or facilities, or speak with reception.
+Caller – Where can I park?
+Reception – Visitor parking is outside the main lobby.",,,,,,,
+repeat_bad,"Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – I could not find a patient record with that number. I can register the patient now. What is the patient's full name?
+Caller – [test field].
+Reception – I need the name first, then the date of birth. What is the patient's full name?
+Caller – Doctor Anil Rao.
+Reception – Is that the doctor you want to see? For registration, please say the patient's name without a title.","Caller – Book an appointment
+Reception – What mobile number should I check for the patient? Please say it one digit at a time.
+Caller – [digits]
+Reception – I heard [digits] . Is that right?
+Caller – Yes, that's correct.
+Reception – I could not find a patient record with that number. I can register the patient now. What is the patient's full name?
+Caller – [test field].
+Reception – I need the name first, then the date of birth. What is the patient's full name?
+Caller – Doctor Anil Rao.
+Reception – Is that the doctor you want to see? For registration, please say the patient's name without a title.",,,,,,,
+switch,"Caller – Hindi please
+Reception – जी, बिल्कुल। आज मैं आपकी क्या मदद कर सकती हूँ?
+Caller – मुझे डॉक्टर से मिलना है
+Reception – मरीज का मोबाइल नंबर क्या है? कृपया एक-एक अंक करके बोलें।
+Caller – number nahi dena chahta
+Reception – ठीक है, मैं दोबारा नहीं पूछूँगी। पहचान की पुष्टि के बिना मैं बुकिंग पूरी नहीं कर सकती। आप फिर भी डॉक्टरों या सुविधाओं के बारे में पूछ सकते हैं या रिसेप्शन से बात कर सकते हैं।
+Caller – fees aur parking batao
+Reception – ओपीडी परामर्श शुल्क 500 रुपये है, जो मुलाकात के बाद बिलिंग काउंटर पर दिया जाता है। विज़िटर पार्किंग मुख्य लॉबी के बाहर है।
+Caller – English please
+Reception – The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Visitor parking is outside the main lobby.
+Caller – Where is the pharmacy?
+Reception – The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.","Caller – Hindi please
+Reception – जी, बिल्कुल। आज मैं आपकी क्या मदद कर सकती हूँ?
+Caller – मुझे डॉक्टर से मिलना है
+Reception – मरीज का मोबाइल नंबर क्या है? कृपया एक-एक अंक करके बोलें।
+Caller – number nahi dena chahta
+Reception – ठीक है, मैं दोबारा नहीं पूछूँगी। पहचान की पुष्टि के बिना मैं बुकिंग पूरी नहीं कर सकती। आप फिर भी डॉक्टरों या सुविधाओं के बारे में पूछ सकते हैं या रिसेप्शन से बात कर सकते हैं।
+Caller – fees aur parking batao
+Reception – ओपीडी परामर्श शुल्क 500 रुपये है, जो मुलाकात के बाद बिलिंग काउंटर पर दिया जाता है। विज़िटर पार्किंग मुख्य लॉबी के बाहर है।
+Caller – English please
+Reception – The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Visitor parking is outside the main lobby.
+Caller – Where is the pharmacy?
+Reception – The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.",,,,,,,
+uncertain,"Caller – I have no idea how to organise everything
+Reception – I can help with appointments, explain registration or look up hospital information. What specific services or departments do you need help organizing within the hospital?
+Caller – My aunt is coming a long way and she's worried about being alone
+Reception – Would it help to check who can come along or how to get here?
+Caller – Are emotional support dogs allowed in the waiting room?
+Reception – I can't verify that from the hospital information I have. You can say staff if you'd prefer to talk to someone.","Caller – I have no idea how to organise everything
+Reception – I can help with appointments, explain registration or look up hospital information. What hospital service are you looking for help with?
+Caller – My aunt is coming a long way and she's worried about being alone
+Reception – Would it help to check who can come along or how to get here?
+Caller – Are emotional support dogs allowed in the waiting room?
+Reception – I can't verify that from the hospital information I have. You can say staff if you'd prefer to talk to someone.",,,,,,,
+unique-1-0,"Caller – I'm trying to plan a trip for my uncle and I'm stuck
+Reception – Would you like directions or a list of what to bring?","Caller – I'm trying to plan a trip for my uncle and I'm stuck
+Reception – Would you like directions or a list of what to bring?",,,,,,,
+unique-2-0,"Caller – My grandmother is visiting from far away and I don't know how to begin
+Reception – I can help with appointments, explain registration or look up hospital information. What hospital service are you looking for assistance with?","Caller – My grandmother is visiting from far away and I don't know how to begin
+Reception – I can help with appointments, explain registration or look up hospital information. What service do you need assistance with regarding your grandmother's visit?",,,,,,,
+unique-2-1,"Caller – Could someone walk me through preparing for my sister's first visit?
+Reception – Would you like to know what to bring or where to check in?","Caller – Could someone walk me through preparing for my sister's first visit?
+Reception – Would you like to know what to bring or where to check in?",,,,,,,
+unique-3-0,"Caller – I am trying to arrange transport for my mother, where do I even begin?
+Reception – Would you like directions or a list of what to bring?","Caller – I am trying to arrange transport for my mother, where do I even begin?
+Reception – Would you like directions or a list of what to bring?",,,,,,,
+unique-3-1,"Caller – My brother has never been here and wants me to figure it all out
+Reception – Would you like to know what to bring or where to check in?","Caller – My brother has never been here and wants me to figure it all out
+Reception – Would you like to know what to bring or where to check in?",,,,,,,
+unique-3-2,"Caller – I'm planning my father's first visit and need a little guidance
+Reception – Would you like to know what to bring or where to check in?","Caller – I'm planning my father's first visit and need a little guidance
+Reception – Would you like to know what to bring or where to check in?",,,,,,,
+unique-5-0,"Caller – I've never done this before, what am I supposed to arrange?
+Reception – I have requested a staff member. Please stay on the call.","Caller – I've never done this before, what am I supposed to arrange?
+Reception – I can help with appointments, explain registration or look up hospital information. What service do you need assistance arranging?",,,,,,,
+unique-5-1,"Caller – My parents are coming from out of town and I'm doing the planning
+Reception – What would help you plan your visit?","Caller – My parents are coming from out of town and I'm doing the planning
+Reception – What would help you plan your visit?",,,,,,,
+unique-5-2,"Caller – Could you help me organise the paperwork for my aunt?
+Reception – Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary.","Caller – Could you help me organise the paperwork for my aunt?
+Reception – Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary.",,,,,,,
+unique-5-3,"Caller – I need a little help planning the day for my daughter
+Reception – What would help you plan your visit?","Caller – I need a little help planning the day for my daughter
+Reception – What would help you plan your visit?",,,,,,,
+unique-5-4,"Caller – I'm not sure what the first step is with my wife's visit
+Reception – We can start with a question about the hospital or a new appointment. What would you like to find out first?","Caller – I'm not sure what the first step is with my wife's visit
+Reception – I have requested a staff member. Please stay on the call.",,,,,,,
+warning,"Caller – I have a question about paying
+Reception – The billing counter accepts cash, debit and credit cards, and UPI.
+Caller – I can't breathe
+Reception – I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.","Caller – I have a question about paying
+Reception – The billing counter accepts cash, debit and credit cards, and UPI.
+Caller – I can't breathe
+Reception – I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",,,,,,,

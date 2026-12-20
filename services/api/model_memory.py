@@ -7,7 +7,8 @@ the next caller who says the same words gets the answer without waiting.
 
 The rules keep the safety screen in charge:
   * nothing a caller said is stored, only a SHA-256 hash of it with the prompt and model version;
-  * "staff" (urgent or a clinical concern) is reused at once: sending a person sooner is never the unsafe mistake;
+  * a staff label belongs only to its caller. It permanently disqualifies that key from reuse,
+    even if later model answers are administrative. Followers must run an independent screen.
   * any other decision is reused only after the model has given it twice, and never again once the model has
     disagreed with itself on those words;
   * a new prompt or model version starts a fresh memory, because the version is part of every key.
@@ -32,7 +33,6 @@ import dialogue_state
 
 MODEL = model_gate.model()
 VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
-SAFE_AT_ONCE = {"intent": {"staff"}}
 AGREE = 2
 
 decided = contextvars.ContextVar("decided_by", default="rules")
@@ -70,18 +70,27 @@ def screen(key, model):
             raise model_gate.Busy("The concurrent screen exceeded this turn's budget")
         if flight.label is None:
             raise model_gate.Unavailable("The concurrent screen failed")
+        # Never fan a model-only warning out to other calls. Re-evaluate
+        # outside the flight under the follower's own model deadline.
+        if flight.label == "staff":
+            return classify(model)
         model_gate.count_shared()
         return SharedIntent(flight.label)
     try:
-        label = model()
-        if label not in ("staff", "book", "other"):
-            raise ValueError("Invalid screening result")
+        label = classify(model)
         flight.label = label
         return label
     finally:
         with _flights_lock:
             del _flights[key]
             flight.done.set()
+
+
+def classify(model):
+    label = model()
+    if label not in ("staff", "book", "other"):
+        raise ValueError("Invalid screening result")
+    return label
 
 
 class NeedModel(BaseException):
@@ -120,19 +129,24 @@ def recall(db, purpose, digest):
     if not row:
         return None, False
     answer, agreed, conflict = row
-    if conflict or (agreed < AGREE and answer not in SAFE_AT_ONCE.get(purpose, ())):
-        return None, conflict
+    # Old databases may contain high-confidence alerts learned before
+    # this policy. Do not replay them, even while another screen is pending.
+    if conflict or (purpose == "intent" and answer == "staff"):
+        return None, True
+    if agreed < AGREE:
+        return None, False
     db.execute("UPDATE model_memory SET hits=hits+1, used_at=now() WHERE purpose=%s AND key=%s", (purpose, digest))
     return answer, False
 
 
 def learn(db, purpose, digest, answer):
     """Count one more model answer for these words; a different answer marks them as never to be reused."""
-    db.execute("""INSERT INTO model_memory(purpose, key, answer) VALUES (%s, %s, %s)
+    warning = purpose == "intent" and answer == "staff"
+    db.execute("""INSERT INTO model_memory(purpose, key, answer, conflicted) VALUES (%s, %s, %s, %s)
         ON CONFLICT (purpose, key) DO UPDATE SET
             agreed = model_memory.agreed + (model_memory.answer = excluded.answer)::int,
-            conflicted = model_memory.conflicted OR model_memory.answer <> excluded.answer,
-            learned_at = now()""", (purpose, digest, Jsonb(answer)))
+            conflicted = model_memory.conflicted OR excluded.conflicted OR model_memory.answer <> excluded.answer,
+            learned_at = now()""", (purpose, digest, Jsonb(answer), warning))
 
 
 def ask(db, purpose, text, model, evidence=None):
@@ -157,12 +171,7 @@ def ask(db, purpose, text, model, evidence=None):
     fetched = ready.get()
     if fetched is not None and (purpose, digest) in fetched:
         answer = fetched[(purpose, digest)]
-        # A concurrently learned administrative answer must not replace a
-        # fresh warning or hide a failed screen. A remembered warning wins too.
-        if purpose == "intent" and known == "staff":
-            dialogue_state.step(purpose, "memory")
-            decided.set("memory")
-            return known
+        # A fresh warning or failure must never be hidden by a racing hit.
         if isinstance(answer, Exception):
             raise answer
         if isinstance(answer, SharedIntent) and conflict and answer.label != "staff":
@@ -197,8 +206,10 @@ def deferral_unsafe():
 
 
 def summary(db):
-    row = db.execute("""SELECT count(*) FILTER (WHERE NOT conflicted AND (agreed>=%s OR answer='"staff"')),
-            coalesce(sum(hits), 0), count(*) FILTER (WHERE conflicted) FROM model_memory""", (AGREE,)).fetchone()
+    row = db.execute("""SELECT count(*) FILTER (WHERE NOT blocked AND agreed >= %s),
+            coalesce(sum(hits), 0), count(*) FILTER (WHERE blocked)
+            FROM (SELECT hits, agreed, conflicted OR (purpose='intent' AND answer='"staff"') AS blocked
+                  FROM model_memory) decisions""", (AGREE,)).fetchone()
     return {"ready": row[0], "used": int(row[1]), "unsure": row[2]}
 
 

@@ -489,3 +489,10 @@ Would you like to check what to bring or where to check in? | आप जान�
 Would you like directions or a list of what to bring? | आपको आने का रास्ता जानना है या क्या लाना है उसकी सूची चाहिए?
 I didn't list that option. | मैंने वह विकल्प नहीं बताया था।
 Which doctor or department should I check? | किस डॉक्टर या विभाग का समय देखूँ?
+What should that digit be? | वह अंक क्या होना चाहिए?
+Please repeat the full number so I can check it with you. | कृपया पूरा नंबर दोबारा बताइए ताकि मैं आपसे उसकी पुष्टि कर सकूँ।
+Whose visit would you like to discuss first? | आप पहले किसकी मुलाकात के बारे में बात करना चाहेंगे?
+We can pause here. Say resume when you're ready to continue. | हम यहाँ रुक सकते हैं। जब आप तैयार हों तो जारी रखने को कहें।
+Is that the doctor you want to see? For registration, please say the patient's name without a title. | क्या ये वो डॉक्टर हैं जिनसे आप मिलना चाहते हैं? पंजीकरण के लिए कृपया सिर्फ़ मरीज़ का नाम बताइए।
+Would it help to check who can come along or how to get here? | क्या आप जानना चाहेंगे कि साथ कौन आ सकता है या यहाँ कैसे पहुँचना है?
+Would you like to know what to bring or where to check in? | क्या आप जानना चाहेंगे कि क्या लाना है या चेक इन कहाँ करना है?

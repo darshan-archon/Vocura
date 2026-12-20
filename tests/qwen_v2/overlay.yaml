@@ -1,0 +1,24 @@
+services:
+  api:
+    image: vocura-api
+    environment:
+      VOCURA_MODEL: ${ARM:?}
+      VOCURA_DIALOGUE_MODEL: ""
+      OLLAMA_URL: http://host.docker.internal:11446
+      MAX_CALLS_PER_MINUTE: "100"
+      CALLS_PER_ADDRESS_PER_MINUTE: "100"
+      MODEL_CONCURRENCY: "1"
+      MODEL_TURN_SECONDS: "14"
+      MODEL_TIMEOUT_SECONDS: "8"
+      MODEL_WAIT_SECONDS: "6"
+      PYTHONPATH: /app:/bench
+    volumes: ["../qwen_v2:/bench:ro"]
+  hospital:
+    image: vocura-hospital
+  voice:
+    image: vocura-voice
+    environment:
+      VOCURA_VOICE_IDLE: "1"
+      OMP_WAIT_POLICY: PASSIVE
+      PYTHONPATH: /app:/browser:/bench
+    volumes: ["../qwen_v2:/bench:ro"]

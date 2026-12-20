@@ -287,6 +287,7 @@ class LocalRecognizer(stt.STT):
         self.allow_short = lambda: True
         self.allow_private_window = lambda: False
         self.collecting_digits = lambda: False
+        self.pending_decode = None
         self.public_turn = lambda: False
         self.allow_mixed = lambda: True
         self.on_blank = None
@@ -437,7 +438,17 @@ class LocalRecognizer(stt.STT):
               or (self.public_turn() and (self.cloud is None or self.cloud.allowed()))):
             data = await asyncio.to_thread(self.decode, frame, detect_hindi=True)
         else:
-            data = await asyncio.to_thread(self.decode, frame)
+            data = None
+            pending, self.pending_decode = self.pending_decode, None
+            if pending and self.collecting_digits() and self.language == "en":
+                from decode_ahead import same_speech
+                prefix, task = pending
+                if same_speech(prefix, frame):
+                    data = await task
+                    if not self.collecting_digits() or self.language != "en":
+                        data = None
+            if not data or not data.text.strip():
+                data = await asyncio.to_thread(self.decode, frame)
         if self.observe:
             result_saved = False
             tracks = []  # Owned by this turn only. Never reuse across callers or retries.

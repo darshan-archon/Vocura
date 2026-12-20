@@ -23,10 +23,12 @@ BROWSE = re.compile(
     r"(?: (?:i'd like to |i want to |can we |let's )?(?:see|check|compare|look at) (?:the |my )?"
     r"(?:doctors|options|times|departments)(?: first)?)?")
 SPOKEN_PRIVACY = re.compile(
+    r"(?:(?:i (?:really )?(?:don't|do not) feel comfortable|(?:i'm|i am) not comfortable) "
+    r"(?:saying|reading|speaking|giving|sharing)|"
     r"(?:(?:i'd|i would) (?:prefer|rather) not|i (?:don't want|do not want|would prefer not) to|"
-    r"i (?:can't|cannot)) (?:say|give|read|share|tell you|speak) "
+    r"i (?:can't|cannot)) (?:say|give|read|share|tell you|speak)) "
     r"(?:it|that|the rest|the remaining digits|(?:my |the |his |her )?(?:phone |mobile )?number)"
-    r" (?:out loud|aloud|over the phone|right here|in public|where people can hear me)")
+    r" (?:out(?: loud)?|aloud|over the phone|right here|in public|where people can hear me)")
 NEED = re.compile(
     r"(?:(?:do|would|must) (?:i|we) (?:really )?(?:need|have) to (?:give|say|share|tell you|provide) "
     r"(?:you )?(?:that|it|(?:my |a |the )?(?:mobile |phone )?number)|"
@@ -62,10 +64,25 @@ INTRO = re.compile(r"^(?:(?:okay|actually|no thanks|well|sorry|no thank you) ){1
 # Clarifications name two actual public tools. Only the immediate reply
 # can select one, without touching any doctor, appointment or identity.
 VISIT_CHOICES = {
+    "company": (("companions", "directions"), "Would it help to check who can come along or how to get here?"),
+    "first": (("documents", "check_in"), "Would you like to know what to bring or where to check in?"),
     "travel": (("directions", "parking"), "Would directions or parking information help with the drive?"),
     "returning": (("documents", "check_in"), "Would you like to check what to bring or where to check in?"),
     "visit": (("directions", "documents"), "Would you like directions or a list of what to bring?"),
 }
+
+
+def visit_question(raw):
+    """A worry about coming alone or a first visit isn't consent to book.
+    Only after safety screening. Return an actionable choice, not a guessed policy.
+    """
+    if (re.search(r"\b(?:alone|by (?:my|her|him|them)sel(?:f|ves)|on (?:my|her|his|their) own)\b", raw)
+            and re.search(r"\b(?:worr\w*|nervous|anxious|afraid|concern\w*|uneasy)\b", raw)):
+        return offer("company")
+    if (re.search(r"\b(?:first (?:visit|time)|never been here)\b", raw)
+            and re.search(r"\b(?:planning|guidance|prepare|preparing|figure|organise|organize|arrange)\b", raw)
+            and not re.search(r"\b(?:book|schedule|appointment|reschedule|cancel|doctor|fees?|parking|hours)\b",raw)):
+        return offer("first")
 
 
 def orient(raw):
@@ -73,6 +90,10 @@ def orient(raw):
     subject = ("returning" if re.search(r"\b(?:previous|last) visit\b", raw)
                else "travel" if re.search(r"\b(?:drive|driving|car|lift|ride)\b", raw)
                else "visit")
+    return offer(subject)
+
+
+def offer(subject):
     state.aside("visit_help", mode="clarify")
     state.record(expects="public_choice", choices=list(VISIT_CHOICES[subject][0]))
     return VISIT_CHOICES[subject][1]
@@ -117,7 +138,10 @@ def boundary(db, turn, ctx, previous, handoff):
     if NEED.fullmatch(raw):
         state.aside("anonymous")
         return PUBLIC
-    if ctx.active and ctx.web and SPOKEN_PRIVACY.fullmatch(raw):
+    # Withholding the value entirely is stricter than objecting to its channel.
+    if ctx.active and SPOKEN_PRIVACY.fullmatch(raw) and not desk.DECLINE.fullmatch(raw):
+        if not ctx.web:
+            return desk.objection(db, turn, ctx, previous, handoff, withdraw=False)
         state.aside("type", mode="objection")
         state.record(suspended=True, barrier="aloud")
         return DEFER

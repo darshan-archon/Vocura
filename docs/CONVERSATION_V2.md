@@ -1,5 +1,9 @@
 # Conversation and protected tasks in Vocura 2.0
 
+For the latest model comparison, safety cache changes and voice measurements, see [the paired retest](../tests/qwen_retest/REPORT.md).
+
+See the [current memory and dialogue implementation](RECEPTION_MEMORY.md) for changes to context, wording validation and voice delivery since this earlier pass.
+
 The linked hospital now keeps the patient's task and the subject of the conversation separate. A patient who is halfway through giving a mobile number can ask about a visit, ask for the second part again or stop sharing. A booking still needs the existing checks and confirmation. All examples use synthetic records and demonstration guide content.
 
 ## Who controls a turn

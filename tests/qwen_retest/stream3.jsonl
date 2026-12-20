@@ -1,0 +1,12 @@
+{"model": "qwen2.5:3b", "rep": 0, "i": 0, "first": 7636, "ms": 8109, "count": 6, "eval": 479267000, "load": 4903883800, "output": "{\"intent\":\"book\"}"}
+{"model": "qwen2.5:3b", "rep": 0, "i": 4, "first": 1040, "ms": 4364, "count": 34, "eval": 3321304000, "load": 16635900, "output": "{ \"topics\": [\"help\"], \"question\": \"Can I assist you with something else then, or do you need to speak about your concerns privately?\" }"}
+{"model": "qwen2.5:3b", "rep": 0, "i": 5, "first": 920, "ms": 2068, "count": 13, "eval": 1148621000, "load": 21342400, "output": "{ \"topics\": [\"directions\", \"parking\"]}"}
+{"model": "qwen2.5:3b", "rep": 0, "i": 7, "first": 2528, "ms": 2607, "count": 2, "eval": 79392000, "load": 22719600, "output": "2"}
+{"model": "qwen2.5:3b", "rep": 1, "i": 0, "first": 133, "ms": 535, "count": 6, "eval": 403762000, "load": 18241300, "output": "{\"intent\":\"book\"}"}
+{"model": "qwen2.5:3b", "rep": 1, "i": 4, "first": 221, "ms": 2473, "count": 24, "eval": 2260639000, "load": 13376200, "output": "{ \"topics\": [\"help\"], \"question\": \"Can I assist you with something else then? \" }"}
+{"model": "qwen2.5:3b", "rep": 1, "i": 5, "first": 164, "ms": 1318, "count": 13, "eval": 1154540000, "load": 14771600, "output": "{ \"topics\": [\"directions\", \"parking\"]}"}
+{"model": "qwen2.5:3b", "rep": 1, "i": 7, "first": 126, "ms": 201, "count": 2, "eval": 77102000, "load": 15291400, "output": "2"}
+{"model": "qwen2.5:3b", "rep": 2, "i": 0, "first": 127, "ms": 517, "count": 6, "eval": 390219000, "load": 21472800, "output": "{\"intent\":\"book\"}"}
+{"model": "qwen2.5:3b", "rep": 2, "i": 4, "first": 194, "ms": 2440, "count": 24, "eval": 2242962000, "load": 19405900, "output": "{ \"topics\": [\"help\"], \"question\": \"Can I assist you with something else then? \" }"}
+{"model": "qwen2.5:3b", "rep": 2, "i": 5, "first": 240, "ms": 1713, "count": 13, "eval": 1497125000, "load": 26699700, "output": "{ \"topics\": [\"directions\", \"parking\"]}"}
+{"model": "qwen2.5:3b", "rep": 2, "i": 7, "first": 164, "ms": 294, "count": 2, "eval": 115561000, "load": 37008900, "output": "2"}

@@ -13,6 +13,7 @@ import desk_dialogue
 import public_schedule
 import exploring
 import dialogue_state
+import reception_memory
 import dialogue_tools
 import handoff_recovery
 import doctor_choice
@@ -102,11 +103,7 @@ async def run_demo_delivery():
         await asyncio.sleep(5)
 
 
-@asynccontextmanager
-async def lifespan(app):
-    # Waiting for a classification must not occupy the shared pool used by
-    # staff, help controls and warnings. DB work has a separate, tighter cap.
-    app.state.ordinary_turns = anyio.CapacityLimiter(64)
+def schema_transaction():
     with psycopg.connect() as db:
         leader.migration_lock(db)  # several API processes may start at once: one migrates, the others wait
         db.execute(Path("schema.sql").read_text())
@@ -115,6 +112,30 @@ async def lifespan(app):
         migrate_callbacks(db)
         seed_knowledge(db)
         hospital_link.prepare(db)
+
+
+async def initialise_schema():
+    # The migration lock serializes migrators, not an older API's live
+    # readers. On a PostgreSQL deadlock roll back the entire transaction,
+    # release all locks and retry from a new connection. No external writes
+    # or job starts are inside this retry boundary.
+    for attempt in range(3):
+        try:
+            schema_transaction()
+            return
+        except psycopg.errors.DeadlockDetected:
+            if attempt == 2:
+                raise
+            logging.warning("Startup schema deadlock, retrying transaction")
+            await asyncio.sleep(0.1 * 2**attempt)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    # Waiting for a classification must not occupy the shared pool used by
+    # staff, help controls and warnings. DB work has a separate, tighter cap.
+    app.state.ordinary_turns = anyio.CapacityLimiter(64)
+    await initialise_schema()
     if DEV_NO_PASSWORD:
         logging.warning("DEV_NO_PASSWORD is on: staff screens open without a password. Local development only.")
     if hospital_link.connected():
@@ -787,6 +808,28 @@ class Turn(BaseModel):
     call_id: UUID
     turn_id: UUID
     text: str = Field(min_length=1, max_length=3000)
+
+
+class Playback(BaseModel):
+    model_config = {"extra": "forbid"}
+    turn_id: UUID
+    phase: str = Field(pattern="^(started|completed|interrupted|suppressed)$")
+
+
+@app.post("/internal/calls/{call}/playback")
+def playback(call: UUID, body: Playback, x_service_token: str = Header()):
+    """Best-effort worker observations, never consent or proof of hearing."""
+    if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
+        raise HTTPException(403)
+    # A late start cannot overwrite a terminal event or recreate a swept turn.
+    with transaction_slot(), psycopg.connect() as db:
+        updated = db.execute("""UPDATE turns SET dialogue = dialogue ||
+                jsonb_build_object('playback',%s::text, %s::text,clock_timestamp())
+            WHERE call_id=%s AND turn_id=%s AND dialogue->>'channel'='voice'
+            AND dialogue->>'playback' IN ('committed','started')
+            AND dialogue->>'playback'<>%s AND reply<>''""",
+            (body.phase, "playback_"+body.phase, call, body.turn_id, body.phase)).rowcount
+    return {"updated": bool(updated)}
 
 
 class OverlapCheck(BaseModel):
@@ -1614,6 +1657,18 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             if checking and dialogue_tools.HEALTH_CHOICE.fullmatch(surface(turn.text)):
                 return request_handoff(db, turn.call_id, "Clinical question for staff")
             if ctx.field != "failed":
+                if not offered:
+                    correction = reception_memory.edit_draft(db, turn, ctx)
+                    if correction:
+                        return correction
+                if (ctx.field in {"name", "confirm_name"} and not ctx.suspended
+                        and hospital_desk.CLINICIAN_TITLE.match(words)
+                        and doctor_choice.plain(doctor_choice.catalogue(db), words)):
+                    # A stale yes after a provider detour cannot accept an earlier name.
+                    if ctx.field == "confirm_name":
+                        hospital_desk.save(db, turn.call_id, stage="name", name=None)
+                    dialogue_state.aside("namecheck", mode="clarify")
+                    return "Is that the doctor you want to see? For registration, please say the patient's name without a title."
                 boundary = exploring.boundary(db, turn, ctx, previous, request_handoff)
                 if boundary:
                     return boundary
@@ -1845,9 +1900,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             # conversation plan can never overrule a medical escalation.
             intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
             if ctx and intent != "staff":
+                if reception_memory.multiple_requests(turn.text) and not hospital_desk.purpose_of(words):
+                    return desk_dialogue.choose_subject(db, turn, text, ctx, previous)
                 schedule = public_schedule.resolve(db, turn, ctx, screened=True)
                 if schedule:
                     return schedule
+                if not offered and not ctx.suspended and not ctx.declined and not ctx.active:
+                    orientation = exploring.visit_question(raw)
+                    if orientation:
+                        return orientation
                 if intent in {"book", "other"} and not offered and desk_dialogue.needs_goal(raw, ctx):
                     return exploring.orient(raw)
                 aside = desk_dialogue.is_aside(ctx, words, turn.text)
@@ -1855,12 +1916,23 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                     r"\b(?:why|how|what|can|could|tell|understand|instead|rather|prefer|question|would|where|when|which)\b|"
                     r"क्या|कैसे|क्यों|बताओ|बताइए", raw))
                 free = (intent == "other" and ctx.field in {"", "done"} and not hospital_desk.purpose_of(words)
-                        and len(words.split()) >= 4 and not natural.plain_question(raw)
+                        and (len(words.split()) >= 4 or ctx.mode in {"clarify", "aside", "public"})
+                        and not previous.endswith(doctor_choice.MENU_HINT) and not natural.plain_question(raw)
                         and (not any(natural.when(raw, datetime.now(ZoneInfo("Asia/Kolkata")).date()))
                              or re.search(r"\b(?:information|confused|unsure|understand|asking|wondering)\b", raw)))
                 public = (intent == "other" and not hospital_desk.purpose_of(words)
                           and (dialogue_tools.mentions(raw) or dialogue_tools.SERVICE_QUERY.search(raw)))
-                if (aside or ctx.declined or free or public or (question and (intent != "book" or ctx.field in {"offer", "move", "cancel"}))):
+                # A routing label is never consent to start verification.
+                # Keep explicit booking commands on their protected path.
+                detour = question and (intent != "book" or ctx.field in {"offer", "move", "cancel"}
+                        or (not re.search(r"\b(?:book|schedule|arrange|make|need|want)\b", raw)
+                            and not natural.routine_booking(words)))
+                if detour and not ctx.active and not offered and not ctx.declined:
+                    directory = hospital_desk.about(db, turn.call_id, words, turn.text, language)
+                    if directory:
+                        dialogue_state.aside("directory", mode="public", author="directory")
+                        return directory
+                if aside or ctx.declined or free or public or detour:
                     answer = desk_dialogue.converse(db, turn, text, ctx, previous, request_handoff)
                     if answer is not None:
                         return answer
@@ -2228,7 +2300,10 @@ def run_turn(turn):
                     # full decode just to phrase a follow-up. The failed draft
                     # follows the normal screened fallback in the next pass.
                     if (need.purpose == "dialogue" and model_gate.PLACES.size == 1
-                            and began - started + queued >= dialogue_tools.DRAFT_SECONDS
+                            and (dialogue_tools.DRAFT_SECONDS <= 0 or (
+                                began - started + queued >= dialogue_tools.DRAFT_SECONDS
+                                and (model_gate.PLACES.used or model_gate.PLACES.waiting
+                                     or (model_gate.remaining() or 0) < dialogue_tools.DRAFT_SECONDS)))
                             and any(purpose == "intent" for purpose, _ in fetched)):
                         fetched[(need.purpose, need.digest)] = model_gate.Busy("Slow screen, skip optional draft")
                         dialogue_state.timing(need.purpose, 0, "skipped")
@@ -2407,6 +2482,10 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
                                stage and stage[0] in desk_dialogue.FIELDS)
         reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
         dialogue_state.finish(state[1])
+        reception_memory.commit(db, turn, prior_meta[0] if prior_meta else None,
+                                stage[0] if stage else None, state[2], state[1], version+1, reply)
+        if dialogue_state.snapshot().get("digit_edit"):
+            privacy_prompt = hospital_desk.REASK["phone"]
         if other_screen and not reply and not finishing:
             reply = "Your requests overlapped. I have asked staff to check. No new booking was made."
         # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).

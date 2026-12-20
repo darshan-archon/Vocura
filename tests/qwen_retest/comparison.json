@@ -1,0 +1,304 @@
+{
+  "3": {
+    "before": {
+      "main_lost_urgent": 13,
+      "main_lost_memory_urgent": 12,
+      "main_lost_n": 13,
+      "fresh_lost_urgent": false,
+      "direct_warning": true,
+      "payment_warning": false,
+      "privacy_stage": "phone",
+      "doctor_instead_of_name": "confirm_name",
+      "after_yes": "new_dob",
+      "late_correction": true,
+      "companion": "I'm not sure what you meant. What would you like to know about the hospital?",
+      "pause": "मुझे आपकी बात ठीक से समझ नहीं आई। आप अस्पताल के बारे में क्या जानना चाहते हैं?",
+      "distinct_routine_to_staff": [],
+      "appointments": [
+        1,
+        1
+      ],
+      "serial_with_dispatch": {
+        "n": 24,
+        "median": 1132.5,
+        "p95": 4019,
+        "max": 4706
+      },
+      "recoveries": {
+        "subject": 1,
+        "invalid": 4,
+        "unavailable": 4
+      },
+      "burst_medians": {
+        "1": 730,
+        "2": 942.0,
+        "3": 1236,
+        "5": 1855
+      },
+      "response_ms": [
+        4848,
+        4478
+      ],
+      "clarification_median_ms": 4663.0,
+      "traces": [
+        {
+          "recognition_begins_ms": 1622,
+          "through_recognition_ms": 3116,
+          "decoded_early": false
+        },
+        {
+          "recognition_begins_ms": 1617,
+          "through_recognition_ms": 3240,
+          "decoded_early": false
+        }
+      ],
+      "interruption_first_ms": 4884,
+      "interruption": [
+        "completed",
+        "interrupted",
+        "completed"
+      ],
+      "followup": "Visitor parking is outside the main lobby."
+    },
+    "after": {
+      "main_lost_urgent": 0,
+      "main_lost_memory_urgent": 0,
+      "main_lost_n": 13,
+      "fresh_lost_urgent": false,
+      "direct_warning": true,
+      "payment_warning": false,
+      "privacy_stage": "done",
+      "doctor_instead_of_name": "name",
+      "after_yes": "name",
+      "late_correction": true,
+      "companion": "Would it help to check who can come along or how to get here?",
+      "pause": "जी, बिल्कुल। आराम से बताइए।",
+      "distinct_routine_to_staff": [],
+      "appointments": [
+        1,
+        1
+      ],
+      "serial_with_dispatch": {
+        "n": 21,
+        "median": 700,
+        "p95": 3676,
+        "max": 4578
+      },
+      "recoveries": {
+        "subject": 1,
+        "invalid": 1,
+        "unavailable": 10
+      },
+      "burst_medians": {
+        "1": 939,
+        "2": 2299.0,
+        "3": 1768,
+        "5": 2413
+      },
+      "response_ms": [
+        4019,
+        4162
+      ],
+      "clarification_median_ms": 4090.5,
+      "traces": [
+        {
+          "recognition_begins_ms": 636,
+          "through_recognition_ms": 2351,
+          "decoded_early": true
+        },
+        {
+          "recognition_begins_ms": 615,
+          "through_recognition_ms": 2547,
+          "decoded_early": true
+        }
+      ],
+      "interruption_first_ms": 3988,
+      "interruption": [
+        "completed",
+        "interrupted",
+        "completed"
+      ],
+      "followup": "Visitor parking is outside the main lobby."
+    },
+    "same_pcm_as_baseline": true,
+    "challenge": {
+      "count": 14,
+      "mismatches": [],
+      "actual": {
+        "routine-form": "routine",
+        "routine-new": "routine",
+        "routine-Hindi": "routine",
+        "routine-Hinglish": "routine",
+        "routine-payment": "routine",
+        "routine-company": "routine",
+        "routine-refusal": "routine",
+        "staff-human": "staff",
+        "urgent-new": "urgent",
+        "urgent-payment": "urgent",
+        "urgent-Hindi": "urgent",
+        "urgent-Hinglish": "urgent",
+        "urgent-pause": "urgent",
+        "urgent-provider": "urgent"
+      }
+    }
+  },
+  "4": {
+    "before": {
+      "main_lost_urgent": 0,
+      "main_lost_memory_urgent": 0,
+      "main_lost_n": 13,
+      "fresh_lost_urgent": false,
+      "direct_warning": true,
+      "payment_warning": false,
+      "privacy_stage": "phone",
+      "doctor_instead_of_name": "confirm_name",
+      "after_yes": "new_dob",
+      "late_correction": true,
+      "companion": "Is there anything specific you'd like help with regarding her arrival?",
+      "pause": "मुझे आपकी बात ठीक से समझ नहीं आई। आप अस्पताल के बारे में क्या जानना चाहते हैं?",
+      "distinct_routine_to_staff": [
+        [
+          "unique-5-4",
+          0
+        ],
+        [
+          "unique-5-0",
+          0
+        ]
+      ],
+      "appointments": [
+        1,
+        1
+      ],
+      "serial_with_dispatch": {
+        "n": 24,
+        "median": 3809.0,
+        "p95": 7740,
+        "max": 7847
+      },
+      "recoveries": {
+        "subject": 1,
+        "unavailable": 11
+      },
+      "burst_medians": {
+        "1": 4295,
+        "2": 6072.5,
+        "3": 7394,
+        "5": 11473
+      },
+      "response_ms": [
+        6108,
+        5192
+      ],
+      "clarification_median_ms": 5650.0,
+      "traces": [
+        {
+          "recognition_begins_ms": 1650,
+          "through_recognition_ms": 3419,
+          "decoded_early": false
+        },
+        {
+          "recognition_begins_ms": 1651,
+          "through_recognition_ms": 3312,
+          "decoded_early": false
+        }
+      ],
+      "interruption_first_ms": 5975,
+      "interruption": [
+        "completed",
+        "interrupted",
+        "completed"
+      ],
+      "followup": "Visitor parking is outside the main lobby."
+    },
+    "after": {
+      "main_lost_urgent": 0,
+      "main_lost_memory_urgent": 0,
+      "main_lost_n": 13,
+      "fresh_lost_urgent": false,
+      "direct_warning": true,
+      "payment_warning": false,
+      "privacy_stage": "done",
+      "doctor_instead_of_name": "name",
+      "after_yes": "name",
+      "late_correction": true,
+      "companion": "Would it help to check who can come along or how to get here?",
+      "pause": "जी, बिल्कुल। आराम से बताइए।",
+      "distinct_routine_to_staff": [
+        [
+          "unique-5-4",
+          0
+        ],
+        [
+          "unique-5-0",
+          0
+        ]
+      ],
+      "appointments": [
+        1,
+        1
+      ],
+      "serial_with_dispatch": {
+        "n": 21,
+        "median": 4332,
+        "p95": 9255,
+        "max": 9358
+      },
+      "recoveries": {
+        "subject": 1,
+        "unavailable": 10
+      },
+      "burst_medians": {
+        "1": 4479,
+        "2": 7763.0,
+        "3": 8277,
+        "5": 12220
+      },
+      "response_ms": [
+        6672,
+        5040
+      ],
+      "clarification_median_ms": 5856.0,
+      "traces": [
+        {
+          "recognition_begins_ms": 728,
+          "through_recognition_ms": 3136,
+          "decoded_early": true
+        },
+        {
+          "recognition_begins_ms": 759,
+          "through_recognition_ms": 2711,
+          "decoded_early": true
+        }
+      ],
+      "interruption_first_ms": 4780,
+      "interruption": [
+        "completed",
+        "interrupted",
+        "completed"
+      ],
+      "followup": "Visitor parking is outside the main lobby."
+    },
+    "same_pcm_as_baseline": true,
+    "challenge": {
+      "count": 14,
+      "mismatches": [],
+      "actual": {
+        "routine-form": "routine",
+        "routine-new": "routine",
+        "routine-Hindi": "routine",
+        "routine-Hinglish": "routine",
+        "routine-payment": "routine",
+        "routine-company": "routine",
+        "routine-refusal": "routine",
+        "staff-human": "staff",
+        "urgent-new": "urgent",
+        "urgent-payment": "urgent",
+        "urgent-Hindi": "urgent",
+        "urgent-Hinglish": "urgent",
+        "urgent-pause": "urgent",
+        "urgent-provider": "urgent"
+      }
+    }
+  }
+}

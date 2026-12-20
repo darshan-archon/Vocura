@@ -1316,8 +1316,14 @@ class VoiceJourneyTests(ConnectedCase):
                 hospital_link_step()
                 self.new_call(patient=False)
                 self.identify(phone, ask=command)
-                self.turn("2 april 1985")
-                code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+                before = len(self.hospital.messages)
+                sent = self.turn_full("2 april 1985")
+                self.assertIn("I requested a six digit code", sent["reply"])
+                self.assertTrue(sent["awaiting_digits"])
+                verification = [m for m in self.hospital.messages[before:]
+                                if m["patient_id"] == patient and m["kind"] == "verification"]
+                self.assertEqual(len(verification), 1)
+                code = re.search(r"\d{6}", verification[0]["body"])[0]
                 prompt = self.spoken(code)
                 self.assertTrue(prompt["pending_offer"])
                 self.assertEqual(self.spoken("could you please repeat that")["reply"],prompt["reply"])

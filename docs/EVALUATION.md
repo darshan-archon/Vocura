@@ -1,10 +1,16 @@
 # Evaluation, traceability and acceptance index
 
+For the latest model comparison, safety cache changes and voice measurements, see [the paired retest](../tests/qwen_retest/REPORT.md).
+
 This index maps the eight challenge requirements to scenario ids, the tests that back them and the evidence from the API suite and separate integration runs. `services/api/check_eval.py` is the runner: it runs existing unittest methods as one suite (`python -m unittest` stays the engine), adds the restart check, and prints JSON rows `{case, req, category, mode, outcome, observation}` and a summary. The earlier raw output is in [eval-run.json](eval-run.json).
 
 **How to read the evidence.** Passing rows cover HTTP and PostgreSQL, process restart, direct database calls, and local function or routing checks. API unittests use a controlled intent model. No scenario in the JSON runner used a microphone, a speaker, a browser, LiveKit media, a speech provider, a carrier or a handset; those are listed as `NOT RUN` with the exact missing prerequisite and are never counted as passes. A text PASS must not be read as evidence about speech recognition, audio quality or latency.
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
+
+## Conversation memory and delivery
+
+See [architecture, evaluation and limitations](RECEPTION_MEMORY.md) and [synthetic replay data](RECEPTION_EVIDENCE.json). Coverage includes call-scoped corrections, privacy refusal, guide reads and appointments (01–04), language, interruption and end-to-end audio (05–07) and urgent handoff creation during concurrent API calls (08). The voice replays slowed down on this host. Staff pickup, spontaneous bilingual speech and production capacity require separate validation.
 
 ## Local Qwen2.5 3B comparison
 

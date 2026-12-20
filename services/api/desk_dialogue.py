@@ -10,6 +10,8 @@ import hospital_desk
 import dialogue_state as state
 import dialogue_tools as tools
 import model_memory
+import reception_memory
+import reception
 import natural
 import resume
 from knowledge import answer_question
@@ -123,7 +125,7 @@ class Context:
         day, period, doctor = db.execute("""SELECT preferred_date IS NOT NULL, period, doctor_choice
             FROM calls WHERE id=%s""", (call,)).fetchone()
         # Include preference state but no dates, clinician or patient identifiers.
-        return dict(version=10, planner=tools.model(), field=self.field, task=self.purpose, partial=self.partial,
+        return dict(version=11, memory=reception_memory.context(db, call, text), planner=tools.model(), field=self.field, task=self.purpose, partial=self.partial,
                     has_day=day, period=period if period in {"morning", "afternoon"} else None,
                     doctor_choice=doctor,
                     language=self.language, typing=self.web, suspended=self.suspended,
@@ -180,6 +182,8 @@ WHY = re.compile(
     r"(?:aapko |apko )?(?:mera |meri )?(?:phone |mobile )?(?:number|naam|dob|details) (?:kyu|kyun|kyon) (?:chahiye|chaiye|mang rahe ho)|"
     r"(?:आपको )?(?:मेरा |मेरी )?(?:फोन |मोबाइल )?(?:नंबर|नम्बर|नाम|जन्मतिथि|जानकारी) (?:क्यों|क्यूं) (?:चाहिए|चाहिये|मांग रहे हो)")
 DECLINE = re.compile(
+    r"(?:(?:i'd|i would) (?:rather not|prefer not to)|i (?:don't|do not) want to|i won't) "
+    r"(?:give|share|provide|disclose)(?: you)? (?:that|it|this|those details|my information)(?: out)?|"
     rf"(?:i (?:really )?(?:don't|do not) feel comfortable|(?:i'm|i am) (?:really )?not comfortable) "
     rf"(?:giving|sharing|disclosing|providing) (?:that|it|this|{FIELD})(?: out)?(?: (?:here|over the phone))?|"
     rf"(?:i )?(?:don't|dont|do not|would rather not|prefer not to|won't|will not|wouldn't|can't|cannot)"
@@ -237,6 +241,8 @@ def quick(raw, ctx):
     # in "number". Restrict the repair to this token and the full-turn
     # recognition below. Never rewrite the safety input or a digit value.
     text = natural.spelling(raw).replace("नं्बर", "नंबर")
+    if PAUSE_TASK.fullmatch(text):
+        return "pause"
     if RECEPTION.fullmatch(text):
         return "person"
     # Complete requests to ask or understand something are not consent
@@ -314,43 +320,12 @@ SOCIAL_HI = re.compile(r"(?:जी[،, ]+)?(?:मैं समझ सकती �
 
 def social(text, language):
     return bool(isinstance(text, str) and len(text) <= 70
-                and (SOCIAL_HI if language == "hi-IN" else SOCIAL).fullmatch(text))
+                and ((SOCIAL_HI if language == "hi-IN" else SOCIAL).fullmatch(text)
+                     or (language == "en-IN" and reception.CAPABILITY.fullmatch(text))))
 
 
 def valid_question(text, language="en-IN"):
-    if language == "hi-IN":
-        return bool(isinstance(text, str) and len(text) <= 125
-            and re.fullmatch(r"(?:क्या|कौन|किस|आप|कैसे|कहाँ|कौनसी)(?: [ऀ-ॿ]+){2,20}\?", text)
-            and set(text[:-1].split()) <= HINDI_GOAL)
-    # The generated turn can ask about goals, never assert a fact. Exclude
-    # identifying details, commitments, clinical claims and user instructions.
-    return (isinstance(text, str) and len(text) <= 125
-            and re.fullmatch(r"(?:Would you like|Are you (?:asking|looking|interested)|Do you (?:mean|need|want|have)|"
-                             r"Which|What|How can I)(?: [A-Za-z]+){1,21}\?", text) is not None
-            and set(text[:-1].lower().split()) <= QUESTION_WORDS
-            and not re.search(r"\b(?:your details|your information|personal|confirmed|your address|your doctor|"
-                              r"your name|your time|book it|your registration details|give me|tell me your|"
-                              r"your preferred|your status|your day|your booking details)\b", text, re.I))
-
-
-HINDI_GOAL = frozenset("""क्या कौन किस आप कैसे कहाँ कौनसी के की का को में पर से और या लिए है हैं करें
-करना चाहते चाहती पूछ जानना आपकी आपको मैं मदद कर सकती हूँ अस्पताल विभाग डॉक्टर अपॉइंटमेंट
-सुविधा सुविधाओं समय बुकिंग जानकारी पंजीकरण पहले बारे बात किससे चाहिए कब चाहेंगे समझना
-मिलना बारे किसी और कुछ किस तरह किसकी सेवा सेवाओं चाहें किसमें विशेष सुविधा अस्पताल बताना जाननी खास अधिक आपको बताएं""".split())
-
-QUESTION_WORDS = frozenset("""would you like are asking about do mean which what to know help with your
-a an the of or and is it this that me can i we how for more information on hospital visit appointment booking
-registration process next step steps hoping doctors doctor department departments facilities directions hours
-timings parking reception someone else another question something continue pause stop clarify explain explained
-discuss speak talk options instead first interested in general services service need want assistance scheduling
-time day preferred change ask today looking find hear start again part before after check status existing
-new one appointments book make specific already mind details have some understand
-which kind most prefer discuss need like start begin learn looking main more concern
-visiting hours arrival getting there directions transport accessibility access checkin documents
-paperwork person family member prefer pricing cost payment options clinic insurance fees
-specialty specialist scheduling first planning interested general question questions
-explore alternative needs better address might area kind looking help out together figuring
-through go focus bit could tell specifically exactly unsure about assist clarify like me start""".split())
+    return reception.question(text, language)
 
 
 def plan(text, evidence):
@@ -360,6 +335,8 @@ def plan(text, evidence):
             not valid_question(question, evidence["language"]) or (
                 evidence.get("task") == "book" and re.search(r"(?:to book|schedule an appointment)", question, re.I))):
         raise ValueError("Unsafe or unusable clarification")
+    if question and not valid_question(question, evidence["language"]) and actions == ["unknown"] and "memory" in evidence:
+        raise ValueError("Unsupported dialogue act")
     if isinstance(lead, str) and social(lead, evidence["language"]):
         actions.insert(0, lead)
     if valid_question(question, evidence["language"]):
@@ -422,6 +399,24 @@ def objection(db, turn, ctx, previous, handoff, *, withdraw):
     return answer
 
 
+def choose_subject(db, turn, text, ctx, previous):
+    """Never merge multiple patients' preferences or start a lookup on a guess."""
+    evidence = ctx.evidence(db, turn.call_id, text)
+    evidence.update(clarify=True, separate=True)
+    state.aside("visit", mode="clarify")
+    state.record(expects="visit_subject")
+    try:
+        moves = model_memory.ask(db, "dialogue", text, lambda: plan(text, evidence), evidence)
+        line = moves[-1]
+        if valid_question(line, ctx.language) and line != previous and re.search(
+                r"\b(?:whose|who|first|which person)\b|पहले|किसकी|किसके", line, re.I):
+            state.record(author="model", planner=tools.model())
+            return line
+    except (ValueError, KeyError, TypeError, IndexError, httpx.HTTPError):
+        state.record(recovery="subject")
+    return "Whose visit would you like to discuss first?"
+
+
 def converse(db, turn, text, ctx, previous, handoff):
     """Entered only after independent safety screening, before a field can consume an aside."""
     raw = surface(turn.text)
@@ -478,6 +473,13 @@ def converse(db, turn, text, ctx, previous, handoff):
     evidence = ctx.evidence(db, turn.call_id, text)
     # A compact free question for a genuinely unresolved goal. With no
     # subject there is nothing to retrieve, even if the last turn had one.
+    # An ungrounded permission question must not turn into permission,
+    # small talk or a pause because the prompt mentions a waiting room.
+    if (not evidence["available"] and not direct and re.search(
+            r"\b(?:permitted|allowed|policy|policies|rules?)\b|अनुमति|नियम", raw)):
+        state.aside("unverified", mode="clarify")
+        state.record(tool={"name": "guide", "status": "unavailable"})
+        return say("unverified", "desk")
     if (tools.SERVICE_QUERY.search(raw) and not evidence["available"] and not direct
             and "departments" not in tools.options(raw, evidence)):
         state.aside("unverified", mode="clarify")
@@ -488,12 +490,16 @@ def converse(db, turn, text, ctx, previous, handoff):
         evidence["available"] = []
     try:
         moves = model_memory.ask(db, "dialogue", text, lambda: plan(text, evidence), evidence)
-        state.record(planner=tools.model())
+        state.record(planner=tools.model(), decisions=[v for v in moves if v in tools.PUBLIC or v in tools.ACTS])
     except (ValueError, KeyError, TypeError, IndexError, httpx.HTTPError) as exc:
         state.record(recovery="unavailable" if isinstance(exc, httpx.HTTPError) else "invalid")
         # After the independent safety screen only. A recognisable public
         # subject can still be retrieved when the dialogue model times out.
         moves = tools.fallback(raw, evidence) or ["unknown"]
+
+    if moves == ["unknown"] and tools.SERVICE_QUERY.search(raw) and not evidence.get("clarify"):
+        state.aside("unverified", mode="clarify")
+        return say("unverified", "desk")
     if (moves == ["unknown"] and not ctx.active and not ctx.suspended and not ctx.declined
             and not previous and not direct and not PRIVATE.search(raw)):
         prompt = ("cost_help" if COST_CONTEXT.search(raw) else
@@ -681,6 +687,9 @@ def response(db, turn, ctx, move, previous, handoff):
             return say("optional")
         return say("alt", "confirm" if ctx.field == "offer" else "how")
     if move == "pause":
+        if ctx.active and PAUSE_TASK.fullmatch(natural.spelling(surface(turn.text))):
+            state.record(suspended=True, barrier="pause")
+            return "We can pause here. Say resume when you're ready to continue."
         return hospital_desk.WAIT_FOR_DIGITS
     if move == "doctor_help":
         return say("choosing", "doctor_help")
@@ -751,7 +760,10 @@ def interpret(db, turn, ctx, previous, moves, handoff):
         actions = actions[:1]
     parts = []
     if facts:
-        parts = tools.read(db, turn, ctx.language, facts)
+        result = reception.public_read(db, turn, ctx.language, facts)
+        parts = list(result.passages)
+        if result.status != "answered":
+            question = ""
     elif "guide" in moves and not actions and not question:
         # Do not issue a second speculative passage request if we already
         # have a useful goal or clarification to respond to.
@@ -765,8 +777,12 @@ def interpret(db, turn, ctx, previous, moves, handoff):
             db, turn, ctx, action, previous, handoff)
         if answer and answer not in parts:
             parts.append(answer)
-    if question and not (ctx.declined or ctx.suspended or (parts and parts[-1].endswith("?"))):
+    if question and not (parts and parts[-1].endswith("?")) and not (
+            (ctx.declined or ctx.suspended) and re.search(r"book|registr|identity|verif|पहचान|बुक|पंजीकरण", question, re.I)):
         parts.append(question)
+    if not parts and lead and reception.CAPABILITY.fullmatch(lead):
+        state.aside("help", author="model")
+        return lead
     if not parts:
         state.aside("unknown", mode="clarify", author="model+fallback" if lead else "backend")
         parts.append(clarify(ctx, previous))
@@ -861,6 +877,9 @@ PRIVATE_ENQUIRY = re.compile(
 # These expressions refer to process uncertainty only. Other uncertainty,
 # including disorientation or symptoms, always goes through full screening.
 PROCESS_UNCERTAINTY = re.compile(
+    r"(?:i'm|i am|we are|we're) (?:brand )?new to (?:this|booking|registration|hospital appointments) "
+    r"and (?:i'm |i am |we're |we are )?(?:(?:a bit |pretty |completely |really )?(?:lost|unsure how to begin)"
+    r"|(?:don't|do not) know (?:where|how) to (?:begin|start))|"
     r"(?:(?:i|we)(?:'ve never| have never| haven't| have not) done this before and )?"
     r"(?:i(?:'m| am)|we(?:'re| are)) (?:just |still |really |a bit |a little )?"
     r"(?:(?:not sure|unsure) (?:how|where) to (?:begin|start|get started)|"
@@ -981,7 +1000,7 @@ def subject(raw, ctx):
             and re.search(r"\b(?:difference|kinds|types|versus|vs|old|existing)\b", raw)):
         return "visits"
     if RELATIVE.search(raw) and re.search(
-            r"\b(?:for (?:my|our|the)|on behalf of|whose|patient|details|mine|record)\b|के लिए", raw):
+            r"\b(?:appointment|booking|register|on behalf of|whose|patient|details|mine|record)\b|मरीज़|अपॉइंटमेंट", raw):
         return "family"
     if re.search(r"\b(?:how (?:this|it) works|next steps|booking process|what happens next)\b", raw):
         return "next"
@@ -993,6 +1012,14 @@ def subject(raw, ctx):
 # Withholding permission must work even if the model queue is full.
 # Only a complete privacy pause is a closed act. Never match e.g. "I
 # need a moment to breathe", a disclosure, or any trailing concern.
+# Pause the conversation, never the external appointment or a safety response.
+PAUSE_TASK = re.compile(
+    BEFORE + r"(?:(?:can|could|may|shall) (?:we|i|you) |let's |let us )?(?:please )?"
+    r"(?:(?:put|place) (?:it|this|that|things|(?:my |the )?(?:booking|request|registration)) on hold|"
+    r"pause(?: (?:it|this|that|here|the booking|the request))?|"
+    r"(?:come|get) back to (?:this|that|it) later)(?: for (?:now|a (?:moment|minute)))?(?: please)?|"
+    r"(?:abhi |अभी )?(?:thoda |थोड़ा )?(?:ruk jao|ruk jaiye|रुक जाइए|रुक जाओ)")
+
 PRIVACY_PAUSE = re.compile(
     r"(?:(?:i|we) (?:just )?(?:need|want)|(?:please )?give (?:me|us)|can (?:i|we) have) "
     r"(?:a moment|a minute|some time|time) (?:to (?:think about|consider|decide|figure out)|before) "
