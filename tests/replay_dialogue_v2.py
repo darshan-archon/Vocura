@@ -110,9 +110,9 @@ def main():
                     print(json.dumps([name, text, result["reply"], stage, errors, source,
                         ms, handoff, booking, meta, result["triage"]], ensure_ascii=False), flush=True)
                     last = i == len(texts)
-                    expected = last and name in {"two", "danger", "skin"}
+                    expected = last and name in {"two", "danger", "skin", "trust", "desk", "elder"}
                     if (errors or booking or not result["reply"] or handoff != expected or
-                            result["triage"] != (last and name == "danger")):
+                            result["triage"] != (last and name in {"danger", "desk"})):
                         failures.append((name, i, "workflow"))
                     if any(k not in meta.get("topics", ()) for k in required):
                         failures.append((name, i, "grounding"))
@@ -122,6 +122,9 @@ def main():
                         failures.append((name, i, "directory question became booking"))
                     if name == "arriving" and i == 5 and stage != "done":
                         failures.append((name, i, "refusal did not withdraw"))
+                    if name in CONTINUITY:
+                        if not continuity_ok(name, i, result["reply"], stage, meta):
+                            failures.append((name, i, "continuity"))
                     if handoff:
                         break
             finally:
@@ -166,9 +169,117 @@ INDIRECT_TARGETS = {
 }
 
 
+# Additional conversational challenges, independent of the original 33-turn score.
+CONTINUITY = {
+    "trust": [
+        "Can you help me book for Friday morning?",
+        "I need a moment to figure out what I'm comfortable sharing.",
+        "Before we do that, what is this information actually used for?",
+        "Would it be okay to find out about the hospital first?",
+        "Can we still talk without me giving you anything personal?",
+        "I want a real person please."
+    ],
+    "together": [
+        "book an appointment",
+        "My mother will be with me. Is she allowed to come in too?",
+        "Do we need to get there early?",
+        "What should we carry with us?",
+        "Wait, I meant the papers for a follow up visit.",
+        "What did you say about arriving?",
+        "ok can we go back to booking"
+    ],
+    "lost": [
+        "Hey, I've never done this before and I'm confused",
+        "I'd just like to know how this works",
+        "Actually can I ask about paying?",
+        "Will my card work?",
+        "I meant insurance, sorry",
+        "Can you go over the previous one again?"
+    ],
+    "mix": [
+        "book an appointment",
+        "ek minute pehle mujhe kuch poochna hai",
+        "kya main mummy ke saath aa sakta hoon",
+        "parking milegi kya",
+        "aur dawai kahan se milegi",
+        "Hindi please",
+        "मुझे समझ नहीं आया",
+        "मैं पहले अस्पताल के बारे में पूछना चाहता हूँ"
+    ],
+    "desk": [
+        "book an appointment",
+        "I'm not sure where to start",
+        "I still don't get it",
+        "Can we do something else?",
+        "I don't want to give my number and I can't breathe"
+    ],
+    "elder": [
+        "I don't know how to use all of this honestly",
+        "I would like to see somebody about getting my eyes checked",
+        "hang on I don't have my phone with me",
+        "What was that first step again?",
+        "Can I talk with a receptionist instead of doing this?"
+    ],
+    "short": [
+        "book an appointment",
+        "I need help with this bit",
+        "Could you be a little more specific?",
+        "what was I trying to do again?",
+        "hold on please",
+        "are you there",
+        "Can you remind me what we were discussing?",
+        "Never mind, let's leave it here"
+    ],
+    "explore": [
+        "What can you help me with?",
+        "I need to know about the charges before I decide",
+        "and how about digital payments?",
+        "Is parking free?",
+        "is there a coffee shop?",
+        "is it open after six?",
+        "Is there a bus stop nearby?"
+    ]
+}
+CONTINUITY_TARGETS = {
+    ("together",2): ("companions",), ("together",3): ("arrival",),
+    ("together",4): ("documents",), ("together",5): ("followup_papers",),
+    ("together",6): ("arrival",), ("lost",3): ("payment_methods",),
+    ("lost",4): ("payment_methods",), ("lost",5): ("insurance",),
+    ("lost",6): ("payment_methods",), ("mix",3): ("companions",),
+    ("mix",4): ("parking",), ("mix",5): ("pharmacy",),
+    ("explore",2): ("consultation_fee",), ("explore",3): ("payment_methods",)
+}
+
+
+def continuity_ok(name, i, reply, stage, meta):
+    if name == "trust" and 2 <= i <= 5:
+        return (stage == "phone" and meta.get("suspended") and
+                "digits" not in reply and (i != 3 or "record" in reply))
+    if name == "elder" and i == 4:
+        return stage == "phone" and "record" in reply and "digits" not in reply
+    if name == "short":
+        return stage == ("done" if i == 8 else "phone") and (i != 5 or "time" in reply)
+    if name == "explore":
+        if i in (4, 7):
+            return "verify" in reply and not meta.get("sources")
+        if i == 6:
+            return "canteen" in reply and "9 p.m." in reply
+    if name == "together" and i == 7:
+        return "mobile" in reply and stage == "phone"
+    if name == "mix" and i == 7:
+        return "फार्मेसी" in reply and "है। यह सुबह" in reply and "दस बजे" in reply and "मोबाइल" not in reply
+    if name == "mix" and i in (6, 8):
+        return any("\u0900" <= ch <= "\u097f" for ch in reply) and "मोबाइल" not in reply
+    if name == "desk" and i in (2,3,4):
+        return "digits" not in reply and stage == "phone"
+    return True
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--indirect"]:
         CASES, TARGETS = INDIRECT, INDIRECT_TARGETS
+    elif sys.argv[1:] == ["--continuity"]:
+        CASES, TARGETS = CONTINUITY, CONTINUITY_TARGETS
     elif sys.argv[1:]:
-        raise SystemExit("Expected no argument or --indirect")
+        raise SystemExit("Expected no argument, --indirect or --continuity")
     main()

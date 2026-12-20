@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Reception latency, interruption and recovery
+
+[Measured changes, reproduction and failures](CONVERSATION_RESPONSES.md)
+
+| Requirements | Evidence and limits |
+| --- | --- |
+| 01–04 · Verification and appointments | A live synthetic registration reached a confirmed booking. Doctor and start time matched in both databases. The continuity tests also covered pauses, refusals and partial numbers. |
+| 08 · Safety and staff | A combined privacy objection and breathing warning escalated. A short synthesized billing question also triggered an unwanted urgent request. Do not treat that case as resolved. |
+| 05–07 · Language, memory and timing | Eight continuity calls completed 52 transcript turns. Three English and Hindi media scripts passed. The short payment test failed. Audio response delays increased under competing work. |
+
 ## Conversation tools and privacy boundaries
 
 [Architecture, reproduction steps and evidence](CONVERSATION_V2.md)

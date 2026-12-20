@@ -72,12 +72,17 @@ async def test(client, name):
             result = await say("verified visit", "चौदह अप्रैल उन्नीस सौ पचासी।", expected)
             assert not result.get("phase") and not (result.get("progress") or {}).get("offer")
             assert not holds, "unexpected hold during lookup"
-        elif name == "check":
-            # The split caller already has a confirmed visit on this disposable hospital.
+        elif name in ("check", "check-new"):
+            # "check" follows "split" or "switch". "check-new" follows
+            # "new", which uses a different mobile number on this fixture.
             await say("check", "Hello, I would like to check my appointment.", "mobile number")
             await say("first group", "My number is nine eight seven six five.", "last 5 digits")
-            await say("number", "Four three two one one.", "Is that right")
-            await say("frustration", "I already told you that.", "need your confirmation")
+            tail = "Four three two one zero." if name == "check-new" else "Four three two one one."
+            await say("number", tail, "Is that right")
+            # Both valid replies acknowledge the earlier number and still
+            # require explicit confirmation. Do not accept a generic re-ask.
+            await say("frustration", "I already told you that.",
+                      "need your confirmation|number waiting for confirmation")
             await say("number check", "Yes, that's correct.", "date of birth")
             await say("verification", "April fourteenth nineteen eighty five.", "next appointment is with Dr Anil Rao")
             await say("destination", "Where do I go?", "Ground floor, Block A")
@@ -169,7 +174,7 @@ async def main():
     failed = []
     async with httpx.AsyncClient(base_url="http://api:8000", timeout=10) as client:
         for name in sys.argv[1:] or ("new","staff","hindi"):
-            if name not in ("new", "booking", "staff", "hindi", "split", "switch", "check", "register-hi", "return-mixed", "check-mixed", "repair-mixed"):
+            if name not in ("new", "booking", "staff", "hindi", "split", "switch", "check", "check-new", "register-hi", "return-mixed", "check-mixed", "repair-mixed"):
                 raise SystemExit("Unknown synthetic scenario")
             try:
                 await test(client, name)
