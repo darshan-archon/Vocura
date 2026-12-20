@@ -9,7 +9,7 @@ from direct_calls import Caller, audio, emit, load_voice, model_directory
 from recorded_turns import greeting
 
 
-async def run(hindi):
+async def run(hindi, continuity=False, *, short_payment=False):
     if (not __debug__ or os.getenv("LIVEKIT_API_KEY") != "recovery" or
             os.getenv("TEST_STAFF_LOGIN") != "trial1" or os.getenv("VOCURA_FREE_STT_SECONDS") != "0"
             or any(os.getenv(k) for k in ("VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2", "SARVAM_API_KEY"))):
@@ -29,6 +29,17 @@ async def run(hindi):
         ("What departments do you have?", "Ophthalmology|General Medicine"),
         ("Let's go back to the booking.", "comfortable"),
     ]
+    if continuity:
+        turns = [
+            ("I need an appointment.", "mobile"),
+            ("I'm not sure where to start.", "help|part|identity|appointment|explain"),
+            ("Can we do something else?", "instead|mind"),
+            ("What should I bring?", "photo|confirmation"),
+            # Keep the difficult minimal pair separately reproducible.
+            # Never treat an ambiguous handoff as a successful billing answer.
+            ("What about paying?" if short_payment else "What about my payment options?", "cash|UPI|cards"),
+            ("Can we go back to the booking?", "mobile|number"),
+        ]
     async with httpx.AsyncClient(base_url="http://api:8000", timeout=10) as client:
         caller = Caller(client, "hi-IN" if hindi else "en-IN")
         try:
@@ -52,6 +63,7 @@ async def run(hindi):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["hi"], ["en"]):
-        raise SystemExit("Use hi or en")
-    asyncio.run(run(sys.argv[1] == "hi"))
+    if sys.argv[1:] not in (["hi"], ["en"], ["continuity"], ["short-payment"]):
+        raise SystemExit("Use hi, en, continuity or short-payment")
+    asyncio.run(run(sys.argv[1] == "hi", sys.argv[1] in {"continuity", "short-payment"},
+                    short_payment=sys.argv[1] == "short-payment"))

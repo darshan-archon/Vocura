@@ -428,3 +428,13 @@ You can decide later. I haven't booked anything for this request. | आप ब�
 We're still at the identity check for this booking. I haven't booked a visit for this request. | इस बुकिंग के लिए अभी पहचान की जाँच बाकी है। मैंने इस अनुरोध पर कोई अपॉइंटमेंट बुक नहीं किया है।
 
 I won't use the earlier digits. Please start with the patient's full mobile number when you're ready. | मैं पहले बताए अंक इस्तेमाल नहीं करूँगी। जब आप तैयार हों तो मरीज़ का पूरा मोबाइल नंबर बताइए।
+
+We can start with a question about the hospital or a new appointment. | आप अस्पताल के बारे में पूछ सकते हैं या नई अपॉइंटमेंट ले सकते हैं।
+Let's take it one step at a time. | चलिए, एक बार में एक बात समझते हैं।
+What would you like to find out first? | सबसे पहले आप क्या जानना चाहेंगे?
+What would you like to talk about instead? | आप किस बारे में बात करना चाहेंगे?
+What part would you like me to explain? | आप क्या समझना चाहेंगे?
+Is it the identity check or choosing a doctor and time? | क्या आप पहचान की जाँच या डॉक्टर और समय चुनने के बारे में पूछ रहे हैं?
+Would you prefer to type your question or speak with reception? | आप अपना सवाल लिखना चाहेंगे या रिसेप्शन से बात करना चाहेंगे?
+You can choose a doctor or ask for the earliest available time. | आप डॉक्टर चुन सकते हैं या सबसे पहले मिलने वाला समय पूछ सकते हैं।
+Which subject should I go back to? | मैं किस विषय पर वापस आऊँ?

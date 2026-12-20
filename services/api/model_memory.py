@@ -31,7 +31,7 @@ import model_gate
 import dialogue_state
 
 MODEL = "qwen3.5:4b"
-VERSIONS = {"dialogue": "dialogue-v2", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
+VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
 SAFE_AT_ONCE = {"intent": {"staff"}}
 AGREE = 2
 

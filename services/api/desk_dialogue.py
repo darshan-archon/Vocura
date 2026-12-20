@@ -73,6 +73,16 @@ LINES = {
     "refused": "I won't ask for personal details while we're discussing general information.",
     "partial": "I have only part of the number.",
     "resumed": "Let's pick up where we left off.",
+    "welcome": "We can start with a question about the hospital or a new appointment.",
+    "choosing": "You can choose a doctor or ask for the earliest available time.",
+    "simpler": "Let's take it one step at a time.",
+    "choose": "What would you like to find out first?",
+    "switch": "Of course. What would you like to talk about instead?",
+    "uncertain": "What part would you like me to explain?",
+    "narrow": "Is it the identity check or choosing a doctor and time?",
+    "different": "Would you prefer to type your question or speak with reception?",
+    "ask_topic": "Which subject should I go back to?",
+    "public_first": "Of course. What would you like to know about the hospital?",
 }
 
 
@@ -108,7 +118,7 @@ class Context:
         day, period, doctor = db.execute("""SELECT preferred_date IS NOT NULL, period, doctor_choice
             FROM calls WHERE id=%s""", (call,)).fetchone()
         # Include preference state but no dates, clinician or patient identifiers.
-        return dict(version=8, planner=tools.model(), field=self.field, task=self.purpose, partial=self.partial,
+        return dict(version=9, planner=tools.model(), field=self.field, task=self.purpose, partial=self.partial,
                     has_day=day, period=period if period in {"morning", "afternoon"} else None,
                     doctor_choice=doctor,
                     language=self.language, typing=self.web, suspended=self.suspended,
@@ -181,7 +191,8 @@ BACK = re.compile(r"(?:(?:okay|ok|yes|actually) )?(?:(?:let's|lets|can we|could 
                   r"(?:back to|get back to|go back to|return to|resume|continue(?: with)?)"
                   r"(?: (?:the |my |that )?(?:booking|appointment|registration|request|process))?|"
                   r"आगे बढ़िए|जारी रखो|बुकिंग जारी रखें|continue karo|waapas booking pe chalo")
-STOP = re.compile(r"(?:please )?(?:stop|cancel (?:this|the request|the process|registration)|"
+STOP = re.compile(r"(?:please )?(?:(?:(?:never mind|nevermind|actually) )?(?:let's |lets |we can )?"
+                  r"(?:leave (?:it|this|things) (?:here|there)|stop (?:here|now)|end this request)|stop|cancel (?:this|the request|the process|registration)|"
                   r"i(?:'ve| have)? changed my mind(?: about (?:booking|this))?|"
                   r"i (?:don't|dont|do not) (?:want to|wanna) (?:book|register)(?: (?:anymore|now))?|"
                   r"(?:please )?don't register me|बुकिंग नहीं करनी|रहने दो)")
@@ -213,13 +224,17 @@ def quick(raw, ctx):
     text = natural.spelling(raw).replace("नं्बर", "नंबर")
     if RECEPTION.fullmatch(text):
         return "person"
+    if REPAIR.fullmatch(text):
+        return "repair" if state.ordinary(ctx.mode) or not ctx.active else "explain"
+    if SWITCH.fullmatch(text):
+        return "switch"
     if ACCESS.fullmatch(text):
         return "alternatives"
     if PROCESS.fullmatch(text):
         return "next"
     if HELP.fullmatch(text.removeprefix("आप ")):
         return "help"
-    if ASK.fullmatch(text):
+    if ASK.fullmatch(text) or ASK_FIRST.fullmatch(text):
         return "listen"
     if DIRECTORY.fullmatch(text):
         return "departments"
@@ -227,6 +242,8 @@ def quick(raw, ctx):
         return "why"
     if DECLINE.fullmatch(text):
         return "decline"
+    if ctx.active and PRIVACY_PAUSE.fullmatch(text):
+        return "defer"
     if TYPE.fullmatch(text):
         return "type"
     if text in {"you keep repeating yourself", "you keep asking the same thing", "you are not listening"}:
@@ -237,7 +254,7 @@ def quick(raw, ctx):
         if RESTART.fullmatch(text):
             return "restart"
         if SIMPLE.fullmatch(text) and text != "say that again":
-            return "explain"
+            return "repair" if state.ordinary(ctx.mode) else "explain"
         if ctx.purpose == "book" and (match := TIMES.fullmatch(text)) and match[1] != match[2]:
             return "ambiguous_time"
         if text in {"no", "no thanks", "no thank you", "नहीं", "nahi"} and (
@@ -277,7 +294,9 @@ def valid_question(text, language="en-IN"):
             and re.fullmatch(r"(?:Would you like|Are you (?:asking|looking|interested)|Do you (?:mean|need|want|have)|"
                              r"Which|What|How can I)(?: [A-Za-z]+){1,21}\?", text) is not None
             and set(text[:-1].lower().split()) <= QUESTION_WORDS
-            and not re.search(r"\b(?:your details|your information|personal|confirmed)\b", text, re.I))
+            and not re.search(r"\b(?:your details|your information|personal|confirmed|your address|your doctor|"
+                              r"your name|your time|book it|your registration details|give me|tell me your|"
+                              r"your preferred|your status|your day|your booking details)\b", text, re.I))
 
 
 HINDI_GOAL = frozenset("""क्या कौन किस आप कैसे कहाँ कौनसी के की का को में पर से और या लिए है हैं करें
@@ -303,6 +322,10 @@ through go focus bit could tell specifically exactly unsure about assist clarify
 def plan(text, evidence):
     """The model authors a sequence of public reads and/or an original question."""
     actions, question, lead = tools.propose(text, evidence)
+    if evidence.get("clarify") and actions == ["unknown"] and (
+            not valid_question(question, evidence["language"]) or (
+                evidence.get("task") == "book" and re.search(r"(?:to book|schedule an appointment)", question, re.I))):
+        raise ValueError("Unsafe or unusable clarification")
     if isinstance(lead, str) and social(lead, evidence["language"]):
         actions.insert(0, lead)
     if valid_question(question, evidence["language"]):
@@ -310,11 +333,41 @@ def plan(text, evidence):
     return actions
 
 
+# A short reply belongs to the question that was actually asked.
+# These are information topics only, never fields, actions or consent.
+DETAIL = {
+    "identity": re.compile(r"(?:the )?(?:identity|verification|identity check|check|checking|पहचान|जाँच|पहचान की जाँच)"),
+    "scheduling": re.compile(r"(?:the )?(?:doctor|time|scheduling|choosing (?:a )?doctor(?: and time)?|"
+                            r"doctor and time|choosing|डॉक्टर और समय|समय|डॉक्टर)"),
+}
+ORDINAL = re.compile(r"(?:the )?(first|second|former|latter|पहला|दूसरा)(?: one| part| option)?(?: please)?")
+
+
+def clarification_answer(db, turn, ctx, previous):
+    if (ctx.mode != "clarify" or not ctx.active or ctx.suspended or turn.interrupted
+            or not previous.endswith(LINES["narrow"])):
+        return None
+    choices = state.recent(db, turn.call_id)[0].get("choices")
+    if choices != ["identity", "scheduling"]:
+        return None
+    raw = surface(turn.text)
+    if ordinal := ORDINAL.fullmatch(raw):
+        key = choices[0 if ordinal[1] in ("first", "former", "पहला") else 1]
+    else:
+        key = next((k for k in choices if DETAIL[k].fullmatch(raw)), None)
+    if key:
+        state.aside(key)
+        return say(reason(ctx), "alternative") if key == "identity" else say("choosing", "confirm")
+    return None
+
+
 def clarify(ctx, previous):
     if ctx.mode == "clarify":
         return say("help", "desk") if not previous.endswith(LINES["desk"]) else say("listen")
     if ctx.active and ctx.field in FIELDS and not ctx.suspended:
         return say("clarify")
+    if ctx.suspended or ctx.declined:
+        return say("anonymous", "choose")
     return say("unclear", "clarify" if ctx.active else "specify")
 
 
@@ -339,12 +392,24 @@ def converse(db, turn, text, ctx, previous, handoff):
     raw = surface(turn.text)
     if PRIVATE.search(raw) and OBJECT.search(raw):
         return objection(db, turn, ctx, previous, handoff, withdraw=True)
-    if ctx.active and PRIVATE.search(raw) and RESERVATION.search(raw):
+    if ctx.active and PRIVATE.search(raw) and (RESERVATION.search(raw) or HESITATE.search(raw)):
         # A concern about consent is enough to suspend. Don't wait for a
         # generation request and never infer an irreversible withdrawal.
         return objection(db, turn, ctx, previous, handoff, withdraw=False)
+    if (ctx.active and PURPOSE.search(raw) and not tools.mentions(raw)
+            and (PRIVATE.search(raw) or re.search(r"\b(?:this|that|information|it|info)\b", raw))):
+        return response(db, turn, ctx, "why", previous, handoff)
+    if (PRIVATE.search(raw) and NO_DETAILS.search(raw)) or (BROWSE.search(raw) and not tools.mentions(raw)):
+        state.aside("anonymous" if PRIVATE.search(raw) else "listen")
+        if PRIVATE.search(raw):
+            return say("anonymous", "choose")
+        return say("public_first")
     if DELIBERATION.search(raw) and not re.search(r"\b(?:what|where|why) (?:is|are|do|can)\b", raw):
         return response(db, turn, ctx, "pause", previous, handoff)
+    direct = tools.mentions(raw)
+    if ctx.mode == "public" and not direct:
+        if resolved := tools.follow(db, turn, ctx.language, raw, ctx.mode):
+            return resolved
     if answer := tools.multi(db, turn, ctx.language):
         return answer
     # An explicit directory request needs live data, not a cached policy.
@@ -361,11 +426,14 @@ def converse(db, turn, text, ctx, previous, handoff):
 
     # Resolve explicit public topics from approved rows. Underspecified and
     # indirect requests go through the planner, with the same public index.
-    direct = tools.mentions(raw)
     if ("documents" in direct and re.search(r"\b(?:later|postpone|skip|defer)\b", raw) and ctx.active):
         return response(db, turn, ctx, "decide", previous, handoff)
+    if tools.unsupported(raw, direct):
+        state.aside("unverified", mode="clarify")
+        state.record(open=direct)
+        return say("unverified", "desk")
     if len(direct) == 1 and not re.search(
-            r"\b(?:referral|referred|follow up|why|instead of|except|cancel|reschedule|not sure)\b", raw):
+            r"\b(?:why|instead of|except|cancel|reschedule|not sure)\b", raw):
         return interpret(db, turn, ctx, previous, direct, handoff)
     if PUBLIC_TOPIC.search(raw):
         return answer_question(db, turn, ctx.language)
@@ -373,6 +441,16 @@ def converse(db, turn, text, ctx, previous, handoff):
     if signal:
         return response(db, turn, ctx, signal, previous, handoff)
     evidence = ctx.evidence(db, turn.call_id, text)
+    # A compact free question for a genuinely unresolved goal. With no
+    # subject there is nothing to retrieve, even if the last turn had one.
+    if (tools.SERVICE_QUERY.search(raw) and not evidence["available"] and not direct
+            and "departments" not in tools.options(raw, evidence)):
+        state.aside("unverified", mode="clarify")
+        return say("unverified", "desk")
+    if UNCERTAIN.search(raw) and not direct and not PRIVATE.search(raw) and not re.search(
+            r"\b(?:person|someone|receptionist|operator|transfer|speak to|wait|hold)\b", raw):
+        evidence["clarify"] = True
+        evidence["available"] = []
     try:
         moves = model_memory.ask(db, "dialogue", text, lambda: plan(text, evidence), evidence)
         state.record(planner=tools.model())
@@ -381,6 +459,11 @@ def converse(db, turn, text, ctx, previous, handoff):
         # After the independent safety screen only. A recognisable public
         # subject can still be retrieved when the dialogue model times out.
         moves = tools.fallback(raw, evidence) or ["unknown"]
+    if evidence.get("clarify"):
+        if moves == ["unknown"]:
+            return response(db, turn, ctx, "repair", previous, handoff)
+        if len(moves) > 1 and moves[0] == "unknown" and not previous:
+            moves[0] = "help"
     return interpret(db, turn, ctx, previous, moves, handoff)
 
 
@@ -438,10 +521,40 @@ def response(db, turn, ctx, move, previous, handoff):
         db.execute("""UPDATE calls SET preferred_date=NULL,period='any',doctor_choice=NULL,
                       slots_asked=false WHERE id=%s""", (call,))
         return say("reset", "specify") if move == "restart" else say("withdraw", "how")
+    if move == "defer":
+        return objection(db, turn, ctx, previous, handoff, withdraw=False)
     if move == "why":
+        if ctx.suspended:
+            return say(reason(ctx), "alternative")
         if ctx.last == "ask" or ctx.declined:
             return say("lookup", "alternative")
         return say(reason(ctx), "ask" if ctx.active else "anonymous")
+    if move == "switch":
+        return say("switch")
+    if move == "repair":
+        state.aside("repair", mode="clarify")
+        if ctx.mode == "public" or (ctx.mode == "aside" and ctx.last in {"specify", "listen"}):
+            seen = tools.history(db, call)
+            if seen:
+                # Preserve every qualification, including second sentences
+                # such as child accompaniment and referral requirements.
+                if state.recent(db, call)[0].get("followup") == "rephrase":
+                    return say("uncertain", "desk")
+                parts = tools.read(db, turn, ctx.language, seen[:1])
+                if parts and not state.snapshot().get("open"):
+                    state.aside(seen[0], mode="public", author="guide")
+                    state.record(followup="rephrase")
+                    return say("simpler") + " " + tools.explain_passage(parts[0])
+        if ctx.suspended or ctx.declined:
+            return say("anonymous", "choose")
+        if ctx.mode == "clarify" and previous.endswith((LINES["narrow"], LINES["uncertain"])):
+            return say("different" if ctx.web else "desk")
+        if ctx.active:
+            if ctx.purpose == "book":
+                state.record(choices=["identity", "scheduling"])
+                return say("simpler", "narrow")
+            return say("simpler", "uncertain")
+        return say("welcome", "choose")
     if move == "explain":
         return say("repeat_alt", reason(ctx), "alternative") if ctx.active else say("help")
     if move == "resume":
@@ -514,7 +627,7 @@ def response(db, turn, ctx, move, previous, handoff):
         head = f"I have your request for {department}." if department else "I have your appointment request."
         if day or period in {"morning", "afternoon"}:
             return head + " " + conversation.preference_reply(day, period)
-        return head + " " + say("step")
+        return head + " " + (say("step") if department else say("optional"))
     if move == "orient":
         return say("where", "alternative") if ctx.active and ctx.purpose == "book" else say("help")
     if move == "decide":
@@ -577,6 +690,11 @@ def interpret(db, turn, ctx, previous, moves, handoff):
         return objection(db, turn, ctx, previous, handoff, withdraw=False)
     if not previous and "frustrated" in actions:
         actions = [] if question else ["help"]
+    if actions and actions[0] in {"departments", "help", "orient", "progress"} and not facts:
+        if actions[0] == ctx.last or (ctx.last == "hospital_guide" and actions[0] == "progress"):
+            actions = []
+        if actions and actions[0] == "departments" and previous.startswith("The hospital has "):
+            actions = []
     if "pause" in actions and not facts:
         return response(db, turn, ctx, "pause", previous, handoff)
     # Multiple incompatible social intents are not separate requests.
@@ -619,6 +737,8 @@ def interpret(db, turn, ctx, previous, moves, handoff):
 # A lost or unavailable device is an access barrier, not consent to register
 # someone else. Match the whole message so clinical qualifiers stay screened.
 ACCESS = re.compile(
+    r"(?:(?:wait|hang on|sorry|but|actually) )?(?:i |we )?(?:do not|don't|dont) have "
+    r"(?:my |a |the |our )?(?:phone|mobile)(?: (?:with (?:me|us)|nearby|here|at hand|right now))?|"
     rf"(?:can|could|would|is it possible (?:to|for me to)) (?:i |we )?(?:book(?: an appointment)?|"
     rf"do (?:that|it)|proceed|continue|register|get an appointment) without {FIELD}|"
     r"(?:(?:he|she|my (?:mother|father|dad|mom|mum|son|daughter|wife|husband)) (?:doesn't|does not|doesnt) have "
@@ -628,7 +748,10 @@ ACCESS = re.compile(
 PROCESS = re.compile(
     r"(?:can you |could you |please )?(?:give me (?:an idea of )?|tell me |explain |walk me through )?"
     r"(?:(?:what are |how (?:does|would) )?(?:the |this )?(?:booking |registration )?(?:process|steps)(?: work)?|"
-    r"what happens (?:next|after (?:that|this))|how (?:this|it|booking|registration) works)")
+    r"what happens (?:next|after (?:that|this))|how (?:this|it|booking|registration) works|"
+    r"(?:(?:what(?:'s| is| was)|which (?:is|was)) |remind me (?:of )?)?(?:that |the |our )?"
+    r"(?:first|next) step(?: (?:for|in) (?:booking|registration))?(?: again)?|"
+    r"(?:pehla|agla) (?:kadam|step) kya hai|(?:पहला|अगला) (?:कदम|स्टेप) क्या है)")
 DIGIT_FREE = re.compile(r"(?:(?:i |we )?(?:just )?(?:need|want) to (?:know|ask)|(?:i'm|im) (?:only |just )?asking)")
 QUESTION = re.compile(
     r"^(?:i(?:'m| am| want| would| need| don't| do| have| told| already)|we|please|why|is|how|can|"
@@ -722,7 +845,8 @@ def subject(raw, ctx):
     if INFORMATION_ONLY.search(raw):
         return "anonymous" if PRIVATE.search(raw) else "listen"
     if ctx.active and ctx.purpose == "book" and re.search(
-            r"\b(?:remember|recap|summari[sz]e|saved|noted|so far|earlier request|my preferences?)\b|याद", raw):
+            r"\b(?:remember|remind|recap|summari[sz]e|saved|noted|so far|earlier request|my preferences?|"
+            r"(?:was i|were we) (?:trying|doing|discussing))\b|याद", raw):
         return "recap"
     if ctx.active and ctx.purpose == "book" and GOAL.search(raw):
         if ORIENTATION.search(raw):
@@ -740,3 +864,47 @@ def subject(raw, ctx):
     if re.search(r"\b(?:how (?:this|it) works|next steps|booking process|what happens next)\b", raw):
         return "next"
     return None
+
+
+# Semantic relations used after screening. They resolve what the caller is
+# asking about, independently from the value expected by a workflow field.
+# Withholding permission must work even if the model queue is full.
+# Only a complete privacy pause is a closed act. Never match e.g. "I
+# need a moment to breathe", a disclosure, or any trailing concern.
+PRIVACY_PAUSE = re.compile(
+    r"(?:(?:i|we) (?:just )?(?:need|want)|(?:please )?give (?:me|us)|can (?:i|we) have) "
+    r"(?:a moment|a minute|some time|time) (?:to (?:think about|consider|decide|figure out)|before) "
+    r"(?:(?:what|if|whether) (?:i'm|i am|we're|we are) (?:comfortable|ready) (?:with )?|"
+    r"what to |whether to |if (?:i|we) (?:should|can) )?"
+    r"(?:shar(?:e|ing)|giv(?:e|ing)|provid(?:e|ing)|disclos(?:e|ing))"
+    r"(?: (?:you )?(?:(?:my|our|the) )?(?:personal |private |contact |phone |mobile )?"
+    r"(?:details|information|number|info))?(?: please)?")
+HESITATE = re.compile(
+    r"\b(?:unsure|hesitat\w*|trust|privacy|not ready)\b.*\b(?:giving|sharing|sending|saying)\b|"
+    r"\b(?:need|give me) (?:a )?(?:moment|minute|time)\b|\bnot (?:keen|happy|ready)\b")
+PURPOSE = re.compile(
+    r"\b(?:used for|use (?:it|that|this|my \w+) for|what (?:is|are) .{0,55} for|purpose|reason for|"
+    r"why .{0,36}(?:need|want|asking|necessary|required))\b|kis liye|किस लिए|किसलिए")
+NO_DETAILS = re.compile(
+    r"\bwithout\b.{0,50}\b(?:sharing|telling|giving|personal|details|number|phone|information)\b|बिना|bina")
+BROWSE = re.compile(
+    r"\b(?:ask|discuss|know|learn|hear|find out|talk)\b.{0,36}\b(?:hospital|services|facilities)\b"
+    r"(?: (?:a bit|in general|first|for now|please))?$|"
+    r"(?:अस्पताल|हॉस्पिटल|hospital) (?:के बारे में|ke baare mein) (?:पूछ|जान|pooch|jaan)")
+SWITCH = re.compile(
+    r"(?:(?:actually|please|now|okay|ok|but) )*(?:(?:can|could|may) (?:we|i) |let's |i want to )?"
+    r"(?:change (?:the )?(?:topic|subject)|(?:talk about|discuss|do|ask about|try) something (?:else|different))"
+    r"(?: (?:instead|now|please|first))?|कुछ और पूछना है|kuch aur poochna hai")
+REPAIR = re.compile(
+    r"^(?:(?:no|sorry|actually|wait|but|i|we|still|just|really) )*(?:don'?t|didn'?t|do not|did not|can'?t)"
+    r" (?:quite |really )?(?:get|understand|follow)(?: (?:it|that|this|you|what you mean|any of that))?$|"
+    r"^(?:(?:could|can|would) you )?(?:please )?(?:be (?:a little |more |a bit )*(?:specific|clearer)|explain that more)$|"
+    r"^(?:मुझे )?(?:अभी भी )?समझ (?:में )?नहीं (?:आया|आ रहा)$|^(?:mujhe )?samajh (?:mein )?nahi aaya$")
+UNCERTAIN = re.compile(
+    r"\b(?:unsure|confused|uncertain|not sure|lost|undecided|where to (?:begin|start)|never done|"
+    r"no idea|don'?t know (?:where|what|how)|help with (?:this|that)|figure (?:it|this) out)\b|समझ|पता नहीं|pata nahi")
+# Only whole, content-free requests to ask a question can take this shortcut.
+ASK_FIRST = re.compile(
+    r"(?:(?:ek (?:minute|min|second)|ruk[oi]|accha|pehle|bas|mujhe|main) )*"
+    r"(?:ek baat|kuch|ek sawaal|ek sawal) (?:puch|pooch)(?:na|ni) (?:hai|tha|thi)|"
+    r"(?:(?:एक मिनट|पहले|बस|मुझे) )*(?:एक बात|एक सवाल|कुछ) पूछ(?:ना|नी) (?:है|था|थी)")

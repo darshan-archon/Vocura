@@ -1385,6 +1385,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return prefix + hospital_desk.turn(db, turn, "repeat", target, request_handoff)
         if hospital_link.connected():
             ctx = desk_dialogue.context(db, turn.call_id, previous, target)
+            if ctx.mode == "public":
+                # Keep the subject when translating. Always use currently
+                # approved records in the requested language.
+                latest = dialogue_state.recent(db, turn.call_id)[0]
+                subjects = [t for t in latest.get("topics", []) if t in dialogue_tools.PUBLIC]
+                if subjects and latest.get("sources"):
+                    dialogue_state.aside(*subjects, mode="public", author="guide")
+                    dialogue_state.record(followup="language")
+                    return " ".join(dialogue_tools.read(db, turn, target, subjects))
             # A language change is not permission to resume data collection.
             # Preserve an incomplete number, but stay with a public aside.
             if (ctx.suspended or dialogue_state.ordinary(ctx.mode)
@@ -1430,8 +1439,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
         return SLOW_DOWN
-    if not paused and clean(turn.text) == "hold on" and previous.endswith(hospital_desk.DIGIT_PROMPTS):
-        return hospital_desk.WAIT_FOR_DIGITS
+    if not paused and conversation.PAUSE.fullmatch(surface(turn.text)):
+        # A pause must not clear an identity draft merely because the last
+        # response was a public aside. Leave pending mutations on the more
+        # conservative existing withdrawal path.
+        if previous.endswith(hospital_desk.DIGIT_PROMPTS):
+            return hospital_desk.WAIT_FOR_DIGITS
+        if not offered and hospital_link.connected() and hospital_desk.identifying(db, turn.call_id):
+            dialogue_state.aside("pause", mode="pause")
+            return hospital_desk.WAIT_FOR_DIGITS
     if not paused and WITHDRAW.fullmatch(clean(turn.text)):
         db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
             WHERE id=%s""", (turn.call_id,))
@@ -1512,6 +1528,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             # Use the regular verified booking path. Do not copy symptoms
             # into the stored registration request or send them for inference.
             reason, guide, words = None, None, "book an appointment"
+    if (not paused and not continuing and not review and reason in (None, department_guide.CLINICAL)
+            and hospital_link.connected() and dialogue_tools.DISPENSARY.fullmatch(surface(turn.text))):
+        # Only a whole, closed location request. The spelling of "dawai"
+        # otherwise sends all Hindi pharmacy directions for clinical review.
+        dialogue_state.aside("pharmacy", mode="public", author="guide")
+        return " ".join(dialogue_tools.read(db, turn, language, ["pharmacy"]))
     if not paused and reason:
         if reason == department_guide.CLINICAL and guide and guide[0] == "review":
             return department_guide.respond(db, turn.call_id, guide, request_handoff)
@@ -1557,6 +1579,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                     reference = dialogue_tools.reference(db, turn, raw, language, ctx.mode)
                     if reference:
                         return reference
+                    if ctx.mode == "public" and (dialogue_tools.PREVIOUS.fullmatch(raw)
+                            or dialogue_tools.HOURS_BACK.fullmatch(surface(turn.text))):
+                        answer = dialogue_tools.follow(db, turn, language, surface(turn.text), ctx.mode)
+                        if answer:
+                            return answer
+                        dialogue_state.aside("repair", mode="clarify")
+                        return desk_dialogue.say("ask_topic")
+                if not offered and ctx.field not in {"cancel", "move"}:
+                    detail = desk_dialogue.clarification_answer(db, turn, ctx, previous)
+                    if detail:
+                        return detail
                 move = desk_dialogue.quick(raw, ctx)
                 if ctx.field in {"offer", "move", "cancel"} and (
                         move == "resume" or (desk_dialogue.after_aside(ctx, previous) and
@@ -1665,6 +1698,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db, turn, raw, language, offered, previous)
         if reply is not None:
             return reply
+        # Personal preparation, location and offer checks above take
+        # precedence over general public information for the same words.
+        if ctx and not offered and ctx.field not in {"cancel", "move", "failed"}:
+            public = dialogue_tools.closed_lookup(db, turn, language, surface(turn.text))
+            if public:
+                return public
         follow_time = bool((offered or previous == conversation.REVISE) and conversation.CHANGE.fullmatch(raw)
                            and not hospital_desk.identifying(db, turn.call_id))
     if guide:
@@ -1741,7 +1780,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                         and len(words.split()) >= 4 and not natural.plain_question(raw)
                         and (not any(natural.when(raw, datetime.now(ZoneInfo("Asia/Kolkata")).date()))
                              or re.search(r"\b(?:information|confused|unsure|understand|asking|wondering)\b", raw)))
-                if (aside or ctx.declined or free or (question and (intent != "book" or ctx.field in {"offer", "move", "cancel"}))):
+                public = (intent == "other" and not hospital_desk.purpose_of(words)
+                          and (dialogue_tools.mentions(raw) or dialogue_tools.SERVICE_QUERY.search(raw)))
+                if (aside or ctx.declined or free or public or (question and (intent != "book" or ctx.field in {"offer", "move", "cancel"}))):
                     answer = desk_dialogue.converse(db, turn, text, ctx, previous, request_handoff)
                     if answer is not None:
                         return answer

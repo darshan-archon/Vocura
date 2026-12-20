@@ -20,7 +20,7 @@ DETAILS = re.compile(
     r"what (?:time was that|were the options|have i selected|did i choose)|remind me|"
     r"(?:kaun sa|konsa) doctor|kaun se doctor|कौन से डॉक्टर|किस डॉक्टर के साथ|कौन सा विभाग|कितने बजे)")
 LOCATION = re.compile(r"where (?:is (?:it|that|the clinic)|do i go)|which floor|kahan hai|कहाँ है|किस मंजिल पर")
-PREPARE = re.compile(r"how (?:do|should) i prepare|what (?:do i need to|should i) bring|kya lana hai|क्या लाना है")
+PREPARE = re.compile(r"how (?:do|should) i prepare|what (?:do i(?: need to)?|should i) (?:bring|carry)|kya lana hai|क्या लाना है")
 RESET = re.compile(r"(?:please )?(?:start over|forget (?:the|my) (?:time|doctor|booking) preferences|"
                    r"reset my preferences|dobara shuru karo|फिर से शुरू करो)")
 DAY = r"(?:today|tomorrow|day after tomorrow|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|aaj|kal|parson|आज|कल|परसों|टुमारो|टुमॉरो|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|मंडे|ट्यूसडे|वेडनेसडे|थर्सडे|फ्राइडे|सैटरडे|संडे)"
