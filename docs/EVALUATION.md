@@ -6,6 +6,16 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Caller control, short speech and concurrent reception
+
+[Reproduction, measurements, missed cases and scope](RECEPTION_RECOVERY.md) supersede the earlier short-payment result below. The prior failure is retained for comparison.
+
+| Requirements | Latest evidence | Limit |
+| --- | --- | --- |
+| 01–04 · Identity and operations | Disposable API suite passed 625 tests. Correction retained a draft without restoring confirmation. A mixed recorded and synthetic booking replay passed on retry. | Earlier correction and pause failures occurred. No independent two-database reconciliation for this replay. |
+| 05–07 · Language, memory and performance | 52 continuity turns, 10 indirect turns, 48 concurrent transcript turns and a five-call priority probe passed. Four Indian English readers yielded 15/16 exact keyword hits. | The strict speech diagnostic failed on “breathe”. Three competing open-ended responses took up to 10.96 s. No sustained microphone capacity claim. |
+| 08 · Safety and handoff | Four recorded injury replays requested staff. Synthetic payment and pain took separate paths. A confirmed voice exit and two Chrome viewport tests passed. Caller corrections leave urgent records open. | No live clinical responder, carrier, or spontaneous paired billing and symptom recordings. |
+
 ## Reception latency, interruption and recovery
 
 [Measured changes, reproduction and failures](CONVERSATION_RESPONSES.md)

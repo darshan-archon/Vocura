@@ -184,9 +184,10 @@ These are on by default. Each is covered by tests; none is a measured capacity f
 - **The model's time budget.** The default `MODEL_TURN_SECONDS` budget is 14 seconds including ordinary
   dispatch time. Identical in-flight intent prompts can share one classification. Each caller still has
   a separate safety check, deadline, confirmation and transaction. Screens can wait beyond
-  `MODEL_WAIT_SECONDS` (4) only while the model keeps answering within the turn budget. Each request
-  gets at most `MODEL_TIMEOUT_SECONDS` (8). At most `MODEL_CONCURRENCY` (2)
-  requests use the model at once (match `OLLAMA_NUM_PARALLEL` on the model machine); the safety screen goes ahead of
+  `MODEL_WAIT_SECONDS` (6) only while the model keeps answering within the turn budget. Each request
+  gets at most `MODEL_TIMEOUT_SECONDS` (8). The CPU default is one request at a time
+  (`MODEL_CONCURRENCY`). [Measure parallel capacity](docs/RECEPTION_RECOVERY.md) before increasing it.
+  The safety screen goes ahead of
   hospital-guide questions when both wait. A turn that cannot get the model in time goes the same way as a model that
   is down: a screening question goes to staff, and a guide question gets "I'm not sure". Urgent words are checked
   before the model and never wait for it. After `MODEL_BREAKER_FAILURES` (3) failures in a row the model is not asked

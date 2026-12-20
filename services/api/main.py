@@ -12,6 +12,7 @@ import hospital_desk
 import desk_dialogue
 import dialogue_state
 import dialogue_tools
+import handoff_recovery
 import doctor_choice
 import department_guide
 import callers
@@ -876,7 +877,7 @@ class TypedTurn(CloseCall):
 
 
 class Assistance(CloseCall):
-    action: Literal["staff", "urgent", "audio_failed"]
+    action: Literal["staff", "urgent", "audio_failed", "correct"]
     attempt: UUID | None = None
 
 
@@ -927,6 +928,11 @@ def authorized_text(call, body, response):
 def assistance(call: UUID, body: Assistance):
     with psycopg.connect() as db:
         caller_access(db, call, body.secret)
+        if body.action == "correct":
+            result = body.attempt and handoff_recovery.correct(db, call, archive_resolved, attempt=body.attempt)
+            if not result:
+                raise HTTPException(409, "Request changed or being checked")
+            return {**transfer_state(db, call), "correction": result}
         if body.action == "audio_failed":
             row = db.execute("UPDATE handoffs SET "+triage.RELEASE+"""
                 WHERE call_id=%s AND attempt=%s AND accepted_by IS NOT NULL AND ended_at IS NULL
@@ -1010,6 +1016,10 @@ def request_handoff(db, call_id, reason):
     if db.execute("""INSERT INTO handoffs(call_id,reason,summary,context) VALUES (%s,%s,%s,%s)
         ON CONFLICT DO NOTHING""", (call_id, reason, summary, Jsonb(context))).rowcount:
         audit.record(db, call_id, "handoff.requested", reason=reason)
+    elif reason != "Caller requested staff":
+        # A concurrent or recovered screen can add a new reason to an
+        # existing voluntary request. Preserve the stronger requirement.
+        handoff_recovery.require_review(db, call_id)
     db.execute("UPDATE calls SET paused=true,offered=NULL WHERE id=%s", (call_id,))
     hospital_desk.retire_change(db, call_id)
     db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
@@ -1338,6 +1348,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     # These whole-utterance cases cannot on their own justify an urgent page.
     review = review_only(turn.text)
     if review and paused:
+        if review != "Caller requested staff":
+            handoff_recovery.require_review(db, turn.call_id)
         return ""
     screened = DENIAL.sub(" ", words)
     # Preserve contextual screening of an explicit English denial. Even if
@@ -1360,6 +1372,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
         return request_handoff(db, turn.call_id, "Needs staff assistance")
+    if paused and not continuing and not reason and not review and not turn_limited.get():
+        recovery = handoff_recovery.control(db, turn, previous, language, archive_resolved, close_locked)
+        if recovery:
+            return recovery
+    if paused and reason and reason != "Caller requested staff":
+        handoff_recovery.require_review(db, turn.call_id)
     # A bare two-syllable fragment gets the established one repeat when
     # no slot is pending. Never carry a live offer through that ambiguity.
     if (not paused and not turn.typed and BROKEN_SPEECH.fullmatch(surface(turn.text))
@@ -1698,6 +1716,26 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db, turn, raw, language, offered, previous)
         if reply is not None:
             return reply
+        if ctx and not turn.typed and dialogue_tools.UNCERTAIN_AUDIO.fullmatch(surface(turn.text)):
+            # A minimal acoustic collision has no reliable billing or clinical
+            # meaning. Never consume it as identity data or confirmation.
+            if previous == dialogue_tools.CLARIFY_AUDIO:
+                return request_handoff(db, turn.call_id, "Clinical question for staff")
+            dialogue_state.aside("uncertain_audio", mode="clarify")
+            return dialogue_tools.CLARIFY_AUDIO
+        if ctx and previous == dialogue_tools.CLARIFY_AUDIO and dialogue_tools.HEALTH_CHOICE.fullmatch(surface(turn.text)):
+            return request_handoff(db, turn.call_id, "Clinical question for staff")
+        # A complete request for orientation gets one model-written
+        # question instead of two sequential model calls. No free-form
+        # content, identifiers, consent, clinical words or mutations.
+        if (ctx and not ctx.suspended and not ctx.declined and not offered
+                and ctx.field not in {"failed", "cancel", "move"}
+                and desk_dialogue.PROCESS_UNCERTAINTY.fullmatch(surface(turn.text))):
+            if ctx.mode == "clarify":
+                return desk_dialogue.response(db, turn, ctx, "repair", previous, request_handoff)
+            answer = desk_dialogue.converse(db, turn, turn.text, ctx, previous, request_handoff)
+            if answer:
+                return answer
         # Personal preparation, location and offer checks above take
         # precedence over general public information for the same words.
         if ctx and not offered and ctx.field not in {"cancel", "move", "failed"}:
@@ -1772,6 +1810,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             # conversation plan can never overrule a medical escalation.
             intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
             if ctx and intent != "staff":
+                if intent == "book" and not offered and desk_dialogue.needs_goal(raw, ctx):
+                    dialogue_state.aside("visit_help", mode="clarify")
+                    return desk_dialogue.say("visit_help")
                 aside = desk_dialogue.is_aside(ctx, words, turn.text)
                 question = (not hospital_desk.purpose_of(words) and re.search(
                     r"\b(?:why|how|what|can|could|tell|understand|instead|rather|prefer|question|would|where|when|which)\b|"
@@ -1787,7 +1828,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                     if answer is not None:
                         return answer
         except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
-            return "" if paused else request_handoff(db, turn.call_id, "Safety screening unavailable")
+            if paused:
+                handoff_recovery.require_review(db, turn.call_id)
+                return ""
+            return request_handoff(db, turn.call_id, "Safety screening unavailable")
     if intent == "staff":
         if review:
             return request_handoff(db, turn.call_id, review)
@@ -2142,6 +2186,16 @@ def run_turn(turn):
                         fetched[(need.purpose, need.digest)] = model_gate.Busy("This call has used its model answers")
                         continue
                     began = time.monotonic()
+                    # On a serial host the last screen in a burst may find
+                    # an idle slot only after a long wait. Don't add another
+                    # full decode just to phrase a follow-up. The failed draft
+                    # follows the normal screened fallback in the next pass.
+                    if (need.purpose == "dialogue" and model_gate.PLACES.size == 1
+                            and began - started + queued >= dialogue_tools.DRAFT_SECONDS
+                            and any(purpose == "intent" for purpose, _ in fetched)):
+                        fetched[(need.purpose, need.digest)] = model_gate.Busy("Slow screen, skip optional draft")
+                        dialogue_state.timing(need.purpose, 0, "skipped")
+                        continue
                     try:
                         fetched[(need.purpose, need.digest)] = need.fetch()
                     except Exception as exc:  # seen by the turn where it asked, as if asked in place
@@ -2564,13 +2618,21 @@ def transfer_state(db,call):
     status = call_triage_state(db,call)
     first, welcome, language, urgent_line = db.execute("""SELECT c.first_time, c.welcome, c.language, coalesce(q.priority = 0, false)
         FROM calls c LEFT JOIN call_queue q ON q.call_id = c.id WHERE c.id=%s""", (call,)).fetchone() or (None, None, None, False)
-    media = db.execute("SELECT attempt,confirmed_at IS NOT NULL,triage_at IS NOT NULL AND resolved_at IS NULL FROM handoffs WHERE call_id=%s", (call,)).fetchone()
+    media = db.execute("""SELECT attempt,confirmed_at IS NOT NULL,triage_at IS NOT NULL AND resolved_at IS NULL,
+        accepted_by IS NULL AND joined_at IS NULL AND ended_at IS NULL AND resolved_at IS NULL
+        AND lost_at IS NULL AND accepted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM pending_screens WHERE call_id=h.call_id), context, reason,
+        (SELECT identity_disputed FROM calls WHERE id=h.call_id)
+        FROM handoffs h WHERE call_id=%s""", (call,)).fetchone()
+    correction = {}
+    if media and media[3] and media[0]:
+        correction["correctionMode"] = handoff_recovery.mode(media[5], media[2], media[4], media[6])
     phase = HANDOFF_PHASES.get(status)
     if phase == "connected" and not (media and media[1]):
         phase = "checking_audio"
     return {"attempt": str(media[0]) if media else None, "confirmed": bool(media and media[1]),
             "status":status,"phase":phase,"firstTime":bool(first),"welcome":welcome,
-            "language":language, "urgentLine":urgent_line, "urgentRecorded":bool(media and media[2])}
+            **correction, "language":language, "urgentLine":urgent_line, "urgentRecorded":bool(media and media[2])}
 
 
 def iso(value):
@@ -2668,6 +2730,13 @@ def patient_transfer(call: UUID, body: CloseCall, response: Response):
                          "AND opened_at>now()-interval '15 minutes'",
                          (call, hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
         if not row:
+            # An authenticated tab can distinguish a confirmed voice hang-up
+            # from a network error. Never disclose status for a wrong secret.
+            if db.execute("""SELECT 1 FROM calls c WHERE id=%s AND close_digest=%s
+                    AND closed_at IS NOT NULL AND EXISTS (SELECT 1 FROM call_events e
+                    WHERE e.call_id=c.id AND kind='call.voice_end')""",
+                    (call, hashlib.sha256(body.secret.encode()).hexdigest())).fetchone():
+                return {"ended": True}
             raise HTTPException(404)
         db.execute("""UPDATE calls SET browser_seen=now() WHERE id=%s AND closed_at IS NULL
                       AND browser_seen<now()-interval '5 seconds'""", (call,))

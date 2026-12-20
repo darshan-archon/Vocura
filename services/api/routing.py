@@ -5,7 +5,7 @@ import unicodedata
 from speech_rules import mixed_urgent, review_only
 
 URGENT = re.compile(
-    r"\b(chest pain|can(?:not|'t) breathe|struggling to breathe|difficulty breathing|"
+    r"\b(chest pain|can(?:not|'t| not|t| t) breathe?|struggling to breathe?|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
     r"saans nahi(?:n)?|seene mein dard(?! nahi))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!\s*(?:नहीं|नही))|बेहोश|आपातकाल"
     # Do not let a request for a slot mask a time-critical warning.
@@ -32,7 +32,7 @@ URGENT = re.compile(
     r"seizures?|convulsions?|having (?:a )?fits?|stroke(?! of luck)|face (?:is )?drooping|slurred speech|collapsed|"
     r"(?:not|isn't|is not|won't|will not) waking up|(?:not|isn't|is not) breathing|"
     r"(?:a lot of|lots of|so much) (?:bleeding|blood)|(?:won't|will not|doesn't|does not|not) stop(?:ping)? bleeding|"
-    r"bleeding (?:won't|will not|doesn't|does not) stop|overdose|pain in (?:my|his|her|the) chest|chest (?:is )?hurting)\b"
+    r"bleeding (?:won't|will not|doesn't|does not) stop|overdose|pain in (?:my|his|her|the) chest|chest (?:hurts|(?:is )?hurting))\b"
     r"|(?:सीने|छाती) में(?:(?!नहीं).){0,25}दर्द(?!\s*(?:नहीं|नही))"
     # Breathing trouble in other words: "सांस लेने में बहुत तकलीफ", "दम घुट रहा", "short of breath".
     r"|(?:सांस|साँस|स्वास|श्वास) (?:लेने )?में(?:(?!नहीं).){0,15}(?:तकलीफ|दिक्कत|परेशानी|मुश्किल)(?!\u093c?\s*(?:नहीं|नही))"

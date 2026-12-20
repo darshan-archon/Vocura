@@ -256,7 +256,7 @@ def language_request(text):
 PAUSE = re.compile(
     r"(?:please )?(?:(?:can you |could you )?(?:give me |wait |hold on |just )?"
     r"(?:a|one) (?:second|sec|minute|moment)|hang on|hold on|let me check|"
-    r"(?:ek|एक) (?:minute|second|मिनट|सेक(?:े?ं{1,2}ड|ेनड|ण्ड))(?: रुकिए| रुको| ruko| rukiye)?"
+    r"(?:ek|एक) (?:minute|second|मिनट|सेक(?:े?ं{1,2}ड|े(?:न|ण)?ड|ण्ड))(?: रुकिए| रुको| ruko| rukiye)?"
     r")(?: please| प्लीज| प्लीज़)?")
 
 CONTINUE = re.compile(

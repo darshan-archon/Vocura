@@ -1,0 +1,36 @@
+# Local evaluation only. Use after the recovery, offline and direct overlays.
+# Fail on absent files instead of creating directories in the local data cache.
+services:
+  voice:
+    volumes:
+      - ../../tests:/tests:ro
+      - type: bind
+        source: ../../.runtime/voices/datahive
+        target: /fixtures/datahive
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../.runtime/voices/ASI.zip
+        target: /fixtures/ASI.zip
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../.runtime/voices/RRBI.zip
+        target: /fixtures/RRBI.zip
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../.runtime/voices/SVBI.zip
+        target: /fixtures/SVBI.zip
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../.runtime/voices/TNI.zip
+        target: /fixtures/TNI.zip
+        read_only: true
+        bind:
+          create_host_path: false

@@ -3,8 +3,8 @@
 The model runs on one machine (Ollama, CPU-only on the development laptop: about 3 s a request, one at a time). Without
 a limit, a burst of callers queues inside Ollama and every reply waits on all the others. Here:
 
-  * Places. Each request first takes one of MODEL_CONCURRENCY places (default 2: match OLLAMA_NUM_PARALLEL on the model
-    host). Guide requests wait at most MODEL_WAIT_SECONDS (default 4). Screens can wait longer only
+  * Places. Each request first takes one of MODEL_CONCURRENCY places (default 1: tune to measured throughput on the model
+    host). Guide requests wait at most MODEL_WAIT_SECONDS (default 6). Screens can wait longer only
     while successful completions keep freeing places. A stalled model gets no extra queue time.
     Each inference has MODEL_TIMEOUT_SECONDS (default 8) or the remaining turn budget, whichever is shorter.
   * Priority. When requests wait, the safety screen (SCREEN: is this urgent or clinical?) is served before a hospital
@@ -34,12 +34,12 @@ from collections import deque
 import httpx
 
 TIMEOUT = float(os.environ.get("MODEL_TIMEOUT_SECONDS", "8"))
-WAIT = float(os.environ.get("MODEL_WAIT_SECONDS", "4"))
+WAIT = float(os.environ.get("MODEL_WAIT_SECONDS", "6"))
 TURN_SECONDS = float(os.environ.get("MODEL_TURN_SECONDS", "14"))
 BREAKER_FAILURES = int(os.environ.get("MODEL_BREAKER_FAILURES", "3"))
 BREAKER_SECONDS = float(os.environ.get("MODEL_BREAKER_SECONDS", "15"))
 KEEP_ALIVE = os.environ.get("MODEL_KEEP_ALIVE", "24h")  # Ollama unloads an idle model after 5 minutes by default
-SCREEN, GUIDE = 0, 1  # lower is served first
+SCREEN, GUIDE, DRAFT = 0, 1, 2  # lower is served first
 MIN_USEFUL = 0.3  # seconds: less budget than this is not worth a request
 
 
@@ -65,6 +65,11 @@ class Places:
 
     def acquire(self, blocking=True, timeout=None, priority=SCREEN, *, idle_limit=None):
         with self.cond:
+            # On this CPU model host two concurrent decodes can both miss
+            # their deadlines. Optional phrasing may use idle capacity,
+            # never queue or take the last slot from a safety screen.
+            if priority == DRAFT and (self.used or self.waiting):
+                return False
             mine = (priority, next(self.tickets))
             heapq.heappush(self.waiting, mine)
             began = time.monotonic()
@@ -140,7 +145,7 @@ class Breaker:
             return "trial" if self.trial or time.monotonic() - self.opened_at >= BREAKER_SECONDS else "open"
 
 
-PLACES = Places(max(1, int(os.environ.get("MODEL_CONCURRENCY", "2"))))
+PLACES = Places(max(1, int(os.environ.get("MODEL_CONCURRENCY", "1"))))
 BREAKER = Breaker()
 deadline = contextvars.ContextVar("model_deadline", default=None)
 _stats_lock = threading.Lock()

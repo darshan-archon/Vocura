@@ -438,3 +438,18 @@ Is it the identity check or choosing a doctor and time? | क्या आप �
 Would you prefer to type your question or speak with reception? | आप अपना सवाल लिखना चाहेंगे या रिसेप्शन से बात करना चाहेंगे?
 You can choose a doctor or ask for the earliest available time. | आप डॉक्टर चुन सकते हैं या सबसे पहले मिलने वाला समय पूछ सकते हैं।
 Which subject should I go back to? | मैं किस विषय पर वापस आऊँ?
+You're back with reception. | आप फिर से रिसेप्शन से बात कर रहे हैं।
+What would you like to do next? | अब आप क्या करना चाहेंगे?
+I've noted the correction for staff. | मैंने आपकी बात स्टाफ के लिए दर्ज कर दी है।
+They still need to check on you. | स्टाफ को अभी भी आपसे बात करनी होगी।
+I can answer general hospital questions while you wait. | इस बीच मैं अस्पताल से जुड़े सामान्य सवालों के जवाब दे सकती हूँ।
+To disconnect, say yes, hang up. | कॉल बंद करने के लिए कहें हाँ कॉल बंद करो।
+You can also press End call. | आप कॉल बंद करने का बटन भी दबा सकते हैं।
+Call ended. | कॉल बंद हो गई है।
+I may have misheard. | शायद मैंने ठीक से नहीं सुना।
+Do you mean payment, or do you need staff for a health concern? | आप भुगतान के बारे में पूछ रहे हैं या तबीयत के लिए स्टाफ की मदद चाहिए?
+Would you like to hear the departments or tell me what you need help with? | आप विभागों के नाम सुनना चाहेंगे या बताएँगे कि आपको किस बात में मदद चाहिए?
+Where would you like to go in the hospital? | आप अस्पताल में कहाँ जाना चाहेंगे?
+I can't confirm wheelchair availability. | व्हीलचेयर उपलब्ध है या नहीं, इसकी पुष्टि नहीं कर सकती।
+Are you asking about the consultation fee or how to pay? | आप डॉक्टर की फीस पूछ रहे हैं या भुगतान का तरीका?
+What would help you plan your visit? | अस्पताल आने से पहले आप क्या जानना चाहेंगे?

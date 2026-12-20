@@ -10,6 +10,7 @@ type Props = {
   queued: boolean
   transfer: string
   attempt?: string
+  correction?: {id: string, mode: "withdraw" | "review" | "noted"}
   selection?: Progress["selection"]
   activity: string
   onLine: (id: string, who: string, text: string) => void
@@ -18,7 +19,7 @@ type Props = {
 }
 
 // No second conversation: typed and spoken turns are attached to the same admission.
-export default function Assistance({access, room, hi, queued, transfer, attempt, activity, selection, onLine, onCallback, onUrgent}: Props) {
+export default function Assistance({access, room, hi, queued, transfer, attempt, correction, activity, selection, onLine, onCallback, onUrgent}: Props) {
   const [muted, setMuted] = useState(!room.localParticipant.isMicrophoneEnabled)
   const [typing, setTyping] = useState(muted)
   const [value, setValue] = useState('')
@@ -57,6 +58,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       onUrgent(room, emergency + ' ' + label('Sending urgent request…', 'ज़रूरी अनुरोध भेज रहे हैं…'))
     }
     try {
+      setNotice('')
       const result = await send(queued ? 'urgent' : 'assist', {action,attempt})
       const recorded = queued
         ? !result?.ended && typeof result?.message === 'string' && result.message.trim() &&
@@ -77,6 +79,25 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       else setNotice(uncertain)
     } finally {
       if (urgent) urgentPending.current = false
+    }
+  }
+  const [correcting, setCorrecting] = useState(false)
+  async function correct() {
+    if (!correction || correcting) return
+    setCorrecting(true)
+    try {
+      const result = await send('assist', {action: 'correct', attempt: correction.id})
+      if (result?.correction === 'resumed') {
+        setNotice(label('Staff request withdrawn. You can continue with Vocura.',
+          'स्टाफ का अनुरोध वापस लिया गया। आप वोक्यूरा से बात जारी रख सकते हैं।'))
+      } else if (result?.correction === 'review') {
+        setNotice('')
+      } else throw Error()
+    } catch {
+      setNotice(label('The request may have changed. Check the staff status above.',
+        'अनुरोध बदल सकता है। ऊपर स्टाफ की स्थिति देखें।'))
+    } finally {
+      setCorrecting(false)
     }
   }
   async function mic(enable:boolean) {
@@ -113,6 +134,20 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
     finally { setBusy(false) }
   }
   return <div className="assistance">
+    {correction && transfer && !queued && <div className="assist-recovery">
+      {correction.mode === 'noted'
+        ? <p role="status">{label('Correction recorded. Staff will still need to check on you. You can ask general questions while waiting.',
+          'सुधार दर्ज हुआ। स्टाफ को अभी भी आपसे बात करनी होगी। इस बीच आप सामान्य सवाल पूछ सकते हैं।')}</p>
+        : <>
+          <button type="button" disabled={correcting} className="btn sm" onClick={() => void correct()}>
+            <Icon name="back"/>{correction.mode === 'withdraw'
+              ? label('Cancel staff request and return to Vocura', 'स्टाफ का अनुरोध रद्द करें और वोक्यूरा पर लौटें')
+              : label('Report a misunderstanding', 'गलतफ़हमी की सूचना दें')}
+          </button>
+          {correction.mode === 'review' && <p>{label('This tells staff about the mistake and keeps your request open.',
+            'इससे स्टाफ को जानकारी मिलेगी। अनुरोध खुला रहेगा।')}</p>}
+        </>}
+    </div>}
     {quiet && <p role="status">{label('Still there? You can type or reach staff if speaking is difficult.', 'क्या आप लाइन पर हैं? आप लिख सकते हैं या स्टाफ को बुला सकते हैं।')}</p>}
     <div className="assist-actions">
       {!queued && <>

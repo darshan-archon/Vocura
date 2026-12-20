@@ -91,7 +91,8 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
   const review = item.urgency === 'Needs review'
   const tone = urgent ? 'urgent' : review ? 'review' : 'routine'
   const busy = connection.joined || joining !== null
-  const context = Object.entries(item.context)
+  const correction = item.context['Caller correction']
+  const context = Object.entries(item.context).filter(([key]) => key !== 'Caller correction')
   const acceptable = item.canAccept && !item.ended && !item.owner && !item.confirmed
   const mine = connection.joined && connection.call === item.call && !!connection.attempt && connection.attempt === item.attempt
   const lost = item.state === 'Connection lost' || connection.state === 'Reconnecting'
@@ -117,6 +118,7 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
     <div className="hcard-body">
       <div className="request-label"><p className="hcard-reason">{item.reason}</p>
         <span className="state-text">{state}</span></div>
+      {correction && <p role="status" className="hcard-summary"><strong>Caller update</strong> · {correction}</p>}
       {acceptable && <div className="hcard-acts">
         <button className={'btn ' + (urgent ? 'danger lg' : 'primary')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and talk</button>
         <span className="muted">{busy ? (joining === item.call ? 'Connecting to caller…' : 'Your line is busy. Ask another desk to answer.') : 'Microphone on · Vocura pauses'}</span>

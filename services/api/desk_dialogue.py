@@ -82,6 +82,10 @@ LINES = {
     "narrow": "Is it the identity check or choosing a doctor and time?",
     "different": "Would you prefer to type your question or speak with reception?",
     "ask_topic": "Which subject should I go back to?",
+    "cost_help": "Are you asking about the consultation fee or how to pay?",
+    "visit_help": "What would help you plan your visit?",
+    "wayfinding": "Where would you like to go in the hospital?",
+    "doctor_help": "Would you like to hear the departments or tell me what you need help with?",
     "public_first": "Of course. What would you like to know about the hospital?",
 }
 
@@ -185,7 +189,7 @@ DECLINE = re.compile(
 BEFORE = r"(?:(?:actually|please|hey|okay|well|first|before (?:booking|that|we book|we continue)) )*"
 DIRECTORY = re.compile(
     BEFORE + r"(?:(?:can|could|would) you (?:please )?)?(?:(?:tell|show|give) me )?"
-    r"(?:(?:which|what|all|the) )?(?:departments|specialties|specialities)(?: do you have| are (?:there|available)| list)?|"
+    r"(?:(?:which|what|all|the) )?(?:departments|specialties|specialities)(?: (?:do )?you have| are (?:there|available)| list)?|"
     r"(?:what|which) departments does (?:the|your) hospital have|कौन से विभाग हैं|kaun se departments hain")
 BACK = re.compile(r"(?:(?:okay|ok|yes|actually) )?(?:(?:let's|lets|can we|could we|please) )?"
                   r"(?:back to|get back to|go back to|return to|resume|continue(?: with)?)"
@@ -224,23 +228,41 @@ def quick(raw, ctx):
     text = natural.spelling(raw).replace("नं्बर", "नंबर")
     if RECEPTION.fullmatch(text):
         return "person"
+    # Complete requests to ask or understand something are not consent
+    # to collect a number. Keep the next question about the caller's goal.
+    if len(text) <= 155:
+        polite = COURTESY.sub("", text, count=1)
+        if ASK_ABOUT_VISIT.fullmatch(polite):
+            return "visit_help"
+        if WAYFINDING.fullmatch(polite):
+            return "wayfinding"
+        if ASK_PERMISSION.fullmatch(polite) or GENERAL_QUESTION.fullmatch(polite):
+            return "listen"
+        if DIRECTORY.fullmatch(polite.removesuffix(" first").removesuffix(" please")):
+            return "departments"
+        if HOW_IT_WORKS.fullmatch(polite):
+            return "next"
+        if UNSURE_DOCTOR.fullmatch(polite):
+            return "doctor_help"
     if REPAIR.fullmatch(text):
         return "repair" if state.ordinary(ctx.mode) or not ctx.active else "explain"
     if SWITCH.fullmatch(text):
         return "switch"
     if ACCESS.fullmatch(text):
         return "alternatives"
-    if PROCESS.fullmatch(text):
+    if PROCESS.fullmatch(text) or PROCEDURE.fullmatch(text):
         return "next"
+    if PRIVATE_ENQUIRY.fullmatch(text):
+        return "explore"
+    if BROWSE_FIRST.fullmatch(raw) or BROWSE_FIRST.fullmatch(text):
+        return "public_first"
     if HELP.fullmatch(text.removeprefix("आप ")):
         return "help"
     if ASK.fullmatch(text) or ASK_FIRST.fullmatch(text):
         return "listen"
-    if DIRECTORY.fullmatch(text):
-        return "departments"
     if WHY.fullmatch(text) or (ctx.active and text in {"why", "why though", "kyu", "kyun", "क्यों"}):
         return "why"
-    if DECLINE.fullmatch(text):
+    if DECLINE.fullmatch(text) or WITHHOLD_DETAILS.fullmatch(text):
         return "decline"
     if ctx.active and PRIVACY_PAUSE.fullmatch(text):
         return "defer"
@@ -459,6 +481,13 @@ def converse(db, turn, text, ctx, previous, handoff):
         # After the independent safety screen only. A recognisable public
         # subject can still be retrieved when the dialogue model times out.
         moves = tools.fallback(raw, evidence) or ["unknown"]
+    if (moves == ["unknown"] and not ctx.active and not ctx.suspended and not ctx.declined
+            and not previous and not direct and not PRIVATE.search(raw)):
+        prompt = ("cost_help" if COST_CONTEXT.search(raw) else
+                  "visit_help" if VISIT_CONTEXT.search(raw) else None)
+        if prompt:
+            state.aside(prompt, mode="clarify")
+            return say(prompt)
     if evidence.get("clarify"):
         if moves == ["unknown"]:
             return response(db, turn, ctx, "repair", previous, handoff)
@@ -638,9 +667,13 @@ def response(db, turn, ctx, move, previous, handoff):
         return say("alt", "confirm" if ctx.field == "offer" else "how")
     if move == "pause":
         return hospital_desk.WAIT_FOR_DIGITS
+    if move == "doctor_help":
+        return say("choosing", "doctor_help")
+    if move == "public_first":
+        return say("public_first")
     if move == "explore":
         return say("anonymous", "public")
-    if move in {"help", "listen"}:
+    if move in {"help", "listen", "wayfinding", "visit_help"}:
         return say(move)
     if move == "offtopic":
         return say("other", "resume" if ctx.active else "specify")
@@ -744,6 +777,81 @@ ACCESS = re.compile(
     r"(?:a |an? working )?(?:mobile|phone)(?: number)?|"
     r"(?:my |his |her |the )?(?:mobile|phone|sim)(?: is|'s) (?:broken|lost|dead|not working|switched off|unavailable)"
     r"(?: and i (?:only )?(?:know|have) (?:my |the )?(?:patient id|patient number|mrn))?)")
+COURTESY = re.compile(r"^(?:(?:hi there|hi|hello|okay|ok|alright|well|so|actually|please|sorry|one more thing) ){1,3}")
+ASK_ABOUT_VISIT = re.compile(
+    r"(?:i|we)(?: have| have got|'ve got) (?:a few |some |a couple of )?"
+    r"(?:questions|doubts|queries) (?:before (?:coming in|visiting|we come|i come)|about (?:my |our )?visit)")
+# These are prompts to clarify, never evidence of a fee or consent.
+# Use them after screening if the optional planner can't answer.
+COST_CONTEXT = re.compile(r"\b(?:budget|expenses?|costs?|prices?|charges?|fees?)\b")
+VISIT_CONTEXT = re.compile(
+    r"\b(?:plan(?:ning)?|coming|travell?ing|arrangements?|logistics|trip|driving|"
+    r"journey|transport|previous visit|last visit|getting there)\b")
+LOGISTICS = re.compile(
+    r"\b(?:arrangements?|logistics|trip|journey|transport|driving|travell?ing|previous visit|last visit)\b")
+
+
+def needs_goal(raw, ctx):
+    """After screening, a travel narrative alone isn't a request to collect ID."""
+    if (ctx.field or ctx.purpose or ctx.suspended or not LOGISTICS.search(raw)
+            or hospital_desk.purpose_of(raw) or PRIVATE.search(raw) or tools.mentions(raw)):
+        return False
+    tokens = set(natural.spelling(raw).split())
+    return not (tokens & (natural.BOOKING_SIGNAL - {"visit"}) or
+                tokens & {"doctor", "department", "speciality", "specialty", "reserve", "today", "tomorrow"})
+
+GENERAL_QUESTION = re.compile(
+    r"(?:is (?:this|that) (?:the right place|the right number|a good place) (?:for|to ask)|"
+    r"do you (?:handle|take|answer)|can you (?:help (?:me|us) with|answer)) "
+    r"(?:(?:a|some|my) )?(?:(?:general|hospital) )?(?:questions?|enquir(?:y|ies)|inquir(?:y|ies))")
+WAYFINDING = re.compile(
+    r"(?:(?:(?:can|could|would) you (?:please )?help (?:me|us)(?: to)?|how (?:can|do) (?:we|i)) "
+    r"(?:find (?:my|our) way|get) around (?:here|(?:the |your )?(?:building|hospital|clinic))|"
+    r"(?:i|we) (?:want|need|would like) (?:some )?(?:help with )?directions(?: please)?)")
+ASK_PERMISSION = re.compile(
+    r"(?:(?:is (?:it|that) (?:ok|okay|alright|fine) if|can|could|may) (?:i|we) (?:just )?ask|"
+    r"(?:i|we) (?:have|have got|wanted to ask|would like to ask)) "
+    r"(?:(?:you|just) )?(?:something|a question|a few questions|a couple of (?:things|questions)|some questions)"
+    r"(?: about (?:my |the |a |our )?(?:visit|appointment|hospital|booking))?"
+    r"(?: first| before (?:i|we) (?:decide|book|start|continue))?")
+HOW_IT_WORKS = re.compile(
+    r"(?:(?:if (?:i|we) (?:just )?(?:want|need) (?:an appointment|a booking|to book)|"
+    r"(?:for|with) (?:a |an )?(?:new )?(?:appointment|booking|registration)) )?"
+    r"(?:how (?:does|would|will) (?:that|this|it|booking|registration) work|"
+    r"what (?:happens|do (?:i|we) do) (?:first|next))")
+UNSURE_DOCTOR = re.compile(
+    r"(?:i |we )?(?:don't know|do not know|wouldn't know|am not sure|i'm not sure|not sure) "
+    r"(?:what|which) (?:doctor|department|specialist)(?: to (?:choose|see|ask for|go to))?(?: honestly| yet)?")
+
+PROCEDURE = re.compile(
+    r"(?:(?:can|could) you (?:please )?(?:tell|show) me )?"
+    r"(?:what (?:do|should|would) (?:i|we) (?:need to |have to )?do(?: first| next)?|"
+    r"how (?:do|can|should) (?:we|i) (?:start|begin|get started))"
+    r"(?: to (?:make|book|schedule|get|arrange) (?:a |an |my |the )?(?:visit|appointment))?(?: please)?|"
+    r"(?:appointment |booking )?(?:kaise|कैसे) (?:karu|kare|करें|करूँ)")
+BROWSE_FIRST = re.compile(
+    r"(?:(?:what if (?:i|we) (?:want|wanted)|would it be (?:okay|possible)) to|"
+    r"(?:can|could|may) (?:we|i)|i(?:'d| would) like to) "
+    r"(?:just )?(?:find out|talk|ask|learn|hear)(?: more)? about (?:the |your )?hospital(?: first| please)?")
+WITHHOLD_DETAILS = re.compile(
+    r"(?:i(?:'d| would) (?:prefer to|rather)|i (?:want to|prefer to)) keep "
+    r"(?:my |our )?(?:(?:contact|personal) )?(?:details|information|number|phone number) private"
+    r"(?: for now| please)?")
+PRIVATE_ENQUIRY = re.compile(
+    r"(?:(?:can|could|may) (?:i|we)|is it (?:possible|okay) to) (?:still )?"
+    r"(?:just )?(?:talk|ask (?:a question|questions)|get (?:some )?information|speak to you)"
+    r" without (?:me |us )?(?:giving|sharing|providing|telling) (?:you )?(?:any |my |our )?"
+    r"(?:details|number|phone number|anything (?:private|personal)|personal (?:details|information))")
+
+# These expressions refer to process uncertainty only. Other uncertainty,
+# including disorientation or symptoms, always goes through full screening.
+PROCESS_UNCERTAINTY = re.compile(
+    r"(?:(?:i|we)(?:'ve never| have never| haven't| have not) done this before and )?"
+    r"(?:i(?:'m| am)|we(?:'re| are)) (?:just |still |really |a bit |a little )?"
+    r"(?:(?:not sure|unsure) (?:how|where) to (?:begin|start|get started)|"
+    r"(?:confused|unsure|not sure|lost) about (?:the (?:booking|registration) process|how (?:this|it) works)|"
+    r"finding (?:this|the process|booking) (?:a bit |a little |very )?confusing)")
+
 PROCESS = re.compile(
     r"(?:can you |could you |please )?(?:give me (?:an idea of )?|tell me |explain |walk me through )?"
     r"(?:(?:what are |how (?:does|would) )?(?:the |this )?(?:booking |registration )?(?:process|steps)(?: work)?|"
@@ -900,7 +1008,7 @@ REPAIR = re.compile(
     r"^(?:(?:could|can|would) you )?(?:please )?(?:be (?:a little |more |a bit )*(?:specific|clearer)|explain that more)$|"
     r"^(?:मुझे )?(?:अभी भी )?समझ (?:में )?नहीं (?:आया|आ रहा)$|^(?:mujhe )?samajh (?:mein )?nahi aaya$")
 UNCERTAIN = re.compile(
-    r"\b(?:unsure|confused|uncertain|not sure|lost|undecided|where to (?:begin|start)|never done|"
+    r"\b(?:unsure|confused|confusing|uncertain|not sure|lost|undecided|where to (?:begin|start)|never done|"
     r"no idea|don'?t know (?:where|what|how)|help with (?:this|that)|figure (?:it|this) out)\b|समझ|पता नहीं|pata nahi")
 # Only whole, content-free requests to ask a question can take this shortcut.
 ASK_FIRST = re.compile(

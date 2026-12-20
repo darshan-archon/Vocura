@@ -69,6 +69,7 @@ export default function Patient() {
   const [language, setLanguage] = useState(() => navigator.language.toLowerCase().startsWith('hi') ? 'hi-IN' : 'en-IN')
   const [waitingAccess, setWaitingAccess] = useState<Access | null>(null)
   const [attempt, setAttempt] = useState<string>()
+  const [correction, setCorrection] = useState<{id: string, mode: 'review' | 'withdraw' | 'noted'}>()
   const [confirmed, setConfirmed] = useState(false)
   const [notice, setNotice] = useState('')
   const [urgentNotice, setUrgentNotice] = useState('')
@@ -97,7 +98,7 @@ export default function Patient() {
   useEffect(() => {
     const leave = () => {
       cleanup.current?.()
-      void current.current?.disconnect()
+      void current.current?.disconnect().catch(() => {})
     }
     window.addEventListener('pagehide', leave)
     return () => { window.removeEventListener('pagehide', leave); leave() }
@@ -115,14 +116,23 @@ export default function Patient() {
         if (!response.ok) throw Error()
         const data = await response.json()
         if (!stopped) {
+          if (data?.ended === true) {
+            // The server confirmed a spoken hang-up on this admission.
+            stopped = true
+            end()
+            return
+          }
           if (!data || (data.status !== null && typeof data.status !== 'string')
               || typeof data.confirmed !== 'boolean'
               || (data.attempt != null && typeof data.attempt !== 'string')) throw Error()
           setStatusLost(false); setTransfer(data.status || ''); setConfirmed(data.confirmed === true)
           if (data.urgentRecorded === true && data.attempt)
-            setUrgentNotice(old => old ? ((data.language ?? language) === 'hi-IN'
+            setUrgentNotice((data.language ?? language) === 'hi-IN'
               ? 'आपातकाल हो तो अभी 112 डायल करें। ज़रूरी अनुरोध दर्ज हुआ। ऊपर स्टाफ की स्थिति देखें।'
-              : 'If this is an emergency, call 112 now. Urgent request recorded. Check staff status above.') : old)
+              : 'If this is an emergency, call 112 now. Urgent request recorded. Check staff status above.')
+          setCorrection(data.attempt && ['withdraw','review','noted'].includes(data.correctionMode)
+            ? {id: data.attempt, mode: data.correctionMode} : undefined)
+          if (data.status === 'Resolved') setUrgentNotice('')
           setAttempt(['checking_audio','connected','connection_lost'].includes(data.phase) ? data.attempt : undefined)
           if (data.language === 'hi-IN' || data.language === 'en-IN') setLanguage(data.language)
           setIdentityMode(data.registry_mode || null); setProgress(readProgress(data.progress))
@@ -135,6 +145,7 @@ export default function Patient() {
           // or let ending an offline call reveal a previous offer.
           setTransfer('')
           setAttempt(undefined)
+          setCorrection(undefined)
           setProgress(null)
         }
       }
@@ -146,6 +157,7 @@ export default function Patient() {
 
   function reset(message: string) {
     cleanup.current = null
+    setCorrection(undefined); setSheet(false); setObserved(false)
     setUrgentNotice(''); setWaitingAccess(null); setConfirmed(false); setAttempt(undefined); setStatusLost(false)
     setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setQueue(null); setStatus(message)
   }
@@ -156,7 +168,7 @@ export default function Patient() {
     const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } })
     current.current = room
     setProgress(null); setFailure(''); setNotice(''); setClosure('idle')
-    const syncObservers = () => setObserved([...room.remoteParticipants.values()].some(p =>
+    const syncObservers = () => current.current === room && setObserved([...room.remoteParticipants.values()].some(p =>
       (p.identity.startsWith('listen-') || p.identity.startsWith('join-')) && p.identity.endsWith('-' + room.name)))
     room.on(RoomEvent.ParticipantConnected, syncObservers)
     room.on(RoomEvent.ParticipantDisconnected, syncObservers)
@@ -244,8 +256,8 @@ export default function Patient() {
       const release = () => {
         if (released) return
         released = true
-        releaseRegistry(call)
         void closeAdmission()
+        releaseRegistry(call)
       }
       if (current.current !== room) { release(); return }
       cleanup.current = release
@@ -274,7 +286,27 @@ export default function Patient() {
       await room.disconnect()
     }
   }
-  async function end() { const room = current.current; current.current = null; cleanup.current?.(); await room?.disconnect(); reset('Call ended') }
+  function end() {
+    const room = current.current
+    if (!room) return
+    current.current = null
+    // Drop the mic, playback and UI locally. A disconnected signaling
+    // server must never hold the caller hostage or reset a subsequent room.
+    try {
+      cleanup.current?.()
+    } finally {
+      reset('Call ended')
+      room.localParticipant.audioTrackPublications.forEach(({track}) => {
+        track?.mediaStreamTrack.stop()
+      })
+      document.querySelectorAll<HTMLAudioElement>('audio[data-speaker]').forEach(node => {
+        node.pause()
+        node.srcObject = null
+        node.remove()
+      })
+      void room.disconnect().catch(() => {})
+    }
+  }
   function newCall() {
     try { localStorage.removeItem('vocura.device') } catch {
       if (savedDeviceId()) {
@@ -306,6 +338,9 @@ export default function Patient() {
     : closure === 'pending' && !active
     ? (lang === 'hi' ? ['कनेक्शन बंद है', 'कॉल बंद होने की पुष्टि कर रहे हैं।']
       : ['Disconnected', 'Checking that reception closed the call.'])
+    : correction?.mode === 'noted'
+    ? (lang === 'hi' ? ['स्टाफ की प्रतीक्षा है', 'आप अस्पताल के बारे में सामान्य सवाल पूछ सकते हैं।']
+      : ['Waiting for staff', 'You can ask about the hospital while you wait.'])
     : transfer === 'Resolved'
     ? (lang === 'hi' ? ['स्टाफ ने अनुरोध पूरा किया', 'रिसेप्शन अभी रुका है।'] : ['Staff request completed', 'Automated reception is paused.'])
     : transfer === 'Connection lost'
@@ -378,7 +413,7 @@ export default function Patient() {
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
           onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
           selection={statusLost ? null : progress?.selection}
-          attempt={attempt} transfer={transfer} activity={caption?.text ?? ''}
+          correction={correction} attempt={attempt} transfer={transfer} activity={caption?.text ?? ''}
           onCallback={message => {setNotice(message); void end()}}
           onLine={(id,who,text) => {setCaption({who,text}); setHistory(old => [...old,{id,who,text}])}}/>}
         {(shown || (active && connected)) && <figure className="caption" aria-live="polite">

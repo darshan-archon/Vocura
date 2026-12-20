@@ -399,3 +399,15 @@
   .pre .line-state h1 { font-size:1.6rem; }
   .assist-actions svg.i { display:none; }
 }
+
+.assist-recovery {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px 14px;
+  padding:12px;
+  border-radius:12px;
+  background:var(--brand-soft);
+}
+.assist-recovery .btn { min-height:44px; max-width:100%; white-space:normal; background:white; }
+.assist-recovery p { flex:1 1 220px; margin:0; font-size:.94rem; line-height:1.45; }
