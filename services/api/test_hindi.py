@@ -18,6 +18,14 @@ class HindiTests(ReceptionApiCase):
         for phrase in ("अपुष्टी करे", "जी हा पुष्टी करे नहीं", "हा पुष्टी", "जी हा", "नहीं हा पुष्टी करे"):
             self.assertNotEqual(normalize_turn(phrase), "yes confirm")
 
+    def test_doubled_vowel_sign_still_asks_to_reschedule(self):
+        # The local recognizer wrote this for a clearly spoken "समय बदलें".
+        self.assertIn("हर अंक अलग बोलें", self.turn("समय बदले\u0947ं"))
+        self.assertEqual(normalize_turn("मेरा अपॉइंटमेंट बदले\u0947ं"), "reschedule")
+        for phrase in ("समय बदले\u0947ं नहीं", "समय बदले\u0947\u0947ं", "समय नहीं बदले\u0947ं"):
+            self.assertNotEqual(normalize_turn(phrase), "reschedule")
+        self.assertNotEqual(normalize_turn("पुष्टि करे\u0947ं"), "yes confirm")
+
     def setUp(self):
         super().setUp()
         self.db.execute("UPDATE calls SET language='hi-IN' WHERE id=%s",(self.call,))

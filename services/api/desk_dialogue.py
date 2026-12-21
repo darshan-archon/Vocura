@@ -724,7 +724,8 @@ def is_aside(ctx, words, heard):
     # constitute an attempt at giving a credential. Keep malformed digit
     # sequences in the existing repair/attempt-limit path.
     return not (hospital_desk.phone_piece(words) or hospital_desk.date_of_birth(words)
-                or len(hospital_desk.digits(words)) >= 3 or hospital_desk.REMAINDER.fullmatch(words))
+                or len(hospital_desk.digits(words)) >= 3 or hospital_desk.REMAINDER.fullmatch(words)
+                or (ctx.field == "phone" and hospital_desk.garbled_phone(words)))
 
 
 def interpret(db, turn, ctx, previous, moves, handoff):

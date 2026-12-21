@@ -8,6 +8,7 @@ from uuid import uuid4
 import hindi
 import hospital_desk
 import hospital_link
+import natural
 from test_hospital_link import SERVICE, ConnectedCase
 
 
@@ -283,6 +284,27 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("मोबाइल",self.turn("फिर से बोलो"))
         self.assertTrue(self.turn_full("मुझे कल डॉक्टर का अपॉइंट्टमेंट चाहिए मेरे सीने में दर्द है")["triage"])
 
+    def test_one_misheard_digit_asks_for_the_number_again(self):
+        # The local recognizer wrote "x" for a clearly spoken "eight". Never guess it, and never change the subject.
+        heard = "नाइन एक्स सेवन सिक्स फाइव फ़ोर थ्री टू वन ज़ीरो"
+        self.new_call("hi-IN", patient=False)
+        self.spoken("मुझे कल डॉक्टर का अपॉइंटमेंट चाहिए")
+        with patch("desk_dialogue.plan", side_effect=AssertionError("a garbled number is not a new subject")):
+            result = self.spoken(heard)
+        self.assertIn("दस अंकों का मोबाइल नंबर", result["reply"])
+        self.assertTrue(result["awaiting_digits"])
+        row = hospital_desk.session(self.db, self.call)
+        self.assertEqual((row[0], row[2], row[8]), ("phone", None, 1))
+        self.assertTrue(self.spoken(heard + " मेरे सीने में दर्द है")["triage"])
+
+    def test_misheard_please_still_books(self):
+        self.new_call(patient=False)
+        self.intent.side_effect = AssertionError("do not classify a complete administrative phrase")
+        self.assertTrue(self.spoken("Fees book a general medicine appointment.")["reply"].endswith(hospital_desk.ASK_PHONE))
+        for words in ("what are the fees to book an appointment", "fees", "consultation fees",
+                      "fees book a general medicine appointment i feel dizzy"):
+            self.assertFalse(natural.routine_booking(words), words)
+
     def test_new_number_wins_and_old_or_unrelated_groups_do_not_join(self):
         self.new_call(patient=False)
         self.turn("book an appointment")
@@ -515,7 +537,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(language="hi-IN", patient=False)
         self.intent.side_effect = AssertionError("no model for a bounded repeat")
         self.spoken("मुझे कल डॉक्टर का अपॉइंटमेंट चाहिए")
-        for phrase in ("फिर से बोला", "दोबारा बोलिये", "एक बार फिर बोलें"):
+        for phrase in ("फिर से बोला", "फिर से बोला\u094b", "फिर से बोलाओ", "दोबारा बोलिये", "एक बार फिर बोलें"):
             result = self.spoken(phrase)
             self.assertIn("मोबाइल",result["reply"])
             self.assertTrue(result["awaiting_digits"])

@@ -232,6 +232,8 @@ def routine_booking(words):
     # pair in the booking whitelist, never the transcript or safety screen.
     words = re.sub(r"(?<!\S)जनरल मेडिसम(?!\S)", "जनरल मेडिसिन", words)
     words = re.sub(r"(?<!\S)अपॉइंटमेंट चाह दे$", "अपॉइंटमेंट चाहिए", words)
+    # An opening "please" can arrive as "fees". The rest must still be a complete booking request.
+    words = re.sub(r"^fees (?=book )", "please ", words)
     # A clipped doctor consonant only in a request for an appointment.
     words = re.sub(r"(?<!\S)डॉपटर (का|की) अपॉइंटमेंट(?!\S)", r"डॉक्टर \1 अपॉइंटमेंट", words)
     # "kal" sometimes arrives as "kya". The complete request is clear

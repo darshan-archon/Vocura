@@ -150,6 +150,13 @@ def phone_piece(words, *, continuation=False):
     return "".join(PHONE_WORDS.get(t, t) for t in text)
 
 
+def garbled_phone(words):
+    """Mostly digit words with one or two the recognizer got wrong. Ask again: the missing digit is never guessed."""
+    tokens = PHONE_LEAD.sub("", natural.spelling(words).strip()).split()
+    known = sum(t in PHONE_WORDS or t.isdigit() for t in tokens)
+    return known >= 5 and 1 <= len(tokens) - known <= 2
+
+
 def phone_number(words):
     found = phone_piece(words) or digits(words)
     if len(found) == 12 and found.startswith("91"):
