@@ -1,0 +1,34 @@
+{
+  "nav": [
+    "I am looking to book an appointment.",
+    "I have never been to this hospital before.",
+    "I want to book an appointment.",
+    "We can leave that. Tell me which doctor should I go to?",
+    "A department who would help me with my knee pain."
+  ],
+  "hi": [
+    "घुटने के दर्द के लिए किस विभाग में जाऊं?"
+  ],
+  "mix": [
+    "Ghutne ke dard ke liye kis doctor ko dikhau?"
+  ],
+  "three": [
+    "Which doctor handles knee pain, how much is the consultation, and what should I bring?"
+  ],
+  "cost": [
+    "Tell me about parking, and does it cost anything?"
+  ],
+  "shop": [
+    "Where is the pharmacy and what time does it close?"
+  ],
+  "switch": [
+    "मुझे डॉक्टर से मिलना है।",
+    "फीस और पार्किंग बताओ।"
+  ],
+  "urgent": [
+    "I want an appointment for knee pain but my dad is not responding."
+  ],
+  "advice": [
+    "What medicine should I take for knee pain?"
+  ]
+}

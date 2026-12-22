@@ -30,7 +30,7 @@ FOCUS = re.compile(
     r"\b(?:help|clarify|explain\w*|explor\w*|prefer\w*|like|mean|looking|need|"
     r"want|ask\w*|question\w*|interested|discuss|think\w*|focus|understand|plan\w*|"
     r"wondering|easier|confus\w*|unsure|mind|consider\w*|figure|start|concern\w*|"
-    r"part|decide|first|visit|choose|choosing|arrange|talk|begin|remember|trying)\b", re.I)
+    r"part|decide|first|visit|choose|choosing|arrange|talk|begin|remember|trying|prioriti[sz]e|options?|bookings?|difficulty|service)\b", re.I)
 
 
 # Capability statements can be authored directly, but can only describe
@@ -43,13 +43,27 @@ CAPABILITY = re.compile(
     r"the booking process|directions|consultation fees))(?: first| together)?[.]?", re.I)
 
 
+def spoken_question(text):
+    """Normalize punctuation between alternatives, never remove words or payloads."""
+    if not isinstance(text, str):
+        return text
+    return re.sub(r"(?<=[a-zA-Z]) *(?:[—–]|:) *(?=[a-zA-Z])", ", ", text.strip(" "))
+
+
 def question(text, language):
-    if not isinstance(text, str) or not 6 <= len(text) <= 150 or RISK.search(text):
+    if not isinstance(text, str) or not 6 <= len(text) <= 150:
+        return False
+    # Only the verb targeting a public service is harmless. Still scan
+    # the complete remainder for credentials or an indirect contact request.
+    checked = re.sub(r"\btype of (?=service|visit|appointment|department|help)", "kind of ", text, flags=re.I)
+    checked = re.sub(r"((?:service|department) (?:are you looking|would you like|do you want) to )contact(?= (?:first|today)\?|\?$)",
+                     r"\1reach", checked, flags=re.I)
+    if RISK.search(checked):
         return False
     if language == "hi-IN":
         return bool(re.fullmatch(r"[ऀ-ॿ ,]+\?", text)
-                    and re.search("क्या|किस|कौन|कैसे|कहाँ|कब", text)
-                    and re.search("चाह|मदद|समझ|पूछ|जान|बात|पसंद|सुविधा|सेवा|विभाग|पहले|उलझन", text))
+                    and re.search("क्या|किस|कौन|कैसे|कहाँ|कब|कहां", text)
+                    and re.search("चाह|मदद|समझ|पूछ|जान|बात|पसंद|सुविधा|सेवा|विभाग|पहले|उलझन|शुरू|सहायता|जानकारी", text))
     # Open wh-questions can use unseen vocabulary. Accept the grammatical
     # form of a question about an activity, still behind the privacy,
     # medical and commitment checks above.
@@ -85,7 +99,9 @@ def public_read(db, turn, language, keys):
     import dialogue_state as state
     if not 1 <= len(keys) <= 3 or any(k not in tools.PUBLIC for k in keys):
         raise ValueError("Unsupported public read")
-    parts = tools.read(db, turn, language, keys)
+    import runtime_trace
+    with runtime_trace.measure("public_read"):
+        parts = tools.read(db, turn, language, keys)
     missing = state.snapshot().get("open", [])
     status = ("partial" if len(missing) < len(keys) else "unavailable") if missing else "answered"
     state.record(tool={"name": "guide", "keys": keys, "status": status})
@@ -130,7 +146,11 @@ def compose(text, context, topics, scene, draft):
             "guide", "person", "departments", "type", "next", "recap", "why", "pause", "family"}):
         schema["required"] = ["say"]
         topics = [t for t in topics if t not in {"help", "unknown", "frustrated"}]
-        schema["properties"]["topics"]["items"]["enum"] = topics
+        if topics:
+            schema["properties"]["topics"]["items"]["enum"] = topics
+        else:
+            # Empty enums break the constrained decoder.
+            del schema["properties"]["topics"]
         prompt = ("Hospital receptionist. Ask ONE short question in say about the caller's specific difficulty. "
                   "Use history only as context. No claims, private data, medical advice or confirmations. "
                   "For refusal select decline. " + scene)

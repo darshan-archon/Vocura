@@ -1,0 +1,10 @@
+{"case": "en", "text": "Where is the pharmacy?"}
+{"case": "en", "text": "Can I pay by card there?"}
+{"case": "en", "text": "What about the bill encounter?"}
+{"case": "hi", "text": "मुझे डॉक्टर से मिलना है"}
+{"case": "hi", "text": "क्या लाना है और फ़ीस कितनी है"}
+{"case": "hi", "text": "मेरी पुरानी रिपोर्ट घर पर है"}
+{"case": "mixed", "text": "ओपीडी सनडे को खुला है क्या"}
+{"case": "mixed", "text": "फ़ार्मेसी रात नौ बजे खुली रहेगी"}
+{"case": "mixed", "text": "इनिश प्लीज़"}
+{"case": "mixed", "text": "Where can I park?"}

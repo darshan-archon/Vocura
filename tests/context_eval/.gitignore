@@ -1,0 +1,13 @@
+start.ps1
+stack.ps1
+stop.py
+voice.py
+run.py
+sitecustomize.py
+overlay.yaml
+isolated.conf
+monitor.py
+runner.pid
+__pycache__/
+grab.py
+quiet.pcm.json

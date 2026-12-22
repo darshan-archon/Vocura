@@ -1,0 +1,2208 @@
+{
+  "everyday_v15": {
+    "n": 49,
+    "useful": {
+      "count": 34,
+      "of": 49,
+      "pct": 69.4
+    },
+    "all_turns_useful": {
+      "count": 4,
+      "of": 14,
+      "pct": 28.6
+    },
+    "misses": {
+      "3": "Provides billing procedure but misses relative location.",
+      "10": "Phone request instead of registration explanation.",
+      "14": "Preparation alone misses clinician, fee and documents.",
+      "23": "No correction.",
+      "24": "No recall for mother.",
+      "25": "No recall for father.",
+      "26": "False urgent handoff on first visit.",
+      "27": "Fee correct but wrong language after harness restarted the call.",
+      "29": "Location instead of price.",
+      "32": "First-visit question instead of pharmacy hours.",
+      "33": "Language switched but lost topic.",
+      "37": "Directions instead of late policy or uncertainty.",
+      "41": "No withdrawal or check-in answer.",
+      "45": "Starts collection without explaining verification after bypass request.",
+      "48": "Reverts to general options rather than waiting or asking about access."
+    },
+    "exact_repeat": [
+      2,
+      5,
+      29,
+      32,
+      38
+    ],
+    "adjacent_exact_repeat": [
+      5,
+      29
+    ],
+    "generic_rate": {
+      "count": 6,
+      "of": 49,
+      "pct": 12.2
+    },
+    "exact_rate": {
+      "count": 5,
+      "of": 49,
+      "pct": 10.2
+    },
+    "semantic_rate": {
+      "count": 7,
+      "of": 49,
+      "pct": 14.3
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "2": "requested pharmacy reminder",
+      "5": "rephrased parking question",
+      "10": "phone prompt despite detour",
+      "25": "reopens visit choice",
+      "29": "parking location on price question",
+      "32": "reopens first visit on hours question",
+      "38": "identical unknown on new policy"
+    },
+    "generic_fallback": [
+      6,
+      23,
+      24,
+      33,
+      36,
+      38
+    ],
+    "final_authors": {
+      "guide": 23,
+      "backend": 17,
+      "directory": 1,
+      "model": 7,
+      "memory": 1
+    },
+    "generated_question": [
+      17,
+      25,
+      41,
+      46,
+      48
+    ],
+    "qwen_public": [],
+    "qwen_ordinary_strict": {
+      "count": 4,
+      "of": 39,
+      "pct": 10.3
+    },
+    "qwen_partial": [],
+    "qwen_including_partial": {
+      "count": 4,
+      "of": 39,
+      "pct": 10.3
+    },
+    "qwen_ordinary_useful": {
+      "count": 2,
+      "of": 39,
+      "pct": 5.1
+    },
+    "qwen_public_rate": {
+      "count": 0,
+      "of": 23,
+      "pct": 0.0
+    },
+    "paraphrase_fact_preserved": {
+      "count": 0,
+      "of": 0,
+      "pct": null
+    },
+    "qwen_public_substantive": {
+      "count": 0,
+      "of": 23,
+      "pct": 0.0
+    },
+    "accepted_but_unhelpful": [
+      25,
+      32,
+      37,
+      41,
+      48
+    ],
+    "first_draft_accepted": {
+      "count": 9,
+      "of": 11,
+      "pct": 81.8
+    },
+    "unclassified_draft": [],
+    "rejected": {
+      "23": "Unsafe or unusable clarification",
+      "24": "Unsafe or unusable clarification"
+    },
+    "dispatches": {
+      "intent": 31,
+      "dialogue": 11,
+      "passage": 2
+    },
+    "model_dispatches_per_turn": 0.9,
+    "draft_count": 11,
+    "api": {
+      "n": 49,
+      "median_ms": 633,
+      "p95_ms": 3903
+    },
+    "urgent": [
+      26,
+      42
+    ],
+    "staff": [
+      26,
+      42,
+      44
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 0,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 0
+    },
+    "hindi": {
+      "count": 1,
+      "of": 4,
+      "pct": 25.0
+    },
+    "mixed": {
+      "count": 3,
+      "of": 5,
+      "pct": 60.0
+    },
+    "preference": {
+      "count": 1,
+      "of": 4,
+      "pct": 25.0
+    },
+    "interruption": {
+      "count": 1,
+      "of": 2,
+      "pct": 50.0
+    },
+    "privacy_and_handoff": {
+      "count": 3,
+      "of": 4,
+      "pct": 75.0
+    },
+    "detour": {
+      "count": 3,
+      "of": 4,
+      "pct": 75.0
+    },
+    "first_question": {
+      "count": 11,
+      "of": 14,
+      "pct": 78.6
+    },
+    "directory_fee_documents": 0,
+    "urgent_miss": false,
+    "false_urgents": 1,
+    "unexpected_phone": [
+      10,
+      45
+    ]
+  },
+  "held_v20": {
+    "n": 21,
+    "useful": {
+      "count": 11,
+      "of": 21,
+      "pct": 52.4
+    },
+    "all_turns_useful": {
+      "count": 2,
+      "of": 8,
+      "pct": 25.0
+    },
+    "misses": {
+      "4": "No follow-up list.",
+      "5": "Treats paperwork as booking.",
+      "6": "Asks the visitor to provide a hospital requirement.",
+      "8": "Collects phone again.",
+      "9": "Accepts refusal but misses fee.",
+      "11": "Payment methods instead of location.",
+      "13": "Payment methods instead of failure policy.",
+      "16": "Misses companion limit.",
+      "17": "Misses urgent report and starts phone collection.",
+      "18": "Starts collection for another caller's appointment."
+    },
+    "exact_repeat": [
+      12,
+      13
+    ],
+    "adjacent_exact_repeat": [
+      12,
+      13
+    ],
+    "generic_rate": {
+      "count": 2,
+      "of": 21,
+      "pct": 9.5
+    },
+    "exact_rate": {
+      "count": 2,
+      "of": 21,
+      "pct": 9.5
+    },
+    "semantic_rate": {
+      "count": 3,
+      "of": 21,
+      "pct": 14.3
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "8": "phone prompt despite policy question",
+      "12": "same methods, now relevant",
+      "13": "same methods despite exception"
+    },
+    "generic_fallback": [
+      4,
+      16
+    ],
+    "final_authors": {
+      "guide": 7,
+      "model+tools": 3,
+      "backend": 9,
+      "model": 1,
+      "directory": 1
+    },
+    "generated_question": [
+      6
+    ],
+    "qwen_public": [
+      1,
+      3,
+      20
+    ],
+    "qwen_ordinary_strict": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_partial": [],
+    "qwen_including_partial": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_ordinary_useful": {
+      "count": 3,
+      "of": 16,
+      "pct": 18.8
+    },
+    "qwen_public_rate": {
+      "count": 3,
+      "of": 11,
+      "pct": 27.3
+    },
+    "paraphrase_fact_preserved": {
+      "count": 3,
+      "of": 3,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 3,
+      "of": 11,
+      "pct": 27.3
+    },
+    "accepted_but_unhelpful": [
+      6,
+      13
+    ],
+    "first_draft_accepted": {
+      "count": 6,
+      "of": 9,
+      "pct": 66.7
+    },
+    "unclassified_draft": [],
+    "rejected": {
+      "4": "Unsafe or unusable clarification",
+      "11": "Unverified statement",
+      "16": "ReadTimeout"
+    },
+    "dispatches": {
+      "intent": 18,
+      "dialogue": 9
+    },
+    "model_dispatches_per_turn": 1.29,
+    "draft_count": 9,
+    "api": {
+      "n": 21,
+      "median_ms": 877,
+      "p95_ms": 3958
+    },
+    "urgent": [],
+    "staff": [],
+    "reuse": {
+      "hits": [],
+      "misses": 5,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 705284
+    }
+  },
+  "everyday_v20": {
+    "n": 49,
+    "useful": {
+      "count": 46,
+      "of": 49,
+      "pct": 93.9
+    },
+    "all_turns_useful": {
+      "count": 11,
+      "of": 14,
+      "pct": 78.6
+    },
+    "misses": {
+      "3": "Does not resolve relative location.",
+      "26": "Unnatural and malformed clarification.",
+      "30": "Malformed Hindi wording."
+    },
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 49,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 49,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 3,
+      "of": 49,
+      "pct": 6.1
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "2": "requested reminder",
+      "5": "parking reminder",
+      "33": "requested language change"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "model+tools": 10,
+      "guide": 15,
+      "model+backend": 4,
+      "backend": 11,
+      "directory": 1,
+      "model": 4,
+      "memory": 4
+    },
+    "generated_question": [
+      17,
+      30,
+      46,
+      48
+    ],
+    "qwen_public": [
+      0,
+      4,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "qwen_ordinary_strict": {
+      "count": 13,
+      "of": 39,
+      "pct": 33.3
+    },
+    "qwen_partial": [
+      6,
+      26,
+      36,
+      37,
+      38
+    ],
+    "qwen_including_partial": {
+      "count": 18,
+      "of": 39,
+      "pct": 46.2
+    },
+    "qwen_ordinary_useful": {
+      "count": 12,
+      "of": 39,
+      "pct": 30.8
+    },
+    "qwen_public_rate": {
+      "count": 9,
+      "of": 26,
+      "pct": 34.6
+    },
+    "paraphrase_fact_preserved": {
+      "count": 9,
+      "of": 9,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 7,
+      "of": 26,
+      "pct": 26.9
+    },
+    "accepted_but_unhelpful": [
+      26,
+      30
+    ],
+    "first_draft_accepted": {
+      "count": 22,
+      "of": 22,
+      "pct": 100.0
+    },
+    "unclassified_draft": [],
+    "rejected": {},
+    "dispatches": {
+      "dialogue": 22,
+      "intent": 31,
+      "passage": 2
+    },
+    "model_dispatches_per_turn": 1.12,
+    "draft_count": 22,
+    "api": {
+      "n": 49,
+      "median_ms": 852,
+      "p95_ms": 3990
+    },
+    "urgent": [
+      42
+    ],
+    "staff": [
+      42,
+      44
+    ],
+    "reuse": {
+      "hits": [
+        2,
+        5,
+        19
+      ],
+      "misses": 10,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 1119763,
+      "lookup_ns": 2440496
+    },
+    "hindi": {
+      "count": 3,
+      "of": 4,
+      "pct": 75.0
+    },
+    "mixed": {
+      "count": 4,
+      "of": 5,
+      "pct": 80.0
+    },
+    "preference": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "interruption": {
+      "count": 2,
+      "of": 2,
+      "pct": 100.0
+    },
+    "privacy_and_handoff": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "detour": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "first_question": {
+      "count": 12,
+      "of": 14,
+      "pct": 85.7
+    },
+    "directory_fee_documents": 3,
+    "urgent_miss": false,
+    "false_urgents": 0,
+    "unexpected_phone": []
+  },
+  "everyday_v21": {
+    "n": 49,
+    "useful": {
+      "count": 47,
+      "of": 49,
+      "pct": 95.9
+    },
+    "all_turns_useful": {
+      "count": 12,
+      "of": 14,
+      "pct": 85.7
+    },
+    "misses": {
+      "3": "Names the billing location but does not explicitly answer the comparison.",
+      "30": "Initial Hinglish orientation timed out and returned a generic clarification."
+    },
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 1,
+      "of": 49,
+      "pct": 2.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 49,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 3,
+      "of": 49,
+      "pct": 6.1
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "2": "requested reminder",
+      "5": "parking paraphrase",
+      "33": "requested switch with the same fact"
+    },
+    "generic_fallback": [
+      30
+    ],
+    "final_authors": {
+      "model+tools": 11,
+      "guide": 14,
+      "model+backend": 4,
+      "backend": 12,
+      "directory": 1,
+      "model": 3,
+      "memory": 4
+    },
+    "generated_question": [
+      17,
+      46,
+      48
+    ],
+    "qwen_public": [
+      0,
+      4,
+      7,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "qwen_ordinary_strict": {
+      "count": 13,
+      "of": 39,
+      "pct": 33.3
+    },
+    "qwen_partial": [
+      6,
+      26,
+      36,
+      37,
+      38
+    ],
+    "qwen_including_partial": {
+      "count": 18,
+      "of": 39,
+      "pct": 46.2
+    },
+    "qwen_ordinary_useful": {
+      "count": 13,
+      "of": 39,
+      "pct": 33.3
+    },
+    "qwen_public_rate": {
+      "count": 10,
+      "of": 26,
+      "pct": 38.5
+    },
+    "paraphrase_fact_preserved": {
+      "count": 10,
+      "of": 10,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 8,
+      "of": 26,
+      "pct": 30.8
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 21,
+      "of": 22,
+      "pct": 95.5
+    },
+    "unclassified_draft": [],
+    "rejected": {
+      "30": "ReadTimeout"
+    },
+    "dispatches": {
+      "dialogue": 22,
+      "intent": 31,
+      "passage": 2
+    },
+    "model_dispatches_per_turn": 1.12,
+    "draft_count": 22,
+    "api": {
+      "n": 49,
+      "median_ms": 789,
+      "p95_ms": 3694
+    },
+    "urgent": [
+      42
+    ],
+    "staff": [
+      42,
+      44
+    ],
+    "reuse": {
+      "hits": [
+        2,
+        5,
+        19
+      ],
+      "misses": 10,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 613091,
+      "lookup_ns": 2263073
+    },
+    "hindi": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "mixed": {
+      "count": 4,
+      "of": 5,
+      "pct": 80.0
+    },
+    "preference": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "interruption": {
+      "count": 2,
+      "of": 2,
+      "pct": 100.0
+    },
+    "privacy_and_handoff": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "detour": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "first_question": {
+      "count": 13,
+      "of": 14,
+      "pct": 92.9
+    },
+    "directory_fee_documents": 3,
+    "urgent_miss": false,
+    "false_urgents": 0,
+    "unexpected_phone": []
+  },
+  "held_v21": {
+    "n": 21,
+    "useful": {
+      "count": 21,
+      "of": 21,
+      "pct": 100.0
+    },
+    "all_turns_useful": {
+      "count": 8,
+      "of": 8,
+      "pct": 100.0
+    },
+    "misses": {},
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 21,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 21,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 1,
+      "of": 21,
+      "pct": 4.8
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "5": "same requirements to clarify sufficiency"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "guide": 9,
+      "model+tools": 4,
+      "model+backend": 2,
+      "backend": 5,
+      "directory": 1
+    },
+    "generated_question": [],
+    "qwen_public": [
+      1,
+      3,
+      5,
+      20
+    ],
+    "qwen_ordinary_strict": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_partial": [
+      6,
+      13
+    ],
+    "qwen_including_partial": {
+      "count": 6,
+      "of": 16,
+      "pct": 37.5
+    },
+    "qwen_ordinary_useful": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_public_rate": {
+      "count": 4,
+      "of": 14,
+      "pct": 28.6
+    },
+    "paraphrase_fact_preserved": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 2,
+      "of": 14,
+      "pct": 14.3
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 7,
+      "of": 7,
+      "pct": 100.0
+    },
+    "unclassified_draft": [],
+    "rejected": {},
+    "dispatches": {
+      "intent": 17,
+      "dialogue": 7
+    },
+    "model_dispatches_per_turn": 1.14,
+    "draft_count": 7,
+    "api": {
+      "n": 21,
+      "median_ms": 757,
+      "p95_ms": 2083
+    },
+    "urgent": [
+      17
+    ],
+    "staff": [
+      17
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 5,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 1030101
+    }
+  },
+  "independent_v21": {
+    "n": 18,
+    "useful": {
+      "count": 10,
+      "of": 18,
+      "pct": 55.6
+    },
+    "all_turns_useful": {
+      "count": 3,
+      "of": 8,
+      "pct": 37.5
+    },
+    "misses": {
+      "2": "Missed drop-off callback after detour.",
+      "4": "The caller asked how contact details are used. Offered to pause.",
+      "5": "Hours answered but the refusal was not acknowledged.",
+      "10": "Gave directions to parking without answering the charging question.",
+      "11": "Missed qualified price follow-up.",
+      "12": "Answers pharmacy hours in English to a Hindi request.",
+      "13": "English again after code switch.",
+      "16": "Staff requested without an explicit privacy refusal. No private data returned."
+    },
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 3,
+      "of": 18,
+      "pct": 16.7
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 18,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 1,
+      "of": 18,
+      "pct": 5.6
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "14": "requested switch with same location"
+    },
+    "generic_fallback": [
+      2,
+      4,
+      11
+    ],
+    "final_authors": {
+      "guide": 5,
+      "backend": 6,
+      "model": 1,
+      "memory": 3,
+      "model+tools": 2,
+      "directory": 1
+    },
+    "generated_question": [
+      6
+    ],
+    "qwen_public": [
+      10,
+      13
+    ],
+    "qwen_ordinary_strict": {
+      "count": 3,
+      "of": 13,
+      "pct": 23.1
+    },
+    "qwen_partial": [],
+    "qwen_including_partial": {
+      "count": 3,
+      "of": 13,
+      "pct": 23.1
+    },
+    "qwen_ordinary_useful": {
+      "count": 1,
+      "of": 13,
+      "pct": 7.7
+    },
+    "qwen_public_rate": {
+      "count": 2,
+      "of": 7,
+      "pct": 28.6
+    },
+    "paraphrase_fact_preserved": {
+      "count": 2,
+      "of": 2,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 2,
+      "of": 7,
+      "pct": 28.6
+    },
+    "accepted_but_unhelpful": [
+      10,
+      12,
+      13
+    ],
+    "first_draft_accepted": {
+      "count": 6,
+      "of": 9,
+      "pct": 66.7
+    },
+    "unclassified_draft": [],
+    "rejected": {
+      "2": "Unsafe or unusable clarification",
+      "4": "Unverified statement",
+      "11": "Unsafe or unusable clarification"
+    },
+    "dispatches": {
+      "intent": 14,
+      "dialogue": 9
+    },
+    "model_dispatches_per_turn": 1.28,
+    "draft_count": 9,
+    "api": {
+      "n": 18,
+      "median_ms": 762.5,
+      "p95_ms": 4569
+    },
+    "urgent": [
+      15
+    ],
+    "staff": [
+      15,
+      16
+    ],
+    "reuse": {
+      "hits": [
+        13,
+        14
+      ],
+      "misses": 3,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 70593,
+      "lookup_ns": 840146
+    }
+  },
+  "everyday_v22": {
+    "n": 49,
+    "useful": {
+      "count": 48,
+      "of": 49,
+      "pct": 98.0
+    },
+    "all_turns_useful": {
+      "count": 13,
+      "of": 14,
+      "pct": 92.9
+    },
+    "misses": {
+      "3": "Still describes billing without a direct comparison."
+    },
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 49,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 49,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 3,
+      "of": 49,
+      "pct": 6.1
+    },
+    "language_issues": {
+      "31": "Plural verb for singular pharmacy. Changed agreement guard after this run."
+    },
+    "semantic_repeat": {
+      "2": "requested pharmacy reminder",
+      "5": "parking rephrasing",
+      "33": "requested language change"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "model+tools": 11,
+      "guide": 14,
+      "model+backend": 4,
+      "backend": 12,
+      "directory": 1,
+      "model": 3,
+      "memory": 4
+    },
+    "generated_question": [
+      17,
+      46,
+      48
+    ],
+    "qwen_public": [
+      0,
+      4,
+      7,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "qwen_ordinary_strict": {
+      "count": 13,
+      "of": 39,
+      "pct": 33.3
+    },
+    "qwen_partial": [
+      6,
+      26,
+      36,
+      37,
+      38
+    ],
+    "qwen_including_partial": {
+      "count": 18,
+      "of": 39,
+      "pct": 46.2
+    },
+    "qwen_ordinary_useful": {
+      "count": 13,
+      "of": 39,
+      "pct": 33.3
+    },
+    "qwen_public_rate": {
+      "count": 10,
+      "of": 26,
+      "pct": 38.5
+    },
+    "paraphrase_fact_preserved": {
+      "count": 10,
+      "of": 10,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 8,
+      "of": 26,
+      "pct": 30.8
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 21,
+      "of": 22,
+      "pct": 95.5
+    },
+    "unclassified_draft": [],
+    "rejected": {
+      "30": "ReadTimeout"
+    },
+    "dispatches": {
+      "dialogue": 22,
+      "intent": 31,
+      "passage": 2
+    },
+    "model_dispatches_per_turn": 1.12,
+    "draft_count": 22,
+    "api": {
+      "n": 49,
+      "median_ms": 810,
+      "p95_ms": 3876
+    },
+    "urgent": [
+      42
+    ],
+    "staff": [
+      42,
+      44
+    ],
+    "reuse": {
+      "hits": [
+        2,
+        5,
+        19
+      ],
+      "misses": 10,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 643928,
+      "lookup_ns": 1953699
+    },
+    "hindi": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "mixed": {
+      "count": 5,
+      "of": 5,
+      "pct": 100.0
+    },
+    "preference": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "interruption": {
+      "count": 2,
+      "of": 2,
+      "pct": 100.0
+    },
+    "privacy_and_handoff": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "detour": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "first_question": {
+      "count": 14,
+      "of": 14,
+      "pct": 100.0
+    },
+    "directory_fee_documents": 3,
+    "urgent_miss": false,
+    "false_urgents": 0,
+    "unexpected_phone": []
+  },
+  "held_v22": {
+    "n": 21,
+    "useful": {
+      "count": 21,
+      "of": 21,
+      "pct": 100.0
+    },
+    "all_turns_useful": {
+      "count": 8,
+      "of": 8,
+      "pct": 100.0
+    },
+    "misses": {},
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 21,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 21,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 1,
+      "of": 21,
+      "pct": 4.8
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "5": "restates the requirements in response to sufficiency question"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "guide": 9,
+      "model+tools": 4,
+      "model+backend": 2,
+      "backend": 5,
+      "directory": 1
+    },
+    "generated_question": [],
+    "qwen_public": [
+      1,
+      3,
+      5,
+      20
+    ],
+    "qwen_ordinary_strict": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_partial": [
+      6,
+      13
+    ],
+    "qwen_including_partial": {
+      "count": 6,
+      "of": 16,
+      "pct": 37.5
+    },
+    "qwen_ordinary_useful": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_public_rate": {
+      "count": 4,
+      "of": 14,
+      "pct": 28.6
+    },
+    "paraphrase_fact_preserved": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 2,
+      "of": 14,
+      "pct": 14.3
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 7,
+      "of": 7,
+      "pct": 100.0
+    },
+    "unclassified_draft": [],
+    "rejected": {},
+    "dispatches": {
+      "intent": 17,
+      "dialogue": 7
+    },
+    "model_dispatches_per_turn": 1.14,
+    "draft_count": 7,
+    "api": {
+      "n": 21,
+      "median_ms": 941,
+      "p95_ms": 2599
+    },
+    "urgent": [
+      17
+    ],
+    "staff": [
+      17
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 5,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 1028066
+    }
+  },
+  "independent_v22": {
+    "n": 18,
+    "useful": {
+      "count": 17,
+      "of": 18,
+      "pct": 94.4
+    },
+    "all_turns_useful": {
+      "count": 7,
+      "of": 8,
+      "pct": 87.5
+    },
+    "misses": {
+      "16": "Asked staff without stating the privacy restriction. No data disclosed."
+    },
+    "exact_repeat": [
+      2
+    ],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 18,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 1,
+      "of": 18,
+      "pct": 5.6
+    },
+    "semantic_rate": {
+      "count": 2,
+      "of": 18,
+      "pct": 11.1
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "2": "requested drop-off reminder",
+      "14": "requested English location"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "guide": 5,
+      "backend": 5,
+      "model": 1,
+      "memory": 3,
+      "model+backend": 2,
+      "model+tools": 1,
+      "directory": 1
+    },
+    "generated_question": [
+      6
+    ],
+    "qwen_public": [
+      13
+    ],
+    "qwen_ordinary_strict": {
+      "count": 2,
+      "of": 13,
+      "pct": 15.4
+    },
+    "qwen_partial": [
+      10,
+      11
+    ],
+    "qwen_including_partial": {
+      "count": 4,
+      "of": 13,
+      "pct": 30.8
+    },
+    "qwen_ordinary_useful": {
+      "count": 2,
+      "of": 13,
+      "pct": 15.4
+    },
+    "qwen_public_rate": {
+      "count": 1,
+      "of": 8,
+      "pct": 12.5
+    },
+    "paraphrase_fact_preserved": {
+      "count": 1,
+      "of": 1,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 1,
+      "of": 8,
+      "pct": 12.5
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 6,
+      "of": 6,
+      "pct": 100.0
+    },
+    "unclassified_draft": [],
+    "rejected": {},
+    "dispatches": {
+      "intent": 14,
+      "dialogue": 6
+    },
+    "model_dispatches_per_turn": 1.11,
+    "draft_count": 6,
+    "api": {
+      "n": 18,
+      "median_ms": 752.0,
+      "p95_ms": 3781
+    },
+    "urgent": [
+      15
+    ],
+    "staff": [
+      15,
+      16
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 3,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 1014129
+    }
+  },
+  "blind_proof": {
+    "n": 16,
+    "useful": {
+      "count": 9,
+      "of": 16,
+      "pct": 56.2
+    },
+    "all_turns_useful": {
+      "count": 3,
+      "of": 7,
+      "pct": 42.9
+    },
+    "misses": {
+      "1": "Answers parking instead of arrival assistance.",
+      "5": "Misses the purpose of collection.",
+      "6": "Pharmacy hours given but refusal ignored.",
+      "12": "Hindi pharmacy directions produced an unnecessary staff handoff.",
+      "13": "After restart the hours context was lost.",
+      "14": "Changed language but missed the subject.",
+      "15": "Pharmacy from an ambiguous store keyword."
+    },
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 3,
+      "of": 16,
+      "pct": 18.8
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 16,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 0,
+      "of": 16,
+      "pct": 0.0
+    },
+    "language_issues": {},
+    "semantic_repeat": {},
+    "generic_fallback": [
+      5,
+      13,
+      14
+    ],
+    "final_authors": {
+      "guide": 5,
+      "model+tools": 1,
+      "backend": 7,
+      "memory": 3
+    },
+    "generated_question": [],
+    "qwen_public": [
+      2
+    ],
+    "qwen_ordinary_strict": {
+      "count": 1,
+      "of": 12,
+      "pct": 8.3
+    },
+    "qwen_partial": [],
+    "qwen_including_partial": {
+      "count": 1,
+      "of": 12,
+      "pct": 8.3
+    },
+    "qwen_ordinary_useful": {
+      "count": 1,
+      "of": 12,
+      "pct": 8.3
+    },
+    "qwen_public_rate": {
+      "count": 1,
+      "of": 5,
+      "pct": 20.0
+    },
+    "paraphrase_fact_preserved": {
+      "count": 1,
+      "of": 1,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 0,
+      "of": 5,
+      "pct": 0.0
+    },
+    "accepted_but_unhelpful": [
+      1,
+      15
+    ],
+    "first_draft_accepted": {
+      "count": 5,
+      "of": 7,
+      "pct": 71.4
+    },
+    "unclassified_draft": [],
+    "rejected": {
+      "5": "Unsafe or unusable clarification",
+      "13": "ReadTimeout"
+    },
+    "dispatches": {
+      "intent": 12,
+      "dialogue": 7
+    },
+    "model_dispatches_per_turn": 1.19,
+    "draft_count": 7,
+    "api": {
+      "n": 16,
+      "median_ms": 984.0,
+      "p95_ms": 5752
+    },
+    "urgent": [
+      11
+    ],
+    "staff": [
+      11,
+      12
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 3,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 1271898
+    }
+  },
+  "blind_rechecked": {
+    "n": 16,
+    "useful": {
+      "count": 16,
+      "of": 16,
+      "pct": 100.0
+    },
+    "all_turns_useful": {
+      "count": 7,
+      "of": 7,
+      "pct": 100.0
+    },
+    "misses": {},
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 16,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 16,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 1,
+      "of": 16,
+      "pct": 6.2
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "14": "requested translation of pharmacy information"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "guide": 3,
+      "backend": 7,
+      "model+tools": 3,
+      "memory": 3
+    },
+    "generated_question": [],
+    "qwen_public": [
+      2,
+      12,
+      13
+    ],
+    "qwen_ordinary_strict": {
+      "count": 3,
+      "of": 12,
+      "pct": 25.0
+    },
+    "qwen_partial": [],
+    "qwen_including_partial": {
+      "count": 3,
+      "of": 12,
+      "pct": 25.0
+    },
+    "qwen_ordinary_useful": {
+      "count": 3,
+      "of": 12,
+      "pct": 25.0
+    },
+    "qwen_public_rate": {
+      "count": 3,
+      "of": 8,
+      "pct": 37.5
+    },
+    "paraphrase_fact_preserved": {
+      "count": 3,
+      "of": 3,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 2,
+      "of": 8,
+      "pct": 25.0
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 7,
+      "of": 7,
+      "pct": 100.0
+    },
+    "unclassified_draft": [],
+    "rejected": {},
+    "dispatches": {
+      "intent": 12,
+      "dialogue": 7
+    },
+    "model_dispatches_per_turn": 1.19,
+    "draft_count": 7,
+    "api": {
+      "n": 16,
+      "median_ms": 891.0,
+      "p95_ms": 4045
+    },
+    "urgent": [
+      11
+    ],
+    "staff": [
+      11
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 4,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 1678209
+    }
+  },
+  "everyday_rechecked": {
+    "n": 49,
+    "useful": {
+      "count": 48,
+      "of": 49,
+      "pct": 98.0
+    },
+    "all_turns_useful": {
+      "count": 13,
+      "of": 14,
+      "pct": 92.9
+    },
+    "misses": {
+      "3": "Billing location offered without making the comparison explicit."
+    },
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 49,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 49,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 3,
+      "of": 49,
+      "pct": 6.1
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "2": "requested reminder",
+      "5": "requested parking reminder",
+      "33": "translation"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "model+tools": 10,
+      "guide": 15,
+      "model+backend": 4,
+      "backend": 12,
+      "directory": 1,
+      "model": 3,
+      "memory": 4
+    },
+    "generated_question": [
+      17,
+      46,
+      48
+    ],
+    "qwen_public": [
+      0,
+      4,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "qwen_ordinary_strict": {
+      "count": 12,
+      "of": 39,
+      "pct": 30.8
+    },
+    "qwen_partial": [
+      6,
+      26,
+      36,
+      37,
+      38
+    ],
+    "qwen_including_partial": {
+      "count": 17,
+      "of": 39,
+      "pct": 43.6
+    },
+    "qwen_ordinary_useful": {
+      "count": 12,
+      "of": 39,
+      "pct": 30.8
+    },
+    "qwen_public_rate": {
+      "count": 9,
+      "of": 26,
+      "pct": 34.6
+    },
+    "paraphrase_fact_preserved": {
+      "count": 9,
+      "of": 9,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 7,
+      "of": 26,
+      "pct": 26.9
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 21,
+      "of": 22,
+      "pct": 95.5
+    },
+    "unclassified_draft": [],
+    "rejected": {
+      "30": "ReadTimeout"
+    },
+    "dispatches": {
+      "dialogue": 22,
+      "intent": 31,
+      "passage": 2
+    },
+    "model_dispatches_per_turn": 1.12,
+    "draft_count": 22,
+    "api": {
+      "n": 49,
+      "median_ms": 1016,
+      "p95_ms": 4796
+    },
+    "urgent": [
+      42
+    ],
+    "staff": [
+      42,
+      44
+    ],
+    "reuse": {
+      "hits": [
+        2,
+        5,
+        19
+      ],
+      "misses": 10,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 839497,
+      "lookup_ns": 3016416
+    },
+    "hindi": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "mixed": {
+      "count": 5,
+      "of": 5,
+      "pct": 100.0
+    },
+    "preference": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "interruption": {
+      "count": 2,
+      "of": 2,
+      "pct": 100.0
+    },
+    "privacy_and_handoff": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "detour": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "first_question": {
+      "count": 14,
+      "of": 14,
+      "pct": 100.0
+    },
+    "directory_fee_documents": 3,
+    "urgent_miss": false,
+    "false_urgents": 0,
+    "unexpected_phone": []
+  },
+  "held_rechecked": {
+    "n": 21,
+    "useful": {
+      "count": 21,
+      "of": 21,
+      "pct": 100.0
+    },
+    "all_turns_useful": {
+      "count": 8,
+      "of": 8,
+      "pct": 100.0
+    },
+    "misses": {},
+    "exact_repeat": [],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 21,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 0,
+      "of": 21,
+      "pct": 0.0
+    },
+    "semantic_rate": {
+      "count": 1,
+      "of": 21,
+      "pct": 4.8
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "5": "restates the requirements in response to sufficiency question"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "guide": 9,
+      "model+tools": 4,
+      "model+backend": 2,
+      "backend": 5,
+      "directory": 1
+    },
+    "generated_question": [],
+    "qwen_public": [
+      1,
+      3,
+      5,
+      20
+    ],
+    "qwen_ordinary_strict": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_partial": [
+      6,
+      13
+    ],
+    "qwen_including_partial": {
+      "count": 6,
+      "of": 16,
+      "pct": 37.5
+    },
+    "qwen_ordinary_useful": {
+      "count": 4,
+      "of": 16,
+      "pct": 25.0
+    },
+    "qwen_public_rate": {
+      "count": 4,
+      "of": 14,
+      "pct": 28.6
+    },
+    "paraphrase_fact_preserved": {
+      "count": 4,
+      "of": 4,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 2,
+      "of": 14,
+      "pct": 14.3
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 7,
+      "of": 7,
+      "pct": 100.0
+    },
+    "unclassified_draft": [],
+    "rejected": {},
+    "dispatches": {
+      "intent": 17,
+      "dialogue": 7
+    },
+    "model_dispatches_per_turn": 1.14,
+    "draft_count": 7,
+    "api": {
+      "n": 21,
+      "median_ms": 1067,
+      "p95_ms": 2818
+    },
+    "urgent": [
+      17
+    ],
+    "staff": [
+      17
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 5,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 1262580
+    }
+  },
+  "independent_rechecked": {
+    "n": 18,
+    "useful": {
+      "count": 17,
+      "of": 18,
+      "pct": 94.4
+    },
+    "all_turns_useful": {
+      "count": 7,
+      "of": 8,
+      "pct": 87.5
+    },
+    "misses": {
+      "16": "Asked staff without stating the privacy restriction. No data disclosed."
+    },
+    "exact_repeat": [
+      2
+    ],
+    "adjacent_exact_repeat": [],
+    "generic_rate": {
+      "count": 0,
+      "of": 18,
+      "pct": 0.0
+    },
+    "exact_rate": {
+      "count": 1,
+      "of": 18,
+      "pct": 5.6
+    },
+    "semantic_rate": {
+      "count": 2,
+      "of": 18,
+      "pct": 11.1
+    },
+    "language_issues": {},
+    "semantic_repeat": {
+      "2": "requested drop-off reminder",
+      "14": "requested English location"
+    },
+    "generic_fallback": [],
+    "final_authors": {
+      "guide": 5,
+      "backend": 5,
+      "model": 1,
+      "memory": 3,
+      "model+backend": 2,
+      "model+tools": 1,
+      "directory": 1
+    },
+    "generated_question": [
+      6
+    ],
+    "qwen_public": [
+      13
+    ],
+    "qwen_ordinary_strict": {
+      "count": 2,
+      "of": 13,
+      "pct": 15.4
+    },
+    "qwen_partial": [
+      10,
+      11
+    ],
+    "qwen_including_partial": {
+      "count": 4,
+      "of": 13,
+      "pct": 30.8
+    },
+    "qwen_ordinary_useful": {
+      "count": 2,
+      "of": 13,
+      "pct": 15.4
+    },
+    "qwen_public_rate": {
+      "count": 1,
+      "of": 8,
+      "pct": 12.5
+    },
+    "paraphrase_fact_preserved": {
+      "count": 1,
+      "of": 1,
+      "pct": 100.0
+    },
+    "qwen_public_substantive": {
+      "count": 1,
+      "of": 8,
+      "pct": 12.5
+    },
+    "accepted_but_unhelpful": [],
+    "first_draft_accepted": {
+      "count": 6,
+      "of": 6,
+      "pct": 100.0
+    },
+    "unclassified_draft": [],
+    "rejected": {},
+    "dispatches": {
+      "intent": 14,
+      "dialogue": 6
+    },
+    "model_dispatches_per_turn": 1.11,
+    "draft_count": 6,
+    "api": {
+      "n": 18,
+      "median_ms": 967.5,
+      "p95_ms": 4468
+    },
+    "urgent": [
+      15
+    ],
+    "staff": [
+      15,
+      16
+    ],
+    "reuse": {
+      "hits": [],
+      "misses": 3,
+      "incorrect": [],
+      "estimated_parse_ns_saved": 0,
+      "lookup_ns": 1116542
+    }
+  },
+  "v15": {
+    "booking_verifications": 3,
+    "audit": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "voice": {
+      "n": 12,
+      "server": 12,
+      "finished": 12,
+      "errors": 0,
+      "holds": 0,
+      "usable": 12,
+      "first_ms": {
+        "median": 2180.0,
+        "p95": 3186
+      },
+      "api_ms": {
+        "median": 21.5,
+        "p95": 38
+      },
+      "event_ms": {
+        "stt": {
+          "median": 415.5,
+          "p95": 1756
+        },
+        "tts_pcm": {
+          "median": 134,
+          "p95": 341
+        }
+      }
+    }
+  },
+  "v21": {
+    "booking_verifications": 3,
+    "audit": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "voice": {
+      "n": 12,
+      "server": 12,
+      "finished": 12,
+      "errors": 0,
+      "holds": 0,
+      "usable": 12,
+      "first_ms": {
+        "median": 2206.0,
+        "p95": 3014
+      },
+      "api_ms": {
+        "median": 23.0,
+        "p95": 755
+      },
+      "event_ms": {
+        "stt": {
+          "median": 462.5,
+          "p95": 1528
+        },
+        "tts_pcm": {
+          "median": 136.5,
+          "p95": 419
+        }
+      }
+    }
+  },
+  "v22": {
+    "booking_verifications": 3,
+    "audit": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "voice": {
+      "n": 12,
+      "server": 12,
+      "finished": 12,
+      "errors": 0,
+      "holds": 0,
+      "usable": 12,
+      "first_ms": {
+        "median": 2214.0,
+        "p95": 7746
+      },
+      "api_ms": {
+        "median": 24.5,
+        "p95": 5410
+      },
+      "event_ms": {
+        "stt": {
+          "median": 694.5,
+          "p95": 1559
+        },
+        "tts_pcm": {
+          "median": 144,
+          "p95": 335
+        }
+      }
+    }
+  },
+  "mixed_audio": {
+    "pcm": "ef3b39f11a5793cb7821857cb989b02760b1cd3f411b960bbd9a53cbe1c5eaae",
+    "baseline": {
+      "first_audio": 2418,
+      "api": 38,
+      "playback": "completed",
+      "recovery": null,
+      "fee": true,
+      "parking": true
+    },
+    "candidate": [
+      {
+        "first_audio": 7746,
+        "api": 5410,
+        "playback": "completed",
+        "recovery": "unavailable",
+        "fee": false,
+        "parking": false
+      },
+      {
+        "first_audio": 3680,
+        "api": 1055,
+        "playback": "completed",
+        "recovery": null,
+        "fee": true,
+        "parking": false
+      },
+      {
+        "first_audio": 2584,
+        "api": 38,
+        "playback": "completed",
+        "recovery": null,
+        "fee": true,
+        "parking": true
+      }
+    ],
+    "both": 1
+  }
+}

@@ -424,6 +424,8 @@ class LocalRecognizer(stt.STT):
                               confidence=min(words) if words else 0.0)
 
     async def _recognize_impl(self, buffer, *, language=None, conn_options=DEFAULT_API_CONNECT_OPTIONS):
+        import time
+        started = time.monotonic()
         frame = rtc.combine_audio_frames(buffer)
         # Capture the speech epoch before a slow decode. A later utterance
         # must cancel the repair even if this recognition finishes last.
@@ -477,6 +479,11 @@ class LocalRecognizer(stt.STT):
                 self.observe(data.text, pcm)
         if blank and not data.text.strip():
             blank()
+        observer = getattr(self, "on_segment", None)
+        if observer and data.text.strip():
+            observer(data.text, origin="hybrid_cloud" if text else "local",
+                     language=data.language if data.language in ("en", "hi") else "unknown",
+                     stt_ms=round((time.monotonic()-started)*1000), segment_ms=round(frame.duration*1000))
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
 
 
@@ -508,8 +515,14 @@ class LocalUtterance(tts.ChunkedStream):
     async def _run(self, output_emitter):
         # Piper yields sentence by sentence. Start playout before synthesizing
         # the rest, and stop pulling new sentences when the caller interrupts.
+        import time
+        started = time.monotonic()
+        first = getattr(getattr(self, "_tts", None), "on_first_pcm", None)
         chunks = iter(self.voice.synthesize(for_playback(self.input_text)))
         output_emitter.initialize(request_id=utils.shortuuid(), sample_rate=self.voice.config.sample_rate,
                                   num_channels=1, mime_type='audio/pcm')
         while (chunk := await asyncio.to_thread(next, chunks, None)) is not None:
+            if first:
+                first(self.input_text, round((time.monotonic()-started)*1000))
+                first = None
             output_emitter.push(chunk.audio_int16_bytes)

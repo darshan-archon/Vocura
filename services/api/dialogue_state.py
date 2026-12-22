@@ -5,12 +5,21 @@ _inferences = ContextVar("turn_inferences", default=None)
 _active = ContextVar("dialogue", default=None)
 
 
+_lookups = ContextVar("turn_lookups", default=None)
+
+
 def start_delivery():
-    return _inferences.set([])
+    return _inferences.set([]), _lookups.set({})
+
+
+def lookups():
+    # Preserve first-read metrics through speculative SQL retries.
+    return _lookups.get()
 
 
 def finish_delivery(token):
-    _inferences.reset(token)
+    _inferences.reset(token[0])
+    _lookups.reset(token[1])
 
 
 def timing(purpose, elapsed, outcome):
@@ -41,6 +50,15 @@ def step(purpose, source):
 def record(**fields):
     if _active.get() is not None:
         snapshot().update(fields)
+
+
+def screened(intent, text):
+    """A mild symptom with a clear wish to see a doctor is a booking; staff are shown that a symptom was mentioned."""
+    import routing
+    if intent == "clinical" and routing.wants_to_be_seen(text):
+        record(symptom=True)
+        return "book"
+    return intent
 
 
 def aside(*topics, mode="aside", author="backend"):

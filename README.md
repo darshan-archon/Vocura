@@ -1,5 +1,7 @@
 # Vocura | Hospital reception
 
+For the local contextual candidate, see the [field engineering report](docs/FIELD_ENGINEERING.md) and [isolated test guide](tests/field_eval/README.md). The synthetic stage uses local speech and separate credentials. It needs no Sarvam key.
+
 [Finding a doctor, registering and changing a visit](docs/DOCTOR_CHOICE.md) covers the connected
 hospital. Try “Which doctor should I see?” followed by “hearing test”, or ask for a doctor
 by name. The directory is public. Booking still requires identification and a separate confirmation.
@@ -31,7 +33,7 @@ Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outp
 - [Evaluation index](docs/EVALUATION.md): requirement index, scenario matrix, measured results, limitations, and the [live evaluation](docs/EVALUATION.md#live-evaluation-connected-to-the-hospital-system) of 65 spoken calls (`tests/live/run.sh`). [Consolidation record](docs/CONSOLIDATION.md): what changed on this branch and how it was verified.
 - [.env.example](.env.example): deployment settings and example placeholders.
 
-Local Windows demo for a synthetic outpatient. The patient chooses the next available general medicine slot in India time. The voice path depends on STT_PROVIDER. Hybrid uses Saaras v4 with local recovery and Piper. Streaming Sarvam uses Saaras v3 and Bulbul. Local mode uses local recognition and Piper. All three use LiveKit, FastAPI and PostgreSQL. Ambiguous turns can use local Qwen through Ollama. The React staff console receives confirmed appointments through authenticated server-sent events.
+Local Windows demo for a synthetic outpatient. The patient chooses the next available general medicine slot in India time. The voice path depends on STT_PROVIDER. Hybrid uses Saaras v4 with local recovery and Piper. Streaming Sarvam uses Saaras v4 and Bulbul v4 (v3 as the fallback). Local mode uses local recognition and Piper. All three use LiveKit, FastAPI and PostgreSQL. Ambiguous turns can use local Qwen through Ollama. The React staff console receives confirmed appointments through authenticated server-sent events.
 
 ## Run from this directory in PowerShell
 
@@ -66,7 +68,7 @@ For an independent provider check, run `docker compose exec -T voice python chec
 
 ## Optional offline speech (local provider)
 
-`STT_PROVIDER=sarvam` (default) uses Sarvam Saaras and Bulbul and needs `SARVAM_API_KEY`. `STT_PROVIDER=local` runs faster-whisper (small, int8, CPU) for recognition and Piper for speech on the worker, with no cloud call and no Sarvam key. Interim recognition: only the Sarvam configuration can emit interim transcripts. The local recognizer is final-only (`interim_results=False`), and the worker acts on final turns only either way. Hindi recognition with Whisper small is weak. The Hindi Piper voice (pratham) is noncommercial licence. Piper synthesis is not streamed, so the first audio waits for the whole reply.
+`STT_PROVIDER=sarvam` (default) uses Sarvam Saaras and Bulbul and needs `SARVAM_API_KEY` (`SARVAM_API_KEY_2` and `_3` are optional spares, used when one runs out of credit). `STT_PROVIDER=local` runs faster-whisper (small, int8, CPU) for recognition and Piper for speech on the worker, with no cloud call and no Sarvam key. Interim recognition: only the Sarvam configuration can emit interim transcripts. The local recognizer is final-only (`interim_results=False`), and the worker acts on final turns only either way. Hindi recognition with Whisper small is weak. The Hindi Piper voice (pratham) is noncommercial licence. Piper synthesis is not streamed, so the first audio waits for the whole reply.
 
 Models are never downloaded by the build or by compose. Fetch them once, on purpose, to a folder with room to spare (about 0.6 GB):
 
@@ -342,7 +344,7 @@ Run `docker compose exec -T api python check_registry.py` for isolated database 
 
 After verifying under Patient identification, use Appointments to choose a doctor, date and time of day.
 Book one of the three matching times or join the waitlist for another opening. On a call, ask to book an
-appointment, say "option two" or "option three" to change the proposed time, then "yes confirm".
+appointment, ask in your own words ("the second one", "something later", "Friday morning"), or tap a time on the patient page, then say yes.
 Say "join waitlist" to enroll with the call's preferences. Waitlist access requires verified registry identity.
 
 Offers go to eligible patients in enrollment order. A slot is held for up to 15 minutes.

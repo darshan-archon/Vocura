@@ -14,10 +14,13 @@ from speech_rules import mixed_urgent, review_only, surface as clean
 CHEST = r"(?:सीने|छाती) *(?:म[ेिी]ं? *)?"
 PAIN = r"(?:द्)?दर्द"
 DENIED_CUE = re.compile(CHEST + r"(?:कोई )?" + PAIN + r" (?:नहीं|नही) है")
+# A denied cue ("seene mein dard bhi nahi hai", "सीने में दर्द भी नहीं") is not a warning; the model still screens the rest.
+NOT_AFTER = r"(?!\s*(?:(?:भी|तो|बिल्कुल|कोई)\s+)*(?:नहीं|नही))"
+NOT_AFTER_LATIN = r"(?!(?: (?:bhi|to|toh|bilkul|koi))* (?:nahi|nahin|nhi))"
 URGENT = re.compile(
-    CHEST + r"(?:ते[ज़ज] )?" + PAIN + r"|(?:सांस|साँस) (?:नहीं|नही|लेने में (?:तकलीफ|दिक्कत|परेशानी))|"
+    CHEST + r"(?:ते[ज़ज] )?" + PAIN + NOT_AFTER + r"|(?:सांस|साँस) (?:नहीं|नही|लेने में (?:तकलीफ|दिक्कत|परेशानी))|"
     r"(?:घबरा (?:रहा|रही|गया|गई)|घबराई हुई|घबराया हुआ|घबराहट|बहुत डर|डर लग|बेहोश|आपातकाल|इमरजेंसी|तुरंत मदद)|"
-    r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard|ghabrahat|bahut dar|dar lag")
+    r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard" + NOT_AFTER_LATIN + r"|ghabrahat|bahut dar|dar lag")
 PERSON = re.compile(r"(?:स्टाफ|कर्मचारी|नर्स|इंसान|इन्सान|रिसेप्शन) से (?:बात|जोड़|मिल)|किसी इंसान से")
 COMMANDS = {
     "cancel my appointment": ("मेरा अपॉइंटमेंट रद्द करें","मेरा अपॉइंटमेंट कैंसल कर दो","मेरी बुकिंग रद्द करें",
@@ -199,11 +202,14 @@ def compile_catalog():
         source, target = line.split(" | ")
         pattern = "".join(re.escape(literal) + (f"(?P<{field}>.+?)" if field else "")
                           for literal,field,_,_ in Formatter().parse(source))
-        entries.append((re.compile(pattern),target))
-    return entries
+        entries.append((re.compile(pattern),target,"{" in source,source))
+    # A sentence with nothing to fill in is matched before any pattern: "{clinic} has {doctors}." also fits
+    # "The schedule has changed." and would leave it half in English.
+    return ([(pattern, target) for pattern, target, open_, _ in sorted(entries, key=lambda e: e[2])],
+            {source: target for _, target, open_, source in entries if not open_ and re.search(r"[.!?] ", source)})
 
 
-CATALOG = compile_catalog()
+CATALOG, PASSAGES = compile_catalog()
 
 
 DEVANAGARI, LATIN = re.compile("[\u0900-\u097f]"), re.compile("[A-Za-z]")
@@ -211,7 +217,9 @@ DEVANAGARI, LATIN = re.compile("[\u0900-\u097f]"), re.compile("[A-Za-z]")
 
 def localize(reply):
     sentences = []
-    for sentence in re.split(r"(?<=[.!?])\s+", reply.strip()):
+    for passage, target in PASSAGES.items():    # two sentences reviewed as one
+        reply = reply.replace(passage, target)
+    for sentence in re.split(r"(?<=[.!?।॥])\s+", reply.strip()):
         if not sentence:
             continue
         if DEVANAGARI.search(sentence) and not LATIN.search(sentence):

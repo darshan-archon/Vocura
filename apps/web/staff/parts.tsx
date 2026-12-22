@@ -6,12 +6,11 @@ import {usePoll} from './poll'
 import type {FrontDesk} from './hospital'
 import {LANGUAGE, say, type Actor} from './words'
 
-// tone is one of the page colours (t-live, t-calls...) or a department line (d-general...); icon sits in a tile in it.
-export function Panel({title, aside, children, id, className, count, icon, tone}: {title: string, aside?: React.ReactNode, children: React.ReactNode,
-  id?: string, className?: string, count?: number | null, icon?: IconName, tone?: string}) {
+export function Panel({title, aside, children, id, className, count, scrolls}: {title: string, aside?: React.ReactNode, children: React.ReactNode,
+  id?: string, className?: string, count?: number | null, scrolls?: boolean}) {
   const heading = (id ?? title.toLowerCase().replace(/[^a-z]+/g, '-')) + '-title'
-  return <section className={'panel' + (tone ? ' ' + tone : '') + (className ? ' ' + className : '')} aria-labelledby={heading} id={id}>
-    <header className="panel-head"><h2 id={heading}>{icon && <span className="panel-tile" aria-hidden="true"><Icon name={icon}/></span>}{title}{count != null && <span className="panel-count num">{count}</span>}</h2>
+  return <section className={'panel' + (className ? ' ' + className : '')} aria-labelledby={heading} id={id} tabIndex={scrolls ? 0 : undefined}>
+    <header className="panel-head"><h2 id={heading}>{title}{count != null && <span className="panel-count num">{count}</span>}</h2>
       {aside && <div className="panel-aside">{aside}</div>}</header>
     {children}
   </section>
@@ -56,30 +55,29 @@ function CallRow({item}: {item: ActiveCall}) {
     <span className={'voice' + (staff ? ' held' : '')} aria-hidden="true"><i/><i/><i/><i/></span>
     <div className="callrow-main">
       <div className="callrow-top"><Person who={item.patient}/><Lang code={item.language}/>
-        {mine && <span className="tag live">{connection.mode === 'listen' ? 'Listening' : 'You are speaking'}</span>}</div>
+        {mine && <span className="tag live">{connection.mode === 'listen' ? 'You are listening' : 'You are speaking'}</span>}</div>
       <div className="callrow-stage"><span className={staff ? 'stage-staff' : ''}>{item.resolved ? 'Outcome recorded' : staff ? 'Checking handoff status…' : item.stage}</span>
         {!staff && <span className="journey" aria-hidden="true">{JOURNEY.map((label, i) => <i key={label} className={i <= step ? 'on' : ''} title={label}/>)}</span>}</div>
     </div>
     <div className="callrow-acts">
-      {!busy && !staff && !item.resolved && !queueStatus && <details className="supervise">
-        <summary>Call options</summary>
-        <button className="btn sm" onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen</button>
-        <button className="btn sm" onClick={() => void accept(item.call, 'join')}><Icon name="join"/>Speak alongside Vocura</button>
-        <button className="btn sm" onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Take over</button>
-        <p>Listening keeps your mic off. Taking over pauses Vocura.</p>
-      </details>}
-      {item.resolved && !busy && <button className="btn sm go" onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to Vocura</button>}
-      <button className="icon-btn" aria-label={'What happened on the call with ' + name} title="What happened on this call" onClick={() => setTimeline(item.call)}><Icon name="clock"/></button>
+      {!busy && !staff && !item.resolved && !queueStatus && <div className="supervise">
+        <button className="btn sm" title="Hear the call. Your microphone stays off." onClick={() => void accept(item.call, 'listen')}><Icon name="ear"/>Listen</button>
+        <button className="btn sm" title="Talk to the caller while the automated receptionist stays on." onClick={() => void accept(item.call, 'join')}><Icon name="join"/>Join in</button>
+        <button className="btn sm" title="Talk to the caller yourself. The automated receptionist goes quiet." onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Take over</button>
+      </div>}
+      {item.resolved && !busy && <button className="btn sm go" onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to the receptionist</button>}
+      <button className="btn sm quiet" aria-label={'What has happened on the call with ' + name} onClick={() => setTimeline(item.call)}><Icon name="clock"/>What happened so far</button>
     </div>
   </li>
 }
 
-export function CallList({calls, separate}: {calls: ActiveCall[] | null, separate: boolean}) {
+export function CallList({calls}: {calls: ActiveCall[] | null}) {
   const {callsUnavailable} = useLive()
   if (callsUnavailable) return <p className="notice warn" role="status"><Icon name="refresh"/>Live call status is unavailable. Reconnecting…</p>
   if (calls === null) return <p className="muted" role="status">Checking for callers on the line…</p>
-  if (!calls.length) return <Empty icon="phone" title={separate ? 'No other live calls' : 'No live calls'}/>
-  return <ul className="calllist">{calls.map(item => <CallRow key={item.call} item={item}/>)}</ul>
+  if (!calls.length) return <p className="quiet-line"><Icon name="phone"/>The line is free. Calls show here while they are happening.</p>
+  return <><ul className="calllist">{calls.map(item => <CallRow key={item.call} item={item}/>)}</ul>
+    <p className="muted hint">Listening keeps your microphone off. Taking over lets you speak and quiets the automated receptionist.</p></>
 }
 
 type Line = {key: string, at: string, actor: Actor, text: string, who?: Caller | FrontDesk['patient'], call?: string, by?: string}

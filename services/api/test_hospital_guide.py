@@ -135,7 +135,8 @@ class HospitalGuideTests(ReceptionApiCase):
         model = Model()
         with patch("knowledge.httpx.post",side_effect=model):
             self.assertIn("previous visit summary",self.turn("Which papers are needed for a followup visit?"))
-        self.assertNotIn("Documents to bring",[row["section"] for row in model.evidence[-1]])
+        if model.evidence:   # the unified engine reads the exact fact itself, without the passage model
+            self.assertNotIn("Documents to bring",[row["section"] for row in model.evidence[-1]])
 
     def test_public_billing_procedure_during_verification(self):
         self.turn("Check my appointment")

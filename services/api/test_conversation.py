@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
@@ -51,8 +52,9 @@ class MemoryTests(ReceptionApiCase):
     def test_repeat_public_answer_requires_fresh_evidence(self):
         with patch("knowledge.httpx.post",side_effect=Model()):
             first = self.turn("Where can I park?")
-            self.assertEqual(self.turn("can you repeat that"), first)
-            self.assertEqual(self.turn("repeat that"), first)
+            core = re.sub(r" (?:Is there anything else you'd like to know|Can I help with anything else)\?$", "", first)   # the repeat is the answer itself
+            self.assertIn(self.turn("can you repeat that"), {first, core})
+            self.assertIn(self.turn("repeat that"), {first, core})
             self.db.execute("UPDATE knowledge_sections SET status='withdrawn'")
             self.assertIn("could not verify",self.turn("can you repeat that"))
 

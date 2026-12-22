@@ -33,6 +33,18 @@ class CallHistoryTests(ConnectedCase):
                          ("Booked", "eye clinic tomorrow morning", 3, "Vocura"))
         self.assertEqual(listed["patient"]["name"], "Asha Verma")
 
+    def test_elapsed_time_cannot_move_a_reply_into_a_later_turn(self):
+        call = self.new_call()
+        self.turn("eye clinic tomorrow morning")
+        self.turn("Dr Mehta")
+        # Force an estimated completion time beyond the following turn.
+        self.db.execute("""UPDATE turns SET ms=30000 WHERE call_id=%s AND at=(
+            SELECT min(at) FROM turns WHERE call_id=%s)""",(call,call))
+        lines = [x for x in self.transcript(call)["lines"] if x["who"]!="step"]
+        self.assertEqual([x["who"] for x in lines],["caller","vocura","caller","vocura"])
+        self.assertEqual(lines[1]["ms"],30000)
+        self.assertIn("Which doctor",lines[1]["text"])
+
     def test_private_answers_never_reach_the_transcript(self):
         call = self.new_call(patient=False)
         asked = self.turn("I want to book an appointment")

@@ -194,16 +194,24 @@ def follow_up(db, turn, text, language, offered, previous):
     if repeat and previous:
         # Re-run public guide selection (including conflict and expiry checks).
         # Never replay an arbitrary reply, even when the caller asks to repeat it.
-        sources = db.execute("""SELECT t.said,a.doc_id FROM turns t
+        sources = db.execute("""SELECT t.said,a.doc_id,t.dialogue->'topics' FROM turns t
             LEFT JOIN answer_sources a USING(call_id,turn_id)
             WHERE t.call_id=%s AND t.at>clock_timestamp()-interval '3 minutes'
             ORDER BY t.at DESC LIMIT 6""", (call,)).fetchall()
-        for said, source in sources:
+        for said, source, topics in sources:
             # Stop at the first topic boundary. A second repeat can look
             # through an unbroken series of repeats of the same guide.
             if not source or not said or source != sources[0][1]:
                 break
             if not REPEAT.fullmatch(said.lower().strip(" .?!।")):
+                # Remediation 21 Dec: re-read the same approved topics the answer used. Re-asking
+                # the older keyword reader abstained on Hindi that the guide reader had answered.
+                import dialogue_tools
+                import reception
+                if topics and all(t in dialogue_tools.PUBLIC for t in topics):
+                    passages = reception.public_read(db, turn, language, topics).passages
+                    if passages:
+                        return " ".join(passages)
                 return answer_question(db, turn.model_copy(update={"text":said}), language)
     row = db.execute("""SELECT c.doctor_choice,c.slot_choices,c.offer_expires_at>clock_timestamp(),
         k.department,k.clinician,k.location,k.preparation,k.preparation_hi
@@ -254,7 +262,7 @@ LANGUAGE = re.compile(
     r"(?P<lang>hindi|english|हिंदी|हिन्दी|इंग्लिश|इंग्लिश्|अंग्रेज़ी|अंग्रेजी)"
     r"(?: (?:mein|me|main|में|मे)(?: (?:baat |बात )?(?:bolo|boliye|batao|bol|karo|kijiye|"
     r"बोलो|बोलें|बोलिए|बोलिये|बताओ|बताइए|करो|करिए|करें|कीजिए))?)?"
-    r"(?: please| प्लीज| प्लीज़)?")
+    r"(?: please| प्लीज| प्लीज़| प्लीस)?")
 
 
 def language_request(text):
@@ -296,12 +304,47 @@ CORRECT_DIGITS = re.compile(
 
 
 HINDI_CUES = {token: pair[0] for pair in (
+    ("कितने","kitne"), ("कितनी","kitni"), ("किधर","kidhar"), ("होती","hoti"), ("होता","hota"),
     ("मुझे", "mujhe"), ("चाहिए", "chahiye"), ("मेरा", "mera"), ("मेरी", "meri"),
     ("मेरे", "mere"), ("है", "hai"), ("हैं", "hain"), ("आप", "aap"), ("क्या", "kya"),
     ("करना", "karna"), ("करनी", "karni"), ("चाहता",), ("चाहती",), ("कल", "kal"),
-    ("लिए",), ("करें",), ("बताओ", "batao"), ("कहाँ",), ("मैं",), ("सुन",),
-    ("रहे",), ("बोल",), ("कराना",), ("कब", "kab"), ("दीजिए","दीजिये","dijiye"),
+    ("लिए","liye"), ("करें",), ("बताओ", "batao"), ("मैं",), ("सुन",),
+    ("रहे","rahe"), ("बोल","bol"), ("नहीं","nahi","nahin"), ("करूँ","karu","karun"),
+    ("पहली","pehli"), ("बार","baar"), ("किससे","kisse"), ("समझ","samajh","samajhna"),
+    ("करूँगी","karungi"), ("बताना","batana"), ("कहाँ","kahan"), ("आना",),
+    ("मदद","madad"), ("हूँ","hu","hoon"), ("थोड़ा","thoda"), ("रहा","raha"), ("कराना",), ("कब", "kab"), ("दीजिए","दीजिये","dijiye"),
 ) for token in pair}
+
+
+# A preference inside a longer turn controls the voice only. Do not
+# strip the command from the original utterance or skip the other requests.
+_INLINE_LANGUAGE = re.compile(
+    r"(?:\b(?:speak|reply|respond|answer|talk|continue|switch) (?:to me )?(?:in|to) "
+    r"(?P<en>english|hindi)\b|(?P<hi>हिंदी|हिन्दी|अंग्रेजी|अंग्रेज़ी|इंग्लिश|english|hindi) "
+    r"(?:में|me|mein) (?:बोलिए|बताइए|बोलो|बताओ|bolo|boliye|batao|bataiye))")
+
+
+# A complete non-clinical transfer command. Never match just a word
+# in a longer statement that may require urgent screening.
+_DIRECT_STAFF = re.compile(
+    r"(?:कृपया |मुझे |हमें )?(?:(?:रिसेप्शन|फ्रंट डेस्क|अस्पताल|स्टाफ) (?:के |पर )?)?"
+    r"(?:किसी (?:व्यक्ति|इंसान|कर्मचारी|नर्स)|रिसेप्शन|स्टाफ|नर्स|रिसेप्शनिस्ट) से "
+    r"(?:बात (?:करनी है|करना है|कराइए|करा दो|करवाइए|करा दीजिए)|मिलाइए)|"
+    r"(?:mujhe |please )?(?:reception|staff|receptionist|nurse|kisi insaan) se "
+    r"baat (?:karni hai|karna hai|karwa do|kara do|karaiye)")
+
+
+def direct_staff(text):
+    return _DIRECT_STAFF.fullmatch(text) is not None
+
+
+def inline_language(text):
+    matches = list(_INLINE_LANGUAGE.finditer(text))
+    if len(matches) != 1 or re.search(
+            r"\b(?:not|never|don't|doesn't|won't|cannot|can't|nahi|mat|he|she|they|staff|doctor|interpreter)\b|नहीं|मत", text):
+        return None
+    m = matches[0]
+    return "hi-IN" if (m["en"] or m["hi"]) in {"hindi", "हिंदी", "हिन्दी"} else "en-IN"
 
 
 def automatic_language(text):
@@ -309,6 +352,17 @@ def automatic_language(text):
     parts = set(text.split())
     if len(parts) < 3 or LANGUAGE.fullmatch(text):
         return None
+    # Whole Hindi sentences can consist mostly of inflected content words.
+    # Never use names, numbers or just the script to change voice.
+    if (len(re.findall(r"[ऀ-ॿ]+",text)) >= 4 and parts & {"किस","कौन","कब","किधर","क्या","कहां","कहाँ"}
+            and parts & {"लिए","में","है","हैं","को","की","का","के"}):
+        return "hi-IN"
+    # Inflected declarative questions need not contain a wh-word. Require
+    # both grammatical particles and a verb, never just Devanagari or a name.
+    if (len(re.findall(r"[ऀ-ॿ]+", text)) >= 4
+            and parts & {"की","का","के","को","से","पर","मैं","हम","बिना","में","नहीं","तक","मुझे"}
+            and parts & {"हूँ","हूं","हैं","है","होगा","होगी","रहेगा","रहेगी","रहेंगे","सकता","सकती","चाहिए","मिलेगा","चाहता","चाहती"}):
+        return "hi-IN"
     # Count the same Hindi word only once even if both scripts occur.
     if len({HINDI_CUES[word] for word in parts if word in HINDI_CUES}) >= 2:
         return "hi-IN"

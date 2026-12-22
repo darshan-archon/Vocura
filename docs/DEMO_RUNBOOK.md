@@ -9,7 +9,7 @@ Requirements for the live demos (not for the automated checks):
 | Need | Detail |
 |---|---|
 | Machine | Windows 11 with Docker Desktop (Linux containers, WSL2 backend), headphones and a microphone, Chrome, Ollama. Sizing for the local model and speech models is not measured (see [product brief](PRODUCT_BRIEF.md#operating-costs-to-measure)). |
-| Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default; add a second as `SARVAM_API_KEY_2` in `.env` so a call carries on if the first runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
+| Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default; add spares as `SARVAM_API_KEY_2` and `SARVAM_API_KEY_3` in `.env` so a call carries on if one runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
 | Credentials | `powershell -ExecutionPolicy Bypass -File .\Configure.ps1` writes `.env` with random service, staff and database credentials (see [.env.example](../.env.example)); protect it like a password file. Staff sign in with `RECEPTION_LOGIN` / `SUPERVISOR_LOGIN`. More staff logins are added with `docker compose exec api python accounts.py USERNAME create`; every login gets the same desk. |
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
@@ -55,10 +55,10 @@ From the checkout containing the fixes, rebuild the two services that serve the 
 ```powershell
 git log -1 --oneline
 docker compose up -d --build api voice
-docker compose exec -T voice python -c "from pathlib import Path; print('How can I help you today?' in Path('worker.py').read_text(encoding='utf8'))"
+docker compose exec -T voice python -c "from pathlib import Path; print('How can I help?' in Path('worker.py').read_text(encoding='utf8'))"
 ```
 
-The image check should print `True`. End the old call and start a new English call. It should open with “Thank you for calling”, name the hospital, say once that this is the hospital's virtual receptionist, and ask “How can I help you today?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
+The image check should print `True`. End the old call and start a new English call. It should open with “Hello, this is” and the hospital's name, say once that this is the virtual receptionist and that staff may listen, and ask “How can I help?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
 
 For cancellation, book a future synthetic appointment, then have reception issue a patient **Manage visit** code for its reviewed identity. On a new call say “Please cancel my booking”, then provide the patient number and code when asked. Listen for the appointment date and time. Say “no” to keep it, or “yes confirm to cancel” to cancel it. Verify the booking shows as cancelled and the slot is free. A bare “yes” repeats the confirmation instruction.
 

@@ -45,7 +45,7 @@ export default function VisitSlip({lang, active, progress, staff}: Props) {
     </header>
 
     {editing ? <p className="slip-empty-note">{t.prefsHint}</p> : <dl className="slip-rows">
-      {clinic && <div><dt>{t.clinic}</dt><dd>{clinic}</dd></div>}
+      {clinic && <div><dt>{t.clinic}</dt><dd>{clinic.split(' · ').at(-1)}{clinic.includes(' · ') && <small>{clinic.split(' · ')[0]}</small>}</dd></div>}
       {name && <div><dt>{t.name}</dt><dd>{name}</dd></div>}
       {visit && <div><dt>{t.visit}</dt><dd>{visit}</dd></div>}
       {progress?.intake && progress.intake.stage !== 'complete' && <div><dt>{t.draftRef}</dt><dd><span className="ref">{progress.intake.draft}</span> <small>{t.stages[progress.intake.stage]}</small></dd></div>}

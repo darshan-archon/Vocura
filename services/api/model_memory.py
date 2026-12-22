@@ -17,6 +17,7 @@ When identical stateless intent prompts arrive during the same inference, they c
 one evaluation. This is independent of durable memory: a group is never treated as a quorum.
 Each turn records how it was decided (rules, memory or model), so the desk can show which answers were instant.
 """
+import os
 import contextvars
 import hashlib
 import json
@@ -32,10 +33,14 @@ import model_gate
 import dialogue_state
 
 MODEL = model_gate.model()
-VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
+VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v4" if os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified" else "intent-v3", "passage": "passage-v2", "plan": "plan-v2"}  # bump when a prompt changes, so old answers are worked out again
+# Health labels from the safety screen are never replayed from memory: each one is asked again.
+HEALTH = ("staff", "clinical")
 AGREE = 2
 
 decided = contextvars.ContextVar("decided_by", default="rules")
+# Answers already counted in this pass of a turn: one inference is one vote, however many readers ask for it.
+counted = contextvars.ContextVar("model_counted", default=None)
 # Set by main.run_turn: model answers already fetched for this turn, keyed by (purpose, key). While it is set, a question
 # the memory cannot answer raises NeedModel instead of asking the model inside the caller's database transaction.
 ready = contextvars.ContextVar("model_ready", default=None)
@@ -88,7 +93,9 @@ def screen(key, model):
 
 def classify(model):
     label = model()
-    if label not in ("staff", "book", "other"):
+    # "clinical" (a health question for staff, not an emergency) is a valid screen result since the V24 screen.
+    # It used to be rejected here, so every clinical result was recorded as an unavailable screen.
+    if label not in ("staff", "clinical", "book", "other"):
         raise ValueError("Invalid screening result")
     return label
 
@@ -116,7 +123,16 @@ def normalise(text):
 
 
 def key(purpose, text, evidence=None):
-    material = [VERSIONS[purpose], MODEL, normalise(text)]
+    import runtime_trace
+    material = [VERSIONS[purpose], MODEL, runtime_trace.digests.get(MODEL,"unobserved"), normalise(text)]
+    if purpose == "intent":
+        import contextual
+        import main
+        # The exact instructions are part of the key, so an edited prompt never reuses an answer to the old one.
+        material.append(hashlib.sha256("\x1f".join((main.SCREEN_POLICY, contextual.DIRECTORY_POLICY,
+                                                     contextual.ORIENTATION_POLICY)).encode()).hexdigest())
+        if contextual.enabled():
+            material.extend([contextual.VERSION, str(contextual.navigation_candidate(text))])
     if evidence is not None:
         material.append(json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
     return hashlib.sha256("\x1f".join(material).encode()).hexdigest()
@@ -131,7 +147,7 @@ def recall(db, purpose, digest):
     answer, agreed, conflict = row
     # Old databases may contain high-confidence alerts learned before
     # this policy. Do not replay them, even while another screen is pending.
-    if conflict or (purpose == "intent" and answer == "staff"):
+    if conflict or (purpose == "intent" and answer in HEALTH):
         return None, True
     if agreed < AGREE:
         return None, False
@@ -141,7 +157,7 @@ def recall(db, purpose, digest):
 
 def learn(db, purpose, digest, answer):
     """Count one more model answer for these words; a different answer marks them as never to be reused."""
-    warning = purpose == "intent" and answer == "staff"
+    warning = purpose == "intent" and answer in HEALTH
     db.execute("""INSERT INTO model_memory(purpose, key, answer, conflicted) VALUES (%s, %s, %s, %s)
         ON CONFLICT (purpose, key) DO UPDATE SET
             agreed = model_memory.agreed + (model_memory.answer = excluded.answer)::int,
@@ -174,7 +190,7 @@ def ask(db, purpose, text, model, evidence=None):
         # A fresh warning or failure must never be hidden by a racing hit.
         if isinstance(answer, Exception):
             raise answer
-        if isinstance(answer, SharedIntent) and conflict and answer.label != "staff":
+        if isinstance(answer, SharedIntent) and conflict and answer.label not in HEALTH:
             raise model_gate.Unavailable("Conflicting safety screen")
     elif known is not None:
         dialogue_state.step(purpose, "memory")
@@ -194,8 +210,12 @@ def ask(db, purpose, text, model, evidence=None):
     decided.set("model")
     if isinstance(answer, SharedIntent):
         return answer.label
-    with db.transaction():
-        learn(db, purpose, digest, answer)
+    seen = counted.get()
+    if seen is None or (purpose, digest) not in seen:
+        with db.transaction():
+            learn(db, purpose, digest, answer)
+        if seen is not None:
+            seen.add((purpose, digest))
     return answer
 
 
@@ -208,7 +228,7 @@ def deferral_unsafe():
 def summary(db):
     row = db.execute("""SELECT count(*) FILTER (WHERE NOT blocked AND agreed >= %s),
             coalesce(sum(hits), 0), count(*) FILTER (WHERE blocked)
-            FROM (SELECT hits, agreed, conflicted OR (purpose='intent' AND answer='"staff"') AS blocked
+            FROM (SELECT hits, agreed, conflicted OR (purpose='intent' AND answer IN ('"staff"','"clinical"')) AS blocked
                   FROM model_memory) decisions""", (AGREE,)).fetchone()
     return {"ready": row[0], "used": int(row[1]), "unsure": row[2]}
 

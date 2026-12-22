@@ -17,13 +17,15 @@ type Props = {
   onLine: (id: string, who: string, text: string) => void
   onUrgent: (room: Room, message: string) => void
   onCallback: (message: string) => void
+  onMuted: (muted: boolean) => void
 }
 
 // No second conversation: typed and spoken turns are attached to the same admission.
-export default function Assistance({access, room, hi, queued, transfer, attempt, verificationPaused, correction, activity, selection, onLine, onCallback, onUrgent}: Props) {
+export default function Assistance({access, room, hi, queued, transfer, attempt, verificationPaused, correction, activity, selection, onLine, onCallback, onUrgent, onMuted}: Props) {
   const [muted, setMuted] = useState(!room.localParticipant.isMicrophoneEnabled)
-  const [typing, setTyping] = useState(muted)
   const [value, setValue] = useState('')
+  const typing = value !== ''
+  useEffect(() => onMuted(muted), [muted])
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [quiet, setQuiet] = useState(false)
@@ -89,8 +91,8 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
     try {
       const result = await send('assist', {action: 'correct', attempt: correction.id})
       if (result?.correction === 'resumed') {
-        setNotice(label('Staff request withdrawn. You can continue with Vocura.',
-          'स्टाफ का अनुरोध वापस लिया गया। आप वोक्यूरा से बात जारी रख सकते हैं।'))
+        setNotice(label('Staff request withdrawn. You can carry on with reception.',
+          'स्टाफ का अनुरोध वापस लिया गया। आप रिसेप्शन से बात जारी रख सकते हैं।'))
       } else if (result?.correction === 'review') {
         setNotice('')
       } else throw Error()
@@ -106,7 +108,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       await room.localParticipant.setMicrophoneEnabled(enable)
       setMuted(!room.localParticipant.isMicrophoneEnabled)
       setNotice('')
-    } catch { setNotice(label('Microphone unavailable. You can type here.', 'माइक उपलब्ध नहीं है। यहाँ लिखें।')); setTyping(true) }
+    } catch { setNotice(label('Microphone unavailable. You can type here.', 'माइक उपलब्ध नहीं है। यहाँ लिखें।')) }
   }
   async function submit(choice?: string) {
     const text = choice ?? value.trim()
@@ -150,23 +152,22 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
         : <>
           <button type="button" disabled={correcting} className="btn sm" onClick={() => void correct()}>
             <Icon name="back"/>{correction.mode === 'withdraw'
-              ? label('Cancel staff request and return to Vocura', 'स्टाफ का अनुरोध रद्द करें और वोक्यूरा पर लौटें')
-              : label('Report a misunderstanding', 'गलतफ़हमी की सूचना दें')}
+              ? label('I don’t need staff any more', 'अब मुझे स्टाफ की ज़रूरत नहीं')
+              : label('That was a misunderstanding', 'यह गलतफ़हमी थी')}
           </button>
           {correction.mode === 'review' && <p>{label('This tells staff about the mistake and keeps your request open.',
             'इससे स्टाफ को जानकारी मिलेगी। अनुरोध खुला रहेगा।')}</p>}
         </>}
     </div>}
-    {quiet && <p role="status">{label('Still there? You can type or reach staff if speaking is difficult.', 'क्या आप लाइन पर हैं? आप लिख सकते हैं या स्टाफ को बुला सकते हैं।')}</p>}
+    {quiet && <p role="status">{label('Still there? If speaking is hard, type below or ask for a person.', 'क्या आप लाइन पर हैं? बोलना मुश्किल हो तो नीचे लिखें या किसी को बुलाएँ।')}</p>}
     <div className="assist-actions">
       {!queued && <>
-        <button className="btn sm" onClick={() => void mic(muted)}><Icon name={muted ? "mic" : "micoff"}/>{muted ? label('Turn mic on','माइक चालू करें') : label('Mute','म्यूट करें')}</button>
-        <button className="btn sm" aria-expanded={typing} onClick={() => setTyping(!typing)}><Icon name="text"/><span>{label('Type instead','लिखें')}</span></button>
-        {!transfer && <button className="btn sm" onClick={() => void help('staff')}><Icon name="person"/>{label('Ask for staff','स्टाफ बुलाएँ')}</button>}
-        {attempt && <button className="btn sm" onClick={() => void help('audio_failed')}>{label('I can’t hear staff','स्टाफ की आवाज़ नहीं आ रही')}</button>}
+        <button className={"btn" + (muted ? " is-muted" : "")} aria-pressed={muted} onClick={() => void mic(muted)}><Icon name={muted ? "mic" : "micoff"}/>{muted ? label('Unmute','माइक चालू करें') : label('Mute','म्यूट करें')}</button>
+        {!transfer && <button className="btn" onClick={() => void help('staff')}><Icon name="person"/>{label('Get a person','किसी व्यक्ति को बुलाएँ')}</button>}
+        {attempt && <button className="btn" onClick={() => void help('audio_failed')}>{label('I can’t hear staff','स्टाफ की आवाज़ नहीं आ रही')}</button>}
       </>}
-      {queued && <button className="btn sm" aria-expanded={callback} onClick={() => setCallback(!callback)}>{label('Request a call back','वापस कॉल करें')}</button>}
-      <button className="btn sm help-urgent" onClick={() => void help('urgent')}><Icon name="alert"/>{label('Urgent help','तुरंत मदद')}</button>
+      {queued && <button className="btn" aria-expanded={callback} onClick={() => setCallback(!callback)}><Icon name="phone"/>{label('Call me back instead','मुझे वापस कॉल करें')}</button>}
+      <button className="btn help-urgent" onClick={() => void help('urgent')}><Icon name="alert"/>{label('It’s urgent','ज़रूरी है')}</button>
     </div>
     {!queued && !transfer && !verificationPaused && selection && selection.names.length > 0 && <section>
       <p>{selection.kind === 'doctor' ? label('Choose a doctor', 'डॉक्टर चुनें') : label('Choose a department', 'विभाग चुनें')}</p>
@@ -177,11 +178,11 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
           onClick={() => void submit(label('earliest', 'सबसे पहले'))}>{label('Earliest available', 'सबसे पहले उपलब्ध')}</button>}
       </div>
     </section>}
-    {(queued ? callback : typing) && <form onSubmit={e => {e.preventDefault(); void submit()}}>
-      <label className="field"><span>{queued ? label('Leave this queue and receive a call at','कतार छोड़कर इस नंबर पर कॉल पाएँ') : label('Type a message on this call','इसी कॉल पर संदेश लिखें')}</span>
+    {(!queued || callback) && <form onSubmit={e => {e.preventDefault(); void submit()}}>
+      <label className="field"><span>{queued ? label('Leave the queue and get a call on this number','कतार छोड़कर इस नंबर पर कॉल पाएँ') : label('Easier to type? Write it here','लिखना आसान है? यहाँ लिखें')}</span>
         <input autoComplete="off" type={queued ? 'tel' : 'text'} inputMode={queued ? 'tel' : 'text'} maxLength={queued ? 20 : 1000}
           disabled={busy} value={value} onChange={e => setValue(e.target.value)} required/></label>
-      <button className="btn primary" disabled={busy || !value.trim()}>{busy ? '…' : label('Send','भेजें')}</button>
+      <button className="btn primary" disabled={busy || !value.trim()}><Icon name="send"/>{busy ? label('Sending…','भेज रहे हैं…') : queued ? label('Call me','कॉल करें') : label('Send','भेजें')}</button>
     </form>}
     {notice && <p role="status">{notice}</p>}
   </div>

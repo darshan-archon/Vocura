@@ -197,6 +197,7 @@ ALTER TABLE clinics ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT tru
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_code text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_hi text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS clinician_hi text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS clinician_gender text;  -- as the hospital publishes it (female/male)
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS his_doctor integer UNIQUE;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location_hi text;

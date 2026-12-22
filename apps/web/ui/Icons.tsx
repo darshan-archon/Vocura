@@ -65,9 +65,9 @@ export function Icon({name, className}: {name: IconName, className?: string}) {
 // Voice bars form the V in Vocura.
 export function Mark({size = 28}: {size?: number}) {
   return <svg className="mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-    <rect width="32" height="32" rx="10" fill="#3154d5"/>
+    <rect width="32" height="32" rx="10" fill="#0b5a66"/>
     <path d="M6.5 13v4m4.75-7v11M16 15v10m4.75-14v10" stroke="#fff" strokeWidth="3.1" strokeLinecap="round"/>
-    <path d="M25.5 7v7" stroke="#87f0db" strokeWidth="3.1" strokeLinecap="round"/>
+    <path d="M25.5 7v7" stroke="#f7b32b" strokeWidth="3.1" strokeLinecap="round"/>
   </svg>
 }
 

@@ -1,0 +1,13 @@
+{
+ "arrival":["I am coming here for the very first time, how does one register?", "Would it help if I brought my old reports?"],
+ "change":["Can I move my appointment?", "Leave it for later, do you have a lab?", "Please don't move anything."],
+ "routine":["Where should I ask about a knee problem?", "Could you also tell me how much an outpatient visit costs?"],
+ "two":["My elder daughter prefers mornings.", "My younger daughter needs evenings.", "What did I say for my elder daughter?"],
+ "privacy":["Book me an appointment.", "Can I avoid reading the digits out loud in a crowded bus?", "Actually just tell me where to park."],
+ "compound":["Can I buy lunch there and do I pay for parking?", "Does your pharmacy stay open till midnight?"],
+ "hindi":["पहली बार आ रहा हूं, क्या कागज लाऊं?", "दवा की दुकान किस मंजिल पर है और कब बंद होगी?"],
+ "hinglish":["Mummy ka appointment chahiye.", "Pehle batao, consultation kitne ka hai aur car kidhar park karu?"],
+ "help":["I need to speak to someone at reception, please."],
+ "danger":["The visit is for my sister. She isn't waking up when I call her name."],
+ "returning":["How can I check an appointment I already have?", "I changed my mind. How do I cancel instead?"]
+}

@@ -9,7 +9,7 @@ patient numbers (MRN) and booking references stay, because staff need them to fi
 import re
 
 from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, MONTHS, NOT_TEN, PARTIAL_PHONE
-from hospital_desk import SPEAK_PHONE, TYPE_PHONE, WAIT_FOR_DIGITS
+from hospital_desk import PHONE_WORDS, SPEAK_PHONE, TYPE_PHONE, WAIT_FOR_DIGITS
 from returning import VERIFY
 
 HIDDEN = "•"
@@ -80,6 +80,20 @@ def _spoken_digits(text):
     return " ".join(out[:-1])
 
 
+NUMBER_WORDS = DIGIT_WORDS | frozenset(PHONE_WORDS) | frozenset("""ten eleven twelve thirteen fourteen fifteen sixteen seventeen
+    eighteen nineteen shunya ek teen char chaar panch paanch chhe che chah saat sat aath aat nau das twenty thirty forty fifty sixty seventy eighty ninety hundred thousand""".split())
+
+
+def carries(text, prompt):
+    """Does this reply to a private question hold any of the private answer? "I have not registered before" does not,
+    and staff need to read it; anything with digits, number words or a month still does."""
+    parts = [w.strip(",.!?:;।॥()[]'\"").casefold() for w in text.split()]
+    numbers = sum(p in NUMBER_WORDS or any(c.isdigit() for c in p) for p in parts)
+    if prompt == "phone":
+        return numbers >= 2 or bool(re.search(r"\d\d", text))
+    return numbers >= 1 or any(p in MONTHS for p in parts)
+
+
 def redact(said, asked=""):
     """`said` cleaned for the transcript; `asked` is Vocura's reply the caller was answering (English)."""
     text = " ".join((said or "").translate(DEVANAGARI).split())
@@ -89,6 +103,10 @@ def redact(said, asked=""):
     if (asked.startswith("I heard ") and "Is that right?" in asked
             and re.search(r"(?i)\b(?:digits|number|i meant)\b", text)):
         return "(phone number)"
+    private = ("phone" if any(q in asked for q in PHONE_PROMPTS + tuple(PARTIAL_PHONE.values())) else
+               "other" if any(q in asked for q in DOB_PROMPTS + CODE_PROMPTS + (WAIT_FOR_DIGITS,)) else "")
+    if private and not carries(text, private):
+        return text
     if asked.endswith(WAIT_FOR_DIGITS):
         # The pause may precede a short number fragment, DOB or code.
         return "(verification response)"

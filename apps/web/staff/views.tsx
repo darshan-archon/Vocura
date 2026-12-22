@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {clock, slotDate, slotDay, slotTime, stamp, todayIST} from '../lib/time'
+import {slotDate, slotDay, slotTime, stamp, todayIST} from '../lib/time'
 import {useLive, type Booking, type Handoff} from './data'
 import HandoffCard from './HandoffCard'
 import {Empty, Panel, Person, VISIT_TONE, VisitActions} from './parts'
@@ -33,7 +33,7 @@ export function Handoffs({phones = null}: {phones?: boolean | null}) {
 
   return <>
     {queueStatus && !rows.length ? null : handoffs === null ? <p className="muted" role="status">Loading the queue…</p>
-      : rows.length === 0 ? <Empty icon="check" title="No callers waiting on the line"/>
+      : rows.length === 0 ? null
       : <ul className="hlist" data-held={held ? 'true' : undefined} onPointerMove={hold} onPointerLeave={release}>
         {rows.map(item => <HandoffCard key={item.call + (item.attempt ?? '')} item={item} phones={phones}/>)}</ul>}
   </>
@@ -42,11 +42,14 @@ export function Handoffs({phones = null}: {phones?: boolean | null}) {
 export function EndedReviews() {
   const {handoffs} = useLive()
   const gone = (handoffs ?? []).filter(item => item.ended).sort(order)
-  return <>
-    {gone.length > 0 && <details className="writeups">
-      <summary><b>Ended calls to review</b><span className="count num">{gone.length}</span></summary>
-      <ul>{gone.map(item => <WriteUp key={item.call} item={item}/>)}</ul></details>}
-  </>
+  const [all, setAll] = useState(false)
+  if (!gone.length) return null
+  return <section className="need-group writeups" aria-label="Calls that ended before staff answered">
+    <h3>Calls that ended before staff answered</h3>
+    <p className="muted">Check whether they still need help, then note what you did.</p>
+    <ul>{(all ? gone : gone.slice(0, 3)).map(item => <WriteUp key={item.call} item={item}/>)}</ul>
+    {gone.length > 3 && <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all ' + gone.length}</button>}
+  </section>
 }
 
 // A caller who hung up before anyone answered: nothing to accept, but someone records what was done about it.
@@ -55,14 +58,13 @@ function WriteUp({item}: {item: Handoff}) {
   const [open, setOpen] = useState(false)
   return <li data-call={item.call}>
     <div className="writeup-top">
-      {item.urgency === 'Urgent' && <span className="tag alert noDot">Urgent</span>}
-      <Person who={item.patient} fallback="Caller not identified"/>
-      <span className="muted">{item.reason}{item.history[0] ? ', ' + clock(item.history[0].at) : ''}</span>
-      <button className="linkish" onClick={() => setTimeline(item.call)}>Call details</button>
-      {!open && <button className="btn sm" onClick={() => setOpen(true)}>Write up</button>}
+      <div><p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Urgent</span>}</p>
+        <p className="muted">{item.reason}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</p></div>
+      <button className="btn sm quiet" onClick={() => setTimeline(item.call)}>What happened</button>
+      {!open && <button className="btn sm" onClick={() => setOpen(true)}>Note what you did</button>}
     </div>
     {open && <form className="inline-form" onSubmit={e => { e.preventDefault(); void resolve(item.call, new FormData(e.currentTarget).get('note')) }}>
-      <label className="field"><span>What happened</span><input name="note" required maxLength={500} autoFocus placeholder="For example: called back, no answer; SMS sent"/></label>
+      <label className="field"><span>What you did</span><input name="note" required maxLength={500} autoFocus placeholder="For example: called back, no answer; SMS sent"/></label>
       <button className="btn primary sm">Save and close</button><button type="button" className="btn quiet sm" onClick={() => setOpen(false)}>Cancel</button>
     </form>}
   </li>
@@ -157,7 +159,7 @@ function WaitlistOffers() {
     const timer = setInterval(refresh, 5000)
     return () => { stopped = true; clearInterval(timer) }
   }, [])
-  return <Panel title="Waitlist offers" icon="clock" tone="t-depts" aside={<span className="muted">Openings offered to waiting patients, held until they answer.</span>}>
+  return <Panel title="Waitlist offers" aside={<span className="muted">Openings offered to waiting patients, held until they answer.</span>}>
     {error ? <p className="notice warn">Offers are unavailable right now.</p>
       : rows === null ? <p className="muted">Loading…</p>
       : rows.length ? <ul className="offers">{rows.map(r => <li key={r.patient}>

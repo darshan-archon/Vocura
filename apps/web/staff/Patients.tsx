@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {clock, slotDate, slotFull, stamp, todayIST} from '../lib/time'
+import {clock, slotDate, slotFull, slotTime, stamp, todayIST} from '../lib/time'
 import {usePoll} from './poll'
-import {SMS_KIND, VISIT_STATE, type Card, type Sms} from './hospital'
+import {SMS_KIND, VISIT_STATE, type Card, type DayBook, type Sms} from './hospital'
 import {DeskTabs, Empty, Lang, Panel, Person} from './parts'
 import {Registry, Verify} from './desk'
 import {TONE, type CallItem} from './Calls'
@@ -46,6 +46,10 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
   const recent = calls.data ? [...called.values()].map(c => ({id: c.patient!.id!, name: c.patient!.name, mrn: c.patient!.mrn ?? '',
     called: c})) : null
   const list: (Card & {called?: CallItem})[] | null = searching ? null : q.length >= 2 ? found.data : recent
+  // And everyone due today, the people a desk is most often asked about: in the waiting room first, then by time.
+  const day = usePoll<DayBook>(q.length < 2 ? '/api/staff/desk/day' : null, 30000)
+  const due = (day.data?.doctors ?? []).flatMap(doctor => doctor.slots.filter(s => s.appointment && s.appointment.status !== 'cancelled').map(s => ({doctor: doctor.name, at: s.starts, visit: s.appointment!})))
+    .sort((a, b) => Number(b.visit.status === 'arrived') - Number(a.visit.status === 'arrived') || a.at.localeCompare(b.at))
   const change = (value: string) => {
     setText(value)
     if (picked !== null || initial) {
@@ -56,22 +60,27 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
   const pick = (id: number) => { setPicked(id); desk.go('patients', 'id=' + id) }
 
   return <div className="view">
-    <header className="view-head"><div><h1>Patients</h1><p className="lede">Search by name, MRN or the last four phone digits.</p></div></header>
+    <header className="view-head"><div><h1>Patients</h1><p className="lede">Find anyone in the hospital’s records.</p></div></header>
     <div className="people">
       <section className="panel people-find" aria-label="Find a patient">
         <label className="search big"><Icon name="search"/><span className="sr">Find a patient</span>
           <input type="search" autoFocus placeholder="Name, MRN or last 4 digits" value={text} onChange={e => change(e.target.value)}/></label>
-        <p className="people-hint" role="status">{searching ? 'Updating results…' : found.error ? 'Search unavailable' : q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : q.length === 1 ? 'Type one more character to search' : 'Called today'}</p>
+        <p className="people-hint" role="status">{searching ? 'Updating results…' : found.error ? 'Search unavailable' : q.length >= 2 ? (found.data ? found.data.length + ' found' : 'Searching…') : q.length === 1 ? 'Type one more character to search' : recent?.length ? 'Called today' : ''}</p>
         {q.length < 2 && calls.error && <p className="notice warn" role="status">{calls.error}</p>}
         {found.error && q.length >= 2 && <p className="notice warn" role="alert">{found.error}
           <button className="btn sm" onClick={found.refresh}>Retry search</button></p>}
         {list && list.length ? <ul className="people-list">{[...new Map(list.map(p => [p.id, p])).values()].map(p => <li key={p.id}>
           <button className={picked === p.id ? 'on' : ''} aria-current={picked === p.id ? 'true' : undefined} onClick={() => pick(p.id)}>
             <Person who={p}/>{p.age != null && <span className="muted">{p.age} y{p.sex ? ', ' + (SEX[p.sex] ?? p.sex) : ''}</span>}
-            {p.called && <span className="muted">{clock(p.called.at).replace(/:\d\d(?= )/, '')} · {p.called.outcome}</span>}</button></li>)}</ul>
-          : list && <Empty icon="search" title={q.length >= 2 ? 'Nobody matches' : 'Nobody identified on a call yet today'}>{q.length >= 2 ? 'Try the MRN, or the last four digits of their phone.' : 'Search above to find anyone else.'}</Empty>}
+            {p.called && <span className="muted">{clock(p.called.at)}, {p.called.outcome.toLowerCase()}</span>}</button></li>)}</ul>
+          : list && q.length >= 2 && <Empty icon="search" title="Nobody matches">Try the MRN, or the last four digits of their phone.</Empty>}
+        {q.length < 2 && !searching && due.length > 0 && <><p className="people-hint">Visiting today</p>
+          <ul className="people-list">{due.map(({doctor, at, visit}) => <li key={visit.id}>
+            <button className={picked === visit.patient.id ? 'on' : ''} aria-current={picked === visit.patient.id ? 'true' : undefined} onClick={() => pick(visit.patient.id)}>
+              <Person who={visit.patient}/><span className="muted">{slotTime(at)}, {doctor}</span>
+              {visit.status !== 'booked' && <span className={'tag ' + (VISIT_STATE[visit.status]?.tone ?? '')}>{VISIT_STATE[visit.status]?.label}</span>}</button></li>)}</ul></>}
       </section>
-      {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="file" title="Patient record">Select a patient to review visits, calls and messages.</Empty></section>}
+      {picked ? <PatientRecord id={picked} desk={desk}/> : <section className="panel people-none"><Empty icon="file" title="Choose a patient">Their visits, calls and messages open here.</Empty></section>}
     </div>
   </div>
 }
@@ -114,7 +123,7 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
           {r.age != null && <span>{r.age} years</span>}{r.sex && <span>{SEX[r.sex] ?? r.sex}</span>}<Lang code={r.language}/>
           {r.phone && <span className="num">{r.phone}</span>}</p></div>
     </section>
-    <Panel title="Visits" icon="cal" tone="t-appts" count={r.appointments.length || null}>
+    <Panel title="Visits" count={r.appointments.length || null}>
       {r.appointments.length ? <ul className="visits">{[...upcoming, ...past].map(({appointment: a, bill, lab}) => <li key={a.id} className={upcoming.some(u => u.appointment.id === a.id) ? 'next' : ''}>
         <time className="num">{slotFull(a.starts)}</time>
         <div><b>{a.doctor}</b><span>{a.department}, room {a.room}</span></div>
@@ -123,14 +132,14 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
       </li>)}</ul> : <Empty icon="cal" title="No visits on record"/>}
     </Panel>
     <div className="split">
-      <Panel title="Calls" icon="phone" tone="t-calls" count={r.calls.length || null}>
+      <Panel title="Calls" count={r.calls.length || null}>
         {r.calls.length ? <ul className="mini-list">{r.calls.map(c => <li key={c.call}>
           <span>{stamp(c.at)}</span><span className={'tag ' + (TONE[c.tone] ?? '')}>{c.outcome}</span>
           {c.asked && <small className="muted">“{c.asked}”</small>}
           <button className="linkish" onClick={() => desk.go('calls', 'day=' + slotDate(new Date(c.at).toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'})) + '&call=' + c.call)}>Read the call</button></li>)}</ul>
           : <Empty icon="phone" title="No calls yet"/>}
       </Panel>
-      <Panel title="Messages" icon="send" tone="t-msgs" count={r.messages.length || null}>
+      <Panel title="Messages" count={r.messages.length || null}>
         {r.messages.length || r.due.length ? <ul className="mini-list">
           {r.due.map(f => <li key={'d' + f.id}><span>{FOLLOW[f.kind] ?? f.kind}</span>
             <span className="tag wait">Goes out {slotFull(f.dueAt)}</span></li>)}

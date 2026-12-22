@@ -66,8 +66,19 @@ def extend_slots(db, start=None, days=21):
         ON CONFLICT DO NOTHING""", (start, start + timedelta(days=days)))
 
 
+# Published doctor gender (synthetic), for callers who ask for a lady or gents doctor.
+GENDER = {"rao": "male", "iyer": "female", "shah": "female", "mehta": "male", "qureshi": "female", "menon": "male",
+          "singh": "male", "nair": "female", "bose": "male", "kapoor": "female"}
+
+
+def publish_gender(db):
+    for code, gender in GENDER.items():
+        db.execute("UPDATE doctors SET gender=%s WHERE code=%s AND gender IS NULL", (gender, code))
+
+
 def seed(db):
     if db.execute("SELECT 1 FROM departments").fetchone():
+        publish_gender(db)  # an existing hospital database gains the published field; nothing else changes
         return False
     rng = random.Random(4121)
     for row in DEPARTMENTS:
@@ -81,6 +92,7 @@ def seed(db):
             db.execute("INSERT INTO schedules VALUES (%s,%s,'09:30','13:00',15)", (doctor, day))
         for day in evenings:
             db.execute("INSERT INTO schedules VALUES (%s,%s,'16:00','18:00',15)", (doctor, day))
+    publish_gender(db)
 
     # Patients: households share a phone number, as families do.
     first_day = today()

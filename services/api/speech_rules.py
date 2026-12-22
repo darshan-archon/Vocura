@@ -157,5 +157,6 @@ def mixed_urgent(text):
         return False
     # Strip only the explicitly negated cue. Remaining clauses still count.
     words = DENIAL.sub(" ", words)
-    words = re.sub(rf"{CHEST}(?: {IN})? {PAIN} {NO}(?: है| hai)?(?= |$)", " ", words)
+    # "seene mein dard bhi nahi hai" / "सीने में दर्द भी नहीं": a softener before the negation is still a denial.
+    words = re.sub(rf"{CHEST}(?: {IN})? {PAIN}(?: (?:bhi|भी|to|toh|तो|bilkul|बिल्कुल))? {NO}(?: है| hai)?(?= |$)", " ", words)
     return bool(MIXED_URGENT.search(words))

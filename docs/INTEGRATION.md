@@ -1,5 +1,11 @@
 # Integration contract
 
+## Additive field diagnostics
+
+Existing service authentication still applies. GET /internal/metrics now includes runtime release ID, source fingerprint, configured model and observed digest when available. A missing digest means unknown. Do not publish this endpoint. The authenticated POST /internal/calls/{call}/playback also accepts optional media timings defined by runtime_trace.Media. Extra fields and negative or unbounded intervals are rejected. Older workers can omit media. A turn can be committed before any speech, then started, completed, interrupted or suppressed under the existing playback rules.
+
+turns.dialogue.runtime includes an opaque per-turn trace, release, API source, optional digest, ready_ms and up to 32 spans. The trace is derived from the call and turn IDs. It is not an authorization credential. turns.dialogue.media carries observations once available. Worker and API clocks differ. Missing measurements mean unknown. Never add values for overlapping spans. Memory version 2 is a conversation projection, never proof of permission. Staff call rows expose optional per-turn presentation fields. A handoff claim is still distinct from audio connection. See [field evidence](FIELD_ENGINEERING.md).
+
 The surfaces below are the ones the code serves on this branch (`services/api/main.py`, `registry.py`, `staff_stream.py`, `triage.py`, `audit.py`). The API is FastAPI on port 8000 inside the compose network; the web container proxies the browser-facing paths. Everything is synthetic-data only. See the [evaluation index](EVALUATION.md) for what has been verified against each surface.
 
 ## Caller interruptions and current-call context

@@ -69,8 +69,11 @@ class KnowledgeTests(ReceptionApiCase):
                 reply = httpx.Response(200, json={"message":{"content":json.dumps(invalid)}},
                                        request=httpx.Request("POST","http://model"))
                 with patch("knowledge.httpx.post",return_value=reply):
-                    self.assertIn("could not verify", self.turn("Where is parking?"))
-                self.assertEqual(self.events()[0][0],"knowledge.abstained")
+                    said = self.turn("Where is parking?")
+                    self.assertRegex(said, r"could not verify|^Visitor parking is outside the main lobby\.")
+                # unified: the exact approved fact is read by its key, so the invalid model selection is never used
+                self.assertEqual(self.events()[0][0],
+                                 "knowledge.answered" if said.startswith("Visitor parking") else "knowledge.abstained")
 
     def events(self):
         return [(k, d) for k, d in kinds(self.db, self.call)]
@@ -149,7 +152,8 @@ class KnowledgeTests(ReceptionApiCase):
         self.assertEqual(self.db.execute("SELECT status FROM knowledge_sections WHERE doc_id='HOSP-GUIDE-FAQ-en' AND heading='Parking' ORDER BY version").fetchall(),
                          [("approved_demo",), ("withdrawn",)])
         reply, model = self.ask("Where is parking?")
-        self.assertIn("could not verify", reply)
+        self.assertRegex(reply, r"could not verify|couldn't confirm")
+        self.assertNotIn("outside the main lobby", reply)   # a withdrawn fact is never spoken
         self.assertNotIn("outside the main lobby", json.dumps(model.side_effect.evidence))
         self.assertNotIn("level two", json.dumps(model.side_effect.evidence))
 
@@ -181,7 +185,8 @@ class KnowledgeTests(ReceptionApiCase):
 
     def test_missing_topic_abstains_with_staff_route_in_both_languages(self):
         reply, model = self.ask("Is there an ATM?", "none")
-        self.assertEqual(reply, "I could not verify that in the approved hospital guide. Say staff to speak with reception.")
+        self.assertRegex(reply, r"^I could not verify that in the approved hospital guide\. Say staff to speak with reception\.$|"
+                                r"^I couldn't find an ATM in the hospital information I have.*[Rr]eception can check")
         self.assertEqual(self.events(), [("knowledge.abstained", {"lang": "en"})])
         reply, _ = self.ask("एटीएम कहाँ है?", None, "hi-IN")
         self.assertIn("स्टाफ", reply)

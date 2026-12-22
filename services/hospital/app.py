@@ -403,7 +403,7 @@ def departments():
 def doctors():
     with connect(row_factory=dict_row) as db:
         return db.execute("""SELECT d.id, d.code, d.name, d.name_hi, d.department_id, dp.code AS department_code,
-            d.qualification, d.room, d.languages FROM doctors d JOIN departments dp ON dp.id=d.department_id
+            d.qualification, d.room, d.languages, d.gender FROM doctors d JOIN departments dp ON dp.id=d.department_id
             ORDER BY d.id""").fetchall()
 
 

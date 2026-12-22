@@ -25,6 +25,13 @@ class KeyOrderTests(unittest.TestCase):
         self.assertEqual(sarvam_keys.configured({"SARVAM_API_KEY": "a", "SARVAM_API_KEY_2": " "}), ["a"])
         self.assertEqual(sarvam_keys.configured({"SARVAM_API_KEY": "a", "SARVAM_API_KEY_2": "a"}), ["a"])
 
+    def test_the_third_key_is_used_when_the_first_two_have_run_out(self):
+        keys = sarvam_keys.configured({"SARVAM_API_KEY": "a", "SARVAM_API_KEY_2": "b", "SARVAM_API_KEY_3": "c"})
+        self.assertEqual(keys, ["a", "b", "c"])
+        sarvam_keys.note("a", False, self.notes, now=lambda: 100)
+        sarvam_keys.note("b", False, self.notes, now=lambda: 200)
+        self.assertEqual(sarvam_keys.in_order(keys, self.notes), ["c", "a", "b"])
+
     def test_a_key_that_ran_out_goes_to_the_back_until_it_works_again(self):
         self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["a", "b"])
         sarvam_keys.note("a", False, self.notes, now=lambda: 100)

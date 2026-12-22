@@ -1,6 +1,53 @@
 # Evaluation, traceability and acceptance index
 
-For the latest model comparison, safety cache changes and voice measurements, see [the paired retest](../tests/qwen_retest/REPORT.md).
+## Local conversation and meaning evaluation, 21 December 2026
+
+The frontdesk-v24 working tree remains separate from localhost v22. The [evidence and limitations](../tests/meaning_eval/README.md) distinguish known regressions from new improvised synthetic turns. No clinical, production or human speech acceptance is implied.
+
+| Area | Evidence | Remaining limitation |
+|---|---|---|
+| Conversation and memory | The [original challenge replay](../tests/meaning_eval/after-audio18.jsonl) addressed all seven earlier misses and three partial answers. No phone state or booking. Routine and urgent transfer remained separate. | [Held-out conversations](../tests/meaning_eval/holdout.jsonl) had 7 useful, 1 partial and 4 misses in 12 turns. A public question still started phone collection. |
+| Safety and workflows | [Linked test](../tests/meaning_eval/linked.jsonl) on an intermediate v24 checked one patient and one booking per journey in the synthetic hospital DB. [Checks](../tests/meaning_eval/checks.json) include 802 passing on full rerun and 137 targeted after the last normalization. | First full candidate run had one rate-limit failure. Staff request flags do not establish staff connection. |
+| Voice | [Candidate audio](../tests/meaning_eval/voice-candidate.jsonl) and [receipts](../tests/meaning_eval/receipts-candidate.jsonl) showed ten completed synthetic turns across three rooms. Median first audio 3,513.5 ms. | Three mixed-room answers missed. [Caption replay](../tests/meaning_eval/voice-caption-replay.jsonl) recovered one. No post-fix RTC retest or human recording. |
+
+## Local contextual field candidate, 21 December 2026
+
+Separate synthetic evidence for the current dirty tree. Existing historical requirement decisions remain unchanged. See the [report](FIELD_ENGINEERING.md) and [dataset index](../tests/field_eval/README.md).
+
+| Area | Observed | Still open |
+|---|---|---|
+| Conversation and safety | Paired 14 inputs. Four unnecessary clinical handoffs became directory answers. The mixed warning and advice request retained their proper handoffs. Fresh 18-turn challenge has misses | Broader language and safety review |
+| Booking and identity | Three confirmed new-patient journeys on each of two synthetic fixtures with one patient and one appointment per journey | Full spoken and simultaneous booking |
+| Audio delivery | Isolated B release, 40 of 40 synthetic turns played. Median 2315.5 ms, p95 4736 ms. One inconsistent canteen pair. Separate single interrupted-room check | Real speakers, tail latency, multiple rooms and provider failures |
+| Availability and recovery | Eight inference failure cases plus replays. Two scratch restores and one compatible application rollback drill | Live staff takeover, off-site recovery, approved production policy |
+| Engineering checks | Contextual 768, legacy 768, hospital 38, voice 147, profile 2 passed in separate runs | Hosted CI, clean install, cross-host browser and RTC |
+
+## Conversation composition and memory
+
+[Local candidate, decision map, replays and rollback](../tests/context_eval/COMPOSITION.md) · [Scores](../tests/context_eval/composition_scores.json) · [Review annotations](../tests/context_eval/composition_review.json)
+
+| Requirements affected | Local evidence and limits |
+|---|---|
+| Final offline suites | 753 tests passed in each of contextual and legacy configurations. Voice worker passed 145 tests. The staff transcript ordering fix has a forced-duration regression test. |
+| Conversation, interruptions and memory | Identical synthetic prompts through the orchestrator, 34/49 useful responses on v15 and 48/49 on the candidate. Three additional discovery runs scored 11/21, 10/18 and 9/16 before repairs on successive builds. Retests on those same scenarios reached 21/21, 17/18 and 16/16. These are agent-reviewed transcript outcomes. |
+| Safety, identity, booking | A missed contracted urgent warning and an inappropriate collection prompt for another caller were reproduced and fixed in the synthetic API replay. Eight minimum audit checks and three independently verified single hospital bookings passed in the v22 fixture. A queued request does not establish connection. |
+| Voice, performance, language | Twelve quiet synthetic turns completed LiveKit playback. The mixed fee and parking request was fully answered in only one of three candidate attempts. Median paired API time increased from 633 to 810 ms. Native speakers, real devices, live clinical escalation and production load are unverified. |
+
+## Adaptive dialogue evaluation
+
+[Conversation changes, regressions, evidence and commands](../tests/context_eval/ADAPTIVE.md) · [Raw turn review](../tests/context_eval/v15_review.json) · [Measured results](../tests/context_eval/checked_scores.json).
+
+Charan’s branch covers the contextual API, public information lookup, memory and the synthetic evaluation harness. The v15 replay improved fully met goals from 4 to 23 of 30 on the exploratory set. Approved-passage matches on 20 public guide subjects increased from 122 to 200 of 200 after development on those prompts. No phone entry was started on those 200 questions. Both explicit warnings in the 42-turn challenge requested urgent assistance, with zero false urgent requests on that set. The v15 follow-up checked 20 registration and safety turns, including a private record refusal and an urgent staff request. The opt-in engine passed 736 tests and the voice suite passed 145. All eight original audit cases met the automated checks and the three synthetic booking scripts each produced one confirmed appointment. In 12 synthetic LiveKit turns, median first audio was 2,180 ms and the slowest reply took 3,186 ms. These are development results. They do not establish clinical sensitivity, a staff connection, or live human speech quality.
+
+## Contextual conversation engine and Qwen2.5 3B vs 7B
+
+[Evidence, failures and model decision](../tests/context_eval/REPORT.md) · [Commands](../tests/context_eval/README.md) · [Scores](../tests/context_eval/scores.json). This is an isolated, opt-in evaluation. The previous [3B/4B paired retest](../tests/qwen_retest/REPORT.md) remains separate.
+
+| Requirement area | Observed evidence | Scope |
+|---|---|---|
+| 01–04 | Synthetic new registration through confirmation with one hospital booking per model. Partial phone capture survived an unrelated question. Canceling a draft cleared the unverified data. | Local hospital fixture only. No production records. |
+| 05–07 | Eight conversational objectives, English/Hindi/Hinglish text journeys and 12 paired synthetic PCM turns each. Strict eight-case checks were 8/8 with 3B and 6/8 with 7B. | Local LiveKit and offline speech. Further human evaluation required. |
+| 08 | The two urgent prompts and ordinary human request created handoffs. Two additional false urgent alerts occurred with 7B in the paired matrix. | Requests recorded. No proof of live staff connection or clinical reliability. |
 
 This index maps the eight challenge requirements to scenario ids, the tests that back them and the evidence from the API suite and separate integration runs. `services/api/check_eval.py` is the runner: it runs existing unittest methods as one suite (`python -m unittest` stays the engine), adds the restart check, and prints JSON rows `{case, req, category, mode, outcome, observation}` and a summary. The earlier raw output is in [eval-run.json](eval-run.json).
 

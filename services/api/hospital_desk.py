@@ -31,7 +31,7 @@ from returning import spoken
 
 READY = object()  # identified just now for a booking: main.py goes on to offer a time
 
-ASK_PHONE = "What mobile number should I check for the patient? Please say it one digit at a time."
+ASK_PHONE = "What mobile number should I use for the patient? You can say it one digit at a time."
 ASK_PHONE_AGAIN = "Please say the ten digit mobile number, one digit at a time."
 ASK_FIRST_HALF = "Please say the first five digits, then wait for me."
 TYPE_PHONE = "You can type the full mobile number here or say staff for help."
@@ -454,6 +454,10 @@ def readback_yes(stage, words):
         rf"(?:(?:yes|yeah|correct) )?(?:that's|thats|that is|this is) my {subject}(?: yes)?", words))
 
 
+NOW_DOING = {"reschedule": "Sure, I can help you move the visit. ", "cancel": "Sure, I can help you cancel the visit. ",
+             "check": "Sure, I can look that up. ", "report": "Sure, I can look that up. ", "bill": "Sure, I can look that up. "}
+
+
 def plain_answer(db, call, words, heard=""):
     """True for a digits, date, yes/no or name-only answer to the question just asked: nothing in it needs screening.
     Any other free speech still goes through the intent model."""
@@ -503,15 +507,17 @@ def turn(db, call_turn, words, language, handoff):
                 and not (row[0] == "who" and match_name(words, row[3]))):
             # Do not extend a partial number's 60-second lifetime by
             # changing the purpose or repeating this question.
+            before = db.execute("SELECT purpose FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
             db.execute("UPDATE hospital_sessions SET purpose=%s,request=%s WHERE call_id=%s",
                        (asked, words, call))
+            heard = NOW_DOING[asked] if before == "book" else ""     # they changed their mind: say that it was heard
             if row[0] == "confirm_phone":
-                return f"I heard {grouped(row[2])}. Is that right?"
+                return heard + f"I heard {grouped(row[2])}. Is that right?"
             if (row[0] == "phone" and row[2] and len(row[2]) in PARTIAL_PHONE
                     and db.execute("""SELECT updated_at>now()-interval '60 seconds' FROM hospital_sessions
                         WHERE call_id=%s""",(call,)).fetchone()[0]):
                 return PARTIAL_PHONE[len(row[2])]
-            return REASK[row[0]]
+            return heard + REASK[row[0]]
         try:
             return converse(db, call_turn, words, language, handoff, row)
         except hospital_link.Unreachable:

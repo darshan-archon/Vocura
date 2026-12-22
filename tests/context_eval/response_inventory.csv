@@ -1,0 +1,2637 @@
+source,owner,type,lines
+services/api/accounts.py,<module>,literal,1 59 61 62 65 71
+services/api/accounts.py,LOCKED,literal,35
+services/api/accounts.py,LOCK_WINDOW,literal,34
+services/api/accounts.py,authenticate,literal,39 44 48 53 54 55 56
+services/api/accounts.py,authenticate,return,47 54
+services/api/accounts.py,bootstrap,literal,27 28 29 30
+services/api/accounts.py,create,literal,18 20
+services/api/accounts.py,create,return,20
+services/api/accounts.py,password_hash,return,13
+services/api/accounts.py,result,literal,66 69
+services/api/active_calls.py,<module>,literal,1
+services/api/active_calls.py,active_calls,literal,45 81
+services/api/active_calls.py,active_calls,return,43 81
+services/api/active_calls.py,connected_call_ids,literal,15 36
+services/api/active_calls.py,connected_call_ids,return,37
+services/api/active_calls.py,connected_call_ids.connected,literal,24
+services/api/active_calls.py,connected_call_ids.connected,return,20 28 30
+services/api/audit.py,<module>,literal,1
+services/api/audit.py,BOOKING_TRANSACTION_FAILED,literal,14
+services/api/audit.py,INSERT,literal,25
+services/api/audit.py,KINDS,literal,6
+services/api/audit.py,SECRET,literal,15
+services/api/audit.py,arecord,literal,41 44
+services/api/audit.py,arecord,return,45
+services/api/audit.py,check,literal,20 22
+services/api/audit.py,check,search,21
+services/api/audit.py,record,literal,29 36
+services/api/audit.py,record,return,37
+services/api/call_queue.py,<module>,literal,1
+services/api/call_queue.py,busy,literal,57 58
+services/api/call_queue.py,busy,return,58
+services/api/call_queue.py,check,literal,116 119 120 122 124 125 126 127 129 130 131 132 139 141 142 143
+services/api/call_queue.py,check,return,124 125 131 142 143
+services/api/call_queue.py,full,return,77
+services/api/call_queue.py,join,literal,95
+services/api/call_queue.py,join,return,96
+services/api/call_queue.py,leave,literal,105 106 107 110 111
+services/api/call_queue.py,leave,return,112
+services/api/call_queue.py,limits,literal,35 36
+services/api/call_queue.py,limits,return,35
+services/api/call_queue.py,mark_urgent,literal,100 101
+services/api/call_queue.py,mark_urgent,return,101
+services/api/call_queue.py,must_wait,literal,69
+services/api/call_queue.py,must_wait,return,73
+services/api/call_queue.py,place,literal,81 82 86 91
+services/api/call_queue.py,place,return,91
+services/api/call_queue.py,stats,literal,147 148 156 157 158
+services/api/call_queue.py,stats,return,156
+services/api/call_queue.py,tidy,literal,44 45 52 53
+services/api/call_queue.py,urgent_reserve,literal,40
+services/api/call_queue.py,urgent_reserve,return,40
+services/api/call_queue.py,waiting,literal,65
+services/api/call_queue.py,waiting,return,65
+services/api/callbacks.py,<module>,literal,1
+services/api/callbacks.py,CONFIRM,literal,30 31
+services/api/callbacks.py,OPEN,literal,24
+services/api/callbacks.py,RESULTS,literal,25 26
+services/api/callbacks.py,add_note,literal,115 117
+services/api/callbacks.py,attempt,literal,94 96 99 102 103 104 105 110 111
+services/api/callbacks.py,attempt,return,111
+services/api/callbacks.py,attempt,template,99
+services/api/callbacks.py,cancel,literal,122 124
+services/api/callbacks.py,claim,literal,80 84 85 86 87 89
+services/api/callbacks.py,claim,return,90
+services/api/callbacks.py,claim,template,84
+services/api/callbacks.py,event,literal,46 48 50 51
+services/api/callbacks.py,forget,literal,150 151
+services/api/callbacks.py,forget,return,151
+services/api/callbacks.py,listing,literal,127 128 129 130 132 133 134 135 136 137 140 141 142 143 145
+services/api/callbacks.py,listing,return,146
+services/api/callbacks.py,listing,template,130
+services/api/callbacks.py,locked,literal,70 73 75
+services/api/callbacks.py,locked,return,76
+services/api/callbacks.py,phone_digits,literal,36 37 38 40 42
+services/api/callbacks.py,phone_digits,return,42
+services/api/callbacks.py,request,literal,54 55 58 59 63 65
+services/api/callbacks.py,request,return,64 65
+services/api/callers.py,<module>,literal,1
+services/api/callers.py,names,literal,9 13 20 22
+services/api/callers.py,names,return,11 23
+services/api/calls.py,<module>,literal,1
+services/api/calls.py,INDIA,literal,19
+services/api/calls.py,OPERATIONS,literal,20
+services/api/calls.py,STAFF_REASONS,literal,21 22 23
+services/api/calls.py,history,literal,145 147 148 150 151 154 156 167 177 179 180 181 182 183 184 185 187 188 189 190 191 192
+services/api/calls.py,history,return,193
+services/api/calls.py,history,template,156
+services/api/calls.py,last_said,literal,233 236
+services/api/calls.py,last_said,return,235 243
+services/api/calls.py,outcome,literal,120 123 124 126 127 128 129 130 132 133 134 135 136 137 138 139 140 141
+services/api/calls.py,outcome,return,123 126 128 130 132 134 136 138 140 141
+services/api/calls.py,short_day,literal,35
+services/api/calls.py,short_day,return,35 37
+services/api/calls.py,short_time,literal,28
+services/api/calls.py,short_time,return,28 30
+services/api/calls.py,step,literal,41 42 43 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115
+services/api/calls.py,step,return,47 49 51 53 56 58 60 62 64 66 68 70 72 74 76 80 82 84 86 88 90 92 94 96 98 100 102 104 106 108 110 112 114 116
+services/api/calls.py,step,template,47 49 56 62 66 68 70 72 74 82 96 100 110 112 114 115
+services/api/calls.py,today,literal,197 201 203 204 206 207 208 209 210 211 212 213 214 215 216 217 218
+services/api/calls.py,today,return,205
+services/api/calls.py,transcript,literal,247 248 252 254 258 260 261 262 263 269 272 273 290 291 292
+services/api/calls.py,transcript,localize,261
+services/api/calls.py,transcript,return,250 290
+services/api/calls.py,transcript.placed,literal,275 276 288
+services/api/calls.py,transcript.placed,return,287 288
+services/api/calls.py,unanswered,literal,223 224 229
+services/api/calls.py,unanswered,return,229
+services/api/common_questions.txt,<data>,catalogue,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38
+services/api/contextual.py,<module>,literal,1
+services/api/contextual.py,ABANDON,literal,67
+services/api/contextual.py,BRING,literal,940
+services/api/contextual.py,BROWSE_WORDS,literal,890
+services/api/contextual.py,CHANGE,literal,924
+services/api/contextual.py,COMMIT_CLAIM,literal,499
+services/api/contextual.py,COMPANION,literal,943
+services/api/contextual.py,CORRECTION,literal,1046
+services/api/contextual.py,COST_BACK,literal,1041
+services/api/contextual.py,COST_QUESTION,literal,440
+services/api/contextual.py,COST_WORD,literal,497
+services/api/contextual.py,Choices,literal,111
+services/api/contextual.py,DIRECTORY_DUMP,literal,386
+services/api/contextual.py,DIRECTORY_POLICY,literal,53
+services/api/contextual.py,EXPLICIT_PREP,literal,501
+services/api/contextual.py,FACILITY_PRICE,literal,502
+services/api/contextual.py,FAMILY_FOCUS,literal,948
+services/api/contextual.py,FIRST_STOP,literal,437
+services/api/contextual.py,FORM,literal,65
+services/api/contextual.py,HELP,literal,61
+services/api/contextual.py,HELP_REPLY,literal,63
+services/api/contextual.py,HINDI_GOALS,literal,323 324 325 326 327 328 329 330
+services/api/contextual.py,HINDI_INTENT,literal,332
+services/api/contextual.py,IDENTIFIER,literal,423
+services/api/contextual.py,INFO,literal,74
+services/api/contextual.py,JOIN,literal,1013
+services/api/contextual.py,LABELS,literal,1006 1007 1008 1009 1010 1011
+services/api/contextual.py,LANGUAGE_QUESTION,literal,932
+services/api/contextual.py,LOCATION,literal,70
+services/api/contextual.py,NEGATED,literal,80
+services/api/contextual.py,NEW_REGISTRATION,literal,938
+services/api/contextual.py,NO_CHECK,literal,926
+services/api/contextual.py,ORIENTATION_POLICY,literal,32
+services/api/contextual.py,OTHER_SUBJECT,literal,378
+services/api/contextual.py,PAPERWORK,literal,936
+services/api/contextual.py,PERIODS,literal,951 952
+services/api/contextual.py,PERMISSION,literal,930
+services/api/contextual.py,PLACE,literal,1078
+services/api/contextual.py,PLACES,literal,1081 1082 1083
+services/api/contextual.py,POLICY_GAP,literal,427
+services/api/contextual.py,PREPARE,literal,442
+services/api/contextual.py,PRICE,literal,77
+services/api/contextual.py,PRIVACY_REPLY,literal,389
+services/api/contextual.py,PRIVATE,literal,78
+services/api/contextual.py,PROTECTED,literal,81
+services/api/contextual.py,PROTECTED_DATA,literal,382
+services/api/contextual.py,PROXY_REPORT,literal,929
+services/api/contextual.py,REGISTRATION_INFO,literal,433
+services/api/contextual.py,REQUEST_END,literal,1014
+services/api/contextual.py,RESUME,literal,64
+services/api/contextual.py,SERVICE_WORDS,literal,884 885 886 887 888
+services/api/contextual.py,SPLIT,literal,496
+services/api/contextual.py,SYSTEM,literal,21
+services/api/contextual.py,UNSCOPED_PRICE,literal,443
+services/api/contextual.py,VERSION,literal,20
+services/api/contextual.py,VISIT_ROLE,literal,500
+services/api/contextual.py,WHOSE,literal,420
+services/api/contextual.py,after_screen,aside,546 554 562 566 583 601 612 616 635
+services/api/contextual.py,after_screen,fullmatch,560 596 609
+services/api/contextual.py,after_screen,literal,515 519 523 526 527 529 534 540 542 546 549 550 551 553 554 555 556 557 558 559 560 562 563 564 566 567 572 573 575 576 577 578 579 581 583 584 585 586 587 588 589 593 596 597 598 599 601 602 603 605 606 607 609 611 612 614 615 616 617 622 623 628 630 633 634 635
+services/api/contextual.py,after_screen,match,526
+services/api/contextual.py,after_screen,public_read,547 598 613 629
+services/api/contextual.py,after_screen,return,520 522 530 534 537 542 547 556 564 567 586 588 594 602 613 617 631 636 637
+services/api/contextual.py,after_screen,say,556 564 567 617
+services/api/contextual.py,after_screen,search,521 523 528 531 532 533 535 536 540 541 543 551 552 553 565 570 575 577 578 590 591 597 611 614 615 620 621 622 623 624 633
+services/api/contextual.py,after_screen,template,586 588
+services/api/contextual.py,build,literal,89 90 91 93 94 95 96 99 100 101 102 103 105 106 107
+services/api/contextual.py,build,return,107
+services/api/contextual.py,closed_amenities,fullmatch,1098 1105 1107
+services/api/contextual.py,closed_amenities,literal,1098 1100 1106 1107 1108
+services/api/contextual.py,closed_amenities,return,1100 1110 1112 1113
+services/api/contextual.py,closed_guide,aside,1091
+services/api/contextual.py,closed_guide,literal,1087 1091
+services/api/contextual.py,closed_guide,public_read,1092
+services/api/contextual.py,closed_guide,return,1090 1092
+services/api/contextual.py,closed_topics,fullmatch,1032 1033
+services/api/contextual.py,closed_topics,literal,1020 1027 1028
+services/api/contextual.py,closed_topics,return,1019 1023 1035 1037
+services/api/contextual.py,combined_reads,aside,653 659 675 679 684 688 695 700 708 714 727
+services/api/contextual.py,combined_reads,fullmatch,690
+services/api/contextual.py,combined_reads,literal,641 646 650 653 654 657 659 660 661 662 674 675 676 677 679 680 684 685 688 689 693 694 695 696 699 700 701 702 703 704 706 707 708 712 713 714 715 724 726 727
+services/api/contextual.py,combined_reads,public_read,654 660 696 701 709 715 726
+services/api/contextual.py,combined_reads,return,648 654 660 677 680 682 685 689 691 696 704 705 709 711 715 728 729
+services/api/contextual.py,combined_reads,say,680 685 689
+services/api/contextual.py,combined_reads,search,647 649 655 656 657 658 661 662 663 671 678 681 686 690 692 694 699 706 707 710 712 713 720 722
+services/api/contextual.py,directory_code,literal,899 901 902 904 905 907 908
+services/api/contextual.py,directory_code,return,900 903 906 909 912 915
+services/api/contextual.py,enabled,literal,85
+services/api/contextual.py,enabled,return,85
+services/api/contextual.py,focus_reply,aside,971 995
+services/api/contextual.py,focus_reply,fullmatch,976
+services/api/contextual.py,focus_reply,literal,964 966 968 969 971 972 973 974 975 979 987 989 990 992 995 996 997 998 999
+services/api/contextual.py,focus_reply,return,967 974 975 978 981 985 988 991 994 998 999
+services/api/contextual.py,focus_reply,search,968 969 970
+services/api/contextual.py,focus_reply,template,998 999
+services/api/contextual.py,hindi_goal,draft,365
+services/api/contextual.py,hindi_goal,literal,344 346 347 349 350 354 355 356 357 359 363 364 365 366 368 370
+services/api/contextual.py,hindi_goal,return,372
+services/api/contextual.py,hindi_goal,search,357
+services/api/contextual.py,indirect,aside,293 312 317
+services/api/contextual.py,indirect,ask,309
+services/api/contextual.py,indirect,fullmatch,260
+services/api/contextual.py,indirect,literal,244 251 252 253 254 270 271 272 273 274 275 276 277 278 279 286 291 293 297 299 300 309 311 312 313 314 316 317 318
+services/api/contextual.py,indirect,plan,309
+services/api/contextual.py,indirect,public_read,294
+services/api/contextual.py,indirect,return,262 267 281 285 287 292 294 296 298 301 303 313 318 319
+services/api/contextual.py,indirect,say,313 318
+services/api/contextual.py,indirect,search,252 253 255 256 257 258 259 260 261 265 266 271 272 274 275 276 277 278 279 280 288 291 297 299
+services/api/contextual.py,information,aside,738 742 748 777 782 785 834
+services/api/contextual.py,information,fullmatch,776 787
+services/api/contextual.py,information,literal,733 738 739 741 742 743 744 747 748 750 751 753 754 756 771 777 778 780 782 783 785 788 791 793 795 797 798 805 806 807 808 811 823 824 828 831 832 834 836 843 844 845 848 849 850 851 853 854 855 856
+services/api/contextual.py,information,public_read,786 826
+services/api/contextual.py,information,return,739 743 752 754 755 761 768 773 775 778 783 786 800 804 809 812 816 818 844 857
+services/api/contextual.py,information,say,739 743 783
+services/api/contextual.py,information,search,737 740 741 757 758 763 764 765 772 774 781 790 792 794 796 797 801 803 806 807 810 811 815 817 828
+services/api/contextual.py,navigation_candidate,return,919
+services/api/contextual.py,orientation_request,literal,41 42 44 45 46
+services/api/contextual.py,orientation_request,return,43 44
+services/api/contextual.py,plan_sources,draft,232
+services/api/contextual.py,plan_sources,literal,221 222 225 226 227 228 233 234 235 238 240
+services/api/contextual.py,plan_sources,return,240
+services/api/contextual.py,private_directory_request,literal,394 395
+services/api/contextual.py,private_directory_request,return,393
+services/api/contextual.py,private_directory_request,search,393 394 395 396
+services/api/contextual.py,propose,compose,199
+services/api/contextual.py,propose,draft,171
+services/api/contextual.py,propose,fullmatch,176
+services/api/contextual.py,propose,literal,118 120 122 123 124 125 126 127 128 129 130 133 134 135 137 138 139 140 141 142 143 145 146 149 155 156 157 158 159 162 165 166 167 168 171 173 174 175 177 178 179 186 187 188 189 190 191 192 193 196 197 202 204 209 214 217
+services/api/contextual.py,propose,question,176 195 203
+services/api/contextual.py,propose,return,152 179 197 205
+services/api/contextual.py,propose,search,134 137 177
+services/api/contextual.py,propose.generate,draft,183
+services/api/contextual.py,propose.generate,return,183
+services/api/contextual.py,public_enquiry,aside,451 472 481 488 490
+services/api/contextual.py,public_enquiry,literal,451 452 453 454 459 460 463 470 472 473 481 483 484 487 488 489 490 491 492
+services/api/contextual.py,public_enquiry,public_read,482
+services/api/contextual.py,public_enquiry,return,449 452 465 467 473 480 485 489 492 493
+services/api/contextual.py,public_enquiry,say,452 473 492
+services/api/contextual.py,public_enquiry,search,448 450 453 455 461 464 471 474 476 483
+services/api/contextual.py,public_followup,aside,1064 1068
+services/api/contextual.py,public_followup,fullmatch,1052 1053 1054
+services/api/contextual.py,public_followup,literal,1054 1058 1059 1061 1062 1064 1065 1066 1067 1068 1069 1071
+services/api/contextual.py,public_followup,public_read,1070
+services/api/contextual.py,public_followup,return,1055 1060 1066 1071 1072
+services/api/contextual.py,public_followup,say,1066
+services/api/contextual.py,public_set,aside,1127
+services/api/contextual.py,public_set,fullmatch,1123
+services/api/contextual.py,public_set,literal,1117 1119 1124 1127
+services/api/contextual.py,public_set,public_read,1128
+services/api/contextual.py,public_set,return,1118 1122 1126 1129
+services/api/contextual.py,registration_detour,aside,506
+services/api/contextual.py,registration_detour,literal,506 508 509
+services/api/contextual.py,registration_detour,public_read,507
+services/api/contextual.py,registration_detour,return,510 511
+services/api/contextual.py,service_rows,literal,400 409
+services/api/contextual.py,service_rows,return,411 413 414
+services/api/contextual.py,service_rows,search,407
+services/api/contextual.py,should_clarify,literal,872 876 877
+services/api/contextual.py,should_clarify,return,874
+services/api/contextual.py,should_clarify,search,874 875 876 877 878
+services/api/contextual.py,specific_permission,fullmatch,959
+services/api/contextual.py,specific_permission,literal,956 959
+services/api/contextual.py,specific_permission,return,959 960
+services/api/contextual.py,specific_permission,search,957
+services/api/contextual.py,times,literal,861 863 865 866 868
+services/api/contextual.py,times,return,864 867 868
+services/api/conversation.py,<module>,literal,1
+services/api/conversation.py,ALREADY,literal,146
+services/api/conversation.py,ANY_DOCTOR,literal,91
+services/api/conversation.py,ASK_DOCTOR,literal,89
+services/api/conversation.py,BOOKING_TIME,literal,71
+services/api/conversation.py,BOOK_AGAIN,literal,77
+services/api/conversation.py,CHANGE,literal,29 30
+services/api/conversation.py,CHANGE,template,29
+services/api/conversation.py,CLARIFY,literal,135
+services/api/conversation.py,CONTACT,literal,140
+services/api/conversation.py,CONTINUE,literal,273
+services/api/conversation.py,CORRECT_DIGITS,literal,294
+services/api/conversation.py,DAY,literal,26
+services/api/conversation.py,DETAILS,literal,19
+services/api/conversation.py,DOCTORS,literal,153
+services/api/conversation.py,DOCTOR_REQUEST,literal,94
+services/api/conversation.py,FIELD_START,literal,282
+services/api/conversation.py,HINDI_CUES,literal,299 300 301 302 303 304 305 306 307
+services/api/conversation.py,INTERRUPTED,literal,237
+services/api/conversation.py,LANGUAGE,literal,250
+services/api/conversation.py,LIST_DOCTORS,literal,87
+services/api/conversation.py,LOCATION,literal,22
+services/api/conversation.py,MOVE_OR_BOOK,literal,134
+services/api/conversation.py,NO_CONTEXT,literal,136
+services/api/conversation.py,NO_NAME,literal,84
+services/api/conversation.py,OPENING,literal,279
+services/api/conversation.py,OPEN_REPLY,literal,281
+services/api/conversation.py,PAUSE,literal,267
+services/api/conversation.py,PREPARE,literal,23
+services/api/conversation.py,REPEAT,literal,10
+services/api/conversation.py,REPLACEMENT,literal,289 290 291 292
+services/api/conversation.py,REPLACEMENT,template,289
+services/api/conversation.py,RESET,literal,24
+services/api/conversation.py,RESET_REPLY,literal,155
+services/api/conversation.py,REVISE,literal,287
+services/api/conversation.py,REVISION,literal,285
+services/api/conversation.py,SAME_DAY,literal,96
+services/api/conversation.py,SAME_DAY,template,96
+services/api/conversation.py,THANKS,literal,144
+services/api/conversation.py,TIME,literal,27
+services/api/conversation.py,TIME_REQUEST,literal,34 37
+services/api/conversation.py,TIME_REQUEST,template,34
+services/api/conversation.py,TIME_WORDS,literal,39
+services/api/conversation.py,WHY,literal,151
+services/api/conversation.py,automatic_language,fullmatch,314
+services/api/conversation.py,automatic_language,literal,312 318 319 320 321 322
+services/api/conversation.py,automatic_language,return,315 318 322 323
+services/api/conversation.py,automatic_language,search,319
+services/api/conversation.py,booking_time,fullmatch,100 110 118
+services/api/conversation.py,booking_time,literal,101 104 105 106 110 112 113 114 115 116 118
+services/api/conversation.py,booking_time,return,119 120
+services/api/conversation.py,booking_time,template,118
+services/api/conversation.py,follow_up,answer_question,207
+services/api/conversation.py,follow_up,fullmatch,172 173 174 175 176 206
+services/api/conversation.py,follow_up,literal,170 181 188 197 206 207 208 211 212 215 216 218 220 221 222 227 228 231 233 234
+services/api/conversation.py,follow_up,return,171 178 186 193 207 212 216 218 221 225 227 234
+services/api/conversation.py,follow_up,template,218 221 227 228 233
+services/api/conversation.py,language_request,fullmatch,261
+services/api/conversation.py,language_request,literal,261 262 264
+services/api/conversation.py,language_request,return,263 264
+services/api/conversation.py,offer_terms,literal,159 160 163 164
+services/api/conversation.py,offer_terms,return,162 164
+services/api/conversation.py,offer_terms,template,164
+services/api/conversation.py,preference_reply,literal,124 125 127 129 130 131
+services/api/conversation.py,preference_reply,return,129 130 131
+services/api/conversation.py,preference_reply,template,129 130 131
+services/api/conversation.py,repeat_selection,literal,241 243 244 245
+services/api/conversation.py,repeat_selection,return,244 245
+services/api/conversation.py,repeat_selection,template,245
+services/api/conversation.py,time_preference,fullmatch,48 53 63 64
+services/api/conversation.py,time_preference,literal,46 54 59 62 65
+services/api/conversation.py,time_preference,return,59 65
+services/api/day_wait.py,<module>,literal,1
+services/api/day_wait.py,INDIA,literal,18
+services/api/day_wait.py,add,literal,27 28 33 35 37
+services/api/day_wait.py,add,return,31 38
+services/api/day_wait.py,end_for,literal,42 43
+services/api/day_wait.py,free_time,literal,58
+services/api/day_wait.py,free_time,return,58
+services/api/day_wait.py,match,literal,69 70 73 81 82 84 85 87 90 92 93 95
+services/api/day_wait.py,match,return,98
+services/api/day_wait.py,match,template,81
+services/api/day_wait.py,now,return,23
+services/api/day_wait.py,step,literal,102 104
+services/api/day_wait.py,step,match,105
+services/api/day_wait.py,step,return,105
+services/api/day_wait.py,take_off,literal,48 49 50 52
+services/api/day_wait.py,take_off,return,53
+services/api/day_wait.py,take_off,template,50
+services/api/day_wait.py,waiting,literal,118 119 123 124 125
+services/api/day_wait.py,waiting,return,123
+services/api/day_wait.py,worker,literal,113
+services/api/demo_source.py,<module>,fullmatch,59
+services/api/demo_source.py,<module>,literal,1 48 51 53 54 58 60
+services/api/demo_source.py,LABELS,literal,11
+services/api/demo_source.py,REFERENCE,literal,12
+services/api/demo_source.py,commands,literal,50
+services/api/demo_source.py,edit,literal,52
+services/api/demo_source.py,initialize,literal,17
+services/api/demo_source.py,path,literal,56
+services/api/demo_source.py,server,return,45
+services/api/demo_source.py,server.Handler.do_GET,fullmatch,31
+services/api/demo_source.py,server.Handler.do_GET,literal,29 35 41 42
+services/api/demo_source.py,server.Handler.do_GET,return,33 38
+services/api/demo_source.py,update,literal,22
+services/api/department_guide.py,<module>,literal,1
+services/api/department_guide.py,ADMIN,literal,62
+services/api/department_guide.py,APPOINTMENT,literal,60 61
+services/api/department_guide.py,CLINICAL,literal,43
+services/api/department_guide.py,CONCERNS,literal,28
+services/api/department_guide.py,DEPARTMENT,literal,71
+services/api/department_guide.py,FILLER,literal,19
+services/api/department_guide.py,INTRO,literal,40
+services/api/department_guide.py,MISSING,literal,42
+services/api/department_guide.py,OFFER_VISIT,literal,72
+services/api/department_guide.py,OFFER_VISIT,template,72
+services/api/department_guide.py,QUESTION,literal,32
+services/api/department_guide.py,TOPICS,literal,10 11 12 14 15 16
+services/api/department_guide.py,UNCLEAR_SKIN,literal,59
+services/api/department_guide.py,UNSURE,literal,34
+services/api/department_guide.py,VISIT_REASON,literal,50
+services/api/department_guide.py,classify,fullmatch,139 145
+services/api/department_guide.py,classify,literal,135 138 140 145 146 149 150 151 152 154 157 158 160 161
+services/api/department_guide.py,classify,return,140 146 148 154 157 159 161 162
+services/api/department_guide.py,clear,literal,188 190
+services/api/department_guide.py,named_visit,literal,111 115 122
+services/api/department_guide.py,named_visit,return,113 116 119 124 125
+services/api/department_guide.py,named_visit,search,112 115
+services/api/department_guide.py,named_visit,template,122
+services/api/department_guide.py,preference,literal,129 130
+services/api/department_guide.py,preference,return,131
+services/api/department_guide.py,respond,handoff,173 178
+services/api/department_guide.py,respond,literal,167 172 176 178 180 182
+services/api/department_guide.py,respond,return,170 175 176 178 180 182
+services/api/department_guide.py,respond,template,176 180 182
+services/api/department_guide.py,visit_reason,fullmatch,85
+services/api/department_guide.py,visit_reason,literal,77 81 86 90 94 98 99 101 103 105 106
+services/api/department_guide.py,visit_reason,return,86 93 102 104 107
+services/api/department_guide.py,visit_reason,search,91
+services/api/department_guide.py,visit_reason,template,81 99
+services/api/departments.py,<module>,literal,1
+services/api/departments.py,INDIA,literal,14
+services/api/departments.py,brief,literal,73 74 75 76 77 81 83 84 85 87 88 89 90 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117
+services/api/departments.py,brief,read,74
+services/api/departments.py,brief,return,117
+services/api/departments.py,brief,template,74 93 94 100 105 108
+services/api/departments.py,overview,literal,18 19 21 23 24 25 26 27 28 30 31 32 33 34 35 36 38 40 41
+services/api/departments.py,overview,read,18
+services/api/departments.py,overview,return,40
+services/api/departments.py,suggestions,literal,45 48 50 51 53 54 55 56 58 59 61 62 63 64 66 67 68 69
+services/api/departments.py,suggestions,return,69
+services/api/departments.py,suggestions,template,50 53 58 62 66
+services/api/desk.py,<module>,literal,1
+services/api/desk.py,HOSPITAL_ACTIONS,literal,24 25 26 27
+services/api/desk.py,Pause,literal,45
+services/api/desk.py,hospital,literal,31 33 37 39 41
+services/api/desk.py,hospital,read,35
+services/api/desk.py,hospital,return,35
+services/api/desk.py,mount.caller_names,literal,93 95
+services/api/desk.py,mount.caller_names,return,96
+services/api/desk.py,mount.check,literal,114 116 121
+services/api/desk.py,mount.check,plan,118
+services/api/desk.py,mount.check,return,121
+services/api/desk.py,mount.day_book,literal,50 52
+services/api/desk.py,mount.day_book,read,52
+services/api/desk.py,mount.day_book,return,52
+services/api/desk.py,mount.department_history,literal,59 61
+services/api/desk.py,mount.department_history,read,61
+services/api/desk.py,mount.department_history,return,61
+services/api/desk.py,mount.department_overview,literal,54
+services/api/desk.py,mount.department_overview,return,57
+services/api/desk.py,mount.doctor_day,literal,63
+services/api/desk.py,mount.doctor_day,return,66
+services/api/desk.py,mount.find,literal,81 83
+services/api/desk.py,mount.find,read,83
+services/api/desk.py,mount.find,return,83
+services/api/desk.py,mount.hospital_activity,literal,76 78 79
+services/api/desk.py,mount.hospital_activity,read,78
+services/api/desk.py,mount.hospital_activity,return,79
+services/api/desk.py,mount.link,literal,98 100 102 104 105
+services/api/desk.py,mount.link,return,102 105
+services/api/desk.py,mount.messages,literal,72 74
+services/api/desk.py,mount.messages,read,74
+services/api/desk.py,mount.messages,return,74
+services/api/desk.py,mount.messages_listing,literal,109 110
+services/api/desk.py,mount.messages_listing,return,112
+services/api/desk.py,mount.pager_state,literal,166 168
+services/api/desk.py,mount.pager_state,return,168
+services/api/desk.py,mount.pager_test,literal,170 173 175 177 178
+services/api/desk.py,mount.pager_test,return,178
+services/api/desk.py,mount.pager_test,template,175
+services/api/desk.py,mount.pause,literal,157 160 161
+services/api/desk.py,mount.pause,return,162
+services/api/desk.py,mount.record,literal,85 87 89 90
+services/api/desk.py,mount.record,read,87
+services/api/desk.py,mount.record,return,91
+services/api/desk.py,mount.record,template,87
+services/api/desk.py,mount.rules,literal,152
+services/api/desk.py,mount.rules,return,155
+services/api/desk.py,mount.send_now,literal,123 125 129 133 134
+services/api/desk.py,mount.send_now,return,134
+services/api/desk.py,mount.stop,literal,143 147 150
+services/api/desk.py,mount.stop,return,150
+services/api/desk.py,mount.stop_waiting,literal,136 139 140 141
+services/api/desk.py,mount.stop_waiting,return,141
+services/api/desk.py,mount.today,literal,68 70
+services/api/desk.py,mount.today,read,70
+services/api/desk.py,mount.today,return,70
+services/api/desk_dialogue.py,<module>,literal,1
+services/api/desk_dialogue.py,ACCESS,literal,865 868
+services/api/desk_dialogue.py,ACCESS,template,865
+services/api/desk_dialogue.py,ASK,literal,213
+services/api/desk_dialogue.py,ASK_ABOUT_VISIT,literal,875
+services/api/desk_dialogue.py,ASK_FIRST,literal,1120
+services/api/desk_dialogue.py,ASK_PERMISSION,literal,905
+services/api/desk_dialogue.py,BACK,literal,201
+services/api/desk_dialogue.py,BEFORE,literal,196
+services/api/desk_dialogue.py,BROWSE,literal,1103
+services/api/desk_dialogue.py,BROWSE_FIRST,literal,926
+services/api/desk_dialogue.py,COST_CONTEXT,literal,879
+services/api/desk_dialogue.py,COURTESY,literal,873
+services/api/desk_dialogue.py,Context.active,return,117
+services/api/desk_dialogue.py,Context.declined,return,121
+services/api/desk_dialogue.py,Context.evidence,literal,125 129 132
+services/api/desk_dialogue.py,Context.evidence,return,128
+services/api/desk_dialogue.py,DECLINE,literal,185 188 190 191 192
+services/api/desk_dialogue.py,DECLINE,template,185
+services/api/desk_dialogue.py,DELIBERATION,literal,1018
+services/api/desk_dialogue.py,DETAIL,literal,355 356
+services/api/desk_dialogue.py,DIGIT_FREE,literal,958
+services/api/desk_dialogue.py,DIRECTORY,literal,198
+services/api/desk_dialogue.py,FEEDBACK,literal,235
+services/api/desk_dialogue.py,FIELD,literal,177
+services/api/desk_dialogue.py,FIELDS,literal,99
+services/api/desk_dialogue.py,GENERAL_QUESTION,literal,897
+services/api/desk_dialogue.py,GOAL,literal,1027
+services/api/desk_dialogue.py,HELP,literal,211
+services/api/desk_dialogue.py,HESITATE,literal,1094
+services/api/desk_dialogue.py,HOW_IT_WORKS,literal,911
+services/api/desk_dialogue.py,INFORMATION_ONLY,literal,1024
+services/api/desk_dialogue.py,LINES,literal,24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91
+services/api/desk_dialogue.py,LOGISTICS,literal,884
+services/api/desk_dialogue.py,NO_DETAILS,literal,1101
+services/api/desk_dialogue.py,OBJECT,literal,1010
+services/api/desk_dialogue.py,ORDINAL,literal,359
+services/api/desk_dialogue.py,ORIENTATION,literal,1032
+services/api/desk_dialogue.py,PAUSE_TASK,literal,1079
+services/api/desk_dialogue.py,PRIVACY_PAUSE,literal,1086
+services/api/desk_dialogue.py,PRIVATE,literal,1001
+services/api/desk_dialogue.py,PRIVATE_ENQUIRY,literal,934
+services/api/desk_dialogue.py,PROCEDURE,literal,920
+services/api/desk_dialogue.py,PROCESS,literal,952
+services/api/desk_dialogue.py,PROCESS_UNCERTAINTY,literal,942
+services/api/desk_dialogue.py,PUBLIC_TOPIC,literal,572
+services/api/desk_dialogue.py,PURPOSE,literal,1097
+services/api/desk_dialogue.py,QUESTION,literal,960
+services/api/desk_dialogue.py,RECEPTION,literal,221
+services/api/desk_dialogue.py,RELATIVE,literal,1003
+services/api/desk_dialogue.py,REPAIR,literal,1111
+services/api/desk_dialogue.py,REQUIREMENTS,literal,1029
+services/api/desk_dialogue.py,RESERVATION,literal,1006
+services/api/desk_dialogue.py,RESTART,literal,210
+services/api/desk_dialogue.py,SIMPLE,literal,215
+services/api/desk_dialogue.py,SOCIAL,literal,312
+services/api/desk_dialogue.py,SOCIAL_HI,literal,317
+services/api/desk_dialogue.py,STOP,literal,205
+services/api/desk_dialogue.py,STOPPED,literal,100
+services/api/desk_dialogue.py,SWITCH,literal,1107
+services/api/desk_dialogue.py,TIMES,literal,228
+services/api/desk_dialogue.py,TYPE,literal,227
+services/api/desk_dialogue.py,UNCERTAIN,literal,1116
+services/api/desk_dialogue.py,UNSURE_DOCTOR,literal,916
+services/api/desk_dialogue.py,VISIT_CONTEXT,literal,881
+services/api/desk_dialogue.py,WAYFINDING,literal,901
+services/api/desk_dialogue.py,WHY,literal,180 181
+services/api/desk_dialogue.py,WHY,template,180
+services/api/desk_dialogue.py,WITHHOLD_DETAILS,literal,930
+services/api/desk_dialogue.py,after_aside,literal,152 153
+services/api/desk_dialogue.py,after_aside,return,152
+services/api/desk_dialogue.py,after_aside,search,153
+services/api/desk_dialogue.py,choose_subject,aside,418
+services/api/desk_dialogue.py,choose_subject,ask,421
+services/api/desk_dialogue.py,choose_subject,literal,412 418 419 421 424 425 428 429
+services/api/desk_dialogue.py,choose_subject,plan,421
+services/api/desk_dialogue.py,choose_subject,return,426 429
+services/api/desk_dialogue.py,choose_subject,search,423
+services/api/desk_dialogue.py,clarification_answer,aside,376
+services/api/desk_dialogue.py,clarification_answer,fullmatch,371 374
+services/api/desk_dialogue.py,clarification_answer,literal,363 364 365 367 368 372 377
+services/api/desk_dialogue.py,clarification_answer,return,366 369 377 378
+services/api/desk_dialogue.py,clarification_answer,say,377
+services/api/desk_dialogue.py,clarify,literal,382 383 385 387 388
+services/api/desk_dialogue.py,clarify,return,383 385 387 388
+services/api/desk_dialogue.py,clarify,say,383 385 387 388
+services/api/desk_dialogue.py,compound,literal,981 982 988 991
+services/api/desk_dialogue.py,compound,return,984 993 995 996
+services/api/desk_dialogue.py,context,literal,157 167 169 171 172
+services/api/desk_dialogue.py,context,return,171
+services/api/desk_dialogue.py,converse,answer_question,481
+services/api/desk_dialogue.py,converse,aside,445 461 465 474 503 508 551 558
+services/api/desk_dialogue.py,converse,ask,517
+services/api/desk_dialogue.py,converse,fallback,535
+services/api/desk_dialogue.py,converse,literal,433 442 443 445 447 448 449 450 452 461 463 464 465 466 467 471 472 474 476 478 488 489 490 491 494 501 502 503 504 505 506 507 508 509 510 511 512 513 514 515 517 518 519 520 524 527 528 529 531 532 535 538 543 544 545 546 547 548 550 551 552 553 555 556 558 560 561 563 564 565 566 567
+services/api/desk_dialogue.py,converse,plan,517
+services/api/desk_dialogue.py,converse,return,436 440 443 447 448 450 454 456 462 466 472 476 479 481 484 505 509 544 546 548 552 559 563 565 568
+services/api/desk_dialogue.py,converse,say,447 448 476 505 509 552 559
+services/api/desk_dialogue.py,converse,search,435 437 441 442 444 445 446 449 458 463 471 477 480 501 506 510 512 540 541 543 545 547 550 554 555 556
+services/api/desk_dialogue.py,for_relative,literal,1038
+services/api/desk_dialogue.py,for_relative,return,1037
+services/api/desk_dialogue.py,for_relative,search,1037 1039
+services/api/desk_dialogue.py,interpret,answer_question,832
+services/api/desk_dialogue.py,interpret,aside,846 849 858
+services/api/desk_dialogue.py,interpret,fullmatch,845
+services/api/desk_dialogue.py,interpret,handoff,795
+services/api/desk_dialogue.py,interpret,literal,793 794 795 802 804 805 809 810 811 812 814 816 817 820 827 829 838 842 843 846 849 851 854 855 856 857 858
+services/api/desk_dialogue.py,interpret,public_read,825
+services/api/desk_dialogue.py,interpret,return,795 808 817 832 847 851 859
+services/api/desk_dialogue.py,interpret,say,838
+services/api/desk_dialogue.py,interpret,search,843
+services/api/desk_dialogue.py,is_aside,fullmatch,780 789
+services/api/desk_dialogue.py,is_aside,literal,776 783
+services/api/desk_dialogue.py,is_aside,return,778 782 784 788
+services/api/desk_dialogue.py,language_for_aside,literal,975 976
+services/api/desk_dialogue.py,language_for_aside,return,976 977
+services/api/desk_dialogue.py,name_candidate,literal,966 967 969 970
+services/api/desk_dialogue.py,name_candidate,return,968
+services/api/desk_dialogue.py,name_candidate,search,968 969 970
+services/api/desk_dialogue.py,needs_goal,literal,888 893 894
+services/api/desk_dialogue.py,needs_goal,return,891 893
+services/api/desk_dialogue.py,needs_goal,search,889 890
+services/api/desk_dialogue.py,objection,aside,397
+services/api/desk_dialogue.py,objection,literal,392 394 397 398 402 403 404 406 407
+services/api/desk_dialogue.py,objection,read,405
+services/api/desk_dialogue.py,objection,return,407 408
+services/api/desk_dialogue.py,objection,say,398 407
+services/api/desk_dialogue.py,objection,search,401 402 404
+services/api/desk_dialogue.py,plan,literal,332 334 335 336 337 338 340 341 342 343 344 345 347
+services/api/desk_dialogue.py,plan,propose,333
+services/api/desk_dialogue.py,plan,return,349
+services/api/desk_dialogue.py,plan,search,336
+services/api/desk_dialogue.py,quick,fullmatch,244 246 252 254 256 258 260 262 264 266 268 270 272 274 276 278 280 282 284 286 289 292 294 296 298 304
+services/api/desk_dialogue.py,quick,literal,243 245 247 253 255 257 258 259 261 263 265 267 269 271 273 275 276 277 279 280 281 283 285 287 288 290 293 295 296 297 298 299 300 301 302 303 305
+services/api/desk_dialogue.py,quick,return,245 247 253 255 257 259 261 263 265 267 269 271 273 275 277 279 281 283 285 287 290 293 295 297 299 302 305 306
+services/api/desk_dialogue.py,reason,literal,594 595 596 597 598 599 600
+services/api/desk_dialogue.py,reason,return,595 597 599 600
+services/api/desk_dialogue.py,response,answer_question,696
+services/api/desk_dialogue.py,response,aside,606 611 636 646 664 704
+services/api/desk_dialogue.py,response,fullmatch,752
+services/api/desk_dialogue.py,response,handoff,613
+services/api/desk_dialogue.py,response,literal,605 606 608 609 610 611 612 613 614 617 618 619 620 622 624 625 627 629 630 631 632 633 634 635 636 637 642 643 645 646 647 648 650 651 652 653 655 656 657 658 659 660 661 662 664 665 666 670 673 674 675 676 677 679 680 681 682 683 684 685 686 687 688 691 692 693 694 697 698 701 702 703 704 705 706 707 708 709 710 711 712 713 714 717 719 723 724 725 726 727 729 730 731 732 733 734 735 736 739 740 742 743 744 745 748 749 750 751 753 754 756 757 758 759 760 761 762 764 765 766 767 768 769 770 771
+services/api/desk_dialogue.py,response,public_read,705
+services/api/desk_dialogue.py,response,read,644
+services/api/desk_dialogue.py,response,return,613 617 619 624 626 629 631 632 634 643 648 650 653 657 658 659 661 666 673 675 676 679 682 683 685 686 691 693 695 703 705 707 709 711 713 723 724 726 729 730 732 735 741 742 744 749 750 754 755 757 759 761 763 765 767 770 771 772
+services/api/desk_dialogue.py,response,say,617 619 624 629 631 632 634 643 648 650 653 657 658 659 661 666 673 675 676 679 682 683 685 686 691 707 709 711 713 723 724 726 729 730 732 735 742 744 749 750 757 759 761 763 765 767 770 771
+services/api/desk_dialogue.py,response,search,700
+services/api/desk_dialogue.py,response,template,693 739
+services/api/desk_dialogue.py,say,return,96
+services/api/desk_dialogue.py,social,fullmatch,323 324
+services/api/desk_dialogue.py,social,literal,323 324
+services/api/desk_dialogue.py,social,return,322
+services/api/desk_dialogue.py,stop_draft,literal,582 583 587 590
+services/api/desk_dialogue.py,stop_draft,return,581
+services/api/desk_dialogue.py,subject,literal,1044 1045 1046 1047 1049 1050 1051 1053 1054 1056 1057 1058 1059 1060 1061 1062 1063 1065 1066 1067 1068
+services/api/desk_dialogue.py,subject,return,1044 1047 1049 1053 1056 1058 1060 1063 1066 1068 1069
+services/api/desk_dialogue.py,subject,search,1043 1045 1046 1048 1049 1050 1054 1055 1057 1059 1061 1062 1064 1067
+services/api/desk_dialogue.py,topic_of,literal,138 139 140 141 143 144 145 147
+services/api/desk_dialogue.py,topic_of,return,137 139 141 143 145 147 148
+services/api/desk_dialogue.py,valid_question,literal,327
+services/api/desk_dialogue.py,valid_question,question,328
+services/api/desk_dialogue.py,valid_question,return,328
+services/api/dialogue_state.py,<module>,literal,1
+services/api/dialogue_state.py,_active,literal,5
+services/api/dialogue_state.py,_inferences,literal,4
+services/api/dialogue_state.py,_lookups,literal,8
+services/api/dialogue_state.py,aside,literal,55
+services/api/dialogue_state.py,begin,literal,33 34
+services/api/dialogue_state.py,begin,return,33
+services/api/dialogue_state.py,finish,literal,127 128 129 130 132 133 134 135 136 137 138 139
+services/api/dialogue_state.py,inherit,literal,98 105 107 109 110 111 113 114 115 116 117 118 119
+services/api/dialogue_state.py,last_mode,literal,88
+services/api/dialogue_state.py,last_mode,return,90
+services/api/dialogue_state.py,lookups,return,17
+services/api/dialogue_state.py,ordinary,literal,94
+services/api/dialogue_state.py,ordinary,return,94
+services/api/dialogue_state.py,project,literal,70 74 76 77 80 81 82 83 84
+services/api/dialogue_state.py,project,return,80
+services/api/dialogue_state.py,recent,literal,64
+services/api/dialogue_state.py,recent,return,66
+services/api/dialogue_state.py,snapshot,return,42
+services/api/dialogue_state.py,start_delivery,return,12
+services/api/dialogue_state.py,step,literal,47
+services/api/dialogue_state.py,timing,literal,29
+services/api/dialogue_tools.py,<module>,literal,1
+services/api/dialogue_tools.py,ACTS,literal,20
+services/api/dialogue_tools.py,ADMIN,literal,397
+services/api/dialogue_tools.py,BILLING_CORRECTION,literal,466
+services/api/dialogue_tools.py,CLARIFY_AUDIO,literal,464
+services/api/dialogue_tools.py,CLOSED,literal,502
+services/api/dialogue_tools.py,COMPANY,literal,290
+services/api/dialogue_tools.py,CONNECTORS,literal,406
+services/api/dialogue_tools.py,CORRECTION,literal,296
+services/api/dialogue_tools.py,COST,literal,553
+services/api/dialogue_tools.py,DISPENSARY,literal,303
+services/api/dialogue_tools.py,EQUIPMENT,literal,509
+services/api/dialogue_tools.py,FOLLOWUP,literal,294
+services/api/dialogue_tools.py,HAS_TIMES,literal,555
+services/api/dialogue_tools.py,HEALTH_CHOICE,literal,463
+services/api/dialogue_tools.py,HOURS,literal,554
+services/api/dialogue_tools.py,HOURS_BACK,literal,547
+services/api/dialogue_tools.py,NO_INVENTORY,literal,512
+services/api/dialogue_tools.py,PARTY,literal,292
+services/api/dialogue_tools.py,PAYMENT,literal,298
+services/api/dialogue_tools.py,PAY_BY,literal,299
+services/api/dialogue_tools.py,PLACE_HOURS,literal,573
+services/api/dialogue_tools.py,PLACE_HOURS_HI,literal,576
+services/api/dialogue_tools.py,POLITE,literal,472
+services/api/dialogue_tools.py,POSITION,literal,634 635
+services/api/dialogue_tools.py,PREVIOUS,literal,310
+services/api/dialogue_tools.py,PUBLIC,literal,16
+services/api/dialogue_tools.py,PUBLIC_WORDS,literal,416 417 418 419 420 421
+services/api/dialogue_tools.py,QUERIES,literal,476 479 490 491 492 496 497 500
+services/api/dialogue_tools.py,REFERENCE,literal,629
+services/api/dialogue_tools.py,REFERRAL,literal,295
+services/api/dialogue_tools.py,RELATED,literal,60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76
+services/api/dialogue_tools.py,RELATED_TO_LAST,literal,314
+services/api/dialogue_tools.py,REPLACEMENT,literal,297
+services/api/dialogue_tools.py,SERVICE_QUERY,literal,552
+services/api/dialogue_tools.py,STOP,literal,55
+services/api/dialogue_tools.py,SUBJECT_WORDS,literal,425 426 427 428 429 430
+services/api/dialogue_tools.py,TERMS,literal,269 270 271 272 273 274 275 276 277 278 279 280 281 282
+services/api/dialogue_tools.py,UNCERTAIN_AUDIO,literal,461
+services/api/dialogue_tools.py,WORDS,literal,284
+services/api/dialogue_tools.py,_ASK,literal,359 360 361
+services/api/dialogue_tools.py,_ASK,template,359
+services/api/dialogue_tools.py,_CARD,literal,362
+services/api/dialogue_tools.py,_DRINK,literal,363
+services/api/dialogue_tools.py,_FRAMES,literal,365 368 372 373 375 377 378 379 380 381 382 383 384 385 386 387 389 390 391 393 394
+services/api/dialogue_tools.py,_FRAMES,template,368 378 383 390
+services/api/dialogue_tools.py,_POSSESSIVE,literal,358
+services/api/dialogue_tools.py,_PREFIX,literal,354
+services/api/dialogue_tools.py,_SUBJECT,literal,357
+services/api/dialogue_tools.py,administrative_subject,fullmatch,454
+services/api/dialogue_tools.py,administrative_subject,return,454
+services/api/dialogue_tools.py,closed_lookup,aside,519 523 527
+services/api/dialogue_tools.py,closed_lookup,fullmatch,518 521 526
+services/api/dialogue_tools.py,closed_lookup,literal,519 520 521 523 527
+services/api/dialogue_tools.py,closed_lookup,read,520 524 528
+services/api/dialogue_tools.py,closed_lookup,return,517 520 524 528 529
+services/api/dialogue_tools.py,draft,chat,137
+services/api/dialogue_tools.py,draft,literal,138 139 140 142
+services/api/dialogue_tools.py,draft,return,142
+services/api/dialogue_tools.py,explain_passage,fullmatch,581 583
+services/api/dialogue_tools.py,explain_passage,literal,582 584
+services/api/dialogue_tools.py,explain_passage,return,582 584 585
+services/api/dialogue_tools.py,explain_passage,template,582 584
+services/api/dialogue_tools.py,fallback,literal,81 82 83 85 88 90
+services/api/dialogue_tools.py,fallback,return,84 89 91
+services/api/dialogue_tools.py,fallback,search,82
+services/api/dialogue_tools.py,follow,aside,602 604
+services/api/dialogue_tools.py,follow,fullmatch,593 594 601 607 610
+services/api/dialogue_tools.py,follow,literal,591 602 604 605 607
+services/api/dialogue_tools.py,follow,read,606
+services/api/dialogue_tools.py,follow,return,592 595 599 603 611 612
+services/api/dialogue_tools.py,follow,template,611
+services/api/dialogue_tools.py,history,literal,533 536 538 540 541
+services/api/dialogue_tools.py,history,return,543
+services/api/dialogue_tools.py,index,fullmatch,44
+services/api/dialogue_tools.py,index,literal,32 37 38 39 40 46 47 49
+services/api/dialogue_tools.py,index,return,52
+services/api/dialogue_tools.py,index,search,46
+services/api/dialogue_tools.py,index,template,39
+services/api/dialogue_tools.py,mentions,fullmatch,346
+services/api/dialogue_tools.py,mentions,literal,329 330 331 332 333 334 335 337 340 342 344 345 347
+services/api/dialogue_tools.py,mentions,return,348
+services/api/dialogue_tools.py,mentions,search,326 329 330 332 335 339 343
+services/api/dialogue_tools.py,model,literal,27
+services/api/dialogue_tools.py,model,return,28
+services/api/dialogue_tools.py,multi,aside,623
+services/api/dialogue_tools.py,multi,literal,619 621 623
+services/api/dialogue_tools.py,multi,read,624
+services/api/dialogue_tools.py,multi,return,620 622 624
+services/api/dialogue_tools.py,multi,search,618 621
+services/api/dialogue_tools.py,options,literal,168 172 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 196 197 198
+services/api/dialogue_tools.py,options,return,199
+services/api/dialogue_tools.py,options,search,172 175 177 182 184 187 192 194
+services/api/dialogue_tools.py,propose,compose,228
+services/api/dialogue_tools.py,propose,draft,223 249
+services/api/dialogue_tools.py,propose,literal,204 207 209 213 214 215 216 218 219 220 221 222 223 225 226 227 234 235 237 238 240 241 242 243 245 247 248 251 252 254 257 258 259 260 263
+services/api/dialogue_tools.py,propose,propose,206
+services/api/dialogue_tools.py,propose,return,206 226 228 262 263
+services/api/dialogue_tools.py,public_question,literal,439 440 443
+services/api/dialogue_tools.py,public_question,return,437 441 444 448 449
+services/api/dialogue_tools.py,read,literal,95 96 98 99 106 114 118
+services/api/dialogue_tools.py,read,return,123
+services/api/dialogue_tools.py,read,template,98
+services/api/dialogue_tools.py,reference,aside,652
+services/api/dialogue_tools.py,reference,fullmatch,639
+services/api/dialogue_tools.py,reference,literal,639 644 648 650 652
+services/api/dialogue_tools.py,reference,read,654
+services/api/dialogue_tools.py,reference,return,640 643 646 651 654
+services/api/dialogue_tools.py,scene,literal,148 150 151 152 153 154 155 156 157 158 159 160
+services/api/dialogue_tools.py,scene,return,149
+services/api/dialogue_tools.py,unsupported,literal,559 563 564
+services/api/dialogue_tools.py,unsupported,return,561 564 566
+services/api/dialogue_tools.py,unsupported,search,564 565
+services/api/doctor_choice.py,<module>,literal,1
+services/api/doctor_choice.py,ANY,literal,8
+services/api/doctor_choice.py,EXTRA,literal,15
+services/api/doctor_choice.py,INDEX,literal,96 97
+services/api/doctor_choice.py,MENU,literal,13
+services/api/doctor_choice.py,MENU_HINT,literal,92
+services/api/doctor_choice.py,POSITION,literal,94
+services/api/doctor_choice.py,SWITCH,literal,10
+services/api/doctor_choice.py,catalogue,literal,21
+services/api/doctor_choice.py,catalogue,return,21
+services/api/doctor_choice.py,earliest,literal,80
+services/api/doctor_choice.py,earliest,return,84 85
+services/api/doctor_choice.py,exact_preference,literal,55 57 60
+services/api/doctor_choice.py,exact_preference,return,58 59
+services/api/doctor_choice.py,listing,literal,89
+services/api/doctor_choice.py,listing,return,89
+services/api/doctor_choice.py,named,literal,33
+services/api/doctor_choice.py,named,return,42
+services/api/doctor_choice.py,named,search,38 43
+services/api/doctor_choice.py,names,literal,28
+services/api/doctor_choice.py,pending_menu,literal,106
+services/api/doctor_choice.py,pending_menu,return,110
+services/api/doctor_choice.py,plain,fullmatch,66
+services/api/doctor_choice.py,plain,literal,64
+services/api/doctor_choice.py,plain,return,67 70 76
+services/api/doctor_choice.py,plain,search,69
+services/api/doctor_choice.py,position,fullmatch,119 128
+services/api/doctor_choice.py,position,literal,118 120 124 127
+services/api/doctor_choice.py,position,return,127 129
+services/api/doctor_choice.py,prompt,literal,101 102
+services/api/doctor_choice.py,prompt,return,102
+services/api/doctor_choice.py,prompt,template,102
+services/api/doctor_choice.py,resolve,fullmatch,163
+services/api/doctor_choice.py,resolve,literal,133 139 141 143 145 146 147 156 157 159 160 161 164 166 168 169 170 171
+services/api/doctor_choice.py,resolve,return,143 145 147 156 157 159 161 164 166 168 170 171
+services/api/doctor_choice.py,resolve,search,138 139 146 158 163 165
+services/api/doctor_choice.py,titled_matches,fullmatch,48
+services/api/doctor_choice.py,titled_matches,literal,47 48
+services/api/doctor_choice.py,titled_matches,return,50 51
+services/api/exploring.py,<module>,literal,1
+services/api/exploring.py,BROWSE,literal,19
+services/api/exploring.py,COMPARE,literal,15
+services/api/exploring.py,COMPARE_ONLY,literal,48
+services/api/exploring.py,CORRECT,literal,40
+services/api/exploring.py,DEFER,literal,12
+services/api/exploring.py,EXISTING,literal,14
+services/api/exploring.py,EXPLORE,literal,10
+services/api/exploring.py,HELD,literal,11
+services/api/exploring.py,HELP,literal,17
+services/api/exploring.py,INTRO,literal,61
+services/api/exploring.py,LEAVE,literal,44
+services/api/exploring.py,NEED,literal,33
+services/api/exploring.py,PUBLIC,literal,13
+services/api/exploring.py,RETURN_TO_TASK,literal,51
+services/api/exploring.py,SPOKEN_PRIVACY,literal,26
+services/api/exploring.py,THANKS,literal,58
+services/api/exploring.py,UNCHANGED,literal,16
+services/api/exploring.py,UNSURE,literal,54
+services/api/exploring.py,VISIT_CHOICES,literal,67 68 69 70 71 72
+services/api/exploring.py,boundary,aside,137 143 147 153 157 161
+services/api/exploring.py,boundary,fullmatch,136 139 141 146 150 156 160 165 167
+services/api/exploring.py,boundary,literal,129 137 138 140 143 147 153 154 156 157 158 161 164 169
+services/api/exploring.py,boundary,return,130 133 135 138 140 145 148 152 155 159 166 168 169 170
+services/api/exploring.py,choose,aside,124
+services/api/exploring.py,choose,fullmatch,116
+services/api/exploring.py,choose,literal,111 113 122 124
+services/api/exploring.py,choose,read,125
+services/api/exploring.py,choose,return,112 115 120 123 125
+services/api/exploring.py,offer,aside,105
+services/api/exploring.py,offer,literal,105 106
+services/api/exploring.py,offer,return,107
+services/api/exploring.py,orient,literal,97 98 99 100
+services/api/exploring.py,orient,return,101
+services/api/exploring.py,orient,search,98 99
+services/api/exploring.py,visit_question,literal,77 82 83 84 85 86 87 88 89 90 91 92 93
+services/api/exploring.py,visit_question,return,86 89 93
+services/api/exploring.py,visit_question,search,82 83 84 85 87 88 90 91 92
+services/api/handoff_recovery.py,<module>,literal,1
+services/api/handoff_recovery.py,BACK,literal,14
+services/api/handoff_recovery.py,CONFIRM_END,literal,25
+services/api/handoff_recovery.py,END,literal,19
+services/api/handoff_recovery.py,ENDED,literal,26
+services/api/handoff_recovery.py,END_YES,literal,21
+services/api/handoff_recovery.py,MARK,literal,12
+services/api/handoff_recovery.py,NOTE,literal,11
+services/api/handoff_recovery.py,RESUMED,literal,23
+services/api/handoff_recovery.py,REVIEW,literal,24
+services/api/handoff_recovery.py,control,aside,103 106
+services/api/handoff_recovery.py,control,fullmatch,85 99 105
+services/api/handoff_recovery.py,control,literal,85 87 90 96 103 104 106 107 108
+services/api/handoff_recovery.py,control,read,108
+services/api/handoff_recovery.py,control,return,80 88 97 98 102 108 109 114 115
+services/api/handoff_recovery.py,correct,literal,56 58 59 62 66 67 68 69 71 73 74
+services/api/handoff_recovery.py,correct,return,55 57 69 74
+services/api/handoff_recovery.py,mode,literal,45 46 47 48
+services/api/handoff_recovery.py,mode,return,45 47 48
+services/api/handoff_recovery.py,require_review,literal,36 37 40
+services/api/handoff_recovery.py,waiting,literal,30
+services/api/handoff_recovery.py,waiting,return,30
+services/api/hindi.py,<module>,literal,1 124 128 209
+services/api/hindi.py,CHEST,literal,14
+services/api/hindi.py,CLIPPED_MOVE,literal,96
+services/api/hindi.py,COMMANDS,literal,23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63
+services/api/hindi.py,DENIED_CUE,literal,16
+services/api/hindi.py,DO,literal,100
+services/api/hindi.py,GREETING,literal,123
+services/api/hindi.py,MIXED_REQUESTS,literal,104 105 106 111 112 113 114 115 120 121
+services/api/hindi.py,MIXED_REQUESTS,template,105 106 111 112 113 114 115
+services/api/hindi.py,MOVE_WORD,literal,93
+services/api/hindi.py,NUMBERS,literal,127
+services/api/hindi.py,OWNER,literal,99
+services/api/hindi.py,PAIN,literal,15
+services/api/hindi.py,PERSON,literal,21
+services/api/hindi.py,PHRASES,literal,74 75 76 77 80 83 84 85 86 87
+services/api/hindi.py,PLEASE,literal,98
+services/api/hindi.py,UNRESOLVED_MOVE,literal,97
+services/api/hindi.py,UNRESOLVED_MOVE,template,97
+services/api/hindi.py,URGENT,literal,18
+services/api/hindi.py,VALUES,literal,170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190
+services/api/hindi.py,VISIT,literal,92
+services/api/hindi.py,VISIT,template,92
+services/api/hindi.py,compile_catalog,literal,196 199 200
+services/api/hindi.py,compile_catalog,return,203
+services/api/hindi.py,compile_catalog,template,200
+services/api/hindi.py,localize,fullmatch,221 226 234
+services/api/hindi.py,localize,literal,214 225 226 229 230 232 233 234 237 238 239 240 241 242 248
+services/api/hindi.py,localize,return,249
+services/api/hindi.py,localize,search,217
+services/api/hindi.py,localize,template,229 232 237
+services/api/hindi.py,normalize_turn,fullmatch,158 160
+services/api/hindi.py,normalize_turn,literal,143 148 150 153 160 162 163 164 165
+services/api/hindi.py,normalize_turn,return,145 148 150 156 159 162 166
+services/api/hindi.py,normalize_turn,search,146 147 149
+services/api/hindi.py,spelling,literal,69
+services/api/hindi.py,spelling,return,69
+services/api/hindi.py,unclear_schedule,fullmatch,134 136
+services/api/hindi.py,unclear_schedule,literal,137
+services/api/hindi.py,unclear_schedule,return,135 136
+services/api/hindi_replies.txt,<data>,catalogue,1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 119 120 121 122 123 124 125 126 127 128 129 131 132 133 134 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249 250 251 253 254 255 256 258 259 260 261 262 263 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287 288 289 290 291 292 293 294 295 296 297 298 299 300 301 302 304 305 306 308 309 310 311 312 313 315 316 317 319 320 321 323 324 325 326 328 330 332 334 335 336 338 339 340 341 343 344 345 347 348 350 351 352 354 356 357 358 359 361 362 364 365 366 368 369 371 372 373 374 375 376 377 378 379 380 381 382 383 384 385 386 387 388 389 390 391 392 393 394 395 396 397 398 399 400 401 402 403 404 405 406 407 408 409 410 411 412 413 414 415 417 418 420 421 422 423 424 426 428 430 432 433 434 435 436 437 438 439 440 441 442 443 444 445 446 447 448 449 450 451 452 453 454 455 456 457 458 459 460 461 462 463 464 465 466 467 468 469 470 471 472 473 474 475 476 477 478 479 480 481 482 483 484 485 486 487 488 489 490 491 492 493 494 495 496 497 498 499 500 501 502 503 504 505 506 507 508 509 510 511 512 513 514
+services/api/hospital_desk.py,<module>,literal,1 102 177 178 179 180
+services/api/hospital_desk.py,ASK_CODE,literal,42
+services/api/hospital_desk.py,ASK_DOB,literal,40
+services/api/hospital_desk.py,ASK_DOB_AGAIN,literal,41
+services/api/hospital_desk.py,ASK_FIRST_HALF,literal,36
+services/api/hospital_desk.py,ASK_NAME,literal,46
+services/api/hospital_desk.py,ASK_PHONE,literal,34
+services/api/hospital_desk.py,ASK_PHONE_AGAIN,literal,35
+services/api/hospital_desk.py,ASK_WHO,literal,47
+services/api/hospital_desk.py,BILL,literal,69
+services/api/hospital_desk.py,CANCEL,literal,67
+services/api/hospital_desk.py,CHANGE_ACTION,literal,379 381
+services/api/hospital_desk.py,CHANGE_YES,literal,374
+services/api/hospital_desk.py,CHECK,literal,60
+services/api/hospital_desk.py,CLINICIAN_TITLE,literal,282
+services/api/hospital_desk.py,DEPARTMENTS_ASKED,literal,852
+services/api/hospital_desk.py,DEVANAGARI,literal,298 299
+services/api/hospital_desk.py,DOCTORS_ASKED,literal,855
+services/api/hospital_desk.py,FILLER_WORDS,literal,79
+services/api/hospital_desk.py,LOOKUP,literal,73
+services/api/hospital_desk.py,MONTHS,literal,107 108 109 110
+services/api/hospital_desk.py,NAME_LEAD,literal,276
+services/api/hospital_desk.py,NEW_HINT,literal,48
+services/api/hospital_desk.py,NEW_REQUEST,literal,50
+services/api/hospital_desk.py,NOT_OFFERED,literal,864
+services/api/hospital_desk.py,NOT_TEN,literal,39
+services/api/hospital_desk.py,NO_PHONE,literal,56
+services/api/hospital_desk.py,NO_WORDS,literal,78
+services/api/hospital_desk.py,NUMBER_WORDS,literal,172 173 174
+services/api/hospital_desk.py,PARTIAL_PHONE,literal,43
+services/api/hospital_desk.py,PARTIAL_PHONE,template,43
+services/api/hospital_desk.py,PHONE_LEAD,literal,135
+services/api/hospital_desk.py,PHONE_WORDS,literal,132 133
+services/api/hospital_desk.py,PREPARE,literal,859
+services/api/hospital_desk.py,READBACK_ACTIONS,literal,441
+services/api/hospital_desk.py,REASK,literal,549 550 551 552
+services/api/hospital_desk.py,REGISTER,literal,72
+services/api/hospital_desk.py,REMAINDER,literal,139
+services/api/hospital_desk.py,REPORT,literal,70
+services/api/hospital_desk.py,RESCHEDULE,literal,64
+services/api/hospital_desk.py,SCHEDULING,literal,861
+services/api/hospital_desk.py,SENSITIVE,literal,103
+services/api/hospital_desk.py,SPEAK_PHONE,literal,38
+services/api/hospital_desk.py,TYPE_PHONE,literal,37
+services/api/hospital_desk.py,VOWELS,literal,300
+services/api/hospital_desk.py,WAIT_FOR_DIGITS,literal,44
+services/api/hospital_desk.py,WHERE,literal,857
+services/api/hospital_desk.py,WORD_DIGITS,literal,104 105
+services/api/hospital_desk.py,YES_WORDS,literal,76
+services/api/hospital_desk.py,_Answer.fullmatch,return,99
+services/api/hospital_desk.py,_HINDI,literal,165
+services/api/hospital_desk.py,_ORDINALS,literal,163
+services/api/hospital_desk.py,_UNITS,literal,162
+services/api/hospital_desk.py,_compose,return,191 195 199 201 203 205 208 209
+services/api/hospital_desk.py,about,literal,876 883 886 888 890 896 899 902 903 905
+services/api/hospital_desk.py,about,return,879 883 886 892 895 899 902 903 905 906
+services/api/hospital_desk.py,about,search,882 885 887 897 900 904
+services/api/hospital_desk.py,about,template,875 883 886 899 902 903 905
+services/api/hospital_desk.py,act,handoff,925
+services/api/hospital_desk.py,act,literal,911 912 914 916 917 919 920 921 922 924 925 927 928 930 931 933 934 935 936 938 939 940 942 944 945 946 948 949 950 951 952 953
+services/api/hospital_desk.py,act,return,913 920 925 932 935 937 942 948 949 952 953 954
+services/api/hospital_desk.py,act,template,935 939 948 949 952 953
+services/api/hospital_desk.py,agreed,fullmatch,368
+services/api/hospital_desk.py,agreed,literal,368
+services/api/hospital_desk.py,agreed,return,368
+services/api/hospital_desk.py,answer_words,literal,86 90 91
+services/api/hospital_desk.py,answer_words,return,88 90 91
+services/api/hospital_desk.py,begin,literal,358 359 363
+services/api/hospital_desk.py,begin,return,364
+services/api/hospital_desk.py,cancelling,literal,1084 1086 1087 1088 1089 1091 1093 1094 1095 1096 1097 1098 1099
+services/api/hospital_desk.py,cancelling,return,1086 1089 1093 1099
+services/api/hospital_desk.py,change_consent,fullmatch,388
+services/api/hospital_desk.py,change_consent,return,388
+services/api/hospital_desk.py,change_visit,literal,1024 1025 1027 1028 1031 1033 1034 1035 1036 1038
+services/api/hospital_desk.py,change_visit,return,1039
+services/api/hospital_desk.py,change_visit,template,1025
+services/api/hospital_desk.py,check_summary,literal,796 797
+services/api/hospital_desk.py,check_summary,return,797
+services/api/hospital_desk.py,check_summary,template,796 797
+services/api/hospital_desk.py,checked_visit,literal,801 802 805 810 818 819 825 827 829
+services/api/hospital_desk.py,checked_visit,return,804 809 814 816 821 825 827 829 830
+services/api/hospital_desk.py,checked_visit,template,827
+services/api/hospital_desk.py,clarify,handoff,559
+services/api/hospital_desk.py,clarify,literal,557 559
+services/api/hospital_desk.py,clarify,return,559 561
+services/api/hospital_desk.py,clinic_of,literal,787 788
+services/api/hospital_desk.py,clinic_of,return,787
+services/api/hospital_desk.py,code_hash,literal,765 766
+services/api/hospital_desk.py,code_hash,return,765
+services/api/hospital_desk.py,code_hash,template,766
+services/api/hospital_desk.py,confirms_identity,return,446
+services/api/hospital_desk.py,converse,fullmatch,567 576 579 613 676 681 688
+services/api/hospital_desk.py,converse,handoff,572 600 629 642 667 705 720 724
+services/api/hospital_desk.py,converse,literal,567 570 571 572 573 575 576 578 585 595 600 604 606 608 609 610 612 614 619 621 623 624 626 628 629 630 631 633 634 635 636 637 638 642 645 648 649 650 651 656 657 659 664 666 667 669 670 672 674 677 678 679 680 682 683 687 690 692 693 695 699 700 701 704 705 706 707 708 709 710 715 717 719 720 723 724 726 727 729 731 733
+services/api/hospital_desk.py,converse,match,587 591
+services/api/hospital_desk.py,converse,return,572 574 578 589 597 600 604 606 607 609 612 615 619 621 629 631 634 637 642 645 648 650 654 667 669 671 674 677 679 683 687 690 692 694 698 705 713 714 720 724 726 728 730 732 734 735
+services/api/hospital_desk.py,converse,template,604 609 619 656 679 690 709
+services/api/hospital_desk.py,date_of_birth,literal,249 251 252 253 254
+services/api/hospital_desk.py,date_of_birth,return,272 273
+services/api/hospital_desk.py,digits,literal,116 117 120 121
+services/api/hospital_desk.py,digits,return,126
+services/api/hospital_desk.py,full_name,literal,286 290 293
+services/api/hospital_desk.py,full_name,match,288
+services/api/hospital_desk.py,full_name,return,289 294 295
+services/api/hospital_desk.py,greeting,literal,755 756 761
+services/api/hospital_desk.py,greeting,return,759 761
+services/api/hospital_desk.py,greeting,template,761
+services/api/hospital_desk.py,grouped,literal,341
+services/api/hospital_desk.py,grouped,return,341
+services/api/hospital_desk.py,identified,literal,740 742 743 744 747 748 749 750
+services/api/hospital_desk.py,identified,return,746 749 751
+services/api/hospital_desk.py,identified,template,747
+services/api/hospital_desk.py,identifying,literal,844 845 846
+services/api/hospital_desk.py,identifying,return,846
+services/api/hospital_desk.py,listing,literal,871
+services/api/hospital_desk.py,listing,return,871
+services/api/hospital_desk.py,listing,template,871
+services/api/hospital_desk.py,match_name,literal,323 324 327 329
+services/api/hospital_desk.py,match_name,return,332 333
+services/api/hospital_desk.py,move_prompt,literal,987 988
+services/api/hospital_desk.py,move_prompt,return,987
+services/api/hospital_desk.py,move_prompt,template,987
+services/api/hospital_desk.py,moving,fullmatch,1071
+services/api/hospital_desk.py,moving,literal,1042 1046 1047 1048 1050 1051 1053 1055 1056 1057 1058 1059 1060 1061 1063 1064 1065 1066 1067 1068 1069 1070 1072 1075 1076 1077
+services/api/hospital_desk.py,moving,return,1047 1050 1057 1059 1069 1077 1078
+services/api/hospital_desk.py,moving,template,1069 1077
+services/api/hospital_desk.py,number_word,literal,185
+services/api/hospital_desk.py,number_word,return,186
+services/api/hospital_desk.py,only_a_name,literal,424 431 434 435
+services/api/hospital_desk.py,only_a_name,match,430
+services/api/hospital_desk.py,only_a_name,return,429 433 436 437
+services/api/hospital_desk.py,only_a_name,search,435
+services/api/hospital_desk.py,pending_change,literal,399
+services/api/hospital_desk.py,pending_change,return,399
+services/api/hospital_desk.py,phone_number,literal,155 157 159
+services/api/hospital_desk.py,phone_number,return,159
+services/api/hospital_desk.py,phone_piece,fullmatch,148
+services/api/hospital_desk.py,phone_piece,literal,143 147 148
+services/api/hospital_desk.py,phone_piece,return,149 150
+services/api/hospital_desk.py,plain_answer,fullmatch,462 464 467 472 476
+services/api/hospital_desk.py,plain_answer,literal,458 460 464 466 468 469 471 472 473 475 477
+services/api/hospital_desk.py,plain_answer,return,463 465 467 470 472 474 476 478 479
+services/api/hospital_desk.py,propose_move,literal,958 963 964 965 966 968 970 971 972 974 975 977 978 979 980 981 982
+services/api/hospital_desk.py,propose_move,return,964 972 978 983
+services/api/hospital_desk.py,propose_move,template,972 978
+services/api/hospital_desk.py,purpose_of,fullmatch,418
+services/api/hospital_desk.py,purpose_of,literal,404 407 409 411 413 415 417 419
+services/api/hospital_desk.py,purpose_of,match,404
+services/api/hospital_desk.py,purpose_of,return,405 407 409 411 413 415 417 419 420
+services/api/hospital_desk.py,purpose_of,search,404 406 408 410 412 414 416 418
+services/api/hospital_desk.py,readback_yes,fullmatch,453
+services/api/hospital_desk.py,readback_yes,literal,451 452 454
+services/api/hospital_desk.py,readback_yes,return,453
+services/api/hospital_desk.py,readback_yes,template,454
+services/api/hospital_desk.py,repeat_change,literal,1002 1006 1007 1011 1013 1019 1020
+services/api/hospital_desk.py,repeat_change,return,1007 1011 1018 1020
+services/api/hospital_desk.py,repeat_change,template,1007 1011
+services/api/hospital_desk.py,retire_change,literal,392 393
+services/api/hospital_desk.py,save,literal,352 353 354
+services/api/hospital_desk.py,save,template,352 353
+services/api/hospital_desk.py,send_code,literal,770 771 772 773 774 775 777 778 779
+services/api/hospital_desk.py,send_code,return,779
+services/api/hospital_desk.py,send_code,template,770 772 773
+services/api/hospital_desk.py,session,literal,347
+services/api/hospital_desk.py,session,return,347
+services/api/hospital_desk.py,sounds,literal,304 306 309 315 317 318 319
+services/api/hospital_desk.py,sounds,return,319
+services/api/hospital_desk.py,spaced,return,337
+services/api/hospital_desk.py,spoken_numbers,literal,213 236 239
+services/api/hospital_desk.py,spoken_numbers,return,245
+services/api/hospital_desk.py,spoken_numbers,search,239
+services/api/hospital_desk.py,spoken_numbers.flush,literal,219
+services/api/hospital_desk.py,starts,literal,792
+services/api/hospital_desk.py,starts,return,792
+services/api/hospital_desk.py,turn,fullmatch,487
+services/api/hospital_desk.py,turn,handoff,488 521 522 524 526 540 542
+services/api/hospital_desk.py,turn,literal,483 488 489 492 493 495 497 501 502 503 506 508 509 510 511 518 519 520 521 522 524 526 529 530 533 534 540 542
+services/api/hospital_desk.py,turn,return,488 509 513 514 516 521 522 524 526 528 530 532 538 540 542
+services/api/hospital_desk.py,turn,search,491
+services/api/hospital_desk.py,turn,template,509
+services/api/hospital_desk.py,upcoming,literal,783
+services/api/hospital_desk.py,upcoming,return,783
+services/api/hospital_desk.py,upcoming,template,783
+services/api/hospital_desk.py,verified_visit,literal,992 993 994 997
+services/api/hospital_desk.py,verified_visit,return,998
+services/api/hospital_desk.py,visit_day,literal,834 835 839 840
+services/api/hospital_desk.py,visit_day,return,837 840
+services/api/hospital_desk.py,visit_day,template,840
+services/api/hospital_fake.py,<module>,literal,1
+services/api/hospital_fake.py,DEPARTMENTS,literal,12 13 14 15 16 17
+services/api/hospital_fake.py,DOCTORS,literal,20 21 22 23
+services/api/hospital_fake.py,Hospital.__init__,literal,30 36 37
+services/api/hospital_fake.py,Hospital.book,literal,288 290 291 292 293
+services/api/hospital_fake.py,Hospital.book,return,290 292 293
+services/api/hospital_fake.py,Hospital.cancel,literal,309 310 311 312 313
+services/api/hospital_fake.py,Hospital.cancel,return,310 314
+services/api/hospital_fake.py,Hospital.card,literal,206
+services/api/hospital_fake.py,Hospital.card,return,206
+services/api/hospital_fake.py,Hospital.desk_book,literal,61 62
+services/api/hospital_fake.py,Hospital.desk_book,return,62
+services/api/hospital_fake.py,Hospital.doctor_day,literal,259 261 262 265 266 267 268 269 270 271 272
+services/api/hospital_fake.py,Hospital.doctor_day,return,270
+services/api/hospital_fake.py,Hospital.doctor_day,template,265
+services/api/hospital_fake.py,Hospital.handle,literal,89 90 92 93 94 96 97 98 99 101 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 120 122 123 124 126 127 129 130 131 132 133 134 135 136 138 139 141 143 144 145 146 148 149 150 152 153 154 155 157 158 159 161 162 163 171 174 175 176 177 178 179 180 182 183 184 185 186 187 188 189 190 191 193 194 195 196 197 200 201 202
+services/api/hospital_fake.py,Hospital.handle,return,90 92 100 102 106 111 115 120 122 124 126 131 135 137 140 145 151 152 154 156 158 160 163 169 170 174 175 179 183 185 187 189 192 195 200 201 202
+services/api/hospital_fake.py,Hospital.handle.write,literal,165 166 167
+services/api/hospital_fake.py,Hospital.handle.write,return,167
+services/api/hospital_fake.py,Hospital.make,literal,66 67 68 69
+services/api/hospital_fake.py,Hospital.make,return,70
+services/api/hospital_fake.py,Hospital.move,literal,295 297 298 299 300 301 302 303 304
+services/api/hospital_fake.py,Hospital.move,return,298 300 305
+services/api/hospital_fake.py,Hospital.once,literal,279 284
+services/api/hospital_fake.py,Hospital.once,return,279 285
+services/api/hospital_fake.py,Hospital.overview,literal,237 238 239 240 242 243 244 245 246 247 248 249 250 251 252 253 254 255
+services/api/hospital_fake.py,Hospital.overview,return,255
+services/api/hospital_fake.py,Hospital.register,literal,53 55 56 57
+services/api/hospital_fake.py,Hospital.register,return,58
+services/api/hospital_fake.py,Hospital.reply,return,275
+services/api/hospital_fake.py,Hospital.schedule,literal,211 213 214 217 218 219 220 221 223 224 225 226 227 228 229
+services/api/hospital_fake.py,Hospital.schedule,return,229
+services/api/hospital_fake.py,Hospital.schedule,template,219
+services/api/hospital_fake.py,Hospital.set_slot,literal,49 50 51
+services/api/hospital_fake.py,Hospital.view,literal,74 75 76 77 78 79 80 81 82 83 84
+services/api/hospital_fake.py,Hospital.view,return,77
+services/api/hospital_fake.py,Hospital.view,template,77
+services/api/hospital_fake.py,Hospital.visit_of,literal,232
+services/api/hospital_fake.py,Hospital.visit_of,return,232
+services/api/hospital_link.py,<module>,literal,1
+services/api/hospital_link.py,Disabled,literal,34
+services/api/hospital_link.py,PREFIX,literal,21
+services/api/hospital_link.py,Refused,literal,26
+services/api/hospital_link.py,Unreachable,literal,38
+services/api/hospital_link.py,VISIT_TYPES,literal,22
+services/api/hospital_link.py,book,literal,258 260 264 265 266 267 268
+services/api/hospital_link.py,book,return,269
+services/api/hospital_link.py,connected,literal,45
+services/api/hospital_link.py,connected,return,45
+services/api/hospital_link.py,find,literal,278 279
+services/api/hospital_link.py,find,return,280
+services/api/hospital_link.py,follow,literal,242
+services/api/hospital_link.py,follow_changes,literal,200 202 203 205 206 207 208
+services/api/hospital_link.py,follow_changes,return,204 209
+services/api/hospital_link.py,hospital_client,return,90
+services/api/hospital_link.py,mark_off,literal,252
+services/api/hospital_link.py,patient_card,literal,70 75 78
+services/api/hospital_link.py,patient_card,read,75
+services/api/hospital_link.py,patient_card,return,73 77 80
+services/api/hospital_link.py,patient_card,template,75
+services/api/hospital_link.py,prepare,literal,126 127 129 131
+services/api/hospital_link.py,read,literal,61 62 63
+services/api/hospital_link.py,read,return,63
+services/api/hospital_link.py,refused,literal,273 274
+services/api/hospital_link.py,remember_names,literal,136 137
+services/api/hospital_link.py,request,return,58
+services/api/hospital_link.py,send,literal,94 96 98 100 101 113 114 119
+services/api/hospital_link.py,send,return,120
+services/api/hospital_link.py,send,template,119
+services/api/hospital_link.py,source,literal,51
+services/api/hospital_link.py,step,literal,213 215 216 217 225 230 232 234
+services/api/hospital_link.py,store_slots,literal,176 183
+services/api/hospital_link.py,store_slots,return,181
+services/api/hospital_link.py,switched_off,literal,247 248
+services/api/hospital_link.py,switched_off,return,248
+services/api/hospital_link.py,sync_catalogue,literal,146 147 149 150 158 159 160 161 163
+services/api/hospital_link.py,sync_slots,literal,192 194 195 196
+services/api/hospital_link.py,wrote,literal,54
+services/api/identity.py,IdentityReview,literal,13 16
+services/api/identity.py,digest,literal,20 21
+services/api/identity.py,digest,return,20
+services/api/identity.py,digest,template,21
+services/api/identity.py,issue,literal,25 26 28 29 30 31 32 33 36 37 40 43 45 46 48 50 52 55 56 58 59 65
+services/api/identity.py,issue,return,65
+services/api/identity.py,issue,template,58
+services/api/intake.py,CONFIRM,literal,4
+services/api/intake.py,EXISTING_PATIENT,literal,7
+services/api/intake.py,NEW_PATIENT,literal,5
+services/api/intake.py,PROMPTS,literal,11 12 13
+services/api/intake.py,intake_prompt,literal,20 21
+services/api/intake.py,intake_prompt,return,19 21
+services/api/intake.py,intake_prompt,template,21
+services/api/intake.py,intake_turn,fullmatch,72
+services/api/intake.py,intake_turn,literal,41 45 48 49 50 51 52 54 55 58 59 61 64 65 66 68 69 70 71 72 74 75 76 78 79 80 81 83 84 85 86 87 88 89 90 92 95 96 97 98 99 101 102
+services/api/intake.py,intake_turn,return,45 47 49 51 55 58 61 62 64 66 70 75 78 83 85 88 96 101 102
+services/api/intake.py,intake_turn,search,44 46 60 63
+services/api/intake.py,intake_turn,template,55 66
+services/api/intake.py,resume_intake,literal,25 29 31 32 34 36
+services/api/intake.py,resume_intake,return,29 34 36 37
+services/api/knowledge.py,ABSTAIN,literal,16
+services/api/knowledge.py,ELIGIBLE,literal,23
+services/api/knowledge.py,HINDI_QUERIES,literal,137 138 139 140
+services/api/knowledge.py,HINDI_STOP,literal,18
+services/api/knowledge.py,_answer,ask,123
+services/api/knowledge.py,_answer,literal,82 84 86 87 88 89 90 91 93 94 95 97 100 105 108 109 110 111 113 114 115 117 119 123 125 129 130
+services/api/knowledge.py,_answer,return,97 105 117 125 129 130
+services/api/knowledge.py,_answer,search,82
+services/api/knowledge.py,_answer,template,90 100
+services/api/knowledge.py,answer_question,aside,71 74
+services/api/knowledge.py,answer_question,literal,57 58 65 66 67 68 70 71 74
+services/api/knowledge.py,answer_question,return,62 76
+services/api/knowledge.py,ollama_tls,return,33
+services/api/knowledge.py,pick,chat,156
+services/api/knowledge.py,pick,literal,154 155 157 158 159 161 170 171 173 175
+services/api/knowledge.py,pick,return,176
+services/api/knowledge.py,seed_knowledge,literal,37 38 39 41 42 44 45 47 48 52 53 54
+services/api/knowledge.py,selection_question,fullmatch,148
+services/api/knowledge.py,selection_question,literal,145
+services/api/knowledge.py,selection_question,return,149 150
+services/api/knowledge/hospital-guide-en.json,<data>,catalogue,16 22 28 34 53 59 78 84 103 109 115 121 140 146 152 158 177 183 189 195 216 222 228 234 240 246 252 258 264 270 276
+services/api/knowledge/hospital-guide-hi.json,<data>,catalogue,16 22 28 34 53 59 78 84 103 109 115 121 140 146 152 158 177 183 189 195 216 222 228 234 240 246 252 258 264 270 276
+services/api/knowledge/outpatient-guide.json,<data>,catalogue,11 16
+services/api/leader.py,<module>,literal,1
+services/api/leader.py,CHECK,literal,22
+services/api/leader.py,RETRY,literal,21
+services/api/leader.py,hold_and_run,literal,28 31 36 41 50 51 54 56
+services/api/leader.py,hold_and_run,return,33 39 63
+services/api/leader.py,migration_lock,literal,79 80
+services/api/leader.py,run,literal,69 74
+services/api/leader.py,state,literal,23
+services/api/leader.py,state,template,23
+services/api/limits.py,<module>,literal,1
+services/api/limits.py,REFUSED,literal,31
+services/api/limits.py,calls_allowed,literal,75 78 81 84 87
+services/api/limits.py,client_address,literal,58 62
+services/api/limits.py,client_address,return,65 66 70 71
+services/api/limits.py,digest,literal,39
+services/api/limits.py,digest,return,39
+services/api/limits.py,forget,literal,91
+services/api/limits.py,forget,return,91
+services/api/limits.py,hit,literal,43 46
+services/api/limits.py,hit,return,45 50
+services/api/limits.py,setting,return,35
+services/api/limits.py,trusted,literal,54
+services/api/limits.py,trusted,return,54
+services/api/main.py,<module>,literal,179 180
+services/api/main.py,AT_CAPACITY,literal,415
+services/api/main.py,AUTOMATED,literal,1089
+services/api/main.py,AVAILABILITY,literal,1146 1147
+services/api/main.py,AVAILABILITY,template,1146
+services/api/main.py,Assistance,literal,926
+services/api/main.py,AudioCue,literal,883 884
+services/api/main.py,BOOKING_HINDI,literal,1201
+services/api/main.py,BOOKING_QUESTION,literal,1200
+services/api/main.py,BOOKING_SWITCHED_OFF,literal,1088
+services/api/main.py,BOOK_COMMAND,literal,1144
+services/api/main.py,BOOK_COMMAND,template,1144
+services/api/main.py,CLINIC_NAME,literal,1143
+services/api/main.py,CallbackAttempt,literal,672
+services/api/main.py,CallbackResult,literal,2750
+services/api/main.py,Communication,literal,3195
+services/api/main.py,Consent,literal,3162
+services/api/main.py,DEV_NO_PASSWORD,literal,181
+services/api/main.py,EXPLICIT_OFFER,literal,1239
+services/api/main.py,GUIDE_HINDI,literal,1194
+services/api/main.py,GUIDE_QUESTION,literal,1193
+services/api/main.py,GUIDE_WORDS,literal,1192
+services/api/main.py,HANDOFF_PHASES,literal,2806 2807 2808
+services/api/main.py,HEARING_ACK,literal,1208 1209 1210 1211
+services/api/main.py,HINGLISH_QUESTION,literal,1191
+services/api/main.py,Intake,literal,230 233 235 236 238 240
+services/api/main.py,LIVE_HINDI,literal,1198
+services/api/main.py,LIVE_HINDI_PHRASE,literal,1199
+services/api/main.py,LIVE_QUESTION,literal,1196
+services/api/main.py,MODEL_CALLS_PER_CALL,literal,2395
+services/api/main.py,NOT_CONFIRMED,literal,2589
+services/api/main.py,NewCallback,literal,687
+services/api/main.py,OPTIONS,literal,1136 1137
+services/api/main.py,OverlapCheck,literal,837
+services/api/main.py,POLITE_PREFIX,literal,1152
+services/api/main.py,PRIORITY,literal,3005 3006
+services/api/main.py,PUBLIC_DIRECTIONS,literal,1159
+services/api/main.py,PUBLIC_FACILITY,literal,1154
+services/api/main.py,PUBLIC_INFORMATION,literal,1180
+services/api/main.py,PUBLIC_PROCEDURE,literal,1165
+services/api/main.py,Playback,literal,815 817
+services/api/main.py,REPEAT,literal,1138
+services/api/main.py,REPEAT_FRAGMENT,literal,1206
+services/api/main.py,ReminderGuide,literal,311 312 313
+services/api/main.py,ReviewedGuide,literal,3247 3250
+services/api/main.py,SLOW_DOWN,literal,2396
+services/api/main.py,STILL_PROCESSING,literal,2591
+services/api/main.py,ScheduleAction,literal,335 336 338 340
+services/api/main.py,Supervision,literal,3102
+services/api/main.py,TURNS_PER_MINUTE,literal,2394
+services/api/main.py,URGENT_WELCOME,literal,607 609
+services/api/main.py,VisitUpdate,literal,2739
+services/api/main.py,WAITLIST_HINT,literal,1090
+services/api/main.py,WAIT_COMMANDS,literal,1139
+services/api/main.py,WITHDRAW,literal,1245
+services/api/main.py,WRONG_PATIENT,literal,1241
+services/api/main.py,_locked_turn,commit,2559
+services/api/main.py,_locked_turn,finish,2556 2558
+services/api/main.py,_locked_turn,literal,2477 2484 2487 2489 2492 2495 2498 2500 2506 2508 2509 2511 2513 2515 2517 2521 2523 2526 2537 2541 2543 2546 2554 2561 2562 2564 2566 2571 2573 2579 2583 2584 2585 2586
+services/api/main.py,_locked_turn,localize,2517 2586
+services/api/main.py,_locked_turn,reply_for,2550
+services/api/main.py,_locked_turn,return,2513 2517 2586
+services/api/main.py,_locked_turn,search,2490 2507
+services/api/main.py,accept_handoff,literal,3061 3064 3070 3071 3072 3074 3076 3080 3081 3082 3085 3086 3088 3089
+services/api/main.py,accept_handoff,return,3089
+services/api/main.py,appointment_history,literal,2692 2695 2697
+services/api/main.py,appointment_history,return,2697
+services/api/main.py,approve_reminder_guide,literal,323 326 328 330 331
+services/api/main.py,approve_reminder_guide,return,331
+services/api/main.py,archive_resolved,literal,1015
+services/api/main.py,archive_resolved,return,1015
+services/api/main.py,assistance,literal,973 977 980 981 982 983 987 988 990 991 992
+services/api/main.py,assistance,return,981 993
+services/api/main.py,audio_check,literal,888 890 893 896 900 902 903 909 910 911 914 915 916 917
+services/api/main.py,audio_check,return,902 909 911 914 917
+services/api/main.py,authorized_text,literal,964
+services/api/main.py,authorized_text,return,970
+services/api/main.py,booking_intent,chat,1000
+services/api/main.py,booking_intent,literal,1001 1002 1003 1004 1005 1007 1008 1009
+services/api/main.py,booking_intent,return,1010
+services/api/main.py,booking_progress,literal,1252 1255 1256
+services/api/main.py,booking_progress,return,1255 1256
+services/api/main.py,booking_progress,template,1255
+services/api/main.py,call_history,literal,2665 2667 2670 2672 2673
+services/api/main.py,call_history,return,2672
+services/api/main.py,call_language,literal,793 795 798 801
+services/api/main.py,call_language,return,801
+services/api/main.py,call_me_back,literal,656 658 660 662 663 664 665 666 667 668
+services/api/main.py,call_me_back,return,668
+services/api/main.py,call_progress,literal,2868 2870 2872 2877 2881 2883 2886 2887 2889 2894 2898 2905 2906 2907 2908 2909 2910 2911 2912 2913 2914
+services/api/main.py,call_progress,return,2871 2904
+services/api/main.py,call_timeline,literal,2651 2657
+services/api/main.py,call_timeline,return,2657
+services/api/main.py,call_transcript,literal,2676 2682
+services/api/main.py,call_transcript,return,2682
+services/api/main.py,call_triage_state,literal,2791 2797 2799 2802 2803
+services/api/main.py,call_triage_state,return,2794 2797 2799 2801 2802
+services/api/main.py,callback_attempt,literal,714 717
+services/api/main.py,callback_attempt,return,717
+services/api/main.py,callback_cancel,literal,727 730 731
+services/api/main.py,callback_cancel,return,731
+services/api/main.py,callback_claim,literal,708 711
+services/api/main.py,callback_claim,return,711
+services/api/main.py,callback_list,literal,690 691 695 696 697
+services/api/main.py,callback_list,return,697
+services/api/main.py,callback_new,literal,700 703 704 705
+services/api/main.py,callback_new,return,705
+services/api/main.py,callback_note,literal,720 723 724
+services/api/main.py,callback_note,return,724
+services/api/main.py,caller_access,literal,931
+services/api/main.py,caller_access,return,937
+services/api/main.py,change_visit_status,literal,2742 2746
+services/api/main.py,change_visit_status,return,2746
+services/api/main.py,choose_department,literal,1099 1100 1102
+services/api/main.py,choose_department,return,1099 1102
+services/api/main.py,clinics,literal,301 304 305
+services/api/main.py,clinics,return,304
+services/api/main.py,close_clinic_day,literal,3309 3312 3314 3315
+services/api/main.py,close_clinic_day,return,3315
+services/api/main.py,close_locked,literal,522 523 524 527
+services/api/main.py,communication,literal,3198 3200 3202 3204 3206 3207 3208 3209 3211 3213 3214 3215
+services/api/main.py,communication,return,3215
+services/api/main.py,confirmed_reply,literal,1125 1126 1129 1131 1132
+services/api/main.py,confirmed_reply,return,1133
+services/api/main.py,confirmed_reply,template,1129 1131
+services/api/main.py,current_access,literal,2772 2775 2779
+services/api/main.py,current_access,return,2779
+services/api/main.py,database_unavailable,literal,168 169 170
+services/api/main.py,database_unavailable,return,169
+services/api/main.py,deliver_due_demo_notices,literal,87 91 94 95
+services/api/main.py,desk_coverage,literal,267 268 275 276
+services/api/main.py,desk_coverage,return,275
+services/api/main.py,direct_response,fullmatch,1261 1262 1263 1264 1265 1270 1281 1288 1290 1300 1319 1323 1325 1343 1347 1348 1357 1362 1377 1379
+services/api/main.py,direct_response,literal,1260 1267 1270 1272 1279 1281 1282 1283 1284 1287 1290 1291 1292 1293 1295 1297 1299 1301 1302 1303 1305 1306 1307 1309 1311 1315 1316 1317 1319 1320 1324 1328 1329 1334 1336 1342 1344 1349 1350 1352 1353 1355 1356 1358 1359 1360 1361 1363 1366 1372 1373 1375 1377 1378 1380 1381 1383 1386 1387 1388 1389
+services/api/main.py,direct_response,return,1271 1275 1283 1286 1287 1289 1299 1302 1304 1306 1307 1309 1311 1313 1316 1318 1320 1329 1339 1344 1353 1355 1356 1360 1366 1372 1373 1374 1376 1378 1381 1388 1389 1390
+services/api/main.py,direct_response,say,1316
+services/api/main.py,direct_response,template,1299 1353 1355
+services/api/main.py,dispatch_turn,literal,948 949
+services/api/main.py,dispatch_turn,return,950 953
+services/api/main.py,dispatch_turn,search,948
+services/api/main.py,end_call,literal,564 566 568 574 582 583
+services/api/main.py,end_call,return,574 583
+services/api/main.py,events,literal,2643 2645 2646 2647 2648
+services/api/main.py,events,return,2647
+services/api/main.py,fast_answers,literal,2685 2687
+services/api/main.py,fast_answers,return,2689
+services/api/main.py,finish_callback,literal,2753
+services/api/main.py,finish_callback,return,2756
+services/api/main.py,followups,literal,3303 3306
+services/api/main.py,followups,return,3306
+services/api/main.py,free_times,literal,2837 2839 2852 2855 2856 2857 2858
+services/api/main.py,free_times,return,2843 2855
+services/api/main.py,handback,literal,3140 3143 3145 3146 3147 3148 3149 3151 3153 3154 3155
+services/api/main.py,handback,return,3155
+services/api/main.py,handle,literal,2319 2321
+services/api/main.py,handle,return,2323
+services/api/main.py,handoffs,literal,3009 3013 3022 3023 3029 3031 3032 3033 3034 3035 3036 3037 3038 3039 3041 3042 3045 3047 3048 3049 3051 3052 3053 3054 3055 3056 3057
+services/api/main.py,handoffs,return,3058
+services/api/main.py,health,literal,245 247 250 252 253
+services/api/main.py,health,return,253
+services/api/main.py,hearing_reply,ask,1231
+services/api/main.py,hearing_reply,literal,1221 1222 1223 1224 1225 1231 1233 1234 1235 1236
+services/api/main.py,hearing_reply,return,1220 1222 1224 1233 1235 1236
+services/api/main.py,hospital,literal,294 296 297 298
+services/api/main.py,hospital,return,297
+services/api/main.py,initialise_schema,literal,130
+services/api/main.py,initialise_schema,return,126
+services/api/main.py,iso,return,2833
+services/api/main.py,issue_access,literal,2766 2769
+services/api/main.py,issue_access,return,2769
+services/api/main.py,join,literal,418 419 421 422 423 424 430 431 432 435 436 437 439 441 446 447 449 450 451 452 457 459 462 464 468 474 478 482 484 485 490 492 498 499 500
+services/api/main.py,join,return,450 451 498 499
+services/api/main.py,join.digest,literal,434
+services/api/main.py,join.digest,return,434
+services/api/main.py,legacy_profile,literal,3353 3355
+services/api/main.py,legacy_profile,return,3355
+services/api/main.py,lifespan,literal,141 146
+services/api/main.py,line_waiting,literal,2720 2722 2724 2727
+services/api/main.py,line_waiting,return,2727
+services/api/main.py,list_active_calls,literal,2730 2732 2734 2735
+services/api/main.py,list_active_calls,return,2735
+services/api/main.py,locked_turn,return,2471
+services/api/main.py,metrics,literal,745 747 748 751 756 757
+services/api/main.py,metrics,return,756
+services/api/main.py,model_capped,literal,2398
+services/api/main.py,operations,literal,279 281 285 288 289 290 291
+services/api/main.py,operations,return,288
+services/api/main.py,operator,literal,185 188 192 195 197 199 202 207 208
+services/api/main.py,operator,return,192 199 210
+services/api/main.py,ordinary_since,literal,940
+services/api/main.py,outstanding_handoffs,literal,257 258 263
+services/api/main.py,outstanding_handoffs,return,263
+services/api/main.py,overlap_check,fullmatch,874
+services/api/main.py,overlap_check,literal,842 844 845 852 855 857 861 862 872 875 876 878 879
+services/api/main.py,overlap_check,return,855 861 872 876 879
+services/api/main.py,overlap_check,search,853 874
+services/api/main.py,patient_appointments,literal,360 363 367 368 369 370 373 375 376 377 378 384 386 388 389 390 392 393 394 396 399 400 402 403
+services/api/main.py,patient_appointments,return,375 393 400 402
+services/api/main.py,patient_record,literal,344 345 347 351 352 353 354 356
+services/api/main.py,patient_record,return,357
+services/api/main.py,patient_transfer,literal,2919 2921 2923 2929 2933 2935 2937 2941 2942 2950 2952 2953
+services/api/main.py,patient_transfer,return,2933 2954
+services/api/main.py,playback,literal,820 822 823 827 832 833
+services/api/main.py,playback,return,833
+services/api/main.py,process_turn,literal,2327 2335 2336
+services/api/main.py,process_turn,return,2330
+services/api/main.py,process_usage,literal,735 737 738 739 740 742
+services/api/main.py,process_usage,return,740 742
+services/api/main.py,publish_guide,literal,3255 3258 3260 3261 3263 3264 3265 3267 3270 3271
+services/api/main.py,publish_guide,return,3271
+services/api/main.py,recent_lines,return,2662
+services/api/main.py,reconcile_calls,literal,534 545
+services/api/main.py,record_consent,literal,3165 3169 3171 3172 3173 3175 3177 3178
+services/api/main.py,record_consent,return,3178
+services/api/main.py,record_identity,literal,3322 3326 3328 3331 3335 3337 3338 3339 3341 3342
+services/api/main.py,record_identity,return,3342
+services/api/main.py,recover_calls,literal,553 560
+services/api/main.py,recover_screens,literal,514 515 516
+services/api/main.py,registry_demo_mail,literal,3358 3360
+services/api/main.py,registry_demo_mail,return,3361
+services/api/main.py,registry_reviews,literal,3343
+services/api/main.py,registry_reviews,return,3345
+services/api/main.py,reminder_guides,literal,316 319
+services/api/main.py,reminder_guides,return,319
+services/api/main.py,reply_for,answer_question,1898 2026 2109
+services/api/main.py,reply_for,aside,1465 1472 1520 1523 1608 1665 1682 1698 1707 1723 1754 1771 1878 1944 1994 2083
+services/api/main.py,reply_for,ask,1941
+services/api/main.py,reply_for,fullmatch,1431 1432 1485 1513 1522 1552 1556 1577 1605 1638 1639 1641 1664 1679 1685 1705 1718 1719 1763 1764 1779 1782 1793 1795 1799 1805 1806 1819 1822 1828 1833 1834 1835 1851 1871 1889 1890 1892 1900 1902 1903 2021 2078 2254
+services/api/main.py,reply_for,literal,1393 1399 1408 1409 1411 1412 1414 1418 1419 1422 1427 1432 1435 1437 1443 1445 1446 1447 1451 1454 1456 1463 1464 1465 1466 1472 1473 1474 1480 1483 1488 1490 1492 1494 1495 1496 1499 1500 1501 1507 1508 1520 1523 1525 1527 1529 1533 1534 1550 1557 1565 1566 1571 1573 1578 1581 1594 1595 1603 1608 1609 1611 1615 1620 1625 1630 1632 1640 1645 1647 1648 1665 1666 1668 1669 1670 1671 1673 1674 1676 1678 1681 1682 1683 1686 1687 1692 1696 1697 1698 1699 1703 1704 1707 1708 1718 1723 1724 1725 1730 1731 1736 1740 1742 1743 1746 1748 1754 1755 1760 1767 1769 1771 1772 1773 1776 1781 1784 1785 1786 1788 1789 1790 1791 1792 1796 1800 1812 1821 1824 1829 1850 1852 1853 1854 1857 1863 1878 1880 1881 1886 1888 1901 1905 1911 1913 1915 1923 1924 1925 1927 1932 1933 1936 1937 1941 1942 1944 1945 1973 1977 1979 1980 1982 1983 1984 1988 1989 1994 1996 2006 2007 2013 2021 2022 2028 2031 2032 2039 2040 2041 2042 2051 2054 2057 2060 2061 2062 2063 2065 2067 2071 2077 2081 2083 2084 2087 2092 2093 2094 2096 2098 2100 2105 2109 2113 2114 2115 2117 2119 2121 2125 2129 2130 2131 2132 2133 2135 2138 2141 2142 2143 2145 2146 2147 2148 2149 2150 2151 2153 2156 2157 2159 2162 2163 2164 2170 2175 2179 2184 2188 2189 2192 2193 2194 2195 2196 2200 2201 2204 2208 2212 2214 2217 2219 2222 2224 2225 2227 2229 2230 2231 2234 2235 2238 2240 2242 2243 2244 2245 2249 2254 2256 2258 2260 2261 2263 2266 2267 2270 2272 2276 2278 2279 2281 2283 2284 2287 2288 2289 2291 2295 2297 2298 2299 2300 2301
+services/api/main.py,reply_for,match,1693 2106
+services/api/main.py,reply_for,read,1467 1609
+services/api/main.py,reply_for,reply_for,1674 2087
+services/api/main.py,reply_for,return,1401 1407 1417 1418 1422 1426 1435 1437 1446 1449 1451 1455 1459 1467 1473 1480 1483 1484 1495 1505 1508 1509 1512 1518 1521 1534 1537 1553 1557 1566 1574 1576 1578 1580 1584 1600 1609 1612 1613 1615 1626 1632 1635 1640 1644 1645 1649 1667 1672 1674 1677 1681 1684 1686 1691 1699 1702 1708 1711 1714 1717 1722 1724 1728 1735 1736 1745 1750 1751 1755 1761 1766 1772 1778 1781 1784 1787 1788 1791 1792 1794 1798 1800 1809 1812 1814 1824 1827 1831 1839 1845 1857 1860 1867 1870 1875 1879 1897 1898 1924 1945 1951 1957 1959 1962 1968 1972 1974 1995 2001 2005 2006 2009 2012 2013 2015 2020 2025 2026 2030 2053 2059 2061 2062 2074 2075 2076 2081 2084 2088 2090 2094 2098 2100 2103 2109 2112 2117 2119 2125 2130 2132 2138 2141 2145 2148 2150 2157 2158 2176 2192 2194 2200 2202 2205 2210 2212 2216 2224 2230 2231 2235 2236 2242 2244 2249 2258 2259 2260 2263 2278 2283 2287 2288 2298 2302
+services/api/main.py,reply_for,say,1473 1708 1724 1755 1772 1792 1945 2062 2084
+services/api/main.py,reply_for,search,1414 1419 1436 1482 1543 1614 1955 1956 1976 1983 1985 1989 2040 2049 2092 2105 2106 2107
+services/api/main.py,reply_for,template,2150 2151 2194 2217 2224 2231 2278 2283 2287 2291 2295 2297 2298 2301
+services/api/main.py,request_handoff,literal,1022 1024 1027 1037 1039 1040 1042 1044 1046 1048 1049 1051 1052 1054 1057 1058 1059 1061 1063 1064 1066 1067 1071 1073 1076 1078 1080 1081 1082 1084 1085
+services/api/main.py,request_handoff,return,1076 1080 1082 1084 1085
+services/api/main.py,resolve_fallback,literal,3222 3226 3228 3233 3235 3236 3237
+services/api/main.py,resolve_fallback,return,3237
+services/api/main.py,review_registry,literal,3348 3350
+services/api/main.py,review_registry,return,3350
+services/api/main.py,revoke_access,literal,2782 2785 2787
+services/api/main.py,revoke_access,return,2787
+services/api/main.py,revoke_session,literal,2713 2716 2717
+services/api/main.py,revoke_session,return,2717
+services/api/main.py,room_grant,literal,3095 3098
+services/api/main.py,room_grant,return,3098
+services/api/main.py,room_token,literal,503 504
+services/api/main.py,room_token,return,504
+services/api/main.py,run_demo_delivery,literal,103
+services/api/main.py,run_turn,literal,2342 2362 2369 2374 2375 2376 2384 2385
+services/api/main.py,run_turn,return,2359 2387
+services/api/main.py,schema_transaction,literal,110 111
+services/api/main.py,select_doctor,literal,1106 1107 1109 1113 1116 1118
+services/api/main.py,select_doctor,return,1117 1120 1121
+services/api/main.py,session,literal,2700 2702 2703 2706 2707 2708 2709
+services/api/main.py,session,return,2710
+services/api/main.py,set_record_status,literal,2759 2763
+services/api/main.py,set_record_status,return,2763
+services/api/main.py,sign_in_options,literal,214 216 218 220 221
+services/api/main.py,sign_in_options,return,218 221
+services/api/main.py,spoken_day,literal,1094
+services/api/main.py,spoken_day,return,1094
+services/api/main.py,staff_waitlist,literal,406 410
+services/api/main.py,staff_waitlist,return,412
+services/api/main.py,stale_session,literal,2306 2307
+services/api/main.py,stale_session,return,2307
+services/api/main.py,supervise,literal,3105 3109 3112 3116 3117 3118 3119 3120 3123 3124 3125 3126 3127 3128 3130 3132 3134 3135 3136 3137
+services/api/main.py,supervise,return,3137
+services/api/main.py,supervise,template,3118
+services/api/main.py,system_status,literal,760 762 764 767 769 771 772 774 775 777 779 781 785 786 788 789 790
+services/api/main.py,system_status,return,790
+services/api/main.py,transaction_slot,return,2404
+services/api/main.py,transfer_state,literal,2813 2815 2823 2825 2826 2827 2828 2829
+services/api/main.py,transfer_state,return,2827
+services/api/main.py,turn_limited,literal,2397
+services/api/main.py,turn_once,literal,2409 2416 2417 2421 2431 2432 2436
+services/api/main.py,turn_once,return,2438
+services/api/main.py,turn_outcome,commit,2623
+services/api/main.py,turn_outcome,literal,2594 2596 2602 2605 2608 2611 2613 2614 2615 2616 2617 2618 2619 2624 2627 2629 2630 2634 2639 2640
+services/api/main.py,turn_outcome,localize,2639
+services/api/main.py,turn_outcome,return,2613 2615 2624 2639 2640
+services/api/main.py,turn_outcome,say,2613 2615 2624 2640
+services/api/main.py,turn_snapshot,literal,2393
+services/api/main.py,typed_turn,literal,958
+services/api/main.py,typed_turn,return,960
+services/api/main.py,update_desk_visit,literal,3288 3291 3293 3299 3300
+services/api/main.py,update_desk_visit,return,3300
+services/api/main.py,urgent_in_line,literal,623 625 628 632 637 639 640 641 643 644 645 646 647 648
+services/api/main.py,urgent_in_line,return,646 648
+services/api/main.py,voice_controls,literal,2443 2444 2452 2454 2455 2456 2459 2460 2463 2464
+services/api/main.py,voice_controls,return,2465
+services/api/main.py,voice_transfer,literal,2957 2959 2965 2978 2979 2981 2982 2983 2985 2986 2987 2988 2991 2992 2995 2996 2997 2998 3001 3002
+services/api/main.py,voice_transfer,localize,2986 2995
+services/api/main.py,voice_transfer,return,3002
+services/api/main.py,voice_transfer,say,2991
+services/api/main.py,wait_in_line,literal,586 588 591 592 597 599 600 601 602
+services/api/main.py,wait_in_line,return,602 603
+services/api/main.py,waiting_call,literal,615 616
+services/api/main.py,waiting_call,return,620
+services/api/main.py,waiting_for,literal,2862 2864
+services/api/main.py,waiting_for,return,2864
+services/api/main.py,withdraw_consent,literal,3181 3184 3185 3187 3188 3189 3190
+services/api/main.py,withdraw_consent,return,3190
+services/api/main.py,withdraw_guide,literal,3274 3277 3278 3279 3280
+services/api/main.py,withdraw_guide,return,3280
+services/api/model_gate.py,<module>,literal,1
+services/api/model_gate.py,BREAKER_FAILURES,literal,39
+services/api/model_gate.py,BREAKER_SECONDS,literal,40
+services/api/model_gate.py,Breaker,literal,108
+services/api/model_gate.py,Breaker.allow,return,118 120 122
+services/api/model_gate.py,Breaker.cancel_trial,literal,137
+services/api/model_gate.py,Breaker.state,literal,144 145
+services/api/model_gate.py,Breaker.state,return,144 145
+services/api/model_gate.py,Busy,literal,47
+services/api/model_gate.py,DEFAULT_MODEL,literal,265
+services/api/model_gate.py,KEEP_ALIVE,literal,41
+services/api/model_gate.py,PLACES,literal,148
+services/api/model_gate.py,Places,literal,55
+services/api/model_gate.py,Places.acquire,return,72 84 88
+services/api/model_gate.py,Places.queued,return,104
+services/api/model_gate.py,STATS,literal,152
+services/api/model_gate.py,SUPPORTED,literal,266
+services/api/model_gate.py,TIMEOUT,literal,36
+services/api/model_gate.py,TURN_SECONDS,literal,38
+services/api/model_gate.py,Unavailable,literal,51
+services/api/model_gate.py,WAIT,literal,37
+services/api/model_gate.py,chat,literal,186 187 188 191 192 194 195 205 206 214 215 218 225 228 235 238 242
+services/api/model_gate.py,chat,return,229
+services/api/model_gate.py,count_shared,literal,167
+services/api/model_gate.py,deadline,literal,150
+services/api/model_gate.py,model,literal,270 272
+services/api/model_gate.py,model,return,273
+services/api/model_gate.py,percentile,return,251 252
+services/api/model_gate.py,remaining,return,182
+services/api/model_gate.py,snapshot,literal,256 259 260 261 262
+services/api/model_gate.py,snapshot,return,259
+services/api/model_gate.py,turn_budget,literal,172
+services/api/model_gate.py,warm,literal,277 280 281
+services/api/model_memory.py,<module>,literal,1 245 246
+services/api/model_memory.py,NeedModel,literal,97
+services/api/model_memory.py,NeedModel.fetch,return,108 109
+services/api/model_memory.py,SharedIntent,literal,46
+services/api/model_memory.py,VERSIONS,literal,35
+services/api/model_memory.py,ask,literal,157 159 168 169 181 182 184 185 194 197 198
+services/api/model_memory.py,ask,recall,174
+services/api/model_memory.py,ask,return,164 172 186 200 203
+services/api/model_memory.py,classify,literal,91 92
+services/api/model_memory.py,classify,return,93
+services/api/model_memory.py,decided,literal,38
+services/api/model_memory.py,deferral_unsafe,literal,207
+services/api/model_memory.py,deferral_unsafe,return,209
+services/api/model_memory.py,key,literal,120 125
+services/api/model_memory.py,key,return,126
+services/api/model_memory.py,learn,literal,147 148 149
+services/api/model_memory.py,normalise,literal,113 114
+services/api/model_memory.py,normalise,return,115
+services/api/model_memory.py,ready,literal,41
+services/api/model_memory.py,recall,literal,130 131 138 142
+services/api/model_memory.py,recall,return,134 139 141 143
+services/api/model_memory.py,screen,literal,61 70 72 75
+services/api/model_memory.py,screen,return,76 78 82
+services/api/model_memory.py,summary,literal,213 217
+services/api/model_memory.py,summary,return,217
+services/api/model_memory.py,warm,ask,236
+services/api/model_memory.py,warm,literal,221 232 236 238 239 242
+services/api/model_memory.py,warm,search,239
+services/api/model_memory.py,warm,template,242
+services/api/natural.py,<module>,literal,1 314 315
+services/api/natural.py,AFFIRM,literal,268
+services/api/natural.py,AFFIRM_HINDI,literal,276
+services/api/natural.py,AFFIRM_WORD,literal,274
+services/api/natural.py,ALIAS_RE,literal,47
+services/api/natural.py,APPOINTMENT_WORDS,literal,133
+services/api/natural.py,BOOKING_SIGNAL,literal,115
+services/api/natural.py,CHANGE_SIGNAL,literal,129
+services/api/natural.py,CHANGE_VOCAB,literal,123
+services/api/natural.py,CHOICE_FILLER,literal,79
+services/api/natural.py,CLINIC_ALIASES,literal,28 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44
+services/api/natural.py,FACILITY_SIGNAL,literal,202
+services/api/natural.py,FACILITY_VOCAB,literal,191
+services/api/natural.py,NAMED_PLACE,literal,254
+services/api/natural.py,OPTION_WORDS,literal,283
+services/api/natural.py,ORDINAL,literal,279 280 281
+services/api/natural.py,QUESTION_SIGNAL,literal,152
+services/api/natural.py,QUESTION_VOCAB,literal,145
+services/api/natural.py,REPLY_VOCAB,literal,166
+services/api/natural.py,ROUTINE_VOCAB,literal,96
+services/api/natural.py,SCHEDULE,literal,310 311
+services/api/natural.py,SPOKEN_APPOINTMENT,literal,222
+services/api/natural.py,WEEKDAYS,literal,303
+services/api/natural.py,clinic_choice,literal,85
+services/api/natural.py,clinic_choice,return,89 92
+services/api/natural.py,clinic_choice,search,87
+services/api/natural.py,facility_question,literal,213 216
+services/api/natural.py,facility_question,return,215
+services/api/natural.py,fold,literal,20 21
+services/api/natural.py,fold,return,22
+services/api/natural.py,hindi_word,literal,300
+services/api/natural.py,hindi_word,return,300
+services/api/natural.py,hindi_word,template,300
+services/api/natural.py,mentioned_clinics,literal,63
+services/api/natural.py,mentioned_clinics,return,68 74
+services/api/natural.py,mentioned_clinics,search,66 72
+services/api/natural.py,names_unknown_place,literal,258
+services/api/natural.py,names_unknown_place,return,262 263
+services/api/natural.py,offer_reply,fullmatch,292 294
+services/api/natural.py,offer_reply,literal,287 292 295
+services/api/natural.py,offer_reply,return,290 293 295 296
+services/api/natural.py,offer_reply,search,294
+services/api/natural.py,plain_question,literal,158
+services/api/natural.py,plain_question,return,160
+services/api/natural.py,plain_reply,fullmatch,185
+services/api/natural.py,plain_reply,literal,183 184 185
+services/api/natural.py,plain_reply,return,185
+services/api/natural.py,routine_booking,literal,226 229 230 233 234 236 239
+services/api/natural.py,routine_booking,return,240 242
+services/api/natural.py,routine_booking,template,230
+services/api/natural.py,routine_change,literal,137
+services/api/natural.py,routine_change,return,139
+services/api/natural.py,spelling,literal,16
+services/api/natural.py,spelling,return,16
+services/api/natural.py,surnames,return,59
+services/api/natural.py,unknown_doctor,literal,246 247 248
+services/api/natural.py,unknown_doctor,return,250 251
+services/api/natural.py,when,literal,319 322 324 326 330 332 335 336 337 338
+services/api/natural.py,when,return,339
+services/api/natural.py,when,search,322 324 326 330 332 335 337
+services/api/natural.py,when,template,330 332
+services/api/natural.py,whole,literal,52
+services/api/natural.py,whole,return,52
+services/api/natural.py,whole,template,52
+services/api/notifications.py,deliver_due,literal,22
+services/api/notifications.py,deliver_due,return,22
+services/api/notifications.py,dispatch_email,return,99
+services/api/notifications.py,email_one,literal,50 59 60 61 62 63 65 77 78 79 81 83 84 85 90 91 93
+services/api/notifications.py,email_one,return,57 73 92 94
+services/api/notifications.py,email_one,template,61 62 79 90 93
+services/api/notifications.py,guidance_text,literal,42 43
+services/api/notifications.py,guidance_text,return,42
+services/api/notifications.py,guidance_text,template,42
+services/api/notifications.py,notify_booking,literal,14 15
+services/api/notifications.py,read_inbox,literal,132 138 139 140 141
+services/api/notifications.py,read_inbox,return,138 139
+services/api/notifications.py,read_inbox,template,140
+services/api/notifications.py,reminder_status,literal,118 125 127 128
+services/api/notifications.py,reminder_status,return,125 127 128
+services/api/notifications.py,reminder_worker,literal,106 112
+services/api/notifications.py,visit_details,literal,33 38
+services/api/notifications.py,visit_details,return,38
+services/api/outreach.py,<module>,literal,1
+services/api/outreach.py,DELIVERY,literal,157
+services/api/outreach.py,Gone,literal,39
+services/api/outreach.py,HOSPITAL_KIND,literal,31
+services/api/outreach.py,INDIA,literal,29
+services/api/outreach.py,KINDS,literal,30
+services/api/outreach.py,VISIT_STATE,literal,32
+services/api/outreach.py,check,plan,216
+services/api/outreach.py,compose,literal,70 71 72 73 74 78 79 81 83 84 88 89 90 91 93 94 96
+services/api/outreach.py,compose,return,96
+services/api/outreach.py,compose,template,78 81 83 88 91 93 96
+services/api/outreach.py,due,literal,100 101 102 103 105
+services/api/outreach.py,due_at,literal,51 53
+services/api/outreach.py,due_at,return,58
+services/api/outreach.py,failed_attempt,literal,161 162 166
+services/api/outreach.py,listing,literal,231 232 233 236 238 239 240 244 245 247 248
+services/api/outreach.py,listing,return,248
+services/api/outreach.py,listing,template,233
+services/api/outreach.py,now,return,43
+services/api/outreach.py,plan,compose,119
+services/api/outreach.py,plan,literal,110 113 114 116 117 118 119 120 123 124 126 128 130
+services/api/outreach.py,plan,read,114
+services/api/outreach.py,plan,return,131
+services/api/outreach.py,refresh_delivery,literal,170 171 176 179 180
+services/api/outreach.py,refresh_delivery,read,176
+services/api/outreach.py,refresh_delivery,return,181
+services/api/outreach.py,refresh_delivery,template,176
+services/api/outreach.py,rules,literal,252 253
+services/api/outreach.py,rules,return,252
+services/api/outreach.py,send,literal,135 137 140 142 143 144 147 148 149 151
+services/api/outreach.py,send,read,142
+services/api/outreach.py,send,return,145 152
+services/api/outreach.py,send,template,142 147
+services/api/outreach.py,send_due,literal,192 195 203 207
+services/api/outreach.py,send_due,return,211
+services/api/outreach.py,skip,literal,185 186 188
+services/api/outreach.py,spoken_time,literal,63 64 65 66
+services/api/outreach.py,spoken_time,return,65 66
+services/api/outreach.py,spoken_time,template,65 66
+services/api/outreach.py,today,return,47
+services/api/outreach.py,worker,literal,226
+services/api/pager.py,<module>,literal,1
+services/api/pager.py,PHONE_AFTER,literal,21
+services/api/pager.py,REPAGE_AFTER,literal,22
+services/api/pager.py,TEXT,literal,24 25 26
+services/api/pager.py,check,literal,79 83 85 88 89
+services/api/pager.py,check,return,90
+services/api/pager.py,configured,literal,31
+services/api/pager.py,configured,return,31
+services/api/pager.py,latest,literal,41
+services/api/pager.py,latest,return,41
+services/api/pager.py,page,literal,35 36
+services/api/pager.py,reserve,literal,46 58 60 66
+services/api/pager.py,reserve,return,67
+services/api/pager.py,worker,literal,100
+services/api/pager.py,worker,return,95
+services/api/public_index.py,<module>,literal,1
+services/api/public_index.py,ARRIVAL,literal,84
+services/api/public_index.py,BILL,literal,82
+services/api/public_index.py,CANCEL,literal,77
+services/api/public_index.py,CHECK_IN,literal,85
+services/api/public_index.py,COLLECT,literal,81
+services/api/public_index.py,COLLECT_ACTION,literal,80
+services/api/public_index.py,CONTROLS,literal,73
+services/api/public_index.py,FEE,literal,67
+services/api/public_index.py,IGNORE,literal,36
+services/api/public_index.py,IN_PERSON,literal,68
+services/api/public_index.py,LIMIT,literal,54
+services/api/public_index.py,OPD,literal,83
+services/api/public_index.py,PAY,literal,86
+services/api/public_index.py,PAYMENT_FAILURE,literal,90
+services/api/public_index.py,PROCEDURE,literal,78
+services/api/public_index.py,QUERY,literal,60
+services/api/public_index.py,REPEAT_REGISTRATION,literal,70
+services/api/public_index.py,SUBJECT,literal,79
+services/api/public_index.py,SYNONYMS,literal,18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+services/api/public_index.py,TIME,literal,65
+services/api/public_index.py,VISITORS,literal,87
+services/api/public_index.py,candidates,literal,224 234 240 241 243 245 246 247
+services/api/public_index.py,candidates,return,252
+services/api/public_index.py,candidates,search,234 240 242 244
+services/api/public_index.py,closed_subject,literal,155 159 162 164 165 166 172 173 174 175 176 177
+services/api/public_index.py,closed_subject,return,160 163 168 169 171 173 175 178 179
+services/api/public_index.py,closed_subject,search,158 159 162 165 170 172 173 174 175 176
+services/api/public_index.py,detail,literal,95 96 97 98 99 100 101 102 103 104 105 106 107 108 109
+services/api/public_index.py,detail,return,99 103 107 109 110
+services/api/public_index.py,detail,search,96 97 98 100 101 102 104 105 108
+services/api/public_index.py,restricted,literal,183 188 189 190 192
+services/api/public_index.py,restricted,return,193
+services/api/public_index.py,restricted,search,189 190 193
+services/api/public_index.py,scope,literal,114 115 116 117 119 121 123 124 125 126 127 129 130 131 133 134 135 136 137 139 141 142 143 144 145 146 147 148 149 150
+services/api/public_index.py,scope,return,116 119 121 123 127 129 131 133 135 137 139 141 143 145 147 150 151
+services/api/public_index.py,scope,search,114 117 118 120 122 123 124 125 128 130 131 132 133 134 136 138 140 142 144 146 148 149
+services/api/public_index.py,sources,literal,197 200 202 204
+services/api/public_index.py,sources,return,220
+services/api/public_index.py,sources,template,200
+services/api/public_schedule.py,<module>,literal,1
+services/api/public_schedule.py,ADMIN,literal,46
+services/api/public_schedule.py,APPLY,literal,36
+services/api/public_schedule.py,ASK_TO_CHOOSE,literal,255
+services/api/public_schedule.py,BOOK_FROM_LIST,literal,252
+services/api/public_schedule.py,CLARIFY,literal,25
+services/api/public_schedule.py,DAY,literal,41 42
+services/api/public_schedule.py,EXCLUDE,literal,38
+services/api/public_schedule.py,MISSING_CHOICE,literal,98
+services/api/public_schedule.py,MORE,literal,257
+services/api/public_schedule.py,NOT_HELD,literal,26
+services/api/public_schedule.py,NO_MATCH,literal,24
+services/api/public_schedule.py,NO_TIME,literal,27
+services/api/public_schedule.py,ORDINAL,literal,43
+services/api/public_schedule.py,PART,literal,40
+services/api/public_schedule.py,PROVIDER,literal,32
+services/api/public_schedule.py,QUESTION,literal,30
+services/api/public_schedule.py,RECHECK,literal,256
+services/api/public_schedule.py,REFERENCE,literal,34
+services/api/public_schedule.py,SPECIALTIES,literal,60 61
+services/api/public_schedule.py,STALE,literal,22
+services/api/public_schedule.py,TIMING,literal,28
+services/api/public_schedule.py,WHICH,literal,23
+services/api/public_schedule.py,ZONE,literal,63
+services/api/public_schedule.py,booking_request,aside,267 277 293
+services/api/public_schedule.py,booking_request,fullmatch,264 276
+services/api/public_schedule.py,booking_request,literal,261 263 264 266 267 268 271 273 277 278 279 287 288 293 294 295
+services/api/public_schedule.py,booking_request,return,265 269 272 275 280 283 286 295 296
+services/api/public_schedule.py,booking_request,say,295
+services/api/public_schedule.py,booking_request,search,281
+services/api/public_schedule.py,clarify,aside,108
+services/api/public_schedule.py,clarify,literal,108 109
+services/api/public_schedule.py,clarify,return,110
+services/api/public_schedule.py,current,literal,67
+services/api/public_schedule.py,current,return,67
+services/api/public_schedule.py,describe,literal,121 122 123 124 141 142 143
+services/api/public_schedule.py,describe,return,115 117 120 123 133 142 144
+services/api/public_schedule.py,describe,template,123 142 143
+services/api/public_schedule.py,missing_choice,aside,102
+services/api/public_schedule.py,missing_choice,literal,102 103
+services/api/public_schedule.py,missing_choice,return,104
+services/api/public_schedule.py,render_again,literal,149 154 156 157 158
+services/api/public_schedule.py,render_again,return,151 155 156
+services/api/public_schedule.py,resolve,literal,162 164 170 175 196 198 201 203 207 208 209 214 219 224 230 235 237 238 240 242 245 246
+services/api/public_schedule.py,resolve,return,166 178 183 192 194 197 199 202 204 206 208 210 212 218 222 225 228 231 239 244 246
+services/api/public_schedule.py,resolve,search,165 171 172 173 175 176 180 196 198 200 203 207 209 224 230 237 238
+services/api/public_schedule.py,safe_vocabulary,literal,88
+services/api/public_schedule.py,safe_vocabulary,return,88
+services/api/public_schedule.py,scope,literal,73 76 78 79
+services/api/public_schedule.py,scope,return,79 80
+services/api/public_schedule.py,start,literal,300 301 306 308 315 318 325 329 333
+services/api/public_schedule.py,start,return,303 305 311 315 324 334
+services/api/public_schedule.py,write_focus,aside,92
+services/api/public_schedule.py,write_focus,literal,92 93 94 95
+services/api/reception.py,<module>,literal,1
+services/api/reception.py,CAPABILITY,literal,39
+services/api/reception.py,FOCUS,literal,30
+services/api/reception.py,GOAL,literal,27
+services/api/reception.py,RISK,literal,12
+services/api/reception.py,compose,draft,155
+services/api/reception.py,compose,literal,110 115 117 118 119 120 124 125 126 127 128 131 135 136 137 138 139 144 145 146 148 151 152 156 157 158 161 162 164 168 171 173
+services/api/reception.py,compose,return,173
+services/api/reception.py,compose,search,117 124 126
+services/api/reception.py,message,literal,80 81 82 83 84 87 88
+services/api/reception.py,message,return,86 87
+services/api/reception.py,public_read,literal,101 103 104 105
+services/api/reception.py,public_read,read,102
+services/api/reception.py,public_read,return,106
+services/api/reception.py,question,fullmatch,64 70 73
+services/api/reception.py,question,literal,58 59 60 63 64 65 66 71
+services/api/reception.py,question,return,55 62 64 73
+services/api/reception.py,question,search,61 65 66 73
+services/api/reception.py,spoken_question,literal,47 50
+services/api/reception.py,spoken_question,return,49 50
+services/api/reception_memory.py,<module>,literal,1
+services/api/reception_memory.py,ASK_AGAIN,literal,255
+services/api/reception_memory.py,ASK_DIGIT,literal,254
+services/api/reception_memory.py,DAYS,literal,23
+services/api/reception_memory.py,EDIT,literal,250 251
+services/api/reception_memory.py,GROUP,literal,61
+services/api/reception_memory.py,ORDINAL,literal,248
+services/api/reception_memory.py,PERIODS,literal,21 22
+services/api/reception_memory.py,PRIVATE,literal,25
+services/api/reception_memory.py,ROLES,literal,14 15 16 17 18 19
+services/api/reception_memory.py,UNCERTAIN,literal,24
+services/api/reception_memory.py,commit,literal,102 105 110 115 116 117 119 120 121 132 134 136 137 139 140 141 142 143 144 145 146 147 148 150 151 152 154 156 157 158 160 162 164 165 166 167 168 169 170 171 172 174 178 180 181
+services/api/reception_memory.py,commit.set_fact,literal,123 125 128
+services/api/reception_memory.py,commit.set_fact,return,126
+services/api/reception_memory.py,context,literal,185 191 196 198 200 204 208 209 210 211 212 214 215 223 227 228 230 231 232 234 235 236 237 238 243
+services/api/reception_memory.py,context,return,241
+services/api/reception_memory.py,context,search,204 212
+services/api/reception_memory.py,corrected_subject,literal,48 51 52
+services/api/reception_memory.py,corrected_subject,return,53 56
+services/api/reception_memory.py,corrected_subject,search,52
+services/api/reception_memory.py,edit_draft,fullmatch,274 278 282
+services/api/reception_memory.py,edit_draft,literal,260 265 266 269 270 275 277 278 280 282 285 289 290 291 293 294 296 298 299 302 303 306 307
+services/api/reception_memory.py,edit_draft,return,261 271 273 276 279 283 292 295 300 304 307
+services/api/reception_memory.py,edit_draft,template,307
+services/api/reception_memory.py,group_request,literal,68
+services/api/reception_memory.py,group_request,return,67
+services/api/reception_memory.py,group_request,search,67
+services/api/reception_memory.py,labels,return,32
+services/api/reception_memory.py,multiple_requests,literal,76
+services/api/reception_memory.py,multiple_requests,return,74 75
+services/api/reception_memory.py,multiple_requests,search,76
+services/api/reception_memory.py,note_preferences,literal,82 84 88 89 90 91 92 94
+services/api/reception_memory.py,note_preferences,search,89
+services/api/reception_memory.py,preferences,literal,36 40
+services/api/reception_memory.py,preferences,return,39 43 44
+services/api/reception_memory.py,snapshot,literal,98
+services/api/reception_memory.py,snapshot,return,98
+services/api/record_status.py,OPTIONS,literal,14
+services/api/record_status.py,SYSTEMS,literal,41
+services/api/record_status.py,StatusUpdate,literal,18 19
+services/api/record_status.py,read_status,literal,86 89 90 91 92 93
+services/api/record_status.py,read_status,return,91 93
+services/api/record_status.py,read_status,template,89 91 93
+services/api/record_status.py,record_update,literal,32 33 34 35 38
+services/api/record_status.py,requested_record,literal,23 24 25 26
+services/api/record_status.py,requested_record,return,24 26 27
+services/api/record_status.py,requested_record,search,23 25
+services/api/record_status.py,status_for_visit,literal,46 48 49 51 54 55 58 61 62 63 65 69 70 71 72 74 75 77 80 81 82
+services/api/record_status.py,status_for_visit,return,54 81
+services/api/record_status.py,status_for_visit,template,49
+services/api/redact.py,<module>,literal,1
+services/api/redact.py,DATES,literal,26 27 28 29
+services/api/redact.py,DATES,template,26
+services/api/redact.py,DEVANAGARI,literal,16
+services/api/redact.py,DIGIT_WORDS,literal,17
+services/api/redact.py,EMAIL,literal,35
+services/api/redact.py,HIDDEN,literal,15
+services/api/redact.py,MONTH,literal,23
+services/api/redact.py,RUN,literal,32
+services/api/redact.py,YEAR,literal,24
+services/api/redact.py,_number,literal,39 40 42 47 49 50
+services/api/redact.py,_number,return,45 47 49 50
+services/api/redact.py,_spoken_digits,literal,54 58 59 62 72 74
+services/api/redact.py,_spoken_digits,return,80
+services/api/redact.py,_spoken_digits,search,72
+services/api/redact.py,redact,literal,84 89 90 91 94 96 98 100 102 103 104
+services/api/redact.py,redact,return,87 91 94 96 98 100 103 106
+services/api/redact.py,redact,search,90
+services/api/redact.py,spoken_back,literal,110 112 113
+services/api/redact.py,spoken_back,return,113
+services/api/registry.py,<module>,literal,1
+services/api/registry.py,Code,literal,77
+services/api/registry.py,Decision,literal,81
+services/api/registry.py,Details.address,fullmatch,45
+services/api/registry.py,Details.address,literal,41 46 51 53
+services/api/registry.py,Details.address,return,54
+services/api/registry.py,Details.birthday,literal,56 60
+services/api/registry.py,Details.birthday,return,61
+services/api/registry.py,Details.name,literal,33 38
+services/api/registry.py,Details.name,return,39
+services/api/registry.py,EMAIL,literal,23
+services/api/registry.py,LOOKUP,literal,24
+services/api/registry.py,REGISTER,literal,25
+services/api/registry.py,Start,literal,67
+services/api/registry.py,TOKEN,literal,22
+services/api/registry.py,bind,literal,243
+services/api/registry.py,bind,return,246
+services/api/registry.py,candidates,literal,111 116 119 120 121 122 123
+services/api/registry.py,candidates,return,125
+services/api/registry.py,code_hash,literal,102
+services/api/registry.py,code_hash,return,102
+services/api/registry.py,code_hash,template,102
+services/api/registry.py,decide,literal,279 282 285 287 288 289 290 291 292 293 294 295 296 297 298 299 301 302 304
+services/api/registry.py,decide,return,304
+services/api/registry.py,delivery_channel,literal,199 201
+services/api/registry.py,delivery_channel,return,201
+services/api/registry.py,demo_mail,literal,324 328
+services/api/registry.py,demo_mail,return,329
+services/api/registry.py,enroll,literal,309 312 313 314 318 319
+services/api/registry.py,enroll,return,319
+services/api/registry.py,get_request,fullmatch,138
+services/api/registry.py,get_request,literal,139 140 143
+services/api/registry.py,get_request,return,144
+services/api/registry.py,hashed,return,98
+services/api/registry.py,issue,literal,129 130 132
+services/api/registry.py,issue,template,129
+services/api/registry.py,link_call,literal,251 252 253 257 258 262 263 264 265
+services/api/registry.py,link_call,return,265
+services/api/registry.py,lock_registry,literal,107
+services/api/registry.py,name_key,literal,93 94
+services/api/registry.py,name_key,return,93
+services/api/registry.py,public,literal,148 149 150 151 152 154 155 156
+services/api/registry.py,public,return,150 152 155 156
+services/api/registry.py,reviews,literal,270 273
+services/api/registry.py,reviews,return,274
+services/api/registry.py,start,fullmatch,161
+services/api/registry.py,start,literal,159 161 162 166 168 172 173 175 180 181 184 186 188 189 190 191 193 194
+services/api/registry.py,start,return,167 191 196
+services/api/registry.py,status,literal,204
+services/api/registry.py,status,return,207
+services/api/registry.py,verify,literal,210 215 217 218 219 222 223 225 227 228 229 231 232 233 234 236 237 239 240
+services/api/registry.py,verify,return,216 222 229 240
+services/api/registry_mail.py,<module>,literal,1
+services/api/registry_mail.py,channel,literal,13
+services/api/registry_mail.py,channel,return,13
+services/api/registry_mail.py,delivery_worker,literal,58
+services/api/registry_mail.py,dispatch,literal,27 29 31 39 40 41 42 46 47 49
+services/api/registry_mail.py,dispatch,return,30 36 48 50
+services/api/registry_mail.py,dispatch,template,42
+services/api/registry_mail.py,send_message,literal,17 18 20 21
+services/api/resume.py,<module>,literal,1
+services/api/resume.py,CARRIED,literal,12
+services/api/resume.py,DONE_KINDS,literal,66
+services/api/resume.py,DROPPED,literal,133 134
+services/api/resume.py,FINISHED,literal,11
+services/api/resume.py,FIRST_HINT,literal,13 14
+services/api/resume.py,FRESH,literal,15
+services/api/resume.py,OVER,literal,32
+services/api/resume.py,PROMPT,literal,34 35
+services/api/resume.py,STAFF_AGAIN,literal,39 40 41 42
+services/api/resume.py,WINDOW,literal,9
+services/api/resume.py,accept,literal,185 186
+services/api/resume.py,accept,return,184 187
+services/api/resume.py,after_verification,literal,191 192 200 201 202 209
+services/api/resume.py,after_verification,return,194 200 210
+services/api/resume.py,caller_key,literal,24 25 27 28
+services/api/resume.py,caller_key,return,27 28
+services/api/resume.py,carry,literal,127 129
+services/api/resume.py,carry,return,130
+services/api/resume.py,digest,literal,19 20
+services/api/resume.py,digest,return,20
+services/api/resume.py,earlier,return,110 114 118
+services/api/resume.py,finished_before,literal,81
+services/api/resume.py,finished_before,return,80 81
+services/api/resume.py,finished_words,literal,87 88 89
+services/api/resume.py,finished_words,return,87
+services/api/resume.py,first_time,literal,122
+services/api/resume.py,first_time,return,122
+services/api/resume.py,forget,literal,165
+services/api/resume.py,late_offer,handoff,150
+services/api/resume.py,late_offer,literal,138 139 154 155 156
+services/api/resume.py,late_offer,return,150 155 156
+services/api/resume.py,latest,literal,70 71
+services/api/resume.py,latest,return,71
+services/api/resume.py,pending,literal,160
+services/api/resume.py,pending,return,160
+services/api/resume.py,source,literal,96 100
+services/api/resume.py,source,return,96
+services/api/resume.py,source,template,96
+services/api/resume.py,staff_again,literal,59 61 62 63
+services/api/resume.py,staff_again,return,63
+services/api/resume.py,valid_origin,literal,170
+services/api/resume.py,valid_origin,return,173 176 178
+services/api/resume.py,waiting_for_staff,literal,47 49 52
+services/api/resume.py,waiting_for_staff,return,49
+services/api/resume.py,waiting_for_staff,template,49
+services/api/retention.py,<module>,literal,1 70 71
+services/api/retention.py,REMOVED,literal,15
+services/api/retention.py,days,literal,19
+services/api/retention.py,days,return,19
+services/api/retention.py,run,return,67
+services/api/retention.py,sweep,literal,23 25 31 32 35 37 39 41 43
+services/api/retention.py,sweep,return,46
+services/api/retention.py,worker,literal,54
+services/api/returning.py,DIGITS,literal,18
+services/api/returning.py,INBOX,literal,17
+services/api/returning.py,RESUME,literal,16
+services/api/returning.py,VERIFY,literal,15
+services/api/returning.py,VISIT_REQUEST,literal,13
+services/api/returning.py,offer_cancellation,literal,26 27 28 32 35 36
+services/api/returning.py,offer_cancellation,return,27 35 36
+services/api/returning.py,offer_cancellation,template,36
+services/api/returning.py,return_turn,literal,40 44 46 47 48 49 54 56 57 58 59 62 66 71 73 75 77 79 80 81 82 83 84 85 86 93 95 100 101 104 106 107 108 110 112 114 116 117 118 119 120 121 123 125 126 140 141 143 148 150 151 152 153 155 159 160 161 162 163 165 167 168 169 170 174 176 177 178 179 180 181 183 185 186 187 190 191 193 196 197 200 201 204 206 207 209 210 212 213 214 217 218 219 220 235 236 238 239 240 241 242 243 244 247 248 249 252 255 256 257 258 260 263 265 266 267 268 269 270 273 279 280 282
+services/api/returning.py,return_turn,return,53 56 60 66 101 109 111 113 115 119 120 122 124 143 151 160 162 164 166 169 174 179 181 183 186 187 189 190 192 195 196 198 200 202 204 207 208 210 212 214 220 238 241 244 248 255 256 258 259 263 266 268 270 279 282
+services/api/returning.py,return_turn,search,40 41 42 44 45 52 58 167 213 257
+services/api/returning.py,return_turn,template,143 241 248 255 268 282
+services/api/returning.py,return_turn.write,literal,224
+services/api/returning.py,return_turn.write,return,233 234
+services/api/returning.py,spoken,literal,22
+services/api/returning.py,spoken,return,22
+services/api/routing.py,<module>,literal,1
+services/api/routing.py,ASKS_FOR_STAFF,literal,85
+services/api/routing.py,AUTOMATED,literal,79
+services/api/routing.py,CLINICAL,literal,57
+services/api/routing.py,CLINICAL_QUESTION,literal,60
+services/api/routing.py,INJURY,literal,56
+services/api/routing.py,INJURY,template,56
+services/api/routing.py,LIMB,literal,55
+services/api/routing.py,NEGATION,literal,94
+services/api/routing.py,STAFF,literal,49
+services/api/routing.py,URGENT,literal,8
+services/api/routing.py,asks_if_automated,literal,90
+services/api/routing.py,asks_if_automated,return,91
+services/api/routing.py,asks_if_automated,search,91
+services/api/routing.py,handoff_reason,literal,98 102 105 107 109
+services/api/routing.py,handoff_reason,return,100 102 105 107 109 110
+services/api/routing.py,handoff_reason,search,104 106 108
+services/api/safety.py,ADMIN_COMMANDS,literal,17 18 19 20 21
+services/api/safety.py,DENIAL,literal,6
+services/api/safety.py,DIGITS,literal,15
+services/api/safety.py,DISTRESS,literal,10
+services/api/safety.py,HUMAN,literal,14
+services/api/safety.py,screening_text,literal,26 27 29
+services/api/safety.py,screening_text,return,30
+services/api/seed_calls.py,<module>,literal,1 244 245
+services/api/seed_calls.py,API,literal,27
+services/api/seed_calls.py,Call.__init__,literal,60 62 64 66
+services/api/seed_calls.py,Call.end,literal,77 79 80 81 83 88 96 97 98 99 101 102
+services/api/seed_calls.py,Call.end,template,99
+services/api/seed_calls.py,Call.end.shifted,return,95
+services/api/seed_calls.py,Call.say,literal,69 70 72 73
+services/api/seed_calls.py,Call.say,return,74
+services/api/seed_calls.py,Call.say,template,73
+services/api/seed_calls.py,HINDI,literal,29
+services/api/seed_calls.py,INDIA,literal,26
+services/api/seed_calls.py,MONTHS_HI,literal,30
+services/api/seed_calls.py,WORDS,literal,28
+services/api/seed_calls.py,at,return,56
+services/api/seed_calls.py,caller,literal,39 41 42 43 44
+services/api/seed_calls.py,caller,return,42
+services/api/seed_calls.py,caller,template,43 44
+services/api/seed_calls.py,hospital_db,literal,34 35
+services/api/seed_calls.py,hospital_db,return,34
+services/api/seed_calls.py,latest_code,literal,49 51
+services/api/seed_calls.py,latest_code,return,51
+services/api/seed_calls.py,latest_code,search,51
+services/api/seed_calls.py,remove,literal,207 209 211 214 220 223 238 239 240 241
+services/api/seed_calls.py,remove,return,212
+services/api/seed_calls.py,remove,template,220 241
+services/api/seed_calls.py,remove.purge,literal,230 235 237
+services/api/seed_calls.py,remove.purge,return,232
+services/api/seed_calls.py,remove.purge,template,235 237
+services/api/seed_calls.py,seed,literal,133 134 137 140 141 142 143 144 147 148 149 150 153 156 157 158 159 160 163 166 168 169 172 174 175 176 177 178 179 182 185 186 187 188 190 193 195 196 199 201 203
+services/api/seed_calls.py,seed,return,135
+services/api/seed_calls.py,seed,say,140 141 142 143 144 149 150 156 157 158 159 160 168 169 175 176 177 178 179 185 186 187 188 189 190 195 196 201
+services/api/seed_calls.py,urgent_call,literal,106 108 109 111 114 115 117 122 123 124 125 126 128
+services/api/speech_rules.py,<module>,literal,1
+services/api/speech_rules.py,BREATH,literal,87
+services/api/speech_rules.py,BROKEN_SPEECH,literal,118
+services/api/speech_rules.py,CHEST,literal,83
+services/api/speech_rules.py,CONTACT,literal,28
+services/api/speech_rules.py,COUGH,literal,19
+services/api/speech_rules.py,COUGH_ONLY,literal,21
+services/api/speech_rules.py,COUGH_ONLY,template,21
+services/api/speech_rules.py,DENIED_ONLY,literal,37
+services/api/speech_rules.py,IN,literal,84
+services/api/speech_rules.py,KEEP_VISIT,literal,61
+services/api/speech_rules.py,MIXED_URGENT,literal,91 95 98 99 100 101
+services/api/speech_rules.py,MIXED_URGENT,template,91
+services/api/speech_rules.py,NO,literal,85
+services/api/speech_rules.py,PAIN,literal,86
+services/api/speech_rules.py,UNCERTAIN_WARNING,literal,124
+services/api/speech_rules.py,UNCLEAR_DENIAL,literal,69
+services/api/speech_rules.py,mixed_urgent,fullmatch,156
+services/api/speech_rules.py,mixed_urgent,literal,160
+services/api/speech_rules.py,mixed_urgent,return,157 161
+services/api/speech_rules.py,mixed_urgent,search,161
+services/api/speech_rules.py,mixed_urgent,template,160
+services/api/speech_rules.py,review_only,fullmatch,74 76
+services/api/speech_rules.py,review_only,literal,75 77
+services/api/speech_rules.py,review_only,return,75 77 78
+services/api/speech_rules.py,surface,literal,9 12 13
+services/api/speech_rules.py,surface,return,13
+services/api/speech_rules.py,uncertain_warning,fullmatch,151
+services/api/speech_rules.py,uncertain_warning,return,151
+services/api/spoken_reply.py,<module>,literal,1
+services/api/spoken_reply.py,COST,literal,116
+services/api/spoken_reply.py,FACILITIES,literal,118
+services/api/spoken_reply.py,GAPS,literal,286 287 288 289 290 291 292 293 294 295
+services/api/spoken_reply.py,HOURS,literal,114
+services/api/spoken_reply.py,PublicFacts,literal,77
+services/api/spoken_reply.py,PublicFacts.get,literal,86
+services/api/spoken_reply.py,PublicFacts.get,return,91 110
+services/api/spoken_reply.py,QUALIFIED,literal,117
+services/api/spoken_reply.py,WHERE,literal,115
+services/api/spoken_reply.py,compose,ask,274
+services/api/spoken_reply.py,compose,fullmatch,277
+services/api/spoken_reply.py,compose,literal,222 228 230 231 232 234 238 239 240 241 242 243 250 251 252 253 254 255 257 258 259 260 261 262 263 264 265 266 267 268 269 271 274 275 276 277 278
+services/api/spoken_reply.py,compose,return,279 280
+services/api/spoken_reply.py,compose,template,231
+services/api/spoken_reply.py,compose.generate,draft,273
+services/api/spoken_reply.py,compose.generate,literal,273
+services/api/spoken_reply.py,compose.generate,return,273
+services/api/spoken_reply.py,finish,aside,419 424
+services/api/spoken_reply.py,finish,compose,448
+services/api/spoken_reply.py,finish,literal,362 364 365 366 367 368 369 374 375 376 381 382 383 384 386 387 388 391 394 395 397 401 407 409 415 417 419 420 421 422 424 425 426 429 431 432 433 440 441 443 444 445 450 451 453 454 455 456 457 460 462
+services/api/spoken_reply.py,finish,return,371 377 402 411 421 426 430 434 437 445 446 452 455 458 461 463
+services/api/spoken_reply.py,finish,say,421 426
+services/api/spoken_reply.py,finish,search,381 392 416 422 429
+services/api/spoken_reply.py,finish,template,407
+services/api/spoken_reply.py,focus_of,literal,123 125 127 128
+services/api/spoken_reply.py,focus_of,return,123 125 127 128
+services/api/spoken_reply.py,focus_of,search,122 124 125 126
+services/api/spoken_reply.py,missing,ask,335
+services/api/spoken_reply.py,missing,fullmatch,336
+services/api/spoken_reply.py,missing,literal,302 303 304 305 306 307 308 309 310 314 318 321 322 325 326 329 335 337 339 341 345 346 347 348 354 355 356 357
+services/api/spoken_reply.py,missing,return,312 358
+services/api/spoken_reply.py,missing,say,318
+services/api/spoken_reply.py,missing,search,301 302
+services/api/spoken_reply.py,missing.generate,draft,331
+services/api/spoken_reply.py,missing.generate,literal,331 332
+services/api/spoken_reply.py,missing.generate,return,331
+services/api/spoken_reply.py,realize,fullmatch,179 183 184 199
+services/api/spoken_reply.py,realize,literal,161 162 164 165 169 170 171 172 173 174 176 177 178 179 181 182 183 184 186 187 189 190 191 192 193 194 195 196 197 200 201 202 204 205 206 209 210 212
+services/api/spoken_reply.py,realize,return,212
+services/api/spoken_reply.py,realize,search,200 202
+services/api/spoken_reply.py,realize,template,179 183 184 189 190 191 196 197
+services/api/spoken_reply.py,repeated,literal,151
+services/api/spoken_reply.py,repeated,return,142 147 149 150
+services/api/spoken_reply.py,semantic,literal,132 133 134 135 136
+services/api/spoken_reply.py,semantic,return,137
+services/api/spoken_reply.py,semantic,search,137
+services/api/spoken_reply.py,split_fact,fullmatch,38 40 49 51 55 59 63 67
+services/api/spoken_reply.py,split_fact,literal,34 35 36 38 40 43 44 45 46 47 49 51 53 54 55 57 58 59 61 62 63 65 66 67 69 70 71 72
+services/api/spoken_reply.py,split_fact,return,44 46 53 57 61 65 69 72 73
+services/api/staff_stream.py,<module>,literal,1
+services/api/staff_stream.py,CURSOR,literal,21
+services/api/staff_stream.py,SHOWN,literal,25 26 27 28 29 30 31 32 33 35 36 37 38 39
+services/api/staff_stream.py,booking_rows,literal,69 70 71 72 74
+services/api/staff_stream.py,booking_rows,return,69
+services/api/staff_stream.py,call_frames,literal,84 85
+services/api/staff_stream.py,call_frames,return,85
+services/api/staff_stream.py,cursor_id,literal,58
+services/api/staff_stream.py,cursor_id,return,58
+services/api/staff_stream.py,cursor_id,template,58
+services/api/staff_stream.py,parse,fullmatch,62
+services/api/staff_stream.py,parse,return,63
+services/api/staff_stream.py,sse,literal,124 125
+services/api/staff_stream.py,sse,return,124
+services/api/staff_stream.py,sse,template,124 125
+services/api/staff_stream.py,staff_frames,literal,90 93 94 97 98 105 106 108 116
+services/api/staff_stream.py,staff_frames,return,101 105 120
+services/api/staff_stream.py,stream,literal,140 150
+services/api/staff_stream.py,stream,return,144 148
+services/api/staff_stream.py,tick,literal,134
+services/api/staff_stream.py,tick,return,135 136
+services/api/staff_stream.py,timeline,literal,155 156 158 160 162 163 164 165
+services/api/staff_stream.py,timeline,return,157 163
+services/api/staff_stream.py,visible,literal,54
+services/api/staff_stream.py,visible,return,54
+services/api/staff_stream.py,visible_detail,literal,46 48
+services/api/staff_stream.py,visible_detail,return,49
+services/api/triage.py,<module>,literal,1
+services/api/triage.py,ABSENT_SECONDS,literal,78
+services/api/triage.py,RECONNECT_SECONDS,literal,20
+services/api/triage.py,RELEASE,literal,23
+services/api/triage.py,TIMEOUT_SECONDS,literal,19
+services/api/triage.py,UNCLEAR,literal,27
+services/api/triage.py,absent_browsers,literal,200
+services/api/triage.py,absent_browsers,return,215
+services/api/triage.py,absent_browsers.absent,literal,207
+services/api/triage.py,absent_browsers.absent,return,209 211 212
+services/api/triage.py,assign,literal,31 34 39 40 41 42 44
+services/api/triage.py,assign,return,38
+services/api/triage.py,claim_media,literal,53 57 58 59 60
+services/api/triage.py,claim_media,return,62
+services/api/triage.py,claim_media,template,58
+services/api/triage.py,disconnect_retired,literal,195
+services/api/triage.py,disconnect_retired,return,193
+services/api/triage.py,inspect_assignment,return,148
+services/api/triage.py,inspect_connection,literal,103 117 124 126 129 131 135 137
+services/api/triage.py,inspect_connection,return,115 133 138
+services/api/triage.py,inspect_observer,literal,167 169 173 176
+services/api/triage.py,inspect_observer,return,156 163 165 171
+services/api/triage.py,inspect_routine,literal,143
+services/api/triage.py,inspect_routine,return,144
+services/api/triage.py,may_accept,literal,72 73
+services/api/triage.py,may_accept,return,73
+services/api/triage.py,microphone_connected,literal,85
+services/api/triage.py,microphone_connected,return,88 93 94 96
+services/api/triage.py,monitor,literal,240 245
+services/api/triage.py,participant_id,literal,48 49
+services/api/triage.py,participant_id,return,49
+services/api/triage.py,refresh,literal,220 223 228
+services/api/triage.py,remove_from_room,return,184 186 187
+services/api/triage.py,status,literal,67 68
+services/api/triage.py,status,return,67 68
+services/api/visits.py,ARRIVAL,literal,10
+services/api/visits.py,FOLLOW_UP,literal,12
+services/api/visits.py,NOT_REACHED,literal,118
+services/api/visits.py,PASSED_ON,literal,119
+services/api/visits.py,QUEUE,literal,11
+services/api/visits.py,VISIT_PURPOSES,literal,13
+services/api/visits.py,callback_summary,literal,17 18
+services/api/visits.py,callback_summary,return,18
+services/api/visits.py,close_callback,literal,124 127 128 130 132 133 134 138 139 140 142 143 145 147 149 150 151 152 153 154 155
+services/api/visits.py,close_callback,return,132 142 151 155
+services/api/visits.py,close_callback,template,143
+services/api/visits.py,follow_up_turn,literal,41 44 45 46 48 50 51 52 53 54 55 56 58 59 60 61 62
+services/api/visits.py,follow_up_turn,return,44 45 48 52 54 59 61 62
+services/api/visits.py,migrate_callbacks,literal,33 36
+services/api/visits.py,request_callback,literal,22 26
+services/api/visits.py,request_callback,return,25 29
+services/api/visits.py,update_visit,literal,107 109 112 113 114
+services/api/visits.py,update_visit,return,111
+services/api/visits.py,visit_turn,literal,66 72 74 75 76 79 81 82 83 86 87 89 90 91 92 94 95 96 97 99 100 101 102 103
+services/api/visits.py,visit_turn,return,72 76 80 82 87 89 92 97 102 103
+services/api/visits.py,visit_turn,search,75 90 93
+services/api/visits.py,visit_turn,template,82 86 87 102 103
+services/api/waitlist.py,<module>,literal,1
+services/api/waitlist.py,BookingUnknown,literal,10
+services/api/waitlist.py,BookingUnknown.__init__,template,13
+services/api/waitlist.py,MATCH,literal,16
+services/api/waitlist.py,adopt,literal,157 165 166 169 170 172 173 174 178 179 180
+services/api/waitlist.py,adopt,return,162 164 172 181
+services/api/waitlist.py,attempt,literal,77 78 84 93 94 97 98
+services/api/waitlist.py,attempt,return,99
+services/api/waitlist.py,book,literal,112 113 115 116 149 150 151
+services/api/waitlist.py,book,return,153
+services/api/waitlist.py,book.insert,literal,119
+services/api/waitlist.py,book.insert,return,129
+services/api/waitlist.py,book.write,literal,137
+services/api/waitlist.py,book.write,return,139 144
+services/api/waitlist.py,choices,literal,51
+services/api/waitlist.py,choices,return,56
+services/api/waitlist.py,enroll,literal,65
+services/api/waitlist.py,ensure_slots,literal,22
+services/api/waitlist.py,entry,literal,60
+services/api/waitlist.py,entry,return,60
+services/api/waitlist.py,notify,literal,103 109
+services/api/waitlist.py,perform,literal,71
+services/api/waitlist.py,perform,return,74
+services/api/waitlist.py,refresh,literal,30 31 38 45
+services/voice/acoustics.py,<module>,literal,1
+services/voice/acoustics.py,Classifier.__init__,literal,28 30 33 34
+services/voice/acoustics.py,Classifier.__init__,read,30
+services/voice/acoustics.py,Classifier.measure,literal,38
+services/voice/acoustics.py,Classifier.measure,return,41 44
+services/voice/acoustics.py,LIMITS,literal,48 49
+services/voice/acoustics.py,MODEL_SHA,literal,17
+services/voice/acoustics.py,MODEL_URL,literal,16
+services/voice/acoustics.py,Monitor,literal,91
+services/voice/acoustics.py,Monitor.attach,read,109
+services/voice/acoustics.py,Monitor.attach,return,105
+services/voice/acoustics.py,Monitor.close,literal,121
+services/voice/acoustics.py,Monitor.read,literal,142 153
+services/voice/acoustics.py,Monitor.start,literal,115
+services/voice/acoustics.py,Pattern.sample,literal,67 69 82 83
+services/voice/acoustics.py,Pattern.sample,return,71 87
+services/voice/decode_ahead.py,<module>,literal,1
+services/voice/decode_ahead.py,DecodeAhead,literal,11
+services/voice/decode_ahead.py,DecodeAhead.stream,return,21
+services/voice/decode_ahead.py,_Stream.__aiter__,literal,58 61 63 71
+services/voice/decode_ahead.py,_Stream.__getattr__,return,52
+services/voice/decode_ahead.py,_local,literal,28
+services/voice/decode_ahead.py,_local,return,26 29
+services/voice/decode_ahead.py,same_speech,literal,33
+services/voice/decode_ahead.py,same_speech,return,36 40
+services/voice/free_speech.py,<module>,literal,1
+services/voice/free_speech.py,ExhaustedKey,literal,26
+services/voice/free_speech.py,FreeSpeech,literal,59
+services/voice/free_speech.py,FreeSpeech.__init__,literal,60 63 67 71 75 77
+services/voice/free_speech.py,FreeSpeech.recognize,literal,85 86 138 140 149 151 152
+services/voice/free_speech.py,FreeSpeech.recognize,return,89 105 107 115 117 137 141 154
+services/voice/free_speech.py,FreeSpeech.recognize,template,151
+services/voice/free_speech.py,HINDI_WORD,literal,18
+services/voice/free_speech.py,hindi_context,return,22
+services/voice/free_speech.py,pause_key,literal,30 32
+services/voice/free_speech.py,reserve,literal,38 39 42 43 45 51 52 53
+services/voice/free_speech.py,reserve,return,40 50 55
+services/voice/hinglish.py,<module>,literal,1
+services/voice/hinglish.py,CHECKSUMS,literal,10 11 12 13
+services/voice/hinglish.py,COMMAND,literal,24
+services/voice/hinglish.py,DIRECT_HINDI,literal,59
+services/voice/hinglish.py,HINDI_CUES,literal,65
+services/voice/hinglish.py,KEEP,literal,20
+services/voice/hinglish.py,LOAN_SOUND,literal,74
+services/voice/hinglish.py,MixedSpeech.__init__,literal,82 83 84 86 87 88
+services/voice/hinglish.py,MixedSpeech.transcribe,return,102
+services/voice/hinglish.py,SENSITIVE,literal,31
+services/voice/hinglish.py,SHORT_ACTION,literal,40
+services/voice/hinglish.py,URL,literal,7
+services/voice/hinglish.py,protected,fullmatch,51
+services/voice/hinglish.py,protected,literal,51
+services/voice/hinglish.py,protected,return,48 50 52 53
+services/voice/hinglish.py,protected,search,53
+services/voice/hinglish.py,public_reading,fullmatch,107
+services/voice/hinglish.py,public_reading,literal,106 123 130 139 143 149
+services/voice/hinglish.py,public_reading,return,108 110 117 119 124 126 131 133 142 144 146 150 151
+services/voice/hinglish.py,public_reading,search,109 116 118 132 139
+services/voice/local_speech.py,<module>,literal,1
+services/voice/local_speech.py,BREATHLESS,literal,38
+services/voice/local_speech.py,CLIPPED,literal,28
+services/voice/local_speech.py,ENGLISH_TIME,literal,250
+services/voice/local_speech.py,FRAGMENT,literal,26
+services/voice/local_speech.py,IndicHindi,literal,107
+services/voice/local_speech.py,IndicHindi.__init__,literal,112
+services/voice/local_speech.py,IndicHindi.transcribe,return,119
+services/voice/local_speech.py,LocalRecognizer.__init__,literal,278 283
+services/voice/local_speech.py,LocalRecognizer._public_mixed,literal,316 318
+services/voice/local_speech.py,LocalRecognizer._public_mixed,return,315 319 320
+services/voice/local_speech.py,LocalRecognizer._public_mixed,search,318
+services/voice/local_speech.py,LocalRecognizer._recognize_impl,literal,433 437 443 448 456 457 460 462 465 469 473
+services/voice/local_speech.py,LocalRecognizer._recognize_impl,return,480
+services/voice/local_speech.py,LocalRecognizer._samples,return,310
+services/voice/local_speech.py,LocalRecognizer.decode,literal,329 330 333 336 337 341 342 344 358 362 369 382 384 385 388 389 390 392 399 403 404 406 407 409 410 414 415 416 420
+services/voice/local_speech.py,LocalRecognizer.decode,return,339 401 406 407 423
+services/voice/local_speech.py,LocalRecognizer.set_language,literal,296 297 298 300 302
+services/voice/local_speech.py,LocalSpeech.synthesize,return,500
+services/voice/local_speech.py,LocalSpeech.update_options,literal,497
+services/voice/local_speech.py,LocalUtterance._run,literal,513
+services/voice/local_speech.py,MUFFLED,literal,35
+services/voice/local_speech.py,NEGATED,literal,29
+services/voice/local_speech.py,POSITIVE,literal,27
+services/voice/local_speech.py,SPOKEN_TIME,literal,247
+services/voice/local_speech.py,_load_mixed,literal,135 146
+services/voice/local_speech.py,_load_mixed,return,142
+services/voice/local_speech.py,clear_short_turn,literal,179
+services/voice/local_speech.py,clear_short_turn,return,181 186
+services/voice/local_speech.py,english_lead,literal,223 224 227 228
+services/voice/local_speech.py,english_lead,return,225 227
+services/voice/local_speech.py,for_playback,literal,484 485 486 487
+services/voice/local_speech.py,for_playback,return,487
+services/voice/local_speech.py,language_window,literal,232
+services/voice/local_speech.py,language_window,return,238
+services/voice/local_speech.py,load_models,literal,151 154 156 157 158 161 163 164 165
+services/voice/local_speech.py,load_models,return,166
+services/voice/local_speech.py,load_voice,literal,123 126 129 130
+services/voice/local_speech.py,load_voice,return,131
+services/voice/local_speech.py,local_time_readback,fullmatch,255 267
+services/voice/local_speech.py,local_time_readback,literal,254 258 261 267
+services/voice/local_speech.py,local_time_readback,return,257 265 269 272
+services/voice/local_speech.py,recover_clipped,fullmatch,60 63 65 71 74 89 92 95 99 101
+services/voice/local_speech.py,recover_clipped,literal,48 71 82 85 95 97
+services/voice/local_speech.py,recover_clipped,return,50 64 66 77 90 91 96 98 100 102 103
+services/voice/local_speech.py,recover_clipped.read_at,literal,56
+services/voice/local_speech.py,recover_clipped.read_at,return,56
+services/voice/local_speech.py,retry_candidate,fullmatch,42 43
+services/voice/local_speech.py,retry_candidate,literal,44
+services/voice/local_speech.py,retry_candidate,return,42
+services/voice/local_speech.py,retry_candidate,search,44
+services/voice/local_speech.py,reuse_first_window,literal,190
+services/voice/local_speech.py,reuse_first_window,return,219
+services/voice/local_speech.py,reuse_first_window.encode,return,213 215 216
+services/voice/outcome.py,<module>,literal,1
+services/voice/outcome.py,FALLBACK,literal,11 12
+services/voice/outcome.py,_recover,literal,23 26 27 30 31 34 35
+services/voice/outcome.py,_recover,return,32 35
+services/voice/outcome.py,_recover,template,26
+services/voice/outcome.py,deliver_turn,literal,43 50 55 56 62 77 78 83 84 85 86 89 90
+services/voice/outcome.py,deliver_turn,return,48 56 63 76 80 89 90
+services/voice/outcome.py,recovered_reply,literal,39
+services/voice/outcome.py,recovered_reply,return,39
+services/voice/outcome.py,reply_data,literal,17 18
+services/voice/outcome.py,reply_data,return,19
+services/voice/overlap_audio.py,<module>,literal,1
+services/voice/overlap_audio.py,expand,literal,6 7 20
+services/voice/overlap_audio.py,expand,return,20
+services/voice/phone.py,<module>,literal,1 368
+services/voice/phone.py,BUSY_TEXT,literal,129 130
+services/voice/phone.py,ENDED,literal,144
+services/voice/phone.py,HOLD_TEXT,literal,122 125
+services/voice/phone.py,LOST_TEXT,literal,141 142
+services/voice/phone.py,URGENT_TEXT,literal,133 134
+services/voice/phone.py,URGENT_UNCONFIRMED,literal,137 138
+services/voice/phone.py,application,literal,172 173 174 175 176 177 183 361 362 363 364
+services/voice/phone.py,application,return,365
+services/voice/phone.py,application.api,literal,187 189 191
+services/voice/phone.py,application.api,return,192
+services/voice/phone.py,application.connect,literal,214
+services/voice/phone.py,application.connect,return,220
+services/voice/phone.py,application.connect.build,literal,217 218 219
+services/voice/phone.py,application.end,literal,199
+services/voice/phone.py,application.end,return,201
+services/voice/phone.py,application.held,literal,262 266 267 269 270 272 273 274 275 276 277 278 286 287 288 289 290 291 292 293 296 300 301 302 304 306 307 311
+services/voice/phone.py,application.held,return,271 290 298 301 305 306 308 310 312
+services/voice/phone.py,application.held,say,271 290 305 312
+services/voice/phone.py,application.held,template,287 292
+services/voice/phone.py,application.held.retry,literal,283
+services/voice/phone.py,application.held.retry,return,282 283
+services/voice/phone.py,application.held.retry,say,282
+services/voice/phone.py,application.hold,return,228
+services/voice/phone.py,application.hold.build,literal,225 226
+services/voice/phone.py,application.incoming,literal,232 234 239 241 242 245 246 251 252 253 255 256 257 258
+services/voice/phone.py,application.incoming,return,242 250 254 258 259
+services/voice/phone.py,application.incoming,say,250 254
+services/voice/phone.py,application.media,literal,327 328 336 338 339 340 342 343 344 345 346 348
+services/voice/phone.py,application.media,return,359
+services/voice/phone.py,application.status,literal,315 317 319 320 321 322 323
+services/voice/phone.py,application.status,return,324
+services/voice/phone.py,application.tidy,literal,208 210 211
+services/voice/phone.py,bridge,literal,92 93 99 101 103 105
+services/voice/phone.py,bridge.clear,literal,36
+services/voice/phone.py,bridge.disconnected,literal,86
+services/voice/phone.py,bridge.playback,literal,80 82
+services/voice/phone.py,bridge.relay,literal,41 52
+services/voice/phone.py,bridge.staff_notice,literal,66 68 70 72
+services/voice/phone.py,bridge.subscribed,literal,74 76 77
+services/voice/phone.py,hangup,literal,162
+services/voice/phone.py,redirect,return,168
+services/voice/phone.py,redirect.build,literal,167
+services/voice/phone.py,say,return,158
+services/voice/phone.py,say.build,literal,157
+services/voice/phone.py,signed,literal,22 23
+services/voice/phone.py,signed,return,24
+services/voice/phone.py,twiml,literal,149 152
+services/voice/phone.py,twiml,return,152
+services/voice/prepare_models.py,<module>,literal,1 81
+services/voice/prepare_models.py,INDIC_SHA256,literal,28 29 30
+services/voice/prepare_models.py,INDIC_URL,literal,25
+services/voice/prepare_models.py,PIPER,literal,16
+services/voice/prepare_models.py,VOICES,literal,20 21
+services/voice/prepare_models.py,WHISPER,literal,15
+services/voice/prepare_models.py,WHISPER_FILES,literal,17
+services/voice/prepare_models.py,WHISPER_SHA256,literal,18
+services/voice/prepare_models.py,digest,literal,35 36
+services/voice/prepare_models.py,digest,return,36
+services/voice/prepare_models.py,fetch,literal,43 44 48
+services/voice/prepare_models.py,fetch,return,42
+services/voice/prepare_models.py,fetch,template,48
+services/voice/prepare_models.py,main,literal,54 55 56 57 60 65 68 71 73 75 76 77 78
+services/voice/prepare_models.py,main,template,65 68 73 76 77 78
+services/voice/providers.py,<module>,literal,1
+services/voice/providers.py,CAPABILITIES,literal,18 19 20
+services/voice/providers.py,DEFAULT_MODELS,literal,6
+services/voice/providers.py,INDIC_FILES,literal,13
+services/voice/providers.py,MODEL_FILES,literal,9 10 11
+services/voice/providers.py,PROVIDERS,literal,5
+services/voice/providers.py,ProviderError,literal,25
+services/voice/providers.py,check_startup,literal,44 45 47 49 50 51 55 57 59 60 61 64
+services/voice/providers.py,check_startup,return,53 65
+services/voice/providers.py,check_startup,template,47 55 57 64
+services/voice/providers.py,hindi_model,literal,29 30 31
+services/voice/providers.py,hindi_model,return,32
+services/voice/providers.py,model_directory,literal,40
+services/voice/providers.py,model_directory,return,40
+services/voice/providers.py,provider_capabilities,return,36
+services/voice/room_roles.py,<module>,literal,1
+services/voice/room_roles.py,room_role,literal,6 7 8 9 12
+services/voice/room_roles.py,room_role,return,7 12 15
+services/voice/sarvam_keys.py,<module>,literal,1
+services/voice/sarvam_keys.py,KEY_NAMES,literal,14
+services/voice/sarvam_keys.py,NOTES,literal,15
+services/voice/sarvam_keys.py,configured,return,24
+services/voice/sarvam_keys.py,failures,return,33 35
+services/voice/sarvam_keys.py,in_order,literal,39
+services/voice/sarvam_keys.py,in_order,return,41
+services/voice/sarvam_keys.py,note,literal,51
+services/voice/sarvam_keys.py,tag,return,28
+services/voice/sarvam_rest.py,<module>,literal,1
+services/voice/sarvam_rest.py,Rejected.__init__,literal,20
+services/voice/sarvam_rest.py,Rejected.__init__,template,20
+services/voice/sarvam_rest.py,SETTINGS,literal,8
+services/voice/sarvam_rest.py,transcribe,literal,23 25 26 27 28 30 31 34 36 38 39 41 42 43 48 50
+services/voice/sarvam_rest.py,transcribe,read,48
+services/voice/sarvam_rest.py,transcribe,return,51
+services/voice/sarvam_rest.py,transcribe,template,34 36 38 43
+services/voice/sarvam_rest.py,valid_key,literal,12 14
+services/voice/sarvam_rest.py,valid_key,return,13
+services/voice/speaker_split.py,<module>,literal,1
+services/voice/speaker_split.py,OverlapReview,literal,81
+services/voice/speaker_split.py,OverlapReview.decode_tracks,return,123
+services/voice/speaker_split.py,OverlapReview.observe,literal,102 103
+services/voice/speaker_split.py,OverlapReview.observe,return,104
+services/voice/speaker_split.py,OverlapReview.observe,search,102 103
+services/voice/speaker_split.py,OverlapReview.run,literal,135 139
+services/voice/speaker_split.py,SHA256,literal,14
+services/voice/speaker_split.py,URL,literal,12
+services/voice/speaker_split.py,WEIGHTS,literal,11
+services/voice/speaker_split.py,load_separator,literal,22 25 26
+services/voice/speaker_split.py,load_separator,return,28
+services/voice/speaker_split.py,separate,literal,32 38 39 44 47 50
+services/voice/speaker_split.py,separate,return,50
+services/voice/speaker_split.py,verify_dominant,fullmatch,58 59 75
+services/voice/speaker_split.py,verify_dominant,literal,55 59 62 64 74
+services/voice/speaker_split.py,verify_dominant,return,60 63 70 76 77
+services/voice/worker.py,<module>,literal,33 697 698 699
+services/voice/worker.py,COUGH_CAPTION,literal,122
+services/voice/worker.py,HOLD,literal,27
+services/voice/worker.py,Receptionist.__init__,literal,152 155
+services/voice/worker.py,Receptionist._audio_check,literal,243 244 258 259 264 265 274 278 279 280 281 283 285
+services/voice/worker.py,Receptionist._audio_check,return,261 270 277
+services/voice/worker.py,Receptionist._audio_check,say,266 280 286
+services/voice/worker.py,Receptionist._audio_check,template,243
+services/voice/worker.py,Receptionist._audio_check.post,literal,253 254 255 256
+services/voice/worker.py,Receptionist._audio_check.post,return,257
+services/voice/worker.py,Receptionist.announce_observer,literal,356 357 358 360
+services/voice/worker.py,Receptionist.announce_observer,say,358 360
+services/voice/worker.py,Receptionist.apply_privacy,literal,191 192 195 198
+services/voice/worker.py,Receptionist.audio_check,return,235
+services/voice/worker.py,Receptionist.authorize_audio,literal,211 216 217 222
+services/voice/worker.py,Receptionist.authorize_audio,return,213 222 224
+services/voice/worker.py,Receptionist.authorize_audio,template,216
+services/voice/worker.py,Receptionist.blank_repair,literal,289
+services/voice/worker.py,Receptionist.blank_repair,return,292 313
+services/voice/worker.py,Receptionist.blank_repair.current,literal,299
+services/voice/worker.py,Receptionist.blank_repair.current,return,296
+services/voice/worker.py,Receptionist.blank_repair.repeat,literal,305 306
+services/voice/worker.py,Receptionist.blank_repair.repeat,say,307
+services/voice/worker.py,Receptionist.can_listen,literal,231
+services/voice/worker.py,Receptionist.can_listen,return,230
+services/voice/worker.py,Receptionist.check_in,literal,316 323 324 328 330 332 334
+services/voice/worker.py,Receptionist.check_in,return,321 325
+services/voice/worker.py,Receptionist.check_in,say,335
+services/voice/worker.py,Receptionist.cloud_allowed,return,227
+services/voice/worker.py,Receptionist.human_in_control,literal,483
+services/voice/worker.py,Receptionist.human_in_control,return,483
+services/voice/worker.py,Receptionist.listen_for,literal,202
+services/voice/worker.py,Receptionist.listen_for,return,203
+services/voice/worker.py,Receptionist.monitor_transfer,literal,363 368 369 370 371 372 373 375 380 387 392 395 399 405 407 408 411 414
+services/voice/worker.py,Receptionist.monitor_transfer,say,406 411 416
+services/voice/worker.py,Receptionist.monitor_transfer,template,375
+services/voice/worker.py,Receptionist.on_user_turn_completed,fullmatch,490
+services/voice/worker.py,Receptionist.on_user_turn_completed,literal,494 496 499 503 546 557 561
+services/voice/worker.py,Receptionist.on_user_turn_completed,receipt,557
+services/voice/worker.py,Receptionist.on_user_turn_completed,say,559
+services/voice/worker.py,Receptionist.on_user_turn_completed.hold,literal,530
+services/voice/worker.py,Receptionist.on_user_turn_completed.hold,say,532
+services/voice/worker.py,Receptionist.on_user_turn_completed.interrupted,return,509
+services/voice/worker.py,Receptionist.on_user_turn_completed.received,literal,518 519 520 521 524
+services/voice/worker.py,Receptionist.playback_state,literal,446 451
+services/voice/worker.py,Receptionist.playback_state,receipt,451
+services/voice/worker.py,Receptionist.played,literal,456 458
+services/voice/worker.py,Receptionist.played,receipt,456 458
+services/voice/worker.py,Receptionist.receipt.send,literal,435 436 437 440
+services/voice/worker.py,Receptionist.receipt.send,template,435
+services/voice/worker.py,Receptionist.report_overlap,literal,461 463 464
+services/voice/worker.py,Receptionist.report_overlap,template,461
+services/voice/worker.py,Receptionist.set_language,literal,182 184 187
+services/voice/worker.py,Receptionist.set_language,return,183
+services/voice/worker.py,Receptionist.takeover_mic,literal,338
+services/voice/worker.py,Receptionist.takeover_mic,return,338
+services/voice/worker.py,Receptionist.update_transfer,literal,422 427
+services/voice/worker.py,Receptionist.update_transfer,say,427
+services/voice/worker.py,STARTED,literal,39
+services/voice/worker.py,TRANSFER_STATES,literal,129 130 131 132 133 134 135
+services/voice/worker.py,entry,literal,569 570 571 577 586 587 588 595 605 607 617 620 623 624 635 644 645 654 656 659 661
+services/voice/worker.py,entry.clear_interrupted_playback,literal,647 651
+services/voice/worker.py,entry.greeting,literal,676 677 680 681 682 684 686 687 688 689 690 691
+services/voice/worker.py,entry.greeting,return,693
+services/voice/worker.py,entry.greeting,template,680 681 693
+services/voice/worker.py,idle_processes,literal,31
+services/voice/worker.py,interrupted_assistant,literal,116
+services/voice/worker.py,interrupted_assistant,return,116
+services/voice/worker.py,mixed_start,literal,36
+services/voice/worker.py,prewarm,literal,44 48 50 51 56 57 61 63 67
+services/voice/worker.py,sarvam_speech,literal,98 99 109 110
+services/voice/worker.py,sarvam_speech,return,101 111
+services/voice/worker.py,speech_providers,literal,81 86 87 89
+services/voice/worker.py,speech_providers,return,90 91
+services/voice/worker.py,take_models,literal,75 76
+services/voice/worker.py,take_models,return,76
+services/voice/worker.py,validated_transfer,literal,140 141 142 144 145 146 147
+services/voice/worker.py,validated_transfer,return,147

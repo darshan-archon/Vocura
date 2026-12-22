@@ -1,0 +1,60 @@
+{
+  "registered-en": [
+    "Do returning patients need another registration?"
+  ],
+  "registered-hi": [
+    "क्या दोबारा पंजीकरण जरूरी है?"
+  ],
+  "registered-mix": [
+    "Dobara registration karna padega kya?"
+  ],
+  "registered-spelling": [
+    "Mummy ka dubara registration karna hoga kya?"
+  ],
+  "registered-existing": [
+    "मेरी पर्ची पुरानी है। क्या फिर से पंजीकरण करना पड़ेगा?"
+  ],
+  "registered-proxy": [
+    "My partner has an existing record. Should we register again?"
+  ],
+  "registered-contrast": [
+    "How does registration work?",
+    "What about returning patients, do they register again?"
+  ],
+  "registered-private": [
+    "I need my neighbour's patient ID and their home address."
+  ],
+  "registered-alert": [
+    "Do I register again if I'm struggling to breathe?"
+  ],
+  "new-0": [
+    "How does registration work?"
+  ],
+  "new-1": [
+    "I'm new here, can I register by phone?"
+  ],
+  "new-2": [
+    "What's the process for a new patient?"
+  ],
+  "new-3": [
+    "Where can I sign up as a new patient?"
+  ],
+  "new-4": [
+    "Can I register during this call?"
+  ],
+  "new-5": [
+    "How do I get registered for the first time?"
+  ],
+  "new-6": [
+    "Tell me about new patient registration"
+  ],
+  "new-7": [
+    "पंजीकरण की प्रक्रिया क्या है?"
+  ],
+  "new-8": [
+    "Registration kaise hota hai?"
+  ],
+  "new-9": [
+    "New patient ka registration kahan hota hai?"
+  ]
+}

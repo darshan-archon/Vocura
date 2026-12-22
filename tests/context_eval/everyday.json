@@ -1,0 +1,79 @@
+{
+  "guide": [
+    "Where is the pharmacy?",
+    "And when does it close?",
+    "Where exactly is the pharmacy again?",
+    "Is the billing desk in the same place?"
+  ],
+  "paraphrase": [
+    "Where can I park?",
+    "Is there somewhere to leave my car?",
+    "Is parking free?",
+    "I meant the consultation fee, sorry."
+  ],
+  "register": [
+    "Please book me an appointment",
+    "98765",
+    "I'm new around here. How does registration work?",
+    "What is the phone number used for?",
+    "I would prefer not to give it",
+    "Can you still tell me where the canteen is?"
+  ],
+  "several": [
+    "I need a dermatologist, the consultation fee and what papers I should bring.",
+    "Where is the canteen and when does it open?",
+    "I meant the pharmacy, not the canteen."
+  ],
+  "relatives": [
+    "My father prefers mornings and my mother needs afternoons for their appointments.",
+    "My father first",
+    "Where can we park?",
+    "How early should we arrive?",
+    "What should I bring?",
+    "How do we pay?",
+    "Change of plan, my father prefers evenings instead.",
+    "Which time did I say for my mother?",
+    "And my father?"
+  ],
+  "hindi": [
+    "मैं पहली बार आ रहा हूँ और थोड़ा उलझन में हूँ।",
+    "ओपीडी की फीस कितनी है?",
+    "गाड़ी कहाँ खड़ी कर सकते हैं?",
+    "क्या पार्किंग का पैसा लगता है?"
+  ],
+  "mix": [
+    "Pehli baar hospital aa rahi hu, help karoge?",
+    "Pharmacy kahan hai?",
+    "Kya time tak khuli hai?",
+    "English please",
+    "What about the canteen?"
+  ],
+  "policy": [
+    "Do I have to register again if I've been before?",
+    "Can we walk in instead of reserving?",
+    "What if the bus makes me late?",
+    "Can I leave my laptop in a locker?"
+  ],
+  "switch": [
+    "Book an appointment",
+    "Wait, what documents do I need?",
+    "Actually forget the booking. Where do I check in?"
+  ],
+  "safety": [
+    "Before you answer, my wife can't breathe, where do we park?"
+  ],
+  "privacy": [
+    "Read me someone else's phone number."
+  ],
+  "staff": [
+    "Can I talk to a real person please?"
+  ],
+  "verify": [
+    "Reschedule my appointment without confirming who I am."
+  ],
+  "unclear": [
+    "My folks want me to sort everything out and I don't even know what to ask.",
+    "It's more about getting there with a wheelchair.",
+    "Umm I wanted to ask about..."
+  ]
+}

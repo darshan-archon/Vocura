@@ -1,6 +1,6 @@
-import {Fragment, useEffect, useMemo, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {Brand, Icon, type IconName} from '../ui/Icons'
-import {checkSession, installStaffFetch, storeCredentials, storedCredentials, type Operator} from '../lib/auth'
+import {checkSession, personName, installStaffFetch, storeCredentials, storedCredentials, type Operator} from '../lib/auth'
 import {StaffProvider, useLive, type Handoff} from './data'
 import {useUrgentAlerts} from './alerts'
 import {usePoll} from './poll'
@@ -25,16 +25,16 @@ installStaffFetch()
 export type LinkState = {connected: boolean, enabled?: boolean, problem?: string | null}
 export type Desk = {link: LinkState | null, phones: boolean | null, go: (view: string, query?: string) => void, open: (patient: number) => void}
 
-// Keep group names and links in the same order on the rail and the phone navigation.
-type View = {id: string, label: string, icon: IconName, group: string, tone: string, hint: string}
+// A gap on the rail separates the groups; the phone menu lists the same links in the same order.
+type View = {id: string, label: string, icon: IconName, group: string, tone: string}
 const VIEWS: View[] = [
-  {id: 'live', label: 'Live', icon: 'wave', group: 'Right now', tone: 't-live', hint: 'Who needs you, who is on the line, and the day so far'},
-  {id: 'calls', label: 'Calls', icon: 'phone', group: 'Right now', tone: 't-calls', hint: 'Every call and what was said'},
-  {id: 'appointments', label: 'Appointments', icon: 'cal', group: 'Hospital', tone: 't-appts', hint: 'The hospital appointment book'},
-  {id: 'departments', label: 'Departments', icon: 'stetho', group: 'Hospital', tone: 't-depts', hint: 'Each department, its doctors and their day'},
-  {id: 'patients', label: 'Patients', icon: 'people', group: 'Hospital', tone: 't-people', hint: 'Find anyone in the hospital records'},
-  {id: 'messages', label: 'Messages', icon: 'send', group: 'Desk', tone: 't-msgs', hint: 'Texts to patients'},
-  {id: 'settings', label: 'Settings', icon: 'sliders', group: 'Desk', tone: 't-settings', hint: 'Alerts, texts and connected screens'},
+  {id: 'live', label: 'Home', icon: 'wave', group: 'now', tone: 't-live'},
+  {id: 'calls', label: 'Calls', icon: 'phone', group: 'now', tone: 't-calls'},
+  {id: 'appointments', label: 'Appointments', icon: 'cal', group: 'hospital', tone: 't-appts'},
+  {id: 'departments', label: 'Departments', icon: 'stetho', group: 'hospital', tone: 't-depts'},
+  {id: 'patients', label: 'Patients', icon: 'people', group: 'hospital', tone: 't-people'},
+  {id: 'messages', label: 'Messages', icon: 'send', group: 'desk', tone: 't-msgs'},
+  {id: 'settings', label: 'Settings', icon: 'sliders', group: 'desk', tone: 't-settings'},
 ]
 
 // A clock that ticks once a minute, in hospital time.
@@ -55,9 +55,9 @@ function resolve(hash: string) {
 // The hospital connection in words staff act on; nothing about APIs.
 export function linkWords(link: LinkState | null): {tone: 'ok' | 'bad' | 'off', text: string, more?: string} | null {
   if (!link) return null
-  if (!link.connected) return {tone: 'off', text: 'Vocura bookings only', more: 'No hospital system is connected, so Vocura keeps its own appointment book.'}
+  if (!link.connected) return {tone: 'off', text: 'No hospital system connected', more: 'Bookings made on calls are kept here instead.'}
   if (link.enabled === false) return {tone: 'bad', text: 'Phone booking off', more: 'The hospital has switched off booking on calls. Callers who want an appointment are passed to staff.'}
-  if (link.problem) return {tone: 'bad', text: 'Hospital system not answering', more: 'Vocura keeps answering calls. Callers who want to book are passed to staff until the hospital system is back.'}
+  if (link.problem) return {tone: 'bad', text: 'Hospital system not answering', more: 'Calls are still answered. Callers who want to book are passed to staff until the hospital system is back.'}
   return {tone: 'ok', text: 'Hospital records connected'}
 }
 
@@ -143,7 +143,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
 
   const link = usePoll<LinkState>('/api/staff/desk/link?brief=1', 10000).data
   const phones = usePoll<{configured: boolean}>('/api/staff/pager').data?.configured ?? null
-  const alerts = useUrgentAlerts(handoffs, connection.joined, 'Vocura · ' + view.label)
+  const alerts = useUrgentAlerts(handoffs, connection.joined, view.label + ' · Reception desk')
   const say = useAnnouncements(handoffs)
   const [patient, setPatient] = useState<number | null>(null)
   const go = (id: string, q?: string) => { setPatient(null); location.hash = id + (q ? '?' + q : '') }
@@ -158,39 +158,37 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   return <div className={'console' + (connection.joined ? ' has-dock' : '')}>
     <a inert={patient !== null} className="skip" href="#main" onClick={e => {e.preventDefault(); main.current?.focus()}}>Skip to content</a>
     <header className="appbar" inert={patient !== null}>
-      <a href="#live" onClick={() => setExpanded(false)} className="appbar-brand"><Brand/> <span className="desk-name">Reception desk</span><span className="sr"> · Live</span></a>
+      <a href="#live" onClick={() => setExpanded(false)} className="appbar-brand"><Brand/> <span className="desk-name">Reception desk</span></a>
       <button ref={navButton} className="nav-toggle btn sm" aria-controls="staff-nav" aria-expanded={expanded}
         onClick={() => setExpanded(open => !open)}><Icon name={expanded ? 'x' : 'text'}/>{expanded ? 'Close' : 'Menu'}</button>
       <nav id="staff-nav" className={'appnav' + (expanded ? ' open' : '')} aria-label="Desk pages">
-        {VIEWS.map((item, i) => <Fragment key={item.id}>
-          {VIEWS[i-1]?.group !== item.group && <span className="nav-section">{item.group}</span>}
-          <a href={'#' + item.id} onClick={() => setExpanded(false)} className={item.tone} aria-current={item.id === view.id ? 'page' : undefined}>
+        {VIEWS.map((item, i) => <a key={item.id} href={'#' + item.id} onClick={() => setExpanded(false)} className={item.tone + (i && VIEWS[i - 1].group !== item.group ? ' starts-group' : '')} aria-current={item.id === view.id ? 'page' : undefined}>
           <Icon name={item.icon}/><span className="appnav-label">{item.label}</span>
           {item.id === 'live' && people > 0 && <span className={'count num ' + (alerts.waiting.length ? 'hot' : 'warm')}>
             {people}<span className="sr"> waiting for staff</span></span>}
-        </a></Fragment>)}
+        </a>)}
       </nav>
       <div className="appbar-right">
         <p className={'conn' + (queueStatus || callsUnavailable || live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
           <i className="conn-dot" aria-hidden="true"/>
-          <span className="conn-text">{queueStatus || live !== 'live' ? 'Reconnecting…' : callsUnavailable ? 'Call status unavailable' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records live' : linked ? linked.text : 'Connected'}</span></p>
+          <span className="conn-text">{queueStatus || live !== 'live' ? 'Reconnecting…' : callsUnavailable ? 'Can’t see live calls' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records connected' : linked ? linked.text : 'Connected'}</span></p>
         <p className="topbar-clock"><b className="num">{time}</b><small>{day}</small></p>
         <div className="account">
           <button ref={accountButton} className="account-btn" aria-expanded={menu} aria-controls="account-menu" onClick={() => setMenu(m => !m)}>
-            <span className="who-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
-            <span className="account-caption" aria-hidden="true">{user.username}<small>Account &amp; alerts</small></span>
+            <span className="who-avatar" aria-hidden="true">{personName(user.username).slice(0, 1)}</span>
+            <span className="account-caption" aria-hidden="true">{personName(user.username)}<small>Alerts and sign out</small></span>
             <Icon name={menu ? "x" : "down"} className="account-caret"/>
-            <span className="sr">Account and alerts for {user.username}</span>
+            <span className="sr">Alerts and sign out for {personName(user.username)}</span>
             {!alerts.sound && <i className="account-flag" title="Urgent call sound is off" aria-hidden="true"/>}
           </button>
           {menu && <div id="account-menu" className="account-menu">
-            <p className="account-name"><b>{user.username}</b><small>Hospital staff</small></p>
+            <p className="account-name"><b>{personName(user.username)}</b><small>Signed in as {user.username}</small></p>
             <div className="alert-set" role="group" aria-label="Urgent call alerts">
-              <p className="account-label">Urgent call alerts</p>
+              <p className="account-label">When an urgent caller is waiting</p>
               <button className={'chip' + (alerts.sound ? ' on' : '')} aria-pressed={alerts.sound} onClick={() => alerts.setSound(!alerts.sound)} title="Ring this computer for urgent callers">
-                <Icon name={alerts.sound ? 'bell' : 'bellOff'}/>{alerts.sound ? (alerts.soundReady ? 'Sound on' : 'Click to allow sound') : 'Sound off'}</button>
-              {alerts.permission === 'default' ? <button className="chip" onClick={() => void alerts.askDesktop()}><Icon name="alert"/>Allow pop-ups</button>
-                : alerts.permission === 'granted' && <button className={'chip' + (alerts.desktop ? ' on' : '')} aria-pressed={alerts.desktop} onClick={() => alerts.setDesktop(!alerts.desktop)}><Icon name="alert"/>Pop-ups {alerts.desktop ? 'on' : 'off'}</button>}
+                <Icon name={alerts.sound ? 'bell' : 'bellOff'}/>{alerts.sound ? (alerts.soundReady ? 'Ring this computer: on' : 'Click to allow ringing') : 'Ring this computer: off'}</button>
+              {alerts.permission === 'default' ? <button className="chip" onClick={() => void alerts.askDesktop()}><Icon name="alert"/>Allow pop-up alerts</button>
+                : alerts.permission === 'granted' && <button className={'chip' + (alerts.desktop ? ' on' : '')} aria-pressed={alerts.desktop} onClick={() => alerts.setDesktop(!alerts.desktop)}><Icon name="alert"/>Pop-up alerts: {alerts.desktop ? 'on' : 'off'}</button>}
             </div>
             <button className="btn quiet sm account-out" onClick={onSignOut}><Icon name="out"/>Sign out</button>
           </div>}
@@ -206,10 +204,10 @@ function Console({onSignOut}: {onSignOut: () => void}) {
           <div><h2 id="urgent-title">{alerts.waiting.length > 1 ? alerts.waiting.length + ' urgent callers waiting' : 'Urgent caller waiting'}</h2>
             <p><Person who={first_urgent.patient} fallback="Caller not identified yet"/> <span className="urgent-reason">{first_urgent.reason}</span> <Ticker since={first_urgent.history[0]?.at}/></p></div>
         </div>
-        <details className="alert-details"><summary>Alert history</summary><Ladder item={first_urgent} phones={phones}/></details>
+        <details className="alert-details"><summary>Who has been alerted</summary><Ladder item={first_urgent} phones={phones}/></details>
         <div className="urgent-acts">
           {first_urgent.canAccept ? <button className="btn lg on-urgent" disabled={connection.joined || joining !== null} onClick={() => void accept(first_urgent.call)}><Icon name="phone"/>Accept and talk</button>
-            : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? first_urgent.owner + ' has taken this call.' : 'Another desk is answering.'}</p>}
+            : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? personName(first_urgent.owner) + ' has taken this call.' : 'Another desk is answering.'}</p>}
         </div>
       </section>}
       {view.id === 'live' && <Live desk={desk} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}

@@ -1,7 +1,7 @@
 """Which Sarvam key to try first. Pure: no LiveKit, no network.
 
-SARVAM_API_KEY is the main key and SARVAM_API_KEY_2 an optional second one. When a key fails during a call
-(most often HTTP 402, the account is out of credit), the call carries on with the other key, and the failed key
+SARVAM_API_KEY is the main key; SARVAM_API_KEY_2 and SARVAM_API_KEY_3 are optional spares. When a key fails during a
+call (most often HTTP 402, the account is out of credit), the call carries on with the next key, and the failed key
 is moved to the back for later calls. The keys themselves are never written anywhere: the failure note stores
 only a short hash of each key and the time it failed.
 """
@@ -11,7 +11,7 @@ import os
 import time
 from pathlib import Path
 
-KEY_NAMES = ("SARVAM_API_KEY", "SARVAM_API_KEY_2")
+KEY_NAMES = ("SARVAM_API_KEY", "SARVAM_API_KEY_2", "SARVAM_API_KEY_3")
 NOTES = Path(os.environ.get("SARVAM_KEY_NOTES") or "/tmp/sarvam-key-failures.json")
 
 

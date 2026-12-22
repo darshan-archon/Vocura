@@ -95,7 +95,7 @@ class ConversationTests(ConnectedCase):
 
     def test_language_switch_and_stop(self):
         self.assertIn("रिकॉर्ड", self.spoken("आपको मेरा नंबर क्यों चाहिए")["reply"])
-        self.assertIn("दोबारा", self.spoken("मैं अपना नंबर नहीं देना चाहता")["reply"])
+        self.assertRegex(self.spoken("मैं अपना नंबर नहीं देना चाहता")["reply"], r"दोबारा|नहीं माँगूँगी")
         self.assertFalse(self.spoken("what can you do")["awaiting_digits"])
 
     def test_warning_during_objection_still_wins(self):

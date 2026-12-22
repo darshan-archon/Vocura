@@ -90,7 +90,17 @@ def hospital_client(url, timeout):
     return httpx.Client(base_url=url,timeout=timeout,limits=httpx.Limits(max_connections=24,max_keepalive_connections=8))
 
 
+class Rehearsal(BaseException):
+    """A rehearsed turn (ahead.py) reached something it may not do. Not an Exception, so nothing answers for it."""
+
+
+rehearsing = contextvars.ContextVar("hospital_rehearsing", default=False)
+PUBLIC_PATHS = ("/departments", "/doctors", "/slots", "/changes")
+
+
 def send(method, path, key=None, origin=None, **kwargs):
+    if rehearsing.get() and (method != "GET" or not path.startswith(PUBLIC_PATHS)):
+        raise Rehearsal(method)
     if method != "GET":
         wrote.set(True)
     headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", ""), "X-Vocura-Source": origin or source.get()}
@@ -148,15 +158,16 @@ def sync_catalogue(db):
     for doctor in doctors:
         d = departments[doctor["department_id"]]
         db.execute("""INSERT INTO clinics(id,department,clinician,hours,source,active,department_code,department_hi,
-                clinician_hi,his_doctor,location,location_hi,preparation,preparation_hi)
-            VALUES (%s,%s,%s,'{}','hospital',true,%s,%s,%s,%s,%s,%s,%s,%s)
+                clinician_hi,his_doctor,location,location_hi,preparation,preparation_hi,clinician_gender)
+            VALUES (%s,%s,%s,'{}','hospital',true,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             ON CONFLICT (id) DO UPDATE SET department=excluded.department, clinician=excluded.clinician,
                 source='hospital', active=true, department_code=excluded.department_code,
                 department_hi=excluded.department_hi, clinician_hi=excluded.clinician_hi, his_doctor=excluded.his_doctor,
                 location=excluded.location, location_hi=excluded.location_hi, preparation=excluded.preparation,
-                preparation_hi=excluded.preparation_hi""",
+                preparation_hi=excluded.preparation_hi, clinician_gender=excluded.clinician_gender""",
             (PREFIX + doctor["code"], d["name"], doctor["name"], d["code"], d["name_hi"], doctor["name_hi"],
-             doctor["id"], d["location"], d["location_hi"], d["preparation"], d["preparation_hi"]))
+             doctor["id"], d["location"], d["location_hi"], d["preparation"], d["preparation_hi"],
+             doctor.get("gender")))
     working = [PREFIX + doctor["code"] for doctor in doctors]
     db.execute("UPDATE clinics SET active=(id=ANY(%s)) WHERE active<>(id=ANY(%s))", (working, working))
     # Reminders and the staff console read what to bring and where to go from reminder_guides.

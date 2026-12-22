@@ -335,6 +335,11 @@ def plan(text, evidence):
             not valid_question(question, evidence["language"]) or (
                 evidence.get("task") == "book" and re.search(r"(?:to book|schedule an appointment)", question, re.I))):
         raise ValueError("Unsafe or unusable clarification")
+    if question and evidence.get("contract") and evidence.get("memory"):
+        from spoken_reply import repeated
+        history = evidence["memory"].get("history", [])
+        if not evidence.get("interrupted") and any(repeated(question,answer) for _,answer in history[-2:]):
+            raise ValueError("Repeated clarification")
     if question and not valid_question(question, evidence["language"]) and actions == ["unknown"] and "memory" in evidence:
         raise ValueError("Unsupported dialogue act")
     if isinstance(lead, str) and social(lead, evidence["language"]):
@@ -392,7 +397,11 @@ def objection(db, turn, ctx, previous, handoff, *, withdraw):
         state.aside("decline", mode="objection")
         answer = say("alt", "anonymous", "public")
     keys = tools.mentions(surface(turn.text))
-    if keys and re.search(r"\b(?:where|what|when|how|tell|kahan|kab|kya)\b|कहाँ|कब|क्या", surface(turn.text)):
+    import contextual
+    if (contextual.enabled() and contextual.COST_QUESTION.search(surface(turn.text))
+            and not contextual.FACILITY_PRICE.search(surface(turn.text)) and "consultation_fee" not in keys):
+        keys = [*keys,"consultation_fee"]
+    if keys and re.search(r"\b(?:where|what|when|how|tell|kahan|kab|kya|batao|bataye|bataiye)\b|कहाँ|कब|क्या|बताइ", surface(turn.text)):
         parts = tools.read(db, turn, ctx.language, keys)
         state.record(topics=["decline", *keys[:3]])
         return " ".join([say("decline" if withdraw else "alt"), *parts])
@@ -402,7 +411,10 @@ def objection(db, turn, ctx, previous, handoff, *, withdraw):
 def choose_subject(db, turn, text, ctx, previous):
     """Never merge multiple patients' preferences or start a lookup on a guess."""
     evidence = ctx.evidence(db, turn.call_id, text)
+    import contextual
     evidence.update(clarify=True, separate=True)
+    if contextual.enabled():
+        evidence.update(contract=contextual.VERSION, available=[])
     state.aside("visit", mode="clarify")
     state.record(expects="visit_subject")
     try:
@@ -471,6 +483,17 @@ def converse(db, turn, text, ctx, previous, handoff):
     if signal:
         return response(db, turn, ctx, signal, previous, handoff)
     evidence = ctx.evidence(db, turn.call_id, text)
+    import contextual
+    if contextual.enabled() and not ctx.declined and not ctx.suspended and ctx.field not in contextual.PROTECTED:
+        evidence["contract"] = contextual.VERSION
+        evidence["declined"] = ctx.declined
+        if ctx.language == "hi-IN" and not ctx.active:
+            evidence["last_goal"] = (state.recent(db, turn.call_id) or [{}])[0].get("goal")
+        # Carry only the recent communication check, never an acoustic score
+        # or a clinical inference. Existing escalation remains independent.
+        evidence["audio_check"] = db.execute("""SELECT EXISTS(
+            SELECT 1 FROM call_events WHERE call_id=%s AND kind='audio.check_in'
+              AND at > now()-interval '45 seconds')""", (turn.call_id,)).fetchone()[0]
     # A compact free question for a genuinely unresolved goal. With no
     # subject there is nothing to retrieve, even if the last turn had one.
     # An ungrounded permission question must not turn into permission,
@@ -484,18 +507,45 @@ def converse(db, turn, text, ctx, previous, handoff):
             and "departments" not in tools.options(raw, evidence)):
         state.aside("unverified", mode="clarify")
         return say("unverified", "desk")
-    if UNCERTAIN.search(raw) and not direct and not PRIVATE.search(raw) and not re.search(
+    if (UNCERTAIN.search(raw) or (evidence.get("contract") and re.search(
+            r"\b(?:options|undecided|unclear|samajh|unsure|confusion|confused)\b|उलझन|शुरुआत|अलग काम|तय नहीं|किस पर बात", raw)
+            and not evidence["available"])) and not direct and not PRIVATE.search(raw) and not re.search(
             r"\b(?:person|someone|receptionist|operator|transfer|speak to|wait|hold)\b", raw):
         evidence["clarify"] = True
         evidence["available"] = []
     try:
         moves = model_memory.ask(db, "dialogue", text, lambda: plan(text, evidence), evidence)
+        if evidence.get("contract"):
+            state.record(contract=contextual.VERSION, repaired=getattr(moves, "repaired", False))
+            if getattr(moves, "goal", None):
+                state.record(goal=moves.goal)
         state.record(planner=tools.model(), decisions=[v for v in moves if v in tools.PUBLIC or v in tools.ACTS])
     except (ValueError, KeyError, TypeError, IndexError, httpx.HTTPError) as exc:
+        if evidence.get("contract"):
+            # Record only closed reason codes. Never send raw model text or
+            # exception messages to staff events or persistent call metadata.
+            category = {"Unsafe or unusable clarification":"question",
+                        "Unverified statement":"claim", "Invalid read request":"tool",
+                        "Empty response":"empty", "Unexpected fields":"structure", "Repeated clarification":"repeat"}.get(str(exc))
+            state.record(contract=contextual.VERSION, planner=tools.model(),
+                         rejected=category or ("provider" if isinstance(exc,httpx.HTTPError) else "structure"))
         state.record(recovery="unavailable" if isinstance(exc, httpx.HTTPError) else "invalid")
         # After the independent safety screen only. A recognisable public
         # subject can still be retrieved when the dialogue model times out.
         moves = tools.fallback(raw, evidence) or ["unknown"]
+        # A failed draft still has a known conversational subject. Offer
+        # grounded choices only when neither records nor changes are involved.
+        if (evidence.get("contract") and moves == ["unknown"] and not previous
+                and not ctx.active and not ctx.suspended and not ctx.declined and not direct
+                and not (PRIVATE.search(raw) or contextual.PRIVATE.search(raw)
+                         or contextual.CHANGE.search(raw) or contextual.FORM.search(raw))):
+            import exploring
+            if re.search(r"\b(?:pehli|pahli|first) (?:baar|bar|time|visit)\b|पहली बार",raw):
+                return exploring.offer("first")
+            if re.search(r"\b(?:registration|registering|get started|in person|reservation)\b", raw):
+                return exploring.offer("form")
+            if re.search(r"\b(?:accompany|coming|arranging|travel|travelling|parents)\b", raw):
+                return exploring.offer("visit")
 
     if moves == ["unknown"] and tools.SERVICE_QUERY.search(raw) and not evidence.get("clarify"):
         state.aside("unverified", mode="clarify")
@@ -508,6 +558,9 @@ def converse(db, turn, text, ctx, previous, handoff):
             state.aside(prompt, mode="clarify")
             return say(prompt)
     if evidence.get("clarify"):
+        if evidence.get("contract") and moves == ["unknown"] and not ctx.active and not ctx.declined:
+            import exploring
+            return exploring.offer("first")
         if moves == ["unknown"]:
             return response(db, turn, ctx, "repair", previous, handoff)
         if len(moves) > 1 and moves[0] == "unknown" and not previous:
@@ -641,6 +694,15 @@ def response(db, turn, ctx, move, previous, handoff):
     if move == "guide":
         return (hospital_desk.about(db, call, "", turn.text, ctx.language)
                 or answer_question(db, turn, ctx.language))
+    if (move == "next" and not ctx.suspended and not ctx.declined and
+            (ctx.field in {"", "done"} or (ctx.field=="phone" and ctx.purpose=="book"))):
+        import contextual
+        if (contextual.enabled() and contextual.REGISTRATION_INFO.search(surface(turn.text))
+                and contextual.public_index.scope(surface(turn.text)) == "registration"):
+            if ctx.field=="phone":
+                return contextual.registration_detour(db,turn,ctx,"registration")
+            state.aside("registration", mode="public", author="guide")
+            return " ".join(reception.public_read(db,turn,ctx.language,["registration"]).passages)
     if move == "next" and ctx.field in {"offer", "cancel", "move"}:
         return say("resume")
     if move == "visits":
@@ -959,7 +1021,7 @@ DELIBERATION = re.compile(
     r"\b(?:skip|put off|leave|hold|defer|set aside|save|postpone)\b.{0,32}\b(?:for now|until|later)\b|"
     r"\b(?:need time|give me some time|think about|think it over|let me think)\b")
 INFORMATION_ONLY = re.compile(
-    r"\b(?:only|just) (?:want(?:ed)? |need(?:ed)? |looking for |gathering |after )?(?:some |general )?"
+    r"\b(?:only|just) (?:want(?:ed)? |need(?:ed)? |looking for |gathering |after )?(?:some |general |public )?"
     r"(?:info(?:rmation)?|browsing|look(?:ing)? around)\b|\b(?:bas|sirf) (?:jaankari|jankari|information)\b|"
     r"(?:केवल|बस|सिर्फ़?) (?:जानकारी|पूछना)")
 GOAL = re.compile(r"\b(?:scheduling|schedule|appointments?|book(?:ing)?|visits?|slots?|times?|availability)\b")
@@ -1001,7 +1063,11 @@ def subject(raw, ctx):
         return "visits"
     if RELATIVE.search(raw) and re.search(
             r"\b(?:appointment|booking|register|on behalf of|whose|patient|details|mine|record)\b|मरीज़|अपॉइंटमेंट", raw):
-        return "family"
+        # Remediation 21 Dec: a relative mentioned as background to another question is not a
+        # question about whose details to use. Let the question itself be answered.
+        import dialogue_tools as tools
+        if not tools.mentions(raw):
+            return "family"
     if re.search(r"\b(?:how (?:this|it) works|next steps|booking process|what happens next)\b", raw):
         return "next"
     return None
@@ -1032,7 +1098,8 @@ HESITATE = re.compile(
     r"\b(?:unsure|hesitat\w*|trust|privacy|not ready)\b.*\b(?:giving|sharing|sending|saying)\b|"
     r"\b(?:need|give me) (?:a )?(?:moment|minute|time)\b|\bnot (?:keen|happy|ready)\b")
 PURPOSE = re.compile(
-    r"\b(?:used for|use (?:it|that|this|my \w+) for|what (?:is|are) .{0,55} for|purpose|reason for|"
+    r"\b(?:how (?:do |will |would )?(?:you|they|reception|the hospital) (?:use|handle|process)|"
+    r"used for|use (?:it|that|this|my \w+) for|what (?:is|are|do you need|do you use|will you use) .{0,55} for|purpose|reason for|"
     r"why .{0,36}(?:need|want|asking|necessary|required))\b|kis liye|किस लिए|किसलिए")
 NO_DETAILS = re.compile(
     r"\bwithout\b.{0,50}\b(?:sharing|telling|giving|personal|details|number|phone|information)\b|बिना|bina")

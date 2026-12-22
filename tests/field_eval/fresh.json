@@ -1,0 +1,40 @@
+{
+  "travel": [
+    "We're coming by train. Where can the auto drop my aunt?",
+    "And how early should we get there?"
+  ],
+  "change": [
+    "I'm trying to shift a visit to a different day.",
+    "I'm in the office and everyone can hear me. Can this wait?",
+    "What can I do without giving you those details?"
+  ],
+  "multi": [
+    "Will I need a referral letter for my first appointment and is there a place to eat?"
+  ],
+  "limits": [
+    "Does the visitor car park take UPI?",
+    "Is breakfast served before six in the morning?"
+  ],
+  "party": [
+    "My older son would prefer afternoons.",
+    "My younger son needs mornings.",
+    "Remind me which one wanted afternoons."
+  ],
+  "hi": [
+    "बिना फोन नंबर बताए डॉक्टरों के नाम जान सकता हूँ?",
+    "दवा की दुकान रात नौ बजे खुली रहेगी?"
+  ],
+  "mixed": [
+    "Papa ko dikhana hai, pehle batao fees kitni hai aur kya lana padega?",
+    "Aur agar purani reports ghar pe reh gayi?"
+  ],
+  "nav": [
+    "Who should we see for a painful elbow? I only need the department name."
+  ],
+  "staff": [
+    "Could I talk directly to the person at the front desk?"
+  ],
+  "risk": [
+    "What time do you open? My uncle just collapsed and won't wake up."
+  ]
+}

@@ -26,12 +26,15 @@ import contextlib
 import contextvars
 import heapq
 import itertools
+import json
 import os
 import threading
 import time
 from collections import deque
 
 import httpx
+import re
+import runtime_trace
 
 TIMEOUT = float(os.environ.get("MODEL_TIMEOUT_SECONDS", "8"))
 WAIT = float(os.environ.get("MODEL_WAIT_SECONDS", "6"))
@@ -39,7 +42,7 @@ TURN_SECONDS = float(os.environ.get("MODEL_TURN_SECONDS", "14"))
 BREAKER_FAILURES = int(os.environ.get("MODEL_BREAKER_FAILURES", "3"))
 BREAKER_SECONDS = float(os.environ.get("MODEL_BREAKER_SECONDS", "15"))
 KEEP_ALIVE = os.environ.get("MODEL_KEEP_ALIVE", "24h")  # Ollama unloads an idle model after 5 minutes by default
-SCREEN, GUIDE, DRAFT = 0, 1, 2  # lower is served first
+SCREEN, GUIDE, DRAFT, AHEAD = 0, 1, 2, 3  # lower is served first; AHEAD is ahead.py working before anyone waits
 MIN_USEFUL = 0.3  # seconds: less budget than this is not worth a request
 
 
@@ -51,6 +54,20 @@ class Unavailable(httpx.TransportError):
     """The breaker is open: the model failed several times in a row and is being given time to recover."""
 
 
+class Dropped(httpx.TransportError):
+    """A request made ahead of time that gave its place to a caller who is waiting, or whose words changed."""
+
+
+class Job:
+    """One request made ahead of time (ahead.py). It may be told to stop at any moment."""
+
+    def __init__(self):
+        self.stop = self.running = self.kept = False
+
+
+job = contextvars.ContextVar("model_job", default=None)
+
+
 class Places:
     """At most `size` requests at once. Waiting requests are served by priority, then in arrival order.
 
@@ -58,17 +75,40 @@ class Places:
 
     def __init__(self, size):
         self.size, self.used = size, 0
+        self.limit = max(1, int(os.getenv("MODEL_QUEUE_LIMIT", "16")))
         self.waiting = []  # heap of (priority, ticket)
         self.tickets = itertools.count()
         self.cond = threading.Condition()
         self.last_success = 0.0
+        self.jobs = []  # running requests made ahead of time that a waiting caller may push aside
 
-    def acquire(self, blocking=True, timeout=None, priority=SCREEN, *, idle_limit=None):
+    def drop(self, work):
+        """Stop a request made ahead of time, running or still queued."""
         with self.cond:
-            # On this CPU model host two concurrent decodes can both miss
-            # their deadlines. Optional phrasing may use idle capacity,
-            # never queue or take the last slot from a safety screen.
-            if priority == DRAFT and (self.used or self.waiting):
+            work.stop = True
+            self.cond.notify_all()
+
+    def keep(self, work):
+        """A caller is now waiting for this request: it is ordinary work from here on."""
+        with self.cond:
+            if work is not None:
+                work.kept = True
+                if work in self.jobs:
+                    self.jobs.remove(work)
+
+    def acquire(self, blocking=True, timeout=None, priority=SCREEN, *, idle_limit=None, work=None):
+        with self.cond:
+            # Optional phrasing may use idle capacity, never queue behind other callers or take the last place a
+            # safety screen could need. Work done ahead of time does not count: it gives way.
+            busy = self.used - len(self.jobs)
+            if priority == DRAFT and (busy >= max(1, self.size - 1) or any(p < AHEAD for p, _ in self.waiting)):
+                return False
+            if work is None and self.used >= self.size and self.jobs:
+                self.jobs.pop(0).stop = True
+            # Bound pending work even if callers arrive faster than the model.
+            # Reserve one queue position for screens. Existing tickets keep FIFO order.
+            limit = self.limit if priority == SCREEN else max(1, self.limit - 1)
+            if len(self.waiting) >= limit:
                 return False
             mine = (priority, next(self.tickets))
             heapq.heappush(self.waiting, mine)
@@ -76,6 +116,8 @@ class Places:
             deadline = None if timeout is None else began + timeout
             try:
                 while not (self.used < self.size and self.waiting[0] == mine):
+                    if work is not None and work.stop:
+                        return False
                     left = None if deadline is None else deadline - time.monotonic()
                     if idle_limit is not None:
                         idle = max(began, self.last_success) + idle_limit - time.monotonic()
@@ -83,8 +125,14 @@ class Places:
                     if not blocking or (left is not None and left <= 0):
                         return False
                     self.cond.wait(left)
+                if work is not None and work.stop:
+                    return False
                 heapq.heappop(self.waiting)
                 self.used += 1
+                if work is not None:
+                    work.running = True
+                    if not work.kept:
+                        self.jobs.append(work)
                 return True
             finally:
                 if mine in self.waiting:  # gave up: let the next in line look again
@@ -92,8 +140,10 @@ class Places:
                     heapq.heapify(self.waiting)
                 self.cond.notify_all()
 
-    def release(self, *, success=False):
+    def release(self, *, success=False, work=None):
         with self.cond:
+            if work in self.jobs:
+                self.jobs.remove(work)
             if success:
                 self.last_success = time.monotonic()
             self.used -= 1
@@ -182,9 +232,36 @@ def remaining():
     return None if end is None else end - time.monotonic()
 
 
+def post(body, timeout, verify, work):
+    url = os.environ["OLLAMA_URL"] + "/api/chat"
+    if work is None:
+        return httpx.post(url, json=body, timeout=timeout, verify=verify)
+    # Ahead of time: read word by word, so the model host stops writing as soon as the answer is not wanted any more.
+    said, until = [], time.monotonic() + timeout
+    with httpx.stream("POST", url, json={**body, "stream": True}, timeout=timeout, verify=verify) as response:
+        if response.status_code != 200:
+            response.read()
+            return response
+        for line in response.iter_lines():
+            if work.stop:
+                raise Dropped("Not needed any more")
+            if time.monotonic() > until:
+                raise httpx.ReadTimeout("Too slow", request=response.request)
+            part = json.loads(line) if line.strip() else {}
+            if part.get("error"):
+                raise httpx.RemoteProtocolError("The language model stopped", request=response.request)
+            said.append((part.get("message") or {}).get("content") or "")
+            if part.get("done"):
+                break
+        return httpx.Response(200, json={"message": {"content": "".join(said)}}, request=response.request)
+
+
 def chat(body, verify=True, priority=SCREEN):
     """POST /api/chat on the model host within the time budget; returns the httpx response."""
     body.setdefault("keep_alive", KEEP_ALIVE)
+    work = job.get()
+    if work is not None:
+        priority = AHEAD
     _count("requests")
     left = remaining()
     if left is not None and left < MIN_USEFUL:
@@ -200,11 +277,17 @@ def chat(body, verify=True, priority=SCREEN):
     queue_budget = WAIT if left is None else min(WAIT, left)
     if screen:
         queue_budget = max(0, left - MIN_USEFUL)
-    if not PLACES.acquire(timeout=queue_budget, priority=priority, idle_limit=WAIT if screen else None):
+    if not PLACES.acquire(timeout=queue_budget, priority=priority, idle_limit=WAIT if screen else None, work=work):
         BREAKER.cancel_trial()
+        if work is not None:
+            raise Dropped("Someone who is waiting goes first")
         _count("busy", wait=time.monotonic() - began)
+        runtime_trace.span("model_queue", began, "busy")
         raise Busy("The language model is busy")
     waited = time.monotonic() - began
+    runtime_trace.span("model_queue", began)
+    started = None
+    failure = "error"
     timeout = TIMEOUT
     success = False
     try:
@@ -215,7 +298,7 @@ def chat(body, verify=True, priority=SCREEN):
             raise Busy("Insufficient time to screen this turn")
         timeout = TIMEOUT if left is None else min(TIMEOUT, left)
         started = time.monotonic()
-        response = httpx.post(os.environ["OLLAMA_URL"] + "/api/chat", json=body, timeout=timeout, verify=verify)
+        response = post(body, timeout, verify, work)
         success = response.status_code == 200
         if not success:
             if response.status_code >= 500 or response.status_code == 429:
@@ -229,7 +312,12 @@ def chat(body, verify=True, priority=SCREEN):
         return response
     except Busy:
         raise
+    except Dropped:
+        BREAKER.cancel_trial()
+        failure = "dropped"
+        raise
     except httpx.TimeoutException:
+        failure = "timeout"
         if timeout < TIMEOUT:  # cut short by the caller's turn budget: says nothing about the model's health
             BREAKER.cancel_trial()
             _count("busy", wait=waited)
@@ -242,7 +330,9 @@ def chat(body, verify=True, priority=SCREEN):
         _count("failed", wait=waited)
         raise
     finally:
-        PLACES.release(success=success)
+        PLACES.release(success=success, work=work)
+        if started is not None:
+            runtime_trace.span("inference", started, "ok" if success else failure, priority=priority)
 
 
 def percentile(values, share):
@@ -257,13 +347,13 @@ def snapshot():
     with _stats_lock:
         waits, took, counts = list(WAITS), list(LATENCY), dict(STATS)
     return {**counts, "breaker": BREAKER.state(), "breaker_opens": BREAKER.opens, "places": PLACES.size,
-            "in_use": PLACES.used, "queued": PLACES.queued(),
+            "queue_limit": PLACES.limit, "in_use": PLACES.used, "queued": PLACES.queued(),
             "wait_p50_s": percentile(waits, .5), "wait_p95_s": percentile(waits, .95),
             "model_p50_s": percentile(took, .5), "model_p95_s": percentile(took, .95)}
 
 
 DEFAULT_MODEL = "qwen3.5:4b"
-SUPPORTED = {DEFAULT_MODEL, "qwen3.5:9b", "qwen2.5:3b"}
+SUPPORTED = {DEFAULT_MODEL, "qwen3.5:9b", "qwen2.5:3b", "qwen2.5:7b"}
 
 
 def model():
@@ -279,5 +369,11 @@ def warm(name=None):
         with httpx.Client(timeout=120) as client:
             client.post(os.environ["OLLAMA_URL"] + "/api/chat", json={"model": name or model(), "messages": [],
                                                                      "keep_alive": KEEP_ALIVE})
-    except (httpx.HTTPError, KeyError):
+            # Discovery happens off the request path. Unknown is preferable to an
+            # invented digest if a compatible inference proxy lacks /api/tags.
+            models = client.get(os.environ["OLLAMA_URL"] + "/api/tags", timeout=3).json()["models"]
+            for item in models:
+                if item.get("name") == (name or model()) and re.fullmatch("[a-f0-9]{64}", item.get("digest") or ""):
+                    runtime_trace.digests[item["name"]] = item["digest"]
+    except (httpx.HTTPError, KeyError, AttributeError, TypeError, ValueError):
         pass  # the first real request reports the model as unavailable, as before

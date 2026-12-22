@@ -7,7 +7,8 @@ from speech_rules import mixed_urgent, review_only
 URGENT = re.compile(
     r"\b(chest pain|can(?:not|'t| not|t| t) breathe?|struggling to breathe?|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
-    r"saans nahi(?:n)?|seene mein dard(?! nahi))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!\s*(?:नहीं|नही))|बेहोश|आपातकाल"
+    r"saans nahi(?:n)?|seene (?:mein|me) dard(?!(?: (?:bhi|to|toh|bilkul|koi))* (?:nahi|nahin|nhi)))\b|सांस नहीं|साँस नहीं|"
+    r"सीने में दर्द(?!\s*(?:(?:भी|तो|बिल्कुल)\s+)*(?:नहीं|नही))|बेहोश|आपातकाल"
     # Do not let a request for a slot mask a time-critical warning.
     r"|\b(?:(?:sudden(?:ly)? (?:very )?(?:severe |intense |terrible |bad )?|worst (?:ever )?)head ?ache|"
     r"(?:my |his |her )?(?:throat|tongue|lips?) (?:is |are |has |have )?(?:swelling(?: up)?|swollen|closing up)|"
@@ -16,8 +17,13 @@ URGENT = re.compile(
     r"|(?:गला|जीभ|होंठ|होंठों|होंट) (?:में )?(?:सूज रह|सूजन|सूज ग)"
     # Third-person reports and mixed-script warnings must survive a model outage.
     r"|\b(?:can(?:not|'t| not)|cant) (?:get|catch) (?:my|his|her|their) breath\b"
-    r"|\b(?:he|she|they|patient|child|baby|mom|mum|mother|dad|father) (?:is |are )?not responding\b(?! to (?:my |the )?(?:email|messages?|calls?|texts?))"
-    r"|\b(?:he|she|patient|child|baby) isn't responding\b"
+    # Preserve person + state across spoken contractions. Explicitly
+    # unreturned messages are distinct from a person not responding.
+    r"|\b(?:he|she|they|patient|child|baby|son|daughter|mom|mum|mother|dad|father|"
+    r"wife|husband|brother|sister|friend|grandmother|grandfather|kid|aunt|uncle)"
+    r"(?:'s|'re|s| is| are)? (?:not|isn't|isnt|aren't|arent|isn t|aren t) "
+    r"(?:responding\b(?! to (?:my |the |our |any )?(?:emails?|messages?|calls?|texts?|phone calls?)\b)|waking up\b)"
+    r"|\b(?:he|she|they|patient|baby|child|son|daughter|mother|father)(?:'s|'re| is| are)? unresponsive\b"
     r"|\b(?:sudden(?:ly)? (?:blurry|blurred) vision|(?:my |his |her )?vision (?:has gone |is |went )?"
     r"(?:suddenly (?:blurry|blurred)|(?:blurry|blurred) (?:all of a sudden|suddenly)))\b"
     r"|\b(?:mummy|mumma|maa|papa|pappa|bhai|woh|vo|patient|bachcha|bachchi) uthh? (?:nahi[n]?|nhi) (?:rah[iae]|rhe)\b"
@@ -39,6 +45,14 @@ URGENT = re.compile(
     r"|(?:सांस|साँस) (?:फूल|रुक|अटक)|दम घुट"
     r"|\b(?:saans|sans) lene mein (?:bahut |badi )?(?:takleef|taklif|dikkat|pareshani)\b(?! nahi)"
     r"|\b(?:trouble breathing|short(?:ness)? of breath|gasping|can(?:not|'t) catch (?:my|his|her|their) breath)\b"
+    # CLINICAL REVIEW NEEDED before real use. Stroke signs, sudden sight loss and a fall that leaves someone unable to
+    # move, in words the model's screen was seen to call a routine booking. These only ever add urgent calls.
+    r"|(?:चेहरा|मुंह|मुँह) (?:एक तरफ (?:से )?)?(?:टेढ़ा|टेढ़ा|तिरछा|लटक)|(?:हाथ|पैर|एक तरफ|आधा शरीर)(?: \S+){0,2} (?:अचानक )?(?:सुन्न|काम नहीं कर)"
+    r"|अचानक(?: \S+){0,4} (?:दिखना बंद|दिखाई देना बंद|दिखना कम)|(?:आंख|आँख)(?: \S+){0,2} (?:रोशनी|नज़र|नजर) (?:चली|गई)"
+    r"|\b(?:face|mouth) (?:has |is |looks |feels |went |gone )*(?:crooked|droopy|drooping|twisted|numb)\b"
+    r"|\b(?:chehra|muh|munh) (?:ek taraf (?:se )?)?(?:tedha|tirchha|latak)"
+    r"|\b(?:fell|fallen|had a fall)\b.{0,30}\b(?:can(?:not|'t| not)|cant|unable to) (?:move|walk|stand|get up)\b"
+    r"|(?:गिर)(?: \S+){0,6} (?:हिला|चल|उठ|खड़ा|खड़े) (?:नहीं|नही)"
     r"|आत्महत्या|जान दे|मरना चाहत|दौरा पड़|दौरे पड़|झटके आ|लकवा|खून (?:बहुत|रुक नहीं|बंद नहीं)|बहुत खून"
 )
 STAFF = re.compile(r"\b(?:interpreter|translator|can(?:not|'t| not) hear (?:the )?(?:doctor|receptionist|other person))\b|दुभाषिया|"
@@ -87,6 +101,26 @@ def asks_if_automated(text):
 
 
 NEGATION = re.compile(r"\b(no|without|denies|do not have|don't have|not an?|not)\s+$")
+
+
+# CLINICAL REVIEW NEEDED before real use. The model's screen is told that wanting to see a doctor is a booking, but it
+# sends about four in ten of those to staff when a mild symptom is named ("my knee hurts, I want to see a doctor").
+# Such a caller goes on to booking, and the desk sees that a symptom was mentioned. An emergency result is never
+# changed, and any worrying word or request for advice keeps the call with staff.
+SEEN = re.compile(r"\b(?:(?:see|consult|meet|visit|show) (?:to )?(?:a |an |the |your |any |some )?(?:\w+ )?(?:doctors?|dr|specialist|someone|somebody|anyone)|"
+                  r"appointments?|book|be seen|come in|(?:doctor|someone|anyone) (?:\w+ )?(?:see|look at|check) (?:me|him|her|it|my|this)|"
+                  r"doctor (?:ko|se) (?:dikha\w*|mil\w*))\b|डॉक्टर (?:को|से) (?:दिखा|मिल)|अपॉइंटमेंट|अपॉइन्टमेंट|बुक", re.I)
+WORRY = re.compile(r"\b(?:sudden\w*|numb\w*|weak\w*|blood\w*|bleed\w*|sever\w*|worst|terribl\w*|unbearabl\w*|can(?:no|')?t|unable|faint\w*|dizz\w*|"
+                   r"vomit\w*|swell\w*|swollen|pregnan\w*|baby|infant|newborn|months? old|fell|fall|accident|injur\w*|burn\w*|confus\w*|chest|breath\w*|"
+                   r"heart|poison\w*|swallow\w*|fits?|paraly\w*|high fever|getting worse|very bad|achanak|khoon|behosh|chakkar|ulti|"
+                   r"should i|serious|dangerous|normal|safe|medicine|tablet|dose|treat\w*|cure|remedy|results?|diagnos\w*|what (?:is|could|does))\b|"
+                   r"अचानक|खून|तेज|तेज़|सुन्न|बेहोश|चक्कर|उल्टी|सूज|कमज़ोर|कमजोर|गर्भ|प्रेगनें|गिर|चोट|जल ग|जला|जली|छाती|सीने|साँस|सांस|दिल (?:में|की|का)|शिशु|बहुत|"
+                   r"दवा|गंभीर|खतर|ख़तर|इलाज|नहीं|नही|क्या करूँ|क्या करूं", re.I)
+
+
+def wants_to_be_seen(text):
+    text = " ".join(unicodedata.normalize("NFC", text).replace("’", "'").split())
+    return bool(SEEN.search(text)) and not WORRY.search(text) and len(text.split()) <= 30
 
 
 def handoff_reason(text):

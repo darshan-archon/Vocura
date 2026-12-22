@@ -17,10 +17,10 @@ DEPARTMENTS = [
      "preparation_hi": "अपना मौजूदा चश्मा साथ लाएँ।"},
 ]
 DOCTORS = [
-    {"id": 1, "code": "rao", "name": "Dr Anil Rao", "name_hi": "डॉ अनिल राव", "department_id": 1, "department_code": "general"},
-    {"id": 2, "code": "iyer", "name": "Dr Kavita Iyer", "name_hi": "डॉ कविता अय्यर", "department_id": 1, "department_code": "general"},
-    {"id": 3, "code": "shah", "name": "Dr Neha Shah", "name_hi": "डॉ नेहा शाह", "department_id": 2, "department_code": "eye"},
-    {"id": 4, "code": "mehta", "name": "Dr Arjun Mehta", "name_hi": "डॉ अर्जुन मेहता", "department_id": 2, "department_code": "eye"},
+    {"id": 1, "code": "rao", "gender": "male", "name": "Dr Anil Rao", "name_hi": "डॉ अनिल राव", "department_id": 1, "department_code": "general"},
+    {"id": 2, "code": "iyer", "gender": "female", "name": "Dr Kavita Iyer", "name_hi": "डॉ कविता अय्यर", "department_id": 1, "department_code": "general"},
+    {"id": 3, "code": "shah", "gender": "female", "name": "Dr Neha Shah", "name_hi": "डॉ नेहा शाह", "department_id": 2, "department_code": "eye"},
+    {"id": 4, "code": "mehta", "gender": "male", "name": "Dr Arjun Mehta", "name_hi": "डॉ अर्जुन मेहता", "department_id": 2, "department_code": "eye"},
 ]
 TIMES = [time(9, 30), time(10), time(10, 30), time(16)]
 

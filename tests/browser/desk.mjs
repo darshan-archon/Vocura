@@ -60,6 +60,7 @@ const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en'
 
 async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
   const page = await browser.newPage({viewport: {width, height: 860}})
+  page.setDefaultTimeout(6000)
   const claimed = [], paused = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
   await page.addInitScript(name => sessionStorage.setItem('vocura.console.ticket','fixture-ticket'), username)
@@ -108,7 +109,7 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
   await page.route('**/api/staff/calls/*/timeline', route => json(route, {call: route.request().url().split('/').at(-2),
     events: [{seq: 1, kind: 'handoff.requested', at: ago(40), detail: {}}], fields: {intake: null, returnPurpose: null}}))
   await page.goto(base + 'staff#live')
-  await page.getByRole('heading', {level: 1, name: 'Live'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: /^Good (morning|afternoon|evening), Mira/}).waitFor()
   return {page, claimed, paused, nav: page.getByRole('navigation', {name: 'Desk pages'})}
 }
 
@@ -142,25 +143,22 @@ try {
   // Any member of staff: every page, the urgent caller to accept, call controls, the history and messages.
   {
     const {page, claimed, paused, nav} = await desk(browser, 'mira.demo')
-    for (const name of ['Live', 'Calls', 'Appointments', 'Departments', 'Patients', 'Messages', 'Settings'])
+    for (const name of ['Home', 'Calls', 'Appointments', 'Departments', 'Patients', 'Messages', 'Settings'])
       assert.equal(await nav.getByRole('link', {name}).count(), 1, 'menu has ' + name)
     for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.hlist .hcard.urgent')
-    await page.locator('.calls-today .report-time').waitFor()
-    assert.equal(await page.locator('.calls-today .reasons li').count(),1)
-    assert.doesNotMatch(await page.locator('.calls-today .reasons').innerText(),/Still on the line/)
+    await page.locator('.so-far').getByText('Appointments booked').waitFor()
     assert.equal(await page.locator('.urgent-band').count(),0,'single live queue')
     assert.equal(await page.locator('.calllist [data-call="' + urgent + '"]').count(),0)
     assert.equal(await page.getByRole('button',{name:'Accept and talk'}).count(),1)
-    assert.equal(await band.locator('.supervise').count(),0)
     await band.locator('summary').click()
     await band.getByText('Ramesh Iyer').waitFor()
     await band.getByText('MRN 2410118').waitFor()
     await band.getByText('Chest pain and breathlessness').waitFor()
     await band.getByRole('button', {name: 'Accept and talk'}).waitFor()
     await page.getByText('My father has chest pain since morning.').first().waitFor()
-    await page.getByRole('list', {name: 'Who has been alerted'}).first().getByText('Available to desks').waitFor()
+    await page.getByRole('list', {name: 'Who has been alerted'}).first().getByText('Shown on every desk').waitFor()
 
     await page.getByText('Date of birth hidden × 2').first().waitFor()
     // Regression for an action group covering the MRN and reducing the stage to one word per line.
@@ -168,7 +166,11 @@ try {
       await page.setViewportSize({width, height:860})
       await page.evaluate(() => document.fonts.ready)
       await noSideScroll(page, 'urgent desk at ' + width)
+      const menu = page.getByRole('button', {name: 'Menu', exact: true})
+      const folded = await menu.isVisible()
+      if (folded) await menu.click()
       assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'navigation at ' + width)
+      if (folded) await page.getByRole('button', {name: 'Close', exact: true}).click()
       assert.ok(await page.locator('.callrow').evaluateAll(rows => rows.length > 0 && rows.every(row => {
         const main = row.querySelector('.callrow-main').getBoundingClientRect()
         const actions = row.querySelector('.callrow-acts').getBoundingClientRect()
@@ -178,23 +180,20 @@ try {
     await page.setViewportSize({width:1280, height:860})
     const row = page.locator('.calllist li').filter({hasText: 'Sunita Patel'})
     await row.getByText('MRN 2410311').waitFor()
-    await row.getByText('Call options',{exact:true}).click()
-    for (const name of ['Listen', 'Speak alongside Vocura', 'Take over']) await row.getByRole('button', {name, exact: true}).waitFor()
+    for (const name of ['Listen', 'Join in', 'Take over']) await row.getByRole('button', {name, exact: true}).waitFor()
     assert.equal(await page.getByText(callA.slice(0, 8)).count(), 0, 'no call ids on the page')
 
     // The caller who hung up is not waiting: it sits in its own folded list, written up on demand by anyone.
-    const writeups = page.locator('details.writeups')
-    await writeups.getByText('Ended calls to review').waitFor()
+    const writeups = page.getByRole('region', {name: 'Calls that ended before staff answered'})
     assert.equal(await page.locator(`.hlist li[data-call="${gone}"]`).count(), 0, 'hung-up caller is not in the waiting list')
-    if (!await writeups.evaluate(element => element.open)) await writeups.locator('summary').click()
-    await writeups.getByRole('button', {name: 'Write up'}).click()
-    await writeups.getByLabel('What happened').waitFor()
+    await writeups.getByRole('button', {name: 'Note what you did'}).click()
+    await writeups.getByLabel('What you did').waitFor()
 
     await row.getByRole('button', {name: 'Listen', exact: true}).click()
     await page.getByRole('alert').filter({hasText: 'Someone else is already on this call'}).waitFor()
     await page.getByRole('button', {name: 'Dismiss'}).click()
 
-    await page.getByRole('button', {name: 'What happened on the call with Sunita Patel'}).click()
+    await page.getByRole('button', {name: 'What has happened on the call with Sunita Patel'}).click()
     const drawer = page.getByRole('complementary', {name: 'Call timeline'})
     await drawer.getByText('Sunita Patel').waitFor()
     await drawer.getByRole('button', {name: 'Close timeline'}).click()
@@ -205,14 +204,16 @@ try {
     await callback.getByRole('button', {name: "I'll call back"}).click()
     for (let i = 0; i < 20 && !claimed.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4'])
-    await page.getByRole('heading', {name: "Doctors' rooms"}).waitFor()
+    await page.getByRole('heading', {name: /^Doctors (today|tomorrow)|^Tomorrow/}).waitFor()
     assert.equal(await page.getByText('OPD day').count(), 0, 'no OPD day ribbon')
     if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})
 
     // Calls: the day's calls, then the transcript in the order it was said, with the booking step between.
     await nav.getByRole('link', {name: 'Calls'}).click()
     await page.getByRole('heading', {level: 1, name: 'Calls'}).waitFor()
+    await page.getByRole('tab', {name: /Questions we couldn’t answer \(1\)/}).click()
     await page.getByText('“Is there an ATM?”').waitFor()
+    await page.getByRole('tab', {name: 'All calls'}).click()
     await page.locator('.call-line').filter({hasText: 'Sunita Patel'}).getByRole('button').click()
     const said = page.locator('.transcript .convo > li')
     await said.filter({hasText: 'Your appointment is confirmed.'}).waitFor()
@@ -245,7 +246,7 @@ try {
     assert.equal(await page.getByText(/Booked by Vocura|by Vocura/).count(), 0, 'no who-booked wording')
     const cell = book.locator('td.taken').filter({hasText: 'Sunita Patel'})
     await cell.getByText('Sunita Patel').waitFor()
-    await cell.getByText(/MRN 2410311, New/).waitFor()
+    await cell.getByText(/^New.*, MRN 2410311$/).waitFor()
     await book.locator('td.blocked').first().waitFor()
     if (shots) await page.screenshot({path: shots + '/desk-appointments.png', fullPage: true})
     // The patient's record lists their calls, each a link back to its transcript.
@@ -256,7 +257,7 @@ try {
     assert.equal(await details.count(), 0, 'reading the call closes the patient details')
     await page.locator('.transcript').getByText('Your appointment is confirmed.').waitFor()
 
-    for (const [old, now] of [['overview', 'Live'], ['coverage', 'Settings'], ['followups', 'Messages'], ['visits', 'Messages'],
+    for (const [old, now] of [['overview', 'Home'], ['coverage', 'Settings'], ['followups', 'Messages'], ['visits', 'Messages'],
       ['link', 'Settings'], ['verify', 'Patients']]) {
       await page.goto(base + 'staff#' + old)
       await nav.locator('a[aria-current="page"]', {hasText: now}).waitFor()
@@ -271,7 +272,8 @@ try {
     await page.getByRole('heading', {level: 1, name: 'Departments'}).waitFor()
     await page.locator('.dept-card[aria-pressed="true"]').getByText('General Medicine').waitFor()
     assert.equal(await page.getByText('General Medicine is 89% booked for the next 7 days.').count(), 0, 'no hints list')
-    const history = page.getByRole('region', {name: 'How each department is doing'})
+    await page.getByRole('tab', {name: 'How they are doing'}).click()
+    const history = page.getByRole('tabpanel')
     await history.getByRole('img', {name: /^Ophthalmology, last 14 days: \d+ patients/}).waitFor()
     await history.getByRole('button', {name: /Ophthalmology/}).click()
     await page.getByRole('button', {name: /Dr Kavita Iyer/}).waitFor()
@@ -297,7 +299,7 @@ try {
   {
     const {page} = await desk(browser, 'mira.demo', {takenBy: 'arun.demo'})
     const card = page.locator(`.hlist li[data-call="${urgent}"]`)
-    await card.getByText('arun.demo has this call').waitFor()
+    await card.getByText('Arun has this call').waitFor()
     assert.equal(await page.locator('.calllist [data-call="' + urgent + '"]').count(),0)
     assert.equal(await page.locator('.appnav a[href="#live"] .count').count(),0)
     assert.equal(await card.getByRole('button', {name: /Accept/}).count(), 0, 'no accept once taken')
@@ -359,7 +361,7 @@ try {
     await page.getByText(/Staff queue offline/).waitFor()
     assert.equal(await page.getByText(/No urgent callers/).count(),0)
     outage = false
-    await page.locator('.wall.red').getByRole('heading',{name:/3 waiting/}).waitFor()
+    await page.locator('.wall.red').getByRole('heading',{name:/3 people need help now/}).waitFor()
     assert.equal(await page.getByText(/Ramesh Iyer|MRN 2410118|Chest pain/).count(),0)
     await page.goto(base + 'staff#settings')
     await page.locator('#staff-nav').waitFor()

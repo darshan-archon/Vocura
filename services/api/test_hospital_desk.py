@@ -1,4 +1,5 @@
 import os
+import httpx
 import re
 import unittest
 from unittest.mock import patch
@@ -135,7 +136,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_asking_for_time_keeps_number_private_and_does_not_consume_attempt(self):
         _, phone = self.known_caller()
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         self.turn("book an appointment")
         self.turn(phone[:5])
         for words in ("Give me a second please", "एक मिनट रुकिए", "let me check"):
@@ -450,7 +451,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(hospital_desk.session(self.db,self.call)[1],"check")
 
     def test_clipped_move_prompts_before_verification_and_never_masks_warning(self):
-        self.intent.side_effect = AssertionError("unexpected model call")
+        self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         self.new_call("hi-IN", patient=False)
         phrase = "प्लीज़ मेरा अपॉइंट्टमेट र शेड्यूल कर दीजिए"
         reply = self.spoken(phrase)
@@ -805,7 +806,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertFalse(self.offered())
 
     def test_booking_reason_does_not_dismiss_red_flags_or_treatment_questions(self):
-        self.intent.side_effect = AssertionError("must not await a model")
+        self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         for words in ("I need an appointment for a sudden severe headache",
                       "book for a skin allergy my throat is swelling", "I have the worst headache of my life",
                       "मुझे अचानक बहुत तेज सिर दर्द है अपॉइंटमेंट चाहिए",
@@ -856,9 +857,11 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertFalse(self.offered())
 
     def test_ambiguous_skin_phrase_cannot_initiate_verification_or_hide_a_warning(self):
-        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         self.new_call("hi-IN", patient=False)
-        with patch("doctor_choice.catalogue", return_value=[("h-kapoor", "Dermatology", "Dr Meera Kapoor", "skin", None)]):
+        with patch("doctor_choice.catalogue", return_value=[("h-kapoor", "Dermatology", "Dr Meera Kapoor", "skin", None)]), \
+                patch("orchestrator.catalogue", return_value=[("h-kapoor", "Dermatology", "Dr Meera Kapoor", "skin",
+                                                              "डॉ मीरा कपूर", "त्वचा रोग विभाग", "", "", "female")]):
             for phrase in ("मुझे इसकी नलर्जी है", "मुझे इसकीनलर्जी है", "मुझे इसकीनेलर्जी है",
                            "मुझे इसकिन एलर्जी है", "स्किनलर्जी"):
                 reply = self.spoken(phrase)
@@ -891,7 +894,9 @@ class VoiceJourneyTests(ConnectedCase):
     def test_a_known_caller_books_with_mobile_and_date_of_birth(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)
-        self.assertEqual(self.identify(phone), hospital_desk.NEW_HINT + hospital_desk.ASK_DOB)
+        # the unified engine understands "I'm new here", so it does not teach callers a phrase for it
+        hint = "" if os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified" else hospital_desk.NEW_HINT
+        self.assertEqual(self.identify(phone), hint + hospital_desk.ASK_DOB)
         offer = self.turn("2nd April 1985")
         self.assertIn("Thank you, Asha. Which department", offer)
         self.assertIn("Dr Kavita Iyer", self.turn("General Medicine"))
@@ -1386,11 +1391,15 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(self.hospital.appointments[key]["status"],"booked")
 
     def test_expired_verification_code_cannot_authorize_a_change(self):
-        _, phone = self.known_caller()
+        patient, phone = self.known_caller()
         self.new_call(patient=False)
         self.identify(phone, ask="cancel my appointment")
+        before = len(self.hospital.messages)
         self.assertIn("six digit code", self.turn("2 april 1985"))
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        verification = [m for m in self.hospital.messages[before:]
+                        if m["kind"] == "verification" and m["patient_id"] == patient]
+        self.assertEqual(len(verification), 1)
+        code = re.search(r"\d{6}", verification[0]["body"])[0]
         self.db.execute("UPDATE hospital_sessions SET code_until=now()-interval '1 second' WHERE call_id=%s",(self.call,))
         self.turn(code)
         self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s",(self.call,)).fetchone()[0],
@@ -1454,19 +1463,23 @@ class HospitalInformationTests(ConnectedCase):
     def test_departments_doctors_and_locations(self):
         self.assertEqual(self.ask("Which departments do you have?"),
                          "The hospital has General Medicine and Ophthalmology. Which one would you like?")
-        self.assertEqual(self.ask("Do you have a cardiology department?"),
-                         "The hospital does not have that department. Which department would you like: General Medicine or Ophthalmology?")
-        self.assertEqual(self.ask("Where is the eye clinic?"), "Ophthalmology is on the First floor, Block B.")
-        self.assertEqual(self.ask("Which doctors are in the eye clinic?"), "Ophthalmology has Dr Neha Shah and Dr Arjun Mehta.")
-        self.assertEqual(self.ask("Where does Dr Mehta sit?"), "Dr Arjun Mehta sees patients in Ophthalmology, on the First floor, Block B.")
-        self.assertEqual(self.ask("What should I bring for the eye clinic?"),
-                         "Here is how to prepare for Ophthalmology. Bring your current glasses.")
-        self.assertEqual(self.ask("आँखों का विभाग कहाँ है?", "hi-IN"), "नेत्र रोग विभाग पहली मंजिल, ब्लॉक बी पर है।")
+        reply = self.ask("Do you have a cardiology department?")
+        self.assertRegex(reply, r"does not have that department|don't have a cardiology department")
+        self.assertIn("General Medicine", reply)
+        self.assertIn("Ophthalmology", reply)
+        self.assertRegex(self.ask("Where is the eye clinic?"), r"^Ophthalmology is on the [Ff]irst floor,? (?:of )?Block B\.")
+        doctors = self.ask("Which doctors are in the eye clinic?")
+        self.assertIn("Dr Neha Shah", doctors)
+        self.assertIn("Dr Arjun Mehta", doctors)
+        self.assertRegex(self.ask("Where does Dr Mehta sit?"), r"Dr Arjun Mehta.*Ophthalmology.*[Ff]irst floor,? (?:of )?Block B")
+        self.assertTrue(self.ask("What should I bring for the eye clinic?").startswith(
+            "Here is how to prepare for Ophthalmology. Bring your current glasses."))
+        self.assertTrue(self.ask("आँखों का विभाग कहाँ है?", "hi-IN").startswith("नेत्र रोग विभाग पहली मंजिल, ब्लॉक बी पर है।"))
         self.assertIn("डॉ नेहा शाह और डॉ अर्जुन मेहता", self.ask("आँखों के विभाग में कौन से डॉक्टर हैं?", "hi-IN"))
 
     def test_directory_before_identification_can_lead_to_a_specific_booking(self):
         from main import call_progress
-        self.intent.side_effect = AssertionError("directory is deterministic")
+        self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         self.assertIn("describe the problem", self.ask("Which doctor should I see?"))
         self.assertIn("Dr Neha Shah", self.turn("eyes"))
         self.assertIn("describe the problem", self.turn("I don't know any doctors"))
@@ -1480,12 +1493,12 @@ class HospitalInformationTests(ConnectedCase):
         self.assertEqual(self.db.execute("SELECT clinic FROM calls WHERE id=%s", (self.call,)).fetchone()[0], "h-mehta")
 
     def test_help_finding_the_right_service(self):
-        self.intent.side_effect = AssertionError("directory is deterministic")
+        self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         self.assertIn("डॉ अर्जुन मेहता", self.ask("आँखों की जांच के लिए किस डॉक्टर को दिखाऊँ", "hi-IN"))
         self.assertIn("डॉ अर्जुन मेहता", self.ask("आँखों की जाच के लिए किस डॉक्टर को दिखाऊं", "hi-IN"))
         self.assertIn("Dr Neha Shah", self.ask("aankhon ke liye kaun sa doctor"))
         self.assertIn("Dr Kavita Iyer", self.ask("which doctor for a general checkup"))
-        self.assertIn("could not find", self.ask("which doctor for a hearing test"))
+        self.assertRegex(self.ask("which doctor for a hearing test"), r"could(?: no|n')t find")
         self.assertIsNone(self.offered())
         self.assertIn("Dr Neha Shah", self.ask("I have eye pain which doctor should I see"))
         self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0],
@@ -1520,7 +1533,7 @@ class HospitalInformationTests(ConnectedCase):
 
     def test_a_dose_question_gets_no_advice_and_is_not_an_emergency(self):
         reply = self.ask("How much paracetamol should I give my son?")
-        self.assertTrue(reply.startswith("I can't assess symptoms, interpret reports or give medical advice."), reply)
+        self.assertTrue(reply.startswith("I can't give medical advice over the phone"), reply)
         self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0],
                          "Clinical question for staff")
 

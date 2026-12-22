@@ -1,0 +1,50 @@
+# Isolated evaluation stack: current source, throwaway database (tmpfs), synthetic hospital,
+# the host's Ollama (qwen2.5:3b only). Nothing here touches the running demo or its volumes.
+name: vqeval
+x-db: &db
+  PGHOST: db
+  PGUSER: postgres
+  PGPASSWORD: ${VQEVAL_SECRET:?set a random secret}
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_DB: vocura, POSTGRES_PASSWORD: "${VQEVAL_SECRET}"}
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1", "-d", "vocura"], interval: 2s, retries: 25}
+  hospital:
+    build: ../../services/hospital
+    image: vqeval-hospital
+    depends_on: {db: {condition: service_healthy}}
+    environment: {<<: *db, HOSPITAL_DB: hospital, INTEGRATION_KEY: "${VQEVAL_SECRET}"}
+    healthcheck: {test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8100/health', timeout=4)"], interval: 3s, retries: 30}
+  api:
+    build: ../../services/api
+    image: vqeval-api
+    depends_on: {hospital: {condition: service_healthy}}
+    environment:
+      <<: *db
+      PGDATABASE: vocura
+      DEV_NO_PASSWORD: "1"
+      RECEPTION_LOGIN: evalrecep
+      SUPERVISOR_LOGIN: evalsuper
+      RECEPTION_PASSWORD: "${VQEVAL_SECRET}"
+      SUPERVISOR_PASSWORD: "${VQEVAL_SECRET}"
+      SERVICE_TOKEN: "${VQEVAL_SECRET}"
+      HOSPITAL_API_URL: http://hospital:8100
+      HOSPITAL_API_KEY: "${VQEVAL_SECRET}"
+      LIVEKIT_API_KEY: evaluation
+      LIVEKIT_API_SECRET: "${VQEVAL_SECRET}"
+      PUBLIC_LIVEKIT_URL: ws://127.0.0.1:1
+      OLLAMA_URL: ${VQEVAL_OLLAMA:-http://host.docker.internal:11434}
+      VOCURA_MODEL: qwen2.5:3b
+      VOCURA_DIALOGUE_MODEL: ""
+      VOCURA_CONVERSATION_ENGINE: ${ENGINE:-contextual}
+      MODEL_CONCURRENCY: ${VQEVAL_PLACES:-2}
+      MODEL_TURN_SECONDS: "14"
+      MODEL_TIMEOUT_SECONDS: "8"
+      MODEL_WAIT_SECONDS: "6"
+      MAX_CALLS_PER_MINUTE: "500"
+      CALLS_PER_ADDRESS_PER_MINUTE: "500"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:18000:8000"]
+    healthcheck: {test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=4)"], interval: 3s, retries: 40}

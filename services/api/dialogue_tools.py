@@ -16,7 +16,7 @@ from speech_rules import surface
 PUBLIC = frozenset("""parking accessibility lifts directions facilities pharmacy canteen
 visiting_hours opd_hours companions documents arrival check_in consultation_fee payment_methods
 insurance registration registration_policy booking_policy cancellation_policy followup_papers
-referral_papers report_collection billing_process""".split())
+referral_papers report_collection billing_process report_timing visit_preparation""".split())
 ACTS = frozenset("""why next help decline anonymous pause decide frustrated family type
 departments offtopic unknown person alternatives explain progress guide orient recap""".lower().split())
 MODELS = model_gate.SUPPORTED
@@ -91,6 +91,28 @@ def fallback(text, context):
     return [key] if words & RELATED[key] else []
 
 
+def relation_gap(raw, key, keys, passage):
+    """Check a facility's own clause, never a fee or time from a different service."""
+    if key not in {"pharmacy","canteen","parking","lifts","accessibility"}:
+        return False
+    from read_plan import lexemes
+    text=lexemes(raw)
+    clauses=re.split(r" (?:and|aur|और|also|but|lekin|लेकिन) ",text)
+    # Require an explicit facility reference for a mixed request. Bare
+    # 'fees and parking' still asks two independent questions.
+    for part in clauses:
+        if not part or (key not in mentions(part) and key not in part.split()):
+            continue
+        cost = re.search(r"\b(?:free|chargeable|price|charge[sd]?|costs?|pay for|how much)\b|फ्री|मुफ्त|शुल्क",
+                         part.replace("step free",""))
+        if cost and not ("consultation_fee" in keys and re.search(r"consultation|परामर्श",part)):
+            if not re.search(r"rupees?|free|no charge|रुपये|मुफ्त|निःशुल्क",passage,re.I):
+                return True
+        if HOURS.search(part) and not re.search(r"\d|बजे|खुल|घंटे",passage):
+            return True
+    return False
+
+
 def read(db, turn, language, topics):
     """Read current public facts again at commit. Never substitute an older or conflicting source."""
     lang = "hi" if language == "hi-IN" else "en"
@@ -107,6 +129,11 @@ def read(db, turn, language, topics):
                          lang=lang, fact_key=key)
             continue
         _, doc, version, heading, passage = matches[0]
+        if len(keys)>1 and relation_gap(turn.text,key,keys,passage):
+            missing.append(key)
+            state.record(gap="unsupported_relation")
+            audit.record(db,turn.call_id,"knowledge.abstained",lang=lang,fact_key=key)
+            continue
         source = dict(doc_id=doc, version=version, heading=heading)
         # Preserve the single-source legacy staff join. Every source is also
         # recorded with the committed turn, including later parts of a reply.
@@ -201,6 +228,9 @@ def options(text, evidence):
 
 def propose(text, context):
     topics = options(text, context)
+    if context.get("contract"):
+        import contextual
+        return contextual.propose(text, context, topics)
     available = context.get("available")
     system = scene(context)
     if context.get("clarify"):
@@ -268,7 +298,9 @@ TERMS = {
     "pharmacy": r"pharmacy|chemist|दवाखाना|फार्मेसी",
     "canteen": r"meal|breakfast|lunch|eat|canteen|cafe(?:teria)?|snacks?|food|कैंटीन|खाना",
     "lifts": r"lifts?|elevators?|upstairs|stairs|लिफ्ट",
-    "accessibility": r"wheelchairs?|step free|ramps?|व्हीलचेयर",
+    # Remediation 21 Dec: mobility aids and "the easiest way in" are access questions too.
+    "accessibility": r"wheelchairs?|step free|ramps?|व्हीलचेयर|walking (?:frame|stick)|walkers?|crutch(?:es)?|"
+                     r"(?:easiest|best|simplest) way (?:in|into the (?:building|hospital))|way into the (?:building|hospital)",
     "companions": r"companions?|accompany|come (?:along )?with|go in with|साथ (?:आ|जा|चल)\S*|(?:ke |mere |mere bhi )?saath (?:aa|aana|ja|jana|chal)\w*",
     "payment_methods": r"payment options|digital payments?|online payments?|upi|credit card|debit card|how (?:do|can|could|would) (?:we|i) pay|payment methods|paying|bhugtan|भुगतान",
     "insurance": r"insurance|cashless|बीमा",
@@ -297,9 +329,12 @@ PAY_BY = re.compile(r"\b(?:card|cards|cash|upi)\b|कार्ड|नकद")
 # This entire utterance asks only where to collect medicine. Extra words
 # (including dose, urgency or instructions) retain all clinical checks.
 DISPENSARY = re.compile(
+    r"(?:दवा|दवाई|दवाइयों) की दुकान (?:कहाँ|कहां|किधर)(?: है)?|"
+    r"where (?:can|do) (?:i|we) fill (?:a|the|my) prescription|"
+    r"(?:dawai|dawa|dava) (?:ka )?(?:counter|dukaan) (?:kidhar|kahan|kaha)(?: hai)?|"
     r"(?:(?:aur|accha|achha|phir) )?(?:mujhe )?(?:dawai|dawaai|dava|dawa|davaai) "
     r"(?:kaha|kahan|kahaan|kidhar)(?: se)? (?:milegi|milti hai|lena hai|leni hai)|"
-    r"(?:और )?(?:मुझे )?(?:दवा|दवाई) (?:कहाँ|कहां|किधर)(?: से)? (?:मिलेगी|मिलती है|लेनी है)")
+    r"(?:और )?(?:मुझे )?(?:दवा|दवाई|दवाइयाँ|दवाइयां|दवाएँ|दवाएं) (?:कहाँ|कहां|किधर)(?: से)? (?:मिलेगी|मिलेंगी|मिलती है|मिलती हैं|लेनी है)")
 PREVIOUS = re.compile(
     r"(?:(?:can|could|would) you )?(?:(?:go over|repeat|say|tell me|explain|remind me of) )?"
     r"(?:that |the )?(?:previous|prior|earlier|one before that)(?: one| part| answer| topic| question)?"

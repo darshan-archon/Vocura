@@ -1,0 +1,425 @@
+{
+ "_about": "What people say INSTEAD of the expected answer, at each step of a booking. Tuned against.",
+ "probes": [
+  [
+   "phone",
+   "en-IN",
+   "I have not registered before.",
+   "new|regist|first",
+   "registered with|specify"
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I've never been to your hospital.",
+   "new|regist|first",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "This is my first time coming there.",
+   "new|regist|first",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I'm not in your system.",
+   "new|regist|first",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I don't think I have a record with you people.",
+   "new|regist|first",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I came there once last year.",
+   "number",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I don't remember which number I gave.",
+   "reception|staff|try|think|current",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I changed my number recently.",
+   "old|earlier|new number|reception|staff",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "My father doesn't have a phone.",
+   "your|family|yours",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "Can I give my wife's number?",
+   "yes|sure|of course|fine",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "It's for my mother actually.",
+   "mother",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "One second, let me get my phone.",
+   "take your time|no rush|wait",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I told you.",
+   "sorry",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "What do you mean?",
+   "number",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "What will you do with my number?",
+   "record|find|text",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "I want to see a skin doctor.",
+   "dermatolog|skin",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "Tomorrow morning if possible.",
+   "morning|tomorrow|look for something",
+   ""
+  ],
+  [
+   "phone",
+   "en-IN",
+   "You keep asking me the same thing.",
+   "sorry",
+   ""
+  ],
+  [
+   "phone",
+   "hi-IN",
+   "मैं पहली बार आ रहा हूँ।",
+   "नए|नया|पहली|रजिस्ट|पंजीक",
+   ""
+  ],
+  [
+   "phone",
+   "hi-IN",
+   "मेरा पहले से कोई रिकॉर्ड नहीं है।",
+   "नए|नया|पहली|रजिस्ट|पंजीक",
+   ""
+  ],
+  [
+   "phone",
+   "hi-IN",
+   "मुझे याद नहीं कौन सा नंबर दिया था।",
+   "रिसेप्शन|स्टाफ|कोशिश|लगता|चल रहा",
+   ""
+  ],
+  [
+   "phone",
+   "hi-IN",
+   "मम्मी के लिए है।",
+   "माँ|मम्मी|उनके लिए",
+   ""
+  ],
+  [
+   "confirm_phone",
+   "en-IN",
+   "Yeah that's the one.",
+   "date of birth",
+   ""
+  ],
+  [
+   "confirm_phone",
+   "en-IN",
+   "No, the last digit is 3.",
+   "3\\. Is that right",
+   ""
+  ],
+  [
+   "confirm_phone",
+   "en-IN",
+   "That's my old number.",
+   "new|current|which|number",
+   ""
+  ],
+  [
+   "confirm_phone",
+   "en-IN",
+   "Nope, you got it wrong.",
+   "number|digit",
+   ""
+  ],
+  [
+   "confirm_phone",
+   "en-IN",
+   "That's my husband's number but it's fine.",
+   "date of birth|right|yes",
+   ""
+  ],
+  [
+   "confirm_phone",
+   "en-IN",
+   "Sorry, can you say it again?",
+   "I (?:heard|have) ",
+   ""
+  ],
+  [
+   "confirm_phone",
+   "hi-IN",
+   "हाँ यही नंबर है।",
+   "जन्म",
+   ""
+  ],
+  [
+   "who",
+   "en-IN",
+   "It's for my son.",
+   "son|name",
+   ""
+  ],
+  [
+   "who",
+   "en-IN",
+   "It's for me.",
+   "name",
+   ""
+  ],
+  [
+   "dob",
+   "en-IN",
+   "He's 45 years old.",
+   "date|day, month|year",
+   ""
+  ],
+  [
+   "dob",
+   "en-IN",
+   "I don't know his exact birthday.",
+   "reception|staff|okay|fine",
+   ""
+  ],
+  [
+   "dob",
+   "en-IN",
+   "Why do you need that?",
+   "check|right patient|match",
+   ""
+  ],
+  [
+   "dob",
+   "en-IN",
+   "Sorry, whose date of birth?",
+   "patient",
+   ""
+  ],
+  [
+   "dob",
+   "en-IN",
+   "Hold on, let me ask him.",
+   "take your time|no rush",
+   ""
+  ],
+  [
+   "dob",
+   "hi-IN",
+   "मुझे उनकी जन्मतिथि याद नहीं है।",
+   "रिसेप्शन|स्टाफ|कोई बात",
+   ""
+  ],
+  [
+   "name",
+   "en-IN",
+   "Do you want my name or my mother's name?",
+   "patient",
+   ""
+  ],
+  [
+   "name",
+   "en-IN",
+   "Just Rohan.",
+   "last name|surname|full name|last",
+   ""
+  ],
+  [
+   "name",
+   "en-IN",
+   "How will you spell it?",
+   "name",
+   ""
+  ],
+  [
+   "confirm_name",
+   "en-IN",
+   "No, it's Rohit, not Rohan.",
+   "Rohit",
+   ""
+  ],
+  [
+   "confirm_name",
+   "en-IN",
+   "Almost, the surname is Varma.",
+   "Varma",
+   ""
+  ],
+  [
+   "confirm_name",
+   "en-IN",
+   "Yes that's her name.",
+   "date of birth",
+   ""
+  ],
+  [
+   "new_dob",
+   "en-IN",
+   "She's around sixty.",
+   "date|day, month|year",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "That's too early for me.",
+   "later|afternoon|option|Would you|[ap]\\.m|AM|PM",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "Do you have anything in the evening?",
+   "evening|PM|p\\.m",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "What about Friday?",
+   "Friday|25",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "I can't make it then.",
+   "another|other|which|when|day|time",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "Is that a lady doctor?",
+   "Dr|doctor|yes|no",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "How much will it cost?",
+   "fee|rupee|cost",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "Let me check with my wife first.",
+   "take your time|no rush|sure|hold|wait",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "Sure, go ahead and book it.",
+   "confirmed|booked",
+   ""
+  ],
+  [
+   "offer",
+   "en-IN",
+   "Not that doctor, someone else.",
+   "Dr|doctor",
+   ""
+  ],
+  [
+   "offer",
+   "hi-IN",
+   "ये तो बहुत जल्दी है, शाम को कुछ है?",
+   "शाम|बजे",
+   ""
+  ],
+  [
+   "offer",
+   "hi-IN",
+   "उस दिन मैं नहीं आ पाऊँगा।",
+   "दिन|समय|दूसर",
+   ""
+  ],
+  [
+   "doctor",
+   "en-IN",
+   "I don't mind, anyone is fine.",
+   "(?:AM|PM)",
+   null
+  ],
+  [
+   "doctor",
+   "en-IN",
+   "Which one is better?",
+   "compare|prefer|either|both|free first",
+   null
+  ],
+  [
+   "doctor",
+   "en-IN",
+   "A lady doctor please.",
+   "(?:AM|PM)",
+   null
+  ],
+  [
+   "doctor",
+   "en-IN",
+   "Whichever one is free sooner.",
+   "(?:AM|PM)",
+   null
+  ],
+  [
+   "doctor",
+   "en-IN",
+   "Hmm, I don't know them.",
+   "free first|either|prefer|pick|whoever",
+   null
+  ]
+ ]
+}

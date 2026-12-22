@@ -6,7 +6,7 @@ from routing import handoff_reason
 from test_audit import kinds
 from test_escalation import ReceptionApiCase
 
-DEFLECTION = "I can't assess symptoms, interpret reports or give medical advice. I have asked staff to help you."
+DEFLECTION = "I can't give medical advice over the phone, but I've asked our clinical staff to help you."
 CLINICAL = "Clinical question for staff"
 ASKS = {
     "en-IN": ["What does my report mean?", "Which tablet should I take for my headache?", "Should I double my dose?", "What do I have?",

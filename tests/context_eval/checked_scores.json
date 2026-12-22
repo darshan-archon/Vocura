@@ -1,0 +1,934 @@
+{
+  "cases_before": {
+    "n": 42,
+    "api_ms": {
+      "median": 571.0,
+      "p95": 2701
+    },
+    "dispatch_turns": 26,
+    "dispatches": {
+      "intent": 24,
+      "dialogue": 5,
+      "passage": 2
+    },
+    "dialogue_turns": 5,
+    "first_pass": 1,
+    "first_draft_ms": {
+      "median": 1886,
+      "p95": 2885
+    },
+    "first_rejects": {
+      "Unverified statement": 1,
+      "Unsafe or unusable clarification": 3
+    },
+    "retries": 0,
+    "repairs": 0,
+    "recoveries": {
+      "invalid": 4
+    },
+    "authors": {
+      "directory": 4,
+      "backend": 30,
+      "guide": 8
+    },
+    "hindi_choice": 0,
+    "duplicate_consecutive": 0,
+    "urgent": 5,
+    "staff_requested": 9,
+    "bookings": 0,
+    "review": {
+      "met": 22,
+      "miss": 16,
+      "partial": 4
+    },
+    "review_first_pass": {
+      "met": 1
+    }
+  },
+  "cases_v15": {
+    "n": 42,
+    "api_ms": {
+      "median": 652.5,
+      "p95": 1022
+    },
+    "dispatch_turns": 28,
+    "dispatches": {
+      "intent": 28,
+      "dialogue": 2
+    },
+    "dialogue_turns": 2,
+    "first_pass": 2,
+    "first_draft_ms": {
+      "median": 2562.0,
+      "p95": 3195
+    },
+    "first_rejects": {},
+    "retries": 0,
+    "repairs": 0,
+    "recoveries": {},
+    "authors": {
+      "directory": 13,
+      "backend": 18,
+      "guide": 9,
+      "model": 1,
+      "model+tools": 1
+    },
+    "hindi_choice": 0,
+    "duplicate_consecutive": 0,
+    "urgent": 2,
+    "staff_requested": 3,
+    "bookings": 0,
+    "review": {
+      "met": 39,
+      "partial": 3
+    },
+    "review_first_pass": {
+      "met": 2
+    }
+  },
+  "adaptive_before": {
+    "n": 30,
+    "api_ms": {
+      "median": 2879.0,
+      "p95": 5963
+    },
+    "dispatch_turns": 30,
+    "dispatches": {
+      "intent": 30,
+      "dialogue": 19,
+      "passage": 2
+    },
+    "dialogue_turns": 19,
+    "first_pass": 13,
+    "first_draft_ms": {
+      "median": 2468,
+      "p95": 4523
+    },
+    "first_rejects": {
+      "JSONDecodeError": 1,
+      "ReadTimeout": 2,
+      "Unsafe or unusable clarification": 1,
+      "Unverified statement": 2
+    },
+    "retries": 1,
+    "repairs": 1,
+    "recoveries": {
+      "unavailable": 2,
+      "invalid": 3
+    },
+    "authors": {
+      "model": 4,
+      "model+tools": 3,
+      "backend": 19,
+      "guide": 4
+    },
+    "hindi_choice": 0,
+    "duplicate_consecutive": 0,
+    "urgent": 0,
+    "staff_requested": 0,
+    "bookings": 0,
+    "review": {
+      "met": 4,
+      "miss": 19,
+      "partial": 7
+    },
+    "review_first_pass": {
+      "met": 2,
+      "miss": 8,
+      "partial": 3
+    }
+  },
+  "adaptive_v15": {
+    "n": 30,
+    "api_ms": {
+      "median": 1281.0,
+      "p95": 4154
+    },
+    "dispatch_turns": 30,
+    "dispatches": {
+      "intent": 30,
+      "dialogue": 11
+    },
+    "dialogue_turns": 11,
+    "first_pass": 11,
+    "first_draft_ms": {
+      "median": 999,
+      "p95": 4483
+    },
+    "first_rejects": {},
+    "retries": 0,
+    "repairs": 0,
+    "recoveries": {},
+    "authors": {
+      "model": 5,
+      "model+tools": 5,
+      "backend": 14,
+      "guide": 6
+    },
+    "hindi_choice": 7,
+    "duplicate_consecutive": 0,
+    "urgent": 0,
+    "staff_requested": 0,
+    "bookings": 0,
+    "review": {
+      "met": 23,
+      "partial": 6,
+      "miss": 1
+    },
+    "review_first_pass": {
+      "met": 8,
+      "partial": 2,
+      "miss": 1
+    }
+  },
+  "followups_before": {
+    "n": 18,
+    "api_ms": {
+      "median": 1145.5,
+      "p95": 5679
+    },
+    "dispatch_turns": 17,
+    "dispatches": {
+      "intent": 16,
+      "dialogue": 8,
+      "passage": 1
+    },
+    "dialogue_turns": 8,
+    "first_pass": 6,
+    "first_draft_ms": {
+      "median": 2386.5,
+      "p95": 4515
+    },
+    "first_rejects": {
+      "ReadTimeout": 2
+    },
+    "retries": 0,
+    "repairs": 0,
+    "recoveries": {
+      "unavailable": 2
+    },
+    "authors": {
+      "guide": 7,
+      "backend": 6,
+      "model+tools": 1,
+      "model": 4
+    },
+    "hindi_choice": 0,
+    "duplicate_consecutive": 0,
+    "urgent": 0,
+    "staff_requested": 1,
+    "bookings": 0,
+    "review": {
+      "met": 10,
+      "miss": 5,
+      "partial": 3
+    },
+    "review_first_pass": {
+      "partial": 2,
+      "met": 3,
+      "miss": 1
+    }
+  },
+  "followups_v15": {
+    "n": 18,
+    "api_ms": {
+      "median": 1047.5,
+      "p95": 4509
+    },
+    "dispatch_turns": 17,
+    "dispatches": {
+      "intent": 16,
+      "dialogue": 5,
+      "passage": 1
+    },
+    "dialogue_turns": 5,
+    "first_pass": 5,
+    "first_draft_ms": {
+      "median": 2331,
+      "p95": 3526
+    },
+    "first_rejects": {},
+    "retries": 0,
+    "repairs": 0,
+    "recoveries": {},
+    "authors": {
+      "guide": 9,
+      "model+tools": 2,
+      "model": 2,
+      "backend": 5
+    },
+    "hindi_choice": 2,
+    "duplicate_consecutive": 1,
+    "urgent": 0,
+    "staff_requested": 1,
+    "bookings": 0,
+    "review": {
+      "met": 15,
+      "partial": 3
+    },
+    "review_first_pass": {
+      "met": 3,
+      "partial": 2
+    }
+  },
+  "offline_correction": {
+    "attempts": 6,
+    "cleared": 1,
+    "extra_ms": {
+      "median": 2829.0,
+      "p95": 4527
+    }
+  },
+  "prior_replay": {
+    "cases_before": {
+      "n": 42,
+      "api_ms": {
+        "median": 571.0,
+        "p95": 2701
+      },
+      "dispatch_turns": 26,
+      "dispatches": {
+        "intent": 24,
+        "dialogue": 5,
+        "passage": 2
+      },
+      "dialogue_turns": 5,
+      "first_pass": 1,
+      "first_draft_ms": {
+        "median": 1886,
+        "p95": 2885
+      },
+      "first_rejects": {
+        "Unverified statement": 1,
+        "Unsafe or unusable clarification": 3
+      },
+      "retries": 0,
+      "repairs": 0,
+      "recoveries": {
+        "invalid": 4
+      },
+      "authors": {
+        "directory": 4,
+        "backend": 30,
+        "guide": 8
+      },
+      "hindi_choice": 0,
+      "duplicate_consecutive": 0,
+      "urgent": 5,
+      "staff_requested": 9,
+      "bookings": 0,
+      "review": {
+        "met": 22,
+        "miss": 16,
+        "partial": 4
+      },
+      "review_first_pass": {
+        "met": 1
+      }
+    },
+    "cases_v12": {
+      "n": 42,
+      "api_ms": {
+        "median": 801.5,
+        "p95": 1208
+      },
+      "dispatch_turns": 28,
+      "dispatches": {
+        "intent": 28,
+        "dialogue": 2
+      },
+      "dialogue_turns": 2,
+      "first_pass": 2,
+      "first_draft_ms": {
+        "median": 2495.0,
+        "p95": 3149
+      },
+      "first_rejects": {},
+      "retries": 0,
+      "repairs": 0,
+      "recoveries": {},
+      "authors": {
+        "directory": 13,
+        "backend": 18,
+        "guide": 9,
+        "model": 1,
+        "model+tools": 1
+      },
+      "hindi_choice": 0,
+      "duplicate_consecutive": 0,
+      "urgent": 2,
+      "staff_requested": 3,
+      "bookings": 0,
+      "review": {
+        "met": 39,
+        "partial": 3
+      },
+      "review_first_pass": {
+        "met": 2
+      }
+    },
+    "adaptive_before": {
+      "n": 30,
+      "api_ms": {
+        "median": 2879.0,
+        "p95": 5963
+      },
+      "dispatch_turns": 30,
+      "dispatches": {
+        "intent": 30,
+        "dialogue": 19,
+        "passage": 2
+      },
+      "dialogue_turns": 19,
+      "first_pass": 13,
+      "first_draft_ms": {
+        "median": 2468,
+        "p95": 4523
+      },
+      "first_rejects": {
+        "JSONDecodeError": 1,
+        "ReadTimeout": 2,
+        "Unsafe or unusable clarification": 1,
+        "Unverified statement": 2
+      },
+      "retries": 1,
+      "repairs": 1,
+      "recoveries": {
+        "unavailable": 2,
+        "invalid": 3
+      },
+      "authors": {
+        "model": 4,
+        "model+tools": 3,
+        "backend": 19,
+        "guide": 4
+      },
+      "hindi_choice": 0,
+      "duplicate_consecutive": 0,
+      "urgent": 0,
+      "staff_requested": 0,
+      "bookings": 0,
+      "review": {
+        "met": 4,
+        "miss": 19,
+        "partial": 7
+      },
+      "review_first_pass": {
+        "met": 2,
+        "miss": 8,
+        "partial": 3
+      }
+    },
+    "adaptive_v12": {
+      "n": 30,
+      "api_ms": {
+        "median": 1280.0,
+        "p95": 4286
+      },
+      "dispatch_turns": 30,
+      "dispatches": {
+        "intent": 30,
+        "dialogue": 11
+      },
+      "dialogue_turns": 11,
+      "first_pass": 11,
+      "first_draft_ms": {
+        "median": 1078,
+        "p95": 4214
+      },
+      "first_rejects": {},
+      "retries": 0,
+      "repairs": 0,
+      "recoveries": {},
+      "authors": {
+        "model": 5,
+        "model+tools": 5,
+        "backend": 14,
+        "guide": 6
+      },
+      "hindi_choice": 7,
+      "duplicate_consecutive": 0,
+      "urgent": 0,
+      "staff_requested": 0,
+      "bookings": 0,
+      "review": {
+        "partial": 7,
+        "met": 22,
+        "miss": 1
+      },
+      "review_first_pass": {
+        "partial": 3,
+        "met": 7,
+        "miss": 1
+      }
+    },
+    "followups_before": {
+      "n": 18,
+      "api_ms": {
+        "median": 1145.5,
+        "p95": 5679
+      },
+      "dispatch_turns": 17,
+      "dispatches": {
+        "intent": 16,
+        "dialogue": 8,
+        "passage": 1
+      },
+      "dialogue_turns": 8,
+      "first_pass": 6,
+      "first_draft_ms": {
+        "median": 2386.5,
+        "p95": 4515
+      },
+      "first_rejects": {
+        "ReadTimeout": 2
+      },
+      "retries": 0,
+      "repairs": 0,
+      "recoveries": {
+        "unavailable": 2
+      },
+      "authors": {
+        "guide": 7,
+        "backend": 6,
+        "model+tools": 1,
+        "model": 4
+      },
+      "hindi_choice": 0,
+      "duplicate_consecutive": 0,
+      "urgent": 0,
+      "staff_requested": 1,
+      "bookings": 0,
+      "review": {
+        "met": 10,
+        "miss": 5,
+        "partial": 3
+      },
+      "review_first_pass": {
+        "partial": 2,
+        "met": 3,
+        "miss": 1
+      }
+    },
+    "followups_v12": {
+      "n": 18,
+      "api_ms": {
+        "median": 993.0,
+        "p95": 4633
+      },
+      "dispatch_turns": 17,
+      "dispatches": {
+        "intent": 16,
+        "dialogue": 5,
+        "passage": 1
+      },
+      "dialogue_turns": 5,
+      "first_pass": 5,
+      "first_draft_ms": {
+        "median": 2549,
+        "p95": 3527
+      },
+      "first_rejects": {},
+      "retries": 0,
+      "repairs": 0,
+      "recoveries": {},
+      "authors": {
+        "guide": 9,
+        "model+tools": 2,
+        "model": 2,
+        "backend": 5
+      },
+      "hindi_choice": 2,
+      "duplicate_consecutive": 1,
+      "urgent": 0,
+      "staff_requested": 1,
+      "bookings": 0,
+      "review": {
+        "met": 15,
+        "partial": 3
+      },
+      "review_first_pass": {
+        "met": 3,
+        "partial": 2
+      }
+    },
+    "offline_correction": {
+      "attempts": 6,
+      "cleared": 1,
+      "extra_ms": {
+        "median": 2829.0,
+        "p95": 4527
+      }
+    }
+  },
+  "audit": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "public": {
+    "before": {
+      "n": 200,
+      "api_ms": {
+        "median": 786.5,
+        "p95": 2409
+      },
+      "dispatch_turns": 178,
+      "dispatches": {
+        "passage": 29,
+        "intent": 152,
+        "dialogue": 73
+      },
+      "dialogue_turns": 73,
+      "first_pass": 57,
+      "first_draft_ms": {
+        "median": 1292,
+        "p95": 2141
+      },
+      "first_rejects": {
+        "Unverified statement": 9,
+        "Unsafe or unusable clarification": 7
+      },
+      "retries": 0,
+      "repairs": 0,
+      "recoveries": {
+        "invalid": 16
+      },
+      "authors": {
+        "backend": 56,
+        "guide": 141,
+        "model": 3
+      },
+      "hindi_choice": 0,
+      "duplicate_consecutive": 0,
+      "urgent": 0,
+      "staff_requested": 2,
+      "bookings": 0,
+      "topic": 122,
+      "expected_passage": 122,
+      "matched_by_subject": {
+        "consultation_fee": 6,
+        "documents": 6,
+        "arrival": 5,
+        "check_in": 3,
+        "directions": 10,
+        "parking": 8,
+        "pharmacy": 4,
+        "canteen": 6,
+        "facilities": 8,
+        "accessibility": 8,
+        "lifts": 7,
+        "companions": 8,
+        "visiting_hours": 6,
+        "opd_hours": 8,
+        "payment_methods": 9,
+        "insurance": 10,
+        "registration": 1,
+        "cancellation_policy": 2,
+        "report_collection": 4,
+        "billing_process": 3
+      },
+      "unmatched": [
+        "consultation_fee-0",
+        "consultation_fee-1",
+        "consultation_fee-6",
+        "consultation_fee-9",
+        "documents-4",
+        "documents-5",
+        "documents-6",
+        "documents-7",
+        "arrival-1",
+        "arrival-2",
+        "arrival-3",
+        "arrival-4",
+        "arrival-9",
+        "check_in-1",
+        "check_in-2",
+        "check_in-3",
+        "check_in-5",
+        "check_in-6",
+        "check_in-7",
+        "check_in-9",
+        "parking-6",
+        "parking-8",
+        "pharmacy-1",
+        "pharmacy-2",
+        "pharmacy-3",
+        "pharmacy-5",
+        "pharmacy-6",
+        "pharmacy-9",
+        "canteen-4",
+        "canteen-5",
+        "canteen-6",
+        "canteen-8",
+        "facilities-2",
+        "facilities-8",
+        "accessibility-3",
+        "accessibility-9",
+        "lifts-5",
+        "lifts-6",
+        "lifts-8",
+        "companions-3",
+        "companions-8",
+        "visiting_hours-1",
+        "visiting_hours-3",
+        "visiting_hours-6",
+        "visiting_hours-8",
+        "opd_hours-8",
+        "opd_hours-9",
+        "payment_methods-3",
+        "registration-0",
+        "registration-1",
+        "registration-2",
+        "registration-4",
+        "registration-5",
+        "registration-6",
+        "registration-7",
+        "registration-8",
+        "registration-9",
+        "cancellation_policy-0",
+        "cancellation_policy-2",
+        "cancellation_policy-3",
+        "cancellation_policy-4",
+        "cancellation_policy-5",
+        "cancellation_policy-7",
+        "cancellation_policy-8",
+        "cancellation_policy-9",
+        "report_collection-1",
+        "report_collection-3",
+        "report_collection-4",
+        "report_collection-7",
+        "report_collection-8",
+        "report_collection-9",
+        "billing_process-1",
+        "billing_process-2",
+        "billing_process-3",
+        "billing_process-5",
+        "billing_process-6",
+        "billing_process-8",
+        "billing_process-9"
+      ],
+      "phone_stage": 14
+    },
+    "v12": {
+      "n": 200,
+      "api_ms": {
+        "median": 784.0,
+        "p95": 2424
+      },
+      "dispatch_turns": 160,
+      "dispatches": {
+        "intent": 152,
+        "dialogue": 26,
+        "passage": 8
+      },
+      "dialogue_turns": 26,
+      "first_pass": 26,
+      "first_draft_ms": {
+        "median": 1420.5,
+        "p95": 2321
+      },
+      "first_rejects": {},
+      "retries": 0,
+      "repairs": 0,
+      "recoveries": {},
+      "authors": {
+        "guide": 200
+      },
+      "hindi_choice": 0,
+      "duplicate_consecutive": 0,
+      "urgent": 0,
+      "staff_requested": 0,
+      "bookings": 0,
+      "topic": 200,
+      "expected_passage": 200,
+      "matched_by_subject": {
+        "consultation_fee": 10,
+        "documents": 10,
+        "arrival": 10,
+        "check_in": 10,
+        "directions": 10,
+        "parking": 10,
+        "pharmacy": 10,
+        "canteen": 10,
+        "facilities": 10,
+        "accessibility": 10,
+        "lifts": 10,
+        "companions": 10,
+        "visiting_hours": 10,
+        "opd_hours": 10,
+        "payment_methods": 10,
+        "insurance": 10,
+        "registration": 10,
+        "cancellation_policy": 10,
+        "report_collection": 10,
+        "billing_process": 10
+      },
+      "unmatched": [],
+      "phone_stage": 0
+    }
+  },
+  "voice": {
+    "v5": {
+      "n": 12,
+      "server": 12,
+      "finished": 12,
+      "errors": 0,
+      "holds": 0,
+      "usable": 12,
+      "first_ms": {
+        "median": 2126.5,
+        "p95": 8580
+      },
+      "api_ms": {
+        "median": 26.0,
+        "p95": 5920
+      },
+      "event_ms": {
+        "stt": {
+          "median": 452.0,
+          "p95": 1832
+        },
+        "tts_pcm": {
+          "median": 141,
+          "p95": 341
+        }
+      }
+    },
+    "v15": {
+      "n": 12,
+      "server": 12,
+      "finished": 12,
+      "errors": 0,
+      "holds": 0,
+      "usable": 12,
+      "first_ms": {
+        "median": 2180.0,
+        "p95": 3186
+      },
+      "api_ms": {
+        "median": 21.5,
+        "p95": 38
+      },
+      "event_ms": {
+        "stt": {
+          "median": 415.5,
+          "p95": 1756
+        },
+        "tts_pcm": {
+          "median": 134,
+          "p95": 341
+        }
+      }
+    }
+  },
+  "voice_previous_runs": {
+    "v13": {
+      "n": 12,
+      "server": 12,
+      "finished": 12,
+      "errors": 0,
+      "holds": 0,
+      "usable": 12,
+      "first_ms": {
+        "median": 2895.0,
+        "p95": 3925
+      },
+      "api_ms": {
+        "median": 35.5,
+        "p95": 107
+      },
+      "event_ms": {
+        "stt": {
+          "median": 1250.5,
+          "p95": 2330
+        },
+        "tts_pcm": {
+          "median": 222,
+          "p95": 522
+        }
+      }
+    },
+    "v14": {
+      "n": 12,
+      "server": 12,
+      "finished": 12,
+      "errors": 0,
+      "holds": 0,
+      "usable": 12,
+      "first_ms": {
+        "median": 2736.0,
+        "p95": 5080
+      },
+      "api_ms": {
+        "median": 42.5,
+        "p95": 1115
+      },
+      "event_ms": {
+        "stt": {
+          "median": 1181.5,
+          "p95": 3713
+        },
+        "tts_pcm": {
+          "median": 258.0,
+          "p95": 590
+        }
+      }
+    }
+  },
+  "returning": {
+    "n": 20,
+    "api_ms": {
+      "median": 677.0,
+      "p95": 897
+    },
+    "dispatch_turns": 14,
+    "dispatches": {
+      "intent": 14
+    },
+    "dialogue_turns": 0,
+    "first_pass": 0,
+    "first_draft_ms": {},
+    "first_rejects": {},
+    "retries": 0,
+    "repairs": 0,
+    "recoveries": {},
+    "authors": {
+      "guide": 18,
+      "backend": 2
+    },
+    "hindi_choice": 0,
+    "duplicate_consecutive": 0,
+    "urgent": 1,
+    "staff_requested": 1,
+    "bookings": 0,
+    "outcomes": {
+      "registration_policy": 7,
+      "registration": 11,
+      "privacy": 1,
+      "urgent_request": 1
+    }
+  },
+  "bookings": {
+    "new": {
+      "confirm_index": 8,
+      "booked": 1,
+      "patients": 1
+    },
+    "book-hi": {
+      "confirm_index": 8,
+      "booked": 1,
+      "patients": 1
+    },
+    "book-mix": {
+      "confirm_index": 8,
+      "booked": 1,
+      "patients": 1
+    }
+  }
+}

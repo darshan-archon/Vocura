@@ -98,9 +98,16 @@ services:
       # two clinics instead. The address reaches the server process only, so `docker compose exec api python -m
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
       MAX_ACTIVE_CALLS: ${MAX_ACTIVE_CALLS:-12}
-      VOCURA_MODEL: ${VOCURA_MODEL:-qwen3.5:4b}
+      VOCURA_CONVERSATION_ENGINE: ${VOCURA_CONVERSATION_ENGINE:-legacy}
+      VOCURA_LISTEN: ${VOCURA_LISTEN:-model}
+      VOCURA_SPEAK: ${VOCURA_SPEAK:-model}
+      VOCURA_SPEAK_BY_SECONDS: ${VOCURA_SPEAK_BY_SECONDS:-6}
+      VOCURA_SCREEN_EVERY_ANSWER: ${VOCURA_SCREEN_EVERY_ANSWER:-0}
+      VOCURA_MODEL: ${VOCURA_MODEL:-qwen2.5:3b}
+      MODEL_QUEUE_LIMIT: ${MODEL_QUEUE_LIMIT:-16}
       VOCURA_DIALOGUE_MODEL: ${VOCURA_DIALOGUE_MODEL:-}
-      MODEL_CONCURRENCY: ${MODEL_CONCURRENCY:-1}
+      MODEL_CONCURRENCY: ${MODEL_CONCURRENCY:-2}
+      VOCURA_THINK_AHEAD: ${VOCURA_THINK_AHEAD:-on}
       MODEL_WAIT_SECONDS: ${MODEL_WAIT_SECONDS:-6}
       MODEL_TURN_SECONDS: ${MODEL_TURN_SECONDS:-14}
       MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-8}
@@ -157,6 +164,8 @@ services:
       STT_PROVIDER: ${STT_PROVIDER:-sarvam}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}
+      SARVAM_API_KEY_3: ${SARVAM_API_KEY_3:-}
+      VOCURA_CLOUD_SPEECH: ${VOCURA_CLOUD_SPEECH:-live}
       VOCURA_FREE_STT_KEY: ${VOCURA_FREE_STT_KEY:-}
       VOCURA_FREE_STT_KEY_2: ${VOCURA_FREE_STT_KEY_2:-}
       VOCURA_HYBRID_AUTO_EN: ${VOCURA_HYBRID_AUTO_EN:-0}
@@ -164,6 +173,7 @@ services:
       VOCURA_FREE_STT_DB: /speech-budget/usage.sqlite3
       VOCURA_VOICE_IDLE: ${VOCURA_VOICE_IDLE:-1}
       # Each room has its own process. Leave CPU time for LiveKit and other rooms.
+      VOCURA_DECODER_THREADS: ${VOCURA_DECODER_THREADS:-}
       OMP_NUM_THREADS: "2"
       OMP_WAIT_POLICY: PASSIVE
       OPENBLAS_NUM_THREADS: "1"

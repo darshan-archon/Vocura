@@ -8,10 +8,12 @@ from pathlib import Path
 
 import httpx
 from livekit import agents, api, rtc
-from livekit.agents import Agent, AgentSession, StopResponse, room_io, stt, tts
+from livekit.agents import Agent, AgentSession, StopResponse, llm, room_io, stt, tts
 from livekit.plugins import sarvam, silero
 
+import pauses
 import sarvam_keys
+from media_trace import MediaTrace
 from room_roles import room_role
 from outcome import FALLBACK, deliver_turn
 from providers import ProviderError, check_startup
@@ -23,8 +25,8 @@ SERVICE_TLS = httpx.create_ssl_context()
 # transcripts. Keep the 1.1 s final turn boundary and separate digit pause.
 SPEECH_PAUSE = 0.52
 DIGIT_PAUSE = 1.6
-HOLD_AFTER = 6.0  # Only fill an unusually long wait, at most once per call.
-HOLD = ("One moment, please.", "एक पल रुकिए।")
+HOLD_AFTER = 2.6  # A person says something when they need longer than this. Never on two turns in a row.
+HOLD = (("One moment.", "Just a second, please.", "Bear with me."), ("एक पल।", "बस एक सेकंड।", "ज़रा रुकिए।"))
 
 # LiveKit reserves a share of the available load per idle process while it
 # dispatches a job. With one warm process simultaneous rooms can go unanswered.
@@ -53,7 +55,10 @@ def prewarm(proc):
         from local_speech import load_models
         # LiveKit replenishes idle processes even while active rooms are decoding.
         # Keep both languages ready, with fewer CPU threads per concurrent caller.
-        proc.userdata["local_models"] = load_models(cpu_threads=2 if idle_processes > 1 else 4)
+        threads = int(os.getenv("VOCURA_DECODER_THREADS") or ("2" if idle_processes > 1 else "4"))
+        if not 1 <= threads <= 64:
+            raise ValueError("Invalid VOCURA_DECODER_THREADS")
+        proc.userdata["local_models"] = load_models(cpu_threads=threads)
         if os.getenv("VOCURA_OVERLAP_REVIEW") == "1" and isinstance(proc.userdata["local_models"][0], dict):
             from speaker_split import load_separator, WEIGHTS
             from providers import model_directory
@@ -76,7 +81,7 @@ def take_models(userdata, language):
     return userdata.pop("local_models", None)
 
 
-async def speech_providers(provider, language, models=None):
+async def speech_providers(provider, language, models=None, names=()):
     # sarvam (default): cloud, streaming STT that can emit interim transcripts. local: offline, final-only (providers.CAPABILITIES).
     if provider in ("local", "hybrid"):
         from local_speech import LocalRecognizer, LocalSpeech, load_models
@@ -88,10 +93,16 @@ async def speech_providers(provider, language, models=None):
             from free_speech import FreeSpeech
             cloud = FreeSpeech(language_code="unknown" if auto else "hi-IN")
         return LocalRecognizer(language, decoder, cloud=cloud), LocalSpeech(language, voices)
+    if os.getenv("VOCURA_CLOUD_SPEECH", "live") == "live":
+        import cloud_speech
+        recognizer, speech, voices = cloud_speech.speech(language, names)
+        speech.voices = voices      # the worker changes the voice's language through this
+        return recognizer, speech
     return sarvam_speech(language)
 
 
 def sarvam_speech(language, keys=None):
+    """The earlier set-up (VOCURA_CLOUD_SPEECH=fixed): one language for the whole call."""
     # With a second key (SARVAM_API_KEY_2), a key that fails mid-call (for example out of credit) hands over to
     # the other one without dropping the call, and goes to the back of the queue for later calls (sarvam_keys).
     keys = sarvam_keys.in_order(keys or sarvam_keys.configured())
@@ -109,6 +120,18 @@ def sarvam_speech(language, keys=None):
     recognizer.on("stt_availability_changed", lambda event: noted(event, event.stt))
     speech.on("tts_availability_changed", lambda event: noted(event, event.tts))
     return recognizer, speech
+
+
+async def published_names():
+    """Doctor and department names, so the recogniser spells them the way the hospital does. Optional."""
+    try:
+        async with httpx.AsyncClient(timeout=1, verify=SERVICE_TLS) as client:
+            reply = await client.get("http://api:8000/internal/speech-names",
+                                     headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
+            reply.raise_for_status()
+            return [str(name) for name in reply.json()["names"]]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return ()
 
 
 def interrupted_assistant(item):
@@ -164,12 +187,14 @@ class Receptionist(Agent):
         self.overlap = None
         self.turn_count = 0
         self.speech_epoch = 0
-        self.hold_used = False
+        self.holds = 0
+        self.last_hold = -1
         self.last_reply = None
         self.unheard_question = False
         self.delivering = set()
         self.playouts = {}
         self.receipts = set()
+        self.trace = MediaTrace()
         self.recognizer = self.speaker = None
         self.language_revision = 0
         self.awaiting_digits = False
@@ -177,6 +202,11 @@ class Receptionist(Agent):
         self.transfer_known = False
         self.private = False
         self.mixed_opening = True
+        self.live_words = False     # the recogniser sends the caller's words before their turn is over
+        self.heard = []
+        self.field = None
+        self.quiet = None
+        self.thinking = set()
 
     def set_language(self, code):
         if self.recognizer is None or code not in ("hi-IN", "en-IN"):
@@ -190,6 +220,7 @@ class Receptionist(Agent):
     def apply_privacy(self, data):
         self.private = data.get("cloudAllowed") is not True
         digits = data.get("awaiting_digits")
+        self.field = data.get("field")
         # A resumed call can start with a readback even at worker turn zero.
         # A later public poll must not reopen the experimental decoder.
         if self.private or digits or data.get("reviewFirst") or data.get("welcome") or data.get("phase"):
@@ -204,8 +235,37 @@ class Receptionist(Agent):
         self.awaiting_digits = digits
         self.conversational = conversational
         collecting = digits and not conversational
+        if self.live_words:
+            return                  # words_heard() waits according to what was said, not to what was asked
         self.pause_detector.update_options(
             min_silence_duration=DIGIT_PAUSE if collecting else SPEECH_PAUSE)
+
+    def words_heard(self, event):
+        """A finished piece of speech, usually half a second before the turn ends: decide how long to wait for more, and
+        let the server start on the answer meanwhile. The turn itself is still sent, checked and saved as always."""
+        if not event.is_final or not (event.transcript or "").strip() or self.human_in_control():
+            return
+        self.heard.append(event.transcript.strip())
+        text = " ".join(self.heard)
+        self.wait_quietly(pauses.quiet_after(text, self.field if self.awaiting_digits and not self.conversational else None))
+        if (self.transfer_phase is None and self.transfer_known and not self.audio_pending
+                and len(pauses.digits(text)) < 3 and len(text.split()) > 1):
+            task = asyncio.create_task(self.think(text))
+            self.thinking.add(task)
+            task.add_done_callback(self.thinking.discard)
+
+    def wait_quietly(self, seconds):
+        if seconds != self.quiet:
+            self.quiet = seconds
+            self.session.update_options(endpointing_opts={"min_delay": seconds, "max_delay": max(3.0, seconds)})
+
+    async def think(self, text):
+        try:
+            async with httpx.AsyncClient(timeout=1.5, verify=SERVICE_TLS) as client:
+                await client.post("http://api:8000/internal/think", headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
+                                  json={"call_id": self.room.name, "turn_id": str(uuid4()), "text": text, "bilingual": True})
+        except httpx.HTTPError:
+            pass    # only a head start; the turn itself does not depend on it
 
     async def authorize_audio(self):
         """Check immediately before each hybrid upload, including key failover."""
@@ -313,6 +373,7 @@ class Receptionist(Agent):
         return schedule
 
     def check_in(self, event, phone=False):
+        self.trace.vad(event.new_state == "speaking")
         if event.new_state == "speaking":
             self.speech_epoch += 1
             if self.blank_timer:
@@ -429,12 +490,13 @@ class Receptionist(Agent):
 
     def receipt(self, turn_id, phase):
         # Never hold audio or the next patient turn waiting for telemetry.
+        media = self.trace.receipt(turn_id, phase)
         async def send():
             try:
                 async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
                     reply = await client.post(f"http://api:8000/internal/calls/{self.room.name}/playback",
                         headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
-                        json={"turn_id": turn_id, "phase": phase})
+                        json={"turn_id": turn_id, "phase": phase, **({"media": media} if media else {})})
                     reply.raise_for_status()
             except httpx.HTTPError:
                 logging.warning("Playback receipt unavailable")
@@ -482,7 +544,25 @@ class Receptionist(Agent):
     def human_in_control(self):
         return self.media_paused or self.takeover_mic() or self.transfer_phase in ("checking_audio","connected","connection_lost","resolved")
 
+    def pressed(self, packet, caller):
+        """A suggestion the caller pressed on the page. It is their turn, exactly as if they had said it."""
+        text = ""
+        if packet.topic == "vocura.ask" and packet.participant is not None and packet.participant.identity == caller:
+            text = " ".join(packet.data[:600].decode("utf-8", "ignore").split())[:200]
+        if not text or self.human_in_control() or not self.transfer_known:
+            return
+        async def turn():
+            try:
+                await self.on_user_turn_completed(None, llm.ChatMessage(role="user", content=[text]))
+            except StopResponse:
+                pass
+        self.session.interrupt()
+        task = asyncio.create_task(turn())
+        self.thinking.add(task)
+        task.add_done_callback(self.thinking.discard)
+
     async def on_user_turn_completed(self, turn_ctx, new_message):
+        self.heard.clear()
         if self.human_in_control():
             raise StopResponse()
         # Local ASR may caption the very sound that started this check. It
@@ -492,6 +572,7 @@ class Receptionist(Agent):
         self.checked_in = False
         self.turn_count += 1
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
+        self.trace.begin(body["turn_id"], body["text"] or "")
         if self.recognizer is not None:
             body["bilingual"] = True
         if self.delivering or self.unheard_question or (
@@ -516,6 +597,7 @@ class Receptionist(Agent):
         def received(data):
             nonlocal pending_offer, conversational, interruptible
             interruptible = data.get("interruptible") is True and data.get("triage") is not True
+            self.field = data.get("field")
             conversational = data.get("conversational") is True
             pending_offer = data.get("pending_offer") is True and data.get("triage") is not True
             if pending_offer or data.get("triage") or data.get("awaiting_digits"):
@@ -525,11 +607,12 @@ class Receptionist(Agent):
 
         async def hold():
             await asyncio.sleep(HOLD_AFTER)
-            if (not self.hold_used and number == self.turn_count
+            if (number > self.last_hold + 1 and number == self.turn_count
                     and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
-                self.hold_used = True
-                self.session.say(HOLD[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
+                words = HOLD[int(self.hindi)]
+                line, self.last_hold, self.holds = words[self.holds % len(words)], number, self.holds + 1
+                self.session.say(line, allow_interruptions=True, add_to_chat_ctx=False)
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.
         self.delivering.add(number)
@@ -556,6 +639,7 @@ class Receptionist(Agent):
                     self.unheard_question = True
                 self.receipt(body["turn_id"], "suppressed")
             else:
+                self.trace.answer(body["turn_id"], reply)
                 self.last_reply = self.session.say(reply, allow_interruptions=True)
                 if digits is not None and reply not in FALLBACK:
                     self.playouts[self.last_reply] = (body["turn_id"], False)
@@ -570,7 +654,9 @@ async def entry(ctx: agents.JobContext):
     phone = patient.metadata.startswith("phone:")
     language = "hi-IN" if patient.metadata.removeprefix("phone:")=="hi-IN" else "en-IN"
     vad = silero.VAD.load(min_silence_duration=SPEECH_PAUSE)
-    recognizer, speech = await speech_providers(check_startup(), language, take_models(ctx.proc.userdata, language))
+    provider = check_startup()
+    names = await published_names() if provider == "sarvam" else ()
+    recognizer, speech = await speech_providers(provider, language, take_models(ctx.proc.userdata, language), names)
     # Keep the SDK's original 1.6 s digit grouping. Only local work
     # can overlap the tail of that silence, never an API or hospital call.
     pipeline = recognizer
@@ -592,8 +678,15 @@ async def entry(ctx: agents.JobContext):
         aec_warmup_duration=0.0,
     )
     receptionist = Receptionist(ctx.room, language, vad)
+    if hasattr(speech, "voices"):
+        from cloud_speech import BothLanguages
+        receptionist.recognizer, receptionist.speaker, receptionist.live_words = BothLanguages(), speech.voices, True
+        receptionist.quiet = 1.1
+        session.on("user_input_transcribed", receptionist.words_heard)
     if hasattr(recognizer, "set_language"):
         receptionist.recognizer, receptionist.speaker = recognizer, speech
+        recognizer.on_segment = receptionist.trace.segment
+        speech.on_first_pcm = receptionist.trace.first
         # Only try the optional model at the start of a known public
         # interaction. Never change how later confirmations are recognized.
         recognizer.allow_mixed = lambda: (receptionist.mixed_opening and receptionist.turn_count < 2
@@ -659,6 +752,7 @@ async def entry(ctx: agents.JobContext):
     for event in ("track_published","track_unmuted","track_subscribed"):
         ctx.room.on(event,receptionist.sync_media)
     ctx.room.on("participant_connected",receptionist.announce_observer)
+    ctx.room.on("data_received", lambda packet: receptionist.pressed(packet, patient.identity))
     receptionist.sync_media()
     async def close_at_limit():
         await asyncio.sleep(15 * 60)
@@ -675,20 +769,18 @@ async def entry(ctx: agents.JobContext):
         hi = receptionist.hindi
         hospital = os.environ.get("HOSPITAL_NAME_HI" if hi else "HOSPITAL_NAME") or (
             "अस्पताल" if hi else "the hospital")
-        # A caller whose last call dropped mid-request is offered to carry on; a first-time caller hears what the
-        # receptionist can do. The disclosure and the staff line are always said.
-        intro = (f"नमस्ते। मैं {hospital} की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else
-                 f"Hello, I'm the virtual receptionist for {hospital}.")
-        ask = welcome or ("बताइए, कैसे मदद करूँ?" if hi else "How can I help you today?")
-        if first_time and not welcome:
-            ask = ("मैं अपॉइंटमेंट और जानकारी में मदद कर सकती हूँ। " if hi else "I handle appointments and hospital information. ") + ask
+        # A caller whose last call dropped mid-request is offered to carry on. The disclosure and
+        # the staff line are always said.
+        intro = (f"नमस्ते, {hospital} में आपका स्वागत है। मैं यहाँ की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else
+                 f"Hello, this is {hospital}. I'm the virtual receptionist.")
+        ask = welcome or ("बताइए, मैं क्या मदद करूँ?" if hi else "How can I help?")
+        staff = ("हमारा स्टाफ यह कॉल सुन सकता है, और आप कभी भी किसी व्यक्ति से बात करने को कह सकते हैं।" if hi else
+                 "Our staff may listen in, and you can ask for a person any time.")
         if receptionist.audio_monitor:
-            intro += (" जवाब देने में दिक्कत के संकेतों के लिए ऑडियो की जाँच होती है।" if hi else
-                      " I check audio for signs you need help responding.")
-        staff = ("स्टाफ कॉल सुन सकता है। कभी भी कहें, स्टाफ से बात कराएँ।" if hi else
-                 "Staff may listen. Say speak to staff at any time.")
-        tone = ((" कर्मचारी के कॉल पर जुड़ने पर आपको एक छोटी बीप सुनाई देगी।" if hi else
-                 " A short tone signals that a staff member has joined the call.") if phone else "")
+            staff += (" मैं ऐसी आवाज़ों पर भी ध्यान देती हूँ जिनसे लगे कि आपको तुरंत मदद चाहिए।" if hi else
+                      " I also listen for sounds that you may need urgent help.")
+        tone = ((" स्टाफ के जुड़ने पर एक छोटी बीप सुनाई देगी।" if hi else
+                 " You'll hear a short tone if someone joins.") if phone else "")
         # The final question gives callers a clear cue to speak.
         return f"{intro} {staff}{tone} {ask}"
     receptionist.monitor_task = asyncio.create_task(receptionist.monitor_transfer(greeting))

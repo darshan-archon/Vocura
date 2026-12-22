@@ -1,0 +1,33 @@
+{"case": "new", "i": 0, "ms": 40, "stage": "phone", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 1, "ms": 26, "stage": "phone", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 2, "ms": 25, "stage": "confirm_phone", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 3, "ms": 56, "stage": "name", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 4, "ms": 23, "stage": "confirm_name", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 5, "ms": 23, "stage": "new_dob", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 6, "ms": 75, "stage": "done", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 7, "ms": 52, "stage": "done", "staff": false, "urgent": false, "booked": false}
+{"case": "new", "i": 8, "ms": 95, "stage": "done", "staff": false, "urgent": false, "booked": true}
+{"case": "new", "i": 9, "ms": 26, "stage": "done", "staff": false, "urgent": false, "booked": true}
+{"case": "new-hospital", "confirmed": 1, "patients": 1, "engine": "frontdesk-v24"}
+{"case": "book-hi", "i": 0, "ms": 46, "stage": "phone", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 1, "ms": 907, "stage": "phone", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 2, "ms": 61, "stage": "confirm_phone", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 3, "ms": 93, "stage": "name", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 4, "ms": 33, "stage": "confirm_name", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 5, "ms": 28, "stage": "new_dob", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 6, "ms": 82, "stage": "done", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 7, "ms": 37, "stage": "done", "staff": false, "urgent": false, "booked": false}
+{"case": "book-hi", "i": 8, "ms": 84, "stage": "done", "staff": false, "urgent": false, "booked": true}
+{"case": "book-hi", "i": 9, "ms": 23, "stage": "done", "staff": false, "urgent": false, "booked": true}
+{"case": "book-hi-hospital", "confirmed": 1, "patients": 1, "engine": "frontdesk-v24"}
+{"case": "book-mix", "i": 0, "ms": 31, "stage": "phone", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 1, "ms": 28, "stage": "phone", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 2, "ms": 25, "stage": "confirm_phone", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 3, "ms": 64, "stage": "name", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 4, "ms": 28, "stage": "confirm_name", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 5, "ms": 24, "stage": "new_dob", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 6, "ms": 74, "stage": "done", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 7, "ms": 35, "stage": "done", "staff": false, "urgent": false, "booked": false}
+{"case": "book-mix", "i": 8, "ms": 81, "stage": "done", "staff": false, "urgent": false, "booked": true}
+{"case": "book-mix", "i": 9, "ms": 19, "stage": "done", "staff": false, "urgent": false, "booked": true}
+{"case": "book-mix-hospital", "confirmed": 1, "patients": 1, "engine": "frontdesk-v24"}

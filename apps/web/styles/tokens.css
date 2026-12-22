@@ -1,31 +1,36 @@
-/* Vocura · shared interactive, surface and status colours. */
+/* Vocura: peacock for the hospital's own voice, marigold for the caller and for the one thing to press,
+   on a pale mist ground. Green is done, red is urgent, plum is a member of staff. */
 :root {
-  --paper:#f5f7fc;
-  --paper-2:#e9eef9;
+  --paper:#eef5f5;
+  --paper-2:#e1edee;
   --surface:#fff;
-  --sunk:#f1f4fa;
-  --line:#dfe5ef;
-  --line-strong:#c1cbdd;
-  --ink:#152342;
-  --ink-2:#42516d;
-  --ink-3:#596983;
-  --ink-wash:#eaf0fc;
-  --ink-hover:#12244c;
-  --rail:#16294e;
-  --rail-2:#233964;
-  --rail-line:#41537a;
-  --rail-text:#edf3ff;
-  --rail-dim:#c3cfec;
-  --brand:#3154d5;
-  --brand-hover:#213eb0;
-  --brand-ink:#2546bb;
-  --brand-wash:#e7eeff;
-  --brand-soft:#f0f4ff;
-  --brand-deep:#1c3280;
-  --hero:linear-gradient(110deg,#f0f6ff,#daecff);
-  --ai:#6553c8;
-  --ai-ink:#533ca9;
-  --ai-wash:#f0edff;
+  --sunk:#f3f8f8;
+  --line:#d6e4e5;
+  --line-strong:#a5bdc1;
+  --field-line:#76939a;
+  --ink:#12292e;
+  --ink-2:#3a5359;
+  --ink-3:#536b71;
+  --ink-wash:#e2f0f1;
+  --ink-hover:#0a2024;
+  --rail:#083f48;
+  --rail-2:#0f525d;
+  --rail-line:#2b6b75;
+  --rail-text:#eef9fa;
+  --rail-dim:#b5d6da;
+  --brand:#0b5a66;
+  --brand-hover:#08434d;
+  --brand-ink:#0a4f5a;
+  --brand-wash:#d9edef;
+  --brand-soft:#ecf6f7;
+  --brand-deep:#083f48;
+  --marigold-deep:#e79a08;
+  --staff:#6b3f7d;
+  --staff-ink:#583067;
+  --staff-wash:#f2e8f5;
+  --ai:#0b5a66;
+  --ai-ink:#0a4f5a;
+  --ai-wash:#d9edef;
 
   /* the department lines */
   --d-general: #0FA38F;
@@ -42,33 +47,33 @@
   --d-skin-wash: #FCE4ED;
 
   /* seen, done, connected */
-  --scrub: #087756;
-  --scrub-ink: #076447;
-  --scrub-wash: #def6ee;
+  --scrub: #24793f;
+  --scrub-ink: #1b6132;
+  --scrub-wash: #dff2e2;
 
   /* waiting for a person */
-  --marigold: #D08A0A;
-  --marigold-ink: #865300;
-  --marigold-wash: #FFF2D6;
+  --marigold: #f7b32b;
+  --marigold-ink: #7a4a00;
+  --marigold-wash: #fff0cb;
 
   /* urgent */
-  --sindoor: #c82c45;
-  --sindoor-ink: #a41e32;
-  --sindoor-wash: #fff0f2;
+  --sindoor: #c5352a;
+  --sindoor-ink: #9d2219;
+  --sindoor-wash: #fdebe7;
 
   /* quiet information, the hospital system */
-  --slate: #4E6A8E;
-  --slate-ink: #334E70;
-  --slate-wash: #E4ECF6;
+  --slate: #4e6a72;
+  --slate-ink: #38545c;
+  --slate-wash: #e2ecee;
 
-  --display: "DM Sans Variable", "Anek Devanagari Variable", system-ui, sans-serif;
-  --text: "DM Sans Variable", "Mukta", system-ui, sans-serif;
+  --display: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --text: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
 
   /* type scale, major third */
-  --t-xs: 0.8125rem;   /* 13 */
-  --t-sm: 0.875rem;    /* 14 */
-  --t-md: 1rem;        /* 16 */
-  --t-lg: 1.125rem;   /* 18 */
+  --t-xs: 0.875rem;    /* 14 */
+  --t-sm: 0.9375rem;   /* 15 */
+  --t-md: 1.0625rem;   /* 17 */
+  --t-lg: 1.1875rem;   /* 19 */
   --t-xl: 1.5rem;      /* 24 */
   --t-2xl: 1.875rem;   /* 30 */
   --t-3xl: 2.5rem;     /* 40 */
@@ -80,9 +85,9 @@
   --r-sheet: 20px;
   --r-pill: 999px;
 
-  --lift: 0 1px 2px #14265605, 0 5px 14px -6px #20336e0c;
-  --lift-hover: 0 2px 4px rgb(18 26 51 / 6%), 0 16px 32px -14px rgb(18 26 51 / 26%);
-  --float: 0 2px 6px rgb(14 22 48 / 10%), 0 28px 56px -18px rgb(14 22 48 / 38%);
+  --lift: 0 1px 2px rgb(8 63 72 / 6%), 0 6px 16px -10px rgb(8 63 72 / 16%);
+  --lift-hover: 0 2px 4px rgb(8 63 72 / 8%), 0 16px 30px -16px rgb(8 63 72 / 30%);
+  --float: 0 2px 6px rgb(8 40 46 / 10%), 0 28px 56px -18px rgb(8 40 46 / 36%);
 
   --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand);
   --ease: cubic-bezier(.2, .7, .2, 1);

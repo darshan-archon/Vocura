@@ -1,0 +1,252 @@
+{
+  "engine": "contextual",
+  "base": "c412497",
+  "version": "frontdesk-v24",
+  "notes": [
+    "Runs are overlapping subsets and intermediate builds. Do not add test counts.",
+    "candidate and recheck were started before the final read-only OPD normalization. afterAudioCorrected is the post-normalization targeted check.",
+    "afterAudio contains a test module import error. The correct modules are test_escalation and test_triage.",
+    "No model pass/fail claim is based on a unit test."
+  ],
+  "runs": [
+    {
+      "run": "suite1",
+      "tests": 768,
+      "seconds": 410.155,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusA",
+      "tests": 30,
+      "seconds": 7.763,
+      "passed": false,
+      "issues": [
+        "test_facility_qualifier_and_ordinary_payment_are_different (test_enquiry.Understanding.test_facility_qualifier_and_ordinary_payment_are_different)",
+        "test_pause_does_not_grant_consent (test_enquiry.Understanding.test_pause_does_not_grant_consent)",
+        "test_time_comparison_uses_the_guide (test_enquiry.Understanding.test_time_comparison_uses_the_guide)"
+      ],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusB",
+      "tests": 85,
+      "seconds": 11.902,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "suiteB",
+      "tests": 783,
+      "seconds": 373.096,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "ResourceWarning",
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusC",
+      "tests": 87,
+      "seconds": 15.117,
+      "passed": false,
+      "issues": [
+        "test_property_follows_subject_switch_after_abstention (test_enquiry.Understanding.test_property_follows_subject_switch_after_abstention)"
+      ],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusD",
+      "tests": 88,
+      "seconds": 21.081,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "final",
+      "tests": 786,
+      "seconds": 343.126,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusE",
+      "tests": 24,
+      "seconds": 3.392,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "all24",
+      "tests": 794,
+      "seconds": 228.587,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusF",
+      "tests": 28,
+      "seconds": 4.041,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "ship24",
+      "tests": 796,
+      "seconds": 226.586,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusG",
+      "tests": 54,
+      "seconds": 14.957,
+      "passed": false,
+      "issues": [
+        "test_weekday_follows_public_hours (test_enquiry.Understanding.test_weekday_follows_public_hours)"
+      ],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusH",
+      "tests": 1,
+      "seconds": 2.292,
+      "passed": false,
+      "issues": [
+        "test_weekday_follows_public_hours (test_enquiry.Understanding.test_weekday_follows_public_hours)"
+      ],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusI",
+      "tests": 31,
+      "seconds": 5.119,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "complete",
+      "tests": 799,
+      "seconds": 296.794,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "focusJ",
+      "tests": 34,
+      "seconds": 5.331,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "candidate",
+      "tests": 802,
+      "seconds": 305.749,
+      "passed": false,
+      "issues": [
+        "test_one_browser_starting_call_after_call_is_slowed_down (test_limits.CallLimitTests.test_one_browser_starting_call_after_call_is_slowed_down)"
+      ],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "ratelimits",
+      "tests": 25,
+      "seconds": 2.17,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "recheck",
+      "tests": 802,
+      "seconds": 260.233,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "ResourceWarning",
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "afterAudio",
+      "tests": 63,
+      "seconds": 28.552,
+      "passed": false,
+      "issues": [
+        "test_safety (unittest.loader._FailedTest.test_safety)"
+      ],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    },
+    {
+      "run": "afterAudioCorrected",
+      "tests": 137,
+      "seconds": 37.753,
+      "passed": true,
+      "issues": [],
+      "warnings": [
+        "StarletteDeprecationWarning"
+      ]
+    }
+  ],
+  "source_sha256": {
+    "services/api/contextual.py": "c6530e8a4e2246e14cf3ce80bfc0686d48cceb3bc711b982cca2fd04428da796",
+    "services/api/conversation.py": "020e1da3d36179ddb1e560db9e3517ce10f7f638f3007dec70ca88459cf3a44d",
+    "services/api/enquiry.py": "88cdb08cf32f533661725f258a1a8af763d0ba3bd014b52b50c824f70a68ca19",
+    "services/api/main.py": "96d8bbfd1d739205e363e10d1f84d4d111adea7c8bf400cb89232cdc47008a16",
+    "services/api/read_plan.py": "2cc54bc5ea0d8c196dfaa8b7b564ce2aacc20dd38ca37f12c91d8caf3c8fc8ec",
+    "services/api/reception_memory.py": "ce833285b1b22b6018a828864fbc76a6939cea3de7c555dabd6cdc1311144edb",
+    "services/api/spoken_reply.py": "290aaff9332211fbe9e549a152134b9489df9f0f4f9ce9fe3fdf2c4e5c572c0c",
+    "services/api/test_enquiry.py": "eb8818c70ee37d685ec4a3b43bc9be4cea269e8916ad410cb992f6dc2440799e",
+    "tests/check_running_release.py": "92ba9304beb30dd69da3b131d94e0e4cfa395a2d851516b31ec4ea7facd7c8fc",
+    "tests/meaning_eval/quiet.py": "3b5b4ad43f1530425a676fe9a44389840d630898390f429e88995ca84df707f2",
+    "tests/meaning_eval/review.py": "4e07c308e071073903f0fa69a860cc29321f9cadb228f4cd9c29dba1f8796664"
+  }
+}

@@ -18,8 +18,13 @@ ROLES = {
     "son": ("son", "बेटा"), "daughter": ("daughter", "बेटी"),
     "sister": ("sister", "बहन"), "brother": ("brother", "भाई"),
 }
-PERIODS = {"morning": ("morning", "subah", "सुबह"), "afternoon": ("afternoon", "दोपहर"),
-           "evening": ("evening", "shaam", "शाम")}
+# A qualified role is a conversational label only, never a verification grant.
+# Preserve the modifier without also matching the unqualified role.
+QUALIFIED = {age+" "+role: tuple(word+" "+noun for noun in ROLES[role] for word in variants)
+             for role in ("son","daughter","sister","brother")
+             for age,variants in (("elder",("elder","older")),("younger",("younger",)))}
+PERIODS = {"morning": ("morning", "mornings", "subah", "सुबह"), "afternoon": ("afternoon", "afternoons", "दोपहर"),
+           "evening": ("evening", "evenings", "shaam", "शाम")}
 DAYS = {d: (d,) for d in "monday tuesday wednesday thursday friday saturday sunday".split()}
 UNCERTAIN = re.compile(r"\b(?:maybe|probably|perhaps|think|unsure|not sure|not|instead of|except|nahi|shayad)\b|नहीं|शायद")
 PRIVATE = re.compile(r"\d|@|https?://|\b(?:otp|password|pin|code|dob|born|birth|named?|mrn|address|email|"
@@ -29,7 +34,42 @@ PRIVATE = re.compile(r"\d|@|https?://|\b(?:otp|password|pin|code|dob|born|birth|
 
 def labels(raw, vocabulary):
     padded = " " + raw + " "
-    return [key for key, terms in vocabulary.items() if any(" "+v+" " in padded for v in terms)]
+    chosen = []
+    if vocabulary is ROLES:
+        for key, forms in QUALIFIED.items():
+            for form in forms:
+                if " "+form+" " in padded:
+                    chosen.append(key)
+                    padded = padded.replace(" "+form+" ", " ")
+    return list(dict.fromkeys(chosen + [key for key, terms in vocabulary.items()
+                                 if any(" "+v+" " in padded for v in terms)]))
+
+
+def stated_pairs(text):
+    """Extract explicit role/period statements before a recall request.
+
+    A question about a possible time, or two roles sharing one unclear
+    modifier, is never itself an affirmative preference. Keep only labels.
+    """
+    pieces = re.split(r"[.!?।;]+", text.lower())
+    if not re.search(r"\b(?:remember|note|keep in mind|yaad)\b|याद", text.lower()):
+        return {}
+    result = {}
+    for piece in pieces:
+        part = re.sub(r"(?<=\w)'s\b", " is", surface(piece))
+        if not labels(part, PERIODS):
+            continue
+        if (UNCERTAIN.search(part) or re.search(
+                r"\b(?:if|whether|can i|can we|can my|would|will|could|which|who|what|might|"
+                r"can't|cannot|never|don't|won't|avoid|or|is my|does|should|instead|kya|ya)\b|क्या|या ", part)):
+            return {}
+        for role, clause in preferences(part):
+            values = labels(clause, PERIODS)
+            if not role or role in result or len(values) != 1 or not re.search(
+                    r"\b(?:prefers?|wants?|needs?|free|available|can only|chahiye|pasand)\b|पसंद|चाहिए", clause):
+                return {}
+            result[role] = values[0]
+    return result
 
 
 def preferences(raw):
@@ -44,12 +84,51 @@ def preferences(raw):
     return [(names[0], part) for names, part in pairs]
 
 
+def corrected_subject(raw):
+    """Resolve an explicit positive subject followed by a negated one.
+    A memory label only. Never change a verified patient or a workflow field.
+    """
+    before, sep, after = raw.partition(" not ")
+    if not sep or not re.search(r"\b(?:for|meant|actually|instead|sorry)\b", before):
+        return None
+    chosen, discarded = labels(before, ROLES), labels(after, ROLES)
+    if len(chosen) == len(discarded) == 1 and chosen != discarded:
+        return chosen[0]
+
+
+# A group label is intentionally anonymous. Never create two records,
+# share verification or copy preferences between members of a group.
+GROUP = re.compile(r"\b(?:two|three|both|several|multiple|do|dono) (?:of )?(?:(?:my|our) )?"
+                   r"(?:parents|kids|children|sons|daughters|brothers|sisters|relatives|cousins|patients|family members|bachche|log)\b"
+                   r"|(?:दोनों|दो|तीन) (?:बच्चों|लोगों|मरीजों|परिजनों)")
+
+
+def group_request(raw):
+    return bool(GROUP.search(raw) and re.search(
+        r"\b(?:visits?|appointments?|bookings?|arrang\w*|slots?|organis\w*|organiz\w*|schedule|book|milna)\b|मुलाकात|बुकिंग|अपॉइंटमेंट", raw))
+
+
 def multiple_requests(text):
     raw = surface(text)
     if len(labels(raw, ROLES)) <= 1:
         return False
     return bool(labels(raw, DAYS) or labels(raw, PERIODS)
                 or re.search(r"\b(?:appointment|appointments|visits|booking|slots)\b|अपॉइंटमेंट", raw))
+
+
+def sibling(raw, previous):
+    """Resolve an omitted family noun only from known, qualified labels."""
+    match=re.fullmatch(r"(?:(?:my|the|our|and) )*(older|elder|younger) (?:one|child) "
+                       r"(?:(?:would|needs?|wants?|prefers?|likes?|only|in|the|instead) )*"
+                       r"(?:mornings?|afternoons?|evenings?)",raw)
+    if not match:
+        return None
+    roles={k.split(".")[0].split()[1] for k,f in snapshot(previous).get("facts",{}).items()
+           if k.split(".")[0] in QUALIFIED and f.get("source")=="caller" and f.get("status") in {"stated","corrected"}}
+    if len(roles)!=1:
+        return "ambiguous"
+    age="elder" if match[1]=="older" else match[1]
+    return age+" "+roles.pop()
 
 
 def note_preferences(raw, subject, facts, goals, set_fact):
@@ -83,14 +162,18 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
         EXISTS(SELECT 1 FROM bookings b WHERE b.call_id=c.id)
         FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",
         (turn.call_id,)).fetchone()
-    reset = human or paused or meta.get("mode") == "reset"
+    reset = human or paused or meta.get("mode") == "reset" or bool(meta.get("draft_ended"))
     if reset:
         old = {}
     raw = surface(turn.text)
     roles = labels(raw, ROLES)
     subject = old.get("subject", "unspecified")
-    if roles and not reset:
-        subject = roles[0] if len(roles) == 1 else "ambiguous"
+    if not reset and meta.get("expects") == "visit_subject" and group_request(raw):
+        subject = "ambiguous"
+    elif roles and not reset:
+        subject = corrected_subject(raw) or (roles[0] if len(roles) == 1 else "ambiguous")
+    if not reset and meta.get("preference_subject") in QUALIFIED:
+        subject = meta["preference_subject"]
     facts = dict(old.get("facts", {}))
     goals = dict(old.get("goals", {}))
 
@@ -103,7 +186,14 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
 
     # These are tentative conversational hints only. They cannot select a patient,
     # change a booking or replace the live date/time returned by hospital tools.
-    if not reset and not turn.interrupted and not meta.get("digit_edit") and "?" not in turn.text:
+    if (not reset and not turn.interrupted and meta.get("remember_preferences")
+            and not meta.get("digit_edit") and not meta.get("memory_query")):
+        for who, period in stated_pairs(turn.text).items():
+            key = who+".period"
+            old_value = facts.get(key,{}).get("value")
+            set_fact(key,period,"corrected" if old_value and old_value != period else "stated")
+    elif (not reset and not turn.interrupted and not meta.get("digit_edit")
+            and not meta.get("memory_query") and "?" not in turn.text):
         note_preferences(raw, subject, facts, goals, set_fact)
     if "visit."+subject in goals:
         for key in goals:
@@ -147,7 +237,14 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
     else:
         for field in ("draft.phone", "draft.owner", "draft.review"):
             facts.pop(field, None)
-    state.record(memory=dict(through=seq, subject=subject, facts=facts, goals=goals,
+    # Older consumers continue to see their existing topic fields. The projection
+    # captures final ownership, not predicted actions or raw model output.
+    if not meta.get("plan"):
+        action = ("handoff" if human or paused else "reset" if reset else
+                  "suspend" if meta.get("suspended") else meta.get("mode") or "workflow")
+        state.record(plan=dict(v=1,action=action,
+                               goals=[[key,"information"] for key in meta.get("topics",[])[:4]]))
+    state.record(memory=dict(version=2, through=seq, subject=subject, facts=facts, goals=goals,
                              boundary=bool(reset)), language=language,
                  channel="typed" if turn.typed else "voice", playback="committed",
                  generated=bool(reply),
@@ -163,10 +260,12 @@ def context(db, call, text):
     """
     start = time.monotonic()
     rows = db.execute("""SELECT dialogue,said,reply FROM turns WHERE call_id=%s
-                         ORDER BY at DESC LIMIT 8""", (call,)).fetchall()
+                         ORDER BY at DESC LIMIT 24""", (call,)).fetchall()
     memory = snapshot(rows[0][0]) if rows else {}
     recent = []
-    for meta, said, reply in rows:
+    candidates = []
+    cue = set(surface(text).split()) - {"what","how","with","the","this","there","have","that","लिए","मैं"}
+    for age,(meta, said, reply) in enumerate(rows):
         if not meta or snapshot(meta).get("boundary"):
             break
         if meta.get("protected", True) or not state.ordinary(meta.get("mode")):
@@ -182,23 +281,36 @@ def context(db, call, text):
         elif meta.get("mode") == "public":
             answer = "/".join(meta.get("topics", [])[:3])
         elif meta.get("author") == "model" and reply and not PRIVATE.search(reply) and not reply.startswith("I heard "):
-            answer = reply[:115]
+            answer = reply if len(reply)<=150 else None
         if state.snapshot().get("interrupted") and not recent:
             answer = "[interrupted]"
         if not said and not answer:
             continue
-        recent.append([said[:105] if said else None, answer])
-        if len(recent) == 3:
-            break
+        # Never send a prefix that could reverse the meaning of a later negation.
+        said = said if said and len(said)<=220 else None
+        if not (said or answer):
+            continue
+        overlap = len(cue & set(surface(said or "").split()))
+        priority = 100-age if age < 2 else 5*overlap + 4*bool(meta.get("open")) - age/24
+        candidates.append((priority,age,[said,answer]))
+    recent = [item for _,_,item in sorted(sorted(candidates,reverse=True)[:3],key=lambda c:c[1])]
     roles = labels(surface(text), ROLES)
-    subject = (roles[0] if len(roles) == 1 else "ambiguous") if roles else memory.get("subject")
-    if subject == "ambiguous":
+    subject = (corrected_subject(surface(text)) or (roles[0] if len(roles) == 1 else "ambiguous")) if roles else memory.get("subject")
+    if subject == "ambiguous" or (roles and memory.get("subject") not in {subject,None,"unspecified"}):
         recent = []  # Never merge two people's histories into the same request.
     facts = {key: [v["status"], v["value"] if v["source"] == "caller" else None, v["turn"]]
              for key,v in memory.get("facts", {}).items()
              if key.startswith(("call.", "draft.", str(subject)+"."))}
     state.record(context_ms=round((time.monotonic()-start)*1000, 2), context_turns=len(recent))
-    return {k:v for k,v in dict(history=recent[::-1], subject=subject, facts=facts,
+    provenance = {k:[v["source"],v.get("revision"),v.get("supersedes")]
+                  for k,v in memory.get("facts",{}).items() if k in facts}
+    latest = rows[0][0] if rows and rows[0][0] and not memory.get("boundary") else {}
+    last = {k:latest[k] for k in ("mode","expects","language","playback","topics","open","focus")
+            if latest.get(k) and not latest.get("protected")}
+    # Unresolved topics survive unrelated reads. Resolve them only on a
+    # matching answer or a conversation reset.
+    return {k:v for k,v in dict(history=recent[::-1], subject=subject, facts=facts, provenance=provenance,
+                                 last=last,
                                  goals=list(memory.get("goals", {}).values())).items() if v}
 
 

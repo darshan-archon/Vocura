@@ -40,7 +40,10 @@ EXCLUDE = re.compile(r"\b(?:no|not|don't|without|except|instead of|nahi|nahin|ma
 PART = re.compile(r"\b(?:morning|afternoon|evening|subah|dopahar|shaam|noon)\b|सुबह|दोपहर|शाम")
 DAY = re.compile(r"\b(?:(?:next )?(?:" + "|".join(natural.WEEKDAYS)
                  + r")|today|tomorrow|aaj|kal|parson)\b|आज|कल|परसों")
-ORDINAL = re.compile(r"\b(first|second|third|pehla|dusra|doosra)\b|पहला|दूसरा|तीसरा")
+ORDINAL = re.compile(r"\b(first|second|third|pehla|dusra|doosra|(?:pehle|pahle|dusre|doosre) (?:wale|wala))\b|पहला|दूसरा|तीसरा|(?:पहले|दूसरे) (?:वाले|वाला)")
+# Remediation 21 Dec: "pehle wale doctor" after a list is the first listed doctor.
+ORDER = {"first": 0, "pehla": 0, "pehle": 0, "pahle": 0, "पहला": 0, "पहले": 0,
+         "second": 1, "dusra": 1, "doosra": 1, "dusre": 1, "doosre": 1, "दूसरा": 1, "दूसरे": 1, "third": 2, "तीसरा": 2}
 # Only a complete vocabulary can take the short route. Unknown language
 # requires the normal clinical classifier. No arbitrary syllables or digits.
 ADMIN = frozenset("""
@@ -55,6 +58,7 @@ us we wednesday week what when which who with would you your
 pehle batao doctor ko kaun se kya kab milenge milte hai hain hote hota available
 subah dopahar shaam kal aaj khali khaali samay unka
 क्या आज कल खाली उपलब्ध हैं है डॉक्टर डॉ कौन से कब को समय सुबह शाम दोपहर में का के लिए और वही
+unme inme unmein inmein unmse wale wala waale waala उनमें इनमें वाले वाला
 """.split())
 SPECIALTIES = {
     "dermatologist": "skin", "dermatologists": "skin", "ophthalmologist": "eye",
@@ -206,7 +210,7 @@ def resolve(db, turn, ctx, *, screened=False):
         return clarify(CLARIFY)
     if len(parts) > 1 or re.search(r"\b(?:evening|shaam|noon)\b|शाम", text):
         return clarify("Should I check before noon or after noon?")
-    if not named and re.search(r"\bdr (?!on|available|have|has|free|in|for|be|is|would|there|at|tomorrow|today)", text) and not match:
+    if not named and re.search(r"\bdr (?!on|available|have|has|free|in|for|be|is|would|there|at|tomorrow|today|kal|aaj|parson)", text) and not match:
         return clarify(NO_MATCH)
     if len(named) > 1 or len({r[3] for r in match}) > 1:
         return clarify()
@@ -218,11 +222,15 @@ def resolve(db, turn, ctx, *, screened=False):
                 return clarify()
             shown = state.recent(db, turn.call_id)[0].get("presented", ids if prior["kind"] == "directory" else [])
             position = doctor_choice.position(ordinal.group())
+            if position is None:
+                position = ORDER.get(ordinal.group().split()[0])
             if position is None or position >= len(shown):
                 return missing_choice()
             ids = [shown[position]]
         elif len(ids) > 1 and re.search(r"\b(?:that|same|this) dr\b|\b(?:he|she|him|her)\b", text):
-            return clarify()
+            # Name the doctors just listed instead of asking as if nothing had been said.
+            listed = [r[2] for key in ids for r in rows if r[0] == key]
+            return clarify(f"Do you mean {hospital_desk.listing(listed, 'or')}?" if len(listed) == len(ids) else WHICH)
         match = [r for r in rows if r[0] in ids]
         if len(match) != len(ids):
             return clarify(NO_MATCH)

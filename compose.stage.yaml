@@ -1,0 +1,74 @@
+# Always use ops/stage.py, which isolates environment values from developer .env.
+x-release: &release
+  restart: "no"
+  init: true
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "3"}
+services:
+  api:
+    <<: *release
+    image: vocura-stage-api:${VOCURA_RELEASE_ID:?}
+    user: "10001:10001"
+    environment:
+      VOCURA_RELEASE_ID: ${VOCURA_RELEASE_ID}
+      VOCURA_ENV: staging
+      MODEL_KEEP_ALIVE: 10m
+      DEV_NO_PASSWORD: "0"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  hospital:
+    <<: *release
+    user: "10001:10001"
+    image: vocura-stage-hospital:${VOCURA_RELEASE_ID}
+    ports: !override ["127.0.0.1:28100:8100"]
+    environment:
+      VOCURA_ENV: staging
+  voice:
+    <<: *release
+    image: vocura-stage-voice:${VOCURA_RELEASE_ID}
+    environment:
+      STT_PROVIDER: local
+      VOCURA_FREE_STT_SECONDS: "0"
+      VOCURA_VOICE_IDLE: "1"
+  livekit:
+    restart: "no"
+    volumes: !override ["./ops/rtc.stage.yaml:/rtc.yaml:ro"]
+    ports: !override
+      - "127.0.0.1:27880:7880"
+      - "${VOCURA_MEDIA_IP}:27881:27881"
+      - "${VOCURA_MEDIA_IP}:27882:27882/udp"
+  db:
+    restart: "no"
+  web:
+    <<: *release
+    user: node
+    command: ["npm","run","serve","--","--configLoader","native"]
+    environment:
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    image: vocura-stage-web:${VOCURA_RELEASE_ID}
+    ports: !override ["127.0.0.1:25173:5173"]
+    depends_on: !override
+      api: {condition: service_healthy}
+  backup:
+    restart: "no"
+    command: ["bash","/setup/sealed.sh","loop"]
+    environment:
+      BACKUP_KEY_FILE: /run/secrets/seal
+    shm_size: ${BACKUP_SCRATCH_SIZE:-256m}
+    secrets: [seal]
+    volumes: !override
+      - ./services/db:/setup:ro
+      - sealed:/backups
+    healthcheck:
+      test: ["CMD","bash","/setup/sealed.sh","health"]
+      interval: 15s
+      timeout: 8s
+      retries: 6
+    depends_on: !override
+      api: {condition: service_healthy}
+volumes:
+  sealed:
+secrets:
+  seal:
+    file: ${STAGE_KEY_PATH:?}

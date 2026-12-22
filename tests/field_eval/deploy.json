@@ -1,0 +1,74 @@
+{
+  "activations": [
+    {
+      "at": "2026-12-21T12:55:25.793822+00:00",
+      "release": "5073a0e025bb1daa59f31bffb99ba97ed86055573c5e09beeded882fdfee079d",
+      "rollback": false
+    },
+    {
+      "at": "2026-12-21T12:56:29.638752+00:00",
+      "release": "b67b9a76e9216bda66912ee68d947c9e6c2cfcbbd010f9ec69f1ebd1bf18940f",
+      "rollback": false
+    },
+    {
+      "at": "2026-12-21T12:58:14.147828+00:00",
+      "release": "5073a0e025bb1daa59f31bffb99ba97ed86055573c5e09beeded882fdfee079d",
+      "rollback": true
+    },
+    {
+      "at": "2026-12-21T12:58:53.289269+00:00",
+      "release": "b67b9a76e9216bda66912ee68d947c9e6c2cfcbbd010f9ec69f1ebd1bf18940f",
+      "rollback": false
+    }
+  ],
+  "restore": [
+    "vocura restore and relationship check passed",
+    "hospital restore and relationship check passed"
+  ],
+  "5073a0e025bb1daa59f31bffb99ba97ed86055573c5e09beeded882fdfee079d": {
+    "config": "0fc9e16b9b6d26215ba64ffc9297712b6e632ffd2870eff7b027ab999264cc88",
+    "schema": "a29e7170479ab2660736d7a9ac292f69167b0eaceed51599c3bf3f4762ea04da",
+    "source": "f9a71172e2a00cd4e215af7634433d5bc981a637847d90b16d2cc6fa2830414b",
+    "git": "c41249703c1cea52bb1a81888d3779ee0376d1b2",
+    "bases": {
+      "api": "sha256:83e5545d3887706ce630d09054aebadbe9151e33a3d8354fd660220faceefeb3",
+      "voice": "sha256:4b387a24afae4ef50aaa696b7f48d8ed049691163ec020777c3fe34076fd4538",
+      "hospital": "sha256:9e10b6df1b7e12a6f115cb7b947d78dece19210c04f35cb3dc0ca4496a8f3064",
+      "web": "sha256:3224697006a3f53fd572d15834b338e25c667ec17c77e91ca0b76a74a5f814cf"
+    },
+    "infra": {
+      "postgres:16": "sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+      "livekit/livekit-server:v1.13.11": "sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20"
+    },
+    "images": {
+      "api": "sha256:2a262cd1dd2220fd1ecdc5a5dc010e59d6959f4f987d98fc9a2bd8ad415b04e6",
+      "voice": "sha256:8bae067bf8a50c7442336650eedcd951d08b419f07ddec35a85547b35328c7d3",
+      "hospital": "sha256:5c0380195880aaacf66771a9e988a9d03da4cf9a0f8b72ca4c5ab43ff8f824ba",
+      "web": "sha256:d77ebc16b8dd7f8f2ae407da4d2c7a5f4d0280539456ce82549016e49296dc2a"
+    },
+    "built": "2026-12-21T12:38:39.819711+00:00"
+  },
+  "b67b9a76e9216bda66912ee68d947c9e6c2cfcbbd010f9ec69f1ebd1bf18940f": {
+    "config": "0fc9e16b9b6d26215ba64ffc9297712b6e632ffd2870eff7b027ab999264cc88",
+    "schema": "a29e7170479ab2660736d7a9ac292f69167b0eaceed51599c3bf3f4762ea04da",
+    "source": "1789806bb9ced64c1c43ff1812d2a72ad01c2857ab496e88a2c1bf3bb9fefb4d",
+    "git": "c41249703c1cea52bb1a81888d3779ee0376d1b2",
+    "bases": {
+      "api": "sha256:83e5545d3887706ce630d09054aebadbe9151e33a3d8354fd660220faceefeb3",
+      "voice": "sha256:4b387a24afae4ef50aaa696b7f48d8ed049691163ec020777c3fe34076fd4538",
+      "hospital": "sha256:9e10b6df1b7e12a6f115cb7b947d78dece19210c04f35cb3dc0ca4496a8f3064",
+      "web": "sha256:3224697006a3f53fd572d15834b338e25c667ec17c77e91ca0b76a74a5f814cf"
+    },
+    "infra": {
+      "postgres:16": "sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+      "livekit/livekit-server:v1.13.11": "sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20"
+    },
+    "images": {
+      "api": "sha256:00deb76eddd26555ebbc05f9682cb0b25ed39490728680b7b75e807a6eae5f49",
+      "voice": "sha256:00f11ec9c527b41b7297ec2125951aaa899451415a193e58e290030fef4b5bb2",
+      "hospital": "sha256:fe4437bdb474ed27aea518e42e4cc866b65e9ca81b7e95343cf946e7ad252007",
+      "web": "sha256:4376f2db90d56d1432b8f37254562a902cf226a3ff499119f51c1d9ee5832348"
+    },
+    "built": "2026-12-21T12:55:01.779988+00:00"
+  }
+}

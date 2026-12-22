@@ -1,0 +1,42 @@
+name: Vocura isolated checks
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check synthetic configuration
+        run: |
+          python3 -B tests/context_eval/prepare.py
+          python3 -B ops/stage.py init --ip 127.0.0.1
+          python3 -B ops/stage.py check
+          bash -n services/db/sealed.sh
+          python3 -B tests/field_eval/summarize.py
+          python3 -B -m unittest discover -s ops -p test_profile.py
+      - name: Build from the working tree
+        run: |
+          docker pull postgres:16
+          for s in api hospital voice; do
+            docker build -t "vocura-$s" "services/$s"
+            docker run --rm --network none "vocura-$s" python -B -m pip check
+          done
+          docker build -t vocura-web apps/web
+      - name: Verify API engines
+        run: |
+          pwsh -NoProfile -File tests/context_eval/suite.ps1 contextual
+          pwsh -NoProfile -File tests/context_eval/suite.ps1 legacy
+      - name: Verify hospital and offline voice
+        run: |
+          pwsh -NoProfile -File ops/hospital-tests.ps1
+          docker run --rm --network none -v "$PWD/services/voice:/app:ro" vocura-voice python -B -m unittest discover
+      - name: Report local image identities
+        run: docker image ls --no-trunc --filter 'reference=vocura-*'

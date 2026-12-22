@@ -27,7 +27,7 @@ export default function Messages({desk}: {desk: Desk}) {
   const [tab, setTab] = useState<Tab>('due')
   if (desk.link && !desk.link.connected) return <VisitDesk/>
   return <div className="view messages-view">
-    <header className="view-head"><div><h1>Messages</h1><p className="lede">The demo records scheduled texts. Delivery to a phone is unverified.</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Message settings</a></header>
+    <header className="view-head"><div><h1>Messages</h1><p className="lede">Reminders and follow-ups go out by themselves. In this demo they are recorded, not sent to a real phone.</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Choose which messages go out</a></header>
     <DeskTabs<Tab> label="Messages" items={[['due', 'Going out'], ['sent', 'Sent']]} selected={tab} onSelect={setTab}/>
     <div id="desk-tab-content" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0}>
       {tab === 'due' ? <Due/> : <Sent/>}
@@ -43,7 +43,7 @@ function Due() {
   return <>
     {due.error && <p className="notice warn" role="alert"><Icon name="alert"/>{due.error}</p>}
     {due.data === null ? <p className="muted" role="status">Loading messages…</p>
-      : !list.length ? <Empty icon="check" title="Nothing waiting to go"/>
+      : !list.length ? <Empty icon="check" title="Nothing waiting to go out">Reminders line up here the day before a visit.</Empty>
       : <section className="panel flush"><table className="table msg-table">
         <thead><tr><th scope="col">Goes out</th><th scope="col">Patient</th><th scope="col">Message</th><th scope="col">Visit</th><th scope="col"><span className="sr">Actions</span></th></tr></thead>
         <tbody>{list.map(m => <DueRow key={m.id} item={m} paused={paused.has(m.kind)}/>)}</tbody>
@@ -60,7 +60,7 @@ function DueRow({item, paused}: {item: Message, paused: boolean}) {
       <td>{KIND[item.kind].title}<small className="sub"><Lang code={item.language}/></small></td>
       <td><span className="num">{slotFull(item.visitAt)}</span><small className="sub">{item.doctor}, {item.department}</small></td>
       <td className="acts">
-        <button className="btn quiet sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide text' : 'Read'}</button>
+        <button className="btn quiet sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide message' : 'Read message'}</button>
       </td>
     </tr>
     {open && <tr className="detail"><td colSpan={5}>
@@ -89,7 +89,7 @@ export function MessageSwitches() {
     try { rules.setData(await act<Rule[]>('/api/staff/outreach/rules', {kind, paused}, 'PUT')); setNote({ok: true, text: KIND[kind].title + (paused ? ' messages are paused.' : ' messages go out again.')}) }
     catch (e) { setNote({ok: false, text: (e as Error).message}) }
   }
-  return <Panel title="Texts to patients" icon="send" tone="t-msgs">
+  return <Panel title="Texts to patients">
     <ul className="rules">{KINDS.map(kind => {
       const rule = rules.data?.find(r => r.kind === kind)
       return <li key={kind}>

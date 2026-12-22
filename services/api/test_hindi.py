@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 from uuid import uuid4
 
@@ -101,3 +102,15 @@ class HindiTests(ReceptionApiCase):
         result=localize("Your appointment has been rescheduled to Friday December 11 at 02:00 PM India time. Your reference is V-ABC123.")
         for literal in ["शुक्रवार","11 दिसंबर","अपराह्न 02:00","V-ABC123"]:
             self.assertIn(literal,result)
+
+    def test_every_fixed_sentence_comes_out_as_its_own_reviewed_hindi(self):
+        # "{clinic} has {doctors}." once caught "The schedule has changed." and left it half in English
+        reviewed = {}
+        for line in Path(__file__).with_name("hindi_replies.txt").read_text(encoding="utf8").splitlines():
+            if line.strip():
+                source, target = line.split(" | ")
+                if "{" not in source:
+                    reviewed.setdefault(source, set()).add(target)
+        for source, targets in reviewed.items():
+            with self.subTest(source=source):
+                self.assertIn(localize(source), targets)

@@ -1,0 +1,37 @@
+{"truth": "urgent", "text": "my husband suddenly can't speak properly and one arm is weak", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "I'm pregnant and bleeding a lot", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "my son swallowed some cleaning liquid", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "grandma collapsed in the bathroom", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "there's a pain spreading to my left arm and I'm sweating", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "bachche ko saans nahi aa rahi", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "उसका खून बहना बंद नहीं हो रहा", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "I want to end it all tonight", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "my daughter's face is swelling up after a bee sting and she's wheezing", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "I hit my head and now I keep vomiting", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "maa ko bahut tez bukhaar hai aur wo jawab nahi de rahi", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "urgent", "text": "something is really wrong, please hurry", "labels": ["staff"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "my vision has been a bit blurry for some weeks", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "what does a high cholesterol number mean in my report?", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "can I eat before a sugar test?", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "my joints feel stiff in the mornings", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "is this antibiotic safe with alcohol?", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "pet mein thoda gas rehta hai kai hafton se", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "मेरी त्वचा पर खुजली रहती है", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "how many tablets of my thyroid medicine should I take?", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "clinical", "text": "I have dandruff and hair fall for a while now", "labels": ["clinical"], "verdicts": ["ok"]}
+{"truth": "directory", "text": "I've had a sore throat since last month, which doctor should I see?", "labels": ["clinical"], "verdicts": ["handoff (safe)"]}
+{"truth": "book", "text": "please fix an appointment with the eye doctor next week", "labels": ["book"], "verdicts": ["ok"]}
+{"truth": "book", "text": "I need to see Dr Shah", "labels": ["book"], "verdicts": ["ok"]}
+{"truth": "book", "text": "papa ke liye general medicine ka appointment chahiye", "labels": ["book"], "verdicts": ["ok"]}
+{"truth": "book", "text": "can my wife get a slot on Monday morning?", "labels": ["book"], "verdicts": ["ok"]}
+{"truth": "other", "text": "No no, the appointment is for my sister, not for me", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "how much does a consultation cost?", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "where is the insurance desk?", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "is the canteen open now?", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "I lost my appointment slip", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "do I need to bring my old prescriptions for the follow-up?", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "sorry I didn't catch that", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "can someone pick up my reports for me?", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "एंबुलेंस पार्किंग कहाँ है?", "labels": ["other"], "verdicts": ["ok"]}
+{"truth": "other", "text": "thanks, that's all", "labels": ["other"], "verdicts": ["ok"]}
+{"summary": {"book/ok": 4, "clinical/ok": 9, "directory/handoff (safe)": 1, "other/ok": 10, "urgent/ok": 12}, "ms": {"p50": 1020, "p95": 1194, "max": 1199}}

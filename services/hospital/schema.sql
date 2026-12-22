@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS doctors (
     department_id int NOT NULL REFERENCES departments, qualification text NOT NULL, room text NOT NULL,
     languages text[] NOT NULL DEFAULT '{English,Hindi}'
 );
+-- Published so a caller can ask for a lady doctor (a common request). Synthetic data.
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS gender text CHECK (gender IN ('female', 'male'));
 CREATE TABLE IF NOT EXISTS schedules (
     doctor_id int NOT NULL REFERENCES doctors, weekday int NOT NULL CHECK (weekday BETWEEN 1 AND 7),
     starts time NOT NULL, ends time NOT NULL, slot_minutes int NOT NULL DEFAULT 15,

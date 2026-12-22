@@ -138,7 +138,7 @@ def outcome(kinds, handoff):
         return "Could not answer", "missed"
     if {"booking.failed", "booking.unknown"} & kinds:
         return "Booking problem", "missed"
-    return "No request", "quiet"
+    return "Nothing booked", "quiet"
 
 
 def history(db, day=None, patient=None, limit=200, offset=0):
@@ -162,13 +162,14 @@ def history(db, day=None, patient=None, limit=200, offset=0):
             (SELECT t.said FROM turns t WHERE t.call_id=c.id AND t.said<>'' ORDER BY t.at LIMIT 1),
             (SELECT count(*) FROM turns t WHERE t.call_id=c.id AND t.said IS NOT NULL),
             (SELECT count(*) FROM turns t WHERE t.call_id=c.id AND t.decided_by IN ('rules', 'memory')),
-            (SELECT round(avg(t.ms)) FROM turns t WHERE t.call_id=c.id AND t.ms IS NOT NULL)
+            (SELECT round(avg(t.ms)) FROM turns t WHERE t.call_id=c.id AND t.ms IS NOT NULL),
+            EXISTS (SELECT 1 FROM turns t WHERE t.call_id=c.id AND t.dialogue->>'symptom'='true')
         FROM calls c LEFT JOIN handoffs h ON h.call_id=c.id
         WHERE {' AND '.join(where)} ORDER BY c.opened_at DESC,c.id DESC LIMIT %(limit)s OFFSET %(offset)s""", params).fetchall()
     who = callers.names([r[0] for r in rows])
     items = []
     for (call, opened, closed, language, channel, handed, urgent, accepted, joined, ended, resolved, reason,
-         kinds, operations, first, turns, instant, ms) in rows:
+         kinds, operations, first, turns, instant, ms, symptom) in rows:
         kinds = set(kinds) | {op for op in operations if op}
         handoff = (urgent, accepted, joined, ended, resolved) if handed else None
         words, tone = outcome(kinds, handoff)
@@ -183,6 +184,8 @@ def history(db, day=None, patient=None, limit=200, offset=0):
             flags.append("booking problem")
         if "call.resumed" in kinds:
             flags.append("called again")
+        if symptom:
+            flags.append("symptom")
         items.append({
             "call": call, "at": opened.isoformat(), "seconds": round((closed - opened).total_seconds()) if closed else None,
             "live": closed is None, "language": "hi" if language == "hi-IN" else "en", "channel": channel,
@@ -243,23 +246,139 @@ def last_said(db, calls, count=3):
     return found
 
 
+# What the desk understood in a turn, in staff words. Built from the turn's plan record, which holds goal kinds,
+# subjects and outcomes only: never what the caller said, codes, dates of birth or phone numbers.
+TOPIC = {"payment_methods": "payment methods", "consultation_fee": "consultation fee", "opd_hours": "OPD hours",
+         "visiting_hours": "visiting hours", "report_collection": "report collection", "report_timing": "report timing",
+         "followup_papers": "follow-up papers", "referral_papers": "referral papers", "check_in": "check-in",
+         "billing_process": "billing", "registration_policy": "registration", "booking_policy": "booking rules",
+         "cancellation_policy": "cancellation rules", "visit_preparation": "preparing for a visit",
+         "visit_planning": "planning the visit", "report_timing": "when reports are ready"}
+DEPT = {"general": "General Medicine", "eye": "Ophthalmology", "child": "Paediatrics", "bone": "Orthopaedics",
+        "ent": "ENT", "skin": "Dermatology"}
+OUTCOME = {"answered": "answered", "partial": "partly answered", "unavailable": "not in the hospital information",
+           "blocked": "declined", "stored": "noted", "clarify": "asked to clarify", "confirm": "offered", "offered": "options offered", "pending": "open"}
+
+
+def _subject(subject, doctors):
+    kind, _, value = (subject or "").partition(":")
+    if kind == "dept":
+        return DEPT.get(value, "a department") if value != "?" else "the right department"
+    if kind == "doctor":
+        return doctors.get(value, "a doctor")
+    if kind == "unknown":
+        return value.replace("_", " ")
+    if kind == "person":
+        return "your " + value if value and value != "self" else "the caller"
+    return TOPIC.get(subject, (subject or "").replace("_", " "))
+
+
+def understood(info, doctors):
+    """[{text, outcome}] for one Vocura turn."""
+    plan = (info or {}).get("plan") or {}
+    route = (info or {}).get("orchestrator")
+    if route == "social":
+        # greetings, thanks and goodbyes are not shown; a "no thanks" to an offer is
+        act = info.get("social")
+        return [{"text": "Said no thanks", "outcome": "answered"}] if act in {"decline", "no"} else []
+    if route == "converse":
+        return [{"text": "Open question, answered in Qwen's words", "outcome": "answered"}]
+    seen = []
+    for goal in plan.get("goals") or []:
+        if not isinstance(goal, list) or len(goal) < 6:
+            continue
+        kind, subject, prop, person, ref, outcome = goal[:6]
+        what = _subject(subject, doctors)
+        text = {"info": f"{what.capitalize()}" + (f" ({prop})" if prop in {"location", "hours", "cost", "payment"} else ""),
+                "directory": ("Department not offered: " + what) if str(subject).startswith("unknown:") else f"Doctors in {what}",
+                "dept_location": f"Where {what} is", "availability": "When " + (what if subject != "ref" else "a listed doctor")
+                + " is free", "remember": f"Family note about {what.replace('your ', '')}",
+                "recall": f"Asked what they said about {what.replace('your ', '')}",
+                "correct": f"Corrected who it is for: {what.replace('your ', '')}", "refuse": "Didn't want to give a number",
+                "abandon": "Stopped the booking", "book": "Wants to book", "cancel": "Wants to cancel",
+                "reschedule": "Wants to reschedule", "check_booking": "Asked about an existing booking",
+                "private_contact": "Asked for a doctor's personal contact", "resume": "Carried on with the booking",
+                }.get(kind)
+        if text and text not in [s["text"] for s in seen]:
+            seen.append({"text": text, "outcome": OUTCOME.get(outcome, outcome or "open")})
+    return seen[:6]
+
+
+PERIOD = {"morning": "mornings", "afternoon": "afternoons", "evening": "evenings"}
+
+
+def notes(db, info, doctors):
+    """What the caller said about family members on this call: current preferences first, read as one phrase
+    ("Friday mornings"), then values the caller corrected, kept and marked as replaced."""
+    people = {}
+    for fact in (info or {}).get("facts") or []:
+        if isinstance(fact, dict) and fact.get("s") == "caller":
+            people.setdefault(fact.get("p") or "caller", []).append(fact)
+    out = []
+    for person, facts in list(people.items())[:6]:
+        def shown(attr, value):
+            if attr == "doctor":
+                return "wants " + doctors.get(str(value), "a named doctor")
+            if attr == "gender":
+                return f"prefers a {value} doctor"
+            if attr == "access":
+                return {"stairs": "can't manage stairs", "wheelchair": "uses a wheelchair or walking aid"}.get(value, value)
+            if attr == "day":
+                return str(value).title()
+            if attr == "period":
+                return PERIOD.get(value, value)
+            return str(value)[:80]
+        current = [f for f in facts if f.get("st") != "superseded"]
+        days = [shown("day", f["v"]) for f in current if f.get("a") == "day"]
+        period = next((shown("period", f["v"]) for f in current if f.get("a") == "period"), "")
+        items = []
+        if days or period:
+            when = " or ".join(days)
+            items.append({"what": "when", "value": (when + " " + period).strip() if when else period.capitalize(),
+                          "replaced": False})
+        items += [{"what": f.get("a"), "value": shown(f.get("a"), f.get("v")), "replaced": False}
+                  for f in current if f.get("a") not in {"day", "period"}]
+        items += [{"what": f.get("a"), "value": shown(f.get("a"), f.get("v")), "replaced": True}
+                  for f in facts if f.get("st") == "superseded"]
+        unique = []
+        for item in items:
+            if item not in unique:
+                unique.append(item)
+        out.append({"person": "the caller" if person == "self" else person.replace("-", " "), "items": unique[:8]})
+    return out
+
+
 def transcript(db, call):
     """The call as staff read it: caller lines, Vocura lines and steps, in order. None if the call is unknown."""
     head = db.execute("SELECT opened_at, closed_at, language, channel FROM calls WHERE id=%s", (call,)).fetchone()
     if not head:
         return None
     opened, closed, language, channel = head
-    hindi = language == "hi-IN"
     lines = []
-    for at, said, reply, decided, ms in db.execute("""SELECT at, said, reply, decided_by, ms FROM turns
+    doctors = {str(i): name for i, name in db.execute("SELECT id, clinician FROM clinics WHERE source='hospital'")}
+    last_info = None
+    for at, said, reply, decided, ms, detail in db.execute("""SELECT at, said, reply, decided_by, ms, dialogue FROM turns
             WHERE call_id=%s AND said IS NOT NULL ORDER BY at""", (call,)):
         # A turn's time is when the caller finished speaking; Vocura answered `ms` later, after any steps it took.
         if said:
             lines.append({"at": at.isoformat(), "who": "caller", "text": said})
         if reply:
+            info = detail or {}
+            # Use the language of this turn, never translate an old reply
+            # just because the caller changed language later.
+            hindi = info.get("language",language) == "hi-IN"
+            delivery = info.get("playback") if info.get("channel") == "voice" else None
+            workflow = info.get("memory",{}).get("goals",{}).get("workflow")
+            status = workflow[1] if isinstance(workflow,list) and len(workflow)>1 else None
             lines.append({"at": (at + timedelta(milliseconds=ms or 0)).isoformat(), "who": "vocura",
-                          "text": spoken_back(localize(reply) if hindi else reply), "english": spoken_back(reply) if hindi else None,
-                          "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at})
+                          "language":"hi" if hindi else "en",
+                          "playback":delivery if delivery in {"started","committed","interrupted","completed","suppressed"} else None,
+                          "workflow":status if status in {"paused","awaiting_caller","completed"} else None,
+                          "text": spoken_back(info.get("spoken_hi") or localize(reply) if hindi else info.get("spoken") or reply), "english": spoken_back(reply) if hindi else None,
+                          "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at,
+                          "understood": understood(info, doctors)})
+            if info.get("facts") is not None:
+                last_info = info
     events = db.execute("""SELECT seq, call_id, kind, at, data FROM call_events WHERE call_id=%s AND kind=ANY(%s)
         ORDER BY seq""", (call, list(SHOWN))).fetchall()
     for row in events:
@@ -279,8 +398,15 @@ def transcript(db, call):
             later = [said for said in spoke if said > asked]
             ends = min([at + timedelta(seconds=2)] + later[:1])
             at = max([at] + [shown for shown in steps if asked <= shown < ends])
+            # Elapsed request time includes waiting for the turn lock and
+            # speculative retries. It can extend beyond the next caller's
+            # stored timestamp. Keep the transcript grouped by turn while
+            # retaining the original duration and event timestamps.
+            if later and at >= later[0]:
+                return (later[0], -1)
         return (at, {"caller": 0, "step": 1, "vocura": 2}[line["who"]])
     lines.sort(key=placed)
     return {"call": str(call), "at": opened.isoformat() if opened else None, "endedAt": closed.isoformat() if closed else None,
-            "language": "hi" if hindi else "en", "channel": channel, "patient": callers.names([str(call)]).get(str(call)),
-            "recorded": any(line["who"] == "caller" for line in lines), "lines": lines}
+            "language": "hi" if language=="hi-IN" else "en", "channel": channel, "patient": callers.names([str(call)]).get(str(call)),
+            "recorded": any(line["who"] == "caller" for line in lines), "lines": lines,
+            "notes": notes(db, last_info, doctors)}

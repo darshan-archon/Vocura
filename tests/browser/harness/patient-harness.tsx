@@ -14,7 +14,7 @@ const root = createRoot(document.getElementById('root')!)
     <div className="call-col">{progress?.selection && <Assistance
       access={{call: 'fixture', secret: 'synthetic'}} hi={lang === 'hi'} selection={progress.selection}
       room={{localParticipant:{isMicrophoneEnabled: true}} as any} queued={false} transfer="" activity=""
-      onLine={() => {}} onCallback={() => {}} onUrgent={() => {}}/>}{times && <FreeTimes times={times} lang={lang}/>}</div>
+      onLine={() => {}} onCallback={() => {}} onUrgent={() => {}} onMuted={() => {}}/>}{times && <FreeTimes times={times} lang={lang} onPick={text => (window as any).picked = text}/>}</div>
     <aside className="side"><VisitSlip lang={lang} active progress={progress ?? null} staff=""/></aside>
   </main></div>)
 }

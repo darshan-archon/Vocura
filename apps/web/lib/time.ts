@@ -14,7 +14,19 @@ export function slotDay(value: string, lang: 'en' | 'hi' = 'en') {
   return wall(value).date.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', {timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short'})
 }
 export function slotTime(value: string, lang: 'en' | 'hi' = 'en') {
-  return wall(value).date.toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', {timeZone: 'UTC', hour: 'numeric', minute: '2-digit'})
+  const {date, hh, mm} = wall(value)
+  if (lang === 'hi') {     // the way it is said: सुबह 9:30, शाम 5:45
+    const part = hh < 4 ? 'रात' : hh < 12 ? 'सुबह' : hh < 16 ? 'दोपहर' : hh < 20 ? 'शाम' : 'रात'
+    return part + ' ' + (hh % 12 || 12) + ':' + String(mm).padStart(2, '0')
+  }
+  return date.toLocaleTimeString('en-IN', {timeZone: 'UTC', hour: 'numeric', minute: '2-digit'})
+}
+// A time as the caller would say it to the receptionist.
+export function slotSaid(value: string, lang: 'en' | 'hi' = 'en') {
+  const {date, hh, mm} = wall(value)
+  const day = date.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-GB', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'}).replace(',', '')
+  const at = (hh % 12 || 12) + ':' + String(mm).padStart(2, '0')
+  return lang === 'hi' ? `${day} को ${slotTime(value, 'hi').split(' ')[0]} ${at} बजे` : `${day} at ${at} ${hh < 12 ? 'AM' : 'PM'}`
 }
 export function slotFull(value: string, lang: 'en' | 'hi' = 'en') {
   return slotDay(value, lang) + ', ' + slotTime(value, lang)
@@ -27,6 +39,9 @@ export function todayIST() {
 export function slotDate(value: string) { return value.slice(0, 10) }
 
 export function clock(instant: string) {
+  return new Date(instant).toLocaleTimeString('en-IN', {timeZone: IST, hour: 'numeric', minute: '2-digit'})
+}
+export function clockSeconds(instant: string) {
   return new Date(instant).toLocaleTimeString('en-IN', {timeZone: IST, hour: 'numeric', minute: '2-digit', second: '2-digit'})
 }
 export function stamp(instant: string) {

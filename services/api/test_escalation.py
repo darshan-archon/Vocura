@@ -9,6 +9,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from main import app
+import model_gate
 
 
 class ReceptionApiCase(unittest.TestCase):
@@ -31,6 +32,9 @@ class ReceptionApiCase(unittest.TestCase):
         self.db = self.enterContext(psycopg.connect(autocommit=True))
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (self.call,))
         self.db.execute("TRUNCATE model_memory")  # each test decides what the model says
+        # A previous test's offline draft must not open the shared provider
+        # circuit for this test's controlled hospital guide or safety model.
+        self.enterContext(patch.object(model_gate, "BREAKER", model_gate.Breaker()))
         self.intent = self.enterContext(patch("main.booking_intent", return_value="other"))
 
     def reviewed_identity(self, reference, record=None):

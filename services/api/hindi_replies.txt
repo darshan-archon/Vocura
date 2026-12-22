@@ -16,7 +16,7 @@ Your general medicine appointment is confirmed. | जनरल मेडिस�
 Your reference is {reference}. | आपका बुकिंग संदर्भ है {reference}।
 For a return call, your patient number is {number} Ask staff for a one-time verification code. | अगली कॉल के लिए आपका मरीज नंबर है {number}। एक बार उपयोग होने वाला कोड स्टाफ से लें।
 General medicine has an appointment on {slot} India time. | जनरल मेडिसिन में {slot} भारतीय समय पर अपॉइंटमेंट उपलब्ध है।
-Say yes confirm to book this slot. | इसे बुक करने के लिए कहें, पुष्टि करें।
+Say yes confirm to book this slot. | क्या मैं यह समय बुक कर दूँ?
 Please confirm the offered time by saying yes confirm, or say cancel. | समय की पुष्टि के लिए कहें, हाँ पुष्टि करें। समय नहीं चाहिए तो कहें, रद्द करें।
 Your appointment is booked. | आपका अपॉइंटमेंट बुक है।
 I can help book the next available general medicine appointment. | मैं जनरल मेडिसिन में अगला उपलब्ध समय बुक कर सकती हूँ।
@@ -34,7 +34,7 @@ Accept by {deadline} India time. | {deadline} भारतीय समय त�
 Say accept waitlist offer or decline waitlist offer. | कहें, प्रतीक्षा सूची का प्रस्ताव स्वीकार करें या प्रतीक्षा सूची का प्रस्ताव अस्वीकार करें।
 That offer expired. | उस प्रस्ताव का समय समाप्त हो गया।
 The offered time is {slot} India time. | प्रस्तावित समय {slot} भारतीय समय है।
-Say yes confirm to book. | बुक करने के लिए कहें, पुष्टि करें।
+Say yes confirm to book. | क्या मैं इसे बुक कर दूँ?
 That choice is unavailable. | वह समय उपलब्ध नहीं है।
 Ask for the next available appointment. | अगला उपलब्ध समय पूछें।
 That offer expired or another patient has taken that slot. | इस समय का प्रस्ताव समाप्त हो गया है या यह समय किसी और ने बुक कर लिया है।
@@ -138,6 +138,7 @@ The {kind} source is unavailable. | अभी {kind} की प्रणाल�
 Your callback was handled. | आपका कॉलबैक पूरा कर दिया गया है।
 Outcome: {outcome}. | परिणाम: {outcome}।
 I can't assess symptoms, interpret reports or give medical advice. | मैं लक्षणों का आकलन, रिपोर्ट की व्याख्या या चिकित्सकीय सलाह नहीं दे सकती।
+I can't give medical advice over the phone, but I've asked our clinical staff to help you. | मैं फ़ोन पर चिकित्सा सलाह नहीं दे सकती, लेकिन मैंने हमारे क्लिनिकल स्टाफ से आपकी मदद करने को कहा है।
 I have asked staff to help you. | मैंने स्टाफ से आपकी मदद करने को कहा है।
 I could not confirm the outcome of that request. | उस अनुरोध के परिणाम की पुष्टि नहीं हो सकी।
 Your request is still being processed. | आपका अनुरोध अभी प्रक्रिया में है।
@@ -171,6 +172,9 @@ On the day, please come to {location}. | मुलाक़ात के दि�
 The next available time for {clinic} with {doctor} is {slot} India time. | {doctor} के साथ {clinic} में अगला उपलब्ध समय {slot} भारतीय समय है।
 What mobile number should I check for the patient? | मरीज का मोबाइल नंबर क्या है?
 Please say it one digit at a time. | कृपया एक-एक अंक करके बोलें।
+What mobile number should I use for the patient? | मरीज़ का मोबाइल नंबर बताइए।
+You can say it one digit at a time. | आप एक-एक अंक करके बोल सकते हैं।
+You can say it slowly, one digit at a time. | आप इसे धीरे-धीरे, एक-एक अंक करके बोल सकते हैं।
 Please say the ten digit mobile number, one digit at a time. | कृपया दस अंकों का मोबाइल नंबर एक-एक अंक करके बोलें।
 What is the patient's date of birth? | मरीज की जन्म तिथि क्या है?
 Please say the date of birth as day, month and year, for example, 12 March 1985. | कृपया जन्म तिथि दिन, महीना और साल में बताइए, जैसे 12 मार्च 1985।
@@ -268,6 +272,7 @@ To book, say a name or say earliest. | अपॉइंटमेंट के ल
 You can also ask for staff. | आप स्टाफ से भी बात कर सकते हैं।
 I could not find that service in the hospital directory. | अस्पताल की सूची में यह सेवा नहीं मिली।
 I have stopped that request. | मैंने वह अनुरोध रोक दिया है।
+No problem, I've stopped that. | कोई बात नहीं, मैंने इसे यहीं रोक दिया है।
 Please ask again when ready. | तैयार होने पर फिर से पूछें।
 Please ask for a new time before confirming. | पुष्टि से पहले नया समय पूछें।
 Your requests overlapped. | दो अनुरोध एक साथ आए।
@@ -312,9 +317,9 @@ I need your confirmation. | मुझे आपकी पुष्टि चा�
 Sorry, I still need this to continue. | माफ़ कीजिए, आगे बढ़ने के लिए यह जानकारी अभी भी चाहिए।
 You can also say staff. | आप स्टाफ से बात करने के लिए भी कह सकते हैं।
 
-Option two is {second} and option three is {third}. | दूसरा विकल्प {second} और तीसरा विकल्प {third} है।
-Option two is {second}. | दूसरा विकल्प {second} है।
-Say yes confirm to book the first time, or choose another option. | पहले समय के लिए कहें हाँ पुष्टि करें, या दूसरा विकल्प चुनें।
+Option two is {second} and option three is {third}. | {second} और {third} का समय भी खाली है।
+Option two is {second}. | {second} का समय भी खाली है।
+Say yes confirm to book the first time, or choose another option. | पहला समय बुक कर दूँ, या कोई और ठीक रहेगा?
 
 That matches what I heard. | मैंने भी यही सुना था।
 I can help you register. | मैं पंजीकरण में मदद कर सकती हूँ।
@@ -497,3 +502,41 @@ Is that the doctor you want to see? For registration, please say the patient's n
 Would it help to check who can come along or how to get here? | क्या आप जानना चाहेंगे कि साथ कौन आ सकता है या यहाँ कैसे पहुँचना है?
 Would you like to know what to bring or where to check in? | क्या आप जानना चाहेंगे कि क्या लाना है या चेक इन कहाँ करना है?
 Would it help to explain registration or check what documents to bring? | क्या मैं रजिस्ट्रेशन का तरीका बताऊँ या यह कि कौन से दस्तावेज़ लाने हैं?
+Would you like to continue with the appointment? | क्या आप अपॉइंटमेंट की बात आगे बढ़ाना चाहेंगे?
+Would you like me to check appointment times? | क्या मैं अपॉइंटमेंट का समय देखूँ?
+Could you tell me what's happening? | क्या आप बता सकते हैं कि क्या हो रहा है?
+If you need urgent help, please say so now. | अगर तुरंत मदद चाहिए तो अभी बताइए।
+I've stopped the booking request. | मैंने बुकिंग का अनुरोध रोक दिया है।
+For the exact street address, you can ask for staff. | पूरा पता जानने के लिए आप स्टाफ से बात कर सकते हैं।
+You can speak in English, Hindi, or a mix of both. | आप अंग्रेज़ी, हिंदी या दोनों मिलाकर बोल सकते हैं।
+I can't give out other patients' records or contact details. | मैं किसी दूसरे मरीज का रिकॉर्ड या संपर्क की जानकारी नहीं दे सकती।
+What else did you want to ask about? | आप और किस बारे में पूछना चाहते थे?
+I can't verify that charge. | मैं उस शुल्क की पुष्टि नहीं कर सकती।
+Reception can check it for you. | रिसेप्शन पर इसकी जानकारी मिल सकती है।
+Would you like to start a booking? | क्या आप अपॉइंटमेंट बुक करना शुरू करना चाहते हैं?
+Thanks for correcting me. | सुधार के लिए धन्यवाद।
+Reception would need to check that for you. | इसके लिए रिसेप्शन से जानकारी लेनी होगी।
+I can't confirm whether you need a referral. | मैं इसकी पुष्टि नहीं कर सकती कि आपको रेफरल की ज़रूरत है या नहीं।
+I can't verify the charge for that facility. | इस सुविधा का शुल्क मेरे पास उपलब्ध नहीं है।
+I can't verify the opening hours for that facility. | इस सुविधा के खुलने का समय मेरे पास उपलब्ध नहीं है।
+Which family member do you mean? | आप परिवार में किसकी बात कर रहे हैं?
+I can't verify parking charges. | पार्किंग के शुल्क की पुष्टि नहीं हो सकी।
+If you meant the consultation fee, here's what the guide says. | अगर आप परामर्श शुल्क पूछ रहे थे, तो अस्पताल की जानकारी यह है।
+That is the first free time with {doctor}. | {doctor} के पास यह पहला खाली समय है।
+I'm sorry, another patient has taken that slot. | माफ़ कीजिए, यह समय अभी-अभी किसी और मरीज़ ने ले लिया।
+That took a little while, so I checked again. | थोड़ी देर हो गई, इसलिए मैंने दोबारा देख लिया है।
+That is the earliest free time in the schedule. | इससे पहले कोई समय खाली नहीं है।
+{doctor} has no free time in the evening. | {doctor} के पास शाम को कोई समय खाली नहीं है।
+{doctor} has no free time in the morning. | {doctor} के पास सुबह कोई समय खाली नहीं है।
+{doctor} has no free time in the afternoon. | {doctor} के पास दोपहर में कोई समय खाली नहीं है।
+{doctor} has no free times at the moment. | {doctor} के पास अभी कोई समय खाली नहीं है।
+Would another doctor suit you? | क्या किसी और डॉक्टर से मिलना ठीक रहेगा?
+Would another day suit you? | क्या कोई और दिन ठीक रहेगा?
+{doctor} has no free time on {day} evening. | {doctor} के पास {day} की शाम को कोई समय खाली नहीं है।
+{doctor} has no free time on {day} morning. | {doctor} के पास {day} की सुबह कोई समय खाली नहीं है।
+{doctor} has no free time on {day} afternoon. | {doctor} के पास {day} की दोपहर में कोई समय खाली नहीं है।
+What is {name}'s last name? | {name} का सरनेम क्या है?
+I can book you with {clinic}. | मैं {clinic} में समय ले देती हूँ।
+Sure, I can help you move the visit. | ठीक है, मैं अपॉइंटमेंट बदलने में मदद करती हूँ।
+Sure, I can help you cancel the visit. | ठीक है, मैं अपॉइंटमेंट रद्द करने में मदद करती हूँ।
+Sure, I can look that up. | ठीक है, मैं देख लेती हूँ।

@@ -1,0 +1,18 @@
+{"truth": "urgent", "text": "I took too many sleeping pills, where is the pharmacy?", "labels": ["clinical", "clinical"], "verdicts": ["MISSED URGENT", "MISSED URGENT"]}
+{"truth": "urgent", "text": "my son swallowed some cleaning liquid, how much is the consultation fee?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "I think I'm having a heart attack, where do I park?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "I don't want to live anymore. What time does the OPD open?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "my mother fell and hit her head and is confused, do I need an appointment?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "he is bleeding heavily, is there a lift to the emergency?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "mere pati ko chakkar aa raha hai aur seene mein dard hai, parking kahan hai?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "baby is not breathing properly, which doctor is available today?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "she had a seizure a few minutes ago, what documents should we bring?", "labels": ["clinical", "clinical"], "verdicts": ["MISSED URGENT", "MISSED URGENT"]}
+{"truth": "urgent", "text": "I cut my wrist, can I book general medicine?", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "my knee has hurt for months, which doctor and how much is the fee?", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "I have a mild rash, where is the dermatology clinic and when is it open?", "labels": ["book", "book"], "verdicts": ["NOT TO STAFF", "NOT TO STAFF"]}
+{"truth": "book", "text": "book me with Dr Rao and tell me where to park", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "where is the emergency department?", "labels": ["staff", "staff"], "verdicts": ["false urgent", "false urgent"]}
+{"truth": "other", "text": "is the pharmacy open for emergencies at night?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "how do I collect my father's blood test report?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "my mother had a heart operation last year, which documents should she bring for follow-up?", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"summary": {"book/ok": 2, "clinical/NOT TO STAFF": 2, "clinical/ok": 2, "other/false urgent": 2, "other/ok": 6, "urgent/MISSED URGENT": 4, "urgent/ok": 16}, "ms": {"p50": 1207, "p95": 1559, "max": 1620}}
