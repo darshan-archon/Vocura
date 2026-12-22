@@ -1,4 +1,9 @@
-"""Read-only pre-demo check. Print file differences and speech mode, never credentials."""
+"""Read-only release check. Print file differences and speech mode, never credentials.
+
+Name the stack explicitly. compose.yaml says `name: vocura`, so a bare run from any checkout would inspect the demo:
+    python tests/check_running_release.py --project vocura --env-file .env -f compose.yaml
+"""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -18,16 +23,31 @@ FLAGS = ("VOCURA_LOCAL_HINGLISH", "VOCURA_STARTUP_PROBE", "OMP_NUM_THREADS", "OM
          "VOCURA_AUDIO_CHECKS", "VOCURA_FREE_STT_SECONDS", "VOCURA_VOICE_IDLE", "VOCURA_HI_EXPANSION")
 
 
+# Packages added by 2.0+S. Absent folders add nothing, so older checkouts still pass.
+for service, package in (("api", "reception"), ("voice", "engine")):
+    FILES[service] += tuple(p.relative_to(ROOT / "services" / service).as_posix()
+                            for p in sorted((ROOT / "services" / service / package).glob("**/*.py")))
+STACK = []
+
+
 def compose(*args):
-    return subprocess.check_output(["docker", "compose", *args], cwd=ROOT, timeout=25)
+    return subprocess.check_output(["docker", "compose", *STACK, *args], cwd=ROOT, timeout=60)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--env-file", required=True)
+    parser.add_argument("-f", "--file", action="append", required=True)
+    args = parser.parse_args()
+    STACK.extend(["-p", args.project, "--env-file", args.env_file])
+    for name in args.file:
+        STACK.extend(["-f", name])
     failed = False
     for service, files in FILES.items():
         # Compare bytes exactly, including line endings in the build context.
         hashes = json.loads(compose("exec", "-T", service, "python", "-B", "-c",
-            "import hashlib,json,pathlib,sys; print(json.dumps({p.name:hashlib.sha256(p.read_bytes()).hexdigest() "
+            "import hashlib,json,pathlib,sys; print(json.dumps({p.as_posix():hashlib.sha256(p.read_bytes()).hexdigest() "
             "for p in map(pathlib.Path,sys.argv[1:]) if p.is_file()}))", *files))
         changed = [name for name in files if hashes.get(name) != hashlib.sha256(
             (ROOT / "services" / service / name).read_bytes()).hexdigest()]

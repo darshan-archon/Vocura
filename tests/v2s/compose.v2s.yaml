@@ -1,0 +1,75 @@
+# VOCURA 2.0+S isolated test overlay. Use only through tests/v2s/v2s.sh, which passes
+#   -p vocura-v2s -f compose.yaml -f tests/v2s/compose.v2s.yaml
+# so compose.override.yaml and the regular demo's ../local.yaml are never loaded.
+# Ports differ from the demo (5173/8100/7880-7882) and bind to loopback only.
+#
+# Egress: "default" is an internal network (no route out). "edge" exists only so that ports can be
+# published to this PC; it has no masquerading, so nothing on it can complete an outside connection.
+x-v2s: &v2s
+  V2S_ENGINE: ${V2S_ENGINE:-legacy}
+  V2S_STT: ${V2S_STT:-local}
+  V2S_TTS: ${V2S_TTS:-local}
+  V2S_LLM_PROVIDER: ${V2S_LLM_PROVIDER:-ollama}
+  V2S_LLM_MODEL: ${V2S_LLM_MODEL:-qwen3.5:4b}
+  V2S_REMOTE_SERVICES: ${V2S_REMOTE_SERVICES:-none}
+  V2S_MAX_REMOTE_COST_PER_CALL: ${V2S_MAX_REMOTE_COST_PER_CALL:-0}
+  V2S_MAX_REMOTE_COST_PER_DAY: ${V2S_MAX_REMOTE_COST_PER_DAY:-0}
+  V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
+  V2S_NATURAL_REPLIES: ${V2S_NATURAL_REPLIES:-0}
+services:
+  backup:
+    profiles: ["off"]   # no nightly dumps from a disposable stack
+  api:
+    environment: *v2s
+  livekit:
+    command: ["--config", "/rtc.yaml", "--rtc.enable_loopback_candidate"]
+    networks: [default, edge]
+    volumes: !override
+      - ./tests/v2s/rtc.v2s.yaml:/rtc.yaml:ro
+    ports: !override
+      - "127.0.0.1:7890:7880"
+      - "127.0.0.1:7891:7891"
+      - "127.0.0.1:7892:7892/udp"
+  voice:   # shares livekit's network. Test scripts are mounted, application source never is.
+    environment:
+      <<: *v2s
+      TEST_STAFF_LOGIN: ${RECEPTION_LOGIN}
+      TEST_STAFF_PASSWORD: ${RECEPTION_PASSWORD}
+    volumes:
+      - ./tests:/tests:ro
+      - ./tests/browser:/browser:ro
+  hospital:
+    networks: [default, edge]
+    ports: !override
+      - "127.0.0.1:9100:8100"
+  web:
+    networks: [default, edge]
+    ports: !override
+      - "127.0.0.1:6173:5173"
+  ollama:
+    # Own Ollama process; model files come read-only from the demo's volume, nothing is pulled.
+    image: ollama/ollama:latest
+    pull_policy: never
+    devices: ["/dev/dxg:/dev/dxg"]
+    networks:
+      default:
+        aliases: [host.docker.internal]   # the name the disposable-stack replay guards expect
+    environment:
+      LD_LIBRARY_PATH: /usr/lib/wsl/lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64
+      OLLAMA_MODELS: /shared/models
+      OLLAMA_NOPRUNE: "1"
+      OLLAMA_KEEP_ALIVE: 30m
+    restart: unless-stopped
+    volumes:
+      - /usr/lib/wsl:/usr/lib/wsl:ro
+      - shared-models:/shared:ro
+networks:
+  default:
+    internal: true
+  edge:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+volumes:
+  shared-models:
+    external: true
+    name: vocura_models

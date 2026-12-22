@@ -1,0 +1,6 @@
+port: 7880
+rtc:
+  tcp_port: 7891
+  udp_port: 7892
+  use_external_ip: false
+  use_ice_lite: true
