@@ -319,6 +319,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertNotIn("Is that right",self.turn("43210"))
 
     def test_mixed_language_day_and_digits_and_hindi_doctor_choice(self):
+        # The first doctor's morning can be full. The waiting list would then move this booking to another doctor.
+        self.enterContext(patch("day_wait.free_time", return_value=None))
         patient, phone = self.known_caller()
         self.new_call("hi-IN", patient=False)
         self.intent.side_effect = AssertionError("Unexpected model call")

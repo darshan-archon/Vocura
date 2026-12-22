@@ -161,6 +161,23 @@ class BookingTests(ConnectedCase):
         self.assertFalse([a for a in self.hospital.appointments.values() if a["patient_id"] == self.patient])
         self.assertEqual(self.db.execute("SELECT his_status FROM slots WHERE his_id=%s", (slot,)).fetchone()[0], "booked")
 
+    def test_a_retry_after_a_sync_keeps_the_booking_whose_answer_was_lost(self):
+        self.new_call()
+        self.turn("eye clinic earliest")
+        self.hospital.timeout_after_write = True
+        key = uuid4()
+        lost = self.client.post("/internal/turn", headers=SERVICE, json={"call_id": self.call, "turn_id": str(key), "text": "yes confirm"})
+        self.assertEqual(lost.status_code, 503)
+        self.hospital.timeout_after_write = False
+        hospital_link.step()  # the caller's own slot now looks taken
+        reply = self.turn("yes confirm", key)
+        self.assertIn("Ophthalmology appointment is confirmed", reply)
+        self.assertEqual(self.turn("yes confirm", key), reply)
+        made = [a["id"] for a in self.hospital.appointments.values() if a["key"] == str(key)]
+        self.assertEqual(self.db.execute("SELECT his_appointment FROM bookings WHERE call_id=%s", (self.call,)).fetchall(), [(made[0],)])
+        self.assertEqual(len(made), 1)
+        self.assertEqual(self.db.execute("SELECT status FROM booking_attempts WHERE turn_id=%s", (key,)).fetchall(), [("succeeded",)])
+
     def test_a_lost_answer_is_settled_from_the_hospital(self):
         self.new_call()
         self.turn("eye clinic earliest")

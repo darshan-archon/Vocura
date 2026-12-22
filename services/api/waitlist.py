@@ -151,6 +151,10 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
         db.execute("""DELETE FROM appointment_waitlist w USING demo_patients p
             WHERE w.patient=p.patient_no AND p.origin_call=%s""", (owner,))
         return reference
+    if hospital_link.connected():
+        # An earlier delivery of this same request may have booked it and lost the answer. The next sync then
+        # shows the slot as taken, by this caller.
+        return adopt(db, call or owner, op)
 
 
 def adopt(db, call, op):
