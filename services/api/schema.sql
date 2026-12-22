@@ -641,3 +641,23 @@ CREATE TABLE IF NOT EXISTS turn_traces (
   PRIMARY KEY (call_id, turn_id)
 );
 CREATE INDEX IF NOT EXISTS turn_traces_recent ON turn_traces(at DESC);
+
+-- VOCURA 2.0+S (reception/): which engine owns a call and its current state, the events behind that state, and in shadow
+-- mode the comparison with legacy. Codes and ids only. No foreign keys: these tables must never block or fail a call.
+CREATE TABLE IF NOT EXISTS call_runtime (
+  call_id uuid PRIMARY KEY, engine text NOT NULL CHECK (engine IN ('legacy','shadow','event')),
+  config_revision text NOT NULL, revision integer NOT NULL, owner_epoch integer NOT NULL, lease_expires timestamptz,
+  lifecycle text NOT NULL, state jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS call_runtime_age ON call_runtime(updated_at);
+CREATE TABLE IF NOT EXISTS reception_events (
+  call_id uuid NOT NULL, revision integer NOT NULL, event_id uuid NOT NULL,
+  event jsonb NOT NULL, effects jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (call_id, revision), UNIQUE (call_id, event_id)
+);
+CREATE INDEX IF NOT EXISTS reception_events_age ON reception_events(at);
+CREATE TABLE IF NOT EXISTS shadow_checks (
+  call_id uuid NOT NULL, turn_id uuid NOT NULL, checks jsonb NOT NULL, at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (call_id, turn_id)
+);
+CREATE INDEX IF NOT EXISTS shadow_checks_age ON shadow_checks(at);

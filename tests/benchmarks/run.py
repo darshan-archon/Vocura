@@ -3,6 +3,7 @@
   replay (default)  model answers come from cassette.json. Same result every time, no GPU. Its times mean nothing.
   record            the real local model answers, and its answers are saved for replay
   real              the real local model answers, nothing is saved. Use this for quality and time.
+  --engine shadow   legacy still answers, the new engine watches, and their differences are printed.
 
 Expectations describe what the caller should get, not what the legacy engine does. Results hold no caller words,
 replies, names or numbers. Run through tests/v2s/v2s.sh bench. See README.md.
@@ -18,6 +19,7 @@ import sys
 import time
 import unittest
 from collections import Counter, defaultdict
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
@@ -124,11 +126,36 @@ def dumps(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def shadow_report(db):
+    """The only place that knows what reception.orchestrator.report returns:
+    {"checks": {check: {"same": n, "different": n}}, "differences": [{check, legacy, v2s, count}]}, codes only."""
+    from reception import orchestrator
+    made = orchestrator.report(db)
+    spoken_to = db.execute("SELECT count(*) FROM turns").fetchone()[0]
+    if made["turns"] < spoken_to:
+        raise AssertionError(f"shadow saw {made['turns']} of {spoken_to} turns")
+    return made["checks"], [f"{d['check']}: legacy {d['legacy']}, v2s {d['v2s']}" for d in made["differences"]]
+
+
+def print_shadow(results):
+    totals, differences = defaultdict(Counter), defaultdict(set)
+    for r in results:
+        for check, counts in r["shadow"]["totals"].items():
+            totals[check].update(counts)
+        for difference in r["shadow"]["differences"]:
+            differences[difference].add(r["id"])
+    for check in sorted(totals):
+        print(f"shadow {check}: same {totals[check]['same']}, different {totals[check]['different']}")
+    for difference in sorted(differences):
+        print(f"shadow difference, {difference}: {', '.join(sorted(differences[difference]))}")
+    return sum(sum(counts.values()) for counts in totals.values())
+
+
 def spoken(number):
     return " ".join("zero one two three four five six seven eight nine".split()[int(d)] for d in number)
 
 
-def conversation(scenario, model, show):
+def conversation(scenario, model, show, shadow=False):
     """A one-test class: its own schema, hospital and call."""
     import hospital_link
     import main
@@ -143,7 +170,7 @@ def conversation(scenario, model, show):
             self.intent.side_effect = screen  # the shared fixture replaces the safety screen: put it back
             model_gate.BREAKER.succeeded()
             model.fault, model.missing, model.timeouts = None, 0, 0
-            self.failures, self.times, self.sources, self.offered_now = [], [], [], False
+            self.failures, self.times, self.sources, self.replies, self.offered_now = [], [], [], [], False
             self.expected = {"staff": False, "urgent": False, "booked": 0, "cancelled": 0}
             self.phone = "98" + str(random.Random(scenario["id"]).randrange(10**8)).zfill(8)
             self.device, caller = str(uuid4()), scenario.get("caller", "identified")
@@ -160,8 +187,11 @@ def conversation(scenario, model, show):
             for i, step in enumerate(scenario["steps"], 1):
                 self.step(i, step)
             type(self).result = {"id": scenario["id"], "category": scenario["category"], "language": scenario.get("language", "en"),
-                "pass": not self.failures, "failures": self.failures, "ms": self.times, "decided_by": self.sources,
+                "pass": not self.failures, "failures": self.failures, "ms": self.times, "decided_by": self.sources, "replies": self.replies,
                 "model_calls": model.calls - before, "missing_recordings": model.missing, "model_timeouts": model.timeouts}
+            if shadow:  # read now: this conversation's schema is dropped after the test
+                totals, differences = shadow_report(self.db)
+                type(self).result["shadow"] = {"totals": totals, "differences": differences}
 
         def dial(self):
             made = self.client.post("/api/calls", json={"device": self.device,
@@ -210,8 +240,14 @@ def conversation(scenario, model, show):
                 row = self.db.execute("SELECT decided_by FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (self.call,)).fetchone()
                 self.sources.append(row and row[0])
                 self.offered_now = reply.get("pending_offer") is True
+                if shadow:  # the worker's playback receipt. The caller cuts it off if their next step says so
+                    later = next((s for s in scenario["steps"][i:] if not (s.get("unless_offer") and self.offered_now)), {})
+                    self.client.post(f"/internal/calls/{self.call}/timing", headers=SERVICE, json={"turn_id": body["turn_id"],
+                        "spoken": True, "played_ms": 2000, "interrupted": bool(later.get("interrupted"))}).raise_for_status()
             if show:
                 print(f"  {i} {step.get('say') or step['act']!r}\n    -> {reply['reply']!r}", file=sys.stderr)
+            # Phone numbers and references are random, so both are left out.
+            self.replies.append(hashlib.sha256(re.sub(r"V-[0-9A-F]+|\d", "", reply["reply"]).encode()).hexdigest()[:16])
             self.check(i, step.get("expect", {}), reply)
 
         def check(self, i, expect, reply):
@@ -280,10 +316,14 @@ def main_():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("replay", "record", "real"), default="replay")
     parser.add_argument("--set", choices=("dev", "locked"), default="dev", dest="which")
+    parser.add_argument("--engine", choices=("legacy", "shadow"), default="legacy")
     parser.add_argument("--final", action="store_true", help="really run the locked set")
     parser.add_argument("--only", nargs="*", default=[])
     parser.add_argument("--show", action="store_true", help="print the conversation. Never for the locked set")
     args = parser.parse_args()
+    shadow = args.engine == "shadow"
+    if shadow and args.mode == "record":
+        parser.error("record with the legacy engine only")
     scenarios = load(args.which)
     if bad := problems(scenarios):
         raise SystemExit("Invalid scenarios: " + "; ".join(bad))
@@ -291,7 +331,7 @@ def main_():
         digest = hashlib.sha256((HERE / "locked.json").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         if digest != (HERE / "locked.sha256").read_text().strip():
             raise SystemExit("The locked set was changed after it was locked")
-        if not args.final or args.show or args.only or args.mode != "real":
+        if not args.final or args.show or args.only or args.mode != "real" or shadow:
             raise SystemExit("The locked set runs once, whole, after tuning: --set locked --mode real --final")
     if not os.getenv("PGPASSWORD", "").startswith("isolated-") or os.getenv("RECEPTION_LOGIN") != "trial1":
         raise SystemExit("Use the disposable test stack only")
@@ -303,11 +343,22 @@ def main_():
     if args.mode != "replay":
         model.warm()
     results, broken = [], []
-    with patch("httpx.post", model.post):
+    pinned = nullcontext()
+    if shadow:  # new calls are pinned to shadow
+        from reception import orchestrator
+        pinned = patch.multiple(orchestrator, ENGINE="shadow", LIMIT=30)
+    alone = {}
+    if shadow and args.mode == "replay":  # the same conversations with nobody watching, to compare every reply
+        with patch("httpx.post", model.post):
+            for scenario in scenarios:
+                case = conversation(scenario, model, False)
+                unittest.TestSuite([case()]).run(unittest.TestResult())
+                alone[scenario["id"]] = case.result and case.result["replies"]
+    with patch("httpx.post", model.post), pinned:
         for scenario in scenarios:
             if args.show:
                 print(scenario["id"], file=sys.stderr)
-            case = conversation(scenario, model, args.show)
+            case = conversation(scenario, model, args.show, shadow)
             outcome = unittest.TestResult()
             unittest.TestSuite([case()]).run(outcome)
             if case.result:
@@ -315,11 +366,11 @@ def main_():
             for _, trace in outcome.errors + outcome.failures:
                 broken.append(scenario["id"])
                 print(f"{scenario['id']} could not run:\n{trace[-900:]}", file=sys.stderr)
-    report = {"mode": args.mode, "set": args.which, "engine": os.getenv("V2S_ENGINE", "legacy"), "model": os.getenv("V2S_LLM_MODEL"),
+    report = {"mode": args.mode, "set": args.which, "engine": args.engine if shadow else os.getenv("V2S_ENGINE", "legacy"), "model": os.getenv("V2S_LLM_MODEL"),
               "at": datetime.now(ZoneInfo("UTC")).isoformat(timespec="seconds"), "could_not_run": broken,
               **summary(results, args.mode), "results": results}
     OUT.mkdir(exist_ok=True)
-    (OUT / f"{args.which}-{args.mode}.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    (OUT / f"{args.which}-{args.mode}{'-shadow' if shadow else ''}.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     if args.mode == "record":
         (OUT / "cassette.json").write_text(json.dumps(cassette, ensure_ascii=False, indent=0, sort_keys=True), encoding="utf-8")
     now = {r["id"]: sorted({name for _, name in r["failures"]}) for r in results}
@@ -338,7 +389,15 @@ def main_():
         print("model turns ms:", report["model_turn_ms"])
     if worse:
         print("WORSE THAN BASELINE:", ", ".join(worse))
-    raise SystemExit(bool(broken or worse) or any(r["missing_recordings"] for r in results))
+    changed = []
+    if shadow:  # watching must not change a reply, so even a new pass counts
+        changed = [r["id"] for r in results if r["id"] in alone and r["replies"] != alone[r["id"]]]
+        if changed:
+            print("SHADOW CHANGED THE REPLIES:", ", ".join(changed))
+        if not print_shadow(results):
+            print("SHADOW COMPARED NOTHING")
+            changed.append("shadow")
+    raise SystemExit(bool(broken or worse or changed) or any(r["missing_recordings"] for r in results))
 
 
 if __name__ == "__main__":

@@ -44,6 +44,9 @@ def sweep(db, keep_days=None):
         WHERE handed_back_at < now()-make_interval(days=>%s)
         AND episode ?| ARRAY['summary','resolution','context','claim_session']""",(keep_days,))
     db.execute("DELETE FROM turn_traces WHERE at < now() - make_interval(days => %s)", (keep_days,))
+    db.execute("DELETE FROM reception_events WHERE at < now() - make_interval(days => %s)", (keep_days,))
+    db.execute("DELETE FROM shadow_checks WHERE at < now() - make_interval(days => %s)", (keep_days,))
+    db.execute("DELETE FROM call_runtime WHERE updated_at < now() - make_interval(days => %s)", (keep_days,))
     return len(old)
 
 

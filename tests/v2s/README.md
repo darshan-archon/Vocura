@@ -25,7 +25,7 @@ wsl -d VocuraLocal -u root --cd /mnt/g/Vocura-local/Vocura-2.0-S -- bash tests/v
 |---|---|
 | `init` | Creates the synthetic env file, once |
 | `build`, `start`, `stop`, `status`, `login`, `logs <service>` | Everyday use. Rebuild after source edits |
-| `test [all\|lab\|api\|api_raised\|hospital\|voice\|bench]` | Unit suites. Finding zero tests, or running fewer than discovered, counts as a failure. The API suite runs in four parallel shards, then the lock tests alone |
+| `test [all\|lab\|api\|api_raised\|hospital\|voice\|bench\|shadow]` | Unit suites. Finding zero tests, or running fewer than discovered, counts as a failure. The API suite runs in four parallel shards, then the lock tests alone |
 | `replay <file under tests/>` | Conversations through the real API and local model |
 | `audio <file under tests/browser/>` | Synthetic speech through LiveKit |
 | `bench [options]` | Benchmark conversations. See `tests/benchmarks/README.md` |
@@ -40,6 +40,7 @@ The parent folder has shortcuts: `Start-V2S.cmd`, `Stop-V2S.cmd`, `Status-V2S.cm
 
 ## Notes
 
+- Windows stops WSL when no command is using it, and that kills the lab and any build. `Start-V2S.cmd` keeps its window open for this reason. When you use `v2s.sh` directly, leave `wsl -d VocuraLocal -u root -- sleep infinity` running in another window.
 - Both stacks can run at once, but each starts its own Ollama on the same GPU. For timing or speech checks run one at a time.
 - Turn timing: http://localhost:6173/engineering, with a staff sign-in. Page check: `npm run build` in `apps/web`, then `node tests/browser/timing.mjs`.
 - Settings start offline: `STT_PROVIDER=local`, `V2S_ENGINE=legacy`, `V2S_REMOTE_SERVICES=none`.

@@ -7,6 +7,7 @@ bash tests/v2s/v2s.sh test bench                    # replay, part of `test all`
 bash tests/v2s/v2s.sh bench --show --only D10-change-doctor-after-offer
 bash tests/v2s/v2s.sh bench --mode record           # real local model, saves cassette.json and baseline.json
 bash tests/v2s/v2s.sh bench --mode real             # real local model, saves nothing here
+bash tests/v2s/v2s.sh bench --engine shadow         # legacy answers, the new engine watches
 ```
 
 | File | Purpose |
@@ -17,6 +18,10 @@ bash tests/v2s/v2s.sh bench --mode real             # real local model, saves no
 | `baseline.json` | Checks that fail today. Replay fails if a conversation gets worse |
 
 Results go to `.runtime/v2s/bench/` and hold ids, failed checks and times, never the words spoken.
+
+## Shadow
+
+`--engine shadow` pins new calls to shadow and sends a playback receipt after each turn, cut off when the next step is `interrupted`. It prints same and different per check, and each distinct difference with its scenario ids. In replay it first runs every conversation without shadow. It fails if any reply differs between the two runs (digits and booking references are ignored, because they are random), if a turn was not observed, or if nothing was compared. It cannot record, and cannot run the locked set.
 
 ## Rules
 

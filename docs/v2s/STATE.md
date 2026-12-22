@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22. Phase 1, milestone **M1** is complete and waiting for the owner's commit. M0 is `639eaa1`. M1 so far: `c4446dd`, `db20ec0`, `eb91e6e`, all pushed. The trace work is uncommitted.
+Updated 2026-12-22. Phase 1. **M0, M1 and M2 are done and pushed.** M3 (memory and hospital tools) is next and approved. M4 waits for the owner's go-ahead. The owner has also approved committing and pushing M3 once it passes. Commit messages must not mention any AI tool.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -26,11 +26,17 @@ Updated 2026-12-22. Phase 1, milestone **M1** is complete and waiting for the ow
 - Turn tracing: `services/api/tracing.py`, `services/voice/engine/tracing.py`, `turn_traces` table, `api_log.trace` in the hospital, `/engineering` page. First change to application code. It adds timing only: no reply or decision changes. Results in `docs/v2s/evidence/M1.md`.
 - Finding for M5: on turns without the model, speech recognition is most of the wait (about 3.6 s of 4.4 s).
 
+## M2
+- `contracts/v2/`: events, reducer rules, 51 worked sequences. Edit there only, then run `python contracts/v2/sync.py`.
+- `services/api/reception/`: pure reducer, storage with replay, shadow mode. `V2S_ENGINE=legacy` is the default. `shadow` watches real turns and records where the new rules differ. `event` refuses to start until M6.
+- `v2s.sh test shadow` compares both engines over the 30 conversations. It is part of `test all`, which takes about 10 minutes.
+- Results, review findings and limits: `docs/v2s/evidence/M2.md`.
+
 ## Next step
-1. Owner commits the trace work and approves M2.
-2. M2: freeze `contracts/v2`, write the pure reducer, pin the engine per call, run it in shadow. See `docs/v2s/PLAN.md`.
+M3, see `docs/v2s/PLAN.md`: `memory_manager`, `context_builder` and `tool_gateway` in `services/api/reception/`. They must not change a legacy reply.
 
 ## Known limits
+- Windows stops WSL when nothing uses it, which kills the lab and any build. Keep `wsl -d VocuraLocal -u root -- sleep infinity` open in another window. `Start-V2S.cmd` does this.
 - If WSL stops during a build, Docker can cache empty files ("app not found in module main"). Rebuild with `v2s.sh build --no-cache <service>`.
 - `qwen2.5:3b` is not installed, so the two-model comparison cannot run.
 - The recorded Hindi greeting fixture is missing, so `dialogue_calls.py hi` cannot run.

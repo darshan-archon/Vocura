@@ -22,6 +22,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 import model_gate
+from reception import orchestrator
 
 MAX_SPANS = 40
 _active = contextvars.ContextVar("turn_trace", default=None)
@@ -151,6 +152,7 @@ def mount(app, operator):
             db.execute("""INSERT INTO turn_traces AS t (call_id,turn_id,trace,voice) VALUES (%s,%s,%s,%s)
                 ON CONFLICT (call_id,turn_id) DO UPDATE SET voice=EXCLUDED.voice WHERE t.voice IS NULL""",
                        (call, body.turn_id, trace_id(body.turn_id), Jsonb(voice)))
+        orchestrator.playback(call, body.turn_id, body.spoken and body.played_ms is not None, body.interrupted)
         return Response(status_code=204)
 
     @app.get("/api/staff/engineering/timing", dependencies=[Depends(operator)])

@@ -29,6 +29,7 @@ import leader
 import limits
 import resume
 import retention
+from reception import orchestrator  # refuses to start on an unknown V2S_ENGINE
 from redact import redact
 from returning import spoken
 from registry_mail import delivery_worker
@@ -441,6 +442,7 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
         db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language,channel)
             VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s,%s)""",
             (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language,intake.channel))
+        orchestrator.pin(db, call)
         if admission:
             db.execute("UPDATE calls SET admission_digest=%s,admission_body=%s,browser_seen=now() WHERE id=%s",
                        (admission,payload,call))
@@ -522,6 +524,9 @@ def reconcile_calls(absent=()):
                 audit.record(db,call,"call.expired")
             else:
                 recover_screens(db,call)
+    for call, expired in due:
+        if expired:
+            orchestrator.closed(call, "expired")
 
 
 async def recover_calls():
@@ -557,6 +562,7 @@ def end_call(call: UUID, body: CloseCall, response: Response):
                 progress = call_progress(db,call)
         except Exception:
             logging.exception("Final visit slip unavailable")
+    orchestrator.closed(call, "caller_ended")
     return {"ended": True, "progress":progress}
 
 
@@ -2111,7 +2117,9 @@ def process_turn(turn):
     started = time.monotonic()
     trace = tracing.start(turn.turn_id, started - (ordinary_since.get() or started))
     try:
-        return run_turn(turn)
+        result = run_turn(turn)
+        orchestrator.observe(turn)
+        return result
     except waitlist.BookingUnknown as exc:
         # The turn rolled back with its write, so nothing is committed. Leave a durable trace for staff and
         # the outcome endpoint, from a fresh connection (the failed one has released its locks by now).
@@ -2119,6 +2127,7 @@ def process_turn(turn):
             audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=audit.BOOKING_TRANSACTION_FAILED)
             tracing.save(db, turn.call_id, turn.turn_id, ms=round((time.monotonic() - started) * 1000),
                          decided_by=None, model=dialogue_state.inferences(), outcome="unknown")
+        orchestrator.observe(turn, unknown=exc.kind, digest=input_digest(turn), took=time.monotonic() - started)
         raise HTTPException(503, "Booking outcome not confirmed") from exc
     finally:
         tracing.finish(trace)
@@ -2178,16 +2187,20 @@ def transaction_slot():
     return ordinary_transactions if ordinary_since.get() is not None else nullcontext()
 
 
+def input_digest(turn):
+    digest_input = turn.text.strip().encode()
+    if turn.interrupted:
+        digest_input = b"\xffinterrupted\0" + digest_input
+    return hmac.digest(os.environ["SERVICE_TOKEN"].encode(), digest_input, "sha256").hex()
+
+
 def turn_once(turn, started):
     with transaction_slot(), psycopg.connect() as db:
         state = db.execute("""SELECT offered,paused,language FROM calls WHERE id=%s AND closed_at IS NULL
             AND (opened_at IS NULL OR opened_at>now()-interval '15 minutes') FOR UPDATE""", (turn.call_id,)).fetchone()
         if not state:
             raise HTTPException(404)
-        digest_input = turn.text.strip().encode()
-        if turn.interrupted:
-            digest_input = b"\xffinterrupted\0" + digest_input
-        fingerprint = hmac.digest(os.environ["SERVICE_TOKEN"].encode(), digest_input, "sha256").hex()
+        fingerprint = input_digest(turn)
         pending = dict(db.execute("SELECT turn_id,input_digest FROM pending_screens WHERE call_id=%s",
                                   (turn.call_id,)).fetchall())
         finishing = turn.turn_id in pending
@@ -2382,6 +2395,7 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header(), voi
             adopted = waitlist.adopt(db, call, turn_id)
             if adopted:
                 db.commit()
+                orchestrator.settled(call, turn_id)
                 return {"status": "succeeded", "reply": say(confirmed_reply(db, adopted, row[0]))}
         if turn:
             reply = turn[0]
