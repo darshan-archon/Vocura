@@ -76,6 +76,7 @@ class ContinuityTests(ConnectedCase):
         self.spoken("98765")
         question = "Which part of the appointment process would you like help with?"
         with patch("model_gate.chat") as chat:
+            chat.return_value.status_code = 200
             chat.return_value.json.return_value = {"message": {"content": json.dumps(question)}}
             reply = self.spoken("I'm a little confused about where to start")["reply"]
         self.assertEqual(question, reply)
@@ -85,12 +86,16 @@ class ContinuityTests(ConnectedCase):
         self.assertEqual(self.draft(), ("phone", "98765", 0))
 
     def test_optional_draft_never_extends_parent_deadline(self):
-        def answer(**kwargs):
-            self.assertLessEqual(model_gate.remaining(), 0.75)
+        left = []
+
+        def answer(body, **kwargs):
+            left.append(model_gate.remaining())
             raise httpx.ReadTimeout("simulated")
         with model_gate.turn_budget(.75), patch("model_gate.chat", side_effect=answer):
             with self.assertRaises(httpx.ReadTimeout):
                 dialogue_tools.propose("can you help", {"language":"en-IN","clarify":True})
+        self.assertEqual(len(left), 1)
+        self.assertLessEqual(left[0], 0.75)
 
     def test_new_public_shortcuts_never_hide_additional_speech(self):
         for text in ["do i need to get there early I can't breathe",

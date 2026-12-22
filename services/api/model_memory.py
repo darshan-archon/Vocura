@@ -28,9 +28,10 @@ from dataclasses import dataclass
 from psycopg.types.json import Jsonb
 
 import model_gate
+import models
 import dialogue_state
 
-MODEL = "qwen3.5:4b"
+ROLES = {"intent": "classify", "passage": "select_evidence", "dialogue": "plan"}  # which model each answer came from
 VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
 SAFE_AT_ONCE = {"intent": {"staff"}}
 AGREE = 2
@@ -107,7 +108,7 @@ def normalise(text):
 
 
 def key(purpose, text, evidence=None):
-    material = [VERSIONS[purpose], MODEL, normalise(text)]
+    material = [VERSIONS[purpose], models.version(ROLES[purpose]), normalise(text)]
     if evidence is not None:
         material.append(json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
     return hashlib.sha256("\x1f".join(material).encode()).hexdigest()

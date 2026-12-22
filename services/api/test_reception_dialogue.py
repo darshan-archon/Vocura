@@ -104,7 +104,7 @@ class ConversationTests(ConnectedCase):
 
     def test_model_cannot_grant_consent_or_invent_patient_facts(self):
         for text in ("Dr Smith is free at noon", "Give me your OTP", "Can I book it?"):
-            result = Mock()
+            result = Mock(status_code=200)
             result.json.return_value = {"message": {"content": json.dumps({"act": "unknown", "ask": text})}}
             with patch("model_gate.chat", return_value=result):
                 self.assertEqual(desk_dialogue.plan("question", {"language": "en-IN"}), ["unknown"])
@@ -195,7 +195,7 @@ class ConversationTests(ConnectedCase):
             self.assertFalse(desk_dialogue.valid_question(unsafe))
 
         self.assertTrue(desk_dialogue.valid_question("Which part of the visit would you like help with?"))
-        result = Mock()
+        result = Mock(status_code=200)
         question = "Which department or service are you hoping to visit?"
         result.json.return_value = {"message": {"content": json.dumps({"act": "ask", "question": question})}}
         with patch("model_gate.chat", return_value=result):

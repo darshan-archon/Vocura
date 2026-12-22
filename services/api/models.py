@@ -1,0 +1,86 @@
+"""The one place that decides which provider and model answers for each role. Callers name a role, never a model.
+
+Only the local model is registered, with no fallback. Before adding one: model_memory must not learn an answer that came
+from a fallback, because its keys name the first provider.
+"""
+import collections
+import contextlib
+import dataclasses
+import functools
+import logging
+
+import httpx
+
+import model_gate
+from reception import model_router, providers
+
+
+@functools.cache
+def _verify():
+    # Loading the trust store is slow on Windows, even for local HTTP, so it is reused.
+    return httpx.create_ssl_context()
+
+
+registry = providers.Registry(providers.OllamaLocal(model_gate, verify=_verify))
+router = model_router.Router(registry, model_router.Settings.read(registry=registry))
+state = {"not_ready": None}  # model names; None until the first check has finished
+
+
+@functools.cache
+def dialogue():
+    """VOCURA_DIALOGUE_MODEL may give the dialogue planner another local model. Spend is shared."""
+    import dialogue_tools
+    if router.settings.llm_provider != "ollama":
+        return router
+    settings = dataclasses.replace(router.settings, llm_model=dialogue_tools.model())
+    return model_router.Router(registry, settings, ledger=router.ledger)
+
+
+def _router(role):
+    return dialogue() if role in ("clarify", "plan") else router
+
+
+def ask(role, system, user, schema, tokens):
+    """The model's answer. Failures look as they did when callers used model_gate: an httpx error or a ValueError."""
+    messages = ({"role": "system", "content": system}, {"role": "user", "content": user})
+    try:
+        return _router(role).send(providers.Request(role, messages, schema=schema, max_tokens=tokens)).value
+    except providers.Failed as failed:
+        if failed.code == "bad_response":
+            raise ValueError("The model's reply was not in the requested form") from None
+        if failed.code == "timeout":
+            raise httpx.ReadTimeout("The model did not answer in time") from None
+        if failed.code in ("busy", "deadline"):
+            raise model_gate.Busy(failed.code) from None
+        raise model_gate.Unavailable(failed.code) from None
+
+
+def version(role):
+    """Part of every remembered answer's key, so another model never reuses this one's answers."""
+    chosen = _router(role)
+    return chosen.settings.llm_provider + "/" + chosen.settings.llm_model
+
+
+def check():
+    """The models that are missing right now, by name."""
+    chosen = {each.settings.llm_model: each for each in (router, dialogue())}
+    state["not_ready"] = sorted(name for name, each in chosen.items() if each.check_ready())
+    return state["not_ready"]
+
+
+def warm():
+    """Load the model as the API starts. A missing one is reported, never fatal: the desk must still come up."""
+    dialogue()  # built once, before callers arrive
+    with contextlib.suppress(providers.Failed):
+        router.send(providers.Request("warm"))
+    if check():
+        logging.error("Missing language models: %s. Callers who need them will be passed to staff or asked again.",
+                      ", ".join(state["not_ready"]))
+
+
+def snapshot():
+    """`not_ready` is from the last check: at startup, or when a desk last opened the system page."""
+    counters = collections.Counter(router.counters.copy())
+    if dialogue() is not router:
+        counters.update(dialogue().counters.copy())
+    return {"provider": router.settings.llm_provider, "not_ready": state["not_ready"], "counters": dict(counters)}

@@ -100,6 +100,7 @@ class DialogueTests(ConnectedCase):
         for fake in [{"topics": ["cancel"]}, {"topics": ["booking_confirmed"]},
                      {"topics": ["documents"] * 4}, {"topics": [None]}]:
             with self.subTest(fake=fake), patch("model_gate.chat") as chat:
+                chat.return_value.status_code = 200
                 chat.return_value.json.return_value = {"message":{"content":json.dumps(fake)}}
                 with self.assertRaises(ValueError):
                     dialogue_tools.propose("hello", {"language":"en-IN", "available":["documents"]})

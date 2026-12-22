@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22. Phase 1. **M0, M1, M2 and M3 are done and pushed.** M4 (providers) and M5 (speech and interruption) are being connected. The owner has approved committing and pushing M4, M5 and M6 once each passes. M7 still needs approval. Commit messages must not mention any AI tool.
+Updated 2026-12-23. **M0 to M4 are done and pushed.** M5 (speech and interruption) is connected and being checked. On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -38,14 +38,16 @@ Design: `docs/v2s/M3-DESIGN.md`. Results, review findings and limits: `docs/v2s/
 - `context_builder.py`: the summary the model will get in M6.
 - `tool_gateway.py`: 13 typed tools. None can write. Nothing calls them until M6.
 
-## M4 and M5, in progress (uncommitted)
-- M4: `reception/providers.py`, `reception/model_router.py` and `services/api/models.py`. The three model calls (`main.booking_intent`, `knowledge.pick`, `dialogue_tools.draft`) now go through `models.ask`. Notes: `docs/v2s/M4-WIRING.md`. Still open: the independent review, the full tests, and the call to `speech_router.Settings.read()` in `worker.py`.
-- M5: `services/voice/engine/{playback,interruption,session}.py`. An agent is connecting them to `worker.py` and `phone.py`. Notes: `docs/v2s/M5-WIRING.md`. Still open: LiveKit checks in the lab, real synthetic calls, review, full tests.
+## M4
+Every model call goes through `services/api/models.py` (`models.ask`). Results and limits: `docs/v2s/evidence/M4.md`. Notes: `docs/v2s/M4-WIRING.md`.
+
+## M5, in progress (uncommitted)
+`services/voice/engine/{playback,interruption,session}.py`, connected to `worker.py`. Notes: `docs/v2s/M5-WIRING.md`. The first review found 2 blockers. They are fixed, and a second review is running. The voice tests pass on real LiveKit. Still open: real synthetic calls with `tests/browser/voice-local.mjs`, then the evidence.
 
 ## Next step
-1. Finish M4: full tests, `docs/v2s/evidence/M4.md`, commit, push.
-2. Finish M5 the same way.
-3. Start M6 once M5 is pushed. It needs the verified family member stored, `revalidate` inside the write transaction, `V2S_ENGINE=event` and the reply validator. Then stop before M7.
+1. Finish M5, commit, push.
+2. M6. It needs the verified family member stored, `revalidate` inside the write transaction, `V2S_ENGINE=event` and the reply validator.
+3. M7, then M8 with simulated outside services only.
 
 ## Known limits
 - Windows stops WSL when nothing uses it, which kills the lab and any build. Keep `wsl -d VocuraLocal -u root -- sleep infinity` open in another window. `Start-V2S.cmd` does this.
