@@ -25,9 +25,10 @@ wsl -d VocuraLocal -u root --cd /mnt/g/Vocura-local/Vocura-2.0-S -- bash tests/v
 |---|---|
 | `init` | Creates the synthetic env file, once |
 | `build`, `start`, `stop`, `status`, `login`, `logs <service>` | Everyday use. Rebuild after source edits |
-| `test [all\|lab\|api\|api_raised\|hospital\|voice]` | Unit suites. Finding zero tests, or running fewer than discovered, counts as a failure. The API suite runs in four parallel shards, then the lock tests alone |
+| `test [all\|lab\|api\|api_raised\|hospital\|voice\|bench]` | Unit suites. Finding zero tests, or running fewer than discovered, counts as a failure. The API suite runs in four parallel shards, then the lock tests alone |
 | `replay <file under tests/>` | Conversations through the real API and local model |
 | `audio <file under tests/browser/>` | Synthetic speech through LiveKit |
+| `bench [options]` | Benchmark conversations. See `tests/benchmarks/README.md` |
 | `egress` | Shows that services cannot reach outside addresses |
 | `release` | Compares the running images with the source |
 | `manifest` | Writes `.runtime/v2s/manifest.json` |

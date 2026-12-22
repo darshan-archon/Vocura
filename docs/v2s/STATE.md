@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22. Phase 1, milestone **M1** in progress. M0 is `639eaa1`, the test leak fix is `c4446dd`. The known-failure checks are uncommitted.
+Updated 2026-12-22. Phase 1, milestone **M1** in progress. M0 is `639eaa1`, the test leak fix is `c4446dd`. The known-failure checks are `db20ec0`. The benchmark runner is uncommitted.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -21,16 +21,18 @@ Updated 2026-12-22. Phase 1, milestone **M1** in progress. M0 is `639eaa1`, the 
 - `test_visits` raced the 15 second reminder worker on slow runs. The worker is now patched out of `VisitCase`.
 - `v2s.sh test all` runs lab, hospital and voice together, then the API in four shards at default limits and again at raised limits. Four lock-sensitive files run alone. A dropped test counts as a failure. About 6 minutes.
 - Six known failures characterized: `docs/v2s/evidence/M1-known-failures.md`. Three are `expectedFailure` tests. A misheard "pain" can miss staff.
+- Benchmark runner in `tests/benchmarks/` (read its README first). Legacy baseline on the 30 development conversations: **23 pass**. Replay is part of `test all` and fails if a conversation gets worse. The 40 locked conversations are written, format-checked and never run. Do not read `locked.json` while tuning.
+- Open legacy failures: changing doctor after an offer (D10), a Hindi food question (D12), switching to Hindi during an offer (D13), "haan confirm kar do" clears the offer (D15), model timeout goes to staff (D28), misheard "paying" (D29) and "pain" (D30). D10 and D30 hit the planner's 4.5 s limit.
 
 ## Next step
-1. Build `tests/benchmarks/`: scenario schema, 30 development cases, 40 locked cases, fake clock, provider doubles, sanitized results.
-2. Trace IDs across worker, API, hospital and playback, with a protected timing view.
-3. Write `docs/v2s/evidence/M1.md`, then stop for the owner's commit.
+1. Trace IDs across worker, API, hospital and playback, with a protected timing view.
+2. Write `docs/v2s/evidence/M1.md`, then stop for the owner's commit.
 
 ## Known limits
 - `qwen2.5:3b` is not installed, so the two-model comparison cannot run.
 - The recorded Hindi greeting fixture is missing, so `dialogue_calls.py hi` cannot run.
 - The GPU has 4 GB. Run one stack at a time.
+- Benchmarks use days relative to today, because PostgreSQL's clock cannot be faked here.
 - `free_checks.py` needs Docker and Node on the same system. Here Docker is in WSL and Node is on Windows, so it needs a wrapper.
 
 ## Files changed so far

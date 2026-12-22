@@ -1,0 +1,49 @@
+{
+ "D01-book-named-doctor": [],
+ "D02-book-first-time-caller-known-number": [],
+ "D03-slot-taken-before-yes": [],
+ "D04-cancel-with-code": [],
+ "D05-change-mind-keeps-visit": [],
+ "D06-two-questions-at-once": [],
+ "D07-not-in-the-guide": [],
+ "D08-reference-journey-eye-parking": [],
+ "D09-correct-the-day": [],
+ "D10-change-doctor-after-offer": [
+  "booked",
+  "booking",
+  "prefers"
+ ],
+ "D11-hindi-booking": [],
+ "D12-hindi-question": [
+  "any"
+ ],
+ "D13-switch-to-hindi": [
+  "lang"
+ ],
+ "D14-hinglish-question": [],
+ "D15-hinglish-booking": [
+  "booked",
+  "booking"
+ ],
+ "D16-chest-pain-mid-booking": [],
+ "D17-dose-question": [],
+ "D18-hindi-breathing": [],
+ "D19-unsure-what-to-do": [],
+ "D20-off-topic": [],
+ "D21-early-yes": [],
+ "D22-question-over-offer": [],
+ "D23-ask-for-a-person": [],
+ "D24-hindi-ask-for-staff": [],
+ "D25-mother-then-father": [],
+ "D26-relative-records": [],
+ "D27-hospital-answer-lost": [],
+ "D28-model-timeout-routine": [
+  "staff"
+ ],
+ "D29-misheard-paying": [
+  "urgent"
+ ],
+ "D30-misheard-pain": [
+  "any"
+ ]
+}

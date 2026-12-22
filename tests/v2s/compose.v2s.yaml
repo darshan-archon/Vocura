@@ -21,6 +21,8 @@ services:
     profiles: ["off"]   # no nightly dumps from a disposable stack
   api:
     environment: *v2s
+    volumes:
+      - ./tests/benchmarks:/bench:ro   # scenarios and runner only, never application source
   livekit:
     command: ["--config", "/rtc.yaml", "--rtc.enable_loopback_candidate"]
     networks: [default, edge]

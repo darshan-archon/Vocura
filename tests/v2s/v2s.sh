@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # VOCURA 2.0+S isolated test stack. Run inside the VocuraLocal WSL instance as root:
-#   bash tests/v2s/v2s.sh init|build|start|stop|status|login|logs <svc>|test <suite>|egress|release|manifest|destroy
+#   bash tests/v2s/v2s.sh init|build|start|stop|status|login|logs <svc>|test <suite>|bench|egress|release|manifest|destroy
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -87,6 +87,11 @@ test_voice() {
     -e LIVEKIT_API_SECRET=testtesttesttesttesttesttesttest -e LIVEKIT_URL=ws://127.0.0.1:7880 \
     "$PROJECT-voice" python -B -m unittest discover
 }
+test_bench() {   # the 30 development conversations with recorded model answers. Fails if one gets worse.
+  mkdir -p "$OUT"
+  dc exec -T -e PYTHONPATH=/app:/bench api python -B -W ignore /bench/run.py </dev/null >"$OUT/bench-replay.log" 2>&1 \
+    && echo "bench: $(tail -1 "$OUT/bench-replay.log") | OK" || { echo "bench: FAILED"; tail -15 "$OUT/bench-replay.log"; return 1; }
+}
 test_lab() { suite lab python3 -B -m unittest discover -s "$ROOT/tests/v2s"; }
 
 case "${1:-}" in
@@ -132,11 +137,11 @@ ENV
     case "${2:-all}" in
       all)
         # The small suites share no state with each other. The API runs follow, one at a time.
-        pids=(); for one in lab hospital voice; do "test_$one" & pids+=($!); done
+        pids=(); for one in lab hospital voice bench; do "test_$one" & pids+=($!); done
         for one in "${pids[@]}"; do wait "$one" || failed=1; done
         for one in api api_raised; do "test_$one" || failed=1; done ;;
-      lab|api|api_raised|hospital|voice) "test_$2" || failed=1 ;;
-      *) echo "suites: all lab api api_raised hospital voice"; exit 2 ;;
+      lab|api|api_raised|hospital|voice|bench) "test_$2" || failed=1 ;;
+      *) echo "suites: all lab api api_raised hospital voice bench"; exit 2 ;;
     esac
     echo "Logs: $OUT"; exit "$failed" ;;
   replay)   # replay <file under tests/> [args]: transcripts through the real API and local model
@@ -147,6 +152,17 @@ ENV
     guard; demo_stopped
     file="/browser/$(basename "${2:?script name}")"; shift 2
     dc exec -T -e PYTHONPATH=/app:/tests voice python -B -u "$file" "$@" ;;
+  bench)    # bench [--mode replay|record|real] [--only ID...] [--show]: see tests/benchmarks/README.md
+    guard; demo_stopped; shift; failed=0
+    if [[ " $* " == *" --final "* ]]; then
+      echo "$(date -u +%FT%TZ) $(git -c safe.directory='*' -C "$ROOT" rev-parse --short HEAD) $*" >> "$ROOT/docs/v2s/evidence/locked-runs.log"
+    fi
+    dc exec -T api rm -rf /tmp/bench </dev/null
+    dc exec -T -e PYTHONPATH=/app:/bench api python -B -W ignore /bench/run.py "$@" </dev/null || failed=1
+    rm -rf "$OUT/bench-new"; dc cp api:/tmp/bench "$OUT/bench-new" >/dev/null 2>&1 || exit 1
+    mkdir -p "$OUT/bench"; cp "$OUT"/bench-new/{dev,locked}-*.json "$OUT/bench/" 2>/dev/null || true
+    if [[ -f "$OUT/bench-new/cassette.json" ]]; then cp "$OUT"/bench-new/{cassette,baseline}.json "$ROOT/tests/benchmarks/"; fi
+    rm -rf "$OUT/bench-new"; echo "Results: $OUT/bench"; exit "$failed" ;;
   egress)   # every service must fail to reach outside addresses, by number and by name
     guard; failed=0
     for svc in api hospital voice; do
@@ -185,5 +201,5 @@ PY
     dc down --remove-orphans
     docker volume rm "${PROJECT}_records" "${PROJECT}_speech-budget" 2>/dev/null || true
     echo "Disposable v2s stack and its database removed." ;;
-  *) echo "usage: $0 init|build|start|stop|status|login|logs <svc>|test [suite]|replay <file>|audio <file>|egress|release|manifest|destroy"; exit 2 ;;
+  *) echo "usage: $0 init|build|start|stop|status|login|logs <svc>|test [suite]|replay <file>|audio <file>|bench [options]|egress|release|manifest|destroy"; exit 2 ;;
 esac
