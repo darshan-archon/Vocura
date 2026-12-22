@@ -120,7 +120,7 @@ LIVEKIT_API_KEY=recovery
 LIVEKIT_API_SECRET=$(rand 32)
 ENV
     echo "Created $ENV_FILE (synthetic values, root-only)." ;;
-  build)  guard; dc build ;;
+  build)  guard; shift; dc build "$@" ;;   # after a crash mid-build: build --no-cache api
   start)
     guard
     dc up -d --wait --wait-timeout 300

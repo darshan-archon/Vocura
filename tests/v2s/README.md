@@ -41,6 +41,7 @@ The parent folder has shortcuts: `Start-V2S.cmd`, `Stop-V2S.cmd`, `Status-V2S.cm
 ## Notes
 
 - Both stacks can run at once, but each starts its own Ollama on the same GPU. For timing or speech checks run one at a time.
+- Turn timing: http://localhost:6173/engineering, with a staff sign-in. Page check: `npm run build` in `apps/web`, then `node tests/browser/timing.mjs`.
 - Settings start offline: `STT_PROVIDER=local`, `V2S_ENGINE=legacy`, `V2S_REMOTE_SERVICES=none`.
 - Never run a plain `docker compose` here. It resolves to the demo project. Always go through `v2s.sh`.
 - Services sit on an internal network. Web, LiveKit and the hospital also join an `edge` network without outbound address translation, so Windows can reach them but they cannot route out.

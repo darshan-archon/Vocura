@@ -632,3 +632,12 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS browser_seen timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS single_admission ON calls(admission_digest) WHERE admission_digest IS NOT NULL;
 CREATE INDEX IF NOT EXISTS open_call_age ON calls(opened_at) WHERE closed_at IS NULL;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS identity_disputed boolean NOT NULL DEFAULT false;
+
+-- Where the time of each turn went (tracing.py): stage names, durations and outcomes only. The worker's part can arrive
+-- before the turn commits, and must never be able to block a call, so there is no foreign key.
+CREATE TABLE IF NOT EXISTS turn_traces (
+  call_id uuid NOT NULL, turn_id uuid NOT NULL, trace text NOT NULL,
+  at timestamptz NOT NULL DEFAULT now(), api jsonb, voice jsonb,
+  PRIMARY KEY (call_id, turn_id)
+);
+CREATE INDEX IF NOT EXISTS turn_traces_recent ON turn_traces(at DESC);

@@ -12,6 +12,7 @@ from livekit.agents import Agent, AgentSession, StopResponse, room_io, stt, tts
 from livekit.plugins import sarvam, silero
 
 import sarvam_keys
+from engine.tracing import Reporter, TurnTimer
 from room_roles import room_role
 from outcome import FALLBACK, deliver_turn
 from providers import ProviderError, check_startup
@@ -174,6 +175,7 @@ class Receptionist(Agent):
         self.transfer_known = False
         self.private = False
         self.mixed_opening = True
+        self.timings = Reporter(self.report_timing)
 
     def set_language(self, code):
         if self.recognizer is None or code not in ("hi-IN", "en-IN"):
@@ -430,6 +432,12 @@ class Receptionist(Agent):
                                        json={"turn_id":turn_id, "tracks":tracks})
             result.raise_for_status()
 
+    async def report_timing(self, body):
+        async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
+            result = await client.post(f"http://api:8000/internal/calls/{self.room.name}/timing",
+                                       headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]}, json=body)
+            result.raise_for_status()
+
     async def shutdown(self):
         self.transfer_known = False
         if self.blank_timer:
@@ -442,6 +450,7 @@ class Receptionist(Agent):
         if self.monitor_task:
             self.monitor_task.cancel()
             await asyncio.gather(self.monitor_task, return_exceptions=True)
+        await self.timings.close()
 
     def human_in_control(self):
         return self.media_paused or self.takeover_mic() or self.transfer_phase in ("checking_audio","connected","connection_lost","resolved")
@@ -463,6 +472,8 @@ class Receptionist(Agent):
             body["interrupted"] = True
         self.last_reply = None
         self.unheard_question = False
+        clock = TurnTimer(body["turn_id"], new_message)
+        spoken = None
         number = self.turn_count
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
         # An old response cannot re-enter a call even after explicit hand-back.
@@ -490,16 +501,18 @@ class Receptionist(Agent):
             if (not self.hold_used and number == self.turn_count
                     and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
-                self.hold_used = True
+                self.hold_used = clock.hold = True
                 self.session.say(HOLD[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.
         self.delivering.add(number)
         timer = asyncio.create_task(hold())
+        clock.asked()
         try:
             async with httpx.AsyncClient(timeout=15, verify=SERVICE_TLS) as client:
                 reply, digits = await deliver_turn(client, body, headers, self.hindi, interrupted, received)
         finally:
+            clock.answered()
             self.delivering.discard(number)
             timer.cancel()
             await asyncio.gather(timer, return_exceptions=True)
@@ -517,7 +530,8 @@ class Receptionist(Agent):
                 if number == self.turn_count:
                     self.unheard_question = True
             else:
-                self.last_reply = self.session.say(reply, allow_interruptions=True)
+                spoken = self.last_reply = self.session.say(reply, allow_interruptions=True)
+        self.timings.finish(clock, spoken)
         raise StopResponse()
 
 

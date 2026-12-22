@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS api_log (
     patient_id bigint, appointment_id bigint, error text
 );
 CREATE INDEX IF NOT EXISTS api_log_recent ON api_log (at DESC);
+ALTER TABLE api_log ADD COLUMN IF NOT EXISTS trace text;  -- which caller turn asked, as an opaque id
 ALTER TABLE integrations ADD COLUMN IF NOT EXISTS changes_read_at timestamptz;
 
 -- Patient search (GET /patients, the front-office patient screen) matches inside names and phone numbers

@@ -16,6 +16,7 @@ import httpx
 import psycopg
 
 import hindi
+import tracing
 
 WAITLIST_LOCK = 870049
 PREFIX = "h-"  # Vocura clinic id of a hospital doctor: h-<doctor code>
@@ -91,11 +92,25 @@ def hospital_client(url, timeout):
 
 
 def send(method, path, key=None, origin=None, **kwargs):
+    """One request to the hospital, timed under the caller turn that made it (tracing.py)."""
+    began, outcome = time.monotonic(), "ok"
+    try:
+        return _send(method, path, key, origin, **kwargs)
+    except Exception as exc:
+        outcome = type(exc).__name__
+        raise
+    finally:
+        tracing.hospital(method, path, began, outcome)
+
+
+def _send(method, path, key, origin, **kwargs):
     if method != "GET":
         wrote.set(True)
     headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", ""), "X-Vocura-Source": origin or source.get()}
     if key:
         headers["Idempotency-Key"] = str(key)
+    if tracing.current():
+        headers["X-Trace-Id"] = tracing.current()
     try:
         url = os.environ["HOSPITAL_API_URL"].rstrip("/") + "/api/v1"
         timeout = float(os.environ.get("HOSPITAL_TIMEOUT","5"))

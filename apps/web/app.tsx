@@ -12,6 +12,7 @@ import './styles/staff.css'
 import './styles/desk.css'
 import Patient from './patient/Patient'
 import {lazy, Suspense} from 'react'
+const STAFF_PAGES: Record<string, 'desk' | 'wall' | 'timing'> = {'/staff': 'desk', '/wall': 'wall', '/engineering': 'timing'}
 const Staff = lazy(() => import('./staff/Console'))
 import {Brand, Icon} from './ui/Icons'
 
@@ -26,6 +27,7 @@ function NotFound() {
 
 function App() {
   const path = location.pathname.replace(/\/+$/, '') || '/'
-  return path === '/staff' || path === '/wall' ? <Suspense fallback={<div className="boot" role="status"><Brand/>Opening desk…</div>}><Staff wall={path === '/wall'}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
+  const page = Object.hasOwn(STAFF_PAGES, path) ? STAFF_PAGES[path] : null
+  return page ? <Suspense fallback={<div className="boot" role="status"><Brand/>Opening desk…</div>}><Staff page={page}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

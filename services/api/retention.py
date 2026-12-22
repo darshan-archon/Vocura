@@ -43,6 +43,7 @@ def sweep(db, keep_days=None):
     db.execute("""UPDATE handoff_archive SET episode=episode - ARRAY['summary','resolution','context','claim_session']
         WHERE handed_back_at < now()-make_interval(days=>%s)
         AND episode ?| ARRAY['summary','resolution','context','claim_session']""",(keep_days,))
+    db.execute("DELETE FROM turn_traces WHERE at < now() - make_interval(days => %s)", (keep_days,))
     return len(old)
 
 

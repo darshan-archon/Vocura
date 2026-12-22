@@ -4,6 +4,7 @@ import audit
 import contextvars
 from contextlib import nullcontext
 import staff_stream
+import tracing
 import triage
 import registry
 import waitlist
@@ -198,6 +199,7 @@ def sign_in_options():
 
 # One desk role: every signed-in member of staff can do everything the desk offers (the hospital's decision, Dec 2026).
 desk.mount(app, operator)
+tracing.mount(app, operator)
 
 
 class Intake(BaseModel):
@@ -2106,6 +2108,8 @@ async def handle(turn: Turn, x_service_token: str = Header()):
 def process_turn(turn):
     hospital_link.source.set("call")  # the hospital logs what Vocura did on calls
     token = dialogue_state.start_delivery()
+    started = time.monotonic()
+    trace = tracing.start(turn.turn_id, started - (ordinary_since.get() or started))
     try:
         return run_turn(turn)
     except waitlist.BookingUnknown as exc:
@@ -2113,8 +2117,11 @@ def process_turn(turn):
         # the outcome endpoint, from a fresh connection (the failed one has released its locks by now).
         with psycopg.connect() as db:
             audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=audit.BOOKING_TRANSACTION_FAILED)
+            tracing.save(db, turn.call_id, turn.turn_id, ms=round((time.monotonic() - started) * 1000),
+                         decided_by=None, model=dialogue_state.inferences(), outcome="unknown")
         raise HTTPException(503, "Booking outcome not confirmed") from exc
     finally:
+        tracing.finish(trace)
         dialogue_state.finish_delivery(token)
 
 
@@ -2321,6 +2328,8 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, privacy_prompt),
              model_memory.decided.get(),round((time.monotonic()-started)*1000),received,
              Jsonb(dialogue_state.snapshot())))
+        tracing.save(db, turn.call_id, turn.turn_id, ms=round((time.monotonic() - started) * 1000),
+                     decided_by=model_memory.decided.get(), model=dialogue_state.inferences())
     reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
     fallback_after = None
     handoff = db.execute("SELECT requested_at,triage_at FROM handoffs WHERE call_id=%s", (turn.call_id,)).fetchone()

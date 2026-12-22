@@ -17,6 +17,7 @@ import Messages from './Messages'
 import Patients, {PatientDrawer} from './Patients'
 import Settings from './Settings'
 import Wall from './Wall'
+import Timing from './Timing'
 import {unassigned} from './views'
 
 installStaffFetch()
@@ -61,7 +62,8 @@ export function linkWords(link: LinkState | null): {tone: 'ok' | 'bad' | 'off', 
   return {tone: 'ok', text: 'Hospital records connected'}
 }
 
-export default function Staff({wall}: {wall?: boolean}) {
+export default function Staff({page}: {page: 'desk' | 'wall' | 'timing'}) {
+  const wall = page === 'wall'
   const [user, setUser] = useState<Operator | null | undefined>(undefined)
   const [notice, setNotice] = useState('')
   useEffect(() => {
@@ -73,6 +75,8 @@ export default function Staff({wall}: {wall?: boolean}) {
   function signOut(message = '') { storeCredentials(null); setNotice(message); setUser(null) }
   if (user === undefined) return <div className="boot" role="status"><Brand/><span>Opening the desk…</span></div>
   if (!user) return <SignIn notice={notice} wall={wall} onSignedIn={found => { setNotice(''); setUser(found) }}/>
+  // Engineering timing needs a sign-in, but not the desk's live queue, sounds or call audio.
+  if (page === 'timing') return <Timing onSignOut={() => signOut()}/>
   return <StaffProvider user={user} onSignedOut={() => signOut('Your session ended. Sign in again.')}>
     {wall ? <Wall/> : <Console onSignOut={() => signOut()}/>}
   </StaffProvider>

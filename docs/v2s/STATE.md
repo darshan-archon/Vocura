@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22. Phase 1, milestone **M1** in progress. M0 is `639eaa1`, the test leak fix is `c4446dd`. The known-failure checks are `db20ec0`. The benchmark runner is uncommitted.
+Updated 2026-12-22. Phase 1, milestone **M1** is complete and waiting for the owner's commit. M0 is `639eaa1`. M1 so far: `c4446dd`, `db20ec0`, `eb91e6e`, all pushed. The trace work is uncommitted.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -23,12 +23,15 @@ Updated 2026-12-22. Phase 1, milestone **M1** in progress. M0 is `639eaa1`, the 
 - Six known failures characterized: `docs/v2s/evidence/M1-known-failures.md`. Three are `expectedFailure` tests. A misheard "pain" can miss staff.
 - Benchmark runner in `tests/benchmarks/` (read its README first). Legacy baseline on the 30 development conversations: **23 pass**. Replay is part of `test all` and fails if a conversation gets worse. The 40 locked conversations are written, format-checked and never run. Do not read `locked.json` while tuning.
 - Open legacy failures: changing doctor after an offer (D10), a Hindi food question (D12), switching to Hindi during an offer (D13), "haan confirm kar do" clears the offer (D15), model timeout goes to staff (D28), misheard "paying" (D29) and "pain" (D30). D10 and D30 hit the planner's 4.5 s limit.
+- Turn tracing: `services/api/tracing.py`, `services/voice/engine/tracing.py`, `turn_traces` table, `api_log.trace` in the hospital, `/engineering` page. First change to application code. It adds timing only: no reply or decision changes. Results in `docs/v2s/evidence/M1.md`.
+- Finding for M5: on turns without the model, speech recognition is most of the wait (about 3.6 s of 4.4 s).
 
 ## Next step
-1. Trace IDs across worker, API, hospital and playback, with a protected timing view.
-2. Write `docs/v2s/evidence/M1.md`, then stop for the owner's commit.
+1. Owner commits the trace work and approves M2.
+2. M2: freeze `contracts/v2`, write the pure reducer, pin the engine per call, run it in shadow. See `docs/v2s/PLAN.md`.
 
 ## Known limits
+- If WSL stops during a build, Docker can cache empty files ("app not found in module main"). Rebuild with `v2s.sh build --no-cache <service>`.
 - `qwen2.5:3b` is not installed, so the two-model comparison cannot run.
 - The recorded Hindi greeting fixture is missing, so `dialogue_calls.py hi` cannot run.
 - The GPU has 4 GB. Run one stack at a time.
@@ -36,4 +39,4 @@ Updated 2026-12-22. Phase 1, milestone **M1** in progress. M0 is `639eaa1`, the 
 - `free_checks.py` needs Docker and Node on the same system. Here Docker is in WSL and Node is on Windows, so it needs a wrapper.
 
 ## Files changed so far
-`tests/check_running_release.py`, `tests/v2s/*`, `docs/v2s/*`. `VOCURA-Team-Roadmap/` is untracked and belongs to the owner.
+Use `git diff --stat 680e774`. `VOCURA-Team-Roadmap/` is untracked and belongs to the owner.

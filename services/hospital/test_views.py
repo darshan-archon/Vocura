@@ -150,3 +150,12 @@ class IntegrationLogTests(DeskCase):
         self.assertIn("Slot taken", page)
         self.assertIn("POST /api/v1/appointments → 409", page)
         self.assertNotIn("Read the day", page)
+
+    def test_the_log_keeps_only_a_well_formed_trace(self):
+        self.db.execute("TRUNCATE api_log")
+        self.client.headers["X-Vocura-Source"] = "call"
+        for trace in ("0123456789abcdef", "0123456789ABCDEF", "Asha Verma 98765", "0123456789abcdef0", None):
+            self.client.get("/api/v1/departments", headers={"X-Trace-Id": trace} if trace else {})
+        del self.client.headers["X-Vocura-Source"]
+        self.assertEqual([row[0] for row in self.db.execute("SELECT trace FROM api_log ORDER BY id").fetchall()],
+                         ["0123456789abcdef", None, None, None, None])

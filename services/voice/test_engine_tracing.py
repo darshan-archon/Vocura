@@ -1,0 +1,91 @@
+import asyncio
+import logging
+from types import SimpleNamespace
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import AsyncMock, Mock, PropertyMock, patch
+from uuid import uuid4
+
+import httpx
+
+import worker
+from engine.tracing import Reporter, TurnTimer, trace_id
+
+HEARD = {"stopped_speaking_at": 100.0, "transcription_delay": 0.4, "end_of_turn_delay": 1.1}
+PLAYED = {"started_speaking_at": 102.5, "stopped_speaking_at": 105.0, "tts_node_ttfb": 0.2}
+
+
+def speech(metrics=PLAYED, interrupted=False, error=None):
+    return SimpleNamespace(interrupted=interrupted, chat_items=[SimpleNamespace(metrics=metrics)],
+                           wait_for_playout=AsyncMock(side_effect=error))
+
+
+class TimerTests(TestCase):
+    def test_the_trace_id_matches_the_api(self):
+        # The same literal is checked in services/api/test_tracing.py.
+        self.assertEqual(trace_id("00000000-0000-4000-8000-000000000001"), "9d04062ed51deef3")
+
+    def test_a_spoken_reply(self):
+        self.assertEqual(TurnTimer("t", SimpleNamespace(metrics=HEARD)).result(speech()),
+                         {"turn_id": "t", "stt_ms": 400, "turn_end_ms": 1100, "first_audio_ms": 2500, "played_ms": 2500,
+                          "tts_ms": 200, "spoken": True, "interrupted": False, "hold": False})
+
+    def test_missing_and_impossible_times_are_left_out_not_zeroed(self):
+        timer = TurnTimer("t", SimpleNamespace(metrics={"stopped_speaking_at": 200.0, "transcription_delay": -1}))
+        self.assertEqual(timer.result(speech()), {"turn_id": "t", "played_ms": 2500, "tts_ms": 200,
+                                                  "spoken": True, "interrupted": False, "hold": False})
+        self.assertEqual(TurnTimer("t", None).result(speech({}, interrupted=True)),
+                         {"turn_id": "t", "spoken": False, "interrupted": True, "hold": False})
+
+
+class ReceptionistTimingTests(IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.agent = worker.Receptionist(SimpleNamespace(name=str(uuid4()), remote_participants={}), "en-IN", Mock())
+        self.session = Mock()
+        self.enterContext(patch.object(worker.Receptionist, "session", new_callable=PropertyMock, return_value=self.session))
+        self.enterContext(patch.dict("os.environ", SERVICE_TOKEN="fixture"))
+        self.sent = self.agent.timings.send = AsyncMock()
+
+    async def turn(self, reply, text="Where can I park?"):
+        with patch("worker.deliver_turn", return_value=(reply, False)) as delivery, self.assertRaises(worker.StopResponse):
+            await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content=text, metrics=HEARD))
+        return delivery.call_args.args[1]["turn_id"]
+
+    async def test_a_reply_is_reported_once_it_has_played(self):
+        self.session.say.return_value = speech()
+        with self.assertLogs(level=logging.INFO) as logs:
+            turn_id = await self.turn("Parking is outside.")
+            await self.agent.shutdown()
+        body = self.sent.await_args.args[0]
+        self.assertEqual((body["turn_id"], body["first_audio_ms"], body["spoken"]), (turn_id, 2500, True))
+        self.assertIn("api_ms", body)
+        text = " ".join(logs.output)
+        self.assertIn(trace_id(turn_id), text)
+        for private in (turn_id, "park", "Parking", self.agent.room.name):
+            self.assertNotIn(private, text)
+
+    async def test_a_turn_with_nothing_to_say_is_still_reported(self):
+        await self.turn("")
+        await self.agent.shutdown()
+        self.assertFalse(self.sent.await_args.args[0]["spoken"])
+
+    async def test_a_failing_report_changes_nothing_for_the_caller(self):
+        self.sent.side_effect = httpx.ConnectError("down")
+        self.session.say.return_value = speech()
+        with self.assertLogs(level=logging.WARNING):
+            await self.turn("Parking is outside.")
+            await self.agent.timings.close()
+        self.session.say.return_value = speech(error=RuntimeError("playout failed"))
+        with self.assertLogs(level=logging.WARNING):
+            await self.turn("Parking is outside.")
+            await self.agent.timings.close()
+        self.assertEqual(self.session.say.call_count, 2)
+
+    async def test_the_end_of_a_call_does_not_wait_for_a_stuck_report(self):
+        never = asyncio.Event()
+
+        async def stuck(body):
+            await never.wait()
+        reporter = Reporter(stuck)
+        reporter.finish(TurnTimer("t", None))
+        await asyncio.wait_for(reporter.close(0.05), 2)
+        self.assertFalse(reporter.tasks)

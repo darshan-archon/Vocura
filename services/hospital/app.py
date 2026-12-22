@@ -323,16 +323,16 @@ def ids_in(path, body):
     return patient, visit
 
 
-def remember(source, method, path, status, ms, body):
+def remember(source, method, path, status, ms, body, trace=None):
     with connect() as db:
         if path == "/changes":
             db.execute("UPDATE integrations SET changes_read_at=now() WHERE name='vocura'")
             return
         patient, visit = ids_in(path, body)
         error = body.get("error") if isinstance(body, dict) and status >= 300 else None
-        db.execute("""INSERT INTO api_log(source, method, path, action, status, ms, patient_id, appointment_id, error)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""", (source, method, re.sub(r"\d+", "{id}", path),
-            action_of(method, path) or f"{method} {path}", status, ms, patient, visit, error))
+        db.execute("""INSERT INTO api_log(source, method, path, action, status, ms, patient_id, appointment_id, error, trace)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""", (source, method, re.sub(r"\d+", "{id}", path),
+            action_of(method, path) or f"{method} {path}", status, ms, patient, visit, error, trace))
 
 
 @app.middleware("http")
@@ -345,6 +345,8 @@ async def log_api(request: Request, call_next):
     source = source if source in SOURCES else "other"
     if source == "desk" or response.status_code == 401:
         return response
+    trace = request.headers.get("x-trace-id", "")
+    trace = trace if re.fullmatch(r"[0-9a-f]{16}", trace) else None
     content = b"".join([chunk async for chunk in response.body_iterator])
     try:
         body = json.loads(content) if content else None
@@ -353,7 +355,7 @@ async def log_api(request: Request, call_next):
     path = request.url.path.removeprefix("/api/v1")
     try:
         await asyncio.to_thread(remember, source, request.method, path, response.status_code,
-                                round((time.monotonic() - started) * 1000), body)
+                                round((time.monotonic() - started) * 1000), body, trace)
     except psycopg.Error:
         pass  # the log never stops a request
     return Response(content, response.status_code, headers=dict(response.headers), media_type=response.media_type)

@@ -20,6 +20,10 @@ def timing(purpose, elapsed, outcome):
         attempts.append({"purpose": purpose, "ms": round(elapsed * 1000), "outcome": outcome})
 
 
+def inferences():
+    return list(_inferences.get() or [])
+
+
 def begin(interrupted=False):
     return _active.set({"interrupted": bool(interrupted), "steps": {}, "author": "backend",
                         "dispatch": _inferences.get() or []})

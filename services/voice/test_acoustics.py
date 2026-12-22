@@ -61,6 +61,7 @@ class WorkflowTests(IsolatedAsyncioTestCase):
             response.json.return_value = {"reply":""}
             post = AsyncMock(return_value=response)
             client.return_value.__aenter__.return_value.post = post
+            agent.timings = Mock()  # only the turn request counts here
             for active, phrase in [(False,"Cough Cough"), (True,"cough help"), (True,"cough chest pain"),
                                    (True,"खांसी साँस नहीं आ रही"), (True,"gasping"), (True,"I can hear you")]:
                 agent.audio_pending = active
