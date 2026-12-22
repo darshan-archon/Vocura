@@ -1,4 +1,5 @@
 import os
+from unittest.mock import patch
 from uuid import uuid4
 
 from test_escalation import ReceptionApiCase
@@ -6,6 +7,8 @@ from test_escalation import ReceptionApiCase
 
 class VisitCase(ReceptionApiCase):
     def setUp(self):
+        # The 15 second reminder worker would deliver mid-test. Tests here set delivery themselves.
+        self.enterContext(patch("notifications.dispatch"))
         super().setUp()
         self.auth = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         self.offer()

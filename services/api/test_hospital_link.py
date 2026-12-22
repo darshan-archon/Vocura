@@ -38,8 +38,16 @@ class ConnectedCase(unittest.TestCase):
         self.hospital.timeout_after_write = False
         self.db = self.enterContext(psycopg.connect(autocommit=True))
         self.db.execute("TRUNCATE model_memory")  # each test decides what the model says
+        self.everyone_hung_up()
         self.intent = self.enterContext(patch("main.booking_intent", return_value="book"))
         hospital_link.step(full=True)
+
+    def everyone_hung_up(self):
+        """Earlier tests' callers hold no line, place in the queue or share of the per-minute limits."""
+        self.db.execute("UPDATE call_queue SET state='left', left_at=now() WHERE state='waiting'")
+        self.db.execute("""UPDATE calls SET closed_at=coalesce(closed_at, now()), opened_at=opened_at-interval '1 hour'
+            WHERE closed_at IS NULL OR opened_at>now()-interval '1 minute'""")
+        self.db.execute("TRUNCATE rate_counters")
 
     def new_call(self, language="en-IN", patient=True):
         made = self.client.post("/api/calls", json={"language": language})

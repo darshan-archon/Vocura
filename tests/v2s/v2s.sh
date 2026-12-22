@@ -44,8 +44,41 @@ suite() {
   return "$code"
 }
 
-test_api()      { suite api-default-limits dc exec -T api python -B -m unittest discover; }
-test_api_raised() { suite api-raised-limits dc exec -T -e MAX_ACTIVE_CALLS=500 -e MAX_CALLS_PER_MINUTE=500 api python -B -m unittest discover; }
+# These look at locks or connections of the whole database server, so nothing may run beside them.
+ALONE="test_audit test_booking_outcomes test_day_wait test_model_pipeline"
+
+# api_suite <name> [exec options]: every API test file in four balanced shards, each test class in its own schema.
+api_suite() {
+  local name="$1" failed=0 total=0 expected part n; shift
+  local logs="$OUT/$name" shards pids=()
+  rm -rf "$logs"; mkdir -p "$logs"
+  mapfile -t shards < <(ALONE="$ALONE" python3 -B - "$ROOT/services/api" <<'PY'
+import os, pathlib, re, sys
+size = {f.stem: len(re.findall(r"^    (?:async )?def test_", f.read_text(encoding="utf-8"), re.M))
+        for f in pathlib.Path(sys.argv[1]).glob("test_*.py") if f.stem not in os.environ["ALONE"].split()}
+shards = [[0, []] for _ in range(4)]
+for name in sorted(size, key=lambda n: (-size[n], n)):  # largest first, onto the lightest shard
+    least = min(shards, key=lambda s: s[0])
+    least[0] += size[name]; least[1].append(name)
+print("\n".join(" ".join(names) for _, names in shards))
+PY
+)
+  for part in 0 1 2 3; do
+    suite "$name/$part" dc exec -T "$@" api python -B -m unittest ${shards[$part]} </dev/null & pids+=($!)
+  done
+  for part in "${pids[@]}"; do wait "$part" || failed=1; done
+  suite "$name/alone" dc exec -T "$@" api python -B -m unittest $ALONE </dev/null || failed=1
+  expected="$(dc exec -T api python -B -c 'import unittest; print(unittest.defaultTestLoader.discover(".").countTestCases())' </dev/null 2>/dev/null | tail -1)"
+  for part in "$logs"/*.log; do
+    n="$(grep -oE '^Ran [0-9]+' "$part" | tail -1 | tr -dc 0-9 || true)"; total=$((total + ${n:-0}))
+  done
+  [[ "$total" == "$expected" ]] || failed=1
+  echo "$name: $total of $expected discovered tests ran | $([[ $failed == 0 ]] && echo OK || echo FAILED)"
+  return "$failed"
+}
+
+test_api()        { api_suite api-default-limits; }
+test_api_raised() { api_suite api-raised-limits -e MAX_ACTIVE_CALLS=500 -e MAX_CALLS_PER_MINUTE=500; }
 test_hospital() { suite hospital dc exec -T hospital python -B -m unittest discover; }
 test_voice() {
   # The image holds no test files, so the source is mounted here only. `release` separately checks the image.
@@ -97,7 +130,11 @@ ENV
     guard; demo_stopped
     failed=0
     case "${2:-all}" in
-      all) for one in lab api api_raised hospital voice; do "test_$one" || failed=1; done ;;
+      all)
+        # The small suites share no state with each other. The API runs follow, one at a time.
+        pids=(); for one in lab hospital voice; do "test_$one" & pids+=($!); done
+        for one in "${pids[@]}"; do wait "$one" || failed=1; done
+        for one in api api_raised; do "test_$one" || failed=1; done ;;
       lab|api|api_raised|hospital|voice) "test_$2" || failed=1 ;;
       *) echo "suites: all lab api api_raised hospital voice"; exit 2 ;;
     esac

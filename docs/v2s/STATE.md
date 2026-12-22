@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22. Phase 1, milestone **M0** (baseline) **complete, waiting for the owner's commit and go-ahead for M1**. Base commit `680e774`. Nothing is committed.
+Updated 2026-12-22. Phase 1, milestone **M1** in progress. M0 is committed as `639eaa1`. M1 work is uncommitted.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -16,11 +16,16 @@ Updated 2026-12-22. Phase 1, milestone **M0** (baseline) **complete, waiting for
 - All four replays and both English synthetic voice calls pass. `speech_contrasts.py` fails with 4 misses in 24 ("paying" heard as "peeing", "pain" as "peen").
 - Full report: `docs/v2s/evidence/M0.md`.
 
+## M1 progress
+- Call leakage fixed in `ConnectedCase.setUp` (`everyone_hung_up`). API suite at default limits: 600 of 600 pass (was 98 failures, 1 error). Limits unchanged.
+- `test_visits` raced the 15 second reminder worker on slow runs. The worker is now patched out of `VisitCase`.
+- `v2s.sh test all` runs lab, hospital and voice together, then the API in four shards at default limits and again at raised limits. Four lock-sensitive files run alone. A dropped test counts as a failure. About 6 minutes.
+
 ## Next step
-Do not start until the owner has committed M0 and said go. Then M1, in this order:
-1. Fix call leakage in `ConnectedCase` (`services/api/test_hospital_link.py`) so the API suite passes at default limits.
-2. Let `v2s.sh test all` run independent suites side by side. Check the results match the M0 counts first.
-3. Reproduce the known failures, then build `tests/benchmarks/` and trace IDs, as in `PLAN.md`.
+1. Characterize the six known failures: offer interruption, short "paying", lost turn reply, welcome while queued, stale desk status, model timeout.
+2. Build `tests/benchmarks/`: scenario schema, 30 development cases, 40 locked cases, fake clock, provider doubles, sanitized results.
+3. Trace IDs across worker, API, hospital and playback, with a protected timing view.
+4. Write `docs/v2s/evidence/M1.md`, then stop for the owner's commit.
 
 ## Known limits
 - `qwen2.5:3b` is not installed, so the two-model comparison cannot run.
