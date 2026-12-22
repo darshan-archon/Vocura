@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22. Phase 1. **M0, M1 and M2 are done and pushed.** M3 (memory and hospital tools) is next and approved. M4 waits for the owner's go-ahead. The owner has also approved committing and pushing M3 once it passes. Commit messages must not mention any AI tool.
+Updated 2026-12-22. Phase 1. **M0, M1, M2 and M3 are done and pushed.** M4 (providers) and M5 (speech and interruption) are being connected. The owner has approved committing and pushing M4, M5 and M6 once each passes. M7 still needs approval. Commit messages must not mention any AI tool.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -32,8 +32,20 @@ Updated 2026-12-22. Phase 1. **M0, M1 and M2 are done and pushed.** M3 (memory a
 - `v2s.sh test shadow` compares both engines over the 30 conversations. It is part of `test all`, which takes about 10 minutes.
 - Results, review findings and limits: `docs/v2s/evidence/M2.md`.
 
+## M3
+Design: `docs/v2s/M3-DESIGN.md`. Results, review findings and limits: `docs/v2s/evidence/M3.md`. In `services/api/reception/`:
+- `memory_manager.py`, `extract.py`: what the caller wants, kept per family member. Runs only in shadow mode, through `orchestrator._remember`.
+- `context_builder.py`: the summary the model will get in M6.
+- `tool_gateway.py`: 13 typed tools. None can write. Nothing calls them until M6.
+
+## M4 and M5, in progress (uncommitted)
+- M4: `reception/providers.py`, `reception/model_router.py` and `services/api/models.py`. The three model calls (`main.booking_intent`, `knowledge.pick`, `dialogue_tools.draft`) now go through `models.ask`. Notes: `docs/v2s/M4-WIRING.md`. Still open: the independent review, the full tests, and the call to `speech_router.Settings.read()` in `worker.py`.
+- M5: `services/voice/engine/{playback,interruption,session}.py`. An agent is connecting them to `worker.py` and `phone.py`. Notes: `docs/v2s/M5-WIRING.md`. Still open: LiveKit checks in the lab, real synthetic calls, review, full tests.
+
 ## Next step
-M3, see `docs/v2s/PLAN.md`: `memory_manager`, `context_builder` and `tool_gateway` in `services/api/reception/`. They must not change a legacy reply.
+1. Finish M4: full tests, `docs/v2s/evidence/M4.md`, commit, push.
+2. Finish M5 the same way.
+3. Start M6 once M5 is pushed. It needs the verified family member stored, `revalidate` inside the write transaction, `V2S_ENGINE=event` and the reply validator. Then stop before M7.
 
 ## Known limits
 - Windows stops WSL when nothing uses it, which kills the lab and any build. Keep `wsl -d VocuraLocal -u root -- sleep infinity` open in another window. `Start-V2S.cmd` does this.

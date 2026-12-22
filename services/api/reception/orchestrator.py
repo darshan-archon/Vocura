@@ -1,8 +1,8 @@
 """Which engine a call uses, and shadow mode: the new reducer watches legacy calls and records what it would have done.
 
 Legacy keeps deciding and speaking. After a legacy turn has committed, `observe` reads its facts, turns them into
-contract events and compares the outcome. It writes only call_runtime, reception_events and shadow_checks, and no
-failure here can reach the caller. `python -m reception.orchestrator` prints the comparison so far.
+contract events, keeps the conversation memory and compares the outcome. It writes only its own tables, and no failure
+here can reach the caller. `python -m reception.orchestrator` prints the comparison so far.
 """
 import functools
 import hashlib
@@ -14,12 +14,13 @@ import threading
 import time
 from datetime import timedelta
 from uuid import UUID, uuid5
+from zoneinfo import ZoneInfo
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from reception import events, recovery, reducer, state
+from reception import events, memory_manager, recovery, reducer, state
 
 
 def engine():
@@ -34,6 +35,8 @@ def engine():
 ENGINE = engine()  # read once: a call never changes engine
 _slots = threading.BoundedSemaphore(4)  # shadow work may not use up the database connections of real turns
 LIMIT = 0.4  # seconds one observation may take once connected (connecting: at most 2 more). After that it is dropped
+
+MAX_WORDS_READ = 1000  # characters of one turn that memory reads
 
 
 def config_revision():
@@ -98,7 +101,7 @@ def _shadow(work):
 # ------------------------------------------------------------------ what legacy committed
 
 # An audit event belongs to the turn it falls in: a call's turns hold its row lock, so they never overlap.
-FACTS = """SELECT clock_timestamp() AS now, t.at, t.input_digest AS digest, t.reply,
+FACTS = """SELECT clock_timestamp() AS now, t.at, t.input_digest AS digest, t.reply, c.language,
     h.call_id IS NOT NULL AS staff, h.reason, h.triage_at,
     c.offered IS NOT NULL AS booking_offer, c.offer_expires_at,
     s.stage, s.new_slot IS NOT NULL AS new_slot, s.code_until,
@@ -236,7 +239,8 @@ def _offers(batch, facts, operation, response):
         batch.add("offer.cleared", offer_id=held["offer_id"], offer_revision=held["offer_revision"], reason=reason)
 
 
-def _record(db, call, turn_id, typed=False, interrupted=False, unknown=None, digest=None, took=0):
+def _record(db, call, turn_id, typed=False, interrupted=False, unknown=None, digest=None, took=0,
+            text=None):
     before = recovery.load(db, call)
     if before is None:
         return
@@ -269,6 +273,71 @@ def _record(db, call, turn_id, typed=False, interrupted=False, unknown=None, dig
     recovery.apply(db, call, batch.events)
     if batch.state["revision"] != before["revision"]:
         _compare(db, call, turn_id, facts, operation, batch.state)
+        db.commit()  # memory comes after: if it fails or runs out of time, the events and checks are already safe
+        _remember(db, call, turn_id, text, facts, operation, before["offer"], batch.state)
+
+
+# ------------------------------------------------------------------ memory
+
+def _remember(db, call, turn_id, text, facts, operation, held, current):
+    """Keep the conversation memory, in its own transaction."""
+    try:
+        with db.transaction():
+            memory = memory_manager.load(db, call)
+            effects, order = [], current["turns"][str(turn_id)]["order"]
+            late = order < memory["turn"]  # a newer turn got here first, so this one's words and offer are old
+            # The write was for the task that held the offer, whoever this turn's words are about.
+            task = _task_of(memory, str(turn_id), held, operation[0]) if operation else None
+            if text is not None and not late:
+                memory, effects = memory_manager.merge(memory, order, _proposals(db, text, facts, memory))
+            if operation:
+                task = task or (None if late else _pending(memory, operation[0]))
+                if task:
+                    outcome = "completed" if operation[1] == "confirmed" else operation[1]
+                    memory, _ = memory_manager.record(memory, {
+                        "kind": "outcome", "task": task["id"], "operation_id": str(turn_id), "outcome": outcome})
+            if not late:
+                memory = _remember_offer(memory, held, current["offer"])
+            memory_manager.save(db, call, memory)
+            _check_correction(db, call, turn_id, effects, current["offer"])
+    except Exception as exc:  # the type only: a message can quote what the caller said
+        logging.warning("Shadow memory not recorded (%s)", type(exc).__name__)
+
+
+def _proposals(db, text, facts, memory):
+    if len(text) > MAX_WORDS_READ:
+        return [{"kind": "unsettle"}]  # reading it could take longer than the caller's reply may wait
+    from reception import extract  # it reads through legacy modules, which import this one
+    today = (facts["at"] or facts["now"]).astimezone(ZoneInfo("Asia/Kolkata")).date()
+    return extract.proposals(db, text, facts["language"], today, memory)
+
+
+def _task_of(memory, operation_id, held, tool):
+    """The task whose lost answer this settles, or the one that held the offer the write used."""
+    tasks = [task for subject in memory["subjects"].values() for task in subject["tasks"]]
+    return (next((t for t in tasks if t["outcome"] and t["outcome"]["operation_id"] == operation_id), None)
+            or next((t for t in tasks if held and t["goal"] == _goal(tool) and t["offer"] and t["offer"]["id"] == held["offer_id"]), None))
+
+
+def _goal(tool):
+    return "book" if tool == "waitlist" else tool
+
+
+def _pending(memory, tool):
+    task = memory_manager.active_task(memory)[1]
+    return task if task and task["goal"] == _goal(tool) else None
+
+
+def _remember_offer(memory, held, offer):
+    if held and held != offer:
+        memory, _ = memory_manager.record(memory, {"kind": "offer_cleared", "offer_id": held["offer_id"],
+                                                   "offer_revision": held["offer_revision"]})
+    task = memory_manager.active_task(memory)[1]
+    if offer and offer != held and task and task["goal"] == offer["tool"]:
+        memory, _ = memory_manager.record(memory, {
+            "kind": "offer_made", "offer_id": offer["offer_id"], "offer_revision": offer["offer_revision"],
+            "memory_revision": memory["revision"], "preferences": memory_manager.wanted(task)})
+    return memory
 
 
 # ------------------------------------------------------------------ comparison
@@ -292,6 +361,17 @@ def _compare(db, call, turn_id, facts, operation, current):
     check("offer", legacy, v2s, legacy == v2s)
     db.execute("""INSERT INTO shadow_checks(call_id,turn_id,checks) VALUES (%s,%s,%s)
         ON CONFLICT (call_id,turn_id) DO UPDATE SET checks=EXCLUDED.checks""", (call, turn_id, Jsonb(checks)))
+
+
+def _check_correction(db, call, turn_id, effects, offer):
+    """The caller corrected something the offer depended on. Legacy must not still be holding that same offer."""
+    for effect in effects:
+        if effect["kind"] == "offer.invalidate" and effect["reason"] == "preference_changed":
+            kept = bool(offer) and (offer["offer_id"], offer["offer_revision"]) == (
+                effect["offer_id"], effect["offer_revision"])
+            db.execute("UPDATE shadow_checks SET checks=checks||%s WHERE call_id=%s AND turn_id=%s", (Jsonb([
+                {"check": "correction", "legacy": "kept" if kept else "dropped", "v2s": "dropped", "same": not kept}]),
+                call, turn_id))
 
 
 def report(db):
@@ -318,7 +398,7 @@ def report(db):
 def observe(db, turn, *, unknown=None, digest=None, took=0):
     """After a legacy turn. `unknown` is the kind of write whose outcome was lost, with the digest and age in seconds
     of the turn, because that turn left no row of its own."""
-    _record(db, turn.call_id, turn.turn_id, turn.typed, turn.interrupted, unknown, digest, took)
+    _record(db, turn.call_id, turn.turn_id, turn.typed, turn.interrupted, unknown, digest, took, turn.text)
 
 
 @_shadow

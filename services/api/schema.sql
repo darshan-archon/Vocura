@@ -661,3 +661,15 @@ CREATE TABLE IF NOT EXISTS shadow_checks (
   PRIMARY KEY (call_id, turn_id)
 );
 CREATE INDEX IF NOT EXISTS shadow_checks_age ON shadow_checks(at);
+
+
+-- 2.0+S conversation memory. No caller identity: relations and reviewed preferences only. Cleared with the transcripts.
+CREATE TABLE IF NOT EXISTS call_memory (
+  call_id uuid PRIMARY KEY, revision integer NOT NULL, turn integer NOT NULL, active text NOT NULL,
+  question jsonb, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS call_memory_age ON call_memory(updated_at);
+CREATE TABLE IF NOT EXISTS conversation_subjects (
+  call_id uuid NOT NULL REFERENCES call_memory ON DELETE CASCADE, subject text NOT NULL, relation text NOT NULL,
+  tasks jsonb NOT NULL, revision integer NOT NULL, PRIMARY KEY (call_id, subject)
+);

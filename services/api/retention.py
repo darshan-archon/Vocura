@@ -47,6 +47,7 @@ def sweep(db, keep_days=None):
     db.execute("DELETE FROM reception_events WHERE at < now() - make_interval(days => %s)", (keep_days,))
     db.execute("DELETE FROM shadow_checks WHERE at < now() - make_interval(days => %s)", (keep_days,))
     db.execute("DELETE FROM call_runtime WHERE updated_at < now() - make_interval(days => %s)", (keep_days,))
+    db.execute("DELETE FROM call_memory WHERE updated_at < now() - make_interval(days => %s)", (keep_days,))
     return len(old)
 
 
