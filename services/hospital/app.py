@@ -445,6 +445,7 @@ ACTIONS = [
     ("GET", r"/messages", "Read sent SMS"),
     ("GET", r"/activity", "Read staff activity"),
     ("GET", r"/patients", "Searched patients"),
+    ("GET", r"/patients/\d+/queue", "Read a patient's place in the queue"),
     ("GET", r"/patients/names", "Read patient names for a staff list"),
     ("GET", r"/patients/\d+", "Read a patient's record"),
 ]
@@ -781,6 +782,23 @@ def recent_visits(patient_id: int):
             AND a.status='completed' AND s.starts>%s ORDER BY s.starts DESC LIMIT 5""",
                          (patient_id, now() - timedelta(days=60))).fetchall()
     return [appointment_status(i) for (i,) in ids]
+
+
+@api.get("/patients/{patient_id}/queue")
+def queue_place(patient_id: int):
+    """Today's visits still to be seen, soonest first, and for one that has checked in how many are ahead for that doctor.
+    Nobody else in the queue is named or counted by anything but their number."""
+    read_again(patient_id)
+    today = now().date()
+    with connect() as db:
+        mine = db.execute("""SELECT a.id, a.status, a.token, s.starts, s.doctor_id FROM appointments a JOIN slots s ON s.id=a.slot_id
+            WHERE a.patient_id=%s AND a.status IN ('booked','arrived') AND s.starts::date=%s ORDER BY s.starts""",
+                          (patient_id, today)).fetchall()
+        return [{"appointment": appointment(db, number), "ahead": db.execute("""SELECT count(*) FROM appointments a
+            JOIN slots s ON s.id=a.slot_id WHERE a.status='arrived' AND s.doctor_id=%s AND s.starts::date=%s AND a.id<>%s
+            AND (coalesce(a.token,2147483647), s.starts) < (coalesce(%s,2147483647), %s)""",
+            (doctor, today, number, token, starts)).fetchone()[0] if status == "arrived" else None}
+            for number, status, token, starts, doctor in mine]
 
 
 class Message(BaseModel):

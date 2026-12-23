@@ -1168,6 +1168,8 @@ def screened_dialogue(db,turn,ctx,previous,words,text,raw,eligible):
     import hospital_desk
     import reception_memory
     message = surface(turn.text)
+    if hospital_desk.purpose_of(words) == "queue":
+        return None     # their own place in the queue is in the hospital's records, not in its public guide
     if eligible and ctx.field in {"", "done", "phone"} and not private_directory_request(message):
         import enquiry
         resolved = enquiry.resolve(db, turn, ctx, message)

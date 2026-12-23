@@ -80,7 +80,7 @@ def caller(number, patient):
                     wondered, answer = True, QUESTIONS[number // 3 % 3]
                 elif "date of birth" in reply:
                     answer = f"{born.day} {born:%B %Y}"
-                elif re.search("right mobile number|mobile number should|Which mobile number|ten.digit", reply):
+                elif re.search("mobile number|ten.digit", reply):
                     answer = phone
                 else:
                     answer = "yes"

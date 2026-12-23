@@ -480,6 +480,8 @@ CREATE TABLE IF NOT EXISTS day_requests (
     created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz
 );
 CREATE UNIQUE INDEX IF NOT EXISTS day_requests_one ON day_requests(his_appointment) WHERE status='waiting';
+-- The caller said "whoever is free": a colleague in the same department will do. Otherwise only the doctor they were told.
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS any_doctor boolean NOT NULL DEFAULT false;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS wants_day date;
 -- The caller asked about times on this call: their screen shows the free times (public: doctor, department, time).
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS slots_asked boolean NOT NULL DEFAULT false;

@@ -1,15 +1,15 @@
 import {useEffect, useMemo, useState} from 'react'
-import {Icon, type IconName} from '../ui/Icons'
+import {Icon} from '../ui/Icons'
 import {clock, dayName, duration, shiftDay, stamp, todayIST} from '../lib/time'
-import type {Caller} from './data'
+import type {Caller, Did} from './data'
 import {usePoll} from './poll'
 import {personName} from '../lib/auth'
-import {DeskTabs, Empty, Lang, Panel, Person} from './parts'
+import {DeskTabs, DidList, Empty, Lang, Panel, Person} from './parts'
 import type {Desk} from './Console'
 
 export type CallItem = {call: string, at: string, seconds: number | null, live: boolean, language: 'en' | 'hi', channel: string | null,
   patient?: Caller, asked: string | null, outcome: string, tone: 'done' | 'quiet' | 'staff' | 'urgent' | 'missed', flags: string[],
-  handledBy: string, reason: string | null, summary?: string, todo?: boolean, turns: number, instant: number, ms: number | null}
+  handledBy: string, reason: string | null, summary?: string, todo?: boolean, wanted?: string, did?: Did[], next?: {text: string, todo: boolean}, now?: string | null, turns: number, instant: number, ms: number | null}
 type Totals = {calls: number, byVocura: number, booked: number, answered: number, toStaff: number, urgent: number, unanswered: number,
   hindi: number, answerMs: number | null, byHour: {hour: number, calls: number}[]}
 type History = {more?:boolean, calls: CallItem[], today: Totals | null, unanswered: {call: string, at: string, said: string}[]}
@@ -20,8 +20,7 @@ type Note = {person: string, items: {what: string, value: string, replaced: bool
 const audioStatus: {[state: string]: string | undefined} = {interrupted: 'The caller spoke over this', suppressed: 'The caller did not hear this'}
 type Transcript = {call: string, at: string | null, endedAt: string | null, language: 'en' | 'hi', channel: string | null, patient?: Caller,
   recorded: boolean, lines: Line[], notes?: Note[], summary?: Summary}
-type Summary = {wanted: string, did: {text: string, kind: 'done' | 'staff' | 'open' | 'quiet'}[], next: {text: string, todo: boolean}}
-const DID: Record<Summary['did'][number]['kind'], IconName> = {done: 'check', staff: 'person', open: 'alert', quiet: 'info'}
+type Summary = {wanted: string, did: Did[], now?: string | null, next: {text: string, todo: boolean}}
 
 // The tag colour for a call's outcome.
 export const TONE: Record<string, string> = {done: 'live', quiet: '', staff: 'wait', urgent: 'urgent', missed: 'alert'}
@@ -34,11 +33,12 @@ const FILTERS: [Filter, string][] = [['all', 'All'], ['staff', 'Passed to staff'
 export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
   const [day, setDay] = useState(() => query.get('day') || todayIST())
   const [open, setOpen] = useState<string | null>(query.get('call'))
+  const [reading, setReading] = useState<string | null>(query.get('call'))     // opened to read the words, not the summary
   const [filter, setFilter] = useState<Filter>('all')
   const [text, setText] = useState('')
   // A link to a call (from a patient's record, say) opens it once; after that the list is the staff member's to click.
   const asked = query.get('call'), askedDay = query.get('day')
-  useEffect(() => { if (asked) setOpen(asked) }, [asked])
+  useEffect(() => { if (asked) { setOpen(asked); setReading(asked) } }, [asked])
   useEffect(() => { if (askedDay) setDay(askedDay) }, [askedDay])
   const [page,setPage] = useState(1)
   useEffect(() => setPage(1),[day])
@@ -50,10 +50,8 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
   const totals = useMemo(() => sum(all), [all])
   const [tab, setTab] = useState<'calls' | 'questions'>('calls')
   const missing = history.data?.unanswered ?? null
-  // A wide screen has room for the conversation beside the list, so show the newest one instead of an empty half.
-  const [wide] = useState(() => matchMedia('(min-width: 1180px)').matches)
-  const listed = open && ((!q && filter === 'all') || rows.some(c => c.call === open))
-  const shown = listed ? open : wide && !open ? rows[0]?.call ?? null : null
+  // Each line already says what happened, so a call opens only when somebody wants to read the words.
+  const shown = open && ((!q && filter === 'all') || rows.some(c => c.call === open)) ? open : null
   const move = (by: number) => { setDay(d => shiftDay(d, by)); setOpen(null) }
 
   return <div className="view calls-view">
@@ -62,7 +60,7 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
       <DeskTabs<'calls' | 'questions'> label="Calls" items={[['calls', 'All calls'], ['questions', 'Questions we couldn’t answer' + (missing?.length ? ' (' + missing.length + ')' : '')]]} selected={tab} onSelect={setTab}/>
     </header>
     <div id="desk-tab-content" className="view" role="tabpanel" aria-labelledby={'tab-' + tab}>
-    {tab === 'questions' ? <Unanswered items={missing} open={call => { setOpen(call); setTab('calls') }}/> : <>
+    {tab === 'questions' ? <Unanswered items={missing} open={call => { setOpen(call); setReading(call); setTab('calls') }}/> : <>
     <div className="toolbar">
       <div className="daynav">
         <button className="icon-btn" aria-label="Previous day" onClick={() => move(-1)}><Icon name="left"/></button>
@@ -73,11 +71,6 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
       <label className="search"><Icon name="search"/><span className="sr">Search calls</span>
         <input type="search" placeholder="Name, MRN or what they asked" value={text} onChange={e => setText(e.target.value)}/></label>
     </div>
-    {(page>1 || history.data?.more) && <div className="toolbar">
-      <button className="btn sm" disabled={page===1} onClick={() => {setOpen(null);setPage(page-1)}}>Newer calls</button>
-      <span className="muted">Page {page}. Search and filters look at this page only.</span>
-      <button className="btn sm" disabled={!history.data?.more} onClick={() => {setOpen(null);setPage(page+1)}}>Older calls</button>
-    </div>}
     {(filter !== 'all' || FILTERS.some(([value]) => value !== 'all' && tally(all, value))) && <div className="seg filters" role="radiogroup" aria-label="Show">
       {FILTERS.map(([value, label]) => {
         const n = tally(all, value)
@@ -89,13 +82,20 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
       <section className="panel flush" aria-label="Calls">
         {history.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{history.error}</p>
           : !history.data ? <p className="muted pad" role="status">Loading calls…</p>
-          : rows.length ? <ul className="call-log">{rows.map(c => <CallLine key={c.call} item={c} open={shown === c.call} pick={() => setOpen(open === c.call ? null : c.call)}/>)}</ul>
+          : rows.length ? <><p className="call-heads" aria-hidden="true"><span>Time</span><span>Caller</span><span>Why they called</span><span>What happened</span></p>
+            <ul className="call-log">{rows.map(c => <CallLine key={c.call} item={c} open={shown === c.call} pick={() => setOpen(open === c.call ? null : c.call)}/>)}</ul></>
           : <Empty icon="phone" title={all.length ? 'No calls match' : day === todayIST() ? 'No calls yet today' : 'No calls on this day'}>
             {all.length ? 'Clear the search or pick another filter.' : 'Calls appear here as soon as a caller connects.'}
             {all.length > 0 && <button className="btn sm" onClick={() => {setText(''); setFilter('all')}}>Clear filters</button>}</Empty>}
       </section>
-      {shown && <aside className="calls-side"><TranscriptPanel call={shown} close={listed && !wide ? () => setOpen(null) : undefined}/></aside>}
-    </div></>}
+      {shown && <aside className="calls-side"><TranscriptPanel key={shown} call={shown} words={reading === shown} close={() => setOpen(null)}/></aside>}
+    </div>
+    {(page>1 || history.data?.more) && <div className="toolbar">
+      <button className="btn sm" disabled={page===1} onClick={() => {setOpen(null);setPage(page-1)}}>Newer calls</button>
+      <span className="muted">Page {page}. Search and filters look at this page only.</span>
+      <button className="btn sm" disabled={!history.data?.more} onClick={() => {setOpen(null);setPage(page+1)}}>Older calls</button>
+    </div>}
+    </>}
     </div>
   </div>
 }
@@ -112,28 +112,35 @@ function sum(calls: CallItem[]) {
   }
 }
 
+// One call, readable without opening it: who, what they wanted, what came of it, and anything left to do.
 function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () => void}) {
+  const did = (item.did ?? []).filter(d => !(d.kind === 'open' && item.next?.todo && d.handoff))
+  const marks = item.flags.filter(f => f === 'urgent' || f === 'symptom' || f === 'called again')
   return <li className={'call-line' + (open ? ' on' : '') + (item.live ? ' is-live' : '')}>
     <button aria-expanded={open} onClick={pick}>
-      <time className="num" dateTime={item.at}>{clock(item.at)}</time>
+      <span className="call-when"><time className="num" dateTime={item.at}>{clock(item.at)}</time><small>{item.live ? 'On the line' : item.seconds ? duration(item.seconds) : ''}</small></span>
       <span className="call-who"><Person who={item.patient} fallback="Caller not identified"/>
-        <span className="call-asked">{item.summary ?? (item.asked && '“' + item.asked + '”')}</span></span>
-      <span className="call-tags">
-        {item.live ? <span className="tag live">On the line</span> : <span className={'tag ' + (TONE[item.tone] ?? '')}>{item.outcome}</span>}
-        {item.flags.filter(f => f !== 'urgent' && !(f === 'call back' && item.outcome.includes('hung up'))).map(f => <span key={f} className={'tag noDot ' + (f === 'called again' || f === 'symptom' ? '' : 'wait')}>{FLAG[f] ?? f}</span>)}
-      </span>
-      <span className="call-info">
-        <span>{item.seconds != null ? duration(item.seconds) : ''}</span>
-        <small>{item.language === 'hi' ? 'Hindi' : 'English'}{item.handledBy !== 'Vocura' && ', with ' + personName(item.handledBy)}</small>
-      </span>
+        <small>{item.language === 'hi' ? 'Hindi' : 'English'}{item.handledBy !== 'Vocura' && ', with ' + personName(item.handledBy)}</small></span>
+      <span className="call-want">{item.wanted ?? item.summary ?? (item.asked && '“' + item.asked + '”')}
+        {marks.length > 0 && <span className="call-marks">{marks.map(f => <span key={f} className={'tag noDot' + (f === 'urgent' ? ' urgent' : '')}>{FLAG[f]}</span>)}</span>}</span>
+      <span className="call-came">{item.live && item.now ? <><DidList items={did.filter(d => d.kind === 'done')}/><span className="gist-now"><span>Now</span>{item.now}</span></>
+        : did.length ? <DidList items={did}/> : !item.next?.todo && <span>{item.outcome}</span>}
+        {!item.live && item.next?.todo && <span className="call-todo"><Icon name="alert"/>{item.next.text}</span>}</span>
     </button>
   </li>
 }
 
-export function TranscriptPanel({call, close}: {call: string, close?: () => void}) {
+function TranscriptPanel({call, words, close}: {call: string, words: boolean, close: () => void}) {
+  return <Panel title="Call summary" className="transcript" scrolls aside={<button className="icon-btn" aria-label="Close this call" onClick={close}><Icon name="x"/></button>}>
+    <CallStory call={call} words={words}/>
+  </Panel>
+}
+
+// What the call was about and what came of it. The words themselves stay folded unless somebody came to read them.
+export function CallStory({call, words = false}: {call: string, words?: boolean}) {
   const found = usePoll<Transcript>('/api/staff/calls/' + call + '/transcript', 5000)
   const t = found.data
-  return <Panel title="Call summary" className="transcript" scrolls aside={close && <button className="icon-btn" aria-label="Close this call" onClick={close}><Icon name="x"/></button>}>
+  return <>
     {found.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{found.error}</p>
       : !t ? <p className="muted" role="status">Loading the conversation…</p> : <>
       <div className="transcript-head">
@@ -142,9 +149,9 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
         <Lang code={t.language}/>
       </div>
       {t.summary && <dl className="call-sum">
-        <div><dt>What they wanted</dt><dd>{t.summary.wanted}</dd></div>
-        <div><dt>What happened</dt><dd><ul>{t.summary.did.map(d => <li key={d.text} className={'k-' + d.kind}><Icon name={DID[d.kind]}/><span>{d.text}</span></li>)}</ul></dd></div>
-        <div className={t.summary.next.todo ? 'is-todo' : ''}><dt>{t.summary.next.todo ? 'What to do next' : 'What’s next'}</dt><dd>{t.summary.next.text}</dd></div>
+        <div><dt>Why they called</dt><dd>{t.summary.wanted}</dd></div>
+        <div><dt>What happened</dt><dd><DidList items={t.summary.did}/></dd></div>
+        {t.summary.now ? <div><dt>Now</dt><dd>{t.summary.now}</dd></div> : <div className={t.summary.next.todo ? 'is-todo' : ''}><dt>{t.summary.next.todo ? 'What to do next' : 'What’s next'}</dt><dd>{t.summary.next.text}</dd></div>}
       </dl>}
       {t.notes && t.notes.length > 0 && <section className="call-notes" aria-label="What the caller told us">
         <h3>What the caller told us</h3>
@@ -152,7 +159,7 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
           <span>{n.items.map((item, i) => <span key={i} className={item.replaced ? 'replaced' : ''}
             title={item.replaced ? 'The caller corrected this later' : undefined}>{item.value}</span>)}</span></li>)}</ul>
       </section>}
-      <h3 className="said-title">What was said</h3>
+      <details className="said" open={words}><summary>Read what was said</summary>
       {t.lines.length ? <ol className="convo">{t.lines.map((line, i) => line.who === 'step'
         ? <li key={i} className="convo-step"><span>{line.text}</span><time className="num">{clock(line.at)}</time></li>
         : <li key={i} className={'convo-' + line.who}>
@@ -162,8 +169,9 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
           {line.english && line.english !== line.text && <p className="convo-english">{line.english}</p>}
         </li>)}</ol>
         : <Empty icon="text" title={t.recorded ? 'Nothing was said' : 'No words were recorded'}>{t.endedAt ? 'The call ended before anyone spoke.' : 'What is said appears here as it happens.'}</Empty>}
+      </details>
     </>}
-  </Panel>
+  </>
 }
 
 function Unanswered({items, open}: {items: History['unanswered'] | null, open: (call: string) => void}) {

@@ -83,7 +83,10 @@ class WrongModel(ConnectedCase):
     def test_a_no_is_never_no_preference(self):
         self.offer()
         self.hears("no_preference")
-        self.assertNotIn("yes confirm", self.turn("Actually no, leave it."))
+        reply = self.turn("Actually no, leave it.")
+        self.assertNotIn("yes confirm", reply)
+        self.assertIn("won't book anything", reply)
+        self.assertNotIn("Which day", reply)        # they are done with it: no pushing for another day
         self.assertIsNone(self.offered())
         self.assertEqual(self.booked(), 0)
 
@@ -95,6 +98,17 @@ class WrongModel(ConnectedCase):
                 self.turn("oh hang on it is about the one that I have")
                 self.assertEqual(self.db.execute("SELECT purpose, stage FROM hospital_sessions WHERE call_id=%s",
                                                  (self.call,)).fetchone(), (purpose, "confirm_phone"))
+
+    def test_a_visit_they_already_have_is_not_the_one_being_booked(self):
+        for text, purpose in (("Oh wait, I need to cancel the one I have.", "cancel"), ("please cancel my old appointment first", "cancel"),
+                              ("hold on, cancel the visit we booked last week", "cancel"), ("cancel it, leave it for now", "stopped"),
+                              ("stop, do not cancel the one I have", "stopped")):
+            with self.subTest(text=text):
+                self.number()
+                self.hears("stop", "No problem, I won't book anything.")
+                self.turn(text)
+                self.assertEqual(self.db.execute("SELECT purpose FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone()[0], purpose)
+                self.assertEqual(self.booked(), 0)
 
     def test_a_changed_request_is_acknowledged_before_the_number_is_read_again(self):
         for meaning, words in (("cancel_visit", "help you cancel"), ("move_visit", "help you move"), ("check_visit", "look that up")):

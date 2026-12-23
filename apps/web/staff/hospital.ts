@@ -13,9 +13,9 @@ export type FrontDesk = {id: number, at: string, actor: string, action: string, 
 // What each state of a booked slot means at the desk, in the words the front office uses.
 export const VISIT_STATE: Record<string, {label: string, tone: string}> = {
   booked: {label: 'Expected', tone: ''},
-  arrived: {label: 'In waiting room', tone: 'hos'},
+  arrived: {label: 'Waiting', tone: 'hos'},
   completed: {label: 'Seen', tone: 'live'},
-  'no-show': {label: 'Missed', tone: 'wait'},
+  'no-show': {label: 'Missed', tone: 'alert'},
 }
 
 export const VISIT_TYPE: Record<string, string> = {new: 'New patient', 'follow-up': 'Follow-up', referral: 'Referral'}

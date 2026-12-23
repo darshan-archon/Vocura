@@ -1,5 +1,7 @@
+import os
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import day_wait
@@ -12,7 +14,6 @@ class DayWaitTests(ConnectedCase):
     """A caller wants a full day: Vocura books the nearest time as a backup and moves them when their day opens."""
 
     def test_full_sync_holds_waitlist_lock_before_updating_the_catalogue(self):
-        from unittest.mock import patch
         from psycopg import connect
 
         def catalogue(db):
@@ -88,6 +89,31 @@ class DayWaitTests(ConnectedCase):
         kinds = [k for (k,) in self.db.execute("SELECT kind FROM call_events WHERE call_id=%s ORDER BY seq", (self.call,))]
         self.assertIn("waitlist.joined", kinds)
         self.assertIn("waitlist.moved", kinds)
+
+    def test_a_caller_who_named_a_doctor_is_never_moved_to_another(self):
+        day = self.wanted_day(1)
+        taken = {self.hospital.slots[self.hospital.appointments[a]["slot_id"]]["doctor_id"]: a for a in self.fill(day)}
+        self.assertEqual(set(taken), {1, 2})
+        self.new_call()
+        self.intent.return_value = "book"
+        self.assertIn("Dr Anil Rao has no free time", self.turn(f"Book with Dr Anil Rao on {day:%A}"))
+        self.intent.return_value = "other"
+        self.assertIn("waiting list", self.turn("yes confirm"))
+        number, = self.db.execute("SELECT id FROM day_requests WHERE call_id=%s", (self.call,)).fetchone()
+        self.hospital.cancel(taken[2], None)            # Dr Kavita Iyer has a time: not who they asked for
+        hospital_link.step()
+        day_wait.match(self.db)
+        self.assertEqual(self.request(number)[0], "waiting")
+        self.hospital.cancel(taken[1], None)            # now Dr Rao has one
+        hospital_link.step()
+        day_wait.match(self.db)
+        self.assertEqual(self.request(number)[0], "moved")
+        with patch.dict(os.environ, VOCURA_CONVERSATION_ENGINE="unified"):
+            reply = self.turn("What time was that?")    # still on the line: told that it moved, not just another day
+        self.assertIn("I moved your visit there", reply)
+        self.assertIn("Dr Anil Rao", reply)
+        self.assertIn(f"{day:%A %B %d}", reply)
+        self.assertNotIn("इस उत्तर", hindi.localize(reply))
 
     def test_a_backup_cancelled_by_the_patient_stops_waiting(self):
         day = self.wanted_day(3)

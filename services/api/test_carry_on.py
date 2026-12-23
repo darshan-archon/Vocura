@@ -110,11 +110,23 @@ class CarryOn(ConnectedCase):
     def test_questions_after_booking_are_about_that_visit(self):
         self.offer()
         doctor = "Dr Anil Rao"
-        self.turn("yes")
+        said = [str(self.offered()), self.turn("yes")]
         for text, expected in (("Who am I seeing?", doctor), ("What time was that?", doctor), ("Where do I go?", "Block")):
             with self.subTest(text=text):
-                self.assertIn(expected, self.turn(text))
+                said.append(self.turn(text))
+                self.assertIn(expected, said[-1], said)
         self.assertEqual(self.booked(), 1)
+
+    def test_whether_a_doctor_is_a_man_or_a_woman_comes_from_the_hospital(self):
+        self.new_call(patient=False)
+        self.assertIn("Dr Anil Rao is a male doctor, in General Medicine", self.turn("Is Dr Rao a man or a woman?"))
+        self.assertIn("Dr Kavita Iyer is a female doctor", self.turn("is dr iyer a lady doctor"))
+        self.new_call("hi-IN", patient=False)
+        self.assertRegex(self.turn("डॉ कविता अय्यर लेडी डॉक्टर हैं क्या?"), "अय्यर .*में महिला डॉक्टर हैं")
+        self.db.execute("UPDATE clinics SET clinician_gender=NULL WHERE id='h-rao'")
+        self.new_call(patient=False)
+        self.assertIn("doesn't say whether Dr Anil Rao is a man or a woman", self.turn("Is Dr Rao a man or a woman?"))
+        self.db.execute("UPDATE clinics SET clinician_gender='male' WHERE id='h-rao'")
 
     # details are being taken
     def start(self, words="Book with Dr Anil Rao"):

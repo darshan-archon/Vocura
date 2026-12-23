@@ -73,13 +73,13 @@ Last full run, 23 December 2026:
 
 | What | Result |
 |---|---|
-| API tests | 1,042 on each of the two conversation engines, all pass |
+| API tests | 1,066 on each of the two conversation engines, all pass |
 | Voice service tests | 167, all pass |
-| Hospital service tests | 63, all pass |
+| Hospital service tests | 65, all pass |
 | Browser tests of the patient page and the desk | all pass |
-| 50 callers at once, each booking a visit | 50 booked, no time given twice, half of the replies within 0.16 s |
+| 50 callers at once, each booking a visit | 50 booked, no time given twice, half of the replies within 0.15 s |
 
-The 50 callers were scripts that typed, not people speaking. [Evaluation](docs/EVALUATION.md) says what each number does
+The 50 callers were scripts that typed, not people speaking. [What was tested](docs/EVIDENCE.md) says what each number does
 and does not show.
 
 ## Before real patients
@@ -92,6 +92,6 @@ Vocura is a prototype. A hospital would first need:
 
 ## More
 
-[Evaluation](docs/EVALUATION.md) · [Latest engineering report](docs/V25_REPORT.md) ·
+[What was tested, and what still goes wrong](docs/EVIDENCE.md) · [Evaluation](docs/EVALUATION.md) · [Latest engineering report](docs/V25_REPORT.md) ·
 [Hospital service](docs/HOSPITAL_SYSTEM.md) · [Integration contract](docs/INTEGRATION.md) ·
 [Long operating reference](docs/OPERATIONS.md) · [Settings](.env.example)

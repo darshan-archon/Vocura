@@ -41,7 +41,7 @@ def short_day(value):
 def step(event):
     """One call event in the words staff use, or None for events the transcript leaves out."""
     kind, d = event["kind"], event["detail"]
-    by = d.get("by") or "Staff"
+    by = call_summary.person(d.get("by"))
     match kind:
         case "booking.succeeded":
             what = OPERATIONS.get(d.get("operation"), "Updated")
@@ -88,23 +88,21 @@ def step(event):
         case "handoff.requested":
             return "Asked for staff: " + STAFF_REASONS.get(d.get("reason"), d.get("reason") or "")
         case "handoff.alerted":
-            return "Urgent request added to the staff queue"
+            return None                                 # said by the line above it
         case "handoff.paged":
-            return "First alert sent to the paging service"
+            return "Staff phones alerted"
         case "handoff.repaged":
-            return "Repeat alert sent to the paging service"
+            return "Staff phones alerted again"
         case "handoff.accepted":
-            return f"{by} accepted"
-        case "handoff.joined":
-            return "Staff microphone detected"
+            return f"{by} picked up"
         case "handoff.confirmed":
-            return f"{by} confirmed two-way communication"
+            return f"{by} is talking to them"
         case "handoff.page_failed":
-            return "Paging service did not confirm delivery"
+            return "Could not alert staff phones"
         case "handoff.connection_lost":
             return "The staff connection dropped"
         case "handoff.fallback":
-            return "Request returned to the staff queue"
+            return "Nobody was on the line, so every desk was asked again"
         case "handoff.failed":
             return "The caller hung up before staff answered"
         case "handoff.handback":
@@ -178,7 +176,7 @@ def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
         flags = []
         if urgent:
             flags.append("urgent")
-        if handed and ended and not joined and not resolved:
+        if handed and ended and not joined and not resolved and (call not in told or told[call]["next"]["todo"]):
             flags.append("call back")
         if "knowledge.abstained" in kinds or "knowledge.conflict" in kinds:
             flags.append("unanswered")
@@ -192,7 +190,8 @@ def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
             "call": call, "at": opened.isoformat(), "seconds": round((closed - opened).total_seconds()) if closed else None,
             "live": closed is None, "language": "hi" if language == "hi-IN" else "en", "channel": channel,
             "patient": who.get(call), "asked": first, "summary": told[call]["line"] if call in told else None,
-            "todo": told[call]["next"]["todo"] if call in told else False, "outcome": words, "tone": tone, "flags": flags,
+            "todo": told[call]["next"]["todo"] if call in told else False,
+            **({k: told[call][k] for k in ("wanted", "did", "next", "now")} if call in told else {}), "outcome": words, "tone": tone, "flags": flags,
             "handledBy": accepted or ("Staff" if joined else "Vocura"),
             "reason": STAFF_REASONS.get(reason, reason) if handed else None,
             "turns": turns, "instant": instant, "ms": int(ms) if ms is not None else None})

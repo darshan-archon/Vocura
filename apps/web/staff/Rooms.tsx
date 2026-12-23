@@ -7,7 +7,7 @@ import {deptClass, VISIT_TYPE, type DayBook, type Doctor, type Visit} from './ho
 // few visits; the appointments page shows the whole day.
 
 type State = 'seen' | 'waiting' | 'expected' | 'late' | 'missed'
-const LABEL: Record<State, string> = {seen: 'Seen', waiting: 'In waiting room', expected: 'Expected', late: 'Not here yet', missed: 'Missed'}
+const LABEL: Record<State, string> = {seen: 'Seen', waiting: 'Waiting', expected: 'Expected', late: 'Not here yet', missed: 'Missed'}
 const TONE: Record<State, string> = {seen: 'live', waiting: 'wait', expected: '', late: 'wait', missed: 'alert'}
 
 export function stateOf(starts: string, visit: Visit, now: string): State {

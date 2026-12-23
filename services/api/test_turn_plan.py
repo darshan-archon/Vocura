@@ -61,6 +61,16 @@ class Reading(unittest.TestCase):
         self.assertEqual(goal.ref, "first")
         self.assertTrue(goal.day, plan.goals)
 
+    def test_a_named_doctor_man_or_woman(self):
+        for text, doctor in (("Is Dr Rao a man or a woman?", 1), ("is dr shah a lady doctor", 3), ("Is Dr Iyer female?", 2),
+                             ("डॉ शाह लेडी डॉक्टर हैं क्या?", 3), ("Dr Shah lady doctor hain kya?", 3)):
+            with self.subTest(text=text):
+                plan = tp.read_words(text, ROWS, {})
+                self.assertEqual([(g.kind, g.subject, g.prop) for g in plan.goals], [("directory", f"doctor:{doctor}", "gender")])
+                self.assertEqual(plan.residue, [])
+        plan = tp.read_words("is Dr Shah free on friday, my wife wants a lady doctor", ROWS, {})
+        self.assertIn("availability", plan.kinds())
+
     def test_gender_reference_to_listed_doctors(self):
         plan = tp.read_words("is the lady doctor free on friday?", ROWS, {"listed": [1, 2]})
         goal = next(g for g in plan.goals if g.kind == "availability")

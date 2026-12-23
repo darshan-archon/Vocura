@@ -141,6 +141,13 @@ class NothingMadeUp(unittest.TestCase):
             with self.subTest(asked=asked):
                 self.assertNotEqual(self.reply(asked, answer, language)[1], "model")
 
+    def test_hindi_is_understood_by_the_model_but_never_written_by_it(self):
+        for kind, line in orchestrator.CONVERSE_HI.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(self.reply("आपके यहाँ दो घंटे बैठना पड़ा।", json.dumps({"kind": kind}), "hi-IN"),
+                                 (line or orchestrator.say("help_fallback", "hi-IN"), "model"))
+        self.assertEqual(self.reply("कुछ भी", '{"kind": "poem"}', "hi-IN")[0], orchestrator.say("help_fallback", "hi-IN"))
+
     def test_saying_so_and_asking_back_are_both_fine(self):
         for asked, answer in (("Who won the match?", "I'm sorry, I can only help with the hospital."),
                               ("What about the other thing?", "Which one do you mean?"),

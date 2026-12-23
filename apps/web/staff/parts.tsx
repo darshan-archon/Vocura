@@ -1,10 +1,7 @@
-import React, {useMemo, useState} from 'react'
+import React, {useState} from 'react'
 import {Icon, type IconName} from '../ui/Icons'
-import {clock} from '../lib/time'
-import {useLive, type ActiveCall, type Booking, type Caller} from './data'
-import {usePoll} from './poll'
-import type {FrontDesk} from './hospital'
-import {LANGUAGE, say, type Actor} from './words'
+import {useLive, type ActiveCall, type Booking, type Brief, type Caller, type Did} from './data'
+import {LANGUAGE} from './words'
 
 export function Panel({title, aside, children, id, className, count, scrolls}: {title: string, aside?: React.ReactNode, children: React.ReactNode,
   id?: string, className?: string, count?: number | null, scrolls?: boolean}) {
@@ -35,20 +32,24 @@ export function Lang({code}: {code?: string}) {
   return <span className="lang-tag" lang={hindi ? 'hi' : 'en'}>{LANGUAGE[code] ?? code}</span>
 }
 
-// Where the call is in its journey, from the API's stage label. Purely a reading aid for the stage text beside it.
-const JOURNEY = ['Greeting', 'Details', 'Confirming', 'Done']
-function journeyOf(stage: string) {
-  if (/confirmed|complete|cancelled/i.test(stage)) return 3
-  if (/confirmation/i.test(stage)) return 2
-  if (/Registration|verification|review|messages|desk|check-in|status|follow-up|recovery/i.test(stage)) return 1
-  return 0
+const DID: Record<Did['kind'], IconName> = {done: 'check', staff: 'person', open: 'alert', quiet: 'info'}
+// What came of a call, one short line each: a tick for done, an alert for something left open.
+export function DidList({items}: {items: Did[]}) {
+  return items.length ? <ul className="did">{items.map(d => <li key={d.text} className={'k-' + d.kind}><Icon name={DID[d.kind]}/><span>{d.text}</span></li>)}</ul> : null
+}
+
+// The same few lines wherever a call is on screen while it is going on, so nobody has to ask or open anything.
+export function CallBrief({brief, now = true}: {brief?: Brief | null, now?: boolean}) {
+  if (!brief) return null
+  return <div className="gist"><p className="gist-want">{brief.wanted}</p>
+    <DidList items={brief.did.filter(d => !d.handoff && (d.kind === 'done' || d.kind === 'open'))}/>
+    {now && brief.now && <p className="gist-now"><span>Now</span>{brief.now}</p>}</div>
 }
 
 function CallRow({item}: {item: ActiveCall}) {
   const {accept, connection, joining, setTimeline, handback, queueStatus} = useLive()
   const busy = connection.joined || joining !== null
   const staff = item.stage === 'Staff handoff'
-  const step = journeyOf(item.stage)
   const mine = connection.call === item.call && connection.joined
   const name = item.patient?.name ?? 'caller'
   return <li className={'callrow' + (staff ? ' staff' : '') + (mine ? ' mine' : '')} data-call={item.call}>
@@ -56,8 +57,7 @@ function CallRow({item}: {item: ActiveCall}) {
     <div className="callrow-main">
       <div className="callrow-top"><Person who={item.patient}/><Lang code={item.language}/>
         {mine && <span className="tag live">{connection.mode === 'listen' ? 'You are listening' : 'You are speaking'}</span>}</div>
-      <div className="callrow-stage"><span className={staff ? 'stage-staff' : ''}>{item.resolved ? 'Outcome recorded' : staff ? 'Checking handoff status…' : item.stage}</span>
-        {!staff && <span className="journey" aria-hidden="true">{JOURNEY.map((label, i) => <i key={label} className={i <= step ? 'on' : ''} title={label}/>)}</span>}</div>
+      {item.brief ? <CallBrief brief={item.brief}/> : <p className="gist-now">{staff ? 'With staff' : item.stage}</p>}
     </div>
     <div className="callrow-acts">
       {!busy && !staff && !item.resolved && !queueStatus && <div className="supervise">
@@ -66,7 +66,7 @@ function CallRow({item}: {item: ActiveCall}) {
         <button className="btn sm" title="Talk to the caller yourself. The automated receptionist goes quiet." onClick={() => void accept(item.call, 'takeover')}><Icon name="take"/>Take over</button>
       </div>}
       {item.resolved && !busy && <button className="btn sm go" onClick={() => void handback(item.call)}><Icon name="back"/>Hand back to the receptionist</button>}
-      <button className="btn sm quiet" aria-label={'What has happened on the call with ' + name} onClick={() => setTimeline(item.call)}><Icon name="clock"/>What happened so far</button>
+      <button className="linkish" aria-label={'Read the call with ' + name} onClick={() => setTimeline(item.call)}>Read the call</button>
     </div>
   </li>
 }
@@ -78,33 +78,6 @@ export function CallList({calls}: {calls: ActiveCall[] | null}) {
   if (!calls.length) return <p className="quiet-line"><Icon name="phone"/>The line is free. Calls show here while they are happening.</p>
   return <><ul className="calllist">{calls.map(item => <CallRow key={item.call} item={item}/>)}</ul>
     <p className="muted hint">Listening keeps your microphone off. Taking over lets you speak and quiets the automated receptionist.</p></>
-}
-
-type Line = {key: string, at: string, actor: Actor, text: string, who?: Caller | FrontDesk['patient'], call?: string, by?: string}
-
-// One feed for the whole hospital: what Vocura did on calls, what staff did here, and what hospital staff did in the
-// hospital system. The colour of each line says who acted.
-export function Activity({limit = 12, front}: {limit?: number, front?: FrontDesk[] | null}) {
-  const {events, setTimeline} = useLive()
-  const vocura = useMemo(() => events.map(event => {
-    const said = say(event)
-    return said && {key: 'e' + event.seq, at: event.at, actor: said[0], text: said[1], call: event.call} as Line
-  }).filter((line): line is Line => Boolean(line)), [events])
-  const desk: Line[] = (front ?? []).map(row => ({key: 'h' + row.id, at: row.at, actor: 'hospital', text: row.words + (row.patient ? '' : ' ' + row.detail),
-    who: row.patient, by: row.actor}))
-  const lines = [...vocura, ...desk].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, limit)
-  const calls = [...new Set(lines.map(line => line.call).filter(Boolean))].sort()
-  const names = usePoll<Record<string, Caller>>(calls.length ? '/api/staff/desk/callers?' + calls.map(c => 'call=' + c).join('&') : null)
-  if (!lines.length) return <Empty icon="wave" title="Nothing has happened yet">Bookings, answers, handoffs and changes made in the hospital system appear here as they happen.</Empty>
-  return <ol className="feed">{lines.map(line => {
-    const who = line.who ?? (line.call ? names.data?.[line.call] : undefined)
-    return <li key={line.key} className={'by-' + line.actor} data-call={line.call}>
-      <time className="num" dateTime={line.at}>{clock(line.at)}</time>
-      <div><p className="feed-text">{line.text}</p>
-        <p className="feed-who">{who && <Person who={who}/>}
-          <span className="feed-actor">{line.actor === 'ai' ? 'Vocura' : line.actor === 'hospital' ? 'Hospital staff' + (line.by ? ', ' + line.by : '') : line.actor === 'staff' ? 'Staff' : 'Routing'}</span>
-          {line.call && <button className="linkish" onClick={() => setTimeline(line.call!)}>Call details</button>}</p></div>
-    </li>})}</ol>
 }
 
 export const VISIT_TONE: Record<string, string> = {'Waiting': 'wait', 'In progress': 'ai', 'Completed': 'live'}

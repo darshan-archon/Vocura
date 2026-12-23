@@ -9,11 +9,15 @@ live callers out of the model's memory (main.keep_warm).
     did      [{"text": "Booked Dr Kavita Iyer (General Medicine) for Wed 23 Dec, 9:30 am", "kind": "done"}, ...]
     next     {"text": "Call them back. They hung up before staff answered.", "todo": True}
     line     the one line a list shows
+    now      while they are on the line: "Giving their mobile number"
     words    the caller's own sentence that says most, if there is one
 """
 from collections import defaultdict
+from contextlib import nullcontext
 from datetime import datetime
 from zoneinfo import ZoneInfo
+
+import psycopg
 
 INDIA = ZoneInfo("Asia/Kolkata")
 
@@ -26,7 +30,8 @@ TOPIC = {"payment_methods": "how to pay", "consultation_fee": "the consultation 
 DEPARTMENT = {"general": "General Medicine", "eye": "Ophthalmology", "child": "Paediatrics", "bone": "Orthopaedics",
               "ent": "ENT", "skin": "Dermatology"}
 WANT = {"book": "to book a visit", "cancel": "to cancel a visit", "reschedule": "to move a visit",
-        "check": "to check a visit", "bill": "to know about a bill", "report": "to know about a lab report"}
+        "check": "to check a visit", "bill": "to know about a bill", "report": "to know about a lab report",
+        "queue": "to know their place in the queue"}
 UNANSWERED = {"unavailable", "blocked"}
 ASKED_BACK = {"clarify", "open", "pending"}  # raised, but not answered on the call
 WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "Urgent",
@@ -40,6 +45,11 @@ WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "U
        "Clinical question for staff": "Had a medical question for staff",
        "Audio check unanswered": "The line went quiet", "Unclear response to audio check": "The line was unclear",
        "Repeated unclear speech": "The line was unclear", "Needs staff assistance": "Needed a person"}
+STEP = {"phone": "Giving their mobile number", "confirm_phone": "Checking their mobile number", "dob": "Giving their date of birth",
+        "who": "Saying which family member it is for", "name": "Giving their name", "confirm_name": "Checking their name",
+        "new_dob": "Registering as a new patient", "code": "Reading out the code we texted",
+        "move": "Choosing a new time for the visit", "cancel": "Confirming the cancellation"}
+CHOOSING = {"department": "Choosing a department", "doctor": "Choosing a doctor"}
 GREETINGS = {"hello", "hi", "hey", "yes", "no", "ok", "okay", "thanks", "thank", "bye", "namaste", "नमस्ते", "हाँ", "हां", "नहीं"}
 
 
@@ -102,7 +112,56 @@ def quoted(turns):
     return next((text for text, detail in said if detail.get("symptom") and text in real), real[0] if real else "")[:220]
 
 
-def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None, live=False, doctors=None, now=None):
+def doing(turns, bookings, session, handoff, offer, choice):
+    """What the caller is doing at this moment, for staff who look at the call or pick it up."""
+    if handoff and not handoff.get("resolved"):
+        return f"Talking to {person(handoff.get('owner'))}" if handoff.get("joined") else "Waiting for staff to pick up"
+    if offer:
+        return "Deciding on " + ", ".join(filter(None, [offer.get("doctor"), day_time(offer["starts"])]))
+    if session and session.get("stage") in STEP:
+        return STEP[session["stage"]]
+    if any(not b["cancelled"] for b in bookings):
+        return "Visit booked, still talking"
+    return CHOOSING.get(choice) or ("Asking questions" if turns else "Just connected")
+
+
+def day(value):
+    try:
+        value = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    return f"{value:%a} {value.day} {value:%b}"
+
+
+def calling_back(events):
+    """(what happened, its kind, what is left to do) for a call-back or a message left on this call, or None."""
+    trail = [(kind.split(".", 1)[1], data) for kind, data in events if kind.startswith("callback.") and kind != "callback.noted"]
+    if not trail:
+        return None
+    last, data = trail[-1]
+    number = any(d.get("number") for _, d in trail)
+    who = person(next((d["by"] for _, d in reversed(trail) if d.get("by")), None))
+    if last == "completed":
+        return (f"{who} called them back" if data.get("result") == "reached" else f"{who} read their message", "staff", None)
+    if last == "unreachable":
+        return "Called back, could not reach them", "quiet", None
+    if last == "cancelled":
+        return "The call back was cancelled", "quiet", None
+    if last == "attempted":
+        return "Called back, no answer yet", "open", "Try calling them again."
+    if not number:
+        return "Left a message for staff", "done", "Read the message they left. It is on the home page."
+    return ("Left a message for staff and a number" if data.get("source") == "handoff" else
+            "Asked for a call back" if last == "requested" else f"{who} is calling them back"), "open", "Call them back. It is on the home page."
+
+
+def person(username):
+    """A sign-in name as staff say it: arun.demo is Arun."""
+    return username.split(".")[0].replace("_", " ").title() if username else "Staff"
+
+
+def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None, live=False, doctors=None, now=None,
+          offer=None, choice=None):
     """The summary of one call from its rows. Pure, so it can be tested without a database."""
     doctors, now = doctors or {}, now or datetime.now(INDIA).replace(tzinfo=None)
     kinds = {kind for kind, _ in events}
@@ -134,15 +193,18 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
     loose = [m for m in dict.fromkeys(loose) if m not in asked + missed]
     sentences = []
     if asked or missed or loose:
-        sentences.append("Asked about " + listed(asked + missed + loose) + ".")
+        sentences.append(("Asking about " if live else "Asked about ") + listed(asked + missed + loose) + ".")
     if wants:
-        sentences.append("Wanted " + listed([WANT[w] for w in wants]) + ".")
-    if not sentences and words:
+        sentences.append(("Wants " if live else "Wanted ") + listed([WANT[w] for w in wants]) + ".")
+    alarm = handoff and handoff.get("urgent") and (handoff.get("said") or words)
+    if alarm:                                        # what they said that needed someone comes before anything they asked
+        sentences.insert(0, "They said " + quote(alarm))
+    elif not sentences and words:
         sentences.append("They said " + quote(words))
 
     did, visit, line = [], None, ""
-    def done(text, kind="done"):
-        did.append({"text": text, "kind": kind})
+    def done(text, kind="done", **more):
+        did.append({"text": text, "kind": kind, **more})
 
     for kind, data in events:
         if kind == "hospital.registered" and data.get("created"):
@@ -166,7 +228,7 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
         line = text
     for kind, data in events:
         if kind == "waitlist.joined":
-            done(f"Put on the waiting list for {data.get('wanted')}")
+            done(f"Put on the waiting list for {day(data.get('wanted') or '')}")
         elif kind == "waitlist.moved":
             visit = data.get("slot") or visit
             done(f"A time opened on the day they wanted. Moved to {day_time(data.get('slot') or '')}")
@@ -183,23 +245,30 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
     if "hospital.verification_failed" in kinds and "hospital.identified" not in kinds:
         done("Could not confirm who they are", "open")
 
-    todo = None
+    ring, todo = calling_back(events), None
     if handoff:
         urgent, joined, ended, resolved, owner, reason = (handoff.get(k) for k in ("urgent", "joined", "ended", "resolved", "owner", "reason"))
         why = "Urgent" if urgent else WHY.get(reason, reason or "Needed a person")
         settled = visit and reason in ("Audio check unanswered", "Unclear response to audio check") and not urgent
+        note = "" if ring else (handoff.get("note") or "").strip().rstrip(".")
         if joined:
-            done(f"{why}. {owner or 'Staff'} spoke with them", "staff")
+            done(f"{why}. {person(owner)} spoke with them", "staff", handoff=True)
+            if note:
+                done(note, handoff=True)
         elif resolved:
-            done(f"{why}. Staff followed up afterwards", "staff")
+            done(f"{why}. {note or 'Staff followed up afterwards'}", "staff", handoff=True)
         elif settled:
-            done(f"{why} after the visit was booked", "quiet")
+            done(f"{why} after the visit was booked", "quiet", handoff=True)
         elif ended:
-            done(f"{why}. They hung up before staff answered", "open")
-            todo = "Call them back. They hung up before staff answered."
+            reach = handoff.get("reach", True)
+            done(f"{why}. They hung up before staff answered" + ("" if reach else " and left no number"), "open", handoff=True)
+            todo = "Call them back. They hung up before staff answered." if reach else None
         else:
-            done(f"{why}. Waiting for staff", "open")
+            done(f"{why}. Waiting for staff", "open", handoff=True)
             todo = "Someone needs to pick up this call."
+    if ring:
+        done(ring[0], ring[1])
+        todo = todo or ring[2]
     if not todo and "booking.unknown" in kinds and "booking.reconciled" not in kinds and not visit:
         todo = "Check the hospital book. We could not confirm whether the booking went through."
     if not did:
@@ -220,10 +289,11 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
 
     if not line:
         open_item = next((d["text"] for d in did if d["kind"] in ("open", "staff") and handoff), "")
-        about = quote(words) if sentences and sentences[0].startswith("They said") else sentences[-1 if wants else 0] if sentences else ""
+        about = quote(alarm or words) if sentences and sentences[0].startswith("They said") else sentences[-1 if wants else 0] if sentences else ""
         line = " ".join(filter(None, [about, open_item])) or did[0]["text"]
-    return {"call": str(call), "wanted": " ".join(sentences) or "They did not say anything we could make out.", "did": did,
-            "next": following, "line": line.rstrip("."), "words": words or None}
+    silent = "Has not said what they need yet." if live else "They did not say anything we could make out."
+    return {"call": str(call), "wanted": " ".join(sentences) or silent, "did": did,
+            "now": doing(turns, bookings, session, handoff, offer, choice) if live else None, "next": following, "line": line.rstrip("."), "words": words or None}
 
 
 def summaries(db, calls):
@@ -243,15 +313,30 @@ def summaries(db, calls):
             c.department, c.clinician FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
             WHERE b.call_id=ANY(%s::uuid[]) ORDER BY b.starts""", (calls,)):
         bookings[call].append({"starts": starts, "cancelled": cancelled, "department": department, "doctor": doctor})
-    sessions = {r[0]: {"purpose": r[1], "change_ref": r[2], "changed_to": r[3], "cancelled": r[4]} for r in db.execute(
-        """SELECT call_id::text, purpose, change_ref, changed_to, cancelled FROM hospital_sessions
+    sessions = {r[0]: {"purpose": r[1], "change_ref": r[2], "changed_to": r[3], "cancelled": r[4], "stage": r[5]} for r in db.execute(
+        """SELECT call_id::text, purpose, change_ref, changed_to, cancelled, stage FROM hospital_sessions
            WHERE call_id=ANY(%s::uuid[])""", (calls,))}
-    handoffs = {r[0]: {"urgent": r[1], "joined": r[2], "ended": r[3], "resolved": r[4], "owner": r[5], "reason": r[6]} for r in db.execute(
+    handoffs = {r[0]: {"urgent": r[1], "joined": r[2], "ended": r[3], "resolved": r[4], "owner": r[5], "reason": r[6],
+                      "note": r[7], "said": r[8], "reach": r[9]} for r in db.execute(
         """SELECT call_id::text, triage_at IS NOT NULL, confirmed_at IS NOT NULL, ended_at IS NOT NULL, resolved_at IS NOT NULL,
-             accepted_by, reason FROM handoffs WHERE call_id=ANY(%s::uuid[])""", (calls,))}
+             accepted_by, reason, CASE WHEN resolution LIKE 'Removed%%' THEN NULL ELSE resolution END,
+             (SELECT t.said FROM turns t WHERE t.call_id=h.call_id AND t.said<>'' AND t.said !~ '^\(|•' AND t.at <= h.triage_at + interval '2 seconds'
+              ORDER BY t.at DESC LIMIT 1),
+             EXISTS (SELECT 1 FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id
+                     WHERE c.id=h.call_id AND (s.phone IS NOT NULL OR c.his_patient IS NOT NULL))
+           FROM handoffs h WHERE call_id=ANY(%s::uuid[])""", (calls,))}
     return {call: build(call, turns=turns[call], events=events[call], bookings=bookings[call], session=sessions.get(call),
-                        handoff=handoffs.get(call), live=closed is None, doctors=doctors)
-            for call, closed in db.execute("SELECT id::text, closed_at FROM calls WHERE id=ANY(%s::uuid[])", (calls,))}
+                        handoff=handoffs.get(call), live=closed is None, doctors=doctors, choice=choice,
+                        offer={"starts": offered, "doctor": doctor} if offered else None)
+            for call, closed, choice, offered, doctor in db.execute("""SELECT c.id::text, c.closed_at, c.doctor_choice,
+                CASE WHEN c.offer_expires_at > now() THEN c.offered END, k.clinician
+                FROM calls c LEFT JOIN clinics k ON k.id=c.clinic WHERE c.id=ANY(%s::uuid[])""", (calls,))}
+
+
+def briefs(calls, db=None):
+    """What staff need the moment they look at a call or pick it up."""
+    with nullcontext(db) if db else psycopg.connect() as db:
+        return {call: {k: s[k] for k in ("wanted", "did", "now")} for call, s in summaries(db, calls).items()}
 
 
 def recap(db, call, lang):

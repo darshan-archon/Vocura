@@ -44,19 +44,20 @@ try {
       // The desk's event stream: an open response the fixture writes call events into.
       if (String(url).includes('/api/staff/events'))
         return new Response(new ReadableStream({start(controller) { feed = controller }}), {headers: {'Content-Type': 'text/event-stream'}})
-      const call = String(url).match(/staff\/calls\/([^/]+)\/timeline$/)?.[1]
+      const call = String(url).match(/staff\/calls\/([^/]+)\/transcript$/)?.[1]
       if (!call) return original(url, options)
       const version = id
       // Resolve a superseded request explicitly, even if its caller already aborted.
       if (holds.has(call)) await new Promise(done => holds.set(call, done))
-      return Response.json({call, events: [], fields: {intake: null, returnPurpose: call + '-' + version}})
+      return Response.json({call, at: null, endedAt: null, language: 'en', channel: 'web', patient: null, recorded: true, lines: [],
+        summary: {wanted: call + '-' + version, did: [], now: null, next: {text: 'Nothing left to do.', todo: false}}})
     }
   })
   await page.goto(server.resolvedUrls.local[0] + 'staff')
   await page.waitForFunction(() => window.fixture.ready())
   const a = 'aaaaaaaa', b = 'bbbbbbbb'
-  const panel = page.getByRole('complementary', {name: 'Call timeline'})
-  const select = call => page.locator(`.hlist li[data-call="${call}"]`).first().getByRole('button', {name: /What (has )?happened/}).dispatchEvent('click')  // the open drawer covers the list
+  const panel = page.getByRole('complementary', {name: 'This call'})
+  const select = call => page.locator(`.hlist li[data-call="${call}"]`).first().getByRole('button', {name: /^Read the call/}).dispatchEvent('click')  // the open drawer covers the list
   const hasVersion = (call, seq) => panel.getByText(call + '-' + seq, {exact: true}).waitFor()
   await page.evaluate(([a, b]) => { window.fixture.emit(a); window.fixture.emit(b) }, [a, b])
   await select(a)
@@ -80,7 +81,7 @@ try {
   await hasVersion(b, 53)
   await page.evaluate(call => window.fixture.emit(call), b)
   await hasVersion(b, 54)
-  await panel.getByRole('button', {name: 'Close timeline'}).click()
+  await panel.getByRole('button', {name: 'Close this call'}).click()
 
   const call = '44444444-4444-4444-8444-444444444444'
   const actions = []

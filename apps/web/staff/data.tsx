@@ -13,6 +13,9 @@ export type Booking = {reference: string, slot: string, visitType: string | null
 export type CallEvent = {seq: number, call: string, kind: string, at: string, detail: Record<string, unknown>}
 // Who is on a call: the hospital patient once identified (name and MRN), or the name a new caller gave.
 export type Caller = {name: string, mrn?: string, id?: number, new?: boolean} | null
+// What staff need the moment they look at a call: what the caller wants, what is done, what they are doing now.
+export type Did = {text: string, kind: 'done' | 'staff' | 'open' | 'quiet', handoff?: boolean}
+export type Brief = {wanted: string, did: Did[], now: string | null}
 export type HandoffEvent = {kind: string, at: string, detail: Record<string, string | boolean>}
 async function communicate(call: string, attempt: string, action: string) {
   const res = await fetch('/api/staff/handoffs/' + call + '/communication', {
@@ -25,8 +28,8 @@ const session = {'X-Desk-Session': crypto.randomUUID()}
 export const alertKey = (item: Handoff) => [item.call,item.urgency,item.attempt].join('/')
 export type Handoff = {attempt?: string, confirmed?: boolean, waiting?: boolean, call: string, reason: string, state: string, urgency: string, summary: string, owner: string | null,
   context: Record<string, string>, canAccept: boolean, canResolve: boolean, history: HandoffEvent[], ended?: boolean,
-  patient?: Caller, lastSaid?: string[], repeatAfter?: number, phonesAfter?: number}
-export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean, patient?: Caller}
+  patient?: Caller, brief?: Brief | null, number?: string | null, lastSaid?: string[], repeatAfter?: number, phonesAfter?: number}
+export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean, patient?: Caller, brief?: Brief | null}
 export type Mode = 'listen' | 'join' | 'takeover'
 export type Connection = {playback?: boolean, attempt?: string, call: string | null, mode: Mode | 'handoff' | null, state: string, microphone: boolean | null, joined: boolean}
 
@@ -71,7 +74,7 @@ type Live = {
   leave: () => void
   toggleMicrophone: () => Promise<void>
   handback: (call: string) => Promise<void>
-  resolve: (call: string, note: FormDataEntryValue | null) => Promise<boolean>
+  resolve: (call: string, note: string, callBack?: {phone?: string}) => Promise<'saved' | 'number' | 'failed'>
   clearError: () => void
   clearConnection: () => void
   stageOf: (item: Handoff) => string
@@ -359,15 +362,16 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     else { setError(''); setConnection(c => ({...c, state: 'Returned to Vocura'})) }
   }, [])
 
-  const resolve = useCallback(async (call: string, note: FormDataEntryValue | null) => {
+  const resolve = useCallback(async (call: string, note: string, callBack?: {phone?: string}) => {
     try {
-      const res = await fetch('/api/staff/handoffs/' + call + '/resolve', {method: 'POST', signal: AbortSignal.timeout(10000), headers: {...session, 'Content-Type': 'application/json'}, body: JSON.stringify({note})})
+      const res = await fetch('/api/staff/handoffs/' + call + '/resolve', {method: 'POST', signal: AbortSignal.timeout(10000), headers: {...session, 'Content-Type': 'application/json'}, body: JSON.stringify({note, ...(callBack && {call_back: true, ...callBack})})})
+      if (res.status === 422 && callBack) return 'number'       // nobody gave a number on the call, so ask for one
       if (!res.ok) throw Error()
       if (connection.call === call && connection.attempt) savedAttempt.current = connection.attempt
       setHandoffs(old => old?.filter(i => i.call !== call) ?? old)
       wakeQueue.current()
-      return true
-    } catch { setError('Saving the outcome failed. Refresh and retry.'); return false }
+      return 'saved'
+    } catch { setError('Saving the outcome failed. Refresh and retry.'); return 'failed' }
   }, [connection.call, connection.attempt])
 
   const value = useMemo<Live>(() => ({

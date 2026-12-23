@@ -898,6 +898,8 @@ def read_words(text, catalogue, context):
             part, _ = _sentence_goals(part, [])
             if not part.strip():
                 continue
+            if len(goals) > first_goal and goals[-1].prop == "gender" and len(part.split()) <= 3 and (FEMALE.search(part) or MALE.search(part)):
+                continue                # "... or a woman?": the other half of the same question
             missing = next((k for k, rx in NOT_OFFERED_RX.items() if rx.search(part)), "")
             if missing:
                 goals.append(Goal("directory", "unknown:" + missing, "list"))
@@ -912,7 +914,7 @@ def read_words(text, catalogue, context):
             if ref == "pronoun" and WHAT_TO_BRING.search(c.text) and not PROVIDER.search(c.text):
                 ref = ""   # "what should he bring with him?": he is the patient, not a doctor just listed
             sex = "female" if FEMALE.search(part) else "male" if MALE.search(part) else ""
-            if sex and (c.depts and PROVIDER.search(part) or listed and (PROVIDER.search(part) or ref == "pronoun")):
+            if sex and not c.doctors and (c.depts and PROVIDER.search(part) or listed and (PROVIDER.search(part) or ref == "pronoun")):
                 ref = ref if ref and ref != "pronoun" else sex
             made = []
             day, period = when(part)
@@ -955,6 +957,8 @@ def read_words(text, catalogue, context):
                     kind, prop = "directory", "list"
                 common = dict(count=wanted, day=day, period=period, ref=ref if not c.doctors else "")
                 if c.doctors:
+                    if kind == "directory" and sex:             # "is Dr Mehta a man or a woman?": on the hospital's list
+                        prop, c.residue = "gender", [w for w in c.residue if not (FEMALE.search(w) or MALE.search(w))]
                     made.extend(Goal(kind, f"doctor:{doc}", prop, **common) for doc in c.doctors)
                 elif c.depts and ref in {"female", "male"}:
                     made.extend(Goal(kind, f"dept:{code}", prop, **common) for code in c.depts)

@@ -60,7 +60,7 @@ def correct(db, call, archive, *, attempt=None):
         # Only an elective, unclaimed request is retractable. Do not restore
         # a stale offer, confirmation or permission. Retain the audit trail.
         db.execute("""UPDATE handoffs SET resolved_at=clock_timestamp(),
-            resolution='Caller withdrew voluntary request before staff acceptance'
+            resolution='The caller no longer needed a person'
             WHERE call_id=%s""", (call,))
         if not archive(db, call):
             raise RuntimeError("Handoff changed while locked")

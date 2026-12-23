@@ -1,9 +1,9 @@
-import {Fragment, useEffect, useState} from 'react'
+import {useEffect, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {clock, elapsed} from '../lib/time'
 import {personName} from '../lib/auth'
 import {useLive, type Handoff} from './data'
-import {Lang, Person} from './parts'
+import {CallBrief, Lang, Person} from './parts'
 import {whyStaff} from './words'
 
 export function Ticker({since, prefix = ''}: {since?: string, prefix?: string}) {
@@ -14,29 +14,13 @@ export function Ticker({since, prefix = ''}: {since?: string, prefix?: string}) 
   return <span className="ticker num" title="Time since the caller asked for staff">{prefix}{elapsed(start, now)}</span>
 }
 
-const REDACTED: Record<string, string> = {
-  '(date of birth)': 'Date of birth hidden', '(phone number)': 'Phone response hidden',
-  '(code)': 'Code hidden', '(number)': 'Number hidden', '(date)': 'Date hidden', '(email)': 'Email hidden',
-}
-
-const STEPS = ['Queued', 'Accepted', 'Joining', 'Joined']
-const REACHED: Record<string, number> = {requested: 0, accepted: 1, joined: 3}
-export function Steps({item, stage}: {item: Handoff, stage: string}) {
-  const steps = STEPS
-  const bad = stage === 'Failed or timed out' || stage === 'Connection lost'
-  const reachedFull = Math.max(-1, ...item.history.map(event => REACHED[event.kind] ?? -1))
-  // the last shown step the server has confirmed (-1: none yet)
-  const reached = steps.filter(step => STEPS.indexOf(step) <= reachedFull).length - 1
-  const at = bad ? (stage === 'Connection lost' ? steps.length - 1 : Math.min(reached + 1, steps.length - 1)) : Math.max(0, steps.indexOf(stage))
-  const parts = steps.map((step, i) => ({
-    label: bad && i === at ? stage : step === 'Queued' ? 'Waiting' : step,
-    state: bad && i === at ? 'bad' : i < at || (!bad && stage === 'Joined') ? 'done' : i === at && !bad ? 'now' : '',
-  }))
-  const prefix: Record<string, string> = {done: 'Completed: ', now: 'Current: ', bad: 'Problem: ', '': 'Pending: '}
-  return <ol className="steps-line" role="status" aria-label="Takeover progress">{parts.map((part, i) =>
-    <Fragment key={i}><li className={part.state || undefined} aria-current={part.state === 'now' ? 'step' : undefined}>
-      <span className="sr">{prefix[part.state]}</span><i aria-hidden="true">{part.state === 'done' ? <Icon name="check"/> : part.state === 'bad' ? <Icon name="x"/> : null}</i>{part.label}</li></Fragment>)}</ol>
-}
+// An answer that was only a number, a date or a code is hidden, so there is nothing in it to read.
+const PRIVATE = /^(\((date of birth|phone number|code|number|date|email)\)|•{6}\d{4})$/
+// Said by the desk itself when it passes a call on; the brief above says the same thing better.
+const ROUTINE = /^(Returning )?[Cc]aller was /
+const FACTS = ['Caller role', 'Authorized access', 'Arrival assistance']
+// How a call ends, in one press. Nobody has to write a note.
+const ENDED = ['Sorted out on the call', 'Booked or changed a visit']
 
 // Who has been told about an urgent caller, and what happens next if nobody answers. Read from the handoff's own
 // events, so it shows what really happened rather than what should have. Every desk is alerted at once; phones are
@@ -78,15 +62,14 @@ export function Ladder({item, phones, privateScreen}: {item: Handoff, phones: bo
     <b>{step.label}</b><small className="num">{step.note}</small></li>)}</ol>
 }
 
-export default function HandoffCard({item, compact, phones = null}: {item: Handoff, compact?: boolean, phones?: boolean | null}) {
+export default function HandoffCard({item, compact, phones = null, record}: {item: Handoff, compact?: boolean, phones?: boolean | null, record?: (patient: number) => void}) {
   const {accept, resolve, connection, joining, failed, setTimeline, stageOf, calls, callsUnavailable} = useLive()
   const stage = stageOf(item)
-  const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
-  async function saveOutcome() {
-    if (saving || !note.trim()) return
+  const [number, setNumber] = useState<string | null>(null)      // asked for only when they gave none on the call
+  async function saveOutcome(how: string, callBack?: {phone?: string}) {
     setSaving(true)
-    try { await resolve(item.call, note.trim()) }
+    try { if (await resolve(item.call, how, callBack) === 'number') setNumber(number ?? '') }
     finally { setSaving(false) }
   }
   const urgent = item.urgency === 'Urgent'
@@ -94,7 +77,7 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
   const tone = urgent ? 'urgent' : review ? 'review' : 'routine'
   const busy = connection.joined || joining !== null
   const correction = item.context['Caller correction']
-  const context = Object.entries(item.context).filter(([key]) => key !== 'Caller correction')
+  const context = Object.entries(item.context).filter(([key]) => FACTS.includes(key))
   const acceptable = item.canAccept && !item.ended && !item.owner && !item.confirmed
   const mine = connection.joined && connection.call === item.call && !!connection.attempt && connection.attempt === item.attempt
   const lost = item.state === 'Connection lost' || connection.state === 'Reconnecting'
@@ -103,14 +86,8 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
     : joining === item.call ? 'Connecting…'
     : mine ? (lost ? 'Reconnecting…' : item.confirmed ? 'You are talking to them' : 'Your call: check you can hear each other')
     : item.owner ? personName(item.owner) + (item.confirmed ? ' is talking to them' : ' has this call') : item.state === 'Queued' ? 'Waiting for staff' : item.state
-  // Redaction placeholders are not quotes. Keep the order and count of private turns.
-  const said: {text:string, hidden:boolean, count:number}[] = []
-  for (const text of item.lastSaid ?? []) {
-    const hidden = Object.hasOwn(REDACTED, text) || /^•{6}\d{4}$/.test(text)
-    const last = said.at(-1)
-    if (hidden && last?.hidden && last.text === text) last.count++
-    else said.push({text, hidden, count:1})
-  }
+  // The caller's own last words: all that were kept for an urgent call, the latest one otherwise.
+  const said = (item.lastSaid ?? []).filter(text => !PRIVATE.test(text)).slice(urgent ? -3 : -1)
   return <li id={'request-' + item.call} tabIndex={-1} className={'hcard ' + tone + (item.ended ? ' ended' : '')} data-call={item.call} data-stage={stage}>
     <div className="hcard-band">
       <span className={'tag ' + (urgent ? 'urgent' : review ? 'wait' : 'ai')}>{(urgent || review) && <Icon name="alert"/>}{item.urgency}</span>
@@ -121,29 +98,29 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
       <div className="request-label"><p className="hcard-reason">{whyStaff(item.reason)}</p>
         <span className="state-text">{state}</span></div>
       {correction && <p role="status" className="hcard-summary"><strong>The caller corrected this:</strong> {correction}</p>}
+      {item.summary && item.summary !== item.reason && !ROUTINE.test(item.summary) && <p className="hcard-summary">{item.summary}</p>}
+      <div className="hcard-known"><CallBrief brief={item.brief} now={false}/>
+        {said.length > 0 ? <ol className="hcard-said" aria-label="What they last said">{said.map((line, i) => <li key={i}>“{line}”</li>)}</ol>
+          : urgent && <p>Nothing they said could be shown. Ask the caller directly.</p>}</div>
       {acceptable && <div className="hcard-acts">
         <button className={'btn ' + (urgent ? 'danger lg' : 'primary')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and talk</button>
-        <span className="muted">{busy ? (joining === item.call ? 'Connecting to caller…' : 'You are on another call. Ask another desk to answer.') : 'Your microphone turns on and the automated receptionist goes quiet.'}</span>
+        {busy && <span className="muted">{joining === item.call ? 'Connecting to caller…' : 'You are on another call. Ask another desk to answer.'}</span>}
       </div>}
-      {item.summary && item.summary !== item.reason && item.summary !== 'Caller was speaking with outpatient reception.' && <p className="hcard-summary">{item.summary}</p>}
-      {urgent && !said.some(line => !line.hidden) && <p className="hcard-summary">No caller words available to show. Check directly with the caller.</p>}
-      {said.length > 0 && <figure className="hcard-said"><figcaption>What they just said (automatic transcript)</figcaption>
-        <ol>{said.map((line, i) => <li key={i}>{line.hidden
-          ? <small>{REDACTED[line.text] ?? 'Phone response hidden'}{line.count > 1 ? ' × ' + line.count : ''}</small>
-          : <>“{line.text}”</>}</li>)}</ol></figure>}
       {!compact && context.length > 0 && <dl className="facts">{context.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
       {urgent && !item.ended && !item.owner && phones === false && <span className="paging-note">Staff phones are not alerted, so someone here must answer.</span>}
       {!item.owner && failed[item.call] && <p className="why"><Icon name="alert"/>Last attempt: {failed[item.call]}</p>}
-      {item.canResolve && mine && !lost && <form className="resolve" onSubmit={e => { e.preventDefault(); void saveOutcome() }}>
-        <p className="resolve-head"><Icon name="flag"/>Before you leave: note what you arranged</p>
-        <label className="field"><span>Outcome</span><input name="note" value={note} onChange={e => setNote(e.target.value)} disabled={saving} required maxLength={500} placeholder="What you arranged, or who will follow up"/></label>
-        <button className="btn primary sm" disabled={saving || !note.trim()}>{saving ? 'Saving…' : 'Mark resolved'}</button>
-      </form>}
+      {item.canResolve && mine && !lost && <div className="resolve" role="group" aria-label="How did it end?">
+        <p className="resolve-head">How did it end?</p>
+        {ENDED.map(how => <button key={how} className="btn sm" disabled={saving} onClick={() => void saveOutcome(how)}>{how}</button>)}
+        {number === null ? <button className="btn sm" disabled={saving} onClick={() => void saveOutcome('Calling them back', {})}>I will call them back</button>
+          : <form className="inline-form" onSubmit={e => { e.preventDefault(); void saveOutcome('Calling them back', {phone: number}) }}>
+            <label className="field"><span>Their mobile number</span><input type="tel" inputMode="numeric" autoFocus required pattern="[0-9 +]{10,16}" value={number} onChange={e => setNumber(e.target.value)}/></label>
+            <button className="btn sm" disabled={saving}>Add to call backs</button></form>}
+      </div>}
       <div className="hcard-acts">
-        <details className="alert-details"><summary>{urgent ? 'Who has been alerted' : 'Progress'}</summary>
-          {urgent && !item.ended && !compact ? <Ladder item={item} phones={phones}/> : <Steps item={item} stage={stage}/>}
-        </details>
-        <button className="btn quiet sm" aria-label={'What happened on the call with ' + (item.patient?.name ?? 'this caller')} onClick={() => setTimeline(item.call)}><Icon name="clock"/>What happened so far</button>
+        {record && item.patient?.id != null && <button className="btn quiet sm" onClick={() => record(item.patient!.id!)}><Icon name="person"/>Patient record</button>}
+        <button className="linkish" aria-label={'Read the call with ' + (item.patient?.name ?? 'this caller')} onClick={() => setTimeline(item.call)}>Read the call</button>
+        {urgent && !item.ended && !item.confirmed && !compact && <details className="alert-details"><summary>Who has been alerted</summary><Ladder item={item} phones={phones}/></details>}
       </div>
     </div>
   </li>

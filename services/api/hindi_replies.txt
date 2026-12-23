@@ -211,6 +211,14 @@ You have no upcoming appointment to change. | बदलने के लिए �
 You have {count} more after that. | उसके बाद आपके {count} और अपॉइंटमेंट हैं।
 Your next appointment is with {doctor}, {clinic}, on {slot} India time. | आपका अगला अपॉइंटमेंट {clinic} में {doctor} के साथ {slot} भारतीय समय पर है।
 Shall I cancel your appointment with {doctor} on {slot} India time? | क्या मैं {slot} भारतीय समय पर {doctor} के साथ आपका अपॉइंटमेंट रद्द कर दूँ?
+I can't see a visit for you today. | मुझे आज आपकी कोई मुलाकात नहीं दिख रही।
+Your visit with {doctor} is on {slot} India time, and you have not checked in yet. | {doctor} के साथ आपकी मुलाकात {slot} भारतीय समय पर है, और आपने अभी तक चेक-इन नहीं किया है।
+Please check in at outpatient reception. | कृपया ओपीडी रिसेप्शन पर चेक-इन करें।
+You are checked in. | आपका चेक-इन हो गया है।
+Your token number is {number}. | आपका टोकन नंबर {number} है।
+You are next to see {doctor}. | {doctor} से मिलने की अगली बारी आपकी है।
+1 patient is ahead of you for {doctor}. | {doctor} के लिए आपसे आगे एक मरीज़ है।
+{count} patients are ahead of you for {doctor}. | {doctor} के लिए आपसे आगे {count} मरीज़ हैं।
 I could not find a visit in the last 60 days. | पिछले 60 दिनों में कोई मुलाकात नहीं मिली।
 For your visit on {slot} India time, the bill is not ready yet. | {slot} भारतीय समय की मुलाकात का बिल अभी तैयार नहीं है।
 For your visit on {slot} India time, the bill status is: {status}. | {slot} भारतीय समय की मुलाकात के बिल की स्थिति: {status}।
@@ -249,6 +257,7 @@ I cannot arrange this right now. | मैं अभी यह व्यवस्
 The next free time after that is {slot} India time. | उसके बाद अगला खाली समय {slot} भारतीय समय है।
 I can book that now and keep you on the waiting list for {day}. | मैं अभी यह समय बुक करके आपको {day} की प्रतीक्षा सूची में रख सकती हूँ।
 If a time opens that day, I will move your appointment and send you a text. | उस दिन कोई समय खाली होते ही मैं आपका अपॉइंटमेंट उस दिन कर दूँगी और आपको मैसेज भेज दूँगी।
+A time opened on the day you wanted, so I moved your visit there. | जिस दिन आप आना चाहते थे, उस दिन जगह मिल गई, इसलिए मैंने आपकी मुलाकात उसी दिन कर दी है।
 You are also on the waiting list for {day}. | आप {day} की प्रतीक्षा सूची में भी हैं।
 Tell me the day you would like. | बताइए आप किस दिन दिखाना चाहते हैं।
 If that day is full, I will book the nearest free time and keep you on the waiting list for your day. | अगर उस दिन जगह नहीं है, तो मैं सबसे नज़दीकी खाली समय बुक करके आपको उस दिन की प्रतीक्षा सूची में रख दूँगी।
@@ -548,3 +557,10 @@ Shall I book one of those for you? | क्या मैं इनमें स�
 Sure, I can help you move the visit. | ठीक है, मैं अपॉइंटमेंट बदलने में मदद करती हूँ।
 Sure, I can help you cancel the visit. | ठीक है, मैं अपॉइंटमेंट रद्द करने में मदद करती हूँ।
 Sure, I can look that up. | ठीक है, मैं देख लेती हूँ।
+Sure. | ज़रूर।
+What mobile number should they call you on? | वे आपको किस मोबाइल नंबर पर फ़ोन करें?
+Sorry, I need all ten digits. | माफ़ कीजिए, मुझे पूरे दस अंक चाहिए।
+I have passed it on to our staff. | मैंने यह बात हमारे स्टाफ़ तक पहुँचा दी है।
+I have passed it on, and our staff will call you on that number. | मैंने यह बात पहुँचा दी है। हमारा स्टाफ़ आपको इसी नंबर पर फ़ोन करेगा।
+That's fine. | कोई बात नहीं।
+I have passed on what you told me, without a number. | मैंने आपकी बात बिना नंबर के आगे पहुँचा दी है।

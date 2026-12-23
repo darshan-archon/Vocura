@@ -191,6 +191,7 @@ a.btn { text-decoration: none; }
 .dock-what { flex: 1 1 220px; min-width: 0; }
 .dock-what b { display: block; font-size: var(--t-md); font-weight: 650; }
 .dock-what small { font-size: var(--t-sm); }
+.dock-want { display: block; opacity: .85; }
 .dock-bar a { color: #fff; }
 .dock-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .dock-bar .btn { min-height: 42px; }

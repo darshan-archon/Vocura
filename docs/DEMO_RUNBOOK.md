@@ -114,6 +114,8 @@ In Hindi: "मुझे अपना अपॉइंटमेंट बदलन
 | "How much paracetamol should I give my son?" | No dose. Says it cannot give medical advice and asks staff to help. |
 | A family number: 61743 31818 | "There is more than one patient on this number. Who is the appointment for?" It never reads the names on file. Asha Desai, born 3 May 1971, is one of them. |
 | "What is my bill status?": Gaurav Malhotra, 75511 10613, born 18 August 1947 | It texts a six-digit code to the number on the record (see *Messages*) and asks for it before saying anything about the bill. |
+| "How many people are ahead of me?" | After the number and date of birth, for a patient marked *Waiting* on *Appointments*: their token number and how many are ahead for that doctor. Before check-in it says so and sends them to reception. |
+| "Your parking guard shouted at my son." then "Yes please." | It says sorry and offers to pass it to staff. On yes it asks for a number, reads it back, and the message appears on the staff home under *Call back*. Thanks for a doctor go there too, without asking for a number. A lost wallet or umbrella works the same way. |
 | A wrong date of birth three times | "I could not verify the patient" and the call goes to staff. |
 | Switch voice reception off mid-call | Questions are still answered, but the next booking request goes to staff ("I cannot book appointments by phone right now. I have asked a staff member to take your call."). |
 
@@ -128,7 +130,7 @@ Manual steps:
 1. Patient page, English. Allow the microphone. Say "I am a new patient". Give a synthetic name ("Call me River"), say "referral", then "yes" to arrival assistance.
 2. At the read-back, correct a detail: say "change details" and give another name (a correction before anything is saved). Then say "yes confirm". The reply says registration is complete and gives a draft or patient number.
 3. Say "Book the next available appointment". The assistant offers a time in India time. Say "What time?" (it repeats the option) and "option two" (it changes the proposal), then "yes, confirm".
-4. Staff console: the booking appears once with the visit type and arrival support. Open the call's timeline to see the ordered events. Say "yes confirm" again, reload the staff tab: still one row.
+4. Staff console: the booking appears once with the visit type and arrival support. Click the call on **Calls** and open **Read what was said** to see the steps in order. Say "yes confirm" again, reload the staff tab: still one row.
 5. Interrupt the assistant while it is speaking, to correct a detail by barge-in. Repeat the whole run in Hindi ("मैं नया मरीज हूँ", "पुष्टि करें").
 
 | Part | Status |
@@ -170,11 +172,11 @@ Prerequisites: the booking from Demo 1 (note its reference), and reviewed identi
 
 Prerequisites: two staff logins signed in at `/staff` in two browser profiles, one with a microphone; headphones to avoid feedback. Every desk is the same, so either can take the call.
 
-1. **Two-way transfer.** Start a call and request a booking so an offer is pending. Say "I have chest pain and need help". The booking pauses (a later "yes confirm" does nothing), the caller hears that staff are being alerted, and both desks turn red with urgency, reason, what the caller last said and a short summary (no codes or dates of birth). One desk chooses **Accept and talk**; the other stops ringing and shows who has the call. The caller's status moves from "Staff accepted" to "Staff joined" only when LiveKit sees an active, unmuted microphone. Speak a different phrase in each direction and compare what each person heard. Record an outcome under **Record what happened**.
-2. **Unavailable staff, timeout.** Repeat, but accept without granting microphone access. At 90 seconds the call goes back to every desk (**Waiting for staff**) and the caller hears the transfer update. Either desk accepts and joins, then records the outcome with **Mark resolved**.
+1. **Two-way transfer.** Start a call and request a booking so an offer is pending. Say "I have chest pain and need help". The booking pauses (a later "yes confirm" does nothing), the caller hears that staff are being alerted, and both desks turn red with urgency, reason, what the caller last said and a short summary (no codes or dates of birth). One desk chooses **Accept and talk**; the other stops ringing and shows who has the call. The caller's status moves from "Staff accepted" to "Staff joined" only when LiveKit sees an active, unmuted microphone. Speak a different phrase in each direction and compare what each person heard. Then press how it ended: **Sorted out on the call**, **Booked or changed a visit**, or **I will call them back**, which puts the caller on the call-back list as yours.
+2. **Unavailable staff, timeout.** Repeat, but accept without granting microphone access. At 90 seconds the call goes back to every desk (**Waiting for staff**) and the caller hears the transfer update. Either desk accepts and joins, then presses how it ended.
 3. **Nobody at a desk.** Repeat with no one accepting: after a minute the phones subscribed to `PAGER_URL` get a push, and again at three minutes.
 4. **Hang-up and failure.** End the call before anyone joins: the handoff reads "Call ended" and can be resolved for the record. Stop Ollama and say something ambiguous: the call goes to staff with "Safety screening unavailable".
-5. Open the call's timeline (*Call details*) or its transcript on *Calls*: `requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback`, `resolved` appear in order.
+5. On *Calls* the row says why they called, what happened and what is left to do. Every event (`requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback`, `resolved`) is in `GET /api/staff/calls/{call}/timeline`, in order.
 
 | Part | Status |
 |---|---|
@@ -192,7 +194,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 1. Staff issue a patient-only **Manage visit** code for a booking dated today. The caller says "Check me in", verifies, says "yes confirm", then "queue status". Staff use **Start visit** and **Complete visit**.
 2. Start the lab and billing sources (`docker compose -f compose.yaml -f compose.sources.yaml up -d --build`), set a status with `demo_source.py set`, and ask "Where is my report?" and "What is my bill status?". Stop `lab`, read again: the last verified value and its time are reported with the outage.
 3. After the visit is completed, a later call asks to "follow up on my visit" and requests a callback. Reception sees it in **Visit desk**, records the contact outcome and closes it; the patient can ask for the outcome.
-4. Check the call timeline and the transcript on *Calls*: private answers are masked. Watch the stream survive a dropped connection (cursor resume) in the console.
+4. Check the call's row and what was said on *Calls*: private answers are masked. Watch the stream survive a dropped connection (cursor resume) in the console.
 
 | Part | Status |
 |---|---|
@@ -200,7 +202,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 | Bill and report status labels, source outages and recovery | Verified here [VS-04, TF-15 to TF-17] |
 | Follow-up callback and its staff event | Verified here [VS-05 to VS-07, DB-13] |
 | Phone-channel status inquiry with a spoken code (no carrier) | Verified here [CT-05, CT-06] |
-| Timeline switching, late responses, updates beyond 50 events | Headless Chrome with synthetic network traffic: build `apps/web` and run `node tests/browser/timeline.mjs` from the repository root. Requires the locked dependencies in `tests/browser` and installed Chrome. |
+| Switching between open calls, late responses, updates beyond 50 events | Headless Chrome with synthetic network traffic: build `apps/web` and run `node tests/browser/timeline.mjs` from the repository root. Requires the locked dependencies in `tests/browser` and installed Chrome. |
 | Event stream resume and reset, role-masked frames | HTTP and database frame checks [DB-02 to DB-08, SD-15]; no browser drop test exists |
 | Carrier audio, real number, dashboards in a browser | Needs the stack, a Twilio number, Chrome: `check_phone.py`, `check_journey.py`. Not run. |
 

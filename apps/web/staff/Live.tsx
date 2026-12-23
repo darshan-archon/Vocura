@@ -69,19 +69,21 @@ export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: 
     <div className="live-top">
       <div className="col">
         <Panel title="Needs you" className="needs" aside={active.length > waiting ? <span className="queue-count">{active.length - waiting} already taken</span> : null}>
-          <Handoffs phones={desk.phones}/>
+          <Handoffs phones={desk.phones} record={desk.open}/>
           <Callbacks list={back.data} error={back.error} refresh={back.refresh}/>
           <EndedReviews/>
           {known && !active.length && !callbacks && !ended && <Empty icon="check" title="All clear">Callers who ask for a person, or for a call back, appear here by themselves.</Empty>}
         </Panel>
+      </div>
+      <div className="col">
         <Panel title="On the phone now" count={callsUnavailable ? null : other?.length || null}>
           {inLine > 0 && <p className="line-wait" role="status"><Icon name="clock"/>{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</p>}
           <CallList calls={other}/>
         </Panel>
+        <Panel title="Latest calls" aside={<a href="#calls">See all calls</a>}>
+          <LatestCalls data={phone.data} error={phone.error} go={desk.go}/>
+        </Panel>
       </div>
-      <Panel title="Latest calls" aside={<a href="#calls">See all calls</a>}>
-        <LatestCalls data={phone.data} error={phone.error} go={desk.go}/>
-      </Panel>
     </div>
 
     {connected ? <Doctors today={today.data} tomorrow={next.data} error={today.error} desk={desk}/>
@@ -97,9 +99,9 @@ function Glance({calls, book}: {calls: Totals | null, book: DayBook | null}) {
   const day = counts(book)
   const items: [string, IconName, string, number | null, string, string][] = [
     ['calls', 'phone', 'blue', calls && calls.calls, calls?.calls === 1 ? 'call today' : 'calls today', calls ? calls.toStaff + ' passed to a person' : ''],
-    ['calls', 'cal', 'green', calls && calls.booked, calls?.booked === 1 ? 'visit booked by phone today' : 'visits booked by phone today', ''],
-    ...(book ? [['appointments', 'people', 'plum', day.booked, day.booked === 1 ? 'patient today' : 'patients today', day.seen + ' seen, ' + day.arrived + ' in the waiting room'],
-      ['appointments', 'clock', 'amber', day.open, day.open === 1 ? 'free time left today' : 'free times left today', '']] as [string, IconName, string, number, string, string][] : []),
+    ['calls', 'cal', 'green', calls && calls.booked, calls?.booked === 1 ? 'visit booked' : 'visits booked', 'by phone, today'],
+    ...(book ? [['appointments', 'people', 'plum', day.booked, day.booked === 1 ? 'patient today' : 'patients today', day.seen + ' seen, ' + day.arrived + ' waiting'],
+      ['appointments', 'clock', 'amber', day.open, day.open === 1 ? 'free time left' : 'free times left', 'with any doctor, today']] as [string, IconName, string, number, string, string][] : []),
   ]
   return <ul className="glance">{items.map(([to, icon, tone, n, label, more]) => <li key={label}><a href={'#' + to} className={'g-' + tone}>
     <span className="glance-icon" aria-hidden="true"><Icon name={icon}/></span>

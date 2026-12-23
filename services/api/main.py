@@ -723,7 +723,7 @@ def call_me_back(call: UUID, body: CallMeBack):
 
 
 class CallbackAttempt(BaseModel):
-    result: Literal["reached", "no_answer", "busy", "left_message", "wrong_number"]
+    result: Literal["reached", "no_answer", "busy", "left_message", "wrong_number", "read"]
     note: str = Field(default="", max_length=500)
 
 
@@ -745,7 +745,9 @@ class NewCallback(BaseModel):
 def callback_list(view: Literal["open", "closed"] = "open", user=Depends(operator)):
     with psycopg.connect() as db:
         items = callbacks.listing(db, view)
+        who = callers.names([item["call"] for item in items if item["call"]])
         for item in items:
+            item["patient"] = who.get(item["call"])
             if item["phone"] and item["owner"] != user["username"]:
                 item["phone"] = item["phone"][-10:-8] + "******" + item["phone"][-2:]
         return JSONResponse(items, headers={"Cache-Control": "no-store"})
@@ -2994,6 +2996,13 @@ def call_timeline(call: UUID, user=Depends(operator)):
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
+def callback_numbers(ids):
+    """The number each caller gave, middle hidden, so staff know whether they can be rung."""
+    with psycopg.connect() as db:
+        found = {call: callbacks.number_for(db, call) for call in ids}
+    return {call: phone[:2] + "******" + phone[-2:] for call, phone in found.items() if phone}
+
+
 def recent_lines(ids):
     with psycopg.connect() as db:
         return calls.last_said(db, ids)
@@ -3068,8 +3077,9 @@ def line_waiting():
 async def list_active_calls(response: Response):
     response.headers["Cache-Control"] = "no-store"
     rows = await active_calls()
-    who = await asyncio.to_thread(callers.names, [row["call"] for row in rows])
-    return [{**row, "patient": who.get(row["call"])} for row in rows]
+    who, brief = await asyncio.gather(*(asyncio.to_thread(read, [row["call"] for row in rows])
+                                        for read in (callers.names, call_summary.briefs)))
+    return [{**row, "patient": who.get(row["call"]), "brief": brief.get(row["call"])} for row in rows]
 
 
 class VisitUpdate(BaseModel):
@@ -3402,8 +3412,12 @@ async def handoffs(request: Request, user=Depends(operator)):
         history.setdefault(str(call), []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": staff_stream.visible_detail(kind, data)})
     who = await asyncio.to_thread(callers.names, [item["call"] for item in result])
     said = await asyncio.to_thread(recent_lines, [item["call"] for item in result])
+    brief = await asyncio.to_thread(call_summary.briefs, [item["call"] for item in result])
+    numbers = await asyncio.to_thread(callback_numbers, [item["call"] for item in result if item["ended"]])
     for item in result:
+        item["number"] = numbers.get(item["call"])
         item["lastSaid"] = said.get(item["call"], [])
+        item["brief"] = brief.get(item["call"])
         item["history"] = history.get(item["call"], [])
         item["phase"] = HANDOFF_PHASES.get(item["state"])
         item["repeatAfter"] = pager.REPAGE_AFTER
@@ -3572,6 +3586,8 @@ def communication(call: UUID, body: Communication, user=Depends(operator), x_des
 
 class Resolution(BaseModel):
     note: str = Field(min_length=1, max_length=500)
+    call_back: bool = False                          # staff will ring them: it goes on the call-back list as theirs
+    phone: str | None = Field(None, max_length=20)   # only when the caller gave none on the call
 
 
 @app.post("/api/staff/handoffs/{call}/resolve")
@@ -3589,6 +3605,8 @@ def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(operator),
         if not row:
             raise HTTPException(409, "No open overdue handoff")
         audit.record(db, call, "handoff.resolved", by=user["username"])
+        if resolution.call_back:
+            callbacks.promise(db, call, user["username"], resolution.phone)
     return {"resolved_by": user["username"]}
 
 class GuideSection(BaseModel):

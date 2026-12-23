@@ -29,11 +29,11 @@ function handoffs(takenBy) {
   return [
     {call: urgent, reason: 'Chest pain and breathlessness', urgency: 'Urgent', state: takenBy ? 'Staff accepted' : 'Queued',
       owner: takenBy, context: {}, summary: 'Caller says his father has chest pain since morning.', canAccept: !takenBy,
-      canResolve: false, patient: ramesh, phonesAfter: 60, lastSaid: ['(date of birth)', '(date of birth)', 'My father has chest pain since morning.', 'He is breathing fast.'],
+      canResolve: false, patient: ramesh, phonesAfter: 60, brief: {wanted: 'Has not said what they need yet.', did: [], now: 'Waiting for staff to pick up'}, lastSaid: ['(date of birth)', '(date of birth)', 'My father has chest pain since morning.', 'He is breathing fast.'],
       history: [{kind: 'requested', at: ago(40), detail: {}}, {kind: 'alerted', at: ago(39), detail: {desks: '3'}},
         ...(takenBy ? [{kind: 'accepted', at: ago(20), detail: {by: takenBy}}] : [])]},
     {call: gone, reason: 'Caller hung up', urgency: 'Urgent', state: 'Waiting for staff', owner: null, context: {}, summary: '',
-      canAccept: false, canResolve: true, ended: true, patient: null, history: [{kind: 'requested', at: ago(3600), detail: {}}]},
+      canAccept: false, canResolve: true, ended: true, patient: null, number: '98******21', brief: {wanted: 'Asking about parking.', did: [], now: null}, history: [{kind: 'requested', at: ago(3600), detail: {}}]},
   ]
 }
 const day = (date, now) => ({day: date, now, doctors: [{id: 1, code: 'AR', name: 'Dr Anil Rao', room: 'A-04', department: 'General Medicine',
@@ -47,7 +47,8 @@ const message = {id: 7, kind: 'reminder', reference: 'APT-501', patient: 311, na
   body: 'Nivara Hospital: Reminder: your appointment with Dr Anil Rao is tomorrow at 9:30 am.', decidedBy: null, decidedAt: null, problem: null}
 const rules = paused => ['reminder', 'after-visit', 'missed-visit'].map(kind => ({kind, paused: paused.includes(kind), changedBy: null, changedAt: null}))
 const callItem = {call: callA, at: ago(600), seconds: 74, live: false, language: 'en', channel: 'web', patient: sunita,
-  asked: 'Book a general medicine visit', summary: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', todo: false, outcome: 'Booked', tone: 'done', flags: [], handledBy: 'Vocura', reason: null,
+  asked: 'Book a general medicine visit', summary: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', todo: false, wanted: 'Wanted to book a visit.',
+  did: [{text: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', kind: 'done'}], next: {text: 'They come in on Fri 18 Dec, 9:30 am.', todo: false}, now: null, outcome: 'Booked', tone: 'done', flags: [], handledBy: 'Vocura', reason: null,
   turns: 3, instant: 1, ms: 900}
 const history = {calls: [callItem], unanswered: [{call: callA, at: ago(500), said: 'Is there an ATM?'}],
   today: {calls: 1, byVocura: 1, booked: 1, answered: 0, toStaff: 0, urgent: 0, unanswered: 1, hindi: 0, answerMs: 900, byHour: [{hour: 9, calls: 1}]}}
@@ -63,16 +64,18 @@ const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en'
 async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
   const page = await browser.newPage({viewport: {width, height: 860}})
   page.setDefaultTimeout(6000)
-  const claimed = [], paused = []
+  const claimed = [], read = [], paused = [], notes = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
   await page.addInitScript(name => sessionStorage.setItem('vocura.console.ticket','fixture-ticket'), username)
   await page.route('**/api/**', route => json(route, []))
   await page.route('**/api/staff/session', route => json(route, {username, role: 'receptionist'}))
   await page.route('**/api/staff/events*', route => route.fulfill({status: 200, contentType: 'text/event-stream', body: ': open\n\n'}))
   await page.route('**/api/staff/handoffs', route => json(route, handoffs(takenBy)))
+  await page.route('**/api/staff/handoffs/*/resolve', route => { notes.push(route.request().postDataJSON()); return json(route, {resolved: true}) })
   await page.route('**/api/staff/active-calls', route => json(route, [
     {call: urgent, language: 'en-IN', stage: 'Staff handoff', patient: ramesh},
-    {call: callA, language: 'hi-IN', stage: 'Booking confirmation', patient: sunita}]))
+    {call: callA, language: 'hi-IN', stage: 'Booking confirmation', patient: sunita, brief: {wanted: 'Asking about visiting hours. Wants to book a visit.',
+      did: [{text: 'Answered 1 question', kind: 'done'}], now: 'Deciding on Dr Anil Rao, Fri 18 Dec, 9:30 am'}}]))
   await page.route('**/api/staff/desk/link?brief=1', route => json(route, {connected: true, enabled: true, problem: null}))
   await page.route('**/api/staff/pager', route => json(route, {configured: true}))
   await page.route('**/api/staff/fast-answers', route => json(route, {ready: 34, used: 120, unsure: 0}))
@@ -105,14 +108,17 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
     return json(route, rules(paused))
   })
   await page.route(url => url.pathname === '/api/staff/callbacks', route => json(route, [{id: 4, call: null, source: 'queue', phone: '+919812345621',
-    language: 'en-IN', reason: '', urgent: false, state: 'queued', owner: null, attempts: 0, nextAttemptAt: null, createdAt: '2026-05-04T09:40:00+05:30', due: true}]))
+    language: 'en-IN', reason: '', urgent: false, state: 'queued', owner: null, attempts: 0, nextAttemptAt: null, createdAt: '2026-05-04T09:40:00+05:30', due: true},
+    {id: 5, call: null, source: 'handoff', phone: null, language: 'en-IN', reason: 'Dr Rao was so kind to my mother', urgent: false, state: 'queued', owner: null, attempts: 0,
+      nextAttemptAt: null, createdAt: '2026-05-04T09:45:00+05:30', due: true}]))
+  await page.route('**/api/staff/callbacks/*/attempts', route => { read.push(route.request().postDataJSON().result); return json(route, {state: 'completed', attempts: 1}) })
   await page.route('**/api/staff/callbacks/*/claim', route => { claimed.push(route.request().url().split('/').at(-2)); return json(route, {owner: username}) })
   await page.route('**/api/staff/calls/*/supervision', route => json(route, {detail: 'Someone else is already on this call'}, 409))
   await page.route('**/api/staff/calls/*/timeline', route => json(route, {call: route.request().url().split('/').at(-2),
     events: [{seq: 1, kind: 'handoff.requested', at: ago(40), detail: {}}], fields: {intake: null, returnPurpose: null}}))
   await page.goto(base + 'staff#live')
   await page.getByRole('heading', {level: 1, name: /^Good (morning|afternoon|evening), Mira/}).waitFor()
-  return {page, claimed, paused, nav: page.getByRole('navigation', {name: 'Desk pages'})}
+  return {page, claimed, read, paused, notes, nav: page.getByRole('navigation', {name: 'Desk pages'})}
 }
 
 const doctor = {id: 2, code: 'D02', name: 'Dr Kavita Iyer', room: 'A-06', qualification: 'MBBS, MD (Medicine)', languages: ['en', 'hi'],
@@ -144,13 +150,13 @@ try {
 
   // Any member of staff: every page, the urgent caller to accept, call controls, the history and messages.
   {
-    const {page, claimed, paused, nav} = await desk(browser, 'mira.demo')
+    const {page, claimed, read, paused, notes, nav} = await desk(browser, 'mira.demo')
     for (const name of ['Home', 'Calls', 'Appointments', 'Departments', 'Patients', 'Messages', 'Settings'])
       assert.equal(await nav.getByRole('link', {name}).count(), 1, 'menu has ' + name)
     for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.hlist .hcard.urgent')
-    await page.locator('.glance').getByText('visit booked by phone today').waitFor()
+    await page.locator('.glance').getByText('visit booked', {exact: true}).waitFor()
     // Each finished call is one plain line on the home page; the bars nobody could read are gone.
     await page.locator('.latest').getByText('Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am').waitFor()
     assert.equal(await page.locator('.day-strip').count(), 0, 'no bar strips')
@@ -165,7 +171,7 @@ try {
     await page.getByText('My father has chest pain since morning.').first().waitFor()
     await page.getByRole('list', {name: 'Who has been alerted'}).first().getByText('Shown on every desk').waitFor()
 
-    await page.getByText('Date of birth hidden × 2').first().waitFor()
+    assert.equal(await page.getByText(/date of birth/i).count(), 0, 'hidden answers are left out, not listed')
     // Regression for an action group covering the MRN and reducing the stage to one word per line.
     for (const width of [320, 390, 820, 1024, 1280, 1536, 1920]) {
       await page.setViewportSize({width, height:860})
@@ -185,23 +191,30 @@ try {
     await page.setViewportSize({width:1280, height:860})
     const row = page.locator('.calllist li').filter({hasText: 'Sunita Patel'})
     await row.getByText('MRN 2410311').waitFor()
+    // What the caller wants and what they are doing now is on the card, with nothing to open.
+    await row.getByText('Asking about visiting hours. Wants to book a visit.').waitFor()
+    await row.getByText('Deciding on Dr Anil Rao, Fri 18 Dec, 9:30 am').waitFor()
     for (const name of ['Listen', 'Join in', 'Take over']) await row.getByRole('button', {name, exact: true}).waitFor()
     assert.equal(await page.getByText(callA.slice(0, 8)).count(), 0, 'no call ids on the page')
 
     // The caller who hung up is not waiting: it sits in its own folded list, written up on demand by anyone.
     const writeups = page.getByRole('region', {name: 'Calls that ended before staff answered'})
     assert.equal(await page.locator(`.hlist li[data-call="${gone}"]`).count(), 0, 'hung-up caller is not in the waiting list')
-    await writeups.getByRole('button', {name: 'Note what you did'}).click()
-    await writeups.getByLabel('What you did').waitFor()
+    await writeups.getByText('Asking about parking.').waitFor()
+    assert.equal(await writeups.getByRole('textbox').count(), 0, 'no notes to type')
+    await writeups.getByRole('button', {name: 'Call back 98•• ••21'}).click()
+    for (let i = 0; i < 20 && !notes.length; i++) await page.waitForTimeout(100)
+    assert.deepEqual(notes, [{note: 'Calling them back', call_back: true}], 'it goes on the call-back list')
 
     await row.getByRole('button', {name: 'Listen', exact: true}).click()
     await page.getByRole('alert').filter({hasText: 'Someone else is already on this call'}).waitFor()
     await page.getByRole('button', {name: 'Dismiss'}).click()
 
-    await page.getByRole('button', {name: 'What has happened on the call with Sunita Patel'}).click()
-    const drawer = page.getByRole('complementary', {name: 'Call timeline'})
-    await drawer.getByText('Sunita Patel').waitFor()
-    await drawer.getByRole('button', {name: 'Close timeline'}).click()
+    await page.getByRole('button', {name: 'Read the call with Sunita Patel'}).click()
+    const drawer = page.getByRole('complementary', {name: 'This call'})
+    await drawer.getByText('Wanted to book a visit.').waitFor()
+    await drawer.getByText('Your appointment is confirmed.').waitFor()
+    await drawer.getByRole('button', {name: 'Close this call'}).click()
     // Call-backs sit beside the live calls, number half hidden; taking one posts a claim.
     const callback = page.locator('.cb').first()
     await callback.getByText('98•• ••21').waitFor()
@@ -209,6 +222,13 @@ try {
     await callback.getByRole('button', {name: "I'll call back"}).click()
     for (let i = 0; i < 20 && !claimed.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4'])
+    // Something a caller asked us to pass on, with no number: staff read it, nobody is rung.
+    const message = page.locator('.cb').nth(1)
+    await message.getByText('Dr Rao was so kind to my mother').waitFor()
+    assert.equal(await message.getByRole('button', {name: "I'll call back"}).count(), 0)
+    await message.getByRole('button', {name: 'Mark as read'}).click()
+    for (let i = 0; i < 20 && !read.length; i++) await page.waitForTimeout(100)
+    assert.deepEqual(read, ['read'])
     await page.getByRole('heading', {name: /^Doctors (today|tomorrow)|^Tomorrow/}).waitFor()
     assert.equal(await page.getByText('OPD day').count(), 0, 'no OPD day ribbon')
     if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})
@@ -219,13 +239,20 @@ try {
     await page.getByRole('tab', {name: /Questions we couldn’t answer \(1\)/}).click()
     await page.getByText('“Is there an ATM?”').waitFor()
     await page.getByRole('tab', {name: 'All calls'}).click()
-    await page.locator('.call-line').filter({hasText: 'Sunita Patel'}).getByRole('button').click()
+    // Who, what they wanted and what happened are on the line itself; nothing opens until somebody asks.
+    const line = page.locator('.call-line').filter({hasText: 'Sunita Patel'})
+    for (const text of ['Wanted to book a visit.', 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am']) await line.getByText(text).waitFor()
+    assert.equal(await page.locator('.transcript').count(), 0, 'no call is opened by itself')
+    if (shots) await page.screenshot({path: shots + '/desk-calls-list.png', fullPage: true})
+    await line.getByRole('button').click()
     // The written summary comes first: what they wanted, what happened, what is next.
     const sum = page.locator('.transcript .call-sum')
     await sum.getByText('Wanted to book a visit.').waitFor()
     await sum.getByText('Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am').waitFor()
     await sum.getByText(/They come in on Fri 18 Dec/).waitFor()
     const said = page.locator('.transcript .convo > li')
+    assert.equal(await said.first().isVisible(), false, 'the conversation stays folded')
+    await page.locator('.transcript').getByText('Read what was said').click()
     await said.filter({hasText: 'Your appointment is confirmed.'}).waitFor()
     const order = await said.evaluateAll(items => items.map(item => item.className))
     assert.deepEqual(order, ['convo-caller', 'convo-vocura', 'convo-caller', 'convo-step', 'convo-vocura'], 'transcript in order')

@@ -3,6 +3,9 @@ Post-visit follow-ups count tries that did not reach the patient instead of clos
 import os
 from uuid import uuid4
 
+import call_summary
+import callbacks
+import retention
 from accounts import create
 from test_escalation import ReceptionApiCase
 
@@ -26,6 +29,46 @@ class CallbackTests(ReceptionApiCase):
     def item(self, request_id, view="open"):
         listed = self.client.get("/api/staff/callbacks", params={"view": view}, auth=self.desk).json()
         return next((i for i in listed if i["id"] == request_id), None)
+
+    def test_a_message_without_a_number_is_read_and_a_number_must_be_called(self):
+        message = callbacks.leave(self.db, None, "en-IN", "Sister Mary was wonderful")
+        self.assertIsNone(self.item(message)["phone"])
+        self.assertEqual(self.post(f"/{message}/attempts", {"result": "read"}).json()["state"], "completed")
+        self.assertEqual(self.post(f"/{self.open_one()}/attempts", {"result": "read"}).status_code, 422)
+
+    def test_a_promise_to_call_back_is_on_the_list_and_told_in_the_summary(self):
+        self.db.execute("""INSERT INTO handoffs(call_id, reason, ended_at) VALUES (%s,'Caller requested staff', now())""", (self.call,))
+        self.db.execute("UPDATE calls SET closed_at=now() WHERE id=%s", (self.call,))
+        story = lambda: call_summary.summaries(self.db, [self.call])[str(self.call)]
+        resolve = lambda **more: self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.desk,
+                                                  json={"note": "Calling them back", "call_back": True, **more})
+        self.assertEqual(resolve().status_code, 422)      # no number on the call, so nothing was closed or promised
+        self.assertIsNone(self.db.execute("SELECT resolved_at FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0])
+        self.db.execute("INSERT INTO hospital_sessions(call_id, stage, purpose, phone) VALUES (%s,'done','book','9876500021')", (self.call,))
+        waiting = next(h for h in self.client.get("/api/staff/handoffs", auth=self.desk).json() if h["call"] == str(self.call))
+        self.assertEqual(waiting["number"], "98******21")
+        self.assertEqual(resolve().status_code, 200)
+        row = next(i for i in self.client.get("/api/staff/callbacks", auth=self.desk).json() if i["call"] == str(self.call))
+        self.assertEqual((row["owner"], row["phone"], row["state"]), (self.desk[0], "9876500021", "assigned"))
+        self.assertIn("patient", row)       # who it is, when we know
+        self.assertEqual(story()["next"], {"text": "Call them back. It is on the home page.", "todo": True})
+        self.post(f"/{row['id']}/attempts", {"result": "no_answer"}).raise_for_status()
+        self.assertEqual(story()["next"]["text"], "Try calling them again.")
+        self.post(f"/{row['id']}/attempts", {"result": "reached"}).raise_for_status()
+        self.assertIn("called them back", story()["did"][-1]["text"])
+        self.assertFalse(story()["next"]["todo"])
+
+    def test_a_missed_caller_keeps_only_their_number_until_staff_ring_them(self):
+        self.db.execute("INSERT INTO handoffs(call_id, reason, ended_at) VALUES (%s,'Caller requested staff', now())", (self.call,))
+        self.db.execute("UPDATE calls SET opened_at=now()-interval '4 hours', closed_at=now()-interval '3 hours' WHERE id=%s", (self.call,))
+        self.db.execute("""INSERT INTO hospital_sessions(call_id, stage, purpose, phone, name, born)
+            VALUES (%s,'done','book','9876500021','Asha Rao','1990-02-03')""", (self.call,))
+        retention.sweep(self.db)
+        kept = lambda: self.db.execute("SELECT phone, name, born FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone()
+        self.assertEqual(kept(), ("9876500021", None, None))
+        self.db.execute("UPDATE handoffs SET resolved_at=now() WHERE call_id=%s", (self.call,))
+        retention.sweep(self.db)
+        self.assertIsNone(kept())
 
     def test_a_note_never_completes_a_call_back(self):
         request_id = self.open_one()

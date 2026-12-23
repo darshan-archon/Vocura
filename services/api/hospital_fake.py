@@ -156,6 +156,8 @@ class Hospital:
             return self.once(key, lambda: self.cancel(int(parts[1]), now))
         if parts[0] == "appointments" and parts[-1] == "status":
             return self.reply(200, {"appointment": self.view(int(parts[1])), "bill": None, "lab": []})
+        if parts[0] == "patients" and parts[-1] == "queue":
+            return self.reply(200, getattr(self, "queue", {}).get(int(parts[1]), []))
         if parts[0] == "patients" and parts[-1] == "visits":
             return self.reply(200, [])
         if path == "/messages" and request.method == "POST":

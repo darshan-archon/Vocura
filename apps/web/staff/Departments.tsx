@@ -22,7 +22,7 @@ type Brief = {doctor: {id: number, name: string, room: string, department: strin
   counts: {total: number, new: number, labs: number}}
 
 const VISIT_TYPE: Record<string, string> = {new: 'New', 'follow-up': 'Follow-up', referral: 'Referral'}
-const STATUS: Record<string, [string, string]> = {arrived: ['In waiting room', 'hos'], completed: ['Seen', 'live'], 'no-show': ['Missed', 'wait']}
+const STATUS: Record<string, [string, string]> = {arrived: ['Waiting', 'hos'], completed: ['Seen', 'live'], 'no-show': ['Missed', 'alert']}
 const NOTE_ICON: Record<string, IconName> = {new: 'plus', plain: 'info', lab: 'file', watch: 'flag'}
 const SEX: Record<string, string> = {M: 'male', F: 'female', O: 'other'}
 const busiest = <T extends {booked: number}>(rows: T[]) => rows.reduce<T | undefined>((a, b) => !a || b.booked > a.booked ? b : a, undefined)

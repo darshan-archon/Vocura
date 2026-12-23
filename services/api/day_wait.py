@@ -2,8 +2,8 @@
 backup and kept on a waiting list for the day they asked for. When a time opens on that day (a cancellation, a slot
 reopened), Vocura moves the backup appointment there in the hospital system and the hospital texts the patient.
 
-Only the appointment's time changes: same patient, same department, and the same doctor whenever that doctor is
-free that day. Nothing is moved within the hour, and a request ends when its day has passed, when the backup
+Only the appointment's time changes: same patient, same doctor. A colleague in the same department takes over only for
+a caller who said that any doctor would do. Nothing is moved within the hour, and a request ends when its day has passed, when the backup
 appointment is changed or cancelled, or when the patient is moved."""
 import asyncio
 import logging
@@ -25,14 +25,14 @@ def now():
 
 def add(db, call, ref, wanted, period):
     """After booking `ref` as a backup on this call: wait for `wanted` (a date). Returns the request id or None."""
-    row = db.execute("""SELECT b.his_appointment, b.clinic, b.starts, c.his_patient FROM bookings b, calls c
+    row = db.execute("""SELECT b.his_appointment, b.clinic, b.starts, c.his_patient, coalesce(c.doctor_choice='any',false) FROM bookings b, calls c
         WHERE b.ref=%s AND c.id=%s""", (ref, call)).fetchone()
     if not row or row[0] is None or row[2].date() <= wanted:
         return None
-    appointment, clinic, backup, patient = row
-    found = db.execute("""INSERT INTO day_requests(call_id,his_patient,his_appointment,clinic,wanted,period,backup)
-        VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (his_appointment) WHERE status='waiting' DO NOTHING RETURNING id""",
-                       (call, patient, appointment, clinic, wanted, period or "any", backup)).fetchone()
+    appointment, clinic, backup, patient, anyone = row
+    found = db.execute("""INSERT INTO day_requests(call_id,his_patient,his_appointment,clinic,wanted,period,backup,any_doctor)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (his_appointment) WHERE status='waiting' DO NOTHING RETURNING id""",
+                       (call, patient, appointment, clinic, wanted, period or "any", backup, anyone)).fetchone()
     if found:
         audit.record(db, call, "waitlist.joined", wanted=wanted.isoformat(), period=period or "any")
     return found and found[0]
@@ -54,15 +54,15 @@ def take_off(db, request, by):
 
 
 def free_time(db, request):
-    _, _, _, clinic, wanted, period, _ = request
+    _, _, _, clinic, wanted, period, _, anyone = request
     return db.execute("""SELECT s.clinic, s.starts, s.his_id FROM slots s JOIN clinics c ON c.id=s.clinic
         JOIN clinics mine ON mine.id=%s
-        WHERE c.active AND c.department_code=mine.department_code AND s.his_status='open' AND s.his_id IS NOT NULL
+        WHERE c.active AND (c.id=mine.id OR %s AND c.department_code=mine.department_code) AND s.his_status='open' AND s.his_id IS NOT NULL
           AND s.starts::date=%s AND s.starts>%s
           AND (%s='any' OR (%s='morning')=(s.starts::time<time '12:00'))
           AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts AND b.cancelled_at IS NULL)
         ORDER BY (s.clinic=mine.id) DESC, s.starts LIMIT 1""",
-                      (clinic, wanted, now() + SOON, period, period)).fetchone()
+                      (clinic, anyone, wanted, now() + SOON, period, period)).fetchone()
 
 
 def match(db):
@@ -70,7 +70,7 @@ def match(db):
     db.execute("""UPDATE day_requests SET status='expired', decided_at=now()
         WHERE status='waiting' AND wanted<%s""", (now().date(),))
     moved = 0
-    for request in db.execute("""SELECT id, call_id, his_appointment, clinic, wanted, period, backup FROM day_requests
+    for request in db.execute("""SELECT id, call_id, his_appointment, clinic, wanted, period, backup, any_doctor FROM day_requests
             WHERE status='waiting' ORDER BY id""").fetchall():
         found = free_time(db, request)
         if not found:

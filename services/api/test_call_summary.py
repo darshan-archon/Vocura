@@ -24,6 +24,38 @@ class CallSummaryTests(unittest.TestCase):
         self.assertIn("They come in on Wed 23 Dec, 9:30 am", s["next"]["text"])
         self.assertFalse(s["next"]["todo"])
 
+    def test_a_live_call_says_what_they_want_and_what_they_are_doing_now(self):
+        asked = [("I want to see a doctor", goals(("book", "", "open"), ("info", "parking", "answered")))]
+        for more, now in ((dict(session={"purpose": "book", "stage": "phone"}), "Giving their mobile number"),
+                          (dict(offer={"doctor": "Dr Anil Rao", "starts": datetime(2026, 12, 24, 9, 30)}),
+                           "Deciding on Dr Anil Rao, Thu 24 Dec, 9:30 am"),
+                          (dict(choice="doctor"), "Choosing a doctor"), (dict(), "Asking questions"),
+                          (dict(handoff={"reason": "Caller requested staff"}), "Waiting for staff to pick up"),
+                          (dict(handoff={"reason": "Caller requested staff", "joined": True, "owner": "arun.demo"}), "Talking to Arun")):
+            with self.subTest(now=now):
+                s = call(turns=asked, live=True, **more)
+                self.assertEqual((s["wanted"], s["now"]), ("Asking about parking. Wants to book a visit.", now))
+        quiet = call(live=True)
+        self.assertEqual((quiet["wanted"], quiet["now"]), ("Has not said what they need yet.", "Just connected"))
+        self.assertIsNone(call(turns=asked)["now"])
+
+    def test_staff_are_named_not_shown_as_a_sign_in(self):
+        s = call(handoff={"reason": "Caller requested staff", "joined": True, "owner": "mira.demo"})
+        self.assertIn({"text": "Asked for a person. Mira spoke with them", "kind": "staff", "handoff": True}, s["did"])
+
+    def test_what_staff_did_is_part_of_what_happened(self):
+        s = call(handoff={"reason": "Caller requested staff", "joined": True, "resolved": True, "ended": True, "owner": "arun.demo",
+                          "note": "Sorted out on the call"})
+        self.assertEqual([d["text"] for d in s["did"]], ["Asked for a person. Arun spoke with them", "Sorted out on the call"])
+        self.assertFalse(s["next"]["todo"])
+
+    def test_a_message_left_for_staff_is_not_called_a_call_back(self):
+        left = call(events=[("callback.requested", {"source": "handoff", "number": False})])
+        self.assertEqual((left["did"][0]["text"], left["next"]["todo"]), ("Left a message for staff", True))
+        read = call(events=[("callback.requested", {"source": "handoff", "number": False}),
+                            ("callback.completed", {"by": "mira.demo", "result": "read", "number": False})])
+        self.assertEqual((read["did"][0]["text"], read["next"]["todo"]), ("Mira read their message", False))
+
     def test_a_visit_already_past_is_not_announced(self):
         s = call(bookings=[{**VISIT, "starts": datetime(2026, 12, 18, 10, 0)}])
         self.assertEqual(s["next"]["text"], "The visit was on Fri 18 Dec, 10:00 am.")
@@ -42,6 +74,16 @@ class CallSummaryTests(unittest.TestCase):
         s = call(turns=[("Can I talk to a person", {})], handoff={"reason": "Caller requested staff", "ended": True})
         self.assertEqual(s["next"], {"text": "Call them back. They hung up before staff answered.", "todo": True})
         self.assertIn("“Can I talk to a person”", s["line"])
+
+    def test_nobody_is_told_to_ring_a_caller_who_left_no_number(self):
+        s = call(turns=[("Can I talk to a person", {})], handoff={"reason": "Caller requested staff", "ended": True, "reach": False})
+        self.assertEqual(s["did"][0]["text"], "Asked for a person. They hung up before staff answered and left no number")
+        self.assertFalse(s["next"]["todo"])
+
+    def test_an_urgent_call_leads_with_the_words_that_raised_the_alarm(self):
+        s = call(turns=[("I want to book a visit", goals(("book", "", "open"))), ("My father has chest pain", {})], live=True,
+                 handoff={"reason": "Urgency or distress", "urgent": True, "said": "My father has chest pain"})
+        self.assertEqual(s["wanted"], "They said “My father has chest pain”. Wants to book a visit.")
 
     def test_a_quiet_line_after_a_booking_is_not_a_missed_call(self):
         s = call(bookings=[VISIT], handoff={"reason": "Audio check unanswered", "ended": True})

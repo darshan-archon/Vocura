@@ -1431,6 +1431,38 @@ class VoiceJourneyTests(ConnectedCase):
         code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
         self.assertEqual(self.turn(code), "I could not find a visit in the last 60 days.")
 
+    def test_place_in_the_queue_after_identification(self):
+        for text in ("How many people are ahead of me?", "when is my turn", "mera number kab aayega", "मेरा नंबर कब आएगा", "my token number",
+                     "मेरे आगे कितने लोग हैं"):
+            with self.subTest(text=text):
+                self.assertEqual(hospital_desk.purpose_of(text.lower().rstrip("?")), "queue")
+        for text in ("my number is 98765", "what is the queue like on Mondays", "how many people work here"):
+            with self.subTest(text=text):
+                self.assertNotEqual(hospital_desk.purpose_of(text), "queue")
+        patient, phone = self.known_caller()
+        slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
+        made = self.hospital.make(slot["id"], patient, "new", "front desk", None)
+        visit = {**self.hospital.view(made), "token": 26, "status": "arrived"}
+        self.addCleanup(setattr, self.hospital, "queue", {})
+        for ahead, language, expected in ((2, "en-IN", "2 patients are ahead of you for Dr Anil Rao."), (1, "en-IN", "1 patient is ahead of you"),
+                                          (0, "en-IN", "You are next to see Dr Anil Rao."), (None, "en-IN", "you have not checked in yet"),
+                                          (3, "hi-IN", "आपसे आगे 3 मरीज़ हैं")):
+            with self.subTest(ahead=ahead, language=language):
+                self.hospital.queue = {patient: [{"appointment": visit, "ahead": ahead}]}
+                self.new_call(language, patient=False)
+                if language == "en-IN":
+                    self.identify(phone, ask="how many people are ahead of me")
+                else:
+                    for said in ("मेरे आगे कितने लोग हैं", phone, "हाँ"):
+                        self.turn(said)
+                reply = self.turn("2 april 1985")
+                self.assertIn(expected, reply)
+                self.assertEqual("26" in reply, ahead is not None)
+        self.hospital.queue = {}
+        self.new_call(patient=False)
+        self.identify(phone, ask="how many people are ahead of me")
+        self.assertIn("I can't see a visit for you today.", self.turn("2 april 1985"))
+
     def test_a_day_named_before_identification_is_kept_for_the_move(self):
         patient, phone = self.known_caller()
         slot = next(s for s in sorted(self.hospital.slots.values(), key=lambda s: s["starts"])

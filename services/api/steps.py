@@ -578,6 +578,12 @@ HAS_VISIT = re.compile(r"\b(?:mov\w*|shift\w*|chang\w*|resched\w*|postpon\w*|pre
                        r"when (?:is|am|was|do)|what time (?:is|am|was))\b|बदल|रद्द|कैंसल|अपॉइंटमेंट|बुकिंग|पहले से|आगे|कब है", re.I)
 JUST_IT = re.compile(r"(?:(?:no|ok|okay|actually|please|just|you can|then|so) )*(?:cancel|drop|scrap)(?: (?:it|that|this))?(?: (?:please|then|for now))?|"
                      r"(?:इसे |इसको |नहीं )*(?:रद्द|कैंसल|कैंसिल) (?:कर दो|कर दीजिए|करो|करें)")
+# A visit made before this call: "the one I have", "my old appointment", "the visit I booked last week".
+MADE_BEFORE = re.compile(r"\b(?:one|appointment|booking|visit)s? (?:that |which )?(?:i|we|he|she|they)(?:'ve|'d)?(?: have| had| already)* ?"
+                         r"(?:have|had|got|made|booked)\b|\bi(?:'ve| have)? already (?:have|had|got|made|booked)\b|"
+                         r"\b(?:old|existing|previous|earlier|other) (?:one|appointment|booking|visit)\b|(?:पुराना|पुरानी|पहले वाला|पहले वाली)", re.I)
+CANCELS = re.compile(r"\b(?:cancel\w*|call(?:ing)? off|scrap)\b|रद्द|कैंसल|कैंसिल", re.I)
+KEEPS = re.compile(r"\b(?:don'?t|do not|not|never|without)\b[^.,?!]*\b(?:cancel|call(?:ing)? off|scrap)|(?:रद्द|कैंसल|कैंसिल) (?:मत|नहीं)", re.I)
 OTHER_VISIT = {"move_visit": "move my appointment", "cancel_visit": "cancel my appointment",
                "check_visit": "check my appointment"}
 
@@ -611,12 +617,17 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
     state.record(heard_as=meaning, step=step, author="model")
     if meaning == "no_preference" and TURNS_AWAY.search(text) and not NO_MATTER.search(text):
         meaning, line = "no", ""        # "actually no, leave it" is a no, whatever the model made of it
-    if (meaning in {"wait", "talk", "unknown", "preference", "refuse", "no", "new_patient", "complaint"} and step not in {"offer", "move", "cancel"}
+    if (meaning in {"wait", "talk", "unknown", "preference", "refuse", "no", "new_patient", "complaint"}
+            and (step not in {"offer", "move", "cancel"} or step == "offer" and meaning == "no" and not any(day_and_time(text)))
             and "abandon" in turn_plan.read_words(text, [], {}).kinds()):
         meaning, line = "stop", ""      # "leave it, I'll do it later" ends it in so many words
         state.record(heard_as=meaning)
     if meaning == "cancel_visit" and ctx.purpose == "book" and JUST_IT.fullmatch(" ".join(re.findall(r"[\w']+", text.lower()))):
         meaning, line = "stop", ""      # "cancel it" about the booking we are in the middle of
+        state.record(heard_as=meaning)
+    elif (meaning in {"stop", "no", "wait"} and ctx.purpose == "book" and "cancel_visit" in listen.MEANINGS[step]
+            and CANCELS.search(text) and MADE_BEFORE.search(text) and not KEEPS.search(text)):
+        meaning, line = "cancel_visit", ""      # and the other way round: "I need to cancel the one I have" is not about this booking
         state.record(heard_as=meaning)
     if meaning in OTHER_VISIT and not HAS_VISIT.search(text):
         # "tomorrow morning if possible" is when they want to come, not a change to a visit they already have

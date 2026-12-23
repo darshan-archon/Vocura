@@ -40,9 +40,11 @@ NOT_TEN = "That is not a ten digit mobile number. " + ASK_FIRST_HALF
 ASK_DOB = "What is the patient's date of birth?"
 ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for example, 12 March 1985."
 ASK_CODE = "Please say the code, one digit at a time."
+ASK_CALL_BACK = "What mobile number should they call you on?"      # pass_on.py
 PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 7)}
 WAIT_FOR_DIGITS = "Of course. Take your time."
-DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE, *PARTIAL_PHONE.values())
+DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE, ASK_CALL_BACK,
+                 *PARTIAL_PHONE.values())
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
 NEW_HINT = "If the patient is new to the hospital, say new patient. "
@@ -69,6 +71,11 @@ CANCEL = re.compile(r"\bcancel (?:my|the) (?:appointment|booking|visit)\b|अप
 BILL = re.compile(r"\bbill(?:ing)?(?: status)?\b|\binvoice\b|\bhow much (?:do i|to) pay\b|(?<![\u0900-\u097f])बिल(?![\u0900-\u097f])")
 REPORT = re.compile(r"\breport status\b|\b(?:my|lab|test|blood) (?:reports?|results?)\b|मेरी रिपोर्ट|(?:जांच|जाँच|टेस्ट) की रिपोर्ट"
                     r"|रिपोर्ट (?:आ गई|आई|तैयार|कब)")
+# Their own place, never how busy the hospital is: "how many are ahead of me?", "when is my turn?", "मेरा नंबर कब आएगा?"
+QUEUE = re.compile(r"\bmy (?:place in (?:the )?)?(?:queue|token|turn)\b|\b(?:queue|token) (?:position|status|number)\b|"
+                   r"\bhow many (?:people |patients |persons )?(?:are )?(?:there )?(?:ahead of|before|in front of) (?:me|us|him|her)\b|"
+                   r"\bmera (?:number|token) kab\b|\bmere (?:aage|pehle) kitne\b|\b(?:meri|hamari) baari\b|"
+                   r"मेरा (?:नंबर|टोकन) कब|(?:मेरे|हमारे) (?:आगे|पहले) कितने|(?:मेरी|हमारी) बारी|मेरा टोकन")
 REGISTER = re.compile(r"\bnew patient\b|\bregister(?: me| as a patient)?\b|\bregistration\b")
 LOOKUP = re.compile(r"\b(?:am i (?:already )?registered|find my (?:patient )?record|look up my record)\b")
 # Yes and no as people say them: "yes, that's right", "that is correct", "haan ji, bilkul sahi", "no, that's wrong",
@@ -410,6 +417,8 @@ def purpose_of(words):
         return "reschedule"
     if CHECK.search(words):
         return "check"
+    if QUEUE.search(words):
+        return "queue"
     if REPORT.search(words):
         return "report"
     if BILL.search(words):
@@ -456,7 +465,8 @@ def readback_yes(stage, words):
 
 
 NOW_DOING = {"reschedule": "Sure, I can help you move the visit. ", "cancel": "Sure, I can help you cancel the visit. ",
-             "check": "Sure, I can look that up. ", "report": "Sure, I can look that up. ", "bill": "Sure, I can look that up. "}
+             "check": "Sure, I can look that up. ", "report": "Sure, I can look that up. ", "bill": "Sure, I can look that up. ",
+             "queue": "Sure, I can look that up. "}
 
 
 def plain_answer(db, call, words, heard=""):
@@ -503,7 +513,7 @@ def turn(db, call_turn, words, language, handoff):
         # A corrected request is not an answer to the identity question.
         # Keep attempts and identity fields intact, never carry a previous
         # date into a different operation or redirect an issued code.
-        if (asked in ("reschedule", "cancel", "check", "report", "bill")
+        if (asked in ("reschedule", "cancel", "check", "report", "bill", "queue")
                 and row[0] in ("phone", "confirm_phone", "dob", "who")
                 and not (row[0] == "who" and match_name(words, row[3]))):
             # Do not extend a partial number's 60-second lifetime by
@@ -976,6 +986,21 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
             return f"Shall I cancel your appointment with {doctor} on {spoken(starts(first))}?"
         save(db, call, target=first["id"])
         return propose_move(db, call, words, first)
+    if purpose == "queue":
+        today = hospital_link.request("GET", f"/patients/{patient}/queue")
+        save(db, call, stage="done")
+        if not today:
+            return "I can't see a visit for you today."
+        place = next((v for v in today if v["ahead"] is not None), today[0])
+        _, department, doctor = clinic_of(db, place["appointment"])
+        if place["ahead"] is None:
+            return (f"Your visit with {doctor} is on {spoken(starts(place['appointment']))}, and you have not checked in yet. "
+                    "Please check in at outpatient reception.")
+        token = f"Your token number is {place['appointment']['token']}. " if place["appointment"].get("token") else ""
+        if not place["ahead"]:
+            return f"You are checked in. {token}You are next to see {doctor}."
+        people = "1 patient is" if place["ahead"] == 1 else f"{place['ahead']} patients are"
+        return f"You are checked in. {token}{people} ahead of you for {doctor}."
     if purpose in ("bill", "report"):
         visits = hospital_link.request("GET", f"/patients/{patient}/visits")
         save(db, call, stage="done")

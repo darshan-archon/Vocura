@@ -34,8 +34,13 @@ def sweep(db, keep_days=None):
                    (REMOVED, REMOVED, old))
         db.execute("UPDATE calls SET welcome = NULL, resume_request = NULL, intake_alias = '' WHERE id = ANY(%s)", (old,))
     # Expire short-lived identity material independently of transcript retention.
-    db.execute("""DELETE FROM hospital_sessions s USING calls c WHERE s.call_id=c.id
-        AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
+    # A caller who hung up before staff answered still has to be rung: only their number stays, for a day at most.
+    waiting = """EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.ended_at > now()-interval '1 day'
+        AND h.resolved_at IS NULL AND h.confirmed_at IS NULL) AND s.phone IS NOT NULL"""
+    db.execute(f"""DELETE FROM hospital_sessions s USING calls c WHERE s.call_id=c.id
+        AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours' AND NOT ({waiting})""")
+    db.execute("""UPDATE hospital_sessions s SET candidates=NULL, name=NULL, born=NULL, intro=NULL, code_digest=NULL, request=NULL
+        FROM calls c WHERE s.call_id=c.id AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET admission_digest=NULL,admission_body=NULL,browser_seen=NULL
         WHERE admission_digest IS NOT NULL AND closed_at<now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET device_digest=NULL WHERE device_digest IS NOT NULL

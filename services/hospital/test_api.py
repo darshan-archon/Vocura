@@ -1,8 +1,9 @@
 import os
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -205,12 +206,39 @@ class AppointmentTests(HospitalCase):
         kinds = [k for (k,) in self.db.execute("SELECT kind FROM messages WHERE patient_id=%s ORDER BY id", (patient,))]
         self.assertEqual(kinds, ["registration", "confirmation", "rescheduled", "cancelled"])
 
+    def test_only_children_see_the_childrens_doctor(self):
+        adults, visits = self.db.execute("""SELECT count(*) FILTER (WHERE p.date_of_birth < current_date - interval '16 years 1 month'), count(*)
+            FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN slots s ON s.id=a.slot_id
+            JOIN doctors x ON x.id=s.doctor_id JOIN departments d ON d.id=x.department_id
+            WHERE d.code='child' AND a.source='front desk'""").fetchone()
+        self.assertEqual(adults, 0)
+        self.assertGreater(visits, 50)
+
     def test_bill_and_lab_status_for_a_past_visit(self):
         visit = self.db.execute("""SELECT a.patient_id FROM appointments a JOIN lab_orders l ON l.appointment_id=a.id
             JOIN bills b ON b.appointment_id=a.id JOIN slots s ON s.id=a.slot_id
             WHERE s.starts > now() - interval '50 days' LIMIT 1""").fetchone()[0]
         recent = self.client.get(f"/api/v1/patients/{visit}/visits").json()
         self.assertTrue(any(v["lab"] and v["bill"] for v in recent))
+
+    def test_place_in_the_queue_counts_only_who_is_waiting_for_the_same_doctor(self):
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        doctor, other = [i for (i,) in self.db.execute("SELECT id FROM doctors ORDER BY id LIMIT 2")]
+        self.db.execute("UPDATE appointments a SET status='completed' FROM slots s WHERE s.id=a.slot_id AND a.status='arrived'")
+        made = []
+        for who, status, token in ((doctor, "arrived", 901), (doctor, "completed", 902), (other, "arrived", 903), (doctor, "arrived", 904),
+                                   (doctor, "arrived", 905), (doctor, "booked", None)):
+            patient = self.patient()[0]
+            slot = self.db.execute("INSERT INTO slots(doctor_id,starts,status) VALUES (%s,%s,'booked') RETURNING id",
+                                   (who, datetime.combine(today, datetime.min.time()) + timedelta(minutes=1 + len(made)))).fetchone()[0]
+            self.db.execute("INSERT INTO appointments(slot_id,patient_id,visit_type,status,source,token) VALUES (%s,%s,'new',%s,'front desk',%s)",
+                            (slot, patient, status, token))
+            made.append(patient)
+        ask = lambda patient: self.client.get(f"/api/v1/patients/{patient}/queue").json()
+        self.assertEqual([ask(p)[0]["ahead"] for p in (made[0], made[3], made[4], made[5])], [0, 1, 2, None])
+        self.assertEqual(ask(made[4])[0]["appointment"]["token"], 905)
+        self.assertEqual(ask(made[1]), [])          # already seen
+        self.assertEqual(ask(self.patient()[0]), [])
 
     def test_a_verification_code_goes_out_as_sms(self):
         patient, _ = self.patient()
