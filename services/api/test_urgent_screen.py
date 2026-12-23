@@ -108,7 +108,7 @@ class ScreenAnswerShape(TestCase):
             self.assertNotEqual(model_memory.key("intent", "where is the pharmacy"), before)
 
     def test_health_labels_are_never_replayed(self):
-        self.assertEqual(model_memory.HEALTH, ("staff", "clinical"))
+        self.assertEqual(model_memory.HEALTH, ("staff", "clinical", "now", "maybe"))
 
 
 class RedFlagWords(TestCase):

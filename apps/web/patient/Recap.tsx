@@ -16,8 +16,10 @@ export default function Recap({lang, progress, recap, lines, headline, helper, s
   const [open, setOpen] = useState(false)
   const id = useId()
   const booking = progress?.booking
-  const visit = Boolean(booking || progress?.change?.changedTo)
-  const title = booking?.cancelled ? t.cancelled : progress?.change?.changedTo ? t.moved : booking ? t.booked : t.done
+  const earlier = progress?.earlier ?? []
+  const visit = Boolean(booking || earlier.length || progress?.change?.changedTo)
+  const kept = booking && !booking.cancelled || earlier.length > 0
+  const title = booking?.cancelled && !earlier.length ? t.cancelled : progress?.change?.changedTo ? t.moved : kept ? t.booked : t.done
   return <section className={'recap' + (visit ? ' has-visit' : '')} aria-labelledby={id}>
     <div className="recap-text">
       <p className="headline" role="status">{headline}{helper && <span className="helper"> {helper}</span>}</p>

@@ -67,6 +67,8 @@ SHOTS = _shots()
 EXACT = re.compile(
     r"\b(?:112|urgent help|requested (?:a|an) (?:staff|human)|asked (?:our )?(?:clinical )?staff|stay on the call|"
     r"medical advice|appointment is (?:confirmed|cancelled|moved|not cancelled|booked)|appointment stays|"
+    # several visits or patients in one reply: a rewording can give one person's time to another
+    r"earlier visit is booked|is this about \w+(?:, \w+)* or \w+|(?!you\b)\w+ will see Dr|you will see [^.]+\.(?: [^.]+\.)*? you will see|"
     r"six digit code|your reference|patient number is|could not confirm|say speak to staff)\b|"
     r"^(?:Sure, I can (?:help|look)[^.]*\. |Okay, for [^.]+\. )?I heard [\d, ]+\.|^I got \d digits|\bI have the name as |^Of course\. Take your time", re.I)
 # Commands an older, menu-style desk asked callers to speak. A person never says these.

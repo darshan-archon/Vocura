@@ -33,9 +33,9 @@ import model_gate
 import dialogue_state
 
 MODEL = model_gate.model()
-VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v5" if os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified" else "intent-v3", "passage": "passage-v2", "plan": "plan-v2"}  # bump when a prompt changes, so old answers are worked out again
+VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v5" if os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified" else "intent-v3", "passage": "passage-v2", "plan": "plan-v2", "danger": "danger-v2"}  # bump when a prompt changes, so old answers are worked out again
 # Health labels from the safety screen are never replayed from memory: each one is asked again.
-HEALTH = ("staff", "clinical")
+HEALTH = ("staff", "clinical", "now", "maybe")
 AGREE = 2
 
 decided = contextvars.ContextVar("decided_by", default="rules")
@@ -56,6 +56,7 @@ class _Flight:
     def __init__(self):
         self.done = threading.Event()
         self.label = None
+        self.dropped = False
 
 
 _flights = {}
@@ -74,6 +75,8 @@ def screen(key, model):
         if not flight.done.wait(max(0, left if left is not None else model_gate.TURN_SECONDS)):
             raise model_gate.Busy("The concurrent screen exceeded this turn's budget")
         if flight.label is None:
+            if flight.dropped:      # nobody needed that one any more, which says nothing about these words: ask ourselves
+                return classify(model)
             raise model_gate.Unavailable("The concurrent screen failed")
         # Never fan a model-only warning out to other calls. Re-evaluate
         # outside the flight under the follower's own model deadline.
@@ -85,6 +88,9 @@ def screen(key, model):
         label = classify(model)
         flight.label = label
         return label
+    except model_gate.Dropped:
+        flight.dropped = True
+        raise
     finally:
         with _flights_lock:
             del _flights[key]
@@ -133,6 +139,9 @@ def key(purpose, text, evidence=None):
                                                      contextual.ORIENTATION_POLICY)).encode()).hexdigest())
         if contextual.enabled():
             material.extend([contextual.VERSION, str(contextual.navigation_candidate(text))])
+    if purpose == "danger":
+        import danger
+        material.append(hashlib.sha256(json.dumps([danger.PROMPT, danger.EXAMPLES], ensure_ascii=False).encode()).hexdigest())
     if evidence is not None:
         material.append(json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
     return hashlib.sha256("\x1f".join(material).encode()).hexdigest()
@@ -147,7 +156,7 @@ def recall(db, purpose, digest):
     answer, agreed, conflict = row
     # Old databases may contain high-confidence alerts learned before
     # this policy. Do not replay them, even while another screen is pending.
-    if conflict or (purpose == "intent" and answer in HEALTH):
+    if conflict or (purpose in ("intent", "danger") and answer in HEALTH):
         return None, True
     if agreed < AGREE:
         return None, False
@@ -157,7 +166,7 @@ def recall(db, purpose, digest):
 
 def learn(db, purpose, digest, answer):
     """Count one more model answer for these words; a different answer marks them as never to be reused."""
-    warning = purpose == "intent" and answer in HEALTH
+    warning = purpose in ("intent", "danger") and answer in HEALTH
     db.execute("""INSERT INTO model_memory(purpose, key, answer, conflicted) VALUES (%s, %s, %s, %s)
         ON CONFLICT (purpose, key) DO UPDATE SET
             agreed = model_memory.agreed + (model_memory.answer = excluded.answer)::int,

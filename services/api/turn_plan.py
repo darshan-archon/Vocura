@@ -454,6 +454,8 @@ SPECIALIST = re.compile(r"\b(?:is|are) there (?:an? |any )?(?:\w+ )?\w+(?:ist|ic
 CONCERN = re.compile(r"(?<![\wऀ-ॿ])(?:pain|painful|ache|aches|aching|hurts?|hurting|sore|stiff|stiffness|swelling|swollen|"
                      r"itch\w*|rash|rashes|problems?|issues?|trouble|dard|दर्द|समस्या|तकलीफ)(?![\wऀ-ॿ])")
 CHECK_BOOKING = re.compile(
+    r"(?:when|what time|what day|which day|kab) (?:is|are|were) (?:both |all )?(?:my|our|the) (?:two |other |next |first |second )?(?:appointments|visits|bookings)\b|"
+    r"(?:मेरे|हमारे) (?:दोनों |सारे |सभी )?(?:अपॉइंटमेंट|अपॉइन्टमेंट) (?:कब|किस)|(?:mere|hamare) (?:dono )?appointments? (?:kab|kitne baje)|"
     r"(?:forgot|forgotten|don'?t remember|can'?t remember|remind me)\b.{0,40}\b(?:book\w*|appointment|doctor)|"
     r"which doctor (?:did |have )?(?:we|i) (?:book|booked|see)|when is my appointment|what time is my appointment|"
     r"(?:my|our) (?:appointment|booking) (?:details|time)|भूल गया|भूल गई|bhool gaya|bhool gayi|"

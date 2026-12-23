@@ -118,7 +118,7 @@ def compose(text, context, topics, scene, draft):
     # Family is a privacy tool, not a default answer to mentioning a relative.
     if "family" in topics and not re.search(r"\b(?:whose|details|identity|registration|register|record|mine|behalf)\b", text):
         topics = [t for t in topics if t != "family"]
-    if not context.get("suspended") and context.get("task") and context.get("field") in {"phone", "confirm_phone", "dob", "new_dob", "name", "confirm_name", "code", "who"}:
+    if not context.get("suspended") and context.get("task") and context.get("field") in {"phone", "confirm_phone", "dob", "new_dob", "name", "confirm_name", "code", "who", "whose"}:
         topics = [*topics, "decline"]
     if not available:
         # A workflow in the background does not imply that the patient

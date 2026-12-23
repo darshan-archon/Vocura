@@ -9,7 +9,8 @@ from pathlib import Path
 
 import httpx
 from livekit import agents, api, rtc
-from livekit.agents import Agent, AgentSession, StopResponse, llm, room_io, stt, tts
+from livekit.agents import Agent, AgentSession, APIConnectOptions, StopResponse, llm, room_io, stt, tts
+from livekit.agents.voice.agent_session import SessionConnectOptions
 from livekit.plugins import sarvam, silero
 
 import pauses
@@ -777,7 +778,10 @@ async def entry(ctx: agents.JobContext):
         # Server warmup drops early microphone frames during the greeting.
         # Browser echo cancellation stays on at capture, including on reconnect.
         aec_warmup_duration=0.0,
-        # A dead line to the recogniser is noticed after 3.5 s, not 6: whatever the caller says meanwhile is lost.
+        # The voice gets 4 s to connect or to send its next piece of sound, not 10: then the next one is tried.
+        # The recogniser keeps the library's own limits: noticing a dead line sooner (3.5 s, not 6) was tried, and it cut
+        # connections that would have come back by themselves.
+        conn_options=SessionConnectOptions(tts_conn_options=APIConnectOptions(max_retry=1, timeout=4.0)),
     )
     receptionist = Receptionist(ctx.room, language, vad)
     if hasattr(speech, "voices"):

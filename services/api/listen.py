@@ -62,6 +62,8 @@ STEPS = {
     "confirm_phone": "You read back the mobile number and asked if it is right. NEED: a yes, or the right number.",
     "who": "More than one patient uses this mobile number. You asked for the patient's first name. NEED: the first name "
            "of the person who is coming.",
+    "whose": "A visit was booked on this call, for {value}. They want another one. You asked if it is for the same patient. "
+             "NEED: a yes, or that it is for someone else.",
     "dob": "You asked for the patient's date of birth. It checks that you have the right record, so it must be the full "
            "date: day, month and year. If they do not know it, they can ask the patient now, or reception can help. "
            "NEED: the full date of birth.",
@@ -229,6 +231,7 @@ MEANINGS = {
     "phone": ["new_patient", "returning", "for_someone", "unknown", "preference", *COMMON],
     "phone_private": ["new_patient", "for_someone", "unknown", *COMMON],
     "confirm_phone": ["yes", "no", "correction", "repeat", *COMMON],
+    "whose": ["yes", "no", "for_someone", *COMMON],
     "who": ["new_patient", "for_someone", "unknown", *COMMON],
     "dob": ["new_patient", "unknown", *COMMON],
     "new_dob": ["unknown", *COMMON],

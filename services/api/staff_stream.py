@@ -73,7 +73,7 @@ def booking_rows(db, refs):
             for ref, start, visit, support, status, followup, cancelled, department, clinician, patient, name,
                 booked_type, language in db.execute("""SELECT b.ref,b.starts,i.visit_type,
                 i.arrival_support,v.status,v.follow_up,b.cancelled_at IS NOT NULL,c.department,c.clinician,p.patient_no,
-                coalesce(i.preferred_name,nullif(k.intake_alias,'')),b.visit_type,k.language FROM bookings b
+                coalesce(b.his_name,i.preferred_name,nullif(k.intake_alias,'')),b.visit_type,k.language FROM bookings b
                 LEFT JOIN intake i ON i.call_id=b.call_id AND i.stage='complete' LEFT JOIN visits v USING(ref)
                 LEFT JOIN clinics c ON c.id=b.clinic
                 LEFT JOIN demo_patients p ON p.origin_call=b.call_id LEFT JOIN calls k ON k.id=b.call_id

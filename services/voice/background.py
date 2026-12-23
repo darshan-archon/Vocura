@@ -22,6 +22,8 @@ STEP = 0.010            # seconds measured at a time
 BLOCK, SOONER = 100, 30  # steps: one reading of the room a second, and the first one after 0.3 s
 MEMORY = 3              # readings: the quietest second of the last three is the room
 ABOVE_ROOM = 6.0        # dB a sound must stand above the talk in the room
+STEADY = 1.5            # dB between the loud and the soft parts of a second: less than this is a fan or an engine, not people
+ABOVE_STEADY = 2.5      # dB: a steady noise says nothing, so a soft voice only just above it is let through
 IN_A_CROWD = 7.0        # dB: but whatever comes this close to the caller's own level always passes
 ONE_OTHER = 14.0        # dB: the same with no crowd around, when the softer voice may be the patient taking the phone
 ONE_VOICE = 11.0        # dB between the loud and the soft parts of a second: one near voice has gaps, a crowd fills them
@@ -35,6 +37,7 @@ class NearestVoice(rtc.FrameProcessor):
         self._enabled = True
         self.block, self.readings, self.crowd = [], deque(maxlen=MEMORY), deque(maxlen=10)
         self.room, self.voice, self.power, self.hold, self.gain = -90.0, None, 0.0, 0, 0.0
+        self.steady = False     # the room's noise is even: no words in it to keep out
 
     @property
     def enabled(self):
@@ -51,7 +54,7 @@ class NearestVoice(rtc.FrameProcessor):
         """dBFS a sound has to reach, or None when the room is quiet enough to leave alone."""
         if self.room < AUDIBLE_ROOM:
             return None
-        limit = self.room + ABOVE_ROOM
+        limit = self.room + (ABOVE_STEADY if self.steady else ABOVE_ROOM)
         return limit if self.voice is None else min(limit, self.voice - (IN_A_CROWD if any(self.crowd) else ONE_OTHER))
 
     def read(self):
@@ -60,11 +63,11 @@ class NearestVoice(rtc.FrameProcessor):
         self.block = []
         near = loud - soft >= ONE_VOICE
         self.crowd.append(not near and most >= AUDIBLE_ROOM)
-        self.readings.append(most)
+        self.readings.append((most, loud - soft < STEADY))
         if near and most >= self.room + ABOVE_ROOM / 2:
             # a voice near the phone. It may be a softer person than before, so the level follows downwards too
             self.voice = loud if self.voice is None or loud > self.voice else self.voice + (loud - self.voice) * 0.5
-        self.room = min(self.readings)
+        self.room, self.steady = min(self.readings)
 
     def hear(self, power):
         """One step's mean power (0 to 1). True when it is let through."""

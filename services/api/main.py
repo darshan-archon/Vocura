@@ -12,6 +12,7 @@ import spoken_time
 import waitlist
 import hospital_link
 import hospital_desk
+import danger
 import desk_dialogue
 import contextual
 import public_schedule
@@ -32,6 +33,7 @@ import outreach
 import pager
 import call_queue
 import model_gate
+import more_visits
 import model_memory
 import call_summary
 import calls
@@ -1145,6 +1147,22 @@ SCREEN_POLICY = (
     '"other"}.')
 
 
+def second_look(db, turn, text, screen):
+    """True when the question about danger alone (danger.py) says somebody needs help now. A small doubt is enough when
+    the screen already heard a health matter, or could not answer. Not asked about a sentence whose every word is an
+    ordinary request."""
+    if not (danger.enabled() and orchestrator.enabled() and len(text.split()) > 2) or orchestrator.every_word_known(db, turn.text):
+        return False
+    try:
+        answer = model_memory.ask(db, "danger", turn.text, lambda: danger.look(turn.text))
+        return answer == "now" or answer == "maybe" and screen in ("clinical", None)
+    except model_memory.NeedModel:
+        raise
+    except (ValueError, TypeError, KeyError, httpx.HTTPError, model_gate.Busy, model_gate.Unavailable) as exc:
+        dialogue_state.record(second_look=type(exc).__name__)       # the first screen's answer stands
+        return False
+
+
 def urgent_screen(db, turn, words, paused, review):
     """The model's emergency check, before any answer path.
 
@@ -1161,9 +1179,19 @@ def urgent_screen(db, turn, words, paused, review):
             or len(text.split()) < 2):
         return None
     try:
-        intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
+        try:
+            intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
+        except model_memory.NeedModel:
+            raise
+        except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError, model_gate.Busy, model_gate.Unavailable):
+            if not second_look(db, turn, text, None):
+                raise
+            intent = "staff"
         # An ordinary question in the same breath hides an emergency from the model: "he took 20 pills, and is there
         # parking?" was filed under parking. What is left once the ordinary part is taken out is asked about on its own.
+        if intent != "staff" and second_look(db, turn, text, intent):
+            intent = "staff"
+            dialogue_state.record(screened_by="second_look")
         if intent != "staff" and orchestrator.enabled() and (left := orchestrator.unread_part(db, turn.text)):
             alone = screening_text(normalize_turn(left))
             part = alone and model_memory.ask(db, "intent", alone, lambda: booking_intent(alone))
@@ -1177,6 +1205,10 @@ def urgent_screen(db, turn, words, paused, review):
     except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError, model_gate.Busy, model_gate.Unavailable) as exc:
         # Observability (V25): say why the screen failed, without the caller's words.
         dialogue_state.record(screen="unavailable", screen_error=f"{type(exc).__name__}: {str(exc)[:80]}")
+        if (danger.enabled() and orchestrator.enabled() and not paused
+                and (left := orchestrator.unread_part(db, turn.text)) and not orchestrator.everyday_worry(left)):
+            # An ordinary question with something beside it that nobody could read: never answer only the question.
+            return request_handoff(db, turn.call_id, "Safety screening unavailable")
         return None
     dialogue_state.record(screen=intent)
     if intent == "clinical" and dialogue_state.snapshot().get("screened_by") == "part" and not paused:
@@ -1235,7 +1267,7 @@ def request_handoff(db, call_id, reason):
         LEFT JOIN caller_access a ON a.id=r.access_id AND a.used_by=c.id
             AND NOT a.revoked AND a.expires_at>now()
         LEFT JOIN demo_patients p ON p.patient_no=a.patient_no
-        LEFT JOIN bookings b ON b.call_id=COALESCE(p.origin_call,c.id)
+        LEFT JOIN LATERAL (SELECT * FROM bookings x WHERE x.call_id=COALESCE(p.origin_call,c.id) ORDER BY (x.cancelled_at IS NULL) DESC, x.made_at DESC NULLS LAST LIMIT 1) b ON true
         WHERE c.id=%s""", (call_id,)).fetchone()
     context = {}
     if returning and not actor:
@@ -1292,8 +1324,8 @@ def request_handoff(db, call_id, reason):
     if reason == booking_check.NO_ANSWER:
         return booking_check.STILL_UNCLEAR
     if reason == hospital_desk.ANOTHER_VISIT:
-        return (("The visit you booked stays as it is. " if booking_check.visit(db, call_id) else "")
-                + "I can book one visit on each call, so I have asked a staff member to help you with the next one. Please stay on the call.")
+        return (("The visits you booked stay as they are. " if booking_check.visit(db, call_id) else "")
+                + "I have booked as many visits as I can on one call, so I have asked a staff member to help you with the next one. Please stay on the call.")
     if reason == BOOKING_SWITCHED_OFF:
         return "I cannot book appointments by phone right now. I have asked a staff member to take your call. Please stay on the line."
     return "I have requested a staff member. Please stay on the call."
@@ -1668,7 +1700,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and re.search(r"(?:i (?:cannot|can't|can not) (?:speak|talk|hear you)|"
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
-        return request_handoff(db, turn.call_id, "Needs staff assistance")
+        # "roti stuck in his throat, he can't speak": the person who cannot speak may be choking
+        return urgent_screen(db, turn, words, paused, None) or request_handoff(db, turn.call_id, "Needs staff assistance")
     if paused and not continuing and not reason and not review and not turn_limited.get():
         recovery = handoff_recovery.control(db, turn, previous, language, archive_resolved, close_locked)
         if recovery:
@@ -1786,6 +1819,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         db.execute("""UPDATE hospital_sessions SET stage='done', target=NULL, new_slot=NULL, code_digest=NULL,
             code_until=NULL, phone=NULL, candidates=NULL, name=NULL, updated_at=now()
             WHERE call_id=%s AND stage NOT IN ('failed','done')""",(turn.call_id,))
+        more_visits.let_go(db, turn.call_id)
         resume.forget(db, turn.call_id)
         audit.record(db, turn.call_id, "call.withdrawn")
         return "No problem, I've stopped that. Is there anything else I can help with?"
@@ -2079,7 +2113,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                     dialogue_state.aside("listen")
                     return desk_dialogue.say("how")
                 asked = hospital_desk.REASK.get(ctx.field, "")
-                if ctx.active and ctx.field in {"confirm_name", "confirm_phone"} and not (
+                if ctx.active and ctx.field in {"confirm_name", "confirm_phone", "whose"} and not (
                         # the answer to their question ended with this question, and asked nothing else
                         not turn.interrupted and previous.endswith(asked) and "?" not in previous.removesuffix(asked)) and (
                         hospital_desk.confirms_identity(ctx.field, words)
@@ -2416,9 +2450,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return intake_reply
     resumed = db.execute("SELECT call_id FROM intake WHERE handling_call=%s", (turn.call_id,)).fetchone()
     owner = db.execute("SELECT origin_call FROM demo_patients WHERE patient_no=%s FOR UPDATE",(linked,)).fetchone()[0] if linked else resumed[0] if resumed else turn.call_id
-    existing = db.execute("SELECT ref,cancelled_at FROM bookings WHERE call_id=%s", (owner,)).fetchone()
-    if existing and connected and hospital_desk.another_visit(db, owner, turn.text):
-        raise hospital_desk.SecondVisit
+    existing = db.execute("""SELECT ref,cancelled_at FROM bookings WHERE call_id=%s
+        ORDER BY (cancelled_at IS NULL) DESC, made_at DESC NULLS LAST LIMIT 1""", (owner,)).fetchone()
+    if existing and connected and more_visits.under_way(db, owner):
+        existing = None                 # they are arranging the next one
+    elif existing and connected and hospital_desk.another_visit(db, owner, turn.text):
+        return more_visits.start(db, turn)
     if existing and existing[1]:
         return "This appointment was cancelled."
     if existing:
@@ -2732,7 +2769,7 @@ def run_turn(turn):
     try:
         queued = started - (ordinary_since.get() or started)
         with model_gate.turn_budget(max(0, model_gate.TURN_SECONDS - queued)):
-            for _ in range(4):
+            for _ in range(5):
                 hospital_link.wrote.set(False)
                 try:
                     return say_it(turn, turn_once(turn, started), started, thoughts)
@@ -2755,7 +2792,7 @@ def run_turn(turn):
                         dialogue_state.timing(need.purpose, 0, "skipped")
                         continue
                     # While the screen decides whether this is urgent, find out what the answer will need.
-                    if thoughts is None and THINK_AHEAD and need.purpose == "intent" and not turn_limited.get():
+                    if thoughts is None and THINK_AHEAD and need.purpose in ("intent", "danger") and not turn_limited.get():
                         thoughts = ahead.begin(turn, rehearse, speak_draft)
                     early = False
                     try:
@@ -2876,7 +2913,7 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
     # A superseded reply must not re-enable digit mode for a later field.
     digits = stage in ("phone","dob","new_dob","code") or (
         recovering in (None, latest) and reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS))
-    confirm = offered or stage in ("confirm_phone","confirm_name","move","cancel")
+    confirm = offered or stage in ("confirm_phone","confirm_name","whose","move","cancel")
     controls = {"language":language, "pending_offer":bool(confirm and not paused and not triage),
                 "awaiting_digits":bool(digits and not paused), "triage":bool(triage)}
     if controls["awaiting_digits"] and stage in ("phone","dob","new_dob","code"):
@@ -2993,9 +3030,10 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             heard = turn.model_copy(update={"text": aside})
         else:
             aside = ""
+        more_visits.heard.set(turn.text)
         try:
             reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
-        except hospital_desk.SecondVisit:
+        except hospital_desk.TooManyVisits:
             reply = request_handoff(db, turn.call_id, hospital_desk.ANOTHER_VISIT)
         if number and reply:
             reply = hospital_desk.use_number(db, turn.call_id, number, reply, bool(aside))
@@ -3371,13 +3409,17 @@ def call_progress(db, call):
                 selection["labels"] = [VALUES.get(name, name) for name in names]
     intake = db.execute("""SELECT stage,preferred_name,visit_type,arrival_support,'D-' || draft_no FROM intake
         WHERE call_id=%s OR handling_call=%s ORDER BY (handling_call=%s) DESC LIMIT 1""", (call, call, call)).fetchone()
-    booking = db.execute("""SELECT b.ref,b.starts,b.cancelled_at IS NOT NULL,b.visit_type,
+    visits = db.execute("""SELECT b.ref,b.starts,b.cancelled_at IS NOT NULL,b.visit_type,
             CASE WHEN %s THEN coalesce(c.department_hi,c.department) || ' · ' || coalesce(c.clinician_hi,c.clinician)
               ELSE c.department || ' · ' || c.clinician END,
-            p.patient_no,CASE WHEN %s THEN coalesce(c.location_hi,c.location) ELSE c.location END FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
+            p.patient_no,CASE WHEN %s THEN coalesce(c.location_hi,c.location) ELSE c.location END,b.his_name FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
             LEFT JOIN demo_patients p ON p.origin_call=b.call_id
         WHERE b.call_id=%s OR b.call_id=(SELECT call_id FROM intake WHERE handling_call=%s)
-        ORDER BY (b.cancelled_at IS NULL) DESC,b.starts DESC LIMIT 1""", (bool(hindi_call), bool(hindi_call), call, call)).fetchone()
+        ORDER BY (b.cancelled_at IS NULL) DESC,b.made_at DESC NULLS LAST,b.starts DESC""", (bool(hindi_call), bool(hindi_call), call, call)).fetchall()
+    # While the next visit is being arranged the slip shows that one, and the earlier ones below it.
+    arranging = db.execute("SELECT next_visit IS NOT NULL AND closed_at IS NULL FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    booking = visits[0] if visits and not arranging else None
+    earlier = [v for v in visits if not v[2] and v is not booking]
     change = db.execute("""SELECT r.target_ref,r.new_slot,r.offer_valid_until,
             (SELECT new_slot FROM appointment_changes a WHERE a.call_id=r.call_id ORDER BY new_slot DESC LIMIT 1)
         FROM return_sessions r WHERE r.call_id=%s""", (call,)).fetchone()
@@ -3385,7 +3427,8 @@ def call_progress(db, call):
     changed = db.execute("""SELECT change_ref,changed_to,cancelled FROM hospital_sessions
         WHERE call_id=%s AND change_ref IS NOT NULL""",(call,)).fetchone()
     if changed:
-        booking = (changed[0],changed[1],changed[2],None,None,None,None)
+        if not earlier:
+            booking = (changed[0],changed[1],changed[2],None,None,None,None)
         clinic,offered,change = None,None,None
     live_offer = offered if offered and offer_until and offer_until > datetime.now(timezone.utc) else None
     return {
@@ -3397,7 +3440,9 @@ def call_progress(db, call):
                    "draft": intake[4]} if intake else None,
         "offer": iso(live_offer),
         "booking": {"reference": booking[0], "slot": iso(booking[1]), "cancelled": booking[2], "visitType": booking[3],
-                    "clinic": booking[4], "patient": booking[5], "place": booking[6]} if booking else None,
+                    "clinic": booking[4], "patient": booking[5], "place": booking[6],
+                    **({"name": booking[7]} if earlier else {})} if booking else None,      # whose it is, once there are several
+        "earlier": [{"reference": v[0], "slot": iso(v[1]), "clinic": v[4], "name": v[7]} for v in earlier],
         "change": {"reference": change[0], "proposed": iso(change[1]), "changedTo": iso(change[3])}
                   if change and change[0] else None,
     }
@@ -3431,7 +3476,7 @@ def patient_transfer(call: UUID, body: CloseCall, response: Response):
                     CROSS JOIN LATERAL (SELECT dialogue FROM turns WHERE call_id=s.call_id
                                          ORDER BY at DESC LIMIT 1) t
                     WHERE s.call_id=%s AND s.purpose='book' AND NOT c.paused AND NOT c.identity_disputed
-                    AND s.stage IN ('phone','confirm_phone','dob','new_dob','name','confirm_name','code','who')
+                    AND s.stage IN ('phone','confirm_phone','dob','new_dob','name','confirm_name','code','who','whose')
                     AND t.dialogue->>'suspended'='true' AND t.dialogue->>'mode'<>'permission'
                     """, (call,)).fetchone():
                     state["verificationPaused"] = True

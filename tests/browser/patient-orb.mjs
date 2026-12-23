@@ -175,6 +175,19 @@ try {
     await call.evaluate(p => window.show(p), {progress: booked})
     await call.locator('.slip-wait').waitFor()
     assert.match(await call.locator('.slip-wait').textContent(), /Waiting list.*moved automatically/)
+    // Two visits on one call: both are on the slip, each with whose it is and its own reference.
+    const earlier = [{reference: 'APT-117', slot: slots[0], clinic: 'Ophthalmology · Dr Neha Shah', name: 'Asha'}]
+    await call.evaluate(p => window.show(p), {progress: {...booked, waiting: null, booking: null, earlier}})
+    await call.getByText('Already booked on this call').waitFor()
+    await call.locator('.slip-earlier li').filter({hasText: 'Asha'}).filter({hasText: 'Dr Neha Shah'}).waitFor()
+    await call.evaluate(p => window.show(p), {progress: {...booked, waiting: null, booking: {...booked.booking, name: 'Rohan'}, earlier}})
+    await call.getByText('Also booked on this call').waitFor()
+    await call.getByText('APT-117').waitFor()
+    await call.getByText('APT-118').waitFor()
+    await call.getByText('Rohan').waitFor()
+    await call.setViewportSize({width: 390, height: 844})
+    assert.equal(await call.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll with two visits')
+    if (process.env.SHOTS) await call.screenshot({path: process.env.SHOTS + '/two-visits.png', fullPage: true})
     await call.evaluate(p => window.show(p), {progress: {...booked, waiting: {...booked.waiting, status: 'moved', movedTo: '2026-12-19T10:00:00'}}})
     await call.locator('.slip-wait.is-moved').waitFor()
 

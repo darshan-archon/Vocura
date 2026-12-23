@@ -47,7 +47,7 @@ WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "U
        "Repeated unclear speech": "The line was unclear", "Needs staff assistance": "Needed a person",
        "Hospital booking system not answering": "The hospital's booking system did not answer"}
 STEP = {"phone": "Giving their mobile number", "confirm_phone": "Checking their mobile number", "dob": "Giving their date of birth",
-        "who": "Saying which family member it is for", "name": "Giving their name", "confirm_name": "Checking their name",
+        "who": "Saying which family member it is for", "whose": "Saying who the next visit is for", "name": "Giving their name", "confirm_name": "Checking their name",
         "new_dob": "Registering as a new patient", "code": "Reading out the code we texted",
         "move": "Choosing a new time for the visit", "cancel": "Confirming the cancellation"}
 CHOOSING = {"department": "Choosing a department", "doctor": "Choosing a doctor"}
@@ -210,15 +210,20 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
     for kind, data in events:
         if kind == "hospital.registered" and data.get("created"):
             done(f"Registered as a new patient, MRN {data.get('mrn')}")
+    several = len({b.get("patient") for b in bookings}) > 1
     for b in bookings:
+        for_whom = f" for {b['name']}" if several and b.get("name") else ""
         who = b["doctor"] + (f" ({b['department']})" if b.get("department") else "") if b.get("doctor") else "a visit"
         if b["cancelled"]:
-            text = f"Booked {who}, then cancelled it"
+            text = f"Booked {who}{for_whom}, then cancelled it"
         else:
             visit = b["starts"]
-            text = f"Booked {who}" + (f" for {day_time(b['starts'])}" if b["starts"] else "")
+            text = f"Booked {who}{for_whom}" + ((f", {day_time(b['starts'])}" if for_whom else f" for {day_time(b['starts'])}") if b["starts"] else "")
         done(text)
         line = line or text
+    made = [b for b in bookings if not b["cancelled"]]
+    if len(made) > 1:
+        line = f"Booked {len(made)} visits: " + ", ".join(b["doctor"] + (f" for {b['name']}" if several and b.get("name") else "") for b in made if b.get("doctor"))
     if session and session.get("change_ref"):
         if session.get("cancelled"):
             text, visit = f"Cancelled visit {session['change_ref']}", None
@@ -312,10 +317,10 @@ def summaries(db, calls):
     for call, kind, data in db.execute("""SELECT call_id::text, kind, data FROM call_events
             WHERE call_id=ANY(%s::uuid[]) ORDER BY seq""", (calls,)):
         events[call].append((kind, data or {}))
-    for call, starts, cancelled, department, doctor in db.execute("""SELECT b.call_id::text, b.starts, b.cancelled_at IS NOT NULL,
-            c.department, c.clinician FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
+    for call, starts, cancelled, department, doctor, patient, name in db.execute("""SELECT b.call_id::text, b.starts, b.cancelled_at IS NOT NULL,
+            c.department, c.clinician, b.his_patient, b.his_name FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
             WHERE b.call_id=ANY(%s::uuid[]) ORDER BY b.starts""", (calls,)):
-        bookings[call].append({"starts": starts, "cancelled": cancelled, "department": department, "doctor": doctor})
+        bookings[call].append({"starts": starts, "cancelled": cancelled, "department": department, "doctor": doctor, "patient": patient, "name": name})
     sessions = {r[0]: {"purpose": r[1], "change_ref": r[2], "changed_to": r[3], "cancelled": r[4], "stage": r[5]} for r in db.execute(
         """SELECT call_id::text, purpose, change_ref, changed_to, cancelled, stage FROM hospital_sessions
            WHERE call_id=ANY(%s::uuid[])""", (calls,))}

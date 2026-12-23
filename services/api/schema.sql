@@ -212,6 +212,19 @@ ALTER TABLE slots ADD COLUMN IF NOT EXISTS his_id bigint UNIQUE;
 ALTER TABLE slots ADD COLUMN IF NOT EXISTS his_status text;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS his_appointment bigint UNIQUE;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS his_patient bigint;
+-- Several visits on one call (more_visits.py): each hospital booking keeps whose it is. Vocura's own demo clinics,
+-- which know a patient by the call, still have one booking for each call.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS his_patient bigint;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS his_name text; -- the patient's first name
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS made_at timestamptz;
+ALTER TABLE bookings ALTER COLUMN made_at SET DEFAULT clock_timestamp();
+UPDATE bookings b SET his_patient=c.his_patient FROM calls c
+    WHERE c.id=b.call_id AND b.his_patient IS NULL AND b.his_appointment IS NOT NULL AND c.his_patient IS NOT NULL;
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_call_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_one_demo_visit ON bookings(call_id) WHERE his_patient IS NULL;
+CREATE INDEX IF NOT EXISTS bookings_by_call ON bookings(call_id);
+CREATE INDEX IF NOT EXISTS bookings_by_patient ON bookings(his_patient) WHERE his_patient IS NOT NULL;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS next_visit timestamptz; -- another visit is being arranged, since this moment
 CREATE TABLE IF NOT EXISTS hospital_link (
     id boolean PRIMARY KEY DEFAULT true CHECK (id), cursor bigint NOT NULL DEFAULT 0,
     enabled boolean NOT NULL DEFAULT true, synced_at timestamptz, full_sync_at timestamptz, problem text
@@ -224,6 +237,8 @@ CREATE TABLE IF NOT EXISTS hospital_sessions (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS request text;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS last_phone text;   -- the number confirmed for the visit before: "same number"
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS other_than bigint; -- they said this patient is not the one
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS born_part text; -- "4 April", until the year is said
 -- A hospital slot is offered while the hospital has it open; Vocura's own clinics keep their weekday hours.
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic

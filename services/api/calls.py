@@ -148,7 +148,7 @@ def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
     where, params = ["c.opened_at IS NOT NULL", """NOT EXISTS (SELECT 1 FROM call_queue q
         WHERE q.call_id=c.id AND q.admitted_at IS NULL)"""], {"limit": limit,"offset":offset}
     if patient is not None:
-        where.append("c.his_patient=%(patient)s")
+        where.append("(c.his_patient=%(patient)s OR EXISTS (SELECT 1 FROM bookings b WHERE b.call_id=c.id AND b.his_patient=%(patient)s))")
         params["patient"] = patient
     else:
         start = datetime.combine(day or datetime.now(INDIA).date(), datetime.min.time(), INDIA)

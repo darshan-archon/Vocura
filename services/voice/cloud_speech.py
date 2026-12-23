@@ -14,6 +14,7 @@ from livekit.agents import stt, tts
 from livekit.plugins import sarvam
 
 import sarvam_keys
+import spare_voice
 
 VOICES = {"en-IN": "ishita_en_customer", "hi-IN": "ishita_enhi_customer"}
 EARLIER = "ishita"
@@ -42,14 +43,15 @@ def without_hints(text, names):
 class Voices:
     """Every configured voice, changed together when the caller changes language."""
 
-    def __init__(self, newer, earlier):
-        self.newer, self.earlier = newer, earlier
+    def __init__(self, newer, earlier, spare):
+        self.newer, self.earlier, self.spare = newer, earlier, spare
 
     def update_options(self, target_language_code):
         for voice in self.newer:
             voice.update_options(target_language_code=target_language_code, speaker=VOICES[target_language_code])
         for voice in self.earlier:
             voice.update_options(target_language_code=target_language_code)
+        self.spare.update_options(target_language_code)
 
 
 class BothLanguages:
@@ -99,6 +101,9 @@ def speech(language, names=(), keys=None):
     if len(listeners) > 1:
         recogniser = stt.FallbackAdapter(listeners)
         recogniser.on("stt_availability_changed", lambda event: noted(event, event.stt))
-    voice = tts.FallbackAdapter([*newer, *earlier])
+    # No second try with the same key: the next one is tried at once. The last voice is a recording that needs no network.
+    spare = spare_voice.SpareVoice(language)
+    voice = tts.FallbackAdapter([*newer, *earlier, spare], max_retry_per_tts=0)
+    voice.line = spare_voice.Line(voice, [*newer, *earlier])
     voice.on("tts_availability_changed", lambda event: noted(event, event.tts))
-    return recogniser, voice, Voices(newer, earlier), BothLanguages(listeners)
+    return recogniser, voice, Voices(newer, earlier, spare), BothLanguages(listeners)

@@ -33,6 +33,7 @@ import hospital_desk
 import hospital_link
 import hospital_name
 import model_gate
+import more_visits
 import model_memory
 import pass_on
 import natural
@@ -62,7 +63,7 @@ MEDICINE = re.compile(r"(?<![\wऀ-ॿ])(?:medicines?|medication|tablets?|pills?
                       r"antibiotics?|dawa|dawai|davai|goli|दवा|दवाई|गोली|इंजेक्शन|खुराक)(?![\wऀ-ॿ])")
 REGISTRATION = frozenset({"registration", "registration_policy", "booking_policy", "documents"})
 ADMIN = frozenset({"info", "directory", "dept_location", "availability", "remember", "recall", "correct"})
-PROTECTED = frozenset({"offer", "move", "cancel", "failed", "code", "who", "dob", "new_dob", "name",
+PROTECTED = frozenset({"offer", "move", "cancel", "failed", "code", "who", "whose", "dob", "new_dob", "name",
                        "confirm_name", "confirm_phone"})
 EVIDENCE = {
     "location": re.compile(r"floor|beside|outside|next to|near|lobby|block|entrance|counter|desk|मंज़िल|मंजिल|"
@@ -1179,6 +1180,8 @@ def owns(plan, ctx, offered, screen, medical=False, booking=False):
         return False  # bookings, changes and cancellations alone: the verified workflow
     if screen == "clinical" and (medical or not kinds <= ADMIN | {"refuse", "abandon", "private_contact"}):
         return False  # a request for medical advice goes to staff, without an urgent page
+    if screen == "clinical" and any(g.subject.startswith("unknown:") for g in plan.goals):
+        return False  # "is a sugar of 140 okay after food": never only the canteen, with the health part left unread
     if kinds <= {"refuse", "abandon"} and ctx.active and ctx.field != "phone":
         return False  # after the number is given, the workflow owns its own stop and refusal transitions
     if "check_booking" in kinds and (ctx.active or offered):
@@ -1557,6 +1560,21 @@ def about_offer(db, turn, offered, rows, memo, language):
     return " ".join([*said, conversation.repeat_selection(db, turn.call_id, offered)])
 
 
+def booked_before(db, turn, ctx, offered, step, language):
+    """"When is my appointment?" while the next visit on this call is being arranged: the ones that are booked, then the
+    question that is open."""
+    import booking_check
+    import conversation
+    if turn.interrupted or not tp.CHECK_BOOKING.search(surface(turn.text)) or not more_visits.under_way(db, turn.call_id):
+        return None
+    line = booking_check.visit(db, turn.call_id)
+    ask = conversation.repeat_selection(db, turn.call_id, offered) if offered else steps.ASK.get(step, ("", ""))[language == "hi-IN"]
+    if not line or not ask:
+        return None
+    state.record(orchestrator="visit", open_step=step)
+    return line + " " + ask
+
+
 def about_visit(db, turn, ctx, offered, rows, memo, language):
     """Those questions after a visit was booked or looked up on this call. It is read from the hospital again, never
     from what was said."""
@@ -1567,9 +1585,17 @@ def about_visit(db, turn, ctx, offered, rows, memo, language):
     if not props:
         return None
     try:
-        visit = hospital_desk.visit_on_call(db, turn.call_id)
+        several = hospital_desk.visits_on_call(db, turn.call_id)
+        visit = None if several else hospital_desk.visit_on_call(db, turn.call_id)
     except (hospital_link.Unreachable, hospital_link.Refused, hospital_link.Disabled):
-        visit = ()
+        several, visit = None, ()
+    if several:                         # more than one was booked on this call: say them all, each with whose it is
+        said = [more_visits.sentences([v[1:] for v in several])]
+        if "location" in props:
+            said += dict.fromkeys(department_location(tp.Goal("dept_location", "doctor:" + v[0], "location"), rows, language, memo) for v in several)
+        state.aside("visit", mode="public", author="orchestrator")
+        state.record(orchestrator="visit", expects="followup")
+        return " ".join(said)
     if visit is None:
         return None
     if not visit:
@@ -1794,7 +1820,7 @@ def unread_part(db, text):
 # A worry made only of these words is an everyday one: the usual reading names a department for it. Anything else the
 # model calls a health question goes to clinical staff. CLINICAL REVIEW NEEDED.
 EVERYDAY_WORRY = frozenset("""headache headaches toothache earache backache cold cough coughing itching itchy rash fever stiff sore ache aches
-pain pains hurt hurts knee knees back neck shoulder ankle elbow wrist foot feet tooth teeth ear ears eye eyes skin hair nose throat joint joints small slight slightly little bit mild
+pain pains paining hurt hurts hurting aching been has have knee knees back neck shoulder ankle elbow wrist foot feet tooth teeth ear ears eye eyes skin hair nose throat joint joints small slight slightly little bit mild
 arm arms forearm hand hands finger fingers toe toes heel hip calf couple two three four five six seven ten half nothing serious not really unusually quite lately recently nowadays
 need needs test tests tested testing check checked checking examined examine looked look seen
 dr doctor doctors department specialist handles treats deals appointment tomorrow today morning evening afternoon
@@ -1895,6 +1921,8 @@ def answer_turn(db, turn, words, language, previous, offered, screen):
             if heard is None and screen in (None, "other", "book"):
                 rows = catalogue(db)
                 memo = context(db, turn.call_id, ctx, offered, rows)
+                if told := booked_before(db, turn, ctx, offered, open_step[0], language):
+                    return told
                 if offered and (told := about_offer(db, turn, offered, rows, memo, language)):
                     return told
                 asked = tp.read_words(turn.text, rows, memo)

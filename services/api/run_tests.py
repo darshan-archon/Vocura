@@ -23,7 +23,7 @@ import psycopg
 
 HERE = Path(__file__).parent
 LEAVE_OUT = "HOSPITAL_API_URL", "HOSPITAL_API_KEY", "DEV_NO_PASSWORD", "VOCURA_DIALOGUE_MODEL"
-SETTINGS = {"MAX_ACTIVE_CALLS": "500", "MAX_CALLS_PER_MINUTE": "10000", "CALLS_PER_ADDRESS_PER_MINUTE": "10000",
+SETTINGS = {"VOCURA_SECOND_LOOK": "off", "MAX_ACTIVE_CALLS": "500", "MAX_CALLS_PER_MINUTE": "10000", "CALLS_PER_ADDRESS_PER_MINUTE": "10000",
             "OLLAMA_URL": "http://127.0.0.1:9", "VOCURA_SPEAK": "off", "VOCURA_LISTEN": "off", "VOCURA_WARM": "0",
             "VOCURA_THINK_AHEAD": "off", "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
 PART = 25       # tests in one part, so that one long file does not hold everything up

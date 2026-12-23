@@ -78,8 +78,9 @@ def brief(db, doctor, day=None):
         AND his_appointment=ANY(%s)""", (appointments,))} if appointments else set()
     recent = {}
     if patients:
-        for call, patient, opened in db.execute("""SELECT id::text, his_patient, opened_at FROM calls
-                WHERE his_patient=ANY(%s) AND opened_at>now()-interval '30 days' ORDER BY opened_at DESC""", (patients,)):
+        for call, patient, opened in db.execute("""SELECT c.id::text, p.patient, c.opened_at FROM calls c
+                CROSS JOIN LATERAL (SELECT c.his_patient AS patient UNION SELECT b.his_patient FROM bookings b WHERE b.call_id=c.id) p
+                WHERE p.patient=ANY(%s) AND c.opened_at>now()-interval '30 days' ORDER BY c.opened_at DESC""", (patients,)):
             recent.setdefault(patient, []).append({"call": call, "at": opened.isoformat()})
     counts = {"total": len(data["patients"]), "new": 0, "followUp": 0, "hindi": 0, "labs": 0, "missedBefore": 0, "owed": 0}
     for visit in data["patients"]:

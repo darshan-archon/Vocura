@@ -72,9 +72,9 @@ async def active_calls():
                 AND NOT a.revoked AND a.expires_at > now()
             LEFT JOIN intake i ON (i.call_id = c.id AND i.handling_call IS NULL)
                 OR (i.handling_call = c.id AND a.scope = 'intake')
-            LEFT JOIN bookings b ON b.call_id = COALESCE(i.call_id, c.id)
+            LEFT JOIN LATERAL (SELECT * FROM bookings x WHERE x.call_id=COALESCE(i.call_id, c.id) ORDER BY (x.cancelled_at IS NULL) DESC, x.made_at DESC NULLS LAST LIMIT 1) b ON true
             LEFT JOIN demo_patients p ON p.patient_no = a.patient_no
-            LEFT JOIN bookings patient_booking ON patient_booking.call_id = p.origin_call
+            LEFT JOIN LATERAL (SELECT * FROM bookings x WHERE x.call_id=p.origin_call ORDER BY (x.cancelled_at IS NULL) DESC, x.made_at DESC NULLS LAST LIMIT 1) patient_booking ON true
             LEFT JOIN visits v ON v.ref = patient_booking.ref
             WHERE c.id = ANY(%s) AND c.closed_at IS NULL ORDER BY c.id
         """, (calls,))

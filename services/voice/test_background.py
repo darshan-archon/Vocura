@@ -54,6 +54,16 @@ class NearestVoice(unittest.TestCase):
         for start in (3, 8, 14):
             self.assertGreater(share(pcm, out, start, start + 2), .999)
 
+    def test_a_soft_voice_over_a_fan_is_kept(self):
+        seconds = 20
+        x = np.random.default_rng(4).standard_normal(seconds * RATE) * 10 ** (-40 / 20)     # a fan: loud, but even
+        for start in (4, 12):
+            x[start * RATE:(start + 2) * RATE] += tone(2, -36, 3)
+        pcm, out = through(x)
+        self.assertGreater(share(pcm, out, 4, 6), .9)
+        self.assertGreater(share(pcm, out, 12, 14), .9)
+        self.assertLess(share(pcm, out, 8, 11), .05)
+
     def test_people_behind_the_caller_are_held_back_and_the_caller_is_not(self):
         pcm, out = through(self.call(-37, (4, 2, -22), (12, 2, -22)))
         self.assertGreater(share(pcm, out, 4, 6), .95)

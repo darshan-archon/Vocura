@@ -57,9 +57,10 @@ async function sendLifecycle(path: string, payload: object, closing = false) {
 function readProgress(value?: Progress | null): Progress | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const strings = (items: unknown) => Array.isArray(items) && items.every(s => typeof s === 'string')
-  const {booking, times, selection} = value
+  const {booking, earlier, times, selection} = value
   if (booking && (typeof booking.cancelled !== 'boolean' || typeof booking.reference !== 'string'
       || !booking.reference.trim())) return null
+  if (earlier && (!Array.isArray(earlier) || !earlier.every(v => v && typeof v.reference === 'string'))) return null
   if (times && (!strings(times.slots) || !strings(times.options))) return null
   if (selection && (!strings(selection.names) || (selection.labels != null && !strings(selection.labels)))) return null
   return value
@@ -406,7 +407,7 @@ export default function Patient() {
   const live = active && caption && !caption.final ? caption : null
   // A few things to say, until the caller has said something.
   const unspoken = connected && !transfer && !live && !history.some(line => line.who === 'you')
-  const visited = Boolean(progress?.booking || progress?.change?.changedTo)
+  const visited = Boolean(progress?.booking || progress?.earlier?.length || progress?.change?.changedTo)
   const showRecap = status === 'Call ended' && !active && (visited || history.length > 0 || Boolean(recap?.staff) || closure !== 'idle')
   const warnings = <>
     {notice && <p className="notice" role="status">{notice}</p>}

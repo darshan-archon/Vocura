@@ -12,6 +12,7 @@ import psycopg
 
 import audit
 import hospital_link
+import more_visits
 import steps
 import turn_plan
 import waitlist
@@ -61,10 +62,11 @@ def asked(text):
 
 
 def visit(db, call):
-    """"You will see Dr X on ..." for the visit booked on this call, or None."""
+    """"You will see Dr X on ..." for each visit booked on this call, or None."""
     import main
-    booked = db.execute("""SELECT c.clinician, b.starts FROM bookings b JOIN clinics c ON c.id=b.clinic
-        WHERE b.call_id=%s AND b.cancelled_at IS NULL ORDER BY b.starts DESC LIMIT 1""", (call,)).fetchone() or db.execute(
+    if visits := more_visits.booked(db, call, live=True):
+        return more_visits.sentences([(v["doctor"], v["starts"], v["patient"], v["name"]) for v in visits])
+    booked = db.execute(
         """SELECT k.clinician, h.changed_to FROM hospital_sessions h JOIN calls c ON c.id=h.call_id JOIN clinics k ON k.id=c.clinic
         WHERE h.call_id=%s AND h.changed_to IS NOT NULL AND h.cancelled IS NOT TRUE""", (call,)).fetchone()     # one they moved
     return booked and f"You will see {booked[0]} on {main.spoken(booked[1])}."
@@ -81,7 +83,8 @@ def settle(db, call):
         return "no answer", event
     if not found:
         return "not made", event
-    return "made", waitlist.adopt(db, call, event["key"], found)
+    kept = waitlist.adopt(db, call, event["key"], found)
+    return ("made", kept) if kept else ("no answer", event)     # it is there but cannot be kept here: a person looks
 
 
 def answer(db, turn, offered, previous, language, handoff):
@@ -108,8 +111,13 @@ def answer(db, turn, offered, previous, language, handoff):
         return NOT_MADE + "Shall I look for a time again?"
     if not asks:
         return None
-    if line := visit(db, call):
+    line = visit(db, call)
+    if line and not more_visits.under_way(db, call):
         return "Yes, it is booked. " + line
+    if line:
+        still = (conversation.repeat_selection(db, call, offered) if offered and main.offer_open(db, call)
+                 else steps.say_again(db, turn, offered, previous, language)) or ""
+        return f"The earlier visit is booked. {line} The next one is not booked yet. {still}".strip()
     if offered and main.offer_open(db, call):
         return "Not yet. " + conversation.repeat_selection(db, call, offered)
     question = steps.say_again(db, turn, offered, previous, language)

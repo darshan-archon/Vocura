@@ -51,7 +51,7 @@ A recorded caller rings the live site, listens to each question and answers it (
 | Someone with two visits who wanted to move or cancel one was sent to staff at once | It never guessed which visit, and never asked | It reads the visits out and asks "Which one do you mean?" ("the second one", "the one with Dr Shah", "आखिरी वाला"). The visit is still read back and needs a yes |
 | "हाँ, कैंसल कर दीजिए" and "please cancel it" were not taken as a yes to a cancellation, and the caller heard "Your appointment is not cancelled" | Only a few exact phrases counted | Read by its words. One word that is not part of a yes, and it is not a yes. An unclear answer is asked about once |
 | Right after booking, "what time is my appointment?" got "what is your mobile number?" | It was treated as a question about some other visit | Answered from the hospital's record of the visit just booked. A question about somebody else's visit still needs the number |
-| **"Also book my son with Dr Shah" got "Your appointment is booked."** That was the first visit, but it sounds like the second | A call can hold one booking, and the reply did not say so | "The visit you booked stays as it is. I can book one visit on each call, so I have asked a staff member to help you with the next one." |
+| **"Also book my son with Dr Shah" got "Your appointment is booked."** That was the first visit, but it sounds like the second | A call can hold one booking, and the reply did not say so | "The visit you booked stays as it is. I can book one visit on each call, so I have asked a staff member to help you with the next one." **Since then:** one call can hold several visits, each with its own yes |
 | "No thanks, bye" after a booking could get "I've left the booking for now" | The same goodbye was used for every unfinished step | The goodbye says what really happened: nothing changed, or the visit stays |
 | Talking at the code question ("it's on my other phone") used up one of three tries | Any words were compared with the code | Only numbers count as a try |
 | "Okay, I'll keep you updated" to someone leaving | The model was being polite | A reply that promises to call, text, remind or update is thrown away |
@@ -172,7 +172,7 @@ Vocura is ahead on Hindi, on bookings that cannot be made twice, on connecting a
 3. No clinician has read the safety rules.
 4. No real hospital, and no real SMS company. The sending side is written (`services/hospital/sms.py`) and tested against a stand-in.
 5. A television, or one clear voice, close to the phone **before the caller has spoken** can still talk over the greeting.
-6. One booking for each call. The second goes to staff.
+6. Several bookings in one call are new: covered by automatic tests, not yet tried in a spoken call.
 7. An ordinary caller waits when all six lines are busy.
 8. Staff passwords are off for the demo (`DEV_NO_PASSWORD`). The production setup refuses to start like that.
 9. Everything runs on one laptop, and speech needs the internet. If either stops, voice calls stop. Typing on the page still works without the internet.

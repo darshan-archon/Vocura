@@ -70,16 +70,16 @@ class BookingCheckTests(ConnectedCase):
         self.turn("cancel my appointment")
         self.assertIn("nothing has been changed", self.turn("no thanks, bye"))
 
-    def test_a_second_visit_on_the_call_is_never_answered_as_booked(self):
+    def test_a_next_visit_on_the_call_is_never_answered_as_booked(self):
         for asks in ("I want to book another appointment with Dr Anil Rao", "also book my son with Dr Kavita Iyer", "book me with Dr Anil Rao too",
                      "एक और अपॉइंटमेंट चाहिए", "मेरे बेटे को भी दिखाना है", "Dr Anil Rao ke saath appointment chahiye", "I need an appointment"):
             self.booked_call()
             self.intent.return_value = "book"
             reply = self.turn(asks)
-            self.assertIn("I can book one visit on each call, so I have asked a staff member", reply, asks)
-            self.assertIn("stays as it is", reply)
+            self.assertRegex(reply, "Is this one for the same patient|What mobile number|mobile number", asks)
+            self.assertNotIn("is booked", reply)
             self.assertNotIn("इस उत्तर", hindi.localize(reply))
-            self.assertTrue(self.db.execute("SELECT paused FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
+            self.assertFalse(self.db.execute("SELECT paused FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
         for again in ("yes book it", "ok book that", "please book"):
             self.booked_call()
             self.intent.return_value = "book"

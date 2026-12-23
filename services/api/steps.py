@@ -18,6 +18,7 @@ import hospital_desk
 import listen
 import model_gate
 import model_memory
+import more_visits
 import natural
 import redact
 import spoken_time
@@ -86,6 +87,8 @@ def current(db, turn, ctx, offered, previous):
         return "confirm_phone", hospital_desk.grouped(row[2]) if row[2] else ""
     if ctx.field == "confirm_name":
         return "confirm_name", row[5] or ""
+    if ctx.field == "whose":
+        return "whose", more_visits.booked(db, call)[-1]["name"] or ""
     if ctx.field in {"who", "dob", "new_dob", "name", "code"}:
         return ctx.field, ""
     if ctx.field in {"move", "cancel"}:
@@ -419,6 +422,7 @@ ASK = {
     "code": ("What is the six digit code?", "छह अंकों का कोड बताइए।"),
     "confirm_phone": ("Is that number right?", "क्या वह नंबर सही है?"),
     "confirm_name": ("Is that name right?", "क्या वह नाम सही है?"),
+    "whose": ("Is this one for the same patient?", "क्या यह भी उन्हीं मरीज़ के लिए है?"),
     "department": ("Which department do you need, or what is the problem?", "आपको किस विभाग में दिखाना है, या क्या तकलीफ़ है?"),
     "doctor": ("Do you have a preference, or should I pick whoever is free first?", "किसी खास डॉक्टर को दिखाना है, या जो पहले खाली हों उन्हें देखूँ?"),
     "offer": ("Shall I book that time, or look for another one?", "क्या मैं यह समय बुक कर दूँ, या कोई और समय देखूँ?"),
@@ -592,7 +596,7 @@ def moves_the_other(db, call, text, raw):
     if not MOVE_IT.search(raw) or re.search(r"\b(?:doctor|dr)\b|डॉक्टर|डॉ", raw, re.I):
         return None
     if not db.execute("""SELECT 1 FROM turns t WHERE t.call_id=%s AND t.reply LIKE '%%There is already a visit booked with%%'
-            AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.call_id=t.call_id AND b.cancelled_at IS NULL)""", (call,)).fetchone():
+            AND NOT EXISTS (SELECT 1 FROM bookings b JOIN calls c ON c.id=b.call_id WHERE b.call_id=t.call_id AND b.cancelled_at IS NULL AND c.next_visit IS NULL)""", (call,)).fetchone():
         return None
     release(db, call)
     day, period = natural.when(raw, datetime.now(INDIA).date())
@@ -673,6 +677,11 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     if step == "who":
         row = hospital_desk.session(db, call)
         return bool(len(words.split()) <= 5 and hospital_desk.match_name(words, row[3] or [])) or None
+    if step == "whose":
+        return bool(more_visits.same_patient(words, value, more_visits.spoken_of(db, call)) is not None
+                    or more_visits.SAME_NUMBER.fullmatch(raw)) or None
+    if step in {"phone", "phone_private"} and more_visits.SAME_NUMBER.fullmatch(raw):
+        return True
     if step in {"move", "cancel"}:
         return bool(refused or hospital_desk.plain_answer(db, call, words, text) or hospital_desk.change_consent(step, words)
                     or any(natural.when(raw, datetime.now(INDIA).date())) or count) or None
@@ -827,6 +836,11 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
             return result
         if meaning not in {"stop", "question"}:
             state.record(expects="preference")
+    if step == "whose" and meaning in {"yes", "no", "for_someone"}:
+        # the answer decides whose record the visit goes on: a "yes" that does not plainly say so is asked for again
+        if meaning != "yes":
+            return Heard("someone else")
+        return Heard("yes") if agrees(text, hedged=True) else ASK[step][hindi]
     if step in {"move", "cancel"}:
         if meaning in {"no", "stop"}:
             return Heard("no")
@@ -890,7 +904,7 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
 
 
 # what is being asked for while a booking is set up, before any time has been offered
-DETAILS = frozenset({"phone", "phone_private", "dob", "new_dob", "name", "who", "confirm_phone", "confirm_name"})
+DETAILS = frozenset({"phone", "phone_private", "dob", "new_dob", "name", "who", "whose", "confirm_phone", "confirm_name"})
 
 
 def keep_preference(db, turn, step, language):
@@ -1040,7 +1054,8 @@ def patient_named(db, texts):
 
 def named_so_far(db, call):
     return patient_named(db, [r[0] or "" for r in db.execute(
-        "SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 12", (call,)).fetchall()][::-1])
+        """SELECT said FROM turns WHERE call_id=%s AND at > coalesce((SELECT next_visit FROM calls WHERE id=call_id),'-infinity')
+           ORDER BY at DESC LIMIT 12""", (call,)).fetchall()][::-1])       # not the name given for the visit before
 
 
 def yes_and_noise(text, name):

@@ -146,10 +146,10 @@ def _work(thoughts, turn, rehearse, speak):
                 future = thoughts.start(key, need.fetch)
                 if future is None:
                     return
-                if need.purpose == "intent":
+                if need.purpose in ("intent", "danger"):
                     # Assumed only to find out what would be asked next. The real turn waits for the real screen, and a
                     # warning there makes everything found here worthless, never the other way round.
-                    fetched[key] = "other"
+                    fetched[key] = "other" if need.purpose == "intent" else "none"
                     continue
                 try:
                     fetched[key] = future.result(timeout=model_gate.TIMEOUT)

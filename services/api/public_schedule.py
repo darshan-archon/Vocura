@@ -328,7 +328,7 @@ def start(db, turn, ctx, selection):
                    slots_asked=true,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
             WHERE id=%s AND his_patient IS NULL AND NOT identity_disputed AND offered IS NULL
             AND NOT EXISTS(SELECT 1 FROM return_sessions WHERE call_id=%s)
-            AND NOT EXISTS(SELECT 1 FROM bookings WHERE call_id=%s)""",
+            AND (next_visit IS NOT NULL OR NOT EXISTS(SELECT 1 FROM bookings WHERE call_id=%s))""",
             (row[0], day, period, spoken_time.note((chosen.time(), "at")), turn.call_id, turn.call_id, turn.call_id)).rowcount:
         return clarify(ASK_TO_CHOOSE)
     state.record(mode="workflow", expects="phone", suspended=False)

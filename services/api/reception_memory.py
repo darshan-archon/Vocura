@@ -248,7 +248,7 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
                              boundary=bool(reset)), language=language,
                  channel="typed" if turn.typed else "voice", playback="committed",
                  generated=bool(reply),
-                 protected=bool(human or paused or stage in {"name","confirm_name","who","dob","new_dob","code"}
+                 protected=bool(human or paused or stage in {"name","confirm_name","who","whose","dob","new_dob","code"}
                                 or meta.get("digit_edit") or meta.get("mode") in {"permission","workflow"}))
 
 

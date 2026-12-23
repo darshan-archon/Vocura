@@ -11,6 +11,7 @@ import hospital_desk
 import dialogue_state as state
 import dialogue_tools as tools
 import model_memory
+import more_visits
 import reception_memory
 import reception
 import natural
@@ -97,7 +98,7 @@ def say(*keys):
     return " ".join(LINES[key] for key in keys if key)
 
 
-FIELDS = frozenset({"phone", "confirm_phone", "name", "confirm_name", "who", "dob", "new_dob", "code"})
+FIELDS = frozenset({"phone", "confirm_phone", "name", "confirm_name", "who", "whose", "dob", "new_dob", "code"})
 STOPPED = {"declined", "declined_book"}
 
 
@@ -587,12 +588,13 @@ def stop_draft(db, call, ctx, *, declined=False):
         WHERE call_id=%s AND stage=ANY(%s)""", (purpose, call, list(FIELDS)))
     db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
         WHERE id=%s""", (call,))
+    more_visits.let_go(db, call)
     resume.forget(db, call)
     audit.record(db, call, "call.withdrawn")
 
 
 def reason(ctx):
-    if ctx.field in {"dob", "who"}:
+    if ctx.field in {"dob", "who", "whose"}:
         return "dob" if ctx.field == "dob" else "lookup"
     if ctx.field in {"name", "confirm_name", "new_dob"}:
         return "name"
@@ -781,7 +783,9 @@ def is_aside(ctx, words, heard):
             or hospital_desk.NO_PHONE.fullmatch(words) or hospital_desk.NEW_REQUEST.fullmatch(words)
             or hospital_desk.readback_yes(ctx.field, words)):
         return False
-    if ctx.field in {"name", "who", "confirm_name"}:
+    if ctx.field == "whose" and (more_visits.same_patient(words, None) is not None or more_visits.SAME_NUMBER.fullmatch(words)):
+        return False
+    if ctx.field in {"name", "who", "whose", "confirm_name"}:
         return not (hospital_desk.date_of_birth(words) or name_candidate(words, heard))
     # A number word in a sentence ("there are two of us") does not
     # constitute an attempt at giving a credential. Keep malformed digit

@@ -207,8 +207,8 @@ Thank you, {name}. | धन्यवाद, {name}।
 Your record is found. | आपका रिकॉर्ड मिल गया है।
 For your security, I have sent a six digit code to the mobile number on the patient's record. | आपकी सुरक्षा के लिए, मैंने मरीज के रिकॉर्ड वाले मोबाइल नंबर पर छह अंकों का कोड भेजा है।
 You have no upcoming appointments. | आपका कोई आने वाला अपॉइंटमेंट नहीं है।
-The visit you booked stays as it is. | आपका बुक किया हुआ अपॉइंटमेंट वैसा ही रहेगा।
-I can book one visit on each call, so I have asked a staff member to help you with the next one. | एक कॉल पर मैं एक ही अपॉइंटमेंट बुक कर सकती हूँ, इसलिए अगले के लिए मैंने स्टाफ के कर्मचारी को बुलाया है।
+The visits you booked stay as they are. | जो अपॉइंटमेंट बुक हो चुके हैं, वे वैसे ही रहेंगे।
+I have booked as many visits as I can on one call, so I have asked a staff member to help you with the next one. | एक कॉल पर मैं जितने अपॉइंटमेंट बुक कर सकती हूँ, उतने हो गए हैं, इसलिए अगले के लिए मैंने स्टाफ से आपकी मदद करने को कहा है।
 You have {count} visits coming up. | आपके {count} अपॉइंटमेंट आने वाले हैं।
 The first is with {doctor} on {slot} India time. | पहला {doctor} के साथ {slot} का है।
 The second is with {doctor} on {slot} India time. | दूसरा {doctor} के साथ {slot} का है।
@@ -616,3 +616,10 @@ Your previous offer is still available. | पहले बताया गया
 I have asked hospital staff to join this call. | मैंने अस्पताल के स्टाफ से इस कॉल पर आने को कहा है।
 If you need urgent help, hang up and dial 112 now. | अगर तुरंत मदद चाहिए, तो फोन रखकर अभी 112 पर कॉल करें।
 If this is an emergency, hang up and dial 112 now. | अगर यह इमरजेंसी है, तो फोन रखकर अभी 112 पर कॉल करें।
+The visit I just booked is for {name}. | अभी जो अपॉइंटमेंट बुक हुआ, वह {name} के लिए है।
+Is this one for the same patient? | क्या यह भी उन्हीं मरीज़ के लिए है?
+If the mobile number is the same as before, just say same number. | अगर मोबाइल नंबर पहले वाला ही है, तो बस कहिए, वही नंबर।
+{name} will see {doctor} on {slot} India time. | {name} का अपॉइंटमेंट {doctor} के साथ {slot} भारतीय समय पर है।
+Is this about {name} or {other}? | यह किनके बारे में है, {name} या {other}?
+The earlier visit is booked. | पहले वाला अपॉइंटमेंट बुक हो चुका है।
+The next one is not booked yet. | अगला अपॉइंटमेंट अभी बुक नहीं हुआ है।
