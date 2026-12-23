@@ -363,6 +363,15 @@ def model():
     return name
 
 
+def loaded():
+    """Is the model in Ollama's memory? True when Ollama does not answer: there is nothing to warm until it does."""
+    try:
+        with httpx.Client(timeout=5) as client:
+            return any(item.get("name") == model() for item in client.get(os.environ["OLLAMA_URL"] + "/api/ps").json()["models"])
+    except (httpx.HTTPError, KeyError, AttributeError, TypeError, ValueError):
+        return True
+
+
 def warm(name=None):
     """Load the model when the API starts, so the first caller is not the one who waits for it to load."""
     try:

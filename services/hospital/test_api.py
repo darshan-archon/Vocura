@@ -353,6 +353,14 @@ class FrontOfficeReadTests(HospitalCase):
         self.assertEqual(record["messages"][0]["kind"], "registration")
         self.assertNotIn("date_of_birth", record)
 
+    def test_names_for_a_list_come_in_one_answer_with_nothing_else(self):
+        first, second = self.patient()[0], self.patient()[0]
+        found = self.client.get("/api/v1/patients/names", params={"ids": f"{second},{first},999999999"}).json()
+        self.assertEqual([p["id"] for p in found], sorted([first, second]))
+        self.assertEqual(set(found[0]), {"id", "name", "mrn"})
+        for wrong in ("", "1;2", "abc", ",".join(["1"] * 501)):
+            self.assertEqual(self.client.get("/api/v1/patients/names", params={"ids": wrong}).status_code, 422, wrong[:9])
+
     def test_staff_screens_see_that_a_code_was_sent_but_never_the_code(self):
         patient, _ = self.patient()
         self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": "verification", "body": "Your code is 482913."})

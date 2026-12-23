@@ -47,7 +47,7 @@ def staff(request):
 
 def page(request, template, **context):
     context.update(request=request, user=staff(request), hospital=hospital.hospital_name(),
-                   today=hospital.now().date(), path=request.url.path)
+                   today=hospital.now().date(), path=request.url.path, source=hospital.his.active())
     return templates.TemplateResponse(request, template, context, headers={"Cache-Control":"no-store"})
 
 
@@ -58,8 +58,8 @@ def log(db, request, action, detail):
 def mount(app: FastAPI):
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates.env.filters["time"] = lambda t: t.strftime("%I:%M %p").lstrip("0")
-    templates.env.filters["day"] = lambda d: d.strftime("%a %d %b %Y")
-    templates.env.filters["age"] = lambda born: (hospital.now().date() - born).days // 365
+    templates.env.filters["day"] = lambda d: d.strftime("%a %d %b %Y") if d else "Not on record"
+    templates.env.filters["age"] = lambda born: hospital.age(born) if born else "?"
     templates.env.filters["ist"] = lambda moment: moment.astimezone(hospital.INDIA)
 
     @app.middleware("http")
@@ -67,6 +67,9 @@ def mount(app: FastAPI):
         open_paths = ("/api/", "/static/", "/health", "/sign-in")
         if not request.url.path.startswith(open_paths) and not staff(request):
             return RedirectResponse("/sign-in", 303)
+        # A connected hospital's own software is where its staff work: these screens only show what Vocura sees of it.
+        if hospital.his.active() and request.method == "POST" and not request.url.path.startswith(("/api/", "/sign", "/integrations")):
+            return HTMLResponse("Make this change in the hospital's own system. This screen only shows a copy.", 409)
         return await call_next(request)
 
     @app.get("/sign-in", response_class=HTMLResponse)

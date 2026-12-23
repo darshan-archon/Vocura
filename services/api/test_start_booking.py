@@ -1,4 +1,5 @@
 """A symptom and a wish to be seen, in the caller's own words, starts the booking with the department and day they said."""
+import os
 from datetime import datetime, timedelta
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -8,6 +9,10 @@ from test_hospital_link import ConnectedCase
 
 
 class StartBooking(ConnectedCase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.dict(os.environ, VOCURA_CONVERSATION_ENGINE="unified"))
+
     def preference(self):
         return self.db.execute("""SELECT c.department, k.preferred_date, k.period FROM calls k
             LEFT JOIN clinics c ON c.id=k.clinic WHERE k.id=%s""", (self.call,)).fetchone()

@@ -53,10 +53,19 @@ const paths = {
   hospital: <><path d="M4 21V7l8-4 8 4v14M2 21h20"/><path d="M12 8v6M9 11h6M10 21v-3h4v3"/></>,
   left: <path d="M15 6l-6 6 6 6"/>,
   chart: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>,
+  child: <><circle cx="12" cy="10" r="7"/><path d="M12 3c-1 1.2-.6 2.4.8 2.6M9.5 9.5v.6M14.5 9.5v.6M9.5 13a3.4 3.4 0 0 0 5 0"/><path d="M6 21c1.2-2 3-3 6-3s4.8 1 6 3"/></>,
+  bone: <path d="M8.2 11.8L15 5a2.4 2.4 0 1 1 3.6 1.4A2.4 2.4 0 1 1 19 9.9l-7 7a2.4 2.4 0 1 1-3.6-1.3A2.4 2.4 0 1 1 8.2 11.8z" transform="translate(-1.2 .6)"/>,
+  drop: <path d="M12 3c3.6 4.2 6 7.2 6 10.4a6 6 0 0 1-12 0C6 10.200 8.400 7.200 12 3zM9 14a3 3 0 0 0 2.600 2.900"/>,
+  rupee: <path d="M7 4h11M7 9h11M8 4c7 0 7 9 0 9H7l8 8"/>,
+  pill: <><path d="M10.500 20.200a4.700 4.700 0 0 1-6.700-6.700l9.700-9.700a4.700 4.700 0 0 1 6.700 6.700z"/><path d="M8.600 8.600l6.700 6.700"/></>,
+  car: <><path d="M4 16v-4l2-5.500h12l2 5.500v4zM4 12h16M6 16v2.500M18 16v2.500"/><path d="M7.500 14h.5M16 14h.5"/></>,
   bellOff: <path d="M3 3l18 18M8.5 5.2A6 6 0 0 1 18 11v4M6 11v5l-2 2h13M10 21h4"/>,
 }
 
 export type IconName = keyof typeof paths
+
+// The picture for each department, by the hospital's department code.
+export const DEPT_ICON: Record<string, IconName> = {general: 'stetho', eye: 'eye', child: 'child', bone: 'bone', ent: 'ear', skin: 'drop'}
 
 export function Icon({name, className}: {name: IconName, className?: string}) {
   return <svg className={className ? 'i ' + className : 'i'} viewBox="0 0 24 24" aria-hidden="true" focusable="false">{paths[name]}</svg>
@@ -65,9 +74,9 @@ export function Icon({name, className}: {name: IconName, className?: string}) {
 // Voice bars form the V in Vocura.
 export function Mark({size = 28}: {size?: number}) {
   return <svg className="mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-    <rect width="32" height="32" rx="10" fill="#0b5a66"/>
+    <rect width="32" height="32" rx="10" fill="#2b50d8"/>
     <path d="M6.5 13v4m4.75-7v11M16 15v10m4.75-14v10" stroke="#fff" strokeWidth="3.1" strokeLinecap="round"/>
-    <path d="M25.5 7v7" stroke="#f7b32b" strokeWidth="3.1" strokeLinecap="round"/>
+    <path d="M25.5 7v7" stroke="#9fd0ff" strokeWidth="3.1" strokeLinecap="round"/>
   </svg>
 }
 

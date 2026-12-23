@@ -9,7 +9,7 @@ Requirements for the live demos (not for the automated checks):
 | Need | Detail |
 |---|---|
 | Machine | Windows 11 with Docker Desktop (Linux containers, WSL2 backend), headphones and a microphone, Chrome, Ollama. Sizing for the local model and speech models is not measured (see [product brief](PRODUCT_BRIEF.md#operating-costs-to-measure)). |
-| Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default; add spares as `SARVAM_API_KEY_2` and `SARVAM_API_KEY_3` in `.env` so a call carries on if one runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
+| Models | `ollama pull qwen2.5:3b`. Speech: a Sarvam API key (default; add spares as `SARVAM_API_KEY_2` and `SARVAM_API_KEY_3` in `.env` so a call carries on if one runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
 | Credentials | `powershell -ExecutionPolicy Bypass -File .\Configure.ps1` writes `.env` with random service, staff and database credentials (see [.env.example](../.env.example)); protect it like a password file. Staff sign in with `RECEPTION_LOGIN` / `SUPERVISOR_LOGIN`. More staff logins are added with `docker compose exec api python accounts.py USERNAME create`; every login gets the same desk. |
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
@@ -21,8 +21,8 @@ Version 2 contains 20 paired English and Hindi topics across the six guide categ
 On a configured checkout, start Ollama on the host and run these commands from the repository root. For a first installation, complete the environment setup in the README first.
 
 ```powershell
-ollama pull qwen3.5:4b
-ollama run qwen3.5:4b "Reply with OK"
+ollama pull qwen2.5:3b
+ollama run qwen2.5:3b "Reply with OK"
 docker compose up --build -d
 docker compose ps
 docker compose exec -T api python -m unittest test_hospital_guide test_knowledge test_clinical -v
@@ -238,9 +238,10 @@ Ollama stopped -> "Safety screening unavailable" handoff and guide abstain [AS-0
 
 ## Automated checks to run before a demo
 
+The API tests run in a separate copy: see [Tests](../README.md#tests).
+
 ```powershell
 cd apps/web; npm run build; cd ../..; node tests/browser/desk.mjs; node tests/browser/timeline.mjs; node tests/browser/patient-orb.mjs
-docker compose exec -T api python -m unittest discover
 docker compose exec -T api python check_eval.py --output /tmp/eval.json
 docker compose exec -T api python check_routing.py
 docker compose exec -T api python check_restart.py

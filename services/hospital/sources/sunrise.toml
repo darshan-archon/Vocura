@@ -1,0 +1,54 @@
+# Example: a MySQL/MariaDB hospital that keeps weekly doctor hours, not a table of times (tests/connect/sunrise.sql).
+# Copy template.toml to start your own. The database address goes in HOSPITAL_SOURCE_URL, never here.
+name = "Sunrise Multispeciality Hospital"
+refresh_seconds = 10
+
+[read]
+departments = "SELECT spec_cd AS id, spec_cd AS code, spec_desc AS name, CONCAT('Block ', block_nm, ', ', IF(floor_no=0, 'ground floor', CONCAT('floor ', floor_no))) AS location FROM mst_speciality"
+doctors = "SELECT doc_no AS id, CONCAT('Dr ', first_nm, ' ', last_nm) AS name, spec_cd AS department_id, degree AS qualification, cabin AS room, sex_cd AS gender FROM mst_doctor WHERE active_yn = 'Y'"
+# weekday: 1 is Monday ... 7 is Sunday. This hospital counts from Sunday, so it is turned round here.
+sessions = "SELECT doc_no AS doctor_id, IF(day_no = 1, 7, day_no - 1) AS weekday, from_tm AS starts, to_tm AS ends, mins AS minutes FROM opd_session"
+leave = "SELECT doc_no AS doctor_id, TIMESTAMP(from_dt) AS starts, TIMESTAMP(to_dt) + INTERVAL 1 DAY AS ends FROM doctor_leave"
+# Names are kept as SURNAME, First here; callers and staff say First Surname.
+patients = """SELECT uhid AS id, uhid AS mrn, birth_dt AS date_of_birth, gender AS sex, lang_pref AS language,
+  CONCAT(TRIM(SUBSTRING_INDEX(pat_name, ',', -1)), ' ', CONCAT(LEFT(pat_name, 1), LOWER(SUBSTRING(SUBSTRING_INDEX(pat_name, ',', 1), 2)))) AS name,
+  RIGHT(REPLACE(REPLACE(mobile_no, ' ', ''), '-', ''), 10) AS phone FROM patient_master"""
+appointments = "SELECT appt_no AS id, doc_no AS doctor_id, TIMESTAMP(appt_dt, appt_tm) AS starts, uhid AS patient_id, stat AS status, vtype AS visit_type, created_on AS created FROM opd_appointment"
+bills = "SELECT appt_no AS appointment_id, net_amt AS amount, paid_yn AS status FROM opd_bill"
+labs = "SELECT req_no AS id, appt_no AS appointment_id, test_nm AS test, ready_yn AS status FROM lab_request"
+
+# Our words on the left, this hospital's on the right.
+[values.appointment_status]
+booked = ["S"]
+arrived = ["A"]
+completed = ["D"]
+cancelled = ["X"]
+no-show = ["N"]
+[values.visit_type]
+new = ["NW"]
+follow-up = ["FU"]
+referral = ["RF"]
+[values.sex]
+F = ["Female"]
+M = ["Male"]
+O = ["Other"]
+[values.gender]
+female = ["F"]
+male = ["M"]
+[values.language]
+en = ["English"]
+hi = ["Hindi"]
+[values.bill_status]
+settled = ["Y"]
+"payment due" = ["N"]
+[values.lab_status]
+"ready for collection" = ["Y"]
+processing = ["N"]
+
+# Every statement must change a row, or the whole write is undone and the caller is told the time has gone.
+[write]
+register = """INSERT INTO patient_master(uhid, pat_name, mobile_no, birth_dt, gender, lang_pref)
+  SELECT CONCAT('SMH-', LPAD(MAX(reg_no) + 1, 6, '0')), CONCAT(UPPER(IF(:last_name = '', :first_name, :last_name)), ', ', :first_name), :phone, :date_of_birth, :sex, :language FROM patient_master"""
+book = "INSERT INTO opd_appointment(doc_no, appt_dt, appt_tm, uhid, vtype, booked_via) VALUES (:doctor, :day, :time, :patient, :visit_type, 'PHONE')"
+move = "UPDATE opd_appointment SET doc_no = :doctor, appt_dt = :day, appt_tm = :time WHERE appt_no = :appointment AND stat = 'S'"
+cancel = "UPDATE opd_appointment SET stat = 'X' WHERE appt_no = :appointment AND stat = 'S'"

@@ -202,17 +202,30 @@ def compile_catalog():
         source, target = line.split(" | ")
         pattern = "".join(re.escape(literal) + (f"(?P<{field}>.+?)" if field else "")
                           for literal,field,_,_ in Formatter().parse(source))
-        entries.append((re.compile(pattern),target,"{" in source,source))
+        fixed = sum(len(literal) for literal,_,_,_ in Formatter().parse(source))
+        entries.append((re.compile(pattern),target,"{" in source,source,fixed))
     # A sentence with nothing to fill in is matched before any pattern: "{clinic} has {doctors}." also fits
-    # "The schedule has changed." and would leave it half in English.
-    return ([(pattern, target) for pattern, target, open_, _ in sorted(entries, key=lambda e: e[2])],
-            {source: target for _, target, open_, source in entries if not open_ and re.search(r"[.!?] ", source)})
+    # "The schedule has changed." and would leave it half in English. Among patterns the one with the most words of its
+    # own goes first, or "Dr Rao has no free time on Thursday." is taken for a list of the doctors in a clinic.
+    return ([(pattern, target) for pattern, target, *_ in sorted(entries, key=lambda e: (e[2], -e[4]))],
+            {source: target for _, target, open_, source, _ in entries if not open_ and re.search(r"[.!?] ", source)})
 
 
 CATALOG, PASSAGES = compile_catalog()
 
 
 DEVANAGARI, LATIN = re.compile("[\u0900-\u097f]"), re.compile("[A-Za-z]")
+
+
+# Names the hospital keeps only in English ("Dr Leela Krishnan", "Block A, floor 1"). They are said as they are; any
+# other English inside a Hindi reply still means the reply was not checked.
+NAMES = set()
+
+
+def leftover_english(sentence):
+    for name in sorted(NAMES, key=len, reverse=True):
+        sentence = sentence.replace(name, " ")
+    return LATIN.search(sentence)
 
 
 def localize(reply):
@@ -222,7 +235,7 @@ def localize(reply):
     for sentence in re.split(r"(?<=[.!?।॥])\s+", reply.strip()):
         if not sentence:
             continue
-        if DEVANAGARI.search(sentence) and not LATIN.search(sentence):
+        if DEVANAGARI.search(sentence) and not leftover_english(sentence):
             sentences.append(sentence)  # already Hindi, from a reviewed Hindi knowledge row
             continue
         for pattern, template in CATALOG:

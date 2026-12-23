@@ -57,7 +57,7 @@ try {
   const page = await browser.newPage({viewport: {width: 1440, height: 900}})
   await page.route('**/api/**', api)
   await page.goto(server.resolvedUrls.local[0])
-  await page.getByRole('heading', {level: 1, name: 'Call the hospital and just talk'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'Talk to Nivara Hospital'}).waitFor()
   const languages = page.getByRole('radiogroup', {name: /Call language/})
   assert.deepEqual(await languages.getByRole('radio').evaluateAll(list => list.map(x => x.value)), ['en-IN', 'hi-IN'])
   assert.equal(await page.getByRole('radio', {name: 'English'}).isChecked(), true)
@@ -65,8 +65,8 @@ try {
   assert.equal(await page.getByRole('status').first().textContent(), 'Ready when you are')
   // Before a call: what the line can do with something to say for each, what to keep ready, that the receptionist
   // is automated, and that this line is not for emergencies.
-  assert.ok(await page.getByRole('region', {name: 'Not sure how to start?'}).getByRole('button').count() >= 4)
-  assert.match(await page.getByRole('region', {name: 'Before you call'}).textContent(), /mobile number and date of birth.*register you on the call/)
+  assert.ok(await page.getByRole('region', {name: 'What do you need?'}).getByRole('button').count() >= 4)
+  assert.match(await page.locator('.ready').textContent(), /mobile number and date of birth/)
   assert.match(await page.locator('.pre-notes').textContent(), /automated receptionist.*staff.*may listen/)
   assert.match(await page.locator('.emergency-band').textContent(), /Call 112/)
   assert.equal(await page.locator('.slip').count(), 0, 'no empty visit slip before a call')
@@ -76,7 +76,7 @@ try {
   if (shots) await page.screenshot({path: shots + '/caller-idle-1440.png'})
 
   await page.getByText('हिन्दी', {exact: true}).click()
-  await page.getByRole('heading', {level: 1, name: 'अस्पताल को कॉल करें और बस बात करें'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'निवारा अस्पताल से बात करें'}).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'hi')
   assert.equal(await page.getByRole('button', {name: 'रिसेप्शन को कॉल करें'}).count(), 1)
   assert.equal(await page.getByRole('status').first().textContent(), 'जब चाहें, शुरू करें')
@@ -87,12 +87,12 @@ try {
   assert.ok(startBox && startBox.y + startBox.height <= 568, 'Hindi call action fits on a small phone')
   await page.setViewportSize({width:1440,height:900})
   await page.getByText('English', {exact: true}).click()
-  await page.getByRole('heading', {level: 1, name: 'Call the hospital and just talk'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'Talk to Nivara Hospital'}).waitFor()
   console.log('PASS: idle caller page: what the line can do, AI disclosure, 112 notice, language switch, Hindi copy')
 
   await page.emulateMedia({reducedMotion: 'reduce'})
   await page.reload()
-  await page.getByRole('heading', {level: 1, name: 'Call the hospital and just talk'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'Talk to Nivara Hospital'}).waitFor()
   assert.equal(await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length), 0,
     'nothing animates under reduced motion')
   await page.setViewportSize({width: 390, height: 844})

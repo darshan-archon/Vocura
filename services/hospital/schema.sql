@@ -111,3 +111,26 @@ DO $$ BEGIN
 END $$;
 
 ALTER TABLE idempotent_writes ADD COLUMN IF NOT EXISTS fingerprint text;
+
+-- A connected hospital (source.py): the ids of its own records, and what its timetable says about a time before our
+-- visits are counted. All of these stay empty for the demo hospital.
+ALTER TABLE departments ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS written_at timestamptz;
+ALTER TABLE lab_orders ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS source_id text;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS places int NOT NULL DEFAULT 1;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS timetable text NOT NULL DEFAULT 'open' CHECK (timetable IN ('open', 'booked', 'blocked'));
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS written_at timestamptz;
+CREATE TABLE IF NOT EXISTS source_state (
+    one boolean PRIMARY KEY DEFAULT true CHECK (one), refreshed_at timestamptz, problem text
+);
+-- Noted before a booking is sent to the hospital's database, so one whose answer was lost can be found again. Written in
+-- a transaction of its own while the booking holds the slot and the patient, so it must not refer to those rows.
+CREATE TABLE IF NOT EXISTS source_writes (
+    key text PRIMARY KEY, slot_id bigint NOT NULL, patient_id bigint NOT NULL,
+    visit_type text NOT NULL, at timestamptz NOT NULL DEFAULT now()
+);

@@ -7,7 +7,7 @@ import re
 import time
 
 import dialogue_state as state
-from redact import redact
+from redact import READBACK, redact
 from speech_rules import surface
 
 ROLES = {
@@ -228,7 +228,7 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
             set_fact("draft.owner", subject, "unverified", "workflow")
         if meta.get("digit_edit") == "pending":
             set_fact("draft.review", "disputed", "disputed", "workflow")
-        elif meta.get("digit_edit") == "applied" or (reply.startswith("I heard ") and not meta.get("mode")):
+        elif meta.get("digit_edit") == "applied" or (READBACK.match(reply) and not meta.get("mode")):
             facts.pop("draft.review", None)
         changed = stage != phase or meta.get("digit_edit") == "applied" or (
             not meta.get("mode") and not meta.get("digit_edit"))
@@ -280,7 +280,7 @@ def context(db, call, text):
             answer = "[interrupted]"
         elif meta.get("mode") == "public":
             answer = "/".join(meta.get("topics", [])[:3])
-        elif meta.get("author") == "model" and reply and not PRIVATE.search(reply) and not reply.startswith("I heard "):
+        elif meta.get("author") == "model" and reply and not PRIVATE.search(reply) and not READBACK.match(reply):
             answer = reply if len(reply)<=150 else None
         if state.snapshot().get("interrupted") and not recent:
             answer = "[interrupted]"

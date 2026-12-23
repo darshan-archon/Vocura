@@ -61,7 +61,7 @@ def suggestions(db, groups, summary):
         if summary["unanswered"]:
             found.append({"tone": "act", "text": f"{summary['unanswered']} question{'s' if summary['unanswered'] != 1 else ''} today had no answer in the hospital guide.",
                           "why": "Add the answers to the guide.", "go": "calls"})
-        missed = [i for i in calls.history(db, limit=400) if "call back" in i["flags"]]
+        missed = [i for i in calls.history(db, limit=400, summed=False) if "call back" in i["flags"]]
         if missed:
             found.append({"tone": "act", "text": f"{len(missed)} caller{'s' if len(missed) != 1 else ''} hung up waiting for staff.",
                           "why": "Call them back.", "go": "calls"})

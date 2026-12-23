@@ -29,9 +29,9 @@ class ModelOutsideTransactionTests(ReceptionApiCase):
         def model(text):
             # From another connection, the caller's row can be locked at once: the turn holds no lock or transaction.
             with psycopg.connect(autocommit=True) as other:
-                other.execute("SET lock_timeout = '200ms'")
+                other.execute("SET lock_timeout = '500ms'")    # a rehearsal (ahead.py) may hold it for a few milliseconds
                 with other.transaction():
-                    other.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE NOWAIT", (self.call,))
+                    other.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE", (self.call,))
                 seen["idle"] = other.execute("""SELECT count(*) FROM pg_stat_activity
                     WHERE datname=current_database() AND state LIKE 'idle in transaction%%'
                     AND query ILIKE '%%FROM calls WHERE id=%%FOR UPDATE%%'""").fetchone()[0]

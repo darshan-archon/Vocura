@@ -19,7 +19,8 @@ try {
   await page.route('**/api/**', route => {
     const url = route.request().url()
     return route.fulfill({json: url.endsWith('/session') ? {username: 'desk', role: 'receptionist'}
-      : url.endsWith('/api/staff/handoffs') ? [waiting('aaaaaaaa'), waiting('bbbbbbbb')] : []})
+      : url.endsWith('/api/staff/handoffs') ? [waiting('aaaaaaaa'), waiting('bbbbbbbb')]
+      : /\/api\/staff\/calls(\?|$)/.test(url) ? {calls: [], next: null} : []})
   })
   await page.addInitScript(() => {
     sessionStorage.setItem('vocura.console.ticket','fixture-ticket')
@@ -55,7 +56,7 @@ try {
   await page.waitForFunction(() => window.fixture.ready())
   const a = 'aaaaaaaa', b = 'bbbbbbbb'
   const panel = page.getByRole('complementary', {name: 'Call timeline'})
-  const select = call => page.locator(`.hlist li[data-call="${call}"]`).first().getByRole('button', {name: /What happened on the call/}).dispatchEvent('click')  // the open drawer covers the list
+  const select = call => page.locator(`.hlist li[data-call="${call}"]`).first().getByRole('button', {name: /What (has )?happened/}).dispatchEvent('click')  // the open drawer covers the list
   const hasVersion = (call, seq) => panel.getByText(call + '-' + seq, {exact: true}).waitFor()
   await page.evaluate(([a, b]) => { window.fixture.emit(a); window.fixture.emit(b) }, [a, b])
   await select(a)

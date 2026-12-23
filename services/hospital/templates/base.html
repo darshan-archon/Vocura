@@ -27,6 +27,8 @@
   </nav>
   <main id="main" tabindex="-1" {% block live %}{% endblock %}>
     <header class="bar"><h1>{% block heading %}{% endblock %}</h1><span class="date">{{ today | day }}</span></header>
+    {% if source %}<p class="copy-note">A live copy of {{ source.name }}, as Vocura sees it. Make changes in the hospital's own system.</p>
+    <style>.copy-note { margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; background: #eef4ff; } #main form[method=post]:not([action^="/integrations"]) { display: none; }</style>{% endif %}
     {% block body %}{% endblock %}
   </main>
 </div>

@@ -8,6 +8,7 @@ import httpx
 
 import audit
 import dialogue_state
+import hospital_name
 import model_gate
 import model_memory
 from hindi import clean
@@ -33,8 +34,15 @@ def ollama_tls():
     return httpx.create_ssl_context()
 
 
+def guides():
+    """The connected hospital's own hours, fees and rules. Another hospital's are never read out as its own: with no
+    folder of its own the assistant says it cannot confirm, until staff publish a guide."""
+    folder = os.environ.get("HOSPITAL_GUIDES") or ("knowledge" if hospital_name.NAME == "Nivara Hospital" else "")
+    return sorted(Path(folder).glob("*.json")) if folder else []
+
+
 def seed_knowledge(db):
-    for path in sorted(Path("knowledge").glob("*.json")):
+    for path in guides():
         file = json.loads(path.read_text(encoding="utf8"))
         for doc in file.get("documents", [file]):
             # Use the staff publisher's lock. An existing version is immutable.

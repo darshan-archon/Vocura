@@ -180,7 +180,7 @@ ELSEWHERE = re.compile(r"\b(?:visit|came|ago|year|month|week|time|appointment|do
 
 # "Sure, go ahead and book it": every word is agreement, so no model is needed (and the small one once heard a no).
 ONLY_YES = frozenset("""yes yeah yep yup sure ok okay fine good great perfect right alright please thanks thank you go ahead and do it that this one
-book take the time slot works for me is absolutely lovely then let's haan han ji theek hai thik kar do dijiye हाँ हां जी ठीक है कर दीजिए दो बुक यही""".split())
+book take the time slot works for me is absolutely lovely then let's haan han ji theek hai thik kar do dijiye हाँ हां जी ठीक है कर दीजिए दो बुक यही सही बिल्कुल बिलकुल एकदम हाँजी हांजी sahi bilkul""".split())
 
 
 def only_agrees(text):
@@ -275,7 +275,7 @@ def another_time(db, call, meaning, text, offered):
     rows = doctor_choice.catalogue(db)
     mine = next(r for r in rows if r[0] == clinic)
     group = [r for r in rows if r[1] == mine[1]]
-    free = waitlist.choices(db, clinic, None, "any", limit=400)
+    free = waitlist.to_offer(db, call, clinic, None, "any", limit=400)
     if not free:
         return f"{mine[2]} has no free times at the moment. Would another doctor suit you?"
     if offered is None:
@@ -292,13 +292,24 @@ def another_time(db, call, meaning, text, offered):
         return period != "afternoon" or evening or slot.hour >= 12
 
     if meaning == "other_doctor":
-        others = [r for r in group if r[0] != clinic]
-        found = [(s[0], r) for r in others for s in [[x for x in waitlist.choices(db, r[0], day, "any", limit=80) if fits(x)]] if s]
+        named = [r for r in natural.mentioned_clinics(rows, natural.fold(surface(text))) if r[0] != clinic]
+        others = named if len(named) == 1 else [r for r in group if r[0] != clinic]
+        kept, kept_period = db.execute("SELECT preferred_date, period FROM calls WHERE id=%s", (call,)).fetchone()
+        if not (day or period or evening):
+            day, period = kept, kept_period     # only the doctor changes: the day they asked for stays
+
+        def times(of, on):
+            return [x for x in waitlist.to_offer(db, call, of[0], on, "any", limit=80) if fits(x)]
+        lead, found = "", [(s[0], r) for r in others for s in [times(r, day)] if s]
+        if not found and day and others:
+            lead = f"{others[0][2]} has no free time on {day:%A %B %d}. " if len(others) == 1 else ""
+            day = None
+            found = [(s[0], r) for r in others for s in [times(r, day)] if s]
         if not found:
-            return f"{mine[2]} is the only doctor with free times in {mine[1]} right now. Would another day suit you?"
+            return (f"{named[0][2]} has no free times at the moment. Would another doctor suit you?" if len(named) == 1 else
+                    f"{mine[2]} is the only doctor with free times in {mine[1]} right now. Would another day suit you?")
         _, row = min(found, key=lambda f: f[0])
-        slots = [x for x in waitlist.choices(db, row[0], day, "any", limit=80) if fits(x)]
-        return offer(db, call, row[0], same_day(slots))
+        return offer(db, call, row[0], same_day(times(row, day)), lead)
     if day:
         wanted = [s for s in free if s.date() == day and fits(s)]
         if wanted:
@@ -310,10 +321,10 @@ def another_time(db, call, meaning, text, offered):
         sooner = [s for s in free if s < offered]
         if sooner:
             return offer(db, call, clinic, same_day(sooner))
-        quick = [(s[0], r) for r in group if r[0] != clinic for s in [waitlist.choices(db, r[0], None, "any", limit=1)] if s and s[0] < offered]
+        quick = [(s[0], r) for r in group if r[0] != clinic for s in [waitlist.to_offer(db, call, r[0], None, "any", limit=1)] if s and s[0] < offered]
         if quick:
             row = min(quick, key=lambda f: f[0])[1]
-            return offer(db, call, row[0], same_day(waitlist.choices(db, row[0], None, "any", limit=10)),
+            return offer(db, call, row[0], same_day(waitlist.to_offer(db, call, row[0], None, "any", limit=10)),
                          f"That is the first free time with {mine[2]}. ")
         first = "That is the earliest free time in the schedule. "
         if db.execute("""UPDATE calls SET offer_expires_at=now()+interval '3 minutes'
@@ -330,7 +341,9 @@ def another_time(db, call, meaning, text, offered):
         after = [s for s in free if s.date() > offered.date()]
         later = [s for s in after if s.date() <= offered.date() + timedelta(days=7)      # 10 AM was too early: not 9:30 the next day
                  and s >= datetime.combine(s.date(), offered.time()) + timedelta(minutes=90)]
-        wanted = [s for s in free if s.date() == offered.date() and s >= offered + timedelta(minutes=90)] or later or after
+        # late in the day nothing is much later: then a little later, today or on another day, before any earlier hour
+        a_little = [s for s in free if s > offered and s.time() >= offered.time() and s.date() <= offered.date() + timedelta(days=7)]
+        wanted = [s for s in free if s.date() == offered.date() and s >= offered + timedelta(minutes=90)] or later or a_little or after
         if wanted:
             return offer(db, call, clinic, same_day(wanted))
     return None   # they did not say what would suit: ask
@@ -385,6 +398,7 @@ UNKNOWN = {
     "new_dob": ("You can check with the patient.", "आप मरीज़ से पूछकर बता सकते हैं।"),
     "code": ("The code can take a minute. Reception can help if it doesn't come.", "कोड आने में एक मिनट लग सकता है। न आए तो रिसेप्शन मदद कर देगा।"),
 }
+ASKED_FOR = {"dob": "date of birth", "new_dob": "date of birth", "name": "name", "who": "name", "code": "code"}
 WHY = {
     "phone": ("It finds the patient's record, and the booking details are sent there.", "इससे मरीज़ का रिकॉर्ड मिलता है और बुकिंग की जानकारी इसी पर आती है।"),
     "phone_private": ("The record can only be opened with it.", "रिकॉर्ड इसी नंबर से खुलता है।"),
@@ -394,6 +408,11 @@ WHY = {
     "who": ("More than one patient uses this number.", "इस नंबर पर एक से ज़्यादा मरीज़ हैं।"),
     "code": ("It protects the patient's record.", "इससे मरीज़ का रिकॉर्ड सुरक्षित रहता है।"),
 }
+
+
+# only the reason and the detail itself: "why is the pharmacy shut?" is a question about something else
+ASKS_WHY = re.compile(r"^(?:but |and |par |लेकिन |पर )?(?:(?:[^ ]+ ){0,3}(?:kyu|kyun|kyon|क्यों|kis ?liye|किस ?लिए)(?: (?:chahiye|चाहिए|de|दें|du|दूँ|batau|बताऊँ))?"
+                      r"|why (?:(?:do|would|did) (?:you|u) (?:need|want)|is) (?:it|this|that|my \w+|the \w+|his \w+|her \w+)(?: \w+){0,2}|why)$")
 
 
 NOT_SURE = ("What is the problem you'd like to see a doctor about? If you're not sure, General Medicine is the usual first stop.",
@@ -499,9 +518,20 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     raw = surface(text)
     count = len(hospital_desk.digits(natural.spelling(words)))
     refused = bool(hospital_desk.NO.fullmatch(words)) or words in {"no", "no thanks"}
+    if turn_plan.social(text) == "greet":
+        if step == "offer" or step == "doctor":
+            return True                 # the workflow reads the times or the doctors out again
+        # "hello?" part-way through means "are you there?": say so and ask the open question again
+        if step in hospital_desk.REASK:
+            return "Yes, I am here. " + hospital_desk.REASK[step]
+        if step in ASK:
+            return ("Yes, I am here. ", "जी, मैं यहाँ हूँ। ")[language == "hi-IN"] + ASK[step][language == "hi-IN"]
+        return True
     if step in {"confirm_phone", "confirm_name"}:
         if hospital_desk.plain_answer(db, call, words, text):
             return True
+        if only_agrees(text) and not turn.interrupted:
+            return Heard("yes")         # "हाँ, सही है", "yes that is right": agreement in more words than the workflow lists
         return corrected(db, call, step, text)
     if step == "offer":
         if words in {"cancel", "never mind"}:
@@ -546,6 +576,8 @@ NO_MATTER = re.compile(r"\b(?:any\w*|whoever|whichever|either|earliest|first|min
 HAS_VISIT = re.compile(r"\b(?:mov\w*|shift\w*|chang\w*|resched\w*|postpon\w*|prepon\w*|push\w*|cancel\w*|call(?:ing)? off|drop\w*|"
                        r"appointments?|visits?|bookings?|booked|already|existing|the one|supposed|due|badal\w*|aage|"
                        r"when (?:is|am|was|do)|what time (?:is|am|was))\b|बदल|रद्द|कैंसल|अपॉइंटमेंट|बुकिंग|पहले से|आगे|कब है", re.I)
+JUST_IT = re.compile(r"(?:(?:no|ok|okay|actually|please|just|you can|then|so) )*(?:cancel|drop|scrap)(?: (?:it|that|this))?(?: (?:please|then|for now))?|"
+                     r"(?:इसे |इसको |नहीं )*(?:रद्द|कैंसल|कैंसिल) (?:कर दो|कर दीजिए|करो|करें)")
 OTHER_VISIT = {"move_visit": "move my appointment", "cancel_visit": "cancel my appointment",
                "check_visit": "check my appointment"}
 
@@ -583,6 +615,9 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
             and "abandon" in turn_plan.read_words(text, [], {}).kinds()):
         meaning, line = "stop", ""      # "leave it, I'll do it later" ends it in so many words
         state.record(heard_as=meaning)
+    if meaning == "cancel_visit" and ctx.purpose == "book" and JUST_IT.fullmatch(" ".join(re.findall(r"[\w']+", text.lower()))):
+        meaning, line = "stop", ""      # "cancel it" about the booking we are in the middle of
+        state.record(heard_as=meaning)
     if meaning in OTHER_VISIT and not HAS_VISIT.search(text):
         # "tomorrow morning if possible" is when they want to come, not a change to a visit they already have
         meaning, line = ("preference" if any(natural.when(surface(text), datetime.now(INDIA).date())) else "talk"), ""
@@ -593,8 +628,13 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
     if step in {"confirm_phone", "confirm_name"}:
         if meaning == "yes" and not turn.interrupted and agrees(text, hedged=True):
             return Heard("yes")
-        if meaning in {"correction", "no"}:
+        if hospital_desk.date_of_birth(text):
+            return readback(step, value)    # they are one answer ahead: a date is neither a yes nor a no to a number
+        if meaning in {"correction", "no"} and not only_names_someone(db, text, step):
             return corrected(db, call, step, text) or Heard("no")
+        who = patient_named(db, [text]) if step == "confirm_phone" else None
+        if who:                         # they moved on to the name: it is kept, and only the number is still open
+            return f"Okay, for {who}. {readback(step, value)}"
         if meaning in {"repeat", "yes", "confused"}:
             return readback(step, value)
     if step == "offer":
@@ -642,12 +682,14 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         return Heard("new patient")
     if meaning == "refuse" and text.rstrip().endswith("?"):
         meaning, line = "why", ""       # "what will you do with it?" asks; nobody has said no yet
+    if step in WHY and meaning in {"information", "question", "talk", "unknown"} and ASKS_WHY.search(surface(text)):
+        meaning, line = "why", ""       # "नंबर क्यों चाहिए?" is about the detail we just asked for, not a question for the guide
     if meaning in {"stop", "refuse"} and not TURNS_AWAY.search(text):
         meaning, line = "talk", ""      # ending or declining something needs words that say so, not just the model
-    if step in {"phone", "phone_private"} and meaning in {"wait", "talk", "unknown", "stop"}:
-        if any(natural.when(surface(text), datetime.now(INDIA).date())):
-            meaning, line = "preference", ""
-        elif only_agrees(text) or turn_plan.BOOK.search(surface(text)) and not HEDGES.search(text) and not TURNS_AWAY.search(text):
+    if step in DETAILS and meaning in {"wait", "talk", "unknown", "stop"} and "?" not in text and any(day_and_time(text)):
+        meaning, line = "preference", ""
+    elif step in {"phone", "phone_private"} and meaning in {"wait", "talk", "unknown", "stop"}:
+        if only_agrees(text) or turn_plan.BOOK.search(surface(text)) and not HEDGES.search(text) and not TURNS_AWAY.search(text):
             meaning, line = "talk", ""  # "let's go ahead with the booking" is the opposite of waiting
     if meaning == "question" and (re.search(r"\b(?:shall i|i can|i can't|i'm|i am|i'd|i'll)\b", line, re.I)
                                   or re.search(r"[.!]\s+\S", line)):
@@ -664,14 +706,51 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         import desk_dialogue
         desk_dialogue.stop_draft(db, call, ctx)
         state.record(draft_ended=True)
-    if step == "phone" and meaning in {"preference", "for_someone"}:
-        note_preference(db, call, text)
+    if step in DETAILS and meaning in {"preference", "for_someone"} or ANY_DOCTOR.search(surface(text)):
+        note_preference(db, call, text, answering=True)
     state.aside("listen", mode="pause" if meaning == "wait" else "workflow", author="model")
     state.record(suspended=False, open_step=None if meaning == "stop" else step)
     if not hindi and safe_line(line, value, text) and on_step(line, step, meaning, text, lines) and not said_again(line, lines):
         state.record(voiced="listen")
         return line
+    if meaning == "preference" and step in DETAILS and ctx.purpose == "book":
+        return noted(db, turn, step, language)
     return draft(step, meaning, language)
+
+
+# what is being asked for while a booking is set up, before any time has been offered
+DETAILS = frozenset({"phone", "phone_private", "dob", "new_dob", "name", "who", "confirm_phone", "confirm_name"})
+
+
+def keep_preference(db, turn, step, language):
+    """With no listener this turn, a plain "tomorrow afternoon" or "Dr Rao, please" while details are being taken is
+    still kept, or the caller would be told it was noted when it was not. None = there is nothing in it to keep."""
+    raw = surface(turn.text)
+    import conversation
+    if (step not in DETAILS or turn.text.rstrip().endswith("?") or conversation.SAME_DAY.fullmatch(raw)
+            or turn_plan.ASKING.search(raw) or TURNS_AWAY.search(turn.text) or turn_plan.SUFFERING.search(raw)):
+        return None
+    # A patient can have the same name as a doctor: while a name is being taken, a doctor's name is not a choice.
+    if not (any(day_and_time(turn.text)) or ANY_DOCTOR.search(raw) or step not in {"name", "confirm_name", "who"}
+            and natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(raw))):
+        return None
+    note_preference(db, turn.call_id, turn.text, answering=True)
+    state.aside("listen", mode="workflow", author="backend")
+    state.record(suspended=False, open_step=step)
+    return noted(db, turn, step, language)
+
+
+def noted(db, turn, step, language):
+    """What was just kept, said back, with the question that is still open ("the last five digits", the date of birth)."""
+    import conversation
+    import main
+    raw = surface(turn.text)
+    lead = main.booking_progress(db, turn.call_id)
+    if any(day_and_time(turn.text)):        # with what was kept before: "tomorrow", then "in the afternoon"
+        lead = conversation.preference_reply(*db.execute("SELECT preferred_date, period FROM calls WHERE id=%s",
+                                                         (turn.call_id,)).fetchone()) + " "
+    question = main.direct_response(db, turn.call_id, raw, None, current_question=True)
+    return lead + question if question else draft(step, "preference", language)
 
 
 def titled(text):
@@ -681,7 +760,7 @@ def titled(text):
 def said_name(db, call, text):
     """A whole name after "my name is", in words that are nothing else. It is still read back before it is kept."""
     lead = hospital_desk.NAME_LEAD.match(text.strip())
-    if not lead or not re.search("name|नाम", lead[0], re.I) or titled(text):
+    if not lead or not re.search("name|naam|नाम", lead[0], re.I) or titled(text):
         return None
     name = hospital_desk.full_name(text.strip(" .!।"))
     if not name or any(w.lower() in CLOSED or natural.fold(w) in natural.QUESTION_VOCAB for w in name.split()):
@@ -694,7 +773,7 @@ def given_name(db, call, text):
     if titled(text):
         return None                     # "Doctor Anil Rao" names a doctor, not the patient
     lead = hospital_desk.NAME_LEAD.match(text.strip())
-    if lead and re.search("name|नाम", lead[0], re.I) and hospital_desk.full_name(text.strip(" .!")):
+    if lead and re.search("name|naam|नाम", lead[0], re.I) and hospital_desk.full_name(text.strip(" .!")):
         parts = hospital_desk.full_name(text.strip(" .!")).split()      # speech arrives without capitals too
     else:
         parts = [w for w in name_words(text) if w.lower() not in CLOSED
@@ -709,6 +788,65 @@ def given_name(db, call, text):
         state.aside("listen", mode="workflow", author="model")
         return f"Thank you. What is {parts[0]}'s last name?"
     return Heard("my name is " + " ".join(parts)) if 2 <= len(parts) <= 4 else None
+
+
+PATIENT_NAME = re.compile(r"\b(?:(?P<own>my name is|i am|i'm)|for|(?:his|her|their|the|patient'?s?|whose) name is|name's|called|named|patient is) "
+                          r"(?:my \w+,? )?(?P<name>[A-Z][a-z'-]+(?: [A-Z][a-z'-]+){0,2})(?![\w'-])")
+
+
+NAME_HI = re.compile(r"(?:(?:हाँ|हां|जी|यह|ये|वो|वह|अपॉइंटमेंट) )*(?P<name>[\u0900-\u097f]{2,}(?: [\u0900-\u097f]{2,})?)(?: जी)? के लिए(?: (?:है|हैं|चाहिए|जी))*")
+# words that are about the body or an illness are never read as a name, whatever the sentence looks like
+NOT_A_NAME = re.compile(r"दर्द|बुखार|बुख़ार|खांसी|खाँसी|जुकाम|सर्दी|उल्टी|सांस|साँस|चोट|सूजन|जलन|खून|ख़ून|दवा|दवाई|गोली|इलाज|बीमारी|तकलीफ|"
+                        r"जांच|जाँच|टेस्ट|रिपोर्ट|ऑपरेशन|डॉक्टर|डॉ|विभाग|आँख|आंख|कान|नाक|गला|गले|दांत|दाँत|पेट|सिर|सीने|छाती|हड्डी|घुटन|कमर|पैर|हाथ|त्वचा|दिल|"
+                        r"छाले|दाने|खुजली|चक्कर|कमज़ोरी|कमजोरी|शुगर|बीपी|टीका|डिलीवरी|मुलाकात|दिखाने|मिलने|पूछने|बात|आज|कल|परसों|अभी|किस|कौन|अपने|मेरे|हमारे|उसके|इसके|उनके")
+
+
+def named_hindi(text):
+    m = NAME_HI.fullmatch(" ".join(re.sub(r"[।.,!?]", " ", text).split()))
+    if not m or NOT_A_NAME.search(m["name"]) or someone(text) or turn_plan.PERSON_RX.search(m["name"]):
+        return None
+    if any(natural.fold(w) in natural.QUESTION_VOCAB for w in m["name"].split()):
+        return None
+    return m["name"]
+
+
+def only_names_someone(db, text, step):
+    """"It is for Charan", "चरण के लिए": a bare answer to a question of ours about who the patient is. The small safety model
+    has called an unusual name a medical question, so for these words alone its "clinical" is not acted on. Its "urgent"
+    always is, and any word about the body or an illness keeps the ordinary path."""
+    if step not in {"phone", "phone_private", "confirm_phone", "who", "name"} or len(text.split()) > 7:
+        return False
+    return bool(named_hindi(text) or re.fullmatch(
+        r"(?:(?:yes|yeah|ok|okay|it'?s|it is|that'?s|this is|the appointment is|appointment|booking),? )*for [A-Z][\w'-]+(?: [A-Z][\w'-]+)?[.!]?",
+        text.strip(), re.I) and patient_named(db, [text]))
+
+
+def patient_named(db, texts):
+    """The patient a caller has already named in passing ("it is for Charan"), latest first, so that the desk never asks
+    for it as if nobody had said it. Only a memory: a record is still found or made with the usual checks."""
+    others = any(someone(text) for text in texts)
+    for text in reversed(texts):
+        if hindi := named_hindi(text):
+            return hindi
+        for m in reversed(list(PATIENT_NAME.finditer(text))):
+            if m["own"] and others or re.match(r"(?:Dr|Doctor)\b", m["name"]):
+                continue                # "I'm Ravi, it's for my mother" names the caller, not the patient
+            parts = name_words(m["name"])
+            plain_words = natural.fold(m["name"].casefold())
+            if (len(parts) != len(m["name"].split()) or any(w.lower() in CLOSED or natural.fold(w) in natural.QUESTION_VOCAB
+                                                            for w in parts)
+                    or any(w in turn_plan.DAY_OF or w in turn_plan.PERIOD_OF for w in plain_words.split())
+                    or any(natural.when("on " + plain_words, datetime.now(INDIA).date())) or hospital_desk.NOT_OFFERED.search(plain_words)
+                    or natural.mentioned_clinics(doctor_choice.catalogue(db), plain_words)
+                    or m["name"].split()[0] in os.getenv("HOSPITAL_NAME", "")):
+                continue
+            return " ".join(parts)
+    return None
+
+
+def named_so_far(db, call):
+    return patient_named(db, [r[0] or "" for r in db.execute(
+        "SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 12", (call,)).fetchall()][::-1])
 
 
 def corrected(db, call, step, text):
@@ -811,9 +949,34 @@ def about_doctor(db, turn, offered, language):
             + conversation.repeat_selection(db, turn.call_id, offered))
 
 
-def note_preference(db, call, text):
-    """Keep the day, time or department they mentioned; it is used after the patient is identified."""
+def day_and_time(text):
+    """The day and part of day in a sentence, also where the recogniser wrote "फ़्राडे" or "टू मारो"."""
+    import conversation
+    raw = surface(text)
+    return natural.when(conversation.booking_time(raw) or raw, datetime.now(INDIA).date())
+
+
+ANY_DOCTOR = re.compile(r"\b(?:any|either|whichever|whatever) (?:doctor|dr|one|of (?:them|those|the doctors))\b|\bwhoever\b|"
+                        r"\b(?:koi bhi|kisi bhi) (?:doctor|dr)\b|(?:कोई|किसी) भी (?:डॉक्टर|डॉ)")
+
+
+def note_preference(db, call, text, *, answering=False):
+    """Keep the day, time or department they mentioned; it is used after the patient is identified. While they are
+    answering a question about the patient (`answering`), a new day or time changes only that: the doctor stays."""
     import main
-    day, period = natural.when(surface(text), datetime.now(INDIA).date())
-    if day or period or natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(surface(text))):
-        main.select_doctor(db, call, surface(text))
+    day, period = day_and_time(text)
+    raw = surface(text)
+    named = natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(raw))
+    if ANY_DOCTOR.search(raw) and not (day or period):
+        raw = "earliest"                # "any doctor is fine": whoever is free first in the department already chosen
+    elif (day or period) and not named and answering:
+        db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date), period=coalesce(%s,period)
+            WHERE id=%s""", (day, period, call))
+        return
+    elif (day or period) and not named and not turn_plan.DOCTOR_WORD.search(raw):
+        # "kal nahi, parso subah": only when they want to come. The other words must not unsettle the doctor chosen.
+        ahead = (day - datetime.now(INDIA).date()).days if day else -1
+        raw = " ".join(filter(None, ({-1: "", 0: "today", 1: "tomorrow", 2: "day after tomorrow"}.get(
+            ahead, ("next " if ahead >= 7 else "") + f"{day or datetime.now(INDIA):%A}".lower()), period)))
+    if day or period or raw == "earliest" or named:
+        main.select_doctor(db, call, raw)

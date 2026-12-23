@@ -68,6 +68,14 @@ class MultilingualRequests(unittest.TestCase):
 
 
 class TranscriptRoute(ReceptionApiCase):
+    def heard_at_once(self, *warnings):
+        """The rules act on these warnings themselves: the model is never asked about them. The rest is screened first."""
+        def screen(text):
+            for warning in warnings:
+                self.assertNotIn(warning, text, "an urgent warning must not wait for the model")
+            return "other"
+        self.intent.side_effect = screen
+
     def reset_call(self, language="en-IN"):
         self.call = uuid4()
         self.db.execute("INSERT INTO calls(id,language) VALUES (%s,%s)", (self.call,language))
@@ -99,6 +107,7 @@ class TranscriptRoute(ReceptionApiCase):
             self.assertEqual(normalize_turn(words + " but I can t breathe"), "urgent")
 
     def test_duplicated_hindi_vowel_in_emergency_preserves_context(self):
+        self.heard_at_once("सांस नहीं")
         contact = "मेरा इमरजेेंसी कॉन्टैक्ट बदलना है"
         self.reset_call("hi-IN")
         self.turn(contact)
@@ -108,27 +117,32 @@ class TranscriptRoute(ReceptionApiCase):
         self.reset_call("hi-IN")
         self.turn("इमरजेेंसी")
         self.assertEqual(self.packet()["urgency"], "Urgent")
-        self.intent.assert_not_called()
 
-    def test_bounded_review_avoids_urgent_page_even_if_model_would_escalate(self):
-        self.intent.return_value = "staff"
+    def test_bounded_review_goes_to_staff_without_an_urgent_page_unless_the_screen_hears_one(self):
+        self.intent.return_value = "other"
         for phrase in ("Cough Cough", "[coughing]", "खांसी खांसी", "मुझे खांसी है",
                        "I have a cough", "can I update my emergency contact number",
                        "मेरा emergency contact बदलना है", "seene mein dard nahi hai",
-                       "मेरे सीने में दर्द नहीं है", "this is not an emergency"):
+                       "मेरे सीने में दर्द नहीं है"):
             with self.subTest(phrase=phrase):
                 self.reset_call()
                 self.assertNotIn("112", self.turn(phrase))
                 self.assertNotEqual(self.packet()["urgency"], "Urgent")
                 self.assertIsNone(self.db.execute("SELECT triage_at FROM handoffs WHERE call_id=%s",
                                                 (self.call,)).fetchone()[0])
-        # Only the explicit English denial keeps contextual screening.
-        self.intent.assert_called_once_with("this is not an emergency")
+        self.reset_call()       # the plain English denial is no reason to call anyone
+        self.assertNotIn("112", self.turn("this is not an emergency"))
+        self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+        # The rules send the others to staff quietly. The model still listens for an emergency in them.
+        self.intent.return_value = "staff"
+        self.reset_call()
+        self.assertIn("112", self.turn("I have a cough"))
+        self.assertEqual(self.packet()["urgency"], "Urgent")
 
     def test_duplicate_sound_turn_cannot_book_or_upgrade_a_review(self):
+        self.heard_at_once("chest में pain")
         self.offer()
         key = uuid4()
-        self.intent.return_value = "staff"
         answer = self.turn("Cough cough", key)
         self.assertEqual(self.turn("Cough cough", key), answer)
         self.turn("Cough cough")
@@ -138,7 +152,6 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
         self.turn("मेरे chest में pain है")
         self.assertEqual(self.packet()["urgency"], "Urgent")
-        self.intent.assert_not_called()
 
     def test_other_clauses_overrule_a_contact_denial_or_caption(self):
         for text in ("update my emergency contact but I can't breathe", "cough, cough, I have chest pain",
@@ -152,6 +165,7 @@ class TranscriptRoute(ReceptionApiCase):
         self.intent.assert_not_called()
 
     def test_contact_edit_variants_do_not_hide_an_emergency(self):
+        self.heard_at_once("cannot breathe")
         for text in ("please change my emergency contacts", "please change my emergency content",
                      "मेरा इमरजेंसी कॉनटेक्ट बदलना", "मेरा इमरजीसी कॉनटैक्ट बदलना है"):
             with self.subTest(text=text):
@@ -161,7 +175,6 @@ class TranscriptRoute(ReceptionApiCase):
                 self.assertEqual(self.packet()["urgency"], "Routine")
                 self.turn(text + " but I cannot breathe")
                 self.assertEqual(self.packet()["urgency"], "Urgent")
-        self.intent.assert_not_called()
 
     def test_broken_phone_speech_with_an_offer_cannot_book(self):
         for phrase in ("ब प्रॉ", "बि प्रॉलम है", "मुझे बिंग प्रॉब्लम है", "ब ब प्रॉब्लम है", "े ब प्रॉल नहीं", "मुझे साफ नहीं आ रही है"):
@@ -218,6 +231,7 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertEqual(self.packet()["urgency"], "Urgent")
 
     def test_overlap_upgrade_only_on_matching_active_review(self):
+        self.heard_at_once("having trouble breathing")
         import os
         from triage import UNCLEAR
         key = uuid4()
@@ -241,7 +255,6 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertEqual(self.packet()["urgency"], "Urgent")
         self.assertEqual(self.db.execute("SELECT count(*) FROM turns WHERE call_id=%s",(self.call,)).fetchone(), (1,))
         self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s",(self.call,)).fetchone(),(0,))
-        self.intent.assert_not_called()
 
     def test_second_speaker_survives_failed_primary_screen(self):
         import os
@@ -292,6 +305,7 @@ class TranscriptRoute(ReceptionApiCase):
         self.intent.assert_not_called()
 
     def test_short_vowel_chest_warning_preempts_offer_or_denial(self):
+        self.heard_at_once("दर्द है", "सांस नहीं")
         self.reset_call()
         self.offer()
         self.turn("मेरे सिने में दर्द है")
@@ -301,16 +315,15 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertEqual(self.packet()["urgency"], "Needs review")
         self.turn("मेरे सिने में दर्द नहीं है पर मुझे सांस नहीं आ रही")
         self.assertEqual(self.packet()["urgency"], "Urgent")
-        self.intent.assert_not_called()
 
     def test_truncated_chest_denial_cannot_suppress_second_warning(self):
+        self.heard_at_once("सांस नहीं")
         for phrase in ("मेरी जशम प नहीं है","मुझे बीडिंग प्राब्लम नहीं है", "मेरी चेस्टू पे नहीं है", "मेरीे चेस्ट में पे नहीं है", "मेरी जस्ू पे नहीं है", "मेरीे चेस्म पे नहीं है"):
             self.reset_call("hi-IN")
             self.turn(phrase)
             self.assertEqual(self.packet()["urgency"], "Needs review")
             self.turn(phrase + " लेकिन सांस नहीं आ रही")
             self.assertEqual(self.packet()["urgency"], "Urgent")
-        self.intent.assert_not_called()
 
     def test_refusing_cancellation_clears_only_that_request(self):
         for text in ("No, do not cancel my appointment", "don't cancel it",
@@ -357,6 +370,7 @@ class TranscriptRoute(ReceptionApiCase):
         self.intent.assert_called_once()
 
     def test_mixed_breathing_denial_does_not_mask_a_second_warning(self):
+        self.heard_at_once("बेहोश")
         for lang in ("en-IN", "hi-IN"):
             for text in ("मुझे breathing problem नहीं है।", "breathing problem nahi hai",
                          "मुझे breathing में कोई problem नहीं है"):
@@ -365,9 +379,9 @@ class TranscriptRoute(ReceptionApiCase):
                 self.assertEqual(self.packet()["urgency"], "Needs review")
                 self.turn(text + " लेकिन पापा बेहोश हैं")
                 self.assertEqual(self.packet()["urgency"], "Urgent")
-        self.intent.assert_not_called()
 
     def test_local_mixed_fallback_handles_contact_edit_and_corrupted_loanword(self):
+        self.heard_at_once("बृिदिंग")
         words = "मेरा इमरजेंसी कांटैक्ट बदलना है"
         self.turn(words)
         self.assertEqual(self.packet()["reason"], "Caller requested staff")
@@ -375,9 +389,9 @@ class TranscriptRoute(ReceptionApiCase):
         self.assertEqual(self.packet()["urgency"], "Urgent")
         self.assertEqual(normalize_turn("मुझे बृिदिंग में प्रॉब्लम है"), "urgent")
         self.assertNotEqual(normalize_turn("बृिदिंग"), "urgent")
-        self.intent.assert_not_called()
 
     def test_degraded_appointment_change_prompts_without_starting_a_write(self):
+        self.heard_at_once("सांस नहीं")
         from hindi import clean, unclear_schedule
         self.assertFalse(unclear_schedule(clean("मेरी अपॉइंटमेंट शेड्यूल कर 2")))
         for text,lang in [("My appointment will schedule.", "en-IN"),
@@ -390,7 +404,6 @@ class TranscriptRoute(ReceptionApiCase):
                                              (self.call,)).fetchone()[0])
             self.turn(text + " लेकिन मुझे सांस नहीं आ रही है")
             self.assertEqual(self.packet()["urgency"], "Urgent")
-        self.intent.assert_not_called()
 
     def test_telephone_denials_still_reach_staff(self):
         for words in ("मेरे चेस्ट में पेन नहीं है", "मुझे बीडिंग प्रॉब्लम नहीं है",

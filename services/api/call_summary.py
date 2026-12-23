@@ -1,0 +1,269 @@
+"""What a call was about, what came of it and what is left to do, for the staff desk and the caller's own page.
+
+Every word comes from what the call recorded: the goals the listener found in each turn, the hospital writes that
+succeeded, the guide answers given and the handoff. The language model is not asked to write it. A small model can add
+a detail nobody said, which must never reach a hospital record, and its extra prompt would push the ones kept warm for
+live callers out of the model's memory (main.keep_warm).
+
+    wanted   "Asked about visiting hours and parking. Wanted to cancel a visit."
+    did      [{"text": "Booked Dr Kavita Iyer (General Medicine) for Wed 23 Dec, 9:30 am", "kind": "done"}, ...]
+    next     {"text": "Call them back. They hung up before staff answered.", "todo": True}
+    line     the one line a list shows
+    words    the caller's own sentence that says most, if there is one
+"""
+from collections import defaultdict
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+INDIA = ZoneInfo("Asia/Kolkata")
+
+TOPIC = {"payment_methods": "how to pay", "consultation_fee": "the consultation fee", "opd_hours": "clinic hours",
+         "visiting_hours": "visiting hours", "report_collection": "collecting reports", "report_timing": "when reports are ready",
+         "followup_papers": "papers for a follow-up", "referral_papers": "referral papers", "check_in": "checking in",
+         "billing_process": "billing", "registration_policy": "registering", "booking_policy": "how booking works",
+         "cancellation_policy": "how cancelling works", "visit_preparation": "preparing for a visit",
+         "visit_planning": "planning a visit", "documents": "what to bring"}
+DEPARTMENT = {"general": "General Medicine", "eye": "Ophthalmology", "child": "Paediatrics", "bone": "Orthopaedics",
+              "ent": "ENT", "skin": "Dermatology"}
+WANT = {"book": "to book a visit", "cancel": "to cancel a visit", "reschedule": "to move a visit",
+        "check": "to check a visit", "bill": "to know about a bill", "report": "to know about a lab report"}
+UNANSWERED = {"unavailable", "blocked"}
+ASKED_BACK = {"clarify", "open", "pending"}  # raised, but not answered on the call
+WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "Urgent",
+       "Patient verification failed": "Could not confirm who they are",
+       "Patient verification needs staff assistance": "Could not confirm who they are",
+       "Patient verification requested": "Staff need to confirm who they are",
+       "Patient identity correction": "The name on the record was wrong",
+       "Existing patient record lookup requested": "Needed a patient record looked up",
+       "Patient record review requested": "Needed a patient record looked up",
+       "Safety screening unavailable": "Could not check whether it was urgent",
+       "Clinical question for staff": "Had a medical question for staff",
+       "Audio check unanswered": "The line went quiet", "Unclear response to audio check": "The line was unclear",
+       "Repeated unclear speech": "The line was unclear", "Needs staff assistance": "Needed a person"}
+GREETINGS = {"hello", "hi", "hey", "yes", "no", "ok", "okay", "thanks", "thank", "bye", "namaste", "नमस्ते", "हाँ", "हां", "नहीं"}
+
+
+def day_time(value):
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return value
+    return f"{value:%a} {value.day} {value:%b}, {value.hour % 12 or 12}:{value:%M} {'am' if value.hour < 12 else 'pm'}"
+
+
+def passed(value, now):
+    try:
+        value = datetime.fromisoformat(value) if isinstance(value, str) else value
+        return value.replace(tzinfo=None) < now
+    except ValueError:
+        return False
+
+
+def listed(items):
+    items = list(dict.fromkeys(items))
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1] if items else ""
+
+
+def topic(goal, doctors):
+    """(topic in plain words, "yes" | "no" | "open") for a question, or None for a goal that is not a question."""
+    kind, subject, outcome = goal[0], str(goal[1] or ""), goal[5]
+    group, _, value = subject.partition(":")
+    department = DEPARTMENT.get(value) if group == "dept" else None
+    if kind == "info":
+        words = (department or doctors.get(value, "a doctor") if group in ("dept", "doctor")
+                 else value.replace("_", " ") if group == "unknown" else TOPIC.get(subject, subject.replace("_", " ")))
+    elif kind == "directory":
+        words = f"{department} doctors" if department else "which doctors we have"
+        if group == "unknown":
+            return value.replace("_", " ") + ", which we do not have", "yes"
+    elif kind == "dept_location":
+        words = f"where {department} is" if department else "where to go"
+    elif kind == "availability":
+        words = f"when {doctors[value]} is free" if value in doctors else f"free times in {department}" if department else "free times"
+    elif kind == "private_contact":
+        return "a doctor's personal number", "yes"
+    else:
+        return None
+    return (words, "no" if outcome in UNANSWERED else "open" if outcome in ASKED_BACK else "yes") if words else None
+
+
+def quote(words):
+    """The caller's words as a sentence of ours: a question keeps its own mark instead of gaining a full stop."""
+    words = words.rstrip(".। ")
+    return f"“{words}”" + ("" if words.endswith(("?", "!")) else ".")
+
+
+def quoted(turns):
+    """The caller's own sentence that says most about the call: a symptom first, else the first real sentence."""
+    said = [(text, detail or {}) for text, detail in turns if text]
+    real = [text for text, _ in said if len(text.split()) >= 3 and "•" not in text
+            and any(word.strip(".,!?।").lower() not in GREETINGS for word in text.split())]
+    return next((text for text, detail in said if detail.get("symptom") and text in real), real[0] if real else "")[:220]
+
+
+def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None, live=False, doctors=None, now=None):
+    """The summary of one call from its rows. Pure, so it can be tested without a database."""
+    doctors, now = doctors or {}, now or datetime.now(INDIA).replace(tzinfo=None)
+    kinds = {kind for kind, _ in events}
+    asked, missed, loose, wants, stopped, planned = [], [], [], [], False, False
+    words = quoted(turns)
+    for _, detail in turns:
+        detail = detail or {}
+        for goal in (detail.get("plan") or {}).get("goals") or []:
+            if not isinstance(goal, list) or len(goal) < 6:
+                continue
+            planned = True
+            found = topic(goal, doctors)
+            if found:
+                {"yes": asked, "no": missed, "open": loose}[found[1]].append(found[0])
+            elif goal[0] in ("book", "cancel", "reschedule") and goal[5] != "declined":
+                wants.append(goal[0])
+            elif goal[0] == "check_booking":
+                wants.append("check")
+            elif goal[0] == "abandon":
+                stopped = True
+    if not planned:  # calls from before plans were recorded: the guide answers they were given
+        asked += [data["heading"].lower() for kind, data in events if kind == "knowledge.answered" and data.get("heading")]
+    purpose = session and session.get("purpose")
+    if purpose in WANT:
+        # The desk settled on this one. A sentence that mentions a booking to cancel is not also a wish to book.
+        wants = [purpose] + [w for w in wants if w != "book" and w != purpose]
+    asked = list(dict.fromkeys(asked))
+    missed = [m for m in dict.fromkeys(missed) if m not in asked]
+    loose = [m for m in dict.fromkeys(loose) if m not in asked + missed]
+    sentences = []
+    if asked or missed or loose:
+        sentences.append("Asked about " + listed(asked + missed + loose) + ".")
+    if wants:
+        sentences.append("Wanted " + listed([WANT[w] for w in wants]) + ".")
+    if not sentences and words:
+        sentences.append("They said " + quote(words))
+
+    did, visit, line = [], None, ""
+    def done(text, kind="done"):
+        did.append({"text": text, "kind": kind})
+
+    for kind, data in events:
+        if kind == "hospital.registered" and data.get("created"):
+            done(f"Registered as a new patient, MRN {data.get('mrn')}")
+    for b in bookings:
+        who = b["doctor"] + (f" ({b['department']})" if b.get("department") else "") if b.get("doctor") else "a visit"
+        if b["cancelled"]:
+            text = f"Booked {who}, then cancelled it"
+        else:
+            visit = b["starts"]
+            text = f"Booked {who}" + (f" for {day_time(b['starts'])}" if b["starts"] else "")
+        done(text)
+        line = line or text
+    if session and session.get("change_ref"):
+        if session.get("cancelled"):
+            text, visit = f"Cancelled visit {session['change_ref']}", None
+        else:
+            visit = session.get("changed_to")
+            text = f"Moved visit {session['change_ref']}" + (f" to {day_time(visit)}" if visit else "")
+        done(text)
+        line = text
+    for kind, data in events:
+        if kind == "waitlist.joined":
+            done(f"Put on the waiting list for {data.get('wanted')}")
+        elif kind == "waitlist.moved":
+            visit = data.get("slot") or visit
+            done(f"A time opened on the day they wanted. Moved to {day_time(data.get('slot') or '')}")
+    if asked:
+        total = len(asked + missed + loose)
+        done("Answered " + ("their question" if total == 1 else f"all {total} questions" if len(asked) == total
+                            else f"{len(asked)} of {total} questions"))
+    if missed:
+        done("Not in the hospital guide: " + listed(missed), "open")
+    if stopped and not visit:
+        done("They decided not to go ahead", "quiet")
+    if {"booking.failed", "booking.unknown"} & kinds and not visit:
+        done("The booking did not go through", "open")
+    if "hospital.verification_failed" in kinds and "hospital.identified" not in kinds:
+        done("Could not confirm who they are", "open")
+
+    todo = None
+    if handoff:
+        urgent, joined, ended, resolved, owner, reason = (handoff.get(k) for k in ("urgent", "joined", "ended", "resolved", "owner", "reason"))
+        why = "Urgent" if urgent else WHY.get(reason, reason or "Needed a person")
+        settled = visit and reason in ("Audio check unanswered", "Unclear response to audio check") and not urgent
+        if joined:
+            done(f"{why}. {owner or 'Staff'} spoke with them", "staff")
+        elif resolved:
+            done(f"{why}. Staff followed up afterwards", "staff")
+        elif settled:
+            done(f"{why} after the visit was booked", "quiet")
+        elif ended:
+            done(f"{why}. They hung up before staff answered", "open")
+            todo = "Call them back. They hung up before staff answered."
+        else:
+            done(f"{why}. Waiting for staff", "open")
+            todo = "Someone needs to pick up this call."
+    if not todo and "booking.unknown" in kinds and "booking.reconciled" not in kinds and not visit:
+        todo = "Check the hospital book. We could not confirm whether the booking went through."
+    if not did:
+        done("Still talking" if live else "Hung up without saying anything" if not sentences else "Nothing was booked or changed", "quiet")
+
+    if live:
+        following = {"text": "Still on the line.", "todo": bool(todo)}
+    elif todo:
+        following = {"text": todo, "todo": True}
+    elif missed:
+        following = {"text": "Add the missing answer to the hospital guide.", "todo": True}
+    elif visit and passed(visit, now):
+        following = {"text": f"The visit was on {day_time(visit)}.", "todo": False}
+    elif visit:
+        following = {"text": f"They come in on {day_time(visit)}. A reminder goes out the day before.", "todo": False}
+    else:
+        following = {"text": "Nothing left to do.", "todo": False}
+
+    if not line:
+        open_item = next((d["text"] for d in did if d["kind"] in ("open", "staff") and handoff), "")
+        about = quote(words) if sentences and sentences[0].startswith("They said") else sentences[-1 if wants else 0] if sentences else ""
+        line = " ".join(filter(None, [about, open_item])) or did[0]["text"]
+    return {"call": str(call), "wanted": " ".join(sentences) or "They did not say anything we could make out.", "did": did,
+            "next": following, "line": line.rstrip("."), "words": words or None}
+
+
+def summaries(db, calls):
+    """{call id: summary} for many calls with one query per table."""
+    calls = [str(c) for c in calls]
+    if not calls:
+        return {}
+    doctors = {str(i): name for i, name in db.execute("SELECT id, clinician FROM clinics WHERE source='hospital'")}
+    turns, events, bookings = defaultdict(list), defaultdict(list), defaultdict(list)
+    for call, said, detail in db.execute("""SELECT call_id::text, said, dialogue FROM turns
+            WHERE call_id=ANY(%s::uuid[]) AND said IS NOT NULL ORDER BY at""", (calls,)):
+        turns[call].append((said, detail))
+    for call, kind, data in db.execute("""SELECT call_id::text, kind, data FROM call_events
+            WHERE call_id=ANY(%s::uuid[]) ORDER BY seq""", (calls,)):
+        events[call].append((kind, data or {}))
+    for call, starts, cancelled, department, doctor in db.execute("""SELECT b.call_id::text, b.starts, b.cancelled_at IS NOT NULL,
+            c.department, c.clinician FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
+            WHERE b.call_id=ANY(%s::uuid[]) ORDER BY b.starts""", (calls,)):
+        bookings[call].append({"starts": starts, "cancelled": cancelled, "department": department, "doctor": doctor})
+    sessions = {r[0]: {"purpose": r[1], "change_ref": r[2], "changed_to": r[3], "cancelled": r[4]} for r in db.execute(
+        """SELECT call_id::text, purpose, change_ref, changed_to, cancelled FROM hospital_sessions
+           WHERE call_id=ANY(%s::uuid[])""", (calls,))}
+    handoffs = {r[0]: {"urgent": r[1], "joined": r[2], "ended": r[3], "resolved": r[4], "owner": r[5], "reason": r[6]} for r in db.execute(
+        """SELECT call_id::text, triage_at IS NOT NULL, confirmed_at IS NOT NULL, ended_at IS NOT NULL, resolved_at IS NOT NULL,
+             accepted_by, reason FROM handoffs WHERE call_id=ANY(%s::uuid[])""", (calls,))}
+    return {call: build(call, turns=turns[call], events=events[call], bookings=bookings[call], session=sessions.get(call),
+                        handoff=handoffs.get(call), live=closed is None, doctors=doctors)
+            for call, closed in db.execute("SELECT id::text, closed_at FROM calls WHERE id=ANY(%s::uuid[])", (calls,))}
+
+
+def recap(db, call, lang):
+    """For the caller's own page once the call is over: what they asked about, in their language, and whether staff have
+    their request. The visit itself comes from main.call_progress."""
+    asked = [title for (title,) in db.execute("""SELECT coalesce(t.heading, e.data->>'heading') FROM call_events e
+        LEFT JOIN LATERAL (SELECT o.heading FROM knowledge_sections s JOIN knowledge_sections o
+              ON o.fact_key=s.fact_key AND o.lang=%s
+            WHERE s.heading=e.data->>'heading' AND s.doc_id=e.data->>'doc_id' ORDER BY o.version DESC LIMIT 1) t ON true
+        WHERE e.call_id=%s AND e.kind='knowledge.answered' ORDER BY e.seq""", (lang, call))]
+    staff = db.execute("""SELECT CASE WHEN confirmed_at IS NOT NULL THEN 'spoke' WHEN resolved_at IS NOT NULL THEN 'done'
+        ELSE 'asked' END FROM handoffs WHERE call_id=%s""", (call,)).fetchone()
+    unclear = db.execute("""SELECT EXISTS (SELECT 1 FROM call_events WHERE call_id=%s AND kind='booking.unknown')
+        AND NOT EXISTS (SELECT 1 FROM call_events WHERE call_id=%s AND kind='booking.reconciled')""", (call, call)).fetchone()[0]
+    return {"asked": list(dict.fromkeys(a for a in asked if a))[:6], "staff": staff[0] if staff else None, "unclear": unclear}

@@ -1,0 +1,29 @@
+# The whole of Vocura on a second, very different hospital: Sunrise keeps MariaDB, weekly doctor hours and departments
+# Nivara does not have. Everything is fictional, in memory, and apart from the running demo.
+#   VQEVAL_SECRET=<random> docker compose -p vqsun -f tests/remediation/eval.compose.yaml -f tests/connect/sunrise.compose.yaml up -d --build
+# (paths are relative to tests/remediation, the first file's folder)
+name: vqsun
+services:
+  maria:
+    image: mariadb:11.4
+    environment: {MARIADB_ROOT_PASSWORD: "${VQEVAL_SECRET}", MARIADB_DATABASE: sunrise}
+    tmpfs: ["/var/lib/mysql"]
+    healthcheck: {test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"], interval: 2s, retries: 40}
+  fill:
+    image: vqsun-hospital
+    build: ../../services/hospital
+    depends_on: {maria: {condition: service_healthy}}
+    volumes: ["../connect:/connect:ro"]
+    environment: {HOSPITAL_CODE: /app, HOSPITAL_SOURCE_URL: "mysql://root:${VQEVAL_SECRET}@maria/sunrise?charset=utf8mb4"}
+    entrypoint: ["python", "/connect/make_sunrise.py"]
+  hospital:
+    image: vqsun-hospital
+    depends_on: {db: {condition: service_healthy}, fill: {condition: service_completed_successfully}}
+    environment:
+      HOSPITAL_SOURCE: sources/sunrise.toml
+      HOSPITAL_SOURCE_URL: "mysql://root:${VQEVAL_SECRET}@maria/sunrise?charset=utf8mb4"
+  api:
+    image: vqsun-api
+    environment: {HOSPITAL_NAME: Sunrise Multispeciality Hospital, HOSPITAL_NAME_HI: सनराइज हॉस्पिटल, HOSPITAL_GUIDES: /guides}
+    volumes: ["../connect/guides:/guides:ro"]
+    ports: !override ["127.0.0.1:18100:8000"]

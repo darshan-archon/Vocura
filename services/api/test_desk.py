@@ -291,6 +291,15 @@ class HospitalViewTests(DeskCase):
             rows = self.client.get("/api/staff/active-calls", auth=self.other).json()
         self.assertEqual(rows[0]["patient"]["name"], "Asha Verma")
 
+    def test_a_long_list_of_calls_asks_the_hospital_for_its_names_once(self):
+        listed = [self.new_call() for _ in range(12)]
+        hospital_link.CARDS.clear()
+        before = getattr(self.hospital, "name_lists", 0)
+        shown = self.client.get("/api/staff/calls", auth=self.other).json()["calls"]
+        named = {c["call"]: (c["patient"] or {}).get("name") for c in shown}
+        self.assertEqual([named[c] for c in listed], ["Asha Verma"] * 12)
+        self.assertEqual(self.hospital.name_lists - before, 1)
+
     def test_without_a_hospital_the_views_say_so(self):
         with patch.dict(os.environ, HOSPITAL_API_URL=""):
             self.assertEqual(self.client.get("/api/staff/desk/day", auth=self.desk).status_code, 404)

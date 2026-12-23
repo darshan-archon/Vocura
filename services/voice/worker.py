@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import sys
+import time
 from uuid import uuid4
 from pathlib import Path
 
@@ -26,6 +27,8 @@ SERVICE_TLS = httpx.create_ssl_context()
 SPEECH_PAUSE = 0.52
 DIGIT_PAUSE = 1.6
 HOLD_AFTER = 2.6  # A person says something when they need longer than this. Never on two turns in a row.
+OWED_AFTER = 2.5  # Speech recognition has answered by then if the sound was words.
+HEARD_AFTER = 2.0  # An answer cut off sooner than this has not been heard.
 HOLD = (("One moment.", "Just a second, please.", "Bear with me."), ("एक पल।", "बस एक सेकंड।", "ज़रा रुकिए।"))
 
 # LiveKit reserves a share of the available load per idle process while it
@@ -95,8 +98,8 @@ async def speech_providers(provider, language, models=None, names=()):
         return LocalRecognizer(language, decoder, cloud=cloud), LocalSpeech(language, voices)
     if os.getenv("VOCURA_CLOUD_SPEECH", "live") == "live":
         import cloud_speech
-        recognizer, speech, voices = cloud_speech.speech(language, names)
-        speech.voices = voices      # the worker changes the voice's language through this
+        recognizer, speech, voices, ears = cloud_speech.speech(language, names)
+        speech.voices, speech.ears = voices, ears   # the worker changes the voice's language, and listens for names, here
         return recognizer, speech
     return sarvam_speech(language)
 
@@ -132,6 +135,18 @@ async def published_names():
             return [str(name) for name in reply.json()["names"]]
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return ()
+
+
+def with_owed(owed, reply):
+    """An answer the caller talked over before it could start, then the answer to what they said since.
+
+    Its closing question is left out, so a "yes" can only mean the last question asked. When the caller simply asked
+    again, the new answer already says it."""
+    facts = " ".join(s for s in re.split(r"(?<=[.!?।])\s+(?=[^\W\d_a-z])", owed.strip()) if not s.endswith("?"))
+    mine, new = (set(re.findall(r"[\w\u0900-\u097f]+", text.lower())) for text in (facts, reply))
+    if not mine or len(mine & new) >= 0.7 * len(mine):
+        return reply
+    return facts + " " + reply
 
 
 def interrupted_assistant(item):
@@ -193,6 +208,9 @@ class Receptionist(Agent):
         self.unheard_question = False
         self.delivering = set()
         self.playouts = {}
+        self.owed = None        # (turn id, answer, hindi): public information nobody has heard yet
+        self.owed_timer = None
+        self.repaying = {}      # speech handle -> [the owed answer it carries, when it started]
         self.receipts = set()
         self.trace = MediaTrace()
         self.recognizer = self.speaker = None
@@ -217,7 +235,14 @@ class Receptionist(Agent):
             self.hindi = code == "hi-IN"
             self.language_revision += 1
 
+    def expect_name(self, data):
+        """The question just asked wants a person's name: let the recogniser spell it as a name (cloud_speech)."""
+        hear = getattr(self.recognizer, "hear_names", None)
+        if hear:
+            hear(data.get("asks_name") is True)
+
     def apply_privacy(self, data):
+        self.expect_name(data)
         self.private = data.get("cloudAllowed") is not True
         digits = data.get("awaiting_digits")
         self.field = data.get("field")
@@ -376,10 +401,13 @@ class Receptionist(Agent):
         self.trace.vad(event.new_state == "speaking")
         if event.new_state == "speaking":
             self.speech_epoch += 1
+            if self.owed_timer:
+                self.owed_timer.cancel()
             if self.blank_timer:
                 self.blank_timer.cancel()
                 self.blank_timer = None
             return
+        self.pay_owed_soon()
         # One gentle prompt per quiet stretch. Silence alone never determines urgency.
         if (event.new_state != "away" or self.checked_in or self.transfer_phase is not None
                 or self.human_in_control() or self.session.agent_state != "listening"):
@@ -395,6 +423,26 @@ class Receptionist(Agent):
                 words += " You can also type on this call."
         self.session.say(words,allow_interruptions=True,add_to_chat_ctx=False)
 
+    def pay_owed_soon(self):
+        """The sound that held an answer back may have been a cough. If no words follow it, say the answer after all."""
+        if self.owed_timer:
+            self.owed_timer.cancel()
+        if self.owed is None or self.session.user_state == "speaking":
+            return
+        epoch, number = self.speech_epoch, self.turn_count
+        def pay():
+            if (self.owed is None or self.human_in_control() or (epoch, number) != (self.speech_epoch, self.turn_count)
+                    or self.session.user_state == "speaking"):
+                return
+            owed, self.owed = self.owed, None
+            turn_id, reply, _ = owed
+            self.unheard_question = False
+            self.last_reply = self.session.say(reply, allow_interruptions=True)
+            self.playouts[self.last_reply] = (turn_id, False)
+            self.repaying[self.last_reply] = [owed, None]
+            self.last_reply.add_done_callback(self.played)
+        self.owed_timer = asyncio.get_running_loop().call_later(OWED_AFTER, pay)
+
     def takeover_mic(self):
         return any(room_role(person.identity,self.room.name) == "takeover" and
                    any(pub.source == rtc.TrackSource.SOURCE_MICROPHONE and not pub.muted
@@ -405,6 +453,7 @@ class Receptionist(Agent):
         if not self.media_paused:
             self.media_paused = True
             self.takeovers += 1
+            self.owed = None
             self.session.input.set_audio_enabled(False)
             self.session.interrupt(force=True)
 
@@ -507,6 +556,8 @@ class Receptionist(Agent):
     def playback_state(self, event):
         if event.new_state == "speaking":
             handle = self.session.current_speech
+            if handle in self.repaying:
+                self.repaying[handle][1] = time.monotonic()
             if handle in self.playouts:
                 turn_id, _ = self.playouts[handle]
                 self.playouts[handle] = (turn_id, True)
@@ -514,6 +565,11 @@ class Receptionist(Agent):
 
     def played(self, handle):
         turn_id, started = self.playouts.pop(handle)
+        owed, began = self.repaying.pop(handle, (None, None))
+        if (owed and handle.interrupted and self.owed is None and not self.human_in_control()
+                and (began is None or time.monotonic() - began < HEARD_AFTER)):
+            self.owed = owed        # cut off as it began ("okay ... and where is the pharmacy?"): still not heard
+            self.pay_owed_soon()
         if handle.interrupted:
             self.receipt(turn_id, "interrupted")
         elif started:
@@ -590,12 +646,14 @@ class Receptionist(Agent):
             return self.takeovers != before or self.human_in_control()
 
         pending_offer = False
-        interruptible = False
+        interruptible = triage = False
+        owed, self.owed = self.owed, None
 
         conversational = False
 
         def received(data):
-            nonlocal pending_offer, conversational, interruptible
+            nonlocal pending_offer, conversational, interruptible, triage
+            triage = bool(data.get("triage"))
             interruptible = data.get("interruptible") is True and data.get("triage") is not True
             self.field = data.get("field")
             conversational = data.get("conversational") is True
@@ -604,6 +662,7 @@ class Receptionist(Agent):
                 self.mixed_opening = False
             if not interrupted() and number == self.turn_count:
                 self.set_language(data.get("language"))
+                self.expect_name(data)
 
         async def hold():
             await asyncio.sleep(HOLD_AFTER)
@@ -629,7 +688,11 @@ class Receptionist(Agent):
                 self.overlap.committed(body["text"], body["turn_id"])
             if number == self.turn_count:
                 self.listen_for(digits, conversational)
+        carried = None
         if reply and not interrupted():
+            if owed and not triage and owed[2] == self.hindi:
+                together = with_owed(owed[1], reply)
+                carried, reply = owed if together != reply else None, together
             # The caller can start answering while the server is still
             # preparing a question. Do not read a stale prompt over them or
             # interpret their next "yes" as agreement to an unheard offer.
@@ -638,11 +701,18 @@ class Receptionist(Agent):
                 if number == self.turn_count:
                     self.unheard_question = True
                 self.receipt(body["turn_id"], "suppressed")
+                # Information they asked for is still owed: it goes with the next answer, or on its own if no words
+                # follow. A booking question or an offer is not kept; the backend asks it again.
+                if interruptible and not digits and not pending_offer:
+                    self.owed = (body["turn_id"], reply, self.hindi)
+                    self.pay_owed_soon()
             else:
                 self.trace.answer(body["turn_id"], reply)
                 self.last_reply = self.session.say(reply, allow_interruptions=True)
                 if digits is not None and reply not in FALLBACK:
                     self.playouts[self.last_reply] = (body["turn_id"], False)
+                    if carried:
+                        self.repaying[self.last_reply] = [carried, None]
                     self.last_reply.add_done_callback(self.played)
         raise StopResponse()
 
@@ -679,8 +749,7 @@ async def entry(ctx: agents.JobContext):
     )
     receptionist = Receptionist(ctx.room, language, vad)
     if hasattr(speech, "voices"):
-        from cloud_speech import BothLanguages
-        receptionist.recognizer, receptionist.speaker, receptionist.live_words = BothLanguages(), speech.voices, True
+        receptionist.recognizer, receptionist.speaker, receptionist.live_words = speech.ears, speech.voices, True
         receptionist.quiet = 1.1
         session.on("user_input_transcribed", receptionist.words_heard)
     if hasattr(recognizer, "set_language"):
@@ -772,11 +841,11 @@ async def entry(ctx: agents.JobContext):
         # A caller whose last call dropped mid-request is offered to carry on. The disclosure and
         # the staff line are always said.
         intro = (f"नमस्ते, {hospital} में आपका स्वागत है। मैं यहाँ की वर्चुअल रिसेप्शनिस्ट हूँ।" if hi else
-                 f"Hello, this is {hospital}. I'm the virtual receptionist.")
+                 f"Hello, I'm {hospital}'s virtual receptionist.")
         ask = welcome or ("बताइए, मैं क्या मदद करूँ?" if hi else "How can I help?")
         staff = ("हमारा स्टाफ यह कॉल सुन सकता है, और आप कभी भी किसी व्यक्ति से बात करने को कह सकते हैं।" if hi else
-                 "Our staff may listen in, and you can ask for a person any time.")
-        if receptionist.audio_monitor:
+                 "Staff may listen in, and you can ask for a person any time.")
+        if receptionist.audio_monitor and phone:     # on the web this is written beside the call button
             staff += (" मैं ऐसी आवाज़ों पर भी ध्यान देती हूँ जिनसे लगे कि आपको तुरंत मदद चाहिए।" if hi else
                       " I also listen for sounds that you may need urgent help.")
         tone = ((" स्टाफ के जुड़ने पर एक छोटी बीप सुनाई देगी।" if hi else

@@ -4,6 +4,7 @@ import {clock, elapsed} from '../lib/time'
 import {personName} from '../lib/auth'
 import {useLive, type Handoff} from './data'
 import {Lang, Person} from './parts'
+import {whyStaff} from './words'
 
 export function Ticker({since, prefix = ''}: {since?: string, prefix?: string}) {
   const [now, setNow] = useState(Date.now())
@@ -117,7 +118,7 @@ export default function HandoffCard({item, compact, phones = null}: {item: Hando
       {!item.ended && !item.owner && <Ticker since={item.history?.[0]?.at}/>}
     </div>
     <div className="hcard-body">
-      <div className="request-label"><p className="hcard-reason">{item.reason}</p>
+      <div className="request-label"><p className="hcard-reason">{whyStaff(item.reason)}</p>
         <span className="state-text">{state}</span></div>
       {correction && <p role="status" className="hcard-summary"><strong>The caller corrected this:</strong> {correction}</p>}
       {acceptable && <div className="hcard-acts">

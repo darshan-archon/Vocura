@@ -7,13 +7,12 @@ Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outp
 | Who | What they need |
 |---|---|
 | Outpatient caller, English or Hindi speaking, often calling about a booked visit | A short call that completes an administrative task without waiting on hold; honest answers when the assistant does not know; a person immediately when something is wrong. |
-| Front-desk receptionist | Fewer repetitive status and booking calls; a packet with reason, urgency and workflow context when a call is transferred; control over who may see what (identity linking, one-time codes, proxy consent). |
-| Triage nurse | Only the urgent calls assigned to them, with a microphone-confirmed join, a supervisor fallback if they cannot take it, and no transcript or identifiers in the alert. |
-| Supervisor | Live view of calls and handoffs, an audit timeline per call, control of the approved guide content and duty roster. |
+| Hospital staff at the desk | Fewer repeated calls. Every live call in view, with what the caller wants. An urgent call rings every desk, and whoever accepts first takes it with the reason and what was already done. A short summary of every finished call. |
+| Whoever runs the desk | An audit history per call, control of the approved guide content, and how each department is doing over time. |
 
 ## One-department pilot
 
-Start with a single department, General medicine outpatient, with one reception desk, one on-duty nurse roster and one supervisor. Scope for the pilot:
+Start with a single department, General medicine outpatient, with one desk. Scope for the pilot:
 
 - Calls: booking, rescheduling, cancellation, visit-day check-in and queue status, bill and report status, callbacks, preparation guidance from reviewed guide content.
 - Out of scope: clinical advice of any kind (the assistant deflects and requests staff), emergency dispatch, payments, prescription or lab ordering, other departments.
@@ -33,15 +32,15 @@ flowchart LR
         L[LiveKit server]
         V[Voice worker: speech recognition and synthesis]
         P[Phone gateway: 8 kHz mu-law bridge]
-        A[FastAPI API: deterministic orchestrator]
+        A[Vocura API: safety, conversation, booking rules]
         D[(PostgreSQL: bookings, intake, handoffs, call_events, guides)]
-        O[Ollama qwen3.5:4b: intent screening and guide selection only]
+        O[Ollama qwen2.5:3b: understands the caller and words the replies, never sees the database]
         S[Lab and billing status sources]
         H[Hospital system: patients, doctors, slots, appointments, bills, lab, messages]
         F[Hospital front-office screens]
     end
-    SP[Sarvam Saaras and Bulbul cloud, or local faster-whisper and Piper]
-    ST[Reception, nurse and supervisor browsers]
+    SP[Sarvam speech, cloud]
+    ST[Staff desk browsers]
     B -- WebRTC --> L
     T -- Media Streams --> P --> L
     L <--> V
@@ -65,12 +64,12 @@ None of these has been measured on this branch; the pilot should record each bef
 
 | Item | What to measure |
 |---|---|
-| Intent and guide model host | Hardware for qwen3.5:4b at pilot call concurrency; time per screening call; the effect of the 45 s client timeout; what happens to calls when it is down (they fail closed to staff). |
-| Speech | Cloud: provider minutes per call and per booking (Sarvam is metered). Local: CPU or GPU load for faster-whisper and Piper, first-audio delay (Piper is not streamed), Hindi word-error rate on real callers. |
+| Language model host | Hardware for qwen2.5:3b at the pilot's number of calls at once; seconds per reply; what happens when it is down (bookings carry on by fixed rules, unclear requests go to staff). |
+| Speech | Provider minutes per call and per booking (Sarvam is metered); Hindi word-error rate on real callers. |
 | Telephony | Twilio minutes and number rental, public HTTPS ingress, call length distribution against the 15-minute call limit. |
 | Real-time media | LiveKit bandwidth and CPU per concurrent call, TURN needs for hospital networks. |
 | Latency | End-of-speech to first audible reply per turn, with n, P50 and P95, in English and Hindi. Only in-process API latency has been measured (see [evaluation](EVALUATION.md#latency)). |
-| Staff effort | Minutes of reception time saved per call type; time to review and approve guide content and Hindi text; handoff volume per day and nurse response time; false-alarm rate on live calls. |
+| Staff effort | Minutes of desk time saved per call type; time to review and approve guide content and Hindi text; handoffs per day and how fast they are accepted; false-alarm rate on live calls. |
 | Platform | PostgreSQL storage per call (events, turns, attempts) against the retention policy; email relay volume; backup and monitoring. |
 
 Buyer demand and pricing are unknown.

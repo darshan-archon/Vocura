@@ -120,7 +120,8 @@ def waiting(db):
             c.department, c.clinician, m.clinician, r.his_patient, r.call_id::text
         FROM day_requests r JOIN clinics c ON c.id=r.clinic LEFT JOIN clinics m ON m.id=r.moved_clinic
         WHERE r.status='waiting' OR r.decided_at>now()-interval '7 days' ORDER BY r.status<>'waiting', r.wanted, r.id""").fetchall()
+    cards = hospital_link.patient_cards(r[11] for r in rows)
     return [{"id": r[0], "status": r[1], "wanted": r[2].isoformat(), "period": r[3], "backup": r[4].isoformat(),
              "movedTo": r[5] and r[5].isoformat(), "since": r[6].isoformat(), "decidedAt": r[7] and r[7].isoformat(),
-             "department": r[8], "doctor": r[10] or r[9], "patient": hospital_link.patient_card(r[11]), "call": r[12]}
+             "department": r[8], "doctor": r[10] or r[9], "patient": cards.get(r[11]), "call": r[12]}
             for r in rows]

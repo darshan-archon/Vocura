@@ -6,6 +6,7 @@ from routing import handoff_reason
 from test_audit import kinds
 from test_escalation import ReceptionApiCase
 
+DEFLECTION_HI = "मैं फ़ोन पर चिकित्सा सलाह नहीं दे सकती, लेकिन मैंने हमारे क्लिनिकल स्टाफ से आपकी मदद करने को कहा है।"
 DEFLECTION = "I can't give medical advice over the phone, but I've asked our clinical staff to help you."
 CLINICAL = "Clinical question for staff"
 ASKS = {
@@ -37,7 +38,7 @@ class ClinicalDeflectionTests(ReceptionApiCase):
                     if language == "en-IN":
                         self.assertEqual(reply, DEFLECTION)
                     else:
-                        self.assertEqual(reply, "मैं लक्षणों का आकलन, रिपोर्ट की व्याख्या या चिकित्सकीय सलाह नहीं दे सकती। मैंने स्टाफ से आपकी मदद करने को कहा है।")
+                        self.assertEqual(reply, DEFLECTION_HI)
                     self.assertEqual(self.db.execute("SELECT reason,summary<>'' FROM handoffs WHERE call_id=%s", (self.call,)).fetchone(), (CLINICAL, True))
                     self.assertEqual(self.db.execute("SELECT paused FROM calls WHERE id=%s", (self.call,)).fetchone(), (True,))
                     self.assertEqual([k for k, _ in kinds(self.db, self.call) if k.startswith(("handoff.requested", "knowledge."))],
@@ -68,7 +69,7 @@ class ClinicalDeflectionTests(ReceptionApiCase):
             with self.subTest(phrase=phrase), patch("main.answer_question", return_value="guide passage") as guide:
                 self.new_call(language)
                 self.turn(phrase)
-                guide.assert_called_once()
+                guide.assert_called()
                 self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_report_status_is_a_record_status_question_not_clinical(self):

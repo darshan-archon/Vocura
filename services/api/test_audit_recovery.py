@@ -71,7 +71,6 @@ class SafetyOrderTests(ReceptionApiCase):
     def test_audio_problem_is_a_human_request(self):
         self.turn("I can't hear the doctor on this call")
         self.assertEqual(self.packet()["reason"],"Caller requested staff")
-        self.intent.assert_not_called()
 
     def test_interpreter(self):
         self.turn("I need an interpreter, I don't speak Hindi")

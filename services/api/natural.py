@@ -27,7 +27,7 @@ def fold(words):
 CLINIC_ALIASES = {
     "eye": ["eye clinic", "eye dr", "eye specialist", "eye checkup", "eyes?",
             # Speech recognition often hears "eye clinic" as "I clinic", or as one word, "iClinic".
-            "i clinic", "iclinic", "i dr", "i specialist", "i checkup", "i check up", "i department", "i appointment", "i test",
+            "i clinic", "iclinic", "i drs?", "i doctors", "i specialist", "i checkup", "i check up", "i department", "i appointment", "i test",
             "ophthalmolog\\w*", "optometrist",
             "shah", "netra", "aankh\\w*", "आंख[\u0900-\u097f]*", "नेत्र",
             "आई (?:डॉक्टर|डॉ|स्पेशलिस्ट|क्लिनिक|चेकअप|विभाग)"],

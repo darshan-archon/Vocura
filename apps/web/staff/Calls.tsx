@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react'
-import {Icon} from '../ui/Icons'
+import {Icon, type IconName} from '../ui/Icons'
 import {clock, dayName, duration, shiftDay, stamp, todayIST} from '../lib/time'
 import type {Caller} from './data'
 import {usePoll} from './poll'
@@ -9,7 +9,7 @@ import type {Desk} from './Console'
 
 export type CallItem = {call: string, at: string, seconds: number | null, live: boolean, language: 'en' | 'hi', channel: string | null,
   patient?: Caller, asked: string | null, outcome: string, tone: 'done' | 'quiet' | 'staff' | 'urgent' | 'missed', flags: string[],
-  handledBy: string, reason: string | null, turns: number, instant: number, ms: number | null}
+  handledBy: string, reason: string | null, summary?: string, todo?: boolean, turns: number, instant: number, ms: number | null}
 type Totals = {calls: number, byVocura: number, booked: number, answered: number, toStaff: number, urgent: number, unanswered: number,
   hindi: number, answerMs: number | null, byHour: {hour: number, calls: number}[]}
 type History = {more?:boolean, calls: CallItem[], today: Totals | null, unanswered: {call: string, at: string, said: string}[]}
@@ -19,7 +19,9 @@ type Note = {person: string, items: {what: string, value: string, replaced: bool
 // Said only when the caller may not have heard the line; a line that played normally needs no note.
 const audioStatus: {[state: string]: string | undefined} = {interrupted: 'The caller spoke over this', suppressed: 'The caller did not hear this'}
 type Transcript = {call: string, at: string | null, endedAt: string | null, language: 'en' | 'hi', channel: string | null, patient?: Caller,
-  recorded: boolean, lines: Line[], notes?: Note[]}
+  recorded: boolean, lines: Line[], notes?: Note[], summary?: Summary}
+type Summary = {wanted: string, did: {text: string, kind: 'done' | 'staff' | 'open' | 'quiet'}[], next: {text: string, todo: boolean}}
+const DID: Record<Summary['did'][number]['kind'], IconName> = {done: 'check', staff: 'person', open: 'alert', quiet: 'info'}
 
 // The tag colour for a call's outcome.
 export const TONE: Record<string, string> = {done: 'live', quiet: '', staff: 'wait', urgent: 'urgent', missed: 'alert'}
@@ -44,7 +46,7 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
   const all = history.data?.calls ?? []
   const q = text.trim().toLowerCase()
   const rows = all.filter(c => (filter === 'all' || (filter === 'staff' ? Boolean(c.reason) : c.flags.includes(filter)))
-    && (!q || [c.patient?.name, c.patient?.mrn, c.asked, c.outcome].some(v => v && v.toLowerCase().includes(q))))
+    && (!q || [c.patient?.name, c.patient?.mrn, c.asked, c.summary, c.outcome].some(v => v && v.toLowerCase().includes(q))))
   const totals = useMemo(() => sum(all), [all])
   const [tab, setTab] = useState<'calls' | 'questions'>('calls')
   const missing = history.data?.unanswered ?? null
@@ -115,10 +117,10 @@ function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () =
     <button aria-expanded={open} onClick={pick}>
       <time className="num" dateTime={item.at}>{clock(item.at)}</time>
       <span className="call-who"><Person who={item.patient} fallback="Caller not identified"/>
-        {item.asked && <span className="call-asked">“{item.asked}”</span>}</span>
+        <span className="call-asked">{item.summary ?? (item.asked && '“' + item.asked + '”')}</span></span>
       <span className="call-tags">
         {item.live ? <span className="tag live">On the line</span> : <span className={'tag ' + (TONE[item.tone] ?? '')}>{item.outcome}</span>}
-        {item.flags.filter(f => f !== 'urgent').map(f => <span key={f} className={'tag noDot ' + (f === 'called again' || f === 'symptom' ? '' : 'wait')}>{FLAG[f] ?? f}</span>)}
+        {item.flags.filter(f => f !== 'urgent' && !(f === 'call back' && item.outcome.includes('hung up'))).map(f => <span key={f} className={'tag noDot ' + (f === 'called again' || f === 'symptom' ? '' : 'wait')}>{FLAG[f] ?? f}</span>)}
       </span>
       <span className="call-info">
         <span>{item.seconds != null ? duration(item.seconds) : ''}</span>
@@ -131,7 +133,7 @@ function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () =
 export function TranscriptPanel({call, close}: {call: string, close?: () => void}) {
   const found = usePoll<Transcript>('/api/staff/calls/' + call + '/transcript', 5000)
   const t = found.data
-  return <Panel title="What was said" className="transcript" scrolls aside={close && <button className="icon-btn" aria-label="Close the transcript" onClick={close}><Icon name="x"/></button>}>
+  return <Panel title="Call summary" className="transcript" scrolls aside={close && <button className="icon-btn" aria-label="Close this call" onClick={close}><Icon name="x"/></button>}>
     {found.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{found.error}</p>
       : !t ? <p className="muted" role="status">Loading the conversation…</p> : <>
       <div className="transcript-head">
@@ -139,13 +141,18 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
         <span className="muted">{t.at ? clock(t.at) : ''}{t.at && t.endedAt ? ', ' + duration(Math.round((Date.parse(t.endedAt) - Date.parse(t.at)) / 1000)) : t.endedAt ? '' : ', still on the line'}</span>
         <Lang code={t.language}/>
       </div>
-      {!t.recorded && <p className="notice"><Icon name="info"/>No caller transcript is available for this call.</p>}
+      {t.summary && <dl className="call-sum">
+        <div><dt>What they wanted</dt><dd>{t.summary.wanted}</dd></div>
+        <div><dt>What happened</dt><dd><ul>{t.summary.did.map(d => <li key={d.text} className={'k-' + d.kind}><Icon name={DID[d.kind]}/><span>{d.text}</span></li>)}</ul></dd></div>
+        <div className={t.summary.next.todo ? 'is-todo' : ''}><dt>{t.summary.next.todo ? 'What to do next' : 'What’s next'}</dt><dd>{t.summary.next.text}</dd></div>
+      </dl>}
       {t.notes && t.notes.length > 0 && <section className="call-notes" aria-label="What the caller told us">
         <h3>What the caller told us</h3>
         <ul>{t.notes.map(n => <li key={n.person}><b>{n.person[0].toUpperCase() + n.person.slice(1)}</b>
           <span>{n.items.map((item, i) => <span key={i} className={item.replaced ? 'replaced' : ''}
             title={item.replaced ? 'The caller corrected this later' : undefined}>{item.value}</span>)}</span></li>)}</ul>
       </section>}
+      <h3 className="said-title">What was said</h3>
       {t.lines.length ? <ol className="convo">{t.lines.map((line, i) => line.who === 'step'
         ? <li key={i} className="convo-step"><span>{line.text}</span><time className="num">{clock(line.at)}</time></li>
         : <li key={i} className={'convo-' + line.who}>
@@ -154,7 +161,7 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
           {line.who === 'vocura' && line.playback && audioStatus[line.playback] && <small className="convo-heard"><Icon name="info"/>{audioStatus[line.playback]}</small>}
           {line.english && line.english !== line.text && <p className="convo-english">{line.english}</p>}
         </li>)}</ol>
-        : <Empty icon="text" title="No recorded lines">Conversation and workflow updates appear here.</Empty>}
+        : <Empty icon="text" title={t.recorded ? 'Nothing was said' : 'No words were recorded'}>{t.endedAt ? 'The call ended before anyone spoke.' : 'What is said appears here as it happens.'}</Empty>}
     </>}
   </Panel>
 }

@@ -4,6 +4,7 @@ import {slotDate, slotDay, slotTime, stamp, todayIST} from '../lib/time'
 import {useLive, type Booking, type Handoff} from './data'
 import HandoffCard from './HandoffCard'
 import {Empty, Panel, Person, VISIT_TONE, VisitActions} from './parts'
+import {whyStaff} from './words'
 
 const rank = (item: Handoff) => (item.owner ? 3 : 0) + (item.urgency === 'Urgent' ? 0 : item.urgency === 'Needs review' ? 1 : 2)
 const order = (a: Handoff, b: Handoff) => rank(a) - rank(b)
@@ -39,16 +40,34 @@ export function Handoffs({phones = null}: {phones?: boolean | null}) {
   </>
 }
 
+// Calls that ended before anyone answered. Yesterday's and older are folded away, so today's stand out.
+const DAY = 24 * 60 * 60 * 1000
+const recently = (item: Handoff) => !item.history[0] || Date.now() - Date.parse(item.history[0].at) < DAY
+export const endedRecently = (items: Handoff[] | null) => (items ?? []).filter(item => item.ended && recently(item))
+
 export function EndedReviews() {
-  const {handoffs} = useLive()
+  const {handoffs, resolve} = useLive()
   const gone = (handoffs ?? []).filter(item => item.ended).sort(order)
+  const recent = gone.filter(recently), older = gone.filter(item => !recently(item))
   const [all, setAll] = useState(false)
+  const [busy, setBusy] = useState(false)
   if (!gone.length) return null
+  async function closeOlder(note: FormDataEntryValue | null) {
+    setBusy(true)
+    try { for (const item of older) await resolve(item.call, note) } finally { setBusy(false) }
+  }
   return <section className="need-group writeups" aria-label="Calls that ended before staff answered">
     <h3>Calls that ended before staff answered</h3>
-    <p className="muted">Check whether they still need help, then note what you did.</p>
-    <ul>{(all ? gone : gone.slice(0, 3)).map(item => <WriteUp key={item.call} item={item}/>)}</ul>
-    {gone.length > 3 && <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all ' + gone.length}</button>}
+    {recent.length > 0 && <>
+      <p className="muted">Check whether they still need help, then note what you did.</p>
+      <ul>{(all ? recent : recent.slice(0, 3)).map(item => <WriteUp key={item.call} item={item}/>)}</ul>
+      {recent.length > 3 && <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all ' + recent.length}</button>}</>}
+    {older.length > 0 && <details className="older"><summary>{older.length} from before today</summary>
+      <ul>{older.map(item => <WriteUp key={item.call} item={item}/>)}</ul>
+      <form className="inline-form" onSubmit={e => { e.preventDefault(); void closeOlder(new FormData(e.currentTarget).get('note')) }}>
+        <label className="field"><span>Same note for all {older.length}</span><input name="note" required maxLength={500} placeholder="For example: checked, nobody still needs help"/></label>
+        <button className="btn sm" disabled={busy}>{busy ? 'Closing…' : 'Close all ' + older.length}</button>
+      </form></details>}
   </section>
 }
 
@@ -59,7 +78,7 @@ function WriteUp({item}: {item: Handoff}) {
   return <li data-call={item.call}>
     <div className="writeup-top">
       <div><p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Urgent</span>}</p>
-        <p className="muted">{item.reason}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</p></div>
+        <p className="muted">{whyStaff(item.reason)}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</p></div>
       <button className="btn sm quiet" onClick={() => setTimeline(item.call)}>What happened</button>
       {!open && <button className="btn sm" onClick={() => setOpen(true)}>Note what you did</button>}
     </div>

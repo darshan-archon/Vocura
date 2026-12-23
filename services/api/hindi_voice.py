@@ -52,7 +52,7 @@ def spoken(text, draft="", talk=""):
                   re.sub("|".join(SHORT), lambda d: SHORT[d[0]], m[2].replace("ईएनटी विभाग", "ईएनटी")) + "?", text)
     # an offer: whose time it is the first time, and only the time after that
     known = "can see you" in voice.plain(draft) and "can see you" not in voice.plain(draft, talk)
-    text = re.sub(rf"[^।?]+?, (डॉ [^,।]+?) के पास ({WHEN}) स्लॉट है।",
+    text = re.sub(rf"[^।?\s][^।?]*?, (डॉ [^,।]+?) के पास ({WHEN}) स्लॉट है।",
                   (lambda m: m[2] + " का समय खाली है।") if known else (lambda m: f"{m[1]} के पास {m[2]} का समय खाली है।"), text)
     text = re.sub(r"(सुबह|दोपहर|शाम|रात) ([\d:]+) बजे और \1 ([\d:]+) बजे का समय भी खाली है।", r"\1 \2 और \3 बजे भी खाली है।", text)
     text = re.sub(r"(पहला समय बुक कर दूँ, या कोई और ठीक रहेगा\?) ([^।?]+?भी खाली है।)", r"\2 \1", text)

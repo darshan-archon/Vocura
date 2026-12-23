@@ -11,6 +11,13 @@ import hospital_desk
 import hospital_link
 from test_hospital_link import SERVICE, ConnectedCase
 
+# These tests run on both conversation engines. Where the two rightly say or keep something differently, the test names
+# both; everything about identity, consent, urgency and what gets booked is checked the same way on each.
+UNIFIED = os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified"
+# the unified engine understands "I'm new here", so it does not teach callers a phrase for it
+THANKED = "(?i)welcome|pleasure|glad|no problem|of course"
+HINT = "" if UNIFIED else hospital_desk.NEW_HINT
+
 
 def say_digits(number):
     words = "zero one two three four five six seven eight nine".split()
@@ -115,10 +122,16 @@ class VoiceJourneyTests(ConnectedCase):
         response.raise_for_status()
         return response.json()
 
+    def names_a_department(self):
+        """The last reply said which department sees that, and nothing was booked."""
+        said = self.db.execute("SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (self.call,)).fetchone()[0]
+        return "General Medicine" in said and "check when they're free" in said and not self.db.execute(
+            "SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone()
+
     def test_language_request_preserves_partial_number_and_does_not_spend_attempts(self):
         _, phone = self.known_caller()
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.turn("book an appointment")
         self.turn(phone[:5])
         key = str(uuid4())
@@ -153,7 +166,7 @@ class VoiceJourneyTests(ConnectedCase):
         slot = self.offered()
         changed = self.spoken("Hindi mein bolo", interrupted=True)
         self.assertTrue(changed["pending_offer"])
-        self.assertIn("पुष्टि", changed["reply"])
+        self.assertIn("बुक", changed["reply"])
         self.assertEqual(self.offered(), slot)
         self.assertIn("confirm", self.spoken("English please")["reply"])
         self.assertIn("offered time", self.spoken("Are you there?")["reply"])
@@ -174,8 +187,8 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_fragments_and_corrections_before_consent(self):
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("No inference for a closed phrase")
-        self.assertIn("Go ahead",self.spoken("I would like to...")["reply"])
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
+        self.assertIn("What would you like to do?" if UNIFIED else "Go ahead", self.spoken("I would like to...")["reply"])
         self.spoken("book an appointment")
         self.assertIn("mobile", self.spoken("My phone number is...")["reply"])
         self.spoken("9876543210")
@@ -207,7 +220,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_two_groups_do_not_spend_attempts_or_confirm_the_patient(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.turn("Hi, I need an appointment for tomorrow morning.")
         key = uuid4()
         first = self.turn("My phone number is " + phone[:5], key)
@@ -266,7 +279,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("matches", self.turn(phone))
         self.assertIn("full name",self.turn("yes"))
         self.assertIn("right", self.turn("My name is Mira Verma"))
-        self.assertIn("matches", self.turn("My name is Mira Verma"))
+        self.assertIn("right" if UNIFIED else "matches", self.turn("My name is Mira Verma"))
         self.assertIn("date of birth",self.turn("yes"))
         self.assertEqual(self.db.execute("SELECT stage, failures FROM hospital_sessions WHERE call_id=%s",
                                          (self.call,)).fetchone(), ("new_dob",0))
@@ -277,7 +290,7 @@ class VoiceJourneyTests(ConnectedCase):
             self.assertEqual(hospital_desk.phone_number(normalized), "9876543210")
             self.assertNotEqual(hospital_desk.digits(normalized), "9876543210")
         self.new_call("hi-IN", patient=False)
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.assertIn("मोबाइल",self.turn("मुझे कल डॉक्टर का अपॉइंट्टमेंट चाहिए"))
         self.new_call("hi-IN", patient=False)
         self.assertIn("मोबाइल",self.turn("मुझे जनरल मेडिसिन का अपॉइं्टमेेंट चाहिए"))
@@ -300,7 +313,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_mixed_language_day_and_digits_and_hindi_doctor_choice(self):
         patient, phone = self.known_caller()
         self.new_call("hi-IN", patient=False)
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.assertIn("मोबाइल", self.turn("हेलो मुझे कल मॉर्निंग जनरल मेडिसिन का अपॉइं्टमेंट चाहिए"))
         self.assertEqual(self.db.execute("SELECT period, preferred_date IS NOT NULL FROM calls WHERE id=%s",
                                          (self.call,)).fetchone(), ("morning",True))
@@ -314,7 +327,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("जन्म", self.turn("जी हाँ सही है"))
         self.assertIn("पहला डॉक्टर", self.turn("दो अप्रैल उन्नीस सौ पचासी"))
         offer = self.turn("पहला डॉक्टर")
-        self.assertIn("पुष्टि", offer)
+        self.assertIn("बुक", offer)
         self.assertNotIn("पुष्टि नहीं हो सकी", offer)
         slot = self.offered()[1]
         self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
@@ -354,7 +367,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_direct_followups_keep_verification_and_preferences(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.assertIn("I am here", self.turn("Can you hear me?"))
         self.assertIn("help", self.turn("I am fine."))
         self.assertEqual(self.turn("book an appointment"), hospital_desk.ASK_PHONE)
@@ -366,7 +379,7 @@ class VoiceJourneyTests(ConnectedCase):
                 self.assertIn("hospital record", answer["reply"])
                 self.assertIn("comfortable", answer["reply"])
                 self.assertNotIn(hospital_desk.ASK_PHONE_AGAIN, answer["reply"])
-            else:
+            elif not (UNIFIED and text.startswith("which")):    # answered, without chasing them for the number
                 self.assertTrue(answer["reply"].endswith(hospital_desk.ASK_PHONE_AGAIN), text)
             if text.startswith("which"):
                 self.assertIn("Dr Anil Rao", answer["reply"])
@@ -383,11 +396,11 @@ class VoiceJourneyTests(ConnectedCase):
         key = uuid4()
         self.assertIn("confirmed", self.turn("yes confirm", key))
         self.assertIn("confirmed", self.turn("yes confirm", key))
-        self.assertIn("welcome", self.turn("Thank you"))
+        self.assertRegex(self.turn("Thank you"), THANKED)
         self.assertEqual(sum(a["patient_id"] == patient for a in self.hospital.appointments.values()), 1)
 
     def test_mixed_requests_keep_existing_visit_separate_from_new_booking(self):
-        self.intent.side_effect = AssertionError("closed requests should not need the model")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for phrase, purpose in (
                 ("हेलो मेरी अपॉइंटमेंट कब है", "check"),
                 ("hello meri appointment कब है", "check"),
@@ -413,8 +426,13 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call("hi-IN", patient=False)
         self.intent.return_value = "book"
         reply = self.spoken("मेरा अपॉइ रिशेड्यूल कर दीजिए")
-        self.assertIn("पुराने का समय बदलना", reply["reply"])
-        self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone())
+        if UNIFIED:     # understood as moving a visit, which starts with finding it; never as a new booking
+            self.assertTrue(reply["awaiting_digits"])
+            self.assertNotEqual(self.db.execute("SELECT purpose FROM hospital_sessions WHERE call_id=%s",
+                                                (self.call,)).fetchone()[0], "book")
+        else:
+            self.assertIn("पुराने का समय बदलना", reply["reply"])
+            self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone())
         self.assertTrue(self.spoken("मेरा अपॉइ रिशेड्यूल कर दीजिए मुझे सांस नहीं आ रही")["triage"])
 
     def test_mixed_move_rechecks_identity_code_and_confirmation(self):
@@ -423,7 +441,7 @@ class VoiceJourneyTests(ConnectedCase):
         key = self.hospital.make(slot["id"], patient, "new", "front desk", None)
         hospital_link_step()
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("unexpected intent classification")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.identify(phone, ask="प्लीज़ मेरा अपॉंटमेेंट रिशेड्यूल कर दीजिए")
         self.assertIn("six digit code", self.turn("2 april 1985"))
         self.assertEqual(self.hospital.appointments[key]["slot_id"], slot["id"])
@@ -435,7 +453,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(len([a for a in self.hospital.appointments.values() if a["patient_id"] == patient]), 1)
 
     def test_fused_move_fragment_must_not_start_a_second_booking(self):
-        self.intent.side_effect = AssertionError("unexpected intent classification")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         phrase = "प्लीज़ मेरा अपॉइं्टमेट्र शेड्यूल कर दीजिए"
         for fragment in (phrase, "मेरा अपॉइंटमेंटर शेड्युल कर दो"):
             self.new_call("hi-IN", patient=False)
@@ -462,7 +480,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertTrue(self.spoken(phrase + " मेरे सीने में दर्द है")["triage"])
 
     def test_spoken_mixed_weekday_and_time_repair_during_verification(self):
-        self.intent.side_effect = AssertionError("unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call("hi-IN", patient=False)
         self.assertIn("मोबाइल", self.spoken("मुझे फ्राइडे मॉर्निंग जनरल मेडिसिन का अपॉइंटमेंट चाहिए")["reply"])
         def preference():
@@ -477,7 +495,7 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_local_department_variant_still_screens_the_full_request(self):
         self.new_call(language="hi-IN", patient=False)
-        self.intent.side_effect = AssertionError("plain booking should not need a model")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         words = "मुझे जनरल मेडिसम का अपॉं्टमेंट चाहिए"
         self.assertIn("मोबाइल", self.spoken(words)["reply"])
         self.assertEqual(self.db.execute("""SELECT purpose,stage FROM hospital_sessions
@@ -488,7 +506,7 @@ class VoiceJourneyTests(ConnectedCase):
         for phrase in ("मुझे कल डॉक्टर का अपॉंटमेंट चाहिए", "मुझे कल डॉक्टर का अपॉं्टमेेंट चाह दे",
                        "मुझे कल डॉपटर का अपॉइं्टमेंट चाहिए", "Hello, mujhe kal doctor ka appointment chahiye"):
             self.new_call(language="hi-IN", patient=False)
-            self.intent.side_effect = AssertionError("plain booking should not need a model")
+            self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
             self.assertIn("मोबाइल", self.turn(phrase))
             self.assertTrue(self.turn_full("फिर से बोलो मेरे सीने में दर्द है")["triage"])
 
@@ -502,7 +520,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_polite_repeats_explain_the_pause_without_spending_attempts(self):
         self.new_call(language="hi-IN", patient=False)
         self.turn("book an appointment")
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for phrase in ("एक बार फिर बताइए", "ज़रा फिर से बताइए", "प्लीज़ रिपीट कीजिए", "वापस बोलिए",
                        "ek baar fir se boliye", "sorry what was that", "could you say that more slowly"):
             result = self.turn_full(phrase)
@@ -514,7 +532,7 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_local_repeat_variant_does_not_spend_a_phone_attempt(self):
         self.new_call(language="hi-IN", patient=False)
-        self.intent.side_effect = AssertionError("no model for a bounded repeat")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.spoken("मुझे कल डॉक्टर का अपॉइंटमेंट चाहिए")
         for phrase in ("फिर से बोला", "दोबारा बोलिये", "एक बार फिर बोलें"):
             result = self.spoken(phrase)
@@ -526,7 +544,7 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_quiet_hinglish_booking_repairs_across_script_and_private_fields(self):
         self.new_call("hi-IN",patient=False)
-        self.intent.side_effect = AssertionError("do not classify a complete administrative phrase")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.assertIn("मदद",self.spoken("हैलो हैलो")["reply"])
         self.assertIn("मोबाइल",self.spoken("नमस्ते मुझे कल जनरल मेडिसिन में अपॉइंटमेंट बुक करनी है")["reply"])
         for words in ("I'll go over tomorrow afternoon", "आल गो ओवर टूमारो आफ्टरनून",
@@ -552,7 +570,7 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_two_part_time_correction_cannot_drop_urgent_words_or_select_a_slot(self):
         self.new_call("hi-IN",patient=False)
-        self.intent.side_effect = AssertionError("no model for a bounded time correction")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.spoken("मुझे जनरल मेडिसिन का अपॉइंटमेंट चाहिए")
         for text in ("kal morning nahi friday afternoon chahiye",
                      "कल मॉर्निंग नहीं फ़्राइडे को आफ्टरनून में चाहिए"):
@@ -564,12 +582,14 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertTrue(self.spoken("कल मॉर्निंग नहीं फ़्राइडे को आफ्टरनून में चाहिए मुझे सांस नहीं आ रही")["triage"])
 
     def test_injury_report_survives_lost_pain_word_and_preserves_emergency_priority(self):
-        self.intent.side_effect = AssertionError("do not await the model for an explicit injury")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for text in ("The plane from my hurt knee was agonizing", "I hurt my ankle", "my knee hurts"):
             self.new_call(patient=False)
             self.spoken(text)
-            self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s",
-                                             (self.call,)).fetchone()[0], "Clinical question for staff")
+            row = self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()
+            # the unified engine names the department for an everyday complaint and offers staff in the same breath
+            self.assertTrue(row and row[0] == "Clinical question for staff" or UNIFIED and self.names_a_department(),
+                            (text, row, self.db.execute("SELECT reply FROM turns WHERE call_id=%s", (self.call,)).fetchall()))
         self.new_call(patient=False)
         self.assertTrue(self.spoken("I hurt my ankle and I cannot breathe")["triage"])
 
@@ -578,21 +598,21 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("पहला डॉक्टर",self.spoken("जनरल मेडिसिन")["reply"])
         self.assertIn("पहला डॉक्टर",self.spoken("फ़र्स्ट वाले डॉक्टर प्लीज़",interrupted=True)["reply"])
         self.assertFalse(self.offered())
-        self.assertIn("पुष्टि",self.spoken("फ़र्स्ट वाले डॉक्टर प्लीज़")["reply"])
+        self.assertIn("बुक",self.spoken("फ़र्स्ट वाले डॉक्टर प्लीज़")["reply"])
         self.assertTrue(self.offered())
         self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
         self.assertTrue(self.spoken("हैलो हैलो मेरे सीने में दर्द है")["triage"])
 
     def test_short_doctor_selection_after_contact_check_uses_current_menu(self):
         import doctor_choice
-        self.intent.side_effect = AssertionError("menu selection should not need free speech inference")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for text, clinic in (("फ़र्स्ट वाले एक डॉक्टर प्लीज़", "h-rao"), ("सेकंड वाले", "h-iyer"),
                              ("फ़र्सस्ट वाले डॉक्टर प्लीज़", "h-rao")):
             self.new_call("hi-IN")
             self.assertIn("पहला डॉक्टर", self.spoken("जनरल मेडिसिन")["reply"])
             self.assertIn("पहला डॉक्टर", self.spoken("हैलो")["reply"])
             self.assertIn("पहला डॉक्टर", self.spoken("फिर से बताइए")["reply"])
-            self.assertIn("पुष्टि", self.spoken(text)["reply"])
+            self.assertIn("बुक", self.spoken(text)["reply"])
             self.assertEqual(self.db.execute("SELECT clinic FROM calls WHERE id=%s",
                                              (self.call,)).fetchone()[0], clinic)
             self.assertTrue(self.offered())
@@ -612,11 +632,11 @@ class VoiceJourneyTests(ConnectedCase):
                                         (self.call,)).fetchone(), ("name",None))
 
     def test_reasons_for_booking_bypass_neither_identity_nor_confirmation(self):
-        self.intent.side_effect = AssertionError("appointment reason should not depend on intent inference")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         patient, phone = self.known_caller()
         self.new_call(patient=False)
         self.assertEqual(self.identify(phone, ask="Hi, I'm having a headache and need an appointment tomorrow"),
-                         hospital_desk.NEW_HINT + hospital_desk.ASK_DOB)
+                         HINT + hospital_desk.ASK_DOB)
         self.assertIn("Dr Kavita Iyer", self.turn("2nd April 1985"))
         self.assertIn("Dr Anil Rao", self.turn("first doctor"))
         self.assertTrue(self.offered())
@@ -625,7 +645,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(len([a for a in self.hospital.appointments.values() if a["patient_id"] == patient]), 1)
 
     def test_scheduling_reasons_include_mixed_speech_and_preserve_dates(self):
-        self.intent.side_effect = AssertionError("closed appointment request")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for phrase in ("book an appointment for physical pain tomorrow morning",
                        "im having physcial pain I want an appointment tomorrow morning",
                        "mujhe sir dard hai kal subah appointment chahiye",
@@ -639,7 +659,7 @@ class VoiceJourneyTests(ConnectedCase):
                 self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_split_filler_in_time_correction_cannot_spend_phone_attempt(self):
-        self.intent.side_effect = AssertionError("complete time correction")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call("hi-IN", patient=False)
         self.spoken("मुझे अपॉइंटमेंट चाहिए")
         self.spoken("एक सेकंड प्लीज़")
@@ -652,7 +672,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertTrue(self.spoken(text + " और मुझे सांस नहीं आ रही")["triage"])
 
     def test_directory_reply_and_preference_survive_registration_asides(self):
-        self.intent.side_effect = AssertionError("closed reception exchange")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for reason, yes, who, change, department, weekday in (
                 ("I have a headache", "yes please, can you book it for tomorrow morning",
                  "any doctor is fine", "actually no I meant Friday afternoon", "General Medicine", 5),
@@ -679,7 +699,7 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_time_doctor_and_split_digits_in_one_exchange(self):
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("do not send closed follow-ups to a model")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for text in ("I've been having a headache, can I get an appointment please",
                      "tomorrow around the morning if possible", "actually no I meant Friday afternoon",
                      "can we do the same day but morning instead", "who's the doctor",
@@ -694,7 +714,7 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_doctor_list_and_selected_doctor_are_distinct_during_verification(self):
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("bounded directory follow-ups")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.spoken("book an appointment for a headache")
         self.assertIn("do not have a day", self.spoken("same day morning")["reply"])
         self.assertIn("Dr Kavita Iyer", self.spoken("the list please")["reply"])
@@ -728,7 +748,7 @@ class VoiceJourneyTests(ConnectedCase):
             self.assertIsNone(conversation.booking_time(text), text)
 
     def test_department_time_answer_keeps_context_and_starts_verification_only(self):
-        self.intent.side_effect = AssertionError("closed booking follow-up")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for reason, answer, language in [
                 ("I have a headache", "yes tomorrow morning", "en-IN"),
                 ("I have a headache", "yes please book it for tomorrow morning", "en-IN"),
@@ -749,7 +769,7 @@ class VoiceJourneyTests(ConnectedCase):
                     ("phone",0,"doctor","morning",True,None,None))
 
     def test_restating_first_group_and_booking_never_consumes_attempts(self):
-        self.intent.side_effect = AssertionError("unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call(patient=False)
         self.spoken("book an appointment")
         self.assertIn("General Medicine", self.spoken("i have a headache")["reply"])
@@ -779,15 +799,15 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertTrue(self.spoken("मुझे सांस नहीं आ रही है")["triage"])
 
     def test_warning_with_department_followup_still_preempts_booking(self):
-        self.intent.side_effect = AssertionError("urgent warning must not wait")
         self.new_call(patient=False)
         self.spoken("I have a headache")
+        self.intent.side_effect = AssertionError("urgent warning must not wait")
         self.assertTrue(self.spoken("yes tomorrow morning but I cannot breathe")["triage"])
         self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",
                                          (self.call,)).fetchone())
 
     def test_reason_alone_asks_and_never_spends_an_identity_attempt(self):
-        self.intent.side_effect = AssertionError("closed reason")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call(patient=False)
         self.assertIn("General Medicine", self.turn("I'm having headache"))
         self.assertIn("General Medicine", self.turn("please repeat"))
@@ -823,7 +843,7 @@ class VoiceJourneyTests(ConnectedCase):
             self.assertFalse(self.offered())
 
     def test_reason_keeps_named_doctor_and_does_not_confirm_a_stale_offer(self):
-        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call(patient=False)
         self.turn("book an appointment with Dr Iyer")
         self.assertTrue(self.spoken("I have a headache")["awaiting_digits"])
@@ -849,7 +869,7 @@ class VoiceJourneyTests(ConnectedCase):
             self.assertEqual(department_guide.visit_reason(phrase), ("skin", True))
 
     def test_reason_and_exact_named_doctor_preserve_the_caller_choice(self):
-        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call(patient=False)
         self.assertTrue(self.spoken("I have a headache, I'd like an appointment with Dr Iyer tomorrow")["awaiting_digits"])
         self.assertEqual(self.db.execute("""SELECT clinic,doctor_choice,preferred_date IS NOT NULL
@@ -880,7 +900,7 @@ class VoiceJourneyTests(ConnectedCase):
                                          (self.call,)).fetchone()[0], "department")
 
     def test_skin_directory_is_checked_and_booking_switch_still_applies(self):
-        self.intent.side_effect = AssertionError("unexpected intent model")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call(patient=False)
         self.assertIn("could not find", self.turn("I need an appointment for a skin allergy"))
         self.assertFalse(self.offered())
@@ -894,9 +914,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_a_known_caller_books_with_mobile_and_date_of_birth(self):
         patient, phone = self.known_caller()
         self.new_call(patient=False)
-        # the unified engine understands "I'm new here", so it does not teach callers a phrase for it
-        hint = "" if os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified" else hospital_desk.NEW_HINT
-        self.assertEqual(self.identify(phone), hint + hospital_desk.ASK_DOB)
+        self.assertEqual(self.identify(phone), HINT + hospital_desk.ASK_DOB)
         offer = self.turn("2nd April 1985")
         self.assertIn("Thank you, Asha. Which department", offer)
         self.assertIn("Dr Kavita Iyer", self.turn("General Medicine"))
@@ -918,7 +936,7 @@ class VoiceJourneyTests(ConnectedCase):
             self.assertIsNone(department_guide.visit_reason(words + extra))
 
     def test_recover_a_short_number_in_two_groups_without_registering(self):
-        self.intent.side_effect = AssertionError("digit-only retry should not invoke intent")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call("hi-IN", patient=False)
         self.spoken("मुझे सिर में दर्द है कल अपॉइंटमेंट बुक करनी है")
         self.assertIn("पहले पाँच अंक", self.spoken("9987766")["reply"])
@@ -985,7 +1003,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_new_family_member_and_registration_retry(self):
         existing, phone = self.known_caller()
         self.new_call(patient=False)
-        self.assertIn("say new patient", self.identify(phone, ask="main naya patient hoon"))
+        self.assertEqual(self.identify(phone, ask="main naya patient hoon"), HINT + hospital_desk.ASK_DOB)
         self.assertEqual(self.turn("नया मरीज"), hospital_desk.ASK_NAME)
         self.turn("my name is meera joshi")
         self.turn("yes")
@@ -1037,7 +1055,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_named_doctor_before_identification_and_stale_yes(self):
         _, phone = self.known_caller()
         self.new_call(patient=False)
-        self.intent.side_effect = AssertionError("catalogue choice should not require Qwen")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.identify(phone, ask="book with Dr Kavita Iyer tomorrow morning")
         self.assertIn("Dr Kavita Iyer", self.turn("2 April 1985"))
         self.assertEqual(self.offered()[0], "h-iyer")
@@ -1060,7 +1078,7 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_time_change_keeps_named_doctor_and_emergency_supersedes_selection(self):
         self.new_call()
-        self.intent.side_effect = AssertionError("No model needed")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.turn("Dr Mehta")
         self.turn("tomorrow afternoon")
         self.assertEqual(self.offered()[0], "h-mehta")
@@ -1190,10 +1208,10 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask="when is my appointment")
         self.assertIn("Dr Neha Shah", self.turn("2 april 1985"))
-        self.intent.side_effect = AssertionError("Unexpected model call")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.assertIn("Dr Neha Shah",self.turn("which doctor was that"))
-        self.assertIn("First floor, Block B", self.turn("Where do I go?"))
-        self.assertIn("welcome",self.turn("Thanks"))
+        self.assertRegex(self.turn("Where do I go?"), "(?i)first floor(?:,| of) Block B")
+        self.assertRegex(self.turn("Thanks"), THANKED)
         self.assertIn("Dr Neha Shah",self.turn("check my appointment"))
         self.assertIn("glasses", self.turn("what do I bring"))
         self.turn("check my appointment")
@@ -1442,10 +1460,11 @@ class VoiceJourneyTests(ConnectedCase):
         patient, phone = self.known_caller()
         self.new_call("hi-IN", patient=False)
         asked = self.turn("मुझे कल आँखों के डॉक्टर को दिखाना है")
-        self.assertEqual(asked, "मरीज का मोबाइल नंबर क्या है? कृपया एक-एक अंक करके बोलें।")
+        self.assertEqual(asked, "मरीज़ का मोबाइल नंबर बताइए। आप एक-एक अंक करके बोल सकते हैं।")
         heard = self.turn(" ".join("शून्य एक दो तीन चार पांच छह सात आठ नौ".split()[int(d)] for d in phone))
         self.assertTrue(heard.startswith("मैंने ") and heard.endswith("सुना। क्या यह सही है?"), heard)
-        self.assertEqual(self.turn("हाँ"), "अगर मरीज अस्पताल में नए हैं, तो कहें, नया मरीज। मरीज की जन्म तिथि क्या है?")
+        self.assertEqual(self.turn("हाँ"), ("" if UNIFIED else "अगर मरीज अस्पताल में नए हैं, तो कहें, नया मरीज। ")
+                         + "मरीज की जन्म तिथि क्या है?")
         offer = self.turn("2 अप्रैल 1985")
         self.assertTrue(offer.startswith("धन्यवाद, Asha।"), offer)
         self.assertIn("नेत्र रोग विभाग", offer)
@@ -1464,7 +1483,7 @@ class HospitalInformationTests(ConnectedCase):
         self.assertEqual(self.ask("Which departments do you have?"),
                          "The hospital has General Medicine and Ophthalmology. Which one would you like?")
         reply = self.ask("Do you have a cardiology department?")
-        self.assertRegex(reply, r"does not have that department|don't have a cardiology department")
+        self.assertRegex(reply, r"does not have that department|no cardiology department")
         self.assertIn("General Medicine", reply)
         self.assertIn("Ophthalmology", reply)
         self.assertRegex(self.ask("Where is the eye clinic?"), r"^Ophthalmology is on the [Ff]irst floor,? (?:of )?Block B\.")
@@ -1498,7 +1517,7 @@ class HospitalInformationTests(ConnectedCase):
         self.assertIn("डॉ अर्जुन मेहता", self.ask("आँखों की जाच के लिए किस डॉक्टर को दिखाऊं", "hi-IN"))
         self.assertIn("Dr Neha Shah", self.ask("aankhon ke liye kaun sa doctor"))
         self.assertIn("Dr Kavita Iyer", self.ask("which doctor for a general checkup"))
-        self.assertRegex(self.ask("which doctor for a hearing test"), r"could(?: no|n')t find")
+        self.assertRegex(self.ask("which doctor for a hearing test"), r"could(?: no|n')t find|no ENT department")
         self.assertIsNone(self.offered())
         self.assertIn("Dr Neha Shah", self.ask("I have eye pain which doctor should I see"))
         self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0],

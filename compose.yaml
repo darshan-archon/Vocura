@@ -94,11 +94,13 @@ services:
       PUBLIC_LIVEKIT_URL: ${PUBLIC_LIVEKIT_URL:-}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
+      # Folder of this hospital's own hours, fees and rules (services/api/knowledge/<hospital>). Empty: Nivara's, for Nivara only.
+      HOSPITAL_GUIDES: ${HOSPITAL_GUIDES:-}
       # Connected to the hospital system by default. Set HOSPITAL_API_URL= (empty) in .env to use Vocura's own
       # two clinics instead. The address reaches the server process only, so `docker compose exec api python -m
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
       MAX_ACTIVE_CALLS: ${MAX_ACTIVE_CALLS:-12}
-      VOCURA_CONVERSATION_ENGINE: ${VOCURA_CONVERSATION_ENGINE:-legacy}
+      VOCURA_CONVERSATION_ENGINE: ${VOCURA_CONVERSATION_ENGINE:-unified}
       VOCURA_LISTEN: ${VOCURA_LISTEN:-model}
       VOCURA_SPEAK: ${VOCURA_SPEAK:-model}
       VOCURA_SPEAK_BY_SECONDS: ${VOCURA_SPEAK_BY_SECONDS:-6}
@@ -137,6 +139,9 @@ services:
       PGUSER: hospital_app
       PGPASSWORD: ${HOSPITAL_DB_PASSWORD}
       HOSPITAL_DB: hospital
+      # Empty: the demo hospital. Set both to use the hospital's own database (docs/CONNECT_YOUR_HOSPITAL.md).
+      HOSPITAL_SOURCE: ${HOSPITAL_SOURCE:-}
+      HOSPITAL_SOURCE_URL: ${HOSPITAL_SOURCE_URL:-}
       INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}

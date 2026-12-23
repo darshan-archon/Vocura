@@ -11,6 +11,7 @@ Calls before transcripts were kept show the steps only.
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import call_summary
 import callers
 from hindi import localize
 from redact import spoken_back
@@ -141,8 +142,8 @@ def outcome(kinds, handoff):
     return "Nothing booked", "quiet"
 
 
-def history(db, day=None, patient=None, limit=200, offset=0):
-    """Calls, newest first: on one India-time day, or for one hospital patient."""
+def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
+    """Calls, newest first: on one India-time day, or for one hospital patient. Counting does not need the summaries."""
     # A caller who gave up waiting for a free line never reached reception (call_queue.py): not a call here.
     where, params = ["c.opened_at IS NOT NULL", """NOT EXISTS (SELECT 1 FROM call_queue q
         WHERE q.call_id=c.id AND q.admitted_at IS NULL)"""], {"limit": limit,"offset":offset}
@@ -167,6 +168,7 @@ def history(db, day=None, patient=None, limit=200, offset=0):
         FROM calls c LEFT JOIN handoffs h ON h.call_id=c.id
         WHERE {' AND '.join(where)} ORDER BY c.opened_at DESC,c.id DESC LIMIT %(limit)s OFFSET %(offset)s""", params).fetchall()
     who = callers.names([r[0] for r in rows])
+    told = call_summary.summaries(db, [r[0] for r in rows]) if summed else {}
     items = []
     for (call, opened, closed, language, channel, handed, urgent, accepted, joined, ended, resolved, reason,
          kinds, operations, first, turns, instant, ms, symptom) in rows:
@@ -189,7 +191,8 @@ def history(db, day=None, patient=None, limit=200, offset=0):
         items.append({
             "call": call, "at": opened.isoformat(), "seconds": round((closed - opened).total_seconds()) if closed else None,
             "live": closed is None, "language": "hi" if language == "hi-IN" else "en", "channel": channel,
-            "patient": who.get(call), "asked": first, "outcome": words, "tone": tone, "flags": flags,
+            "patient": who.get(call), "asked": first, "summary": told[call]["line"] if call in told else None,
+            "todo": told[call]["next"]["todo"] if call in told else False, "outcome": words, "tone": tone, "flags": flags,
             "handledBy": accepted or ("Staff" if joined else "Vocura"),
             "reason": STAFF_REASONS.get(reason, reason) if handed else None,
             "turns": turns, "instant": instant, "ms": int(ms) if ms is not None else None})
@@ -198,7 +201,7 @@ def history(db, day=None, patient=None, limit=200, offset=0):
 
 def today(db):
     """Today's totals and calls by hour, India time."""
-    items = history(db, limit=None)
+    items = history(db, limit=None, summed=False)
     by_hour = {}
     for item in items:
         hour = datetime.fromisoformat(item["at"]).astimezone(INDIA).hour
@@ -409,4 +412,4 @@ def transcript(db, call):
     return {"call": str(call), "at": opened.isoformat() if opened else None, "endedAt": closed.isoformat() if closed else None,
             "language": "hi" if language=="hi-IN" else "en", "channel": channel, "patient": callers.names([str(call)]).get(str(call)),
             "recorded": any(line["who"] == "caller" for line in lines), "lines": lines,
-            "notes": notes(db, last_info, doctors)}
+            "notes": notes(db, last_info, doctors), "summary": call_summary.summaries(db, [call]).get(str(call))}

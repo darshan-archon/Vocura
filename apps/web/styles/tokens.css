@@ -1,36 +1,36 @@
-/* Vocura: peacock for the hospital's own voice, marigold for the caller and for the one thing to press,
-   on a pale mist ground. Green is done, red is urgent, plum is a member of staff. */
+/* Vocura: the blue of the hospital's glass for anything it says and anything to press, on a pale sky ground.
+   Green is done or free, amber is waiting, red is urgent, plum is a member of staff. */
 :root {
-  --paper:#eef5f5;
-  --paper-2:#e1edee;
+  --paper:#f4f7fd;
+  --paper-2:#e8eefa;
   --surface:#fff;
-  --sunk:#f3f8f8;
-  --line:#d6e4e5;
-  --line-strong:#a5bdc1;
-  --field-line:#76939a;
-  --ink:#12292e;
-  --ink-2:#3a5359;
-  --ink-3:#536b71;
-  --ink-wash:#e2f0f1;
-  --ink-hover:#0a2024;
-  --rail:#083f48;
-  --rail-2:#0f525d;
-  --rail-line:#2b6b75;
-  --rail-text:#eef9fa;
-  --rail-dim:#b5d6da;
-  --brand:#0b5a66;
-  --brand-hover:#08434d;
-  --brand-ink:#0a4f5a;
-  --brand-wash:#d9edef;
-  --brand-soft:#ecf6f7;
-  --brand-deep:#083f48;
-  --marigold-deep:#e79a08;
-  --staff:#6b3f7d;
-  --staff-ink:#583067;
-  --staff-wash:#f2e8f5;
-  --ai:#0b5a66;
-  --ai-ink:#0a4f5a;
-  --ai-wash:#d9edef;
+  --sunk:#f5f8fe;
+  --line:#dfe7f5;
+  --line-strong:#b4c3de;
+  --field-line:#7f90b3;
+  --ink:#14213d;
+  --ink-2:#3b4a6b;
+  --ink-3:#596686;
+  --ink-wash:#e6eefc;
+  --ink-hover:#0c1730;
+  --rail:#ffffff;
+  --rail-2:#e8effd;
+  --rail-line:#dfe7f5;
+  --rail-text:#14213d;
+  --rail-dim:#4a5878;
+  --brand:#2b50d8;
+  --brand-hover:#2141b8;
+  --brand-ink:#2342bd;
+  --brand-wash:#e3ebfd;
+  --brand-soft:#f0f5ff;
+  --brand-deep:#1b2f7a;
+  --marigold-deep:#d98a12;
+  --staff:#7b4182;
+  --staff-ink:#643069;
+  --staff-wash:#f5e9f6;
+  --ai:#2b50d8;
+  --ai-ink:#2342bd;
+  --ai-wash:#e3ebfd;
 
   /* the department lines */
   --d-general: #0FA38F;
@@ -47,24 +47,24 @@
   --d-skin-wash: #FCE4ED;
 
   /* seen, done, connected */
-  --scrub: #24793f;
-  --scrub-ink: #1b6132;
-  --scrub-wash: #dff2e2;
+  --scrub: #1f8a6d;
+  --scrub-ink: #12644d;
+  --scrub-wash: #def4ec;
 
   /* waiting for a person */
-  --marigold: #f7b32b;
-  --marigold-ink: #7a4a00;
-  --marigold-wash: #fff0cb;
+  --marigold: #f5a93b;
+  --marigold-ink: #7d4a00;
+  --marigold-wash: #fff1d9;
 
   /* urgent */
-  --sindoor: #c5352a;
-  --sindoor-ink: #9d2219;
-  --sindoor-wash: #fdebe7;
+  --sindoor: #c8362e;
+  --sindoor-ink: #a0241d;
+  --sindoor-wash: #fdebe9;
 
   /* quiet information, the hospital system */
-  --slate: #4e6a72;
-  --slate-ink: #38545c;
-  --slate-wash: #e2ecee;
+  --slate: #53658a;
+  --slate-ink: #3d4d70;
+  --slate-wash: #e7edf8;
 
   --display: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
   --text: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
@@ -80,14 +80,14 @@
   --t-4xl: 3.375rem;   /* 54 */
 
   /* radius follows hierarchy: controls are crisp, containers soften, sheets are softest */
-  --r-control: 10px;
-  --r-card: 16px;
-  --r-sheet: 20px;
+  --r-control: 12px;
+  --r-card: 18px;
+  --r-sheet: 24px;
   --r-pill: 999px;
 
-  --lift: 0 1px 2px rgb(8 63 72 / 6%), 0 6px 16px -10px rgb(8 63 72 / 16%);
-  --lift-hover: 0 2px 4px rgb(8 63 72 / 8%), 0 16px 30px -16px rgb(8 63 72 / 30%);
-  --float: 0 2px 6px rgb(8 40 46 / 10%), 0 28px 56px -18px rgb(8 40 46 / 36%);
+  --lift: 0 1px 2px rgb(27 47 122 / 6%), 0 6px 16px -10px rgb(27 47 122 / 16%);
+  --lift-hover: 0 2px 4px rgb(27 47 122 / 8%), 0 16px 30px -16px rgb(27 47 122 / 30%);
+  --float: 0 2px 6px rgb(20 33 61 / 10%), 0 28px 56px -18px rgb(20 33 61 / 36%);
 
   --focus: 0 0 0 3px var(--surface), 0 0 0 5px var(--brand);
   --ease: cubic-bezier(.2, .7, .2, 1);

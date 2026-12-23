@@ -883,7 +883,9 @@ def times(db, call):
     rows = [r for r in doctor_choice.catalogue(db) if r[0] in scope["clinics"]]
     if not rows or len(rows) != len(scope["clinics"]):
         return schedule.clarify(schedule.NO_MATCH)
-    return schedule.describe(db, rows, None, "any")
+    reply = schedule.describe(db, rows, None, "any")
+    starts = state.snapshot().get("displayed_starts") or []
+    return reply + (" Shall I book that for you?" if len(starts) == 1 else " Shall I book one of those for you?" if starts else "")
 
 
 def should_clarify(text, ctx):

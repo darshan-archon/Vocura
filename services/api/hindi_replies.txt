@@ -300,6 +300,9 @@ I will check afternoon availability after verification. | पहचान की
 I will check that time after verification. | पहचान की पुष्टि के बाद मैं उस समय की उपलब्धता देखूँगी।
 We can choose a doctor after verification. | पहचान की पुष्टि के बाद डॉक्टर चुन सकते हैं।
 I will check that choice after verification. | पहचान की पुष्टि के बाद मैं आपकी पसंद के अनुसार देखूँगी।
+You would see {doctor} in {department}. | {department} में {doctor} आपको देखेंगे।
+The patient already has another appointment at that time. | उस समय मरीज़ का एक और अपॉइंटमेंट पहले से है।
+Which other time would suit you? | कौन सा दूसरा समय ठीक रहेगा?
 You will see {doctor} on {slot} India time. | आप {doctor} से {slot} भारतीय समय पर मिलेंगे।
 You're welcome. | आपका स्वागत है।
 Is there anything else I can help with? | क्या मैं किसी और चीज़ में मदद कर सकती हूँ?
@@ -535,8 +538,13 @@ Would another day suit you? | क्या कोई और दिन ठीक 
 {doctor} has no free time on {day} evening. | {doctor} के पास {day} की शाम को कोई समय खाली नहीं है।
 {doctor} has no free time on {day} morning. | {doctor} के पास {day} की सुबह कोई समय खाली नहीं है।
 {doctor} has no free time on {day} afternoon. | {doctor} के पास {day} की दोपहर में कोई समय खाली नहीं है।
+What is {name}'s full name? | {name} का पूरा नाम क्या है?
 What is {name}'s last name? | {name} का सरनेम क्या है?
+Okay, for {name}. | ठीक है, {name} के लिए।
 I can book you with {clinic}. | मैं {clinic} में समय ले देती हूँ।
+I can book that with {doctor}. | मैं {doctor} के साथ समय ले देती हूँ।
+Shall I book that for you? | क्या मैं यह समय आपके लिए बुक कर दूँ?
+Shall I book one of those for you? | क्या मैं इनमें से कोई समय आपके लिए बुक कर दूँ?
 Sure, I can help you move the visit. | ठीक है, मैं अपॉइंटमेंट बदलने में मदद करती हूँ।
 Sure, I can help you cancel the visit. | ठीक है, मैं अपॉइंटमेंट रद्द करने में मदद करती हूँ।
 Sure, I can look that up. | ठीक है, मैं देख लेती हूँ।

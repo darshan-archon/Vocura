@@ -442,8 +442,7 @@ Each code fix below is covered by a planner test in `test_turn_plan.py`.
 ```powershell
 $env:VQEVAL_SECRET = "<any random string>"; $env:ENGINE = "unified"
 docker compose -f tests/remediation/eval.compose.yaml up -d --build
-docker exec -e PYTHONIOENCODING=utf-8 -e PYTHONPATH=/app -w /app vqeval-api-1 python -m unittest discover -p "test_*.py"
-docker exec -e VOCURA_CONVERSATION_ENGINE=legacy -e PYTHONIOENCODING=utf-8 -e PYTHONPATH=/app -w /app vqeval-api-1 python -m unittest discover -p "test_*.py"
+docker exec -w /app vqeval-api-1 python run_tests.py --jobs 10    # both engines
 docker exec vqeval-api-1 mkdir -p /v25; docker cp tests/v25/. vqeval-api-1:/v25; docker cp tests/remediation/scenarios.json vqeval-api-1:/v25/scenarios.json
 docker exec -e PYTHONIOENCODING=utf-8 vqeval-api-1 sh -c "python -B /v25/run_v25.py /v25/dev.json > /tmp/dev_run.jsonl"
 docker cp vqeval-api-1:/tmp/dev_run.jsonl dev_run.jsonl
@@ -458,7 +457,7 @@ are in `tests/v25/results/blind2_first_unseen_run.jsonl`.
 ## 17. Rollback
 
 - **Per process, without a code change:** set `VOCURA_CONVERSATION_ENGINE=contextual` (the previous engine) or
-  `legacy`, then restart the API. The main `compose.yaml` still defaults to `legacy`, so the demo never ran V25.
+  `legacy`, then restart the API. Since 23 December the main `compose.yaml` defaults to `unified`.
 - **Schema:** the additions are nullable columns: `clinics.clinician_gender` (API) and `doctors.gender` (hospital,
   `female`/`male` only). Both use `ADD COLUMN IF NOT EXISTS`, are additive and need no migration back.
 - **Code:** nothing is committed.
@@ -556,6 +555,14 @@ seconds and was then thrown away, so those offers are now spoken as written. Off
 ### Letting the model write Hindi was tried and rejected
 
 Qwen 3B dropped facts, claimed bookings that had not been made, and took 3-6 s per sentence.
+
+### Fixed after the first test calls on the running site
+
+- **Talking over a pause lost an answer.** When the caller spoke before a reply was ready, the voice worker dropped it for
+  good. Public information is now kept and said with the next answer, or on its own if the sound was not speech. Booking
+  questions and offers are never replayed; urgent guidance is said alone. Checked with a spoken call in each language.
+- **The first call after Ollama restarted could go to staff.** Reading the long instructions afresh takes about 11 s, over
+  the 8 s limit, and they were only read when the API started. The API now checks every 15 s and reads them again.
 
 ### Results
 

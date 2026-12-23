@@ -1,0 +1,116 @@
+"""An answer that was ready only after the caller had started speaking again (worker.Receptionist.owed)."""
+import asyncio
+from types import SimpleNamespace
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import Mock, PropertyMock, patch
+from uuid import uuid4
+
+from livekit.agents import StopResponse
+from worker import Receptionist, with_owed
+
+VISIT = "Visiting hours are 4 to 6 p.m. Is there anything else you'd like to know?"
+PARK = "Visitor parking is outside the main lobby. Can I help with anything else?"
+BOTH = "Visiting hours are 4 to 6 p.m. " + PARK
+
+
+class Owed(IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.agent = Receptionist(SimpleNamespace(name=str(uuid4()), remote_participants={}), "en-IN", Mock())
+        self.agent.receipt = Mock()
+        self.session = Mock(user_state="speaking")
+        self.session.say.side_effect = lambda *a, **k: Mock(interrupted=False)
+        self.enterContext(patch.object(Receptionist, "session", new_callable=PropertyMock, return_value=self.session))
+        self.enterContext(patch.dict("os.environ", SERVICE_TOKEN="test"))
+
+    async def turn(self, reply, *, over=False, digits=False, **data):
+        async def deliver(*args):
+            if over:
+                self.agent.check_in(SimpleNamespace(new_state="speaking"))
+            args[-1](data)
+            return reply, digits
+        with patch("worker.deliver_turn", deliver), self.assertRaises(StopResponse):
+            await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="words"))
+
+    def said(self):
+        return [c.args[0] for c in self.session.say.call_args_list]
+
+    async def test_both_questions_are_answered(self):
+        await self.turn(VISIT, over=True, interruptible=True)
+        self.assertEqual(self.said(), [])
+        await self.turn(PARK, interruptible=True)
+        self.assertEqual(self.said(), [BOTH])
+        await self.turn("You're welcome.", interruptible=True)
+        self.assertEqual(self.said()[-1], "You're welcome.")
+
+    async def test_talking_over_twice_still_answers_everything(self):
+        await self.turn(VISIT, over=True, interruptible=True)
+        await self.turn(PARK, over=True, interruptible=True)
+        await self.turn("The pharmacy is on the ground floor.", interruptible=True)
+        self.assertEqual(self.said(), ["Visiting hours are 4 to 6 p.m. Visitor parking is outside the main lobby. "
+                                       "The pharmacy is on the ground floor."])
+
+    async def test_an_answer_cut_off_as_it_begins_is_still_owed(self):
+        # "Okay" [pause] "and where is the pharmacy?": the pause ends a turn, and the next words stop the reply at once
+        await self.turn(VISIT, over=True, interruptible=True)
+        await self.turn("How can I help you today?", interruptible=True)
+        handle = self.agent.last_reply
+        self.session.current_speech = handle
+        self.agent.playback_state(SimpleNamespace(new_state="speaking"))
+        handle.interrupted = True
+        self.agent.played(handle)
+        await self.turn("The pharmacy is on the ground floor.", interruptible=True)
+        self.assertEqual(self.said()[-1], "Visiting hours are 4 to 6 p.m. The pharmacy is on the ground floor.")
+
+    async def test_an_answer_heard_for_a_while_is_not_repeated(self):
+        with patch("worker.HEARD_AFTER", 0):
+            await self.turn(VISIT, over=True, interruptible=True)
+            await self.turn(PARK, interruptible=True)
+            handle = self.agent.last_reply
+            self.session.current_speech = handle
+            self.agent.playback_state(SimpleNamespace(new_state="speaking"))
+            handle.interrupted = True
+            self.agent.played(handle)
+        self.assertIsNone(self.agent.owed)
+
+    async def test_booking_questions_and_offers_are_never_replayed(self):
+        for data in ({"pending_offer": True}, {"digits": True}, {"interruptible": True, "digits": True}):
+            await self.turn("Shall I book 10 AM Thursday.", over=True, **data)
+            self.assertIsNone(self.agent.owed)
+
+    async def test_urgent_guidance_is_said_alone(self):
+        await self.turn(VISIT, over=True, interruptible=True)
+        await self.turn("Please call 112 now.", triage=True)
+        self.assertEqual(self.said(), ["Please call 112 now."])
+        self.assertIsNone(self.agent.owed)
+
+    async def test_nothing_is_said_after_staff_take_over(self):
+        await self.turn(VISIT, over=True, interruptible=True)
+        self.agent.suspend_reception()
+        self.assertIsNone(self.agent.owed)
+
+    async def test_a_noise_that_was_not_speech_does_not_lose_the_answer(self):
+        with patch("worker.OWED_AFTER", 0.02):
+            await self.turn(VISIT, over=True, interruptible=True)
+            self.session.user_state = "listening"
+            self.agent.check_in(SimpleNamespace(new_state="listening"))
+            await asyncio.sleep(0.08)
+        self.assertEqual(self.said(), [VISIT])
+        self.assertFalse(self.agent.unheard_question)
+
+    async def test_the_late_answer_waits_for_a_caller_who_is_still_talking(self):
+        with patch("worker.OWED_AFTER", 0.02):
+            await self.turn(VISIT, over=True, interruptible=True)
+            self.agent.check_in(SimpleNamespace(new_state="listening"))
+            self.agent.check_in(SimpleNamespace(new_state="speaking"))
+            await asyncio.sleep(0.08)
+        self.assertEqual(self.said(), [])
+
+    def test_the_same_answer_is_not_said_twice(self):
+        again = "Visiting hours are from 4 to 6 p.m. Is there anything else?"
+        self.assertEqual(with_owed(VISIT, again), again)
+        hindi = "मरीज़ से मिलने का समय शाम चार से छह बजे तक है।"
+        self.assertEqual(with_owed(hindi + " और कुछ बताऊँ?", hindi), hindi)
+
+    def test_a_question_alone_is_not_replayed(self):
+        self.assertEqual(with_owed("Do you mean Dr Shah or Dr Mehta?", PARK), PARK)
+        self.assertEqual(with_owed("अस्पताल खुला है। और कुछ?", "फार्मेसी भूतल पर है।"), "अस्पताल खुला है। फार्मेसी भूतल पर है।")

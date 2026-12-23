@@ -168,7 +168,7 @@ See [the failure probes and measured limits](RELIABILITY_PASS.md).
 
 | Setting | Contract |
 |---|---|
-| `OLLAMA_URL` | `POST {url}/api/chat` with model `qwen3.5:4b`, JSON format, for intent screening and guide-passage selection. If unreachable the call fails closed to staff (`Safety screening unavailable`) and the guide abstains. |
+| `OLLAMA_URL` | `POST {url}/api/chat` with the model in `VOCURA_MODEL` (default `qwen2.5:3b`), for the urgent check, understanding the caller and wording replies. If unreachable the call fails closed to staff (`Safety screening unavailable`) and the guide abstains. |
 | `LAB_STATUS_URL`, `BILLING_STATUS_URL` (+ `_TOKEN`) | `GET {base}/{visit reference}` returns JSON with a matching `reference`, `status` and timezone-qualified `updated_at`. Lab: `Processing` or `Ready for collection`. Billing: `Processing`, `Payment due` or `Settled`. An authoritative 404 clears a cached record. |
 | `REGISTRY_SMTP_*`, `REGISTRY_MAIL_FROM` | Optional STARTTLS relay for verification and reminder email; otherwise the demo mailbox. |
 | `LIVEKIT_*`, `PUBLIC_LIVEKIT_URL` | Room tokens and participant checks (the triage monitor). |

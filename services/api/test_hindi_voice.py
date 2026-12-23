@@ -35,6 +35,10 @@ class HindiVoice(unittest.TestCase):
         self.assertEqual(self.say(later, "You: " + first + "\nCaller: शाम को?"),
                          "कल शाम 5:45 बजे का समय खाली है। क्या मैं यह समय बुक कर दूँ?")
 
+    def test_a_thank_you_before_the_time_keeps_its_space(self):
+        line = self.say("Thank you, Asha. " + OFFER.format(f"{TOMORROW:%A %B %d} at 10:00 AM") + ONE)
+        self.assertTrue(line.startswith("धन्यवाद, Asha। डॉ नेहा शाह के पास कल"), line)
+
     def test_a_doctor_who_was_only_listed_is_still_named_in_the_offer(self):
         listed = "You: Which doctor would you like in Ophthalmology: Dr Neha Shah or Dr Arjun Mehta?"
         self.assertIn("डॉ नेहा शाह", self.say(OFFER.format(f"{TOMORROW:%A %B %d} at 10:00 AM") + ONE, listed))

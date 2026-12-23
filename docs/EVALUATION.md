@@ -827,7 +827,8 @@ Known gaps, deferred during review and not fixed on this branch:
 
 ```powershell
 docker compose exec -T api python check_eval.py --output /tmp/eval.json
-docker compose exec -T api python -m unittest discover
+docker compose -f tests/remediation/eval.compose.yaml exec -T api python run_tests.py --engine unified
+docker compose -f tests/remediation/eval.compose.yaml exec -T api python run_tests.py --engine legacy
 docker compose exec -T api python check_routing.py
 docker compose exec -T api python check_restart.py
 ```

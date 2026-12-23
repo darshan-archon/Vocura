@@ -10,6 +10,7 @@ What the model may do: name one of the step's meanings, and phrase the reply. Wh
 time, a price, a name or an outcome the backend did not supply. There is no table of replies here: `EXAMPLES` teach the
 manner of speaking, and the words the caller hears are written for that caller.
 """
+import hospital_name
 import json
 import os
 import re
@@ -49,7 +50,7 @@ stop - is ending it for now: changed their mind, will ring or come some other ti
 move_visit, cancel_visit, check_visit - is really calling about a visit they already have: to move it, cancel it, or ask when it is
 talk - anything else
 
-say: one or two short spoken sentences, under 30 words. First respond to what they actually said, then ask for what is still needed in your own words. Use only what STEP says. Never give a time, price, name, place or number that is not in STEP. Never say anything is booked, registered or changed, or that you already have their number or record. No medical advice. Do not repeat a line from TALK. When meaning is yes, no, correction, repeat, later, earlier, other_day, other_doctor, no_preference, move_visit, cancel_visit or check_visit, leave say out because the desk system answers. When meaning is question, say is their question written out in full, so it makes sense without the call."""
+say: one or two short spoken sentences, under 30 words. First respond to what they actually said, then ask for what is still needed in your own words. Use only what STEP says. Never give a time, price, name, place or number that is not in STEP. Never say anything is booked, registered or changed, or that you already have their number or record. No medical advice. Do not repeat a line from TALK. When meaning is yes, no, correction, repeat, later, earlier, other_day, other_doctor, no_preference, move_visit, cancel_visit or check_visit, leave say out because the desk system answers. When meaning is question, say is their question written out in full, so it makes sense without the call.""".replace("Nivara Hospital", hospital_name.NAME)
 
 # What is true at each step, so the model can answer "whose number?" or "why?" itself.
 STEPS = {

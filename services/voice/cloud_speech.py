@@ -38,14 +38,31 @@ class Voices:
 
 
 class BothLanguages:
-    """The recogniser needs no change; the worker only has to know that switching is possible."""
+    """Hears Hindi and English at once, so a language change needs nothing. A name does.
+
+    In Hindi mode "Charan" came back as शरण ("refuge") or चरण ("feet") in three of four recordings: with no sentence
+    around it, a name is taken for the nearest Hindi word. In English mode the same recordings were all right, and
+    "मेरा नाम चरण रेड्डी है" arrives as "Mera naam Charan Reddy hai", which is how the hospital's records spell it.
+    So the recogniser listens in English mode while the question is a name, and only then: ordinary Hindi stays in its
+    own script. The family's names are NOT given to it as hints. That turned Sharan and Chetan into Charan, which is
+    the wrong patient.
+    """
+
+    def __init__(self, listeners=()):
+        self.listeners, self.names = listeners, False
 
     def set_language(self, code):
         pass
 
+    def hear_names(self, asked):
+        if asked != self.names:
+            self.names = asked
+            for listener in self.listeners:
+                listener.update_options(language="en-IN" if asked else "hi-IN")
+
 
 def speech(language, names=(), keys=None):
-    """(recogniser, speech, voices) for one call."""
+    """(recogniser, speech, voices, ears) for one call."""
     keys = sarvam_keys.in_order(keys or sarvam_keys.configured())
     listeners = [sarvam.STTRealtime(language="hi-IN", mode="codemix", model="saaras:v4", stream_type="fast", api_key=key,
                                     keyterms=hospital_words(names), vad_min_silence_ms=300) for key in keys]
@@ -69,4 +86,4 @@ def speech(language, names=(), keys=None):
         recogniser.on("stt_availability_changed", lambda event: noted(event, event.stt))
     voice = tts.FallbackAdapter([*newer, *earlier])
     voice.on("tts_availability_changed", lambda event: noted(event, event.tts))
-    return recogniser, voice, Voices(newer, earlier)
+    return recogniser, voice, Voices(newer, earlier), BothLanguages(listeners)

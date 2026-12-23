@@ -1,0 +1,51 @@
+# Start here: copy this file, name it after the hospital, and fill it in. sunrise.toml is a finished example.
+# Every SELECT must return columns with OUR names on the left of "AS"; the tables and columns are the hospital's.
+# `python check_source.py --look` lists the hospital's tables; `python check_source.py` says what is still wrong.
+name = "Name of the hospital"
+refresh_seconds = 10            # how often the hospital's records are read again
+
+[read]
+# Must have: id, name. May have: code, name_hi, location, location_hi, preparation, preparation_hi (what to do before a visit).
+departments = "SELECT dept_id AS id, dept_name AS name FROM departments"
+# Must have: id, name (as staff say it, "Dr Asha Rao"), department_id. May have: code, name_hi, qualification, room, languages, gender.
+doctors = "SELECT doctor_id AS id, doctor_name AS name, dept_id AS department_id FROM doctors"
+
+# The timetable, one of two ways. Either every bookable time is a row:
+#   must have doctor_id, starts, status; may have id, places
+slots = "SELECT slot_id AS id, doctor_id, slot_time AS starts, slot_state AS status FROM slots"
+# or each doctor has weekly hours (delete `slots` above). weekday: 1 is Monday ... 7 is Sunday; minutes is one visit's length.
+# sessions = "SELECT doctor_id, day_no AS weekday, from_time AS starts, to_time AS ends, visit_minutes AS minutes FROM weekly_hours"
+# leave = "SELECT doctor_id, leave_from AS starts, leave_to AS ends FROM doctor_leave"
+
+# Must have: id, name, phone, date_of_birth. May have: mrn (the number printed on their card), sex, language.
+patients = "SELECT patient_id AS id, full_name AS name, mobile AS phone, birth_date AS date_of_birth FROM patients"
+# Must have: id, doctor_id, starts, patient_id, status. May have: visit_type, created, token.
+appointments = "SELECT appt_id AS id, doctor_id, appt_time AS starts, patient_id, appt_state AS status FROM appointments"
+# Optional. Leave them out and callers who ask are passed to staff.
+# bills = "SELECT appt_id AS appointment_id, amount, bill_state AS status FROM bills"
+# labs = "SELECT order_id AS id, appt_id AS appointment_id, test_name AS test, order_state AS status FROM lab_orders"
+
+# Our word on the left, every way this hospital writes it on the right.
+[values.slot_status]
+open = ["OPEN"]
+booked = ["BOOKED"]
+blocked = ["BLOCKED"]
+[values.appointment_status]
+booked = ["BOOKED"]
+arrived = ["ARRIVED"]
+completed = ["DONE"]
+cancelled = ["CANCELLED"]
+no-show = ["MISSED"]
+# Also understood: visit_type (new, follow-up, referral), sex (F, M, O), gender (female, male), language (en, hi),
+# bill_status (processing, "payment due", settled), lab_status (processing, "ready for collection").
+
+# What Vocura may change. Leave one out and staff do it. A statement that changes no row counts as "that time is gone",
+# so say what must still be true (AND slot_state = 'OPEN'). Never build a statement from anything but these :names.
+[write]
+# :name :first_name :last_name :date_of_birth :sex :phone :language :now
+register = "INSERT INTO patients(full_name, mobile, birth_date) VALUES (:name, :phone, :date_of_birth)"
+# :doctor :slot :starts :ends :day :time :patient :visit_type :now
+book = "INSERT INTO appointments(doctor_id, appt_time, patient_id, appt_state) VALUES (:doctor, :starts, :patient, 'BOOKED')"
+# also :appointment :old_doctor :old_slot :old_starts
+move = "UPDATE appointments SET doctor_id = :doctor, appt_time = :starts WHERE appt_id = :appointment AND appt_state = 'BOOKED'"
+cancel = "UPDATE appointments SET appt_state = 'CANCELLED' WHERE appt_id = :appointment AND appt_state = 'BOOKED'"

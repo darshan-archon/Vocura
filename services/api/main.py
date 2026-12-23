@@ -31,6 +31,7 @@ import pager
 import call_queue
 import model_gate
 import model_memory
+import call_summary
 import calls
 import callbacks
 import day_wait
@@ -156,7 +157,7 @@ async def lifespan(app):
     jobs = [recover_calls, pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, delivery_worker]
     if hospital_link.connected():
         jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
-    threading.Thread(target=warm_model, daemon=True).start()
+    threading.Thread(target=keep_warm, daemon=True).start()
     background = asyncio.create_task(leader.run(jobs))
     try:
         yield
@@ -614,22 +615,26 @@ async def recover_calls():
 def end_call(call: UUID, body: CloseCall, response: Response):
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect() as db:
-        row = db.execute("""SELECT closed_at,channel FROM calls
+        row = db.execute("""SELECT closed_at, closed_at<now()-interval '2 minutes' FROM calls
             WHERE id=%s AND close_digest=%s FOR UPDATE""",
             (call,hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
         if not row:
             raise HTTPException(404)
-        if row[0]:
+        if row[1]:
             return {"ended":True}
-        close_locked(db, call)
+        if not row[0]:
+            close_locked(db, call)
+        # A call reception ended itself (a spoken goodbye) still owes the caller's page the final slip.
         # A fast hangup may beat the last poll. Do not let slip rendering roll back closure.
-        progress = None
+        progress = recap = None
         try:
             with db.transaction():
                 progress = call_progress(db,call)
+                lang = db.execute("SELECT language FROM calls WHERE id=%s", (call,)).fetchone()[0]
+                recap = call_summary.recap(db, call, "hi" if lang == "hi-IN" else "en")
         except Exception:
             logging.exception("Final visit slip unavailable")
-    return {"ended": True, "progress":progress}
+    return {"ended": True, "progress": progress, "recap": recap}
 
 
 @app.post("/api/calls/{call}/wait")
@@ -1065,6 +1070,19 @@ def warm_model():
         pass  # as with loading: the first real request reports the model as unavailable
 
 
+WARM_CHECK_SECONDS = 15
+
+
+def keep_warm(rounds=None):
+    """Warm now, and again whenever Ollama has lost the model: it was restarted, or it came up after this API did."""
+    warm_model()
+    while os.environ.get("VOCURA_WARM") != "0" and rounds != 0:
+        time.sleep(WARM_CHECK_SECONDS)
+        rounds = rounds and rounds - 1
+        if not model_gate.loaded():
+            warm_model()
+
+
 def booking_intent(text):
     # The time budget and the limit on parallel requests are in model_gate.py.
     # V25: one safety screen. The unified engine always uses SCREEN_POLICY, which separates an emergency from a
@@ -1264,12 +1282,12 @@ def select_doctor(db, call, words, *, availability=False):
     return None
 
 
-def offer_again(db, call, clinic, offered, lead):
+def offer_again(db, call, clinic, offered, lead, taken=()):
     """The time they said yes to is gone, or the offer ran out. Nothing is booked: say so and offer the nearest free
     times with the same doctor, which need their own yes. None when there is nothing to offer (or the older engine)."""
     if not (hospital_link.connected() and orchestrator.enabled()):
         return None
-    free = [s for s in waitlist.choices(db, clinic, None, "any", limit=400) if s >= offered]
+    free = [s for s in waitlist.to_offer(db, call, clinic, None, "any", limit=400, excluded=taken) if s >= offered]
     return steps.offer(db, call, clinic, steps.same_day(free), lead) if free else None
 
 
@@ -1859,7 +1877,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 if (ctx.expects in {"public_times", "resume_enquiry", "public_booking"} and not turn.interrupted
                         and (utterance in {"yes", "yes please", "sure", "haan", "ji", "हाँ", "हां", "जी"}
                              or unified and steps.only_agrees(turn.text)
-                             and not (ctx.expects == "public_times" and "book" in utterance))):
+                             and not (ctx.expects == "public_times" and re.search("book|बुक", utterance)))):
                     if ctx.expects == "resume_enquiry" and ctx.field == "phone" and not ctx.suspended:
                         dialogue_state.record(mode="workflow")
                         return direct_response(db, turn.call_id, raw, None, current_question=True)
@@ -1920,8 +1938,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                     if detail:
                         return detail
                 move = desk_dialogue.quick(raw, ctx)
+                # After a side question the time is read out again before a yes counts, unless that was just done and
+                # it was the only thing asked ("Which one would you like? Shall I book 10?": a yes to what?).
+                again = conversation.repeat_selection(db, turn.call_id, offered) if offered else ""
+                stated = again and previous.endswith(again) and "?" not in previous.removesuffix(again)
                 if ctx.field in {"offer", "move", "cancel"} and (
-                        move == "resume" or (desk_dialogue.after_aside(ctx, previous) and
+                        move == "resume" or (desk_dialogue.after_aside(ctx, previous) and not stated and
                         (hospital_desk.agreed(words) or words in CONFIRM or
                          (not offered and hospital_desk.change_consent(ctx.field, words))))):
                     if offered:
@@ -1964,7 +1986,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                         and hospital_desk.agreed(words)):
                     dialogue_state.aside("listen")
                     return desk_dialogue.say("how")
-                if ctx.active and ctx.field in {"confirm_name", "confirm_phone"} and (
+                asked = hospital_desk.REASK.get(ctx.field, "")
+                if ctx.active and ctx.field in {"confirm_name", "confirm_phone"} and not (
+                        # the answer to their question ended with this question, and asked nothing else
+                        not turn.interrupted and previous.endswith(asked) and "?" not in previous.removesuffix(asked)) and (
                         hospital_desk.confirms_identity(ctx.field, words)
                         and (dialogue_state.ordinary(ctx.mode) or not previous.endswith(
                             ("Is that right?", hospital_desk.REASK[ctx.field], conversation.INTERRUPTED)))):
@@ -2083,7 +2108,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     availability = AVAILABILITY.fullmatch(scheduling_words)
     booking = BOOK_COMMAND.fullmatch(scheduling_words)
     inquiry = POLITE_PREFIX.sub("",words)
-    if not paused and not unified and PUBLIC_FACILITY.fullmatch(inquiry):
+    if not paused and not (unified and hospital_link.connected()) and PUBLIC_FACILITY.fullmatch(inquiry):
         # Only a complete facility question can bypass the free-speech classifier.
         if contextual.enabled():
             line = contextual.closed_guide(db, turn, language)
@@ -2395,6 +2420,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         if not ref and hospital_link.switched_off(db):
             return request_handoff(db, turn.call_id, BOOKING_SWITCHED_OFF)
+        if not ref and db.execute("""SELECT error FROM booking_attempts WHERE call_id=%s AND coalesce(turn_id,op_id)=%s""",
+                                  (turn.call_id, turn.turn_id)).fetchone() == ("patient_double_booked",):
+            lead = "The patient already has another appointment at that time. "
+            return offer_again(db, turn.call_id, clinic, offered, lead, [offered]) or lead + "Which other time would suit you?"
         if not ref:
             return (offer_again(db, turn.call_id, clinic, offered, "I'm sorry, another patient has taken that slot. " if valid else
                                 "That took a little while, so I checked again. ")
@@ -2453,14 +2482,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         # Who the appointment is for comes first: the hospital books only for a patient on its records.
         return hospital_desk.begin(db, turn.call_id, "book")
     ensure_slots(db)
-    slots = waitlist.choices(db, clinic, day, period)
+    slots = waitlist.to_offer(db, turn.call_id, clinic, day, period)
     department, doctor = db.execute("SELECT department,clinician FROM clinics WHERE id=%s",(clinic,)).fetchone()
     if not slots and (day or period != "any"):
         # Nothing on the asked day or time of day: offer the nearest free time, the same time of day first, as a
         # receptionist would, and keep the waitlist for a caller who only wants what they asked for.
-        nearest = waitlist.choices(db, clinic, None, period, limit=1) or waitlist.choices(db, clinic, None, "any", limit=1)
-        later = connected and day and ([s for s in waitlist.choices(db, clinic, None, period, limit=80) if s.date() > day][:1]
-                                       or [s for s in waitlist.choices(db, clinic, None, "any", limit=80) if s.date() > day][:1])
+        nearest = waitlist.to_offer(db, turn.call_id, clinic, None, period, limit=1) or waitlist.to_offer(db, turn.call_id, clinic, None, "any", limit=1)
+        later = connected and day and ([s for s in waitlist.to_offer(db, turn.call_id, clinic, None, period, limit=80) if s.date() > day][:1]
+                                       or [s for s in waitlist.to_offer(db, turn.call_id, clinic, None, "any", limit=80) if s.date() > day][:1])
         if later:
             # The day the caller wanted is full: book the first free time after it as a backup and wait for their day.
             nearest = later
@@ -2714,6 +2743,9 @@ def turn_once(turn, started):
     raise need
 
 
+NAME_STAGES = ("who", "name", "confirm_name")
+
+
 def voice_controls(db, call, reply, triage, *, recovering=None):
     """Return live controls for a committed turn, including after a dropped HTTP response."""
     language, offered, stage, latest, paused = db.execute("""SELECT c.language, c.offered IS NOT NULL,
@@ -2731,6 +2763,8 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
                 "awaiting_digits":bool(digits and not paused), "triage":bool(triage)}
     if controls["awaiting_digits"] and stage in ("phone","dob","new_dob","code"):
         controls["field"] = stage       # how long to wait for the rest of a number depends on which number it is
+    if stage in NAME_STAGES and not paused:
+        controls["asks_name"] = True    # the recogniser spells names differently (cloud_speech.BothLanguages)
     if not paused and not triage:
         mode = dialogue_state.last_mode(db, call)
         if controls["awaiting_digits"] and dialogue_state.ordinary(mode):
@@ -3173,7 +3207,8 @@ def call_progress(db, call):
     if db.execute("SELECT identity_disputed FROM calls WHERE id=%s",(call,)).fetchone()[0]:
         return None
     clinic, offered, offer_until, choice, department, paused, hindi_call = db.execute("""
-        SELECT c.department || ' · ' || c.clinician,k.offered,k.offer_expires_at,
+        SELECT CASE WHEN k.language='hi-IN' THEN coalesce(c.department_hi,c.department) || ' · ' || coalesce(c.clinician_hi,c.clinician)
+                 ELSE c.department || ' · ' || c.clinician END,k.offered,k.offer_expires_at,
                k.doctor_choice, c.department, k.paused, k.language='hi-IN'
         FROM calls k LEFT JOIN clinics c ON c.id=k.clinic WHERE k.id=%s""", (call,)).fetchone() or (None,) * 7
     selection = None
@@ -3189,11 +3224,13 @@ def call_progress(db, call):
                 selection["labels"] = [VALUES.get(name, name) for name in names]
     intake = db.execute("""SELECT stage,preferred_name,visit_type,arrival_support,'D-' || draft_no FROM intake
         WHERE call_id=%s OR handling_call=%s ORDER BY (handling_call=%s) DESC LIMIT 1""", (call, call, call)).fetchone()
-    booking = db.execute("""SELECT b.ref,b.starts,b.cancelled_at IS NOT NULL,b.visit_type,c.department || ' · ' || c.clinician,
-            p.patient_no FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
+    booking = db.execute("""SELECT b.ref,b.starts,b.cancelled_at IS NOT NULL,b.visit_type,
+            CASE WHEN %s THEN coalesce(c.department_hi,c.department) || ' · ' || coalesce(c.clinician_hi,c.clinician)
+              ELSE c.department || ' · ' || c.clinician END,
+            p.patient_no,CASE WHEN %s THEN coalesce(c.location_hi,c.location) ELSE c.location END FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
             LEFT JOIN demo_patients p ON p.origin_call=b.call_id
         WHERE b.call_id=%s OR b.call_id=(SELECT call_id FROM intake WHERE handling_call=%s)
-        ORDER BY (b.cancelled_at IS NULL) DESC,b.starts DESC LIMIT 1""", (call, call)).fetchone()
+        ORDER BY (b.cancelled_at IS NULL) DESC,b.starts DESC LIMIT 1""", (bool(hindi_call), bool(hindi_call), call, call)).fetchone()
     change = db.execute("""SELECT r.target_ref,r.new_slot,r.offer_valid_until,
             (SELECT new_slot FROM appointment_changes a WHERE a.call_id=r.call_id ORDER BY new_slot DESC LIMIT 1)
         FROM return_sessions r WHERE r.call_id=%s""", (call,)).fetchone()
@@ -3201,7 +3238,7 @@ def call_progress(db, call):
     changed = db.execute("""SELECT change_ref,changed_to,cancelled FROM hospital_sessions
         WHERE call_id=%s AND change_ref IS NOT NULL""",(call,)).fetchone()
     if changed:
-        booking = (changed[0],changed[1],changed[2],None,None,None)
+        booking = (changed[0],changed[1],changed[2],None,None,None,None)
         clinic,offered,change = None,None,None
     live_offer = offered if offered and offer_until and offer_until > datetime.now(timezone.utc) else None
     return {
@@ -3213,7 +3250,7 @@ def call_progress(db, call):
                    "draft": intake[4]} if intake else None,
         "offer": iso(live_offer),
         "booking": {"reference": booking[0], "slot": iso(booking[1]), "cancelled": booking[2], "visitType": booking[3],
-                    "clinic": booking[4], "patient": booking[5]} if booking else None,
+                    "clinic": booking[4], "patient": booking[5], "place": booking[6]} if booking else None,
         "change": {"reference": change[0], "proposed": iso(change[1]), "changedTo": iso(change[3])}
                   if change and change[0] else None,
     }
@@ -3315,6 +3352,8 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
             state["conversational"] = True
         if digits and stage in ("phone","dob","new_dob","code"):
             state["field"] = stage
+        if stage in NAME_STAGES:
+            state["asks_name"] = True
         return {**state, "awaiting_digits":digits, "cloudAllowed":bool(active and not private and state["phase"] is None)}
 
 

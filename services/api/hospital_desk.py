@@ -274,7 +274,8 @@ def date_of_birth(words, today=None):
 
 
 NAME_LEAD = re.compile(r"^(?:no|nahi|नहीं)?,?\s*(?:call me|my name is|the name is|name is|her name is|his name is|"
-                       r"the patient is|it'?s|it is|मेरा नाम|उनका नाम|मरीज का नाम|नाम)\s+", re.IGNORECASE)
+                       r"the patient is|it'?s|it is|(?:mera|unka|uska|patient ka|mareez ka|mariz ka) (?:poora |pura )?naam|"
+                       r"naam|मेरा नाम|उनका नाम|मरीज का नाम|नाम)\s+", re.IGNORECASE)
 
 
 # A clinician's title is ambiguous during both initial entry and correction.
@@ -287,7 +288,7 @@ def full_name(words):
     text = NAME_LEAD.sub("", words.strip())
     if CLINICIAN_TITLE.match(text):
         return None
-    text = re.sub(r"\s+(?:है|हैं|please)$", "", text)
+    text = re.sub(r"\s+(?:है|हैं|hai|hain|please)$", "", text, flags=re.I)
     parts = text.split()
     if not 1 <= len(parts) <= 4 or any(
             unicodedata.category(c)[0] not in "LM" and c not in "'-." for part in parts for c in part):
@@ -428,10 +429,10 @@ def only_a_name(words, heard):
     if not full_name(words):
         return False
     led = bool(NAME_LEAD.match(words.strip()))
-    rest = re.sub(r"\s+(?:है|हैं|please)$", "", NAME_LEAD.sub("", words.strip())).split()
+    rest = re.sub(r"\s+(?:है|हैं|hai|hain|please)$", "", NAME_LEAD.sub("", words.strip()), flags=re.I).split()
     if any(natural.fold(word) in natural.QUESTION_VOCAB for word in rest):
         return False
-    said = re.sub(r"\s+(?:है|हैं|please)$", "", NAME_LEAD.sub("", re.sub(r"[^\w\s'.-]", " ", heard).strip()), flags=re.I).split()
+    said = re.sub(r"\s+(?:है|हैं|hai|hain|please)$", "", NAME_LEAD.sub("", re.sub(r"[^\w\s'.-]", " ", heard).strip()), flags=re.I).split()
     if any(re.search(r"[\u0900-\u097f]", word) for word in rest):
         return led
     return (led or len(rest) >= 2) and len(said) == len(rest) and all(word[:1].isupper() for word in said)
@@ -633,11 +634,26 @@ def converse(db, call_turn, words, language, handoff, row):
                 # Looking up private records never implies consent to create one.
                 save(db, call, stage="failed")
                 return handoff(db, call, "Patient record not matched")
-            save(db, call, stage="name", candidates=[])
-            return "I could not find a patient record with that number. I can register the patient now. " + ASK_NAME
+            import steps
+            said = steps.named_so_far(db, call)      # "it is for Charan", said before we asked
+            new = "I could not find a patient record with that number. I can register the patient now. "
+            if said and re.search(r"[\u0900-\u097f]", said):
+                save(db, call, stage="name", candidates=[])      # records are kept in English letters: hear it once more
+                return new + f"What is {said}'s full name?"
+            if said and " " in said:
+                save(db, call, stage="confirm_name", candidates=[], name=said)
+                return new + f"I have the name as {said}. Is that right?"
+            save(db, call, stage="name", candidates=[], name=said)
+            return new + (f"What is {said}'s last name?" if said else ASK_NAME)
         if len(found) == 1:
             save(db, call, stage="dob", candidates=found, patient=found[0]["id"])
             return (NEW_HINT if purpose == "book" else "Thank you. ") + ASK_DOB
+        import steps
+        said = steps.named_so_far(db, call)
+        chosen = match_name(natural.fold(said), found) if said else None
+        if chosen:                      # they have already said who it is for; the date of birth still has to match
+            save(db, call, stage="dob", candidates=found, patient=chosen)
+            return "Thank you. " + ASK_DOB
         save(db, call, stage="who", candidates=found)
         lead = "Who is the appointment for? " if purpose == "book" else "Who are you calling about? "
         return "There is more than one patient on this number. " + lead + ASK_WHO
@@ -836,6 +852,25 @@ def checked_visit(db, call, previous, language, *, location, prepare):
     return current
 
 
+def visit_on_call(db, call):
+    """The visit this call has booked or has just looked up, as the hospital holds it now: (clinic id, doctor, start).
+
+    None when there is none, or when it is no longer certain whose it is; empty when the hospital no longer shows it.
+    A visit that was only looked up counts for three minutes, as in checked_visit."""
+    row = db.execute("""SELECT c.his_patient, b.his_appointment FROM calls c LEFT JOIN hospital_sessions h ON h.call_id=c.id
+        LEFT JOIN bookings b ON b.call_id=c.id AND b.cancelled_at IS NULL
+        WHERE c.id=%s AND c.his_patient IS NOT NULL AND NOT c.identity_disputed
+        AND (h.call_id IS NULL OR h.stage='done' AND h.patient=c.his_patient)
+        AND (b.his_appointment IS NOT NULL OR h.purpose='check' AND h.updated_at > now()-interval '3 minutes')
+        ORDER BY b.his_appointment DESC NULLS LAST LIMIT 1""",
+                     (call,)).fetchone()
+    if not row:
+        return None
+    found = [a for a in upcoming(row[0]) if row[1] in (None, a["id"])]
+    clinic = clinic_of(db, found[0]) if found else None
+    return (clinic[0], clinic[2], starts(found[0])) if clinic else ()
+
+
 def visit_day(db, doctor, language):
     """Where to go and how to prepare, as the hospital publishes it for the doctor's department."""
     row = db.execute("SELECT location, preparation, preparation_hi FROM clinics WHERE his_doctor=%s", (doctor,)).fetchone()
@@ -977,8 +1012,8 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
         save(db, call, stage="move", new_slot=None)
         return (f"Please name a doctor in {department}: {doctor_choice.listing(group)}. "
                 "Say speak to staff to change departments.")
-    choices = (waitlist.choices(db, clinic, day, period or "any", limit=1)
-               or waitlist.choices(db, clinic, None, period or "any", limit=1))
+    choices = (waitlist.to_offer(db, call, clinic, day, period or "any", limit=1)
+               or waitlist.to_offer(db, call, clinic, None, period or "any", limit=1))
     if not choices:
         save(db, call, stage="move", new_slot=None)
         return (f"There is no other free time with {selected[2]} in the next three weeks. "

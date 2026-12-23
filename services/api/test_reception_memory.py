@@ -30,11 +30,11 @@ class Conversation(ConnectedCase):
                                (self.call,)).fetchone()
 
     def test_navigation_context_and_qualified_warnings(self):
-        self.intent.return_value = "staff"
+        self.intent.return_value = "other"
         with patch("model_gate.chat",side_effect=ValueError):
             for text in ("I'm new to registration and really lost","I am new to this and completely lost"):
                 self.assertFalse(self.spoken(text)["triage"])
-        self.intent.assert_not_called()
+        self.intent.return_value = "staff"
         self.assertTrue(self.spoken("I'm new to this and completely lost and I feel strange")["triage"])
 
     def test_indirect_withdrawal_is_not_a_request_for_typing(self):
@@ -230,7 +230,7 @@ class Conversation(ConnectedCase):
 
     def test_refusal_during_planning_never_covers_warning(self):
         self.spoken("Book an appointment")
-        self.intent.side_effect = AssertionError("Complete privacy objection")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.spoken("I don't feel comfortable reading that out")
         self.assertTrue(self.last()["suspended"])
         self.assertEqual(self.last()["memory"]["facts"]["call.collection"]["status"], "suspended")

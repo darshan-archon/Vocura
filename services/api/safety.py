@@ -35,6 +35,7 @@ SPEAK_TO_PERSON = re.compile(
     r"(?:speak|talk|connect|transfer|put me through|get me)\b.{0,25}?" + _PERSON +
     r"|" + _PERSON + r"(?: wale| wali| वाले| वाली| के)?(?: se| से)(?: सीधे| सीधा| seedhe| seedha)? "
     r"(?:बात|मिला|मिलवा|जोड़|baat|mila|milwa|jod)"
+    r"|(?:can|could|may|let|have|get)\b.{0,12}?(?:someone|somebody|anyone|a person|a nurse|a doctor) (?:to )?(?:talk|speak)\b"
     r"|(?:not|nahi|nahin|नहीं)\s+(?:a |an |to a |to an |with a )?(?:machine|robot|bot|computer)"
     r"|(?:machine|robot|bot|मशीन|रोबोट|कंप्यूटर)(?: se| से)? (?:nahi|nahin|नहीं)")
 _NO_PERSON = re.compile(r"(?:don't|do not|no need to|not going to|won't|never) (?:need to |want to )?(?:speak|talk)|"

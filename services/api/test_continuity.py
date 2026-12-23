@@ -38,7 +38,7 @@ class ContinuityTests(ConnectedCase):
         self.assertIn("last 5", self.spoken("back to booking")["reply"])
 
     def test_earlier_question_is_distinct_from_last_across_subjects(self):
-        self.intent.side_effect = AssertionError("closed read should not need a screen")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for question, fragment in [
                 ("Can I ask about paying?", "UPI"), ("insurance", "insurance desk"),
                 ("can you go over the previous one again", "UPI"),
@@ -67,7 +67,7 @@ class ContinuityTests(ConnectedCase):
             reply = self.spoken(phrase)
             self.assertIn("general questions", reply["reply"])
             self.assertTrue(self.last()["suspended"])
-            self.assertFalse(self.last()["dispatch"])
+            self.assertLessEqual({d["purpose"] for d in self.last()["dispatch"]}, {"intent"})  # only the safety screen
             self.assertEqual(self.draft(), ("phone", "98765", 0))
         self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
         self.assertTrue(self.spoken("Give me time before sharing my number I can't breathe")["triage"])
@@ -149,7 +149,7 @@ class ContinuityTests(ConnectedCase):
     def test_process_followup_never_spends_consent_or_a_verification_attempt(self):
         self.spoken("98765")
         self.spoken("I need a moment to think about sharing my details")
-        self.intent.side_effect = AssertionError("closed process question")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         for text in ["what was that first step again", "remind me of the next step for booking"]:
             reply = self.spoken(text)["reply"]
             self.assertNotIn("digits", reply)

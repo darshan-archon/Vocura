@@ -26,7 +26,11 @@ def ensure_slots(db):
 
 
 def refresh(db):
-    # Serialize allocation with every booking or rescheduling claim in this small demo.
+    if hospital_link.connected() and not db.execute("SELECT 1 FROM appointment_waitlist LIMIT 1").fetchone():
+        return      # this list belongs to the built-in demo schedule; a hospital's waiting list is day_wait
+    # Serialize allocation with every booking or rescheduling claim in this small demo. The event lock (audit.record)
+    # comes first: a turn that has written an event and one that is here would otherwise wait for each other.
+    db.execute("SELECT pg_advisory_xact_lock(870042)")
     db.execute("LOCK TABLE appointment_waitlist IN SHARE ROW EXCLUSIVE MODE")
     db.execute("""DELETE FROM appointment_waitlist w WHERE
         EXISTS(SELECT 1 FROM demo_patients p JOIN bookings b ON b.call_id=p.origin_call
@@ -54,6 +58,14 @@ def choices(db, clinic, day, period, limit=3, excluded=()):
         AND NOT (s.starts=ANY(%s::timestamp[]))
         ORDER BY s.starts LIMIT %s""", (clinic, day, day, period, period, list(excluded), limit)).fetchall()
     return [row[0] for row in rows]
+
+
+def to_offer(db, call, clinic, day, period, limit=3, excluded=()):
+    """The times to offer this caller: free ones that nobody else is deciding on at this moment, so that two callers are
+    not promised the same one. When there is no other, it is offered all the same and the first yes gets it."""
+    held = [row[0] for row in db.execute("""SELECT offered FROM calls WHERE clinic=%s AND id<>%s AND offered IS NOT NULL
+        AND offer_expires_at>clock_timestamp() AND closed_at IS NULL""", (clinic, call))]
+    return (held and choices(db, clinic, day, period, limit, [*excluded, *held])) or choices(db, clinic, day, period, limit, excluded)
 
 
 def entry(db, patient):
@@ -113,7 +125,7 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
     """Book `slot` in `clinic`, or in the clinic of waitlist offer `offer_id`. A time alone is not a slot."""
     if clinic is None and offer_id is None:
         raise ValueError("a booking needs its clinic or a waitlist offer")
-    reference = "V-" + uuid4().hex[:10].upper()
+    reference, why = "V-" + uuid4().hex[:10].upper(), []
 
     def insert():
         row = db.execute("""INSERT INTO bookings(ref,call_id,clinic,starts,visit_type)
@@ -139,12 +151,15 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
                 return row and row[0]
         except hospital_link.Refused as refused:
             hospital_link.refused(db, clinic, slot, refused.error)
+            why.append(refused.error)
         except hospital_link.Disabled:
             hospital_link.mark_off(db)
         return None
 
     op = op or uuid4()
     saved = attempt(db, op, call or owner, kind, slot, write)
+    if why:
+        db.execute("UPDATE booking_attempts SET error=%s WHERE call_id=%s AND coalesce(turn_id,op_id)=%s", (why[0], call or owner, op))
     if saved:
         db.execute("INSERT INTO events(ref) VALUES (%s)", (reference,))
         notify(db, op, call or owner, kind, reference, slot, "Confirmation")

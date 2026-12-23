@@ -2,7 +2,7 @@
 // a hospital. Every signed-in member of staff gets the same desk. Checks the pages in the top menu, names and MRNs instead of
 // call ids, the urgent band with what the caller said and its accept button, a call another desk has taken, call controls
 // for everyone, hung-up callers kept out of the waiting list, the call history with a transcript in order, messages that
-// go out on their own with a pause per kind, the appointment book laid out as time by doctor, old bookmarks, a
+// go out on their own with a pause per kind, the appointments as a card per doctor, the written summary of a call, old bookmarks, a
 // supervision 409 alert, the call details drawer, and no sideways scroll at phone width. Set SHOT_DIR to also write
 // screenshots.
 import assert from 'node:assert/strict'
@@ -37,7 +37,7 @@ function handoffs(takenBy) {
   ]
 }
 const day = (date, now) => ({day: date, now, doctors: [{id: 1, code: 'AR', name: 'Dr Anil Rao', room: 'A-04', department: 'General Medicine',
-  department_code: 'GM', slots: [
+  department_code: 'general', slots: [
     {id: 11, starts: date + 'T09:30', status: 'booked', appointment: {id: 501, reference: 'APT-501', status: 'booked', visit_type: 'new',
       source: 'voice reception', token: null, patient: sunita}},
     {id: 12, starts: date + 'T09:45', status: 'open', appointment: null},
@@ -47,11 +47,13 @@ const message = {id: 7, kind: 'reminder', reference: 'APT-501', patient: 311, na
   body: 'Nivara Hospital: Reminder: your appointment with Dr Anil Rao is tomorrow at 9:30 am.', decidedBy: null, decidedAt: null, problem: null}
 const rules = paused => ['reminder', 'after-visit', 'missed-visit'].map(kind => ({kind, paused: paused.includes(kind), changedBy: null, changedAt: null}))
 const callItem = {call: callA, at: ago(600), seconds: 74, live: false, language: 'en', channel: 'web', patient: sunita,
-  asked: 'Book a general medicine visit', outcome: 'Booked', tone: 'done', flags: [], handledBy: 'Vocura', reason: null,
+  asked: 'Book a general medicine visit', summary: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', todo: false, outcome: 'Booked', tone: 'done', flags: [], handledBy: 'Vocura', reason: null,
   turns: 3, instant: 1, ms: 900}
 const history = {calls: [callItem], unanswered: [{call: callA, at: ago(500), said: 'Is there an ATM?'}],
   today: {calls: 1, byVocura: 1, booked: 1, answered: 0, toStaff: 0, urgent: 0, unanswered: 1, hindi: 0, answerMs: 900, byHour: [{hour: 9, calls: 1}]}}
-const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en', channel: 'web', patient: sunita, recorded: true, lines: [
+const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en', channel: 'web', patient: sunita, recorded: true,
+  summary: {wanted: 'Wanted to book a visit.', did: [{text: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', kind: 'done'}],
+    next: {text: 'They come in on Fri 18 Dec, 9:30 am. A reminder goes out the day before.', todo: false}}, lines: [
   {at: ago(598), who: 'caller', text: 'I want to see a general medicine doctor.'},
   {at: ago(596), who: 'vocura', text: 'The next opening is Friday at 9:30 am with Dr Anil Rao. Shall I book it?', instant: false, ms: 1400},
   {at: ago(590), who: 'caller', text: 'Yes please.'},
@@ -148,7 +150,10 @@ try {
     for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.hlist .hcard.urgent')
-    await page.locator('.so-far').getByText('Appointments booked').waitFor()
+    await page.locator('.glance').getByText('visit booked by phone today').waitFor()
+    // Each finished call is one plain line on the home page; the bars nobody could read are gone.
+    await page.locator('.latest').getByText('Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am').waitFor()
+    assert.equal(await page.locator('.day-strip').count(), 0, 'no bar strips')
     assert.equal(await page.locator('.urgent-band').count(),0,'single live queue')
     assert.equal(await page.locator('.calllist [data-call="' + urgent + '"]').count(),0)
     assert.equal(await page.getByRole('button',{name:'Accept and talk'}).count(),1)
@@ -215,6 +220,11 @@ try {
     await page.getByText('“Is there an ATM?”').waitFor()
     await page.getByRole('tab', {name: 'All calls'}).click()
     await page.locator('.call-line').filter({hasText: 'Sunita Patel'}).getByRole('button').click()
+    // The written summary comes first: what they wanted, what happened, what is next.
+    const sum = page.locator('.transcript .call-sum')
+    await sum.getByText('Wanted to book a visit.').waitFor()
+    await sum.getByText('Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am').waitFor()
+    await sum.getByText(/They come in on Fri 18 Dec/).waitFor()
     const said = page.locator('.transcript .convo > li')
     await said.filter({hasText: 'Your appointment is confirmed.'}).waitFor()
     const order = await said.evaluateAll(items => items.map(item => item.className))
@@ -235,24 +245,29 @@ try {
     await page.getByText('Reminder messages are paused.').waitFor()
     assert.deepEqual(paused, ['reminder'])
 
-    // The book reads like the hospital's: time down the side, a column per doctor, name, MRN and visit type in the cell.
+    // Appointments: a card per doctor with each visit in order, and free times next to each other as one line.
     await nav.getByRole('link', {name: 'Appointments'}).click()
     await page.locator('.urgent-band').getByRole('button', {name:'Accept and talk'}).waitFor()
     assert.equal(await page.getByRole('button',{name:'Accept and talk'}).count(),1)
     await page.getByRole('heading', {level: 1, name: 'Appointments'}).waitFor()
-    const book = page.locator('table.book')
-    await book.getByRole('columnheader', {name: /Dr Anil Rao/}).waitFor()
-    await book.getByRole('rowheader', {name: '9:30 am'}).waitFor()
+    const room = page.locator('.room').filter({hasText: 'Dr Anil Rao'})
+    await room.getByText('General Medicine, room A-04').waitFor()
     assert.equal(await page.getByText(/Booked by Vocura|by Vocura/).count(), 0, 'no who-booked wording')
-    const cell = book.locator('td.taken').filter({hasText: 'Sunita Patel'})
-    await cell.getByText('Sunita Patel').waitFor()
-    await cell.getByText(/^New.*, MRN 2410311$/).waitFor()
-    await book.locator('td.blocked').first().waitFor()
+    const cell = room.locator('li').filter({hasText: 'Sunita Patel'})
+    await cell.getByText('9:30 am').waitFor()
+    await cell.getByText('New patient').waitFor()
+    await room.locator('.gap.free').getByText('9:45 am').waitFor()
+    await room.locator('.gap.away').getByText('Not available').waitFor()
+    await page.getByRole('radio', {name: 'By time'}).check({force: true})
+    await page.locator('.visit-list').getByText('MRN 2410311').waitFor()
+    await page.getByRole('radio', {name: 'By doctor'}).check({force: true})
     if (shots) await page.screenshot({path: shots + '/desk-appointments.png', fullPage: true})
     // The patient's record lists their calls, each a link back to its transcript.
     await cell.getByRole('button').click()
     const details = page.getByRole('dialog', {name: 'Patient details'})
     await details.getByText('MRN 2410311').first().waitFor()
+    await details.getByText('Reminder goes out by itself').waitFor()
+    await details.getByText('Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am').waitFor()
     await details.getByRole('button', {name: 'Read the call'}).click()
     assert.equal(await details.count(), 0, 'reading the call closes the patient details')
     await page.locator('.transcript').getByText('Your appointment is confirmed.').waitFor()

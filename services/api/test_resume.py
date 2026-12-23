@@ -112,9 +112,9 @@ class ResumeTests(ReceptionApiCase):
         self.assertIn("no saved intake", self.redeem(grant))
 
     def test_exact_resume_is_local_and_mixed_distress_is_screened(self):
-        self.intent.reset_mock()
+        self.intent.return_value = "other"
         self.new_call()
-        self.intent.assert_not_called()
+        self.intent.reset_mock()
         self.intent.return_value = "staff"
         self.turn("Resume my intake but something feels very wrong")
         self.intent.assert_called_once()

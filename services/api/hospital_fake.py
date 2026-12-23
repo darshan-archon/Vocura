@@ -194,6 +194,11 @@ class Hospital:
             q = query["q"].lower()
             return self.reply(200, [self.card(p["id"]) for p in self.patients.values()
                                     if q in p["full_name"].lower() or q == p["mrn"] or p["phone"].endswith(q)])
+        if path == "/patients/names":
+            self.name_lists = getattr(self, "name_lists", 0) + 1
+            wanted = {int(i) for i in query["ids"].split(",")}
+            return self.reply(200, [{"id": p["id"], "name": p["full_name"], "mrn": p["mrn"]}
+                                    for p in self.patients.values() if p["id"] in wanted])
         if parts[0] == "patients" and len(parts) == 2:
             patient = int(parts[1])
             if patient not in self.patients:

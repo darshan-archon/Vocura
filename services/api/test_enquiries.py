@@ -10,6 +10,9 @@ import test_hospital_desk
 from test_hospital_link import ConnectedCase, SERVICE
 
 
+UNIFIED = test_hospital_desk.UNIFIED
+
+
 class EnquiryTests(ConnectedCase):
     spoken = test_hospital_desk.VoiceJourneyTests.spoken
 
@@ -39,18 +42,19 @@ class EnquiryTests(ConnectedCase):
         self.spoken("I need an appointment for my father")
         self.spoken("98765")
         before = self.one("SELECT clinic,doctor_choice,preferred_date,period,offered FROM calls WHERE id=%s")
-        self.intent.side_effect = AssertionError("complete public question")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.assertIn("Iyer", self.spoken("Who is in General Medicine?")["reply"])
         morning = self.spoken("Is Dr Rao available tomorrow morning?")
-        self.assertIn("09:30 AM", morning["reply"])
-        self.assertIn("Nothing is reserved", morning["reply"])
+        self.assertRegex(morning["reply"], "(?i)0?9:30 a\\.?m")
+        self.assertFalse(self.one("SELECT offered FROM calls WHERE id=%s")[0])
+        self.assertNotRegex(morning["reply"], "(?i)confirmed|(?<!not )booked|(?<!is )reserved")
         self.assertTrue(morning["conversational"])
         self.assertTrue(morning["interruptible"])
         self.assertTrue(morning["awaiting_digits"])
         self.assertIn("photo ID", self.spoken("What should I bring?")["reply"])
         other = self.spoken("And that doctor in the afternoon?")
         self.assertIn("Dr Anil Rao", other["reply"])
-        self.assertIn("04:00 PM", other["reply"])
+        self.assertRegex(other["reply"], "(?i)0?4(?::00)? p\\.?m")
         self.assertEqual(self.draft(), ("phone", "98765", 0))
         self.assertEqual(before, self.one("SELECT clinic,doctor_choice,preferred_date,period,offered FROM calls WHERE id=%s"))
         self.assertEqual(self.meta()["party"], "father")
@@ -195,10 +199,15 @@ class EnquiryTests(ConnectedCase):
         self.spoken("Which I doctors are available tomorrow morning?")
         self.assertEqual(self.meta()["presented"], ["h-shah", "h-mehta"])
         self.assertIn("Mehta", self.spoken("second one")["reply"])
-        self.assertIsNone(self.draft())
+        if UNIFIED:     # picking one of the times read out starts the booking, and asks who it is for
+            self.assertEqual(self.draft(), ("phone", None, 0))
+            self.assertIsNone(self.one("SELECT offered FROM calls WHERE id=%s")[0])
+        else:
+            self.assertIsNone(self.draft())
         self.new_call(patient=False)
         self.spoken("Can I check which doctors are available tomorrow morning?")
-        self.assertNotEqual(self.meta()["enquiry"]["clinics"], ["h-shah", "h-mehta"])
+        self.assertNotEqual((self.meta().get("enquiry") or {}).get("clinics"), ["h-shah", "h-mehta"])
+        self.assertNotEqual(self.meta().get("presented"), ["h-shah", "h-mehta"])
 
     def test_paused_browse_selection_is_bound_to_an_uninterrupted_consent(self):
         self.spoken("book an appointment")
@@ -223,12 +232,15 @@ class EnquiryTests(ConnectedCase):
         self.spoken("book an appointment")
         self.spoken("98765")
         self.spoken("What should I bring?")
-        self.assertIn("health concern", self.spoken("What about paying?")["reply"])
-        self.assertEqual(self.meta()["expects"], "health_or_payment")
-        self.assertIn("UPI", self.spoken("I meant payment.")["reply"])
+        if UNIFIED:     # after "what should I bring?" the unified engine hears a question about paying
+            self.assertIn("UPI", self.spoken("What about paying?")["reply"])
+        else:
+            self.assertIn("health concern", self.spoken("What about paying?")["reply"])
+            self.assertEqual(self.meta()["expects"], "health_or_payment")
+            self.assertIn("UPI", self.spoken("I meant payment.")["reply"])
         self.assertEqual(self.draft(), ("phone", "98765", 0))
         self.assertIn("UPI", self.typed("What about paying?")["reply"])
-        self.assertIn("health concern", self.spoken("How about pay?")["reply"])
+        self.assertIn("UPI" if UNIFIED else "health concern", self.spoken("How about pay?")["reply"])
         self.assertTrue(self.spoken("I have chest pain")["triage"])
         self.assertTrue(self.transfer()["urgentRecorded"])
 
@@ -251,7 +263,7 @@ class EnquiryTests(ConnectedCase):
             self.assertEqual(self.meta()["topics"], ["consultation_fee"])
             self.assertTrue(self.meta()["sources"])
         self.assertNotIn("500", self.spoken("What are the parking charges?")["reply"])
-        self.assertIn("welcome", self.typed("Okay thanks")["reply"])
+        self.assertIn("last 5 digits" if UNIFIED else "welcome", self.typed("Okay thanks")["reply"])
         self.assertEqual(self.draft(), ("phone", "98765", 0))
         self.assertTrue(self.spoken("Thanks, my chest hurts")["triage"])
 

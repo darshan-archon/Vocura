@@ -11,12 +11,13 @@ import httpx
 import dialogue_state as state
 import model_gate
 import steps
-from test_hospital_link import ConnectedCase
+from test_hospital_link import SERVICE, ConnectedCase
 
 
 class WrongModel(ConnectedCase):
     def setUp(self):
         super().setUp()
+        self.db.execute("UPDATE calls SET offered=NULL")     # nobody else is choosing a time in these tests
         self.enterContext(patch.dict(os.environ, VOCURA_CONVERSATION_ENGINE="unified", VOCURA_LISTEN="model", VOCURA_SPEAK="off",
                                                MAX_ACTIVE_CALLS="200", MAX_CALLS_PER_MINUTE="200"))
         self.enterContext(patch("model_gate.chat", side_effect=model_gate.Unavailable("no other model in this test")))
@@ -48,7 +49,7 @@ class WrongModel(ConnectedCase):
         return phone
 
     def test_a_wrong_yes_never_books(self):
-        for text in ("I'm still thinking it over", "how much was that again", "yes but let me ask my wife first",
+        for text in ("I'm still thinking it over", "yes but let me ask my wife first",
                      "my wife said no to that", "that is a strange time"):
             with self.subTest(text=text):
                 self.offer()
@@ -57,6 +58,12 @@ class WrongModel(ConnectedCase):
                 self.turn(text)
                 self.assertTrue(self.listener.called, "the model was not asked, so this proves nothing")
                 self.assertEqual(self.booked(), 0)
+
+    def test_asking_the_price_never_books(self):
+        self.offer()
+        self.hears("yes")
+        self.assertIn("rupees", self.turn("how much was that again"))
+        self.assertEqual(self.booked(), 0)
 
     def test_sooner_never_means_later(self):
         self.offer()
@@ -139,6 +146,37 @@ class WrongModel(ConnectedCase):
         self.assertIn("checked again", reply)
         self.assertEqual(self.booked(), 0)
         self.assertEqual(self.offered()[1], held)
+
+    def reply_data(self, text):
+        return self.client.post("/internal/turn", headers=SERVICE, json={
+            "call_id": self.call, "turn_id": str(uuid4()), "text": text, "bilingual": True}).json()
+
+    def test_the_recogniser_is_told_when_a_name_is_being_asked(self):
+        for language in ("en-IN", "hi-IN"):
+            with self.subTest(language=language):
+                self.new_call(language, patient=False)
+                phone = "98" + str(uuid4().int)[:8]
+                for name in ("Charan Reddy", "Asha Reddy"):
+                    self.hospital.register(name, "1985-04-02", phone)
+                self.turn("book an appointment")
+                self.assertNotIn("asks_name", self.reply_data(phone))
+                self.assertTrue(self.reply_data("yes")["asks_name"])
+                state = self.client.get(f"/internal/calls/{self.call}/transfer", headers=SERVICE).json()
+                self.assertTrue(state["asks_name"])
+                self.assertEqual(self.stage()[0], "who")
+                # what the recogniser now sends for "यह चरण के लिए है" and "It is for Charan"
+                self.assertNotIn("asks_name", self.reply_data("Charan." if language == "hi-IN" else "It is for Charan."))
+                self.assertEqual(self.stage()[0], "dob")
+
+    def test_a_hindi_caller_is_registered_under_a_name_staff_can_read(self):
+        self.new_call("hi-IN", patient=False)
+        self.turn("book an appointment")
+        self.turn("98" + str(uuid4().int)[:8])
+        self.turn("haan")
+        self.assertEqual(self.stage()[0], "name")
+        self.turn("Mera naam Charan Reddy hai.")
+        self.assertEqual(self.db.execute("SELECT stage, name FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone(),
+                         ("confirm_name", "Charan Reddy"))
 
     def test_a_pause_is_not_the_end(self):
         self.asked_for_number()

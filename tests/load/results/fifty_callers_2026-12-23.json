@@ -1,0 +1,2413 @@
+{
+ "report": {
+  "callers": 50,
+  "pause": 4.0,
+  "lasted": 35.3,
+  "booked": 50,
+  "finished": 50,
+  "told_booked_but_not": 0,
+  "wrong_patient": 0,
+  "more_than_one": 0,
+  "times_given_twice": 0,
+  "sent_to_staff": 0,
+  "callers_with_problems": 0,
+  "turns": 315,
+  "reply_seconds": {
+   "half": 0.16,
+   "p95": 1.25,
+   "worst": 4.03
+  }
+ },
+ "callers": [
+  {
+   "caller": 0,
+   "patient": 135,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.9,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "What should I bring?",
+     0.07,
+     200,
+     "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit"
+    ],
+    [
+     "yes",
+     0.22,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.25,
+     200,
+     "Thank you, Rekha. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.4,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 10:00 AM. I also have 10:45 AM and 11:30 "
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 10:00 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "5f37c0df-a85a-41cb-9dfa-bea172f8c7e3",
+   "finished": true
+  },
+  {
+   "caller": 1,
+   "patient": 148,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.65,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     1.19,
+     200,
+     "Thank you, Tarun. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.16,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 11:00 AM. I also have 12:00 PM and 12:45"
+    ],
+    [
+     "yes",
+     0.65,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 11:00 AM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "2b950a5f-f71a-450a-b6c6-8162404104ec",
+   "finished": true
+  },
+  {
+   "caller": 2,
+   "patient": 221,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.08,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.9,
+     200,
+     "Sure, what's the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.23,
+     200,
+     "Thank you, Sameer. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.16,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 12:30 PM. I also have 4:00 PM and 4:45 P"
+    ],
+    [
+     "yes",
+     0.86,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 12:30 PM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "cb91b344-f74d-4e9c-8639-c0582e31cc98",
+   "finished": true
+  },
+  {
+   "caller": 3,
+   "patient": 272,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.42,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "Is there parking?",
+     0.08,
+     200,
+     "Visitor parking is outside the main lobby. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.49,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.3,
+     200,
+     "Thank you, Mohit. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     4.03,
+     200,
+     "Another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday, December 31 at 11:45 AM. I also have 12:30 PM. Shall I book the fi"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 11:45 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "3cc226c0-2e19-4774-b218-648aeb7f3ce2",
+   "finished": true
+  },
+  {
+   "caller": 4,
+   "patient": 274,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.87,
+     200,
+     "Sure, what mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.41,
+     200,
+     "Thank you, Divya. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.16,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 10:00 AM. I also have 11:00 AM and 11:45 A"
+    ],
+    [
+     "yes",
+     0.2,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 10:00 AM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "b969e38e-1d73-40c8-ac2a-986a9a395352",
+   "finished": true
+  },
+  {
+   "caller": 5,
+   "patient": 282,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.98,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.26,
+     200,
+     "Thank you, Radha. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 9:30 AM. I also have 10:15 AM and 11:00 "
+    ],
+    [
+     "yes",
+     0.71,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 9:30 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "118ae2b4-4387-45ce-8dee-deb70fe72654",
+   "finished": true
+  },
+  {
+   "caller": 6,
+   "patient": 283,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.6,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "How much is the consultation fee?",
+     0.06,
+     200,
+     "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.37,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.2,
+     200,
+     "Thank you, Anil. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.14,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 5:00 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 5:00 PM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "a8888a30-2417-4b32-891d-d112596fa2c4",
+   "finished": true
+  },
+  {
+   "caller": 7,
+   "patient": 285,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.05,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.04,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.66,
+     200,
+     "Sure, what's the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.4,
+     200,
+     "Thank you, Jaya. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.11,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 5:15 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 5:15 PM. On the day, please come to Ground floor, Block A. Bri"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "4943eb07-b2f7-4b86-b4ed-ff93109c2507",
+   "finished": true
+  },
+  {
+   "caller": 8,
+   "patient": 288,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.4,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.12,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.18,
+     200,
+     "Thank you, Farhan. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.05,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 4:30 PM. I also have 5:15 PM. Shall I book "
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 4:30 PM. On the day, please come to Ground floor, Block A. Bri"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "276e8c6d-d755-4f7b-b81d-4b98f06f4bd9",
+   "finished": true
+  },
+  {
+   "caller": 9,
+   "patient": 294,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.07,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.04,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "What should I bring?",
+     0.04,
+     200,
+     "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit"
+    ],
+    [
+     "yes",
+     0.75,
+     200,
+     "Sure, what's the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.15,
+     200,
+     "Thank you, Sanjay. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 4:45 PM. I also have 5:30 PM. Shall I bo"
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 4:45 PM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "6be9ba02-4ae6-4f8c-8fa6-714150c4e12d",
+   "finished": true
+  },
+  {
+   "caller": 10,
+   "patient": 296,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.85,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.25,
+     200,
+     "Thank you, Vidya. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.12,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 12:30 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.61,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 12:30 PM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "3a886e54-35f1-448a-8b32-6fdf9766cedc",
+   "finished": true
+  },
+  {
+   "caller": 11,
+   "patient": 298,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.19,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.15,
+     200,
+     "Thank you, Fatima. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     3.3,
+     200,
+     "Another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday, December 28 at 4:15 PM. I also have 5:00 PM. Shall I book the first "
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 4:15 PM. On the day, please come to Ground floor, Block A. Bri"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "6cb65b8c-08c5-4ac2-94db-90a7173d2caf",
+   "finished": true
+  },
+  {
+   "caller": 12,
+   "patient": 309,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.13,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "Is there parking?",
+     0.06,
+     200,
+     "Visitor parking is outside the main lobby. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.08,
+     200,
+     "Thank you, Rohan. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.05,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 4:00 PM. I also have 4:45 PM and 5:30 PM"
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 4:00 PM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "c9caa2b1-0f8c-440a-b54d-2957add5d3ed",
+   "finished": true
+  },
+  {
+   "caller": 13,
+   "patient": 312,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.06,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.18,
+     200,
+     "Thank you, Rajesh. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 11:45 AM. I also have 12:30 PM. Shall I bo"
+    ],
+    [
+     "yes",
+     0.41,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 11:45 AM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "0b0f5d8d-d0ef-4ed6-a36e-cbeb3fd871ab",
+   "finished": true
+  },
+  {
+   "caller": 14,
+   "patient": 313,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.68,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.31,
+     200,
+     "Thank you, Priya. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 10:30 AM. I also have 11:30 AM and 12:15 P"
+    ],
+    [
+     "yes",
+     0.25,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 10:30 AM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "d41eaed6-81b7-49fc-b655-36123ba908c8",
+   "finished": true
+  },
+  {
+   "caller": 15,
+   "patient": 314,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.25,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "How much is the consultation fee?",
+     0.05,
+     200,
+     "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.21,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.18,
+     200,
+     "Thank you, Shalini. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on "
+    ],
+    [
+     "yes",
+     0.68,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 10:30 AM. I also have 11:15 AM and 12:00 "
+    ],
+    [
+     "yes",
+     0.18,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 10:30 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "95bedb86-477a-4d8a-ab1e-16bc73f86cd1",
+   "finished": true
+  },
+  {
+   "caller": 16,
+   "patient": 317,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.49,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     1.63,
+     200,
+     "Thank you, Anil. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.14,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 11:30 AM. I also have 12:15 PM and 4:00 "
+    ],
+    [
+     "yes",
+     0.72,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 11:30 AM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "6667125b-47ca-4ffc-8b6f-e57fa3894d28",
+   "finished": true
+  },
+  {
+   "caller": 17,
+   "patient": 318,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.4,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.84,
+     200,
+     "Sure, what's the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.28,
+     200,
+     "Thank you, Tanvi. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 9:45 AM. I also have 10:30 AM and 11:15 "
+    ],
+    [
+     "yes",
+     0.74,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 9:45 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "213e9dc4-8fef-4add-ae12-626aa40f5da8",
+   "finished": true
+  },
+  {
+   "caller": 18,
+   "patient": 320,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.24,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "What should I bring?",
+     0.14,
+     200,
+     "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit"
+    ],
+    [
+     "yes",
+     0.34,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.17,
+     200,
+     "Thank you, Ritu. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.5,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 11:00 AM. I also have 11:45 AM and 12:30 "
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 11:00 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "0b478b12-d008-44b7-b5e9-1e01c2520208",
+   "finished": true
+  },
+  {
+   "caller": 19,
+   "patient": 324,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.29,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.12,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.2,
+     200,
+     "Thank you, Farah. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Friday December 25 at 12:45 PM. On the day, please come to Ground floor, Block A. Br"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "90baa222-ce5c-4056-aa49-16274bf5da23",
+   "finished": true
+  },
+  {
+   "caller": 20,
+   "patient": 330,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.06,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.07,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.1,
+     200,
+     "Thank you, Fatima. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.05,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 12:30 PM. I also have 4:15 PM and 5:00 PM. "
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 12:30 PM. On the day, please come to Ground floor, Block A. Br"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "7a3a0753-ab38-4c4e-833f-d0edd7cf14fc",
+   "finished": true
+  },
+  {
+   "caller": 21,
+   "patient": 331,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.11,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "Is there parking?",
+     0.06,
+     200,
+     "Visitor parking is outside the main lobby. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.16,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.23,
+     200,
+     "Thank you, Abdul. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.71,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 10:45 AM. I also have 11:30 AM and 12:15 "
+    ],
+    [
+     "yes",
+     0.13,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 10:45 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "bdbf992d-35aa-4d6a-b7fa-c52c888399bc",
+   "finished": true
+  },
+  {
+   "caller": 22,
+   "patient": 338,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     2.11,
+     200,
+     "Sure, what mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.93,
+     200,
+     "Sure, what's the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.07,
+     200,
+     "Thank you, Nisha. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 12:45 PM. I also have 4:00 PM and 4:45 P"
+    ],
+    [
+     "yes",
+     0.12,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 12:45 PM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "8f44bce0-780f-488f-8556-09deb964b575",
+   "finished": true
+  },
+  {
+   "caller": 23,
+   "patient": 339,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.7,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.22,
+     200,
+     "Thank you, Deepak. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.2,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 11:30 AM. I also have 12:15 PM. Shall I bo"
+    ],
+    [
+     "yes",
+     0.36,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 11:30 AM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "999af527-4c31-47cb-b22b-4d32595f764d",
+   "finished": true
+  },
+  {
+   "caller": 24,
+   "patient": 343,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.57,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "How much is the consultation fee?",
+     0.06,
+     200,
+     "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.37,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.21,
+     200,
+     "Thank you, Simran. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.18,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 5:30 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 5:30 PM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "a8b24eea-e25a-426f-9cab-bd6d37020c78",
+   "finished": true
+  },
+  {
+   "caller": 25,
+   "patient": 347,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.08,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.04,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.07,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.08,
+     200,
+     "Thank you, Ravi. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Friday December 25 at 12:45 PM. On the day, please come to Ground floor, Block A. Br"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "a546691a-b30e-42be-b9cb-689e5035ed3b",
+   "finished": true
+  },
+  {
+   "caller": 26,
+   "patient": 354,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.49,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.35,
+     200,
+     "Thank you, Rahul. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 10:15 AM. I also have 11:00 AM and 12:00"
+    ],
+    [
+     "yes",
+     0.56,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 10:15 AM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "11a067e6-185e-4743-b4ec-a6e05bd3cfb9",
+   "finished": true
+  },
+  {
+   "caller": 27,
+   "patient": 355,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.59,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "What should I bring?",
+     0.07,
+     200,
+     "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit"
+    ],
+    [
+     "yes",
+     0.32,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.25,
+     200,
+     "Thank you, Sanjay. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.25,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 9:30 AM. I also have 10:15 AM and 11:00 A"
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 9:30 AM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "70377d21-9952-40c9-b118-8ec13a9c37a5",
+   "finished": true
+  },
+  {
+   "caller": 28,
+   "patient": 357,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.42,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.12,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.25,
+     200,
+     "Thank you, Amit. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.13,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 4:45 PM. I also have 5:30 PM. Shall I book "
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 4:45 PM. On the day, please come to Ground floor, Block A. Bri"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "3419387c-e585-47ef-a751-173a16b51f92",
+   "finished": true
+  },
+  {
+   "caller": 29,
+   "patient": 358,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.18,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.06,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.11,
+     200,
+     "Thank you, Gaurav. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.05,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 12:45 PM. I also have 4:15 PM and 5:00 PM. "
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 12:45 PM. On the day, please come to Ground floor, Block A. Br"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "e331a378-8343-425d-9fa5-09f088be99cd",
+   "finished": true
+  },
+  {
+   "caller": 30,
+   "patient": 359,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.29,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "Is there parking?",
+     0.11,
+     200,
+     "Visitor parking is outside the main lobby. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.5,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.26,
+     200,
+     "Thank you, Gauri. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.68,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 11:30 AM. I also have 12:15 PM. Shall I b"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 11:30 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "1d354f03-f8f1-44fd-8ec6-5352fd4ef79f",
+   "finished": true
+  },
+  {
+   "caller": 31,
+   "patient": 367,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.72,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.23,
+     200,
+     "Thank you, Gauri. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.18,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 11:00 AM. I also have 11:45 AM and 12:30 P"
+    ],
+    [
+     "yes",
+     0.31,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 11:00 AM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "d23c628c-43ea-46b2-a23f-fdb3572c8c81",
+   "finished": true
+  },
+  {
+   "caller": 32,
+   "patient": 369,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.57,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     1.26,
+     200,
+     "Thank you, Arjun. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.16,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 10:30 AM. I also have 11:15 AM and 12:00"
+    ],
+    [
+     "yes",
+     0.55,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 10:30 AM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "901ed4ce-fc48-462b-8dab-9c380ab7fe3c",
+   "finished": true
+  },
+  {
+   "caller": 33,
+   "patient": 371,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.49,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "How much is the consultation fee?",
+     0.06,
+     200,
+     "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.34,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.39,
+     200,
+     "Thank you, Nisha. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.3,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 9:45 AM. I also have 10:30 AM and 11:15 A"
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 9:45 AM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "c5af0f05-0fca-4964-a706-1e3b8b84f40b",
+   "finished": true
+  },
+  {
+   "caller": 34,
+   "patient": 372,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.49,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.37,
+     200,
+     "Thank you, Karan. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 5:00 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 5:00 PM. On the day, please come to Ground floor, Block A. Bri"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "d769e447-2d91-453d-aae6-be36706b1e62",
+   "finished": true
+  },
+  {
+   "caller": 35,
+   "patient": 374,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.06,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.09,
+     200,
+     "Thank you, Swati. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.05,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 12:15 PM. I also have 4:15 PM and 5:00 PM. "
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 12:15 PM. On the day, please come to Ground floor, Block A. Br"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "29beaa51-302c-442c-9b3f-2b2a56433287",
+   "finished": true
+  },
+  {
+   "caller": 36,
+   "patient": 375,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.21,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "What should I bring?",
+     0.08,
+     200,
+     "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit"
+    ],
+    [
+     "yes",
+     0.14,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.07,
+     200,
+     "Thank you, Rima. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 4:30 PM. I also have 5:30 PM. Shall I bo"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 4:30 PM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "6af7c6ef-ad5d-410b-b5d5-7cb5d2dd2a6e",
+   "finished": true
+  },
+  {
+   "caller": 37,
+   "patient": 378,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.81,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.24,
+     200,
+     "Thank you, Sana. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.16,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 12:15 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.54,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 12:15 PM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "750bc025-63e1-4c72-a7d8-0952f80cce51",
+   "finished": true
+  },
+  {
+   "caller": 38,
+   "patient": 379,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.53,
+     200,
+     "Sure, what mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.12,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.16,
+     200,
+     "Thank you, Imran. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.13,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 10:00 AM. I also have 10:45 AM and 11:30"
+    ],
+    [
+     "yes",
+     0.73,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 10:00 AM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "be9a4aaa-3d10-46f8-83c7-d9a99c05ac4f",
+   "finished": true
+  },
+  {
+   "caller": 39,
+   "patient": 382,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.25,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "Is there parking?",
+     0.11,
+     200,
+     "Visitor parking is outside the main lobby. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     1.14,
+     200,
+     "Sure, what's the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.15,
+     200,
+     "Thank you, Aditya. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.57,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 12:00 PM. I also have 12:45 PM. Shall I b"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 12:00 PM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "592a64e1-a433-446f-bac4-2e4f48800d00",
+   "finished": true
+  },
+  {
+   "caller": 40,
+   "patient": 392,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.32,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.4,
+     200,
+     "Thank you, Radha. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 10:45 AM. I also have 11:30 AM and 12:15"
+    ],
+    [
+     "yes",
+     0.61,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 10:45 AM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "15af1284-0c85-484e-abed-2b81f29db6a1",
+   "finished": true
+  },
+  {
+   "caller": 41,
+   "patient": 396,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.99,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.82,
+     200,
+     "Thank you, Tanvi. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 11:15 AM. I also have 12:00 PM and 12:45"
+    ],
+    [
+     "yes",
+     0.68,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 11:15 AM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "b6ce1a14-74f7-4431-b1e5-1723a83a784c",
+   "finished": true
+  },
+  {
+   "caller": 42,
+   "patient": 397,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.26,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "How much is the consultation fee?",
+     0.14,
+     200,
+     "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.5,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.24,
+     200,
+     "Thank you, Rohan. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.7,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 11:15 AM. I also have 12:00 PM and 12:45 "
+    ],
+    [
+     "yes",
+     0.07,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 11:15 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "1ff4ed77-1ead-410b-bd9f-d64ba9c15e8e",
+   "finished": true
+  },
+  {
+   "caller": 43,
+   "patient": 3,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.6,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.46,
+     200,
+     "Thank you, Sameer. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.19,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 12:00 PM. I also have 12:45 PM. Shall I bo"
+    ],
+    [
+     "yes",
+     0.46,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 12:00 PM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "9540898d-3cee-4721-8799-1ef2458edf3f",
+   "finished": true
+  },
+  {
+   "caller": 44,
+   "patient": 6,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.71,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.11,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.49,
+     200,
+     "Thank you, Divya. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     0.17,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 12:15 PM. I also have 4:00 PM and 4:45 P"
+    ],
+    [
+     "yes",
+     0.82,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 12:15 PM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "7ef5369f-6989-4038-9c6c-51b383168f3f",
+   "finished": true
+  },
+  {
+   "caller": 45,
+   "patient": 7,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.05,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "What should I bring?",
+     0.05,
+     200,
+     "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit"
+    ],
+    [
+     "yes",
+     0.25,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.15,
+     200,
+     "Thank you, Sana. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on the"
+    ],
+    [
+     "yes",
+     0.7,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Thursday December 31 at 10:15 AM. I also have 11:00 AM and 11:45 "
+    ],
+    [
+     "yes",
+     0.15,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Thursday December 31 at 10:15 AM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "e3c583f4-3f4d-4e6a-a598-7855aa6ffebf",
+   "finished": true
+  },
+  {
+   "caller": 46,
+   "patient": 12,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     1.41,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.13,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.52,
+     200,
+     "Thank you, Aditya. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.19,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday December 30 at 12:00 PM. I also have 12:45 PM and 4:00 "
+    ],
+    [
+     "yes",
+     0.75,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 12:00 PM. On the day, please come to Ground floor, Block A."
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "f06e6dfd-4499-4f78-83ed-d51f9ef85bb8",
+   "finished": true
+  },
+  {
+   "caller": 47,
+   "patient": 13,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.55,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.37,
+     200,
+     "Thank you, Gaurav. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.12,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Monday December 28 at 5:30 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.21,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Monday December 28 at 5:30 PM. On the day, please come to Ground floor, Block A. Bri"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "64b4ac4e-5ceb-48b0-9c08-a20e92d46074",
+   "finished": true
+  },
+  {
+   "caller": 48,
+   "patient": 16,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.2,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "Is there parking?",
+     0.04,
+     200,
+     "Visitor parking is outside the main lobby. Was the number correct? Say yes or no."
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.08,
+     200,
+     "Thank you, Gauri. Dr Anil Rao has no free time tomorrow. The next free time after that is Monday December 28 at 12:15 PM. I can book that now and keep you on th"
+    ],
+    [
+     "yes",
+     3.01,
+     200,
+     "Another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Wednesday, December 30 at 4:15 PM. I also have 5:00 PM. Shall I book the fir"
+    ],
+    [
+     "yes",
+     0.08,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Wednesday December 30 at 4:15 PM. On the day, please come to Ground floor, Block A. "
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "9b9a1381-199c-45e6-9287-efeee15c964c",
+   "finished": true
+  },
+  {
+   "caller": 49,
+   "patient": 17,
+   "turns": [
+    [
+     "I'd like to see Dr Anil Rao tomorrow",
+     0.93,
+     200,
+     "What mobile number should I use for the patient?"
+    ],
+    [
+     "(phone)",
+     0.03,
+     200,
+     "I heard (number read back). Is that right?"
+    ],
+    [
+     "yes",
+     0.09,
+     200,
+     "What is the patient's date of birth?"
+    ],
+    [
+     "(date of birth)",
+     0.26,
+     200,
+     "Thank you, Aditya. Dr Anil Rao has no free time tomorrow. The next free time after that is Friday December 25 at 12:45 PM. I can book that now and keep you on t"
+    ],
+    [
+     "yes",
+     0.1,
+     200,
+     "I'm sorry, another patient has taken that slot. Dr Anil Rao in General Medicine can see you on Tuesday December 29 at 12:45 PM. Shall I book that?"
+    ],
+    [
+     "yes",
+     0.67,
+     200,
+     "Your General Medicine appointment is confirmed. You will see Dr Anil Rao on Tuesday December 29 at 12:45 PM. On the day, please come to Ground floor, Block A. B"
+    ]
+   ],
+   "problems": [],
+   "ref": null,
+   "call": "fc677dde-2305-4bf8-812c-23d1a94c73be",
+   "finished": true
+  }
+ ]
+}

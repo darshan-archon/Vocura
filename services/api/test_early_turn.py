@@ -13,6 +13,7 @@ class EarlyTurn(ConnectedCase):
     def setUp(self):
         super().setUp()
         self.enterContext(patch.dict(os.environ, VOCURA_CONVERSATION_ENGINE="unified", VOCURA_LISTEN="off", VOCURA_SPEAK="off"))
+        self.enterContext(patch.object(main, "THINK_AHEAD", True))
         self.intent.return_value = "other"
 
     def trace(self):

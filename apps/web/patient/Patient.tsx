@@ -10,7 +10,9 @@ import Assistance from './Assistance'
 import Microphone from './Microphone'
 import FreeTimes from './FreeTimes'
 import Conversation from './Conversation'
-import Welcome, {Asks, SampleCall, type Guide} from './Welcome'
+import Welcome, {Asks, type Guide} from './Welcome'
+import Recap, {type CallRecap} from './Recap'
+import Scene, {skyNow} from './Scene'
 import TextSize from '../ui/TextSize'
 import {STATE, T, type Lang} from './copy'
 
@@ -88,6 +90,9 @@ export default function Patient() {
   const [observed, setObserved] = useState(false)
   const [transfer, setTransfer] = useState('')
   const [progress, setProgress] = useState<Progress | null>(null)
+  const [recap, setRecap] = useState<CallRecap | null>(null)
+  const [controls, setControls] = useState<HTMLDivElement | null>(null)
+  const [sky, setSky] = useState(skyNow)
   const [caption, setCaption] = useState<{text: string, who: string, final?: boolean} | null>(null)
   const [guide, setGuide] = useState<Guide | null>(null)
   const [muted, setMuted] = useState(false)
@@ -102,7 +107,10 @@ export default function Patient() {
   useEffect(() => { fetch('/api/hospital', {signal:AbortSignal.timeout(6000)}).then(r => { if (!r.ok) throw Error(); return r.json() }).then(setHospital).catch(() => setOffline(true)) }, [])
   useEffect(() => { fetch('/api/hospital/guide?lang=' + lang, {signal:AbortSignal.timeout(6000)}).then(r => { if (!r.ok) throw Error(); return r.json() })
     .then(data => { if (Array.isArray(data?.facts) && Array.isArray(data?.departments)) setGuide(data) }).catch(() => { /* the page works without it */ }) }, [lang])
-  const hospitalName = (lang === 'hi' ? hospital?.name_hi : hospital?.name) || ''
+  useEffect(() => { const timer = setInterval(() => setSky(skyNow()), 60000); return () => clearInterval(timer) }, [])
+  // A hospital that has not set its name yet answers with the plain word.
+  const named = (lang === 'hi' ? hospital?.name_hi : hospital?.name) || ''
+  const hospitalName = ['Hospital', 'अस्पताल'].includes(named) ? '' : named
   useEffect(() => { document.documentElement.lang = lang; document.title = (hospitalName ? hospitalName + ' · ' : '') + (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception') }, [lang, hospitalName])
   useEffect(() => {
     const leave = () => {
@@ -182,7 +190,7 @@ export default function Patient() {
     const generationId = ++generation.current
     const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } })
     current.current = room
-    setProgress(null); setFailure(''); setNotice(''); setClosure('idle')
+    setProgress(null); setRecap(null); setFailure(''); setNotice(''); setClosure('idle')
     const syncObservers = () => current.current === room && setObserved([...room.remoteParticipants.values()].some(p =>
       (p.identity.startsWith('listen-') || p.identity.startsWith('join-')) && p.identity.endsWith('-' + room.name)))
     room.on(RoomEvent.ParticipantConnected, syncObservers)
@@ -234,6 +242,7 @@ export default function Patient() {
         if (generation.current !== generationId) return
         setClosure(closed.data ? 'idle' : 'unknown')
         if (closed.data?.progress) setProgress(readProgress(closed.data.progress))
+        if (Array.isArray(closed.data?.recap?.asked)) setRecap(closed.data.recap)
         if (!closed.data) setNotice(lang === 'hi'
           ? 'आपका कनेक्शन बंद है। अस्पताल से कॉल बंद होने की पुष्टि नहीं हुई। ज़रूरत हो तो सीधे संपर्क करें।'
           : 'You disconnected. The hospital has not confirmed closure. Contact reception directly if you still need help.')
@@ -311,6 +320,7 @@ export default function Patient() {
       cleanup.current?.()
     } finally {
       reset('Call ended')
+      window.scrollTo({top: 0, behavior: 'smooth'})
       room.localParticipant.audioTrackPublications.forEach(({track}) => {
         track?.mediaStreamTrack.stop()
       })
@@ -329,9 +339,14 @@ export default function Patient() {
         return
       }
     }
-    ++generation.current
-    setClosure('idle'); setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call'); setFailure('')
+    clear()
     setNotice(t.freshDone)
+  }
+  // The page forgets the last call: on request, or by itself, since the next person may use the same screen.
+  function clear() {
+    ++generation.current
+    setClosure('idle'); setProgress(null); setRecap(null); setHistory([]); setCaption(null)
+    setStatus('Ready to call'); setNotice(''); setFailure('')
   }
 
   const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
@@ -385,20 +400,26 @@ export default function Patient() {
   const ended = !active && (status === 'Call ended' || status === 'Call failed')
   useEffect(() => {
     if (!ended) return
-    const timer = setTimeout(() => {
-      ++generation.current
-      setProgress(null); setHistory([]); setCaption(null); setStatus('Ready to call')
-      setClosure('idle'); setNotice(''); setFailure('')
-    }, 120000)
+    const timer = setTimeout(clear, 120000)
     return () => clearTimeout(timer)
   }, [ended])
   const live = active && caption && !caption.final ? caption : null
-  const welcome = !active && !ended && !progress
+  // A few things to say, until the caller has said something.
+  const unspoken = connected && !transfer && !live && !history.some(line => line.who === 'you')
+  const visited = Boolean(progress?.booking || progress?.change?.changedTo)
+  const showRecap = status === 'Call ended' && !active && (visited || history.length > 0 || Boolean(recap?.staff) || closure !== 'idle')
+  const warnings = <>
+    {notice && <p className="notice" role="status">{notice}</p>}
+    {statusLost && <p className="notice warn" role="alert">{lang === 'hi' ? 'ताज़ा स्थिति नहीं मिल रही। यहाँ दिख रही जानकारी पुरानी हो सकती है।' : 'We can’t get updates right now. What you see here may be out of date.'}</p>}
+    {offline && <p className="notice warn">{lang === 'hi' ? 'अस्पताल से संपर्क जाँच नहीं पाए।' : 'We couldn’t reach the hospital system.'}</p>}
+    {active && urgentNotice && <p className="notice bad" role="alert"><Icon name="alert"/>{urgentNotice}</p>}
+  </>
 
-  return <div className={'pt' + (welcome ? ' is-welcome' : '')} lang={lang}>
+  return <div className={'pt ' + (active ? 'on-call' : 'is-home')} lang={lang}>
     <a className="skip" href="#call">{lang === 'hi' ? 'कॉल पर जाएँ' : 'Skip to the call'}</a>
+    <aside className="emergency-band" aria-label={t.emergencyCall}><Icon name="alert"/><p>{t.emergency999} <a href="tel:112">{t.emergencyCall}</a> <span>{t.emergencyOr}</span></p></aside>
     <header className="pt-top">
-      <Brand sub={hospitalName && !['Hospital','अस्पताल'].includes(hospitalName) ? hospitalName : (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception')}/>
+      <Brand sub={hospitalName || (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception')}/>
       <div className="pt-tools">
         <TextSize label={t.textSize} sizes={t.sizes}/>
         <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
@@ -409,39 +430,36 @@ export default function Patient() {
         </div>
       </div>
     </header>
-    <aside className="emergency-band" aria-label={t.emergencyCall}><Icon name="alert"/><p>{t.emergency999} <a href="tel:112">{t.emergencyCall}</a> {t.emergencyOr}</p></aside>
 
-    <main className="pt-main">
-      <section className={'call' + (active ? ' on' : '') + (welcome ? ' pre' : '') + ' s-' + (muted && connected ? 'muted' : state)} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
-        <div className="line">
-          {!welcome && <VoiceTrace state={failure ? 'ended' : state} getLevel={getLevel}/>}
-          <div className="line-state">
-            <h1 className={welcome ? '' : 'sr'}>{t.title}</h1>
-            {welcome && <p className="lede">{t.lede}</p>}
-            <p className={welcome && !failure ? 'headline sr' : 'headline'} role="status" aria-live="polite">{headline}</p>
-            {helper && <p className="helper">{helper}</p>}
-            {active && observed && <p className="tag staff" role="status"><Icon name="ear"/>{t.observer}</p>}
-            <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
-              {active ? <button className="btn lg danger" onClick={end}><Icon name="end"/>{queue ? t.leave : t.end}</button>
-                : <button id="start-voice" className="btn call-start" onClick={() => void start()}><span className="call-icon"><Icon name="phone"/></span>{ended ? t.again : t.start}</button>}
-              {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening' && !muted}/>}
-              {!active && (ended || (hospital?.connected && savedDeviceId())) &&
-                <button type="button" className="btn quiet new-call" onClick={newCall}><Icon name="refresh"/>{t.fresh}</button>}
-            </div>
-            {welcome && <div className="pre-notes">
-              <p><Icon name="mic"/>{t.startHint}</p>
-              <p><Icon name="person"/>{t.disclosure}</p>
-              <p><Icon name="ear"/>{t.consent}</p>
-            </div>}
-          </div>
+    {active ? <main className="pt-main">
+      <h1 className="sr">{t.title(hospitalName)}</h1>
+      <section className={'call s-' + (muted && connected && state === 'listening' ? 'muted' : state)} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
+        <VoiceTrace state={state} getLevel={getLevel}/>
+        <div className="line-state">
+          <p className="headline" role="status" aria-live="polite">{headline}</p>
+          {helper && <p className="helper">{helper}</p>}
+          {observed && <p className="tag staff" role="status"><Icon name="ear"/>{t.observer}</p>}
         </div>
+        <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
+          <div className="call-more" ref={setControls}/>
+          <button className="btn round danger" onClick={end}><span><Icon name="end"/></span>{queue ? t.leave : t.end}</button>
+        </div>
+        {connected && current.current && <Microphone room={current.current} hindi={lang === 'hi'} listening={state === 'listening' && !muted}/>}
+      </section>
 
-        {notice && <p className="notice" role="status">{notice}</p>}
-        {statusLost && <p className="notice warn" role="alert">{lang === 'hi' ? 'ताज़ा स्थिति नहीं मिल रही। यहाँ दिख रही जानकारी पुरानी हो सकती है।' : 'We can’t get updates right now. What you see here may be out of date.'}</p>}
-        {offline && <p className="notice warn">{lang === 'hi' ? 'अस्पताल से संपर्क जाँच नहीं पाए।' : 'We couldn’t reach the hospital system.'}</p>}
-        {active && urgentNotice && <p className="notice bad" role="alert"><Icon name="alert"/>{urgentNotice}</p>}
-        {(connected || (ended && history.length > 0)) && <Conversation lines={history} live={live} lang={lang}/>}
-        {active && current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'}
+      <aside className="side">
+        {!statusLost && progress?.times && <FreeTimes times={progress.times} lang={lang} onPick={ask} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
+        {statusLost ? <p className="notice warn">{lang === 'hi'
+          ? 'अपॉइंटमेंट की ताज़ा जानकारी अभी उपलब्ध नहीं है।'
+          : 'Your appointment details will come back once the hospital confirms them.'}</p>
+          : <VisitSlip lang={lang} active={!queue} progress={progress} staff={staffNote}/>}
+      </aside>
+
+      <section className="talkbox" aria-label={t.conversation}>
+        {warnings}
+        {connected && <Conversation lines={history} live={live} lang={lang}/>}
+        {unspoken && <Asks title={t.sayTitle} lines={t.say} onAsk={ask} disabled={state !== 'listening' && state !== 'speaking'}/>}
+        {current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'} controls={controls}
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
           onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
           selection={statusLost ? null : progress?.selection} onMuted={setMuted}
@@ -449,19 +467,31 @@ export default function Patient() {
           onCallback={message => {setNotice(message); void end()}}
           onLine={(id,who,text) => {setCaption({who,text,final:true}); setHistory(old => [...old,{id,who,text}])}}/>}
       </section>
-
-      {welcome ? <SampleCall lang={lang} guide={guide}/> : <aside className="side">
-        {active && !statusLost && progress?.times && <FreeTimes times={progress.times} lang={lang} onPick={ask} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
-        {statusLost && active ? <p className="notice warn">{lang === 'hi'
-          ? 'अपॉइंटमेंट की ताज़ा जानकारी अभी उपलब्ध नहीं है।'
-          : 'Your appointment details will come back once the hospital confirms them.'}</p>
-          : <VisitSlip lang={lang} active={active && !queue} progress={progress} staff={active ? staffNote : ''}/>}
-        {connected && !transfer && !progress?.booking && <Asks title={t.sayTitle} lines={t.say} onAsk={ask} disabled={state !== 'listening' && state !== 'speaking'}/>}
-      </aside>}
-
-      {/* Without a hospital system, callers identify themselves on this page. With one, they do it by voice. */}
       {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
-      {welcome && <Welcome lang={lang} guide={guide} onAsk={ask}/>}
-    </main>
+    </main> : <main>
+      <section className="hero" data-sky={sky} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
+        <div className="hero-in">
+          {showRecap && <Recap lang={lang} progress={progress} recap={recap} lines={history} headline={headline} helper={helper}
+            settled={closure === 'idle'} onClear={clear}/>}
+          <div className="hero-text">
+            <h1>{t.title(hospitalName)}</h1>
+            <p className="lede">{t.lede}</p>
+            {!showRecap && <p className={failure ? 'headline' : 'headline sr'} role="status" aria-live="polite">{headline}</p>}
+            {failure && <p className="helper">{helper}</p>}
+            {warnings}
+            <button id="start-voice" className="btn call-start" onClick={() => void start()}><span className="call-icon"><Icon name="phone"/></span>{ended ? t.again : t.start}</button>
+            <div className="pre-notes"><p>{t.disclosure}</p><p>{t.consent}</p></div>
+            {(ended || (hospital?.connected && savedDeviceId())) &&
+              <button type="button" className="new-call" onClick={newCall}>{t.fresh}</button>}
+          </div>
+          <Scene/>
+        </div>
+      </section>
+      <div className="pt-home">
+        {/* Without a hospital system, callers identify themselves on this page. With one, they do it by voice. */}
+        {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
+        <Welcome lang={lang} guide={guide} onAsk={ask}/>
+      </div>
+    </main>}
   </div>
 }

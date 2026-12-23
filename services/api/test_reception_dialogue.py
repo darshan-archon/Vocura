@@ -86,11 +86,11 @@ class ConversationTests(ConnectedCase):
         self.assertEqual(self.state()[:2], ("phone", 0))
 
     def test_compound_asks_two_public_things_without_spending_an_attempt(self):
-        self.intent.side_effect = AssertionError("No intent call needed")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         with patch("knowledge.pick", return_value=1):
             reply = self.spoken("where is parking and why do you need my number")["reply"]
         self.assertIn("parking", reply.lower())
-        self.assertIn("hospital record", reply)
+        self.assertRegex(reply, "hospital record|patient's record")
         self.assertEqual(self.state()[:2], ("phone", 0))
 
     def test_language_switch_and_stop(self):
@@ -143,7 +143,7 @@ class ConversationTests(ConnectedCase):
         self.assertEqual(self.state()[:3], ("phone", 0, "98765"))
 
     def test_direct_human_request_cannot_be_lost_to_a_planner_timeout(self):
-        self.intent.side_effect = AssertionError("unnecessary inference")
+        self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.spoken("could somebody else help us please")
         self.assertTrue(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 

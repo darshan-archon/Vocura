@@ -1,7 +1,7 @@
 # V25 — one conversation orchestrator
 
-Status: candidate, running only in the isolated evaluation stack (`tests/remediation/eval.compose.yaml`, project
-`vqeval`, API on 127.0.0.1:18000). The demo on port 5173 is untouched. Nothing is committed or pushed.
+Status: this is the engine Vocura runs, and the default in `compose.yaml`. It is tested in the isolated evaluation stack
+(`tests/remediation/eval.compose.yaml`, project `vqeval`, API on 127.0.0.1:18000) before the running site is updated.
 
 Switch: `VOCURA_CONVERSATION_ENGINE=unified`. Rollback: `VOCURA_CONVERSATION_ENGINE=contextual` (the previous
 engine) or `legacy`. No schema change is destructive; the two new columns are additive and nullable.

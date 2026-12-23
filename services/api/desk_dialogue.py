@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import httpx
 
 import audit
+import redact
 import conversation
 import hospital_desk
 import dialogue_state as state
@@ -141,7 +142,7 @@ def topic_of(reply):
         return "departments"
     if reply.endswith(tuple(hospital_desk.REASK.values()) + (hospital_desk.ASK_PHONE,)):
         return "requested_field"
-    if reply.startswith("I heard ") or reply.startswith("I have the name as "):
+    if redact.READBACK.match(reply) or reply.startswith("I have the name as "):
         return "readback"
     if valid_question(reply):
         return "clarifying"
@@ -814,7 +815,11 @@ def interpret(db, turn, ctx, previous, moves, handoff):
         if actions and actions[0] == "departments" and previous.startswith("The hospital has "):
             actions = []
     if "pause" in actions and not facts:
-        return response(db, turn, ctx, "pause", previous, handoff)
+        if turn.text.rstrip().endswith("?"):       # a question is never a wish to wait, whatever the model made of it
+            actions = [a for a in actions if a != "pause"]
+            moves = [*moves, "guide"]              # the guide answers it, or says it could not be verified
+        else:
+            return response(db, turn, ctx, "pause", previous, handoff)
     # Multiple incompatible social intents are not separate requests.
     if facts:
         actions = [a for a in actions if a in {"why", "type", "departments", "next", "anonymous"}][:1]

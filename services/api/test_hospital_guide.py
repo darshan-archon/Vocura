@@ -37,12 +37,14 @@ class HospitalGuideTests(ReceptionApiCase):
                         USING(doc_id,version,heading) WHERE a.call_id=%s""", (self.call,)).fetchone()
                     self.assertEqual(source, (key,language[:2]))
 
-    def test_public_information_skips_only_the_redundant_intent_pass(self):
+    def test_public_information_is_screened_once_then_answered_from_the_guide(self):
         with patch("knowledge.httpx.post", side_effect=Model()):
             for phrase in ("Aankh ka clinic kab khulta hai?", "Which doctors specialize in ophthalmology?",
                            "क्या फिर से पंजीकरण जरूरी है?", "Where can I park?"):
+                before = self.intent.call_count
                 self.turn(phrase)
-        self.intent.assert_not_called()
+                self.assertEqual(self.intent.call_count, before + 1, phrase)    # the safety screen, once
+        self.intent.reset_mock()
         self.intent.return_value = "staff"
         with patch("main.answer_question") as guide:
             self.turn("Which doctors specialize in ophthalmology? My eyes are unusually blurry")
@@ -116,10 +118,9 @@ class HospitalGuideTests(ReceptionApiCase):
                                          (self.call,)).fetchone(), (0,None))
 
     def test_facility_question_avoids_false_urgency_but_mixed_distress_interrupts(self):
-        self.intent.return_value = "staff"
+        self.intent.return_value = "other"      # the fixed distress rules leave this alone, and so does the screen
         with patch("knowledge.httpx.post",side_effect=Model()):
             self.assertIn("wheelchair ramp", self.turn("Wheelchair ka raasta kidhar hai?"))
-        self.intent.assert_not_called()
         self.assertIn("urgent help", self.turn("Wheelchair ka raasta kidhar hai? I have chest pain"))
 
     def test_general_preparation_does_not_assume_a_visit_type(self):

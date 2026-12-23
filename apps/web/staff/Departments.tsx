@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {Icon, type IconName} from '../ui/Icons'
+import {DEPT_ICON, Icon, type IconName} from '../ui/Icons'
 import {dayName, shiftDay, slotDay, slotFull, slotTime, todayIST} from '../lib/time'
 import {usePoll} from './poll'
 import {deptClass} from './hospital'
@@ -87,7 +87,7 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
 function DepartmentCard({dept, on, today, pick}: {dept: Department, on: boolean, today: boolean, pick: () => void}) {
   const fill = dept.weekFill
   return <button className={'dept-card ' + deptClass(dept.code) + (on ? ' on' : '')} aria-pressed={on} onClick={pick}>
-    <span className="dept-card-name"><b>{dept.name}</b><small>{dept.location}</small></span>
+    <span className="dept-card-name"><span className="dept-icon" aria-hidden="true"><Icon name={DEPT_ICON[dept.code] ?? 'stetho'}/></span><b>{dept.name}</b><small>{dept.location}</small></span>
     <span className="dept-card-big"><b className="num">{dept.booked}</b>{dept.booked === 1 ? 'patient' : 'patients'}</span>
     <span className="dept-card-parts">{dept.slots === 0 ? 'No clinic' : [`${dept.seen} seen`, dept.waiting_room > 0 && `${dept.waiting_room} waiting`, today && dept.free_left > 0 && `${dept.free_left} free`].filter(Boolean).join(', ')}</span>
     {fill != null && <span className={'fill' + (fill >= 85 ? ' hot' : fill >= 60 ? ' warm' : '')}>

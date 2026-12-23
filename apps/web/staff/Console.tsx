@@ -18,6 +18,7 @@ import Patients, {PatientDrawer} from './Patients'
 import Settings from './Settings'
 import Wall from './Wall'
 import {unassigned} from './views'
+import {whyStaff} from './words'
 
 installStaffFetch()
 
@@ -202,7 +203,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         <div className="urgent-who">
           <span className="urgent-icon" aria-hidden="true"><Icon name="alert"/></span>
           <div><h2 id="urgent-title">{alerts.waiting.length > 1 ? alerts.waiting.length + ' urgent callers waiting' : 'Urgent caller waiting'}</h2>
-            <p><Person who={first_urgent.patient} fallback="Caller not identified yet"/> <span className="urgent-reason">{first_urgent.reason}</span> <Ticker since={first_urgent.history[0]?.at}/></p></div>
+            <p><Person who={first_urgent.patient} fallback="Caller not identified yet"/> <span className="urgent-reason">{whyStaff(first_urgent.reason)}</span> <Ticker since={first_urgent.history[0]?.at}/></p></div>
         </div>
         <details className="alert-details"><summary>Who has been alerted</summary><Ladder item={first_urgent} phones={phones}/></details>
         <div className="urgent-acts">
@@ -212,7 +213,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       </section>}
       {view.id === 'live' && <Live desk={desk} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
-      {view.id === 'appointments' && <Appointments desk={desk}/>}
+      {view.id === 'appointments' && <Appointments desk={desk} query={query}/>}
       {view.id === 'departments' && <Departments desk={desk} query={query}/>}
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
       {view.id === 'messages' && <Messages desk={desk}/>}

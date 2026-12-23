@@ -80,6 +80,20 @@ def patient_card(patient):
     return card
 
 
+def patient_cards(patients):
+    """{patient id: card} for a whole list in one request: a day's calls must not mean one request for each caller."""
+    patients = {int(p) for p in patients if p}
+    now = time.monotonic()
+    missing = sorted(p for p in patients if CARDS.get(p, (0,))[0] <= now)
+    for start in range(0, len(missing), 500):
+        try:
+            found = read("/patients/names", ids=",".join(map(str, missing[start:start + 500])))
+        except (Refused, Disabled, Unreachable):
+            break
+        CARDS.update({card["id"]: (now + 300, card) for card in found})
+    return {p: CARDS[p][1] for p in patients if p in CARDS}
+
+
 # HTTPX clients are thread-safe. Reuse the connection pool for the configured hospital.
 # Keep injected test transports scoped to their fixture.
 from functools import lru_cache
@@ -144,17 +158,27 @@ def prepare(db):
 
 def remember_names(db):
     """Hindi replies name hospital departments, doctors and places the way the hospital spells them in Hindi."""
+    names = set()
     for row in db.execute("""SELECT department, department_hi, clinician, clinician_hi, location, location_hi,
             preparation, preparation_hi FROM clinics WHERE source='hospital'"""):
         for english, hindi_text in zip(row[::2], row[1::2]):
-            if english and hindi_text:
+            if english and not hindi.DEVANAGARI.search(hindi_text or ""):
+                names.add(english)
+            elif english and hindi_text:
                 hindi.VALUES[english] = hindi_text
                 hindi.VALUES[english.lower()] = hindi_text
+    hindi.NAMES = names
+    import specialties      # it reads modules that use this one
+    specialties.refresh(db)
 
 
 def sync_catalogue(db):
+    import specialties
     departments = {d["id"]: d for d in request("GET", "/departments")}
+    known_as = specialties.codes(departments.values())
     doctors = request("GET", "/doctors")
+    if not doctors:         # a hospital always has doctors: keep the ones we know and ask again, instead of offering nobody
+        raise Unreachable("no doctors in the answer")
     for doctor in doctors:
         d = departments[doctor["department_id"]]
         db.execute("""INSERT INTO clinics(id,department,clinician,hours,source,active,department_code,department_hi,
@@ -165,7 +189,7 @@ def sync_catalogue(db):
                 department_hi=excluded.department_hi, clinician_hi=excluded.clinician_hi, his_doctor=excluded.his_doctor,
                 location=excluded.location, location_hi=excluded.location_hi, preparation=excluded.preparation,
                 preparation_hi=excluded.preparation_hi, clinician_gender=excluded.clinician_gender""",
-            (PREFIX + doctor["code"], d["name"], doctor["name"], d["code"], d["name_hi"], doctor["name_hi"],
+            (PREFIX + doctor["code"], d["name"], doctor["name"], known_as[d["id"]], d["name_hi"], doctor["name_hi"],
              doctor["id"], d["location"], d["location_hi"], d["preparation"], d["preparation_hi"],
              doctor.get("gender")))
     working = [PREFIX + doctor["code"] for doctor in doctors]

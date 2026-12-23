@@ -94,13 +94,17 @@ def carries(text, prompt):
     return numbers >= 1 or any(p in MONTHS for p in parts)
 
 
+# Vocura reading a number back, on its own or after the name the caller gave with it ("Okay, for Asha. I heard 98450 ...")
+READBACK = re.compile(r"(?:Okay, for [^.]+\. )?I heard ")
+
+
 def redact(said, asked=""):
     """`said` cleaned for the transcript; `asked` is Vocura's reply the caller was answering (English)."""
     text = " ".join((said or "").translate(DEVANAGARI).split())
     if not text:
         return ""
     asked = asked or ""
-    if (asked.startswith("I heard ") and "Is that right?" in asked
+    if (READBACK.match(asked) and "Is that right?" in asked
             and re.search(r"(?i)\b(?:digits|number|i meant)\b", text)):
         return "(phone number)"
     private = ("phone" if any(q in asked for q in PHONE_PROMPTS + tuple(PARTIAL_PHONE.values())) else
