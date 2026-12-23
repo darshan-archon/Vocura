@@ -8,90 +8,81 @@ import {linkWords, type Desk} from './Console'
 
 export const hospitalSite = () => location.protocol + '//' + location.hostname + ':8100'
 
+type Operations = {
+  coverage?: {recentDeskAccounts: number, oldestUrgentSeconds: number | null, urgentWithoutDeskPoll: boolean, unconfirmedChanges: number},
+  handoffs?: {urgentUnconfirmed: number, urgentFollowUp: number, screeningReview: number}, workerRestarts: number, leading: boolean,
+  pendingPages: number, pageAfter: number, joinSeconds: number, graceSeconds: number, absentSeconds: number, localLogin: boolean}
+
+const people = (n: number) => n === 1 ? '1 person' : n + ' people'
+const wait = (s: number) => s < 90 ? s + ' seconds' : Math.round(s / 60) + ' minutes'
+
 export default function Settings({desk}: {desk: Desk}) {
-  const ops = usePoll<{
-    coverage?: {recentDeskAccounts:number, oldestUrgentSeconds:number|null, urgentWithoutDeskPoll:boolean, unconfirmedChanges:number},
-    handoffs?:{urgentUnconfirmed:number,urgentFollowUp:number,screeningReview:number}, workerRestarts:number,leading:boolean,pendingPages:number,pageAfter:number,joinSeconds:number,graceSeconds:number,absentSeconds:number,localLogin:boolean}>('/api/staff/operations',15000)
-  const system = usePoll<{voiceWorker:boolean,livekit:boolean,hospital:boolean}>('/api/staff/system',30000)
-  const o = ops.data
   const connected = Boolean(desk.link?.connected)
   return <div className="view settings-view">
-    <header className="view-head"><div><h1>Settings</h1><p className="lede">Check connected services, alerts and reception preferences.</p></div></header>
+    <header className="view-head"><div><h1>Settings</h1><p className="lede">Check that everything is working, and choose what happens by itself.</p></div></header>
     <div className="split">
-      <div className="col"><Urgent desk={desk}/>
-        <Panel title="Service checks" icon="wave" tone="t-calls">
-          {!o || ops.error ? <p role="status">{ops.error || 'Checking services…'}</p> : <ul className="settings-list">
-            {o.localLogin && <li className="demo-mode"><Icon name="key"/><b>Local demo · passwords disabled</b></li>}
-            <li><div><b>Voice and hospital services</b>
-              <span>{system.error || !system.data ? 'Service status unavailable' :
-                [system.data.voiceWorker ? 'Voice worker reachable' : 'Voice worker unavailable',
-                  system.data.livekit ? 'Media server reachable' : 'Media server unavailable',
-                  connected ? system.data.hospital ? 'Hospital reachable' : 'Hospital unavailable' : 'Local booking mode'].join(' · ')}</span>
-              <span>Check two-way audio before relying on the line.</span></div></li>
-            <li><div><b>Staff audio</b><span>Join within {o.joinSeconds}s · reconnect within {o.graceSeconds}s · urgent desk absent {o.absentSeconds}s after detection</span></div></li>
-            <li><div><b>Pager</b><span>{desk.phones == null ? 'Checking pager status…' : desk.phones ? 'First alert after ' + o.pageAfter + 's' : 'External alerts disabled'}</span></div>
-              <span className="tag">{o.pendingPages} pending</span></li>
-            {o.coverage && <>
-              <li><div><b>Desk activity</b>
-                <span>{o.coverage.recentDeskAccounts} signed-in accounts checked the queue in the last 30s.</span>
-                {o.coverage.urgentWithoutDeskPoll && <strong role="alert">Urgent call waiting. Contact the backup desk now.</strong>}
-                {o.coverage.oldestUrgentSeconds !== null && <span>Oldest urgent call awaiting contact for {o.coverage.oldestUrgentSeconds}s.</span>}
-              </div></li>
-              {o.coverage.unconfirmedChanges > 0 && <li><div><b>Appointment changes to verify</b>
-                <span>Check the hospital record before repeating a change.</span></div>
-                <span className="tag">{o.coverage.unconfirmedChanges}</span></li>}
-            </>}
-            {o.handoffs ? <>
-              <li><div><b>Urgent calls awaiting contact</b><span>Includes accepted calls until staff confirm audio both ways.</span></div>
-                <span className="tag">{o.handoffs.urgentUnconfirmed}</span></li>
-              <li><div><b>Urgent follow-up</b><span>Call ended with the request still open.</span></div>
-                <span className="tag">{o.handoffs.urgentFollowUp}</span></li>
-              <li><div><b>Screening unavailable</b><span>Active calls referred to staff when automated screening could not finish.</span></div>
-                <span className="tag">{o.handoffs.screeningReview}</span></li>
-            </> : <li>Handoff counts unavailable</li>}
-            <li><div><b>Background jobs on this server</b><span>{o.leading ? 'Running here' : 'Standby'} · {o.workerRestarts} restarts</span></div></li>
-          </ul>}
-        </Panel>{connected ? <MessageSwitches/> : <Guides/>}</div>
-      <div className="col"><Hospital desk={desk}/><Screens/>{!connected && <Closures/>}</div>
+      <div className="col"><Working desk={desk}/><Urgent desk={desk}/></div>
+      <div className="col">{connected ? <MessageSwitches/> : <Guides/>}<Screens connected={connected}/>{!connected && <Closures/>}</div>
     </div>
   </div>
 }
 
-// How an urgent caller reaches a person.
+function Row({title, children, state, action}: {title: string, children?: React.ReactNode, state?: ['live' | 'wait' | 'alert' | '', string], action?: React.ReactNode}) {
+  return <li><div><b>{title}</b>{children && <span>{children}</span>}</div>{state && <span className={'tag ' + state[0]}>{state[1]}</span>}{action}</li>
+}
+
+// Is everything working? One line per thing a call depends on, then anything a person still has to do.
+function Working({desk}: {desk: Desk}) {
+  const ops = usePoll<Operations>('/api/staff/operations', 15000)
+  const system = usePoll<{voiceWorker: boolean, livekit: boolean, hospital: boolean}>('/api/staff/system', 30000)
+  const o = ops.data, s = system.data, words = linkWords(desk.link)
+  const works = (ok: boolean | undefined): ['live' | 'wait' | 'alert', string] => ok === undefined || system.error ? ['wait', 'Unknown'] : ok ? ['live', 'Working'] : ['alert', 'Not working']
+  return <Panel title="Is everything working?">
+    {(ops.error || system.error) && <p className="notice warn" role="status"><Icon name="refresh"/>{ops.error || system.error}</p>}
+    {o?.coverage?.urgentWithoutDeskPoll && <p className="notice bad" role="alert"><Icon name="alert"/>An urgent caller is waiting and no desk is open. Contact the backup desk now.</p>}
+    <ul className="settings-list">
+      <Row title="Automated receptionist" state={works(s?.voiceWorker)}>Answers calls and talks to callers.</Row>
+      <Row title="Call sound" state={works(s?.livekit)}>Carries the voices between callers, the receptionist and this desk.</Row>
+      <Row title="Hospital records" state={!desk.link?.connected ? ['', 'Not connected'] : words?.tone === 'bad' ? ['alert', words.text] : works(s?.hospital)}>
+        {words && words.tone !== 'ok' ? words.more : 'Patients, appointments and doctors’ hours.'}</Row>
+      {o && <Row title="Desks open now" state={o.coverage ? [o.coverage.recentDeskAccounts ? 'live' : 'wait', people(o.coverage.recentDeskAccounts)] : ['wait', 'Unknown']}>Signed in and watching for callers.</Row>}
+      {o?.coverage && o.coverage.unconfirmedChanges > 0 && <Row title="Appointment changes to check" state={['wait', String(o.coverage.unconfirmedChanges)]}>The hospital did not confirm these. Check the record before repeating a change.</Row>}
+      {o?.handoffs && o.handoffs.urgentUnconfirmed > 0 && <Row title="Urgent callers not yet spoken to" state={['alert', String(o.handoffs.urgentUnconfirmed)]}>Counted until staff confirm they can hear each other.</Row>}
+      {o?.handoffs && o.handoffs.urgentFollowUp > 0 && <Row title="Urgent calls that ended early" state={['wait', String(o.handoffs.urgentFollowUp)]}>They are on Home, waiting for someone to check on the caller.</Row>}
+      {o?.handoffs && o.handoffs.screeningReview > 0 && <Row title="Calls the safety check could not finish" state={['wait', String(o.handoffs.screeningReview)]}>These callers were passed to staff instead.</Row>}
+      {o?.localLogin && <Row title="Sign-in" state={['wait', 'No passwords']}>This is a demo. Anyone who can open this page can sign in.</Row>}
+    </ul>
+    <p className="muted hint">Working means the service answers. Make a test call to be sure you can hear and be heard.</p>
+  </Panel>
+}
+
+// How an urgent caller reaches a person, in the order it happens.
 function Urgent({desk}: {desk: Desk}) {
+  const o = usePoll<Operations>('/api/staff/operations', 60000).data
   const [note, setNote] = useState<{ok: boolean, text: string} | null>(null)
   async function test() {
-    try { await act('/api/staff/pager/test'); setNote({ok: true, text: 'Test accepted by the paging service. Check the receiving device.'}) }
+    try { await act('/api/staff/pager/test'); setNote({ok: true, text: 'Test sent. Check that the phone received it.'}) }
     catch (e) { setNote({ok: false, text: (e as Error).message}) }
   }
-  return <Panel title="Urgent callers" icon="alert" tone="t-people">
-    <ul className="settings-list">
-      <li><div><b>Desk alerts</b><span>Check sound permissions on each desk.</span></div></li>
-      <li><div><b>Staff phones</b><span>{desk.phones == null ? 'Checking status…' : desk.phones ? 'After the configured wait or a failed connection.' : 'Not set up.'}</span></div>
-        {desk.phones ? <button className="btn sm" onClick={() => void test()}><Icon name="send"/>Send a test</button> : <span className="tag">{desk.phones == null ? 'Unknown' : 'Off'}</span>}</li>
-      <li><div><b>Emergency fallback</b><span>Urgent prompts include 112. Verify the caller heard the instructions.</span></div></li>
-    </ul>
+  return <Panel title="When a caller is urgent">
+    <ol className="settings-list steps">
+      <Row title="The caller hears to dial 112">The receptionist says it at once and keeps the line open.</Row>
+      <Row title="Every open desk rings">Turn ringing on or off for this computer from your name, bottom left.</Row>
+      <Row title="Staff phones are alerted" state={desk.phones ? undefined : [desk.phones == null ? 'wait' : '', desk.phones == null ? 'Unknown' : 'Not set up']}
+        action={desk.phones ? <button className="btn sm" onClick={() => void test()}><Icon name="send"/>Send a test</button> : undefined}>
+        {desk.phones && o ? 'If nobody answers within ' + wait(o.pageAfter) + '.' : 'Until this is set up, someone has to be at a desk.'}</Row>
+      {o && <Row title="If staff accept but cannot connect">The caller goes back to every desk after {wait(o.joinSeconds)}.</Row>}
+    </ol>
     <Note value={note}/>
   </Panel>
 }
 
-function Hospital({desk}: {desk: Desk}) {
-  const words = linkWords(desk.link)
-  const connected = Boolean(desk.link?.connected)
-  return <Panel title="Hospital system" icon="hospital" tone="t-live">
-    {words && <p className={'link-state big ' + words.tone}><i className={'link-dot ' + words.tone} aria-hidden="true"/>{words.text}</p>}
-    {words?.tone === 'bad' && <p className="muted">{words.more}</p>}
-    {connected && <a className="btn sm" href={hospitalSite()} target="_blank" rel="noreferrer"><Icon name="hospital"/>Open the hospital system</a>}
-  </Panel>
-}
-
-function Screens() {
-  return <Panel title="Other screens" icon="tv" tone="t-appts">
+function Screens({connected}: {connected: boolean}) {
+  return <Panel title="Other screens">
     <ul className="settings-list">
-      <li><div><b>Wall screen</b><span>For a TV at the nursing station. Turns red for urgent callers.</span></div>
-        <a className="btn sm" href="/wall" target="_blank" rel="noreferrer"><Icon name="tv"/>Open</a></li>
-      <li><div><b>Caller page</b><span>The page patients call from.</span></div>
-        <a className="btn sm" href="/" target="_blank" rel="noreferrer"><Icon name="phone"/>Open</a></li>
+      <Row title="Patient call page" action={<a className="btn sm" href="/" target="_blank" rel="noreferrer">Open</a>}>What patients see when they call.</Row>
+      <Row title="Wall screen" action={<a className="btn sm" href="/wall" target="_blank" rel="noreferrer">Open</a>}>For a TV at the nursing station. It turns red for urgent callers.</Row>
+      {connected && <Row title="Hospital records" action={<a className="btn sm" href={hospitalSite()} target="_blank" rel="noreferrer">Open</a>}>The hospital’s own system, where patients and visits are kept.</Row>}
     </ul>
   </Panel>
 }

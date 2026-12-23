@@ -1,10 +1,6 @@
 import {createRoot} from 'react-dom/client'
-import '@fontsource-variable/dm-sans/index.css'
+import '@fontsource-variable/anek-latin/wdth.css'
 import '@fontsource-variable/anek-devanagari/wdth.css'
-import '@fontsource/mukta/400.css'
-import '@fontsource/mukta/500.css'
-import '@fontsource/mukta/600.css'
-import '@fontsource/mukta/700.css'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/patient.css'
@@ -15,6 +11,7 @@ import {lazy, Suspense} from 'react'
 const STAFF_PAGES: Record<string, 'desk' | 'wall' | 'timing'> = {'/staff': 'desk', '/wall': 'wall', '/engineering': 'timing'}
 const Staff = lazy(() => import('./staff/Console'))
 import {Brand, Icon} from './ui/Icons'
+import {applyTextSize, savedTextSize} from './ui/TextSize'
 
 function NotFound() {
   return <main className="missing">
@@ -30,4 +27,5 @@ function App() {
   const page = Object.hasOwn(STAFF_PAGES, path) ? STAFF_PAGES[path] : null
   return page ? <Suspense fallback={<div className="boot" role="status"><Brand/>Opening desk…</div>}><Staff page={page}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
 }
+applyTextSize(savedTextSize())
 createRoot(document.getElementById('root')!).render(<App/>)

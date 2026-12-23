@@ -21,7 +21,7 @@ export default function DeptHistory({pick, picked, until}: {until: string, pick:
   const data = history.data && Array.isArray(history.data.departments) ? history.data : null
   const top = Math.max(1, ...(data?.departments ?? []).flatMap(d => d.days.map(x => Math.max(x.slots, x.booked))))
 
-  return <Panel title="How each department is doing" icon="chart" tone="t-depts" className="dept-history"
+  return <Panel title="How each department is doing" className="dept-history"
     aside={<div className="seg" role="radiogroup" aria-label="Period">{RANGES.map(n => <label key={n}>
       <input type="radio" name="history-days" checked={days === n} onChange={() => setDays(n)}/><span>{n} days</span></label>)}</div>}>
     {history.error && !data ? <p className="notice warn" role="status"><Icon name="refresh"/>{history.error}</p>
@@ -30,8 +30,8 @@ export default function DeptHistory({pick, picked, until}: {until: string, pick:
         <span><i className="k-seen"/>Seen</span><span><i className="k-missed"/>Missed</span><span><i className="k-due"/>Still to come</span><span><i className="k-slots"/>Times on offer</span>
       </div>
       <table className="dh-table">
-        <thead><tr><th scope="col">Department</th><th scope="col">Patients each day</th><th scope="col" className="num">A day</th>
-          <th scope="col" className="num">Full</th><th scope="col" className="num">Came</th><th scope="col" className="num">On calls</th><th scope="col" className="num">Trend</th></tr></thead>
+        <thead><tr><th scope="col">Department</th><th scope="col">Patients each day</th><th scope="col" className="num">Patients a day</th>
+          <th scope="col" className="num">How full</th><th scope="col" className="num">Turned up</th><th scope="col" className="num">Booked by phone</th><th scope="col" className="num">Busier or quieter</th></tr></thead>
         <tbody>{data.departments.map(d => {
           const past = d.days.filter(x => x.day <= today)
           const open = past.filter(x => x.slots > 0)

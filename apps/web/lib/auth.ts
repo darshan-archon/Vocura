@@ -69,5 +69,12 @@ export async function signInOptions(): Promise<SignInOptions> {
   return {passwordRequired: true, accounts: []}
 }
 
+// Accounts are usernames; people are called by name on screen ("priya.nurse" is Priya).
+const NOT_A_NAME = /^(demo|nurse|staff|admin|desk|supervisor|reception|\d+)$/i
+export function personName(username: string) {
+  const parts = username.split(/[._-]+/).filter(p => p && !NOT_A_NAME.test(p))
+  return (parts.length ? parts : [username]).map(p => p[0].toUpperCase() + p.slice(1)).join(' ')
+}
+
 // Every account is the same desk role now; older role names read the same.
 export const ROLE_LABEL: Record<string, string> = {receptionist: 'Hospital staff', supervisor: 'Hospital staff', triage_nurse: 'Hospital staff'}

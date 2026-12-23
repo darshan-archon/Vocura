@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import React, {useEffect, useRef, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {dayName, shiftDay, slotTime, todayIST} from '../lib/time'
 import {usePoll} from './poll'
@@ -13,7 +13,7 @@ export default function Appointments({desk}: {desk: Desk}) {
   const connected = desk.link?.connected
   return <div className="view">
     <header className="view-head"><div><h1>Appointments</h1>
-      <p className="lede">{connected ? 'The hospital\'s appointment book, live.' : 'Bookings made on calls, live.'}</p></div></header>
+      <p className="lede">{connected ? 'The hospital’s own book. New bookings and changes show here within seconds.' : 'Bookings made on calls.'}</p></div></header>
     {desk.link === null ? <p className="muted" role="status">Checking the hospital connection…</p> : connected ? <DayBookView desk={desk}/> : <LocalAppointments/>}
   </div>
 }
@@ -53,7 +53,7 @@ function DayBookView({desk}: {desk: Desk}) {
     {shown && <p className="daysum">
       <span><b className="num">{totals.booked}</b> {totals.booked === 1 ? 'patient' : 'patients'}</span><span><b className="num">{totals.seen}</b> seen</span>
       <span><b className="num">{totals.arrived}</b> in waiting room</span>
-      {totals.missed > 0 && <span className="warn-text"><b className="num">{totals.missed}</b> missed</span>}<span><b className="num">{totals.open}</b> {totals.open === 1 ? 'time available' : 'times available'}</span></p>}
+      {totals.missed > 0 && <span className="warn-text"><b className="num">{totals.missed}</b> missed</span>}<span><b className="num">{totals.open}</b> {totals.open === 1 ? 'free time' : 'free times'}{day === todayIST() ? ' left' : ''}</span></p>}
     {book.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{book.error}</p>
       : !shown ? <p className="muted" role="status">Reading the appointment book…</p>
       : !shown.doctors.length ? <Empty icon="cal" title="No clinics on this day">The hospital has no outpatient sessions on this date. Pick another day.</Empty>
@@ -75,6 +75,11 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
     el.addEventListener('scroll', check)
     return () => { el.removeEventListener('scroll', check); observer.disconnect() }
   }, [])
+  // Open the book at the present: nobody at a desk at 5 pm is looking for 9:30.
+  useEffect(() => {
+    const el = wrap.current!, row = el.querySelector<HTMLElement>('tr.now') ?? el.querySelector<HTMLElement>('tr.soon')
+    if (row) el.scrollTop = row.offsetTop - el.querySelector('thead')!.offsetHeight - 60
+  }, [book.day])
   const move = (direction: number) => {
     const el = wrap.current!
     // Align the next doctor to the sticky time column even after a partial swipe.
@@ -91,6 +96,7 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
   const isToday = book.day === book.now.slice(0, 10)
   const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
   const current = isToday ? times.find(t => minutes(now) >= minutes(t) && minutes(now) < minutes(t) + 15) : undefined
+  const soon = isToday && !current ? times.find(t => t > now) ?? times.at(-1) : undefined
   const cells = new Map(book.doctors.map(d => [d.id, new Map(d.slots.map(s => [s.starts.slice(11, 16), s]))]))
   return <>
     {(edges.left || edges.right) && <div className="book-pager">
@@ -99,21 +105,20 @@ function Book({book, desk}: {book: DayBook, desk: Desk}) {
       <button className="btn sm" disabled={!edges.right} onClick={() => move(1)}>More doctors<Icon name="right"/></button>
     </div>}
     <div ref={wrap} className="book-wrap" tabIndex={0} aria-label="Appointment book. Scroll sideways for more doctors.">
-      <table className="book">
+      <table className="book" style={{'--doctors': book.doctors.length} as React.CSSProperties}>
         <thead><tr><th scope="col" className="t">Time</th>
-          {book.doctors.map(d => <th key={d.id} scope="col" className={deptClass(d.department_code)}><b><i className="dept-dot" aria-hidden="true"/>{d.name}</b><small>{d.department}, room {d.room}</small></th>)}</tr></thead>
+          {book.doctors.map(d => <th key={d.id} scope="col" className={deptClass(d.department_code)}><b>{d.name}</b><small>{d.department}, room {d.room}</small></th>)}</tr></thead>
         <tbody>{times.map((time, i) => {
           const gap = i > 0 && minutes(time) - minutes(times[i - 1]) > 60
-          return <tr key={time} className={(time === current ? 'now' : '') + (gap ? ' after-gap' : '')}>
+          return <tr key={time} className={(time === current ? 'now' : time === soon ? 'soon' : '') + (gap ? ' after-gap' : '')}>
             <th scope="row" className="t num">{slotTime(book.day + 'T' + time)}</th>
             {book.doctors.map(d => <Cell key={d.id} slot={cells.get(d.id)?.get(time)} past={isToday && minutes(time) + 15 <= minutes(now)} doctor={d} desk={desk}/>)}
           </tr>})}</tbody>
       </table>
     </div>
-    <ul className="legend-row" aria-label="Key">
-      {[...new Map(book.doctors.map(d => [d.department_code, d.department])).entries()].map(([code, name]) =>
-        <li key={code} className={deptClass(code)}><i className="key dept" aria-hidden="true"/>{name}</li>)}
-      <li><i className="key open" aria-hidden="true"/>Free</li><li><i className="key blocked" aria-hidden="true"/>Blocked</li>
+    <ul className="day-key" aria-label="What the colours mean">
+      <li><i className="v-expected" aria-hidden="true"/>Expected</li><li><i className="v-waiting" aria-hidden="true"/>In waiting room</li><li><i className="v-seen" aria-hidden="true"/>Seen</li>
+      <li><i className="v-missed" aria-hidden="true"/>Missed</li><li><i className="v-free" aria-hidden="true"/>Free</li><li><i className="v-blocked" aria-hidden="true"/>Doctor not available</li>
     </ul>
   </>
 }
@@ -122,17 +127,17 @@ function Cell({slot, past, doctor, desk}: {slot?: Slot, past: boolean, doctor: D
   if (!slot) return <td className="none" aria-label={doctor.name + ': no session'}/>
   const visit = slot.appointment
   if (!visit) {
-    if (slot.status === 'blocked') return <td className="blocked"><span>Blocked</span></td>
+    if (slot.status === 'blocked') return <td className="blocked"><span>Not available</span></td>
     return <td className={past ? 'past' : 'open'}>{past ? '' : <span>Free</span>}</td>
   }
   const state = VISIT_STATE[visit.status]
-  return <td className={'taken is-' + visit.status + ' ' + deptClass(doctor.department_code)}>
+  return <td className={'taken is-' + visit.status}>
     <button className="cell-who" onClick={() => desk.open(visit.patient.id)} title={'Open ' + visit.patient.name}>
       <b>{visit.patient.name}</b>
-      <small>MRN <span className="num">{visit.patient.mrn}</span>, {VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</small>
+      <small>{VISIT_TYPE[visit.visit_type] ?? visit.visit_type}, MRN <span className="num">{visit.patient.mrn}</span></small>
     </button>
     <span className="cell-tags">
-      {visit.status !== 'booked' && <span className={'tag ' + (state?.tone ?? '')}>{state?.label}{visit.status === 'arrived' && visit.token ? ' · token ' + visit.token : ''}</span>}
+      {visit.status !== 'booked' && <span className={'tag ' + (state?.tone ?? '')}>{state?.label}{visit.status === 'arrived' && visit.token ? ', token ' + visit.token : ''}</span>}
     </span>
   </td>
 }
@@ -146,7 +151,7 @@ function List({book, desk}: {book: DayBook, desk: Desk}) {
       <tbody>{rows.map(({doctor, slot, visit}) => <tr key={visit.id} className={'is-' + visit.status}>
         <td className="num"><b>{slotTime(slot.starts)}</b></td>
         <td><button className="rowlink" onClick={() => desk.open(visit.patient.id)}><Person who={visit.patient}/></button></td>
-        <td className={deptClass(doctor.department_code)}><i className="dept-dot" aria-hidden="true"/>{doctor.name}<small className="sub">{doctor.department}, room {doctor.room}</small></td>
+        <td>{doctor.name}<small className="sub">{doctor.department}, room {doctor.room}</small></td>
         <td>{VISIT_TYPE[visit.visit_type] ?? visit.visit_type}</td>
         <td><span className={'tag ' + (VISIT_STATE[visit.status]?.tone ?? '')}>{VISIT_STATE[visit.status]?.label ?? visit.status}</span>{visit.token && <small className="sub">Token <span className="num">{visit.token}</span></small>}</td>
       </tr>)}</tbody>

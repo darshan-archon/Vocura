@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {clock, slotFull} from '../lib/time'
+import {clockSeconds, slotFull} from '../lib/time'
 import {Person} from './parts'
 import {useLive, type CallEvent} from './data'
 
@@ -9,10 +9,10 @@ type Detail = {call: string, events: CallEvent[], fields: {intake: {stage: strin
 export const EVENT_LABEL: Record<string, string> = {
   'supervision.granted': 'Staff access granted', 'supervision.connected': 'Staff connected',
   'supervision.left': 'Staff left', 'supervision.failed': 'Staff could not connect',
-  'handoff.connection_lost': 'Staff connection lost', 'handoff.handback': 'Returned to Vocura',
+  'handoff.connection_lost': 'Staff connection lost', 'handoff.handback': 'Handed back to the receptionist',
   'handoff.requested': 'Staff requested', 'handoff.alerted': 'Urgent request queued', 'handoff.paged': 'Alert sent to paging service',
   'handoff.repaged': 'Repeat alert sent to paging service', 'handoff.fallback': 'Back in staff queue',
-  'handoff.failed': 'Handoff failed', 'handoff.accepted': 'Staff accepted', 'handoff.token_issued': 'Audio access granted',
+  'handoff.failed': 'Handoff failed', 'handoff.accepted': 'Staff accepted', 'handoff.token_issued': 'Connecting staff',
   'handoff.joined': 'Staff microphone detected', 'handoff.confirmed': 'Staff confirmed two-way communication',
   'handoff.page_failed': 'Pager delivery unconfirmed', 'handoff.resolved': 'Handoff resolved', 'knowledge.answered': 'Answered from the hospital guide',
   'knowledge.abstained': 'Guide had no answer', 'knowledge.conflict': 'Guide sources disagree',
@@ -67,7 +67,7 @@ function Details({call, latest}: {call: string, latest: number}) {
       {timeline.fields.returnPurpose && <div><dt>Returning caller</dt><dd>{timeline.fields.returnPurpose}</dd></div>}
     </dl>
     {timeline.events.length ? <ol className="tl">{timeline.events.map(event => <li key={event.seq} className={eventTone(event.kind)}>
-      <time dateTime={event.at} className="num">{clock(event.at)}</time>
+      <time dateTime={event.at} className="num">{clockSeconds(event.at)}</time>
       <div><b>{EVENT_LABEL[event.kind] ?? event.kind}</b>
         {eventDetail(event).length > 0 && <p>{eventDetail(event).map(([k, v]) => <span key={k}>{k}: {v}</span>)}</p>}</div>
     </li>)}</ol> : <p className="muted">No recorded events yet.</p>}

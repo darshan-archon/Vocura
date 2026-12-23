@@ -3,7 +3,8 @@ import {Icon} from '../ui/Icons'
 import {clock, dayName, duration, shiftDay, stamp, todayIST} from '../lib/time'
 import type {Caller} from './data'
 import {usePoll} from './poll'
-import {Empty, Lang, Panel, Person} from './parts'
+import {personName} from '../lib/auth'
+import {DeskTabs, Empty, Lang, Panel, Person} from './parts'
 import type {Desk} from './Console'
 
 export type CallItem = {call: string, at: string, seconds: number | null, live: boolean, language: 'en' | 'hi', channel: string | null,
@@ -12,16 +13,20 @@ export type CallItem = {call: string, at: string, seconds: number | null, live: 
 type Totals = {calls: number, byVocura: number, booked: number, answered: number, toStaff: number, urgent: number, unanswered: number,
   hindi: number, answerMs: number | null, byHour: {hour: number, calls: number}[]}
 type History = {more?:boolean, calls: CallItem[], today: Totals | null, unanswered: {call: string, at: string, said: string}[]}
-type Line = {at: string, who: 'caller' | 'vocura' | 'step', text: string, english?: string | null, instant?: boolean, ms?: number | null, kind?: string}
+type Line = {at: string, who: 'caller' | 'vocura' | 'step', text: string, english?: string | null, instant?: boolean, ms?: number | null, kind?: string,
+  language?: 'hi' | 'en', playback?: 'committed' | 'started' | 'completed' | 'suppressed' | 'interrupted' | null}
+type Note = {person: string, items: {what: string, value: string, replaced: boolean}[]}
+// Said only when the caller may not have heard the line; a line that played normally needs no note.
+const audioStatus: {[state: string]: string | undefined} = {interrupted: 'The caller spoke over this', suppressed: 'The caller did not hear this'}
 type Transcript = {call: string, at: string | null, endedAt: string | null, language: 'en' | 'hi', channel: string | null, patient?: Caller,
-  recorded: boolean, lines: Line[]}
+  recorded: boolean, lines: Line[], notes?: Note[]}
 
 // The tag colour for a call's outcome.
 export const TONE: Record<string, string> = {done: 'live', quiet: '', staff: 'wait', urgent: 'urgent', missed: 'alert'}
-const FLAG: Record<string, string> = {urgent: 'Urgent', 'call back': 'Call back', unanswered: 'Question not answered', 'booking problem': 'Booking problem', 'called again': 'Called again'}
+const FLAG: Record<string, string> = {urgent: 'Urgent', 'call back': 'Call back', unanswered: 'Question not answered', 'booking problem': 'Booking problem', 'called again': 'Called again', symptom: 'Mentioned a symptom'}
 type Filter = 'all' | 'staff' | 'urgent' | 'call back' | 'unanswered' | 'booking problem'
 const FILTERS: [Filter, string][] = [['all', 'All'], ['staff', 'Passed to staff'], ['urgent', 'Urgent'], ['call back', 'Call back'],
-  ['unanswered', 'Not answered'], ['booking problem', 'Booking problem']]
+  ['unanswered', 'Question not answered'], ['booking problem', 'Booking problem']]
 
 // Every call, what came of it, and the conversation itself.
 export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
@@ -41,10 +46,21 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
   const rows = all.filter(c => (filter === 'all' || (filter === 'staff' ? Boolean(c.reason) : c.flags.includes(filter)))
     && (!q || [c.patient?.name, c.patient?.mrn, c.asked, c.outcome].some(v => v && v.toLowerCase().includes(q))))
   const totals = useMemo(() => sum(all), [all])
+  const [tab, setTab] = useState<'calls' | 'questions'>('calls')
+  const missing = history.data?.unanswered ?? null
+  // A wide screen has room for the conversation beside the list, so show the newest one instead of an empty half.
+  const [wide] = useState(() => matchMedia('(min-width: 1180px)').matches)
+  const listed = open && ((!q && filter === 'all') || rows.some(c => c.call === open))
+  const shown = listed ? open : wide && !open ? rows[0]?.call ?? null : null
   const move = (by: number) => { setDay(d => shiftDay(d, by)); setOpen(null) }
 
   return <div className="view calls-view">
-    <header className="view-head"><div><h1>Calls</h1><p className="lede">Review calls, outcomes and transcripts.</p></div></header>
+    <header className="view-head"><div><h1>Calls</h1><p className="lede">{!history.data ? 'Every call, what came of it, and what was said.' : all.length ? some(totals.calls, 'call') + (page > 1 || history.data.more ? ' on this page' : '') + ': '
+      + totals.booked + ' booked or changed a visit, ' + totals.toStaff + ' passed to staff' + (totals.urgent ? ', ' + totals.urgent + ' urgent' : '') + '.' : 'No calls on this day.'}</p></div>
+      <DeskTabs<'calls' | 'questions'> label="Calls" items={[['calls', 'All calls'], ['questions', 'Questions we couldn’t answer' + (missing?.length ? ' (' + missing.length + ')' : '')]]} selected={tab} onSelect={setTab}/>
+    </header>
+    <div id="desk-tab-content" className="view" role="tabpanel" aria-labelledby={'tab-' + tab}>
+    {tab === 'questions' ? <Unanswered items={missing} open={call => { setOpen(call); setTab('calls') }}/> : <>
     <div className="toolbar">
       <div className="daynav">
         <button className="icon-btn" aria-label="Previous day" onClick={() => move(-1)}><Icon name="left"/></button>
@@ -57,39 +73,33 @@ export default function Calls({query}: {desk: Desk, query: URLSearchParams}) {
     </div>
     {(page>1 || history.data?.more) && <div className="toolbar">
       <button className="btn sm" disabled={page===1} onClick={() => {setOpen(null);setPage(page-1)}}>Newer calls</button>
-      <span>Page {page} · search and counts apply to this page</span>
+      <span className="muted">Page {page}. Search and filters look at this page only.</span>
       <button className="btn sm" disabled={!history.data?.more} onClick={() => {setOpen(null);setPage(page+1)}}>Older calls</button>
     </div>}
-    {history.data && all.length > 0 && <dl className="daysum calls-sum">
-      <div><dt>Calls</dt><dd className="num">{totals.calls}</dd></div>
-      <div><dt>Booked or changed</dt><dd className="num">{totals.booked}</dd></div>
-      <div><dt>Passed to staff</dt><dd className="num">{totals.toStaff}</dd></div>
-      {totals.urgent > 0 && <div className="urgent"><dt>Urgent</dt><dd className="num">{totals.urgent}</dd></div>}
-    </dl>}
-    {(page > 1 || history.data?.more) && <p className="muted">Search, filters and totals apply to this page of calls.</p>}
-    <div className="seg filters" role="radiogroup" aria-label="Show">
+    {(filter !== 'all' || FILTERS.some(([value]) => value !== 'all' && tally(all, value))) && <div className="seg filters" role="radiogroup" aria-label="Show">
       {FILTERS.map(([value, label]) => {
-        const n = value === 'all' ? all.length : all.filter(c => value === 'staff' ? c.reason : c.flags.includes(value)).length
+        const n = tally(all, value)
         return (value === 'all' || n > 0 || filter === value) && <label key={value}><input type="radio" name="call-filter" checked={filter === value} onChange={() => setFilter(value)}/>
           <span>{label} <small className="num">{n}</small></span></label>
       })}
-    </div>
-    <div className="calls-split">
+    </div>}
+    <div className={'calls-split' + (shown ? '' : ' alone')}>
       <section className="panel flush" aria-label="Calls">
         {history.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{history.error}</p>
           : !history.data ? <p className="muted pad" role="status">Loading calls…</p>
-          : rows.length ? <ul className="call-log">{rows.map(c => <CallLine key={c.call} item={c} open={open === c.call} pick={() => setOpen(open === c.call ? null : c.call)}/>)}</ul>
+          : rows.length ? <ul className="call-log">{rows.map(c => <CallLine key={c.call} item={c} open={shown === c.call} pick={() => setOpen(open === c.call ? null : c.call)}/>)}</ul>
           : <Empty icon="phone" title={all.length ? 'No calls match' : day === todayIST() ? 'No calls yet today' : 'No calls on this day'}>
             {all.length ? 'Clear the search or pick another filter.' : 'Calls appear here as soon as a caller connects.'}
             {all.length > 0 && <button className="btn sm" onClick={() => {setText(''); setFilter('all')}}>Clear filters</button>}</Empty>}
       </section>
-      <aside className="calls-side">
-        {open && ((!q && filter === 'all') || rows.some(c => c.call === open)) ? <TranscriptPanel call={open} close={() => setOpen(null)}/>
-          : <Unanswered items={history.data?.unanswered ?? null} open={setOpen}/>}
-      </aside>
+      {shown && <aside className="calls-side"><TranscriptPanel call={shown} close={listed && !wide ? () => setOpen(null) : undefined}/></aside>}
+    </div></>}
     </div>
   </div>
 }
+
+const some = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's')
+const tally = (calls: CallItem[], value: Filter) => value === 'all' ? calls.length : calls.filter(c => value === 'staff' ? c.reason : c.flags.includes(value)).length
 
 function sum(calls: CallItem[]) {
   return {
@@ -103,16 +113,16 @@ function sum(calls: CallItem[]) {
 function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () => void}) {
   return <li className={'call-line' + (open ? ' on' : '') + (item.live ? ' is-live' : '')}>
     <button aria-expanded={open} onClick={pick}>
-      <time className="num" dateTime={item.at}>{clock(item.at).replace(/:\d\d(?= )/, '')}</time>
+      <time className="num" dateTime={item.at}>{clock(item.at)}</time>
       <span className="call-who"><Person who={item.patient} fallback="Caller not identified"/>
         {item.asked && <span className="call-asked">“{item.asked}”</span>}</span>
       <span className="call-tags">
         {item.live ? <span className="tag live">On the line</span> : <span className={'tag ' + (TONE[item.tone] ?? '')}>{item.outcome}</span>}
-        {item.flags.filter(f => f !== 'urgent').map(f => <span key={f} className={'tag noDot ' + (f === 'called again' ? '' : 'wait')}>{FLAG[f] ?? f}</span>)}
+        {item.flags.filter(f => f !== 'urgent').map(f => <span key={f} className={'tag noDot ' + (f === 'called again' || f === 'symptom' ? '' : 'wait')}>{FLAG[f] ?? f}</span>)}
       </span>
       <span className="call-info">
-        <span>{item.language === 'hi' ? 'Hindi' : 'English'}{item.seconds != null ? ' · ' + duration(item.seconds) : ''}</span>
-        {item.handledBy !== 'Vocura' && <small>with {item.handledBy}</small>}
+        <span>{item.seconds != null ? duration(item.seconds) : ''}</span>
+        <small>{item.language === 'hi' ? 'Hindi' : 'English'}{item.handledBy !== 'Vocura' && ', with ' + personName(item.handledBy)}</small>
       </span>
     </button>
   </li>
@@ -121,7 +131,7 @@ function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () =
 export function TranscriptPanel({call, close}: {call: string, close?: () => void}) {
   const found = usePoll<Transcript>('/api/staff/calls/' + call + '/transcript', 5000)
   const t = found.data
-  return <Panel title="What was said" icon="text" tone="t-calls" className="transcript" aside={close && <button className="icon-btn" aria-label="Close the transcript" onClick={close}><Icon name="x"/></button>}>
+  return <Panel title="What was said" className="transcript" scrolls aside={close && <button className="icon-btn" aria-label="Close the transcript" onClick={close}><Icon name="x"/></button>}>
     {found.error ? <p className="notice warn" role="alert"><Icon name="alert"/>{found.error}</p>
       : !t ? <p className="muted" role="status">Loading the conversation…</p> : <>
       <div className="transcript-head">
@@ -130,11 +140,18 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
         <Lang code={t.language}/>
       </div>
       {!t.recorded && <p className="notice"><Icon name="info"/>No caller transcript is available for this call.</p>}
+      {t.notes && t.notes.length > 0 && <section className="call-notes" aria-label="What the caller told us">
+        <h3>What the caller told us</h3>
+        <ul>{t.notes.map(n => <li key={n.person}><b>{n.person[0].toUpperCase() + n.person.slice(1)}</b>
+          <span>{n.items.map((item, i) => <span key={i} className={item.replaced ? 'replaced' : ''}
+            title={item.replaced ? 'The caller corrected this later' : undefined}>{item.value}</span>)}</span></li>)}</ul>
+      </section>}
       {t.lines.length ? <ol className="convo">{t.lines.map((line, i) => line.who === 'step'
         ? <li key={i} className="convo-step"><span>{line.text}</span><time className="num">{clock(line.at)}</time></li>
         : <li key={i} className={'convo-' + line.who}>
-          <span className="convo-who">{line.who === 'caller' ? 'Caller' : 'Vocura'}<time className="num">{clock(line.at)}</time></span>
-          <p lang={t.language === 'hi' && line.who === 'vocura' ? 'hi' : undefined}>{line.text}</p>
+          <span className="convo-who">{line.who === 'caller' ? 'Caller' : 'Receptionist'}</span>
+          <p lang={line.who === 'vocura' ? line.language ?? t.language : undefined}>{line.text}</p>
+          {line.who === 'vocura' && line.playback && audioStatus[line.playback] && <small className="convo-heard"><Icon name="info"/>{audioStatus[line.playback]}</small>}
           {line.english && line.english !== line.text && <p className="convo-english">{line.english}</p>}
         </li>)}</ol>
         : <Empty icon="text" title="No recorded lines">Conversation and workflow updates appear here.</Empty>}
@@ -143,10 +160,10 @@ export function TranscriptPanel({call, close}: {call: string, close?: () => void
 }
 
 function Unanswered({items, open}: {items: History['unanswered'] | null, open: (call: string) => void}) {
-  return <Panel title="Questions not answered" icon="info" tone="t-depts" count={items?.length || null}>
-    <p className="muted">Last 7 days. Add these to the hospital guide.</p>
-    {items === null ? <p className="muted">Loading…</p> : items.length ? <ul className="asked-list">{items.map(item => <li key={item.call + item.at}>
-      <p>“{item.said}”</p><button className="linkish" onClick={() => open(item.call)}>Open the call</button><time className="muted num">{stamp(item.at)}</time></li>)}</ul>
+  return <section className="panel" aria-label="Questions we could not answer">
+    <p className="muted">From the last 7 days. The receptionist only gives answers the hospital has approved, so these callers were offered a person instead.</p>
+    {items === null ? <p className="muted" role="status">Loading…</p> : items.length ? <ul className="asked-list">{items.map(item => <li key={item.call + item.at}>
+      <p>“{item.said}”</p><time className="muted num">{stamp(item.at)}</time><button className="btn sm" onClick={() => open(item.call)}>Read the call</button></li>)}</ul>
       : <Empty icon="check" title="Every question was answered"/>}
-  </Panel>
+  </section>
 }
