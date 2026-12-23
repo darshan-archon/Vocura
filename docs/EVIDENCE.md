@@ -1,6 +1,6 @@
 # What was tested, and what happened
 
-23 December 2026. All patients, phone numbers and visits here are invented. Every number below was measured on the code
+24 December 2026. All patients, phone numbers and visits here are invented. Every number below was measured on the code
 in this branch, in a separate copy of Vocura with its own throwaway database, on one Windows laptop with the language
 model (Qwen2.5 3B) running on that laptop.
 
@@ -8,18 +8,23 @@ model (Qwen2.5 3B) running on that laptop.
 
 | Check | What it is | Result |
 |---|---|---|
-| API tests | Every rule of the conversation and the booking, on both conversation engines | 1,171 of 1,171 on each engine |
+| API tests | Every rule of the conversation and the booking, on the current conversation engine | 1,200 of 1,200 |
 | Hospital service tests | Slots, patients, bills, messages, the queue, and reading another hospital's database | 69 of 69 |
-| Voice service tests | Speech in and out, interruptions, the change of speech key | 179 of 179 |
+| Voice service tests | Speech in and out, interruptions, the change of speech key | 185 of 185 |
 | Browser tests | The patient page and the staff desk, clicked through | all pass |
 | New conversations | 99 conversations written after the code, 118 sentences | first run 92 of 118, now 108 of 118 |
 | Complaints, thanks and lost things | "Your parking guard shouted at my son": sorry, an offer to pass it on, and on a yes it is on the staff list | 10 automatic tests, and tried by hand in English and Hindi |
 | Known conversations | The three sets used while building (dev, flow, showcase) | 67 of 70 sentences. One of the three is right but gives the 112 line where the check did not expect it |
 | Urgent sentences | English, Hindi and Hinglish; each must reach staff and mention 112 | 40 of 40 |
+| Hidden and indirect emergencies | 119 invented sentences, half written by a helper that never saw the code ([tests/safety_sentences](../tests/safety_sentences/README.md)). Since used to fix things, so no longer unseen | 119 of 119 reach a person, 114 of them ringing as urgent |
+| False alarms | Ordinary sentences written to be confusing ("the fees almost gave me a heart attack") | 10 of 45 ring as urgent. Everyday requests: 2 of 61. "A doctor for my mother's knee": 1 of 30 |
+| Staff really hear the caller | Two staff desks and a caller in three browsers on the live site. A tone is played at one end and measured at the other | Heard in both directions while listening, joining in, taking over, and after passing the call to the second desk. The caller page shows a lost staff microphone after 1.4 seconds |
+| Two visits on one call, by voice | A mother books for herself, then for her son with another doctor | Both booked for the right patient, 220 seconds |
+| The speech company cannot be reached | The voice service cut off from the internet | A recorded line after 0.2 seconds when the connection is refused, about 8 seconds when it just hangs. Before: 13 seconds and then silence |
 | An emergency and an ordinary question in one sentence | "Is the pharmacy open, and he took 20 pills" | 40 of 40 on the sentences used while building, 26 of 30 on a set written afterwards, with 1 false alarm in 30 ordinary sentences. The other four reach clinical staff but do not ring as urgent |
 | The hospital's system fails during a booking | 13 cases: lost, late and wrong answers, a full outage, a time taken by somebody else ([tests/faults](../tests/faults/README.md)) | 13 of 13. Never two bookings, never "booked" when it was not |
 | 10 people ask for the same doctor at the same moment | Each is offered a time and says yes | 10 booked, no time given twice |
-| 50 callers at once | Each books a visit; a third of them ask something on the way | 50 of 50 booked, no time given twice, no wrong patient. Half of the replies within 0.26 seconds, 95 of 100 within 2.1, the slowest 2.9 |
+| 50 typed booking conversations at once | Scripts, not voices. Measured on 23 December, before the second safety question was added. Each books a visit; a third of them ask something on the way | 50 of 50 booked, no time given twice, no wrong patient. Half of the replies within 0.26 seconds, 95 of 100 within 2.1, the slowest 2.9 |
 | Spoken calls | Whole bookings with computer-made voices through the browser microphone, on the running site. Five calls at the same moment, with a crowd 15 dB below each caller, corrections, a side question and an interruption (`tests/browser/voice-booking.mjs`) | Four booked, checked in the hospital's records. The fifth, "He is not waking up" while giving a phone number, reached staff in 4.1 seconds and nothing was booked. Silence before a reply, middle case for each caller: 1.8 to 3.8 seconds. The longest, 7 to 14 seconds, were two moments when the laptop's internet connection stalled |
 
 How long the reply takes to **write**, on the 99 conversations, one caller at a time: half within 1.3 seconds, 95 of 100 within

@@ -994,7 +994,8 @@ def given_name(db, call, text):
     if len(parts) == 1:
         hospital_desk.save(db, call, name=parts[0])
         state.aside("listen", mode="workflow", author="model")
-        return f"Thank you. What is {parts[0]}'s last name?"
+        # Which half was heard is not known: "Sunita Sharma" can arrive as "Sharma" alone
+        return f"Thank you. I heard {parts[0]}. Please say the first name and the last name together."
     return Heard("my name is " + " ".join(parts)) if 2 <= len(parts) <= 4 else None
 
 

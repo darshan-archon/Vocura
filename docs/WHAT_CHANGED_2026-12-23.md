@@ -172,11 +172,11 @@ Vocura is ahead on Hindi, on bookings that cannot be made twice, on connecting a
 3. No clinician has read the safety rules.
 4. No real hospital, and no real SMS company. The sending side is written (`services/hospital/sms.py`) and tested against a stand-in.
 5. A television, or one clear voice, close to the phone **before the caller has spoken** can still talk over the greeting.
-6. Several bookings in one call are new: covered by automatic tests, not yet tried in a spoken call.
+6. Several bookings in one call are new: tried by voice with two visits on 24 December ([report](REPORT_2026-12-24.md)).
 7. An ordinary caller waits when all six lines are busy.
 8. Staff passwords are off for the demo (`DEV_NO_PASSWORD`). The production setup refuses to start like that.
 9. Everything runs on one laptop, and speech needs the internet. If either stops, voice calls stop. Typing on the page still works without the internet.
-10. Some worrying sentences reach clinical staff but do not ring as urgent. They are listed in [CLINICAL_REVIEW.md](CLINICAL_REVIEW.md).
+10. (Improved on 24 December, see [the report](REPORT_2026-12-24.md).) Some worrying sentences reach clinical staff but do not ring as urgent. They are listed in [CLINICAL_REVIEW.md](CLINICAL_REVIEW.md).
 
 ## 11. Things on your side
 

@@ -27,6 +27,9 @@ real patient uses Vocura. Each one can be tried by typing on the patient page.
 | 20 | When a caller sounds faint, Vocura asks "Can you hear me?". A plain answer to the question it had asked before now carries on the call, after every safety check. Unclear words, or worrying ones, still bring staff. A bare "yes" never books anything there. | `steps.answers_us`, `test_spoken_findings.py` | Is this the right side to err on? |
 | 21 | Speech that was already there before the caller spoke, and at least 10 dB quieter, is taken as other people in the room and not as the caller fading away. | `services/voice/acoustics.py` | Could this hide a caller whose voice is failing? |
 | 22 | The voice service lets through only the voice near the phone. Someone shouting for help from across a room may not be heard. | `services/voice/background.py`, off with `VOCURA_NEAREST_VOICE=off` | Is this acceptable? |
+| 23 | After the usual check, the model is asked one more question: does somebody need help now? It can only make a call more urgent. How sure it has to be was chosen on invented sentences. | `services/api/danger.py`, `main.second_look` | Are the marks and the examples right? |
+| 24 | That second question is skipped for a sentence made only of "who, which part of the body, which doctor, which day" words. Chest, heart, head, breath and blood are not on the list. | `orchestrator.VISIT_WORDS` | Does any word on the list not belong there? |
+| 25 | When the check hears a health matter and part of the sentence is not understood, clinical staff get the call; the ordinary half is not answered on its own. | `orchestrator.leaves_part_out` | Is this the right side to err on? |
 
 Sentences the model still called a health question rather than an emergency (they reach clinical staff and hear the 112
 line, but do not ring as urgent): a two month old with a fever of 104 who won't feed; eight months pregnant with a

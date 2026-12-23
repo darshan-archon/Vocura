@@ -1,5 +1,7 @@
 # Caller corrections, payment questions and reception under load
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Work on `charan's-branch` from `7257d04`. This report updates the [earlier conversations](CONVERSATION_RESPONSES.md). All records and callers in the test hospital were synthetic. Some speech turns used public human recordings. No external speech service was used for these checks.
 
 ## What a caller can do

@@ -66,14 +66,14 @@ docker exec -w /app vqeval-api-1 python run_tests.py --jobs 10
 docker compose -f tests/remediation/eval.compose.yaml down
 ```
 
-`run_tests.py` runs every API test on both conversation engines. Please use it instead of `unittest discover`: a running
+`run_tests.py` runs every API test (add `--engine unified` for the current conversation engine only). Please use it instead of `unittest discover`: a running
 server's settings change what the product rightly does, and make sound tests fail.
 
-Last full run, 23 December 2026:
+Last full run, 24 December 2026 (the load, noise and failure rows are from the 23rd):
 
 | What | Result |
 |---|---|
-| API tests | 1,197 on the current conversation engine, all pass |
+| API tests | 1,200 on the current conversation engine, all pass |
 | Voice service tests | 185, all pass |
 | Hospital service tests | 69, all pass |
 | Browser tests of the patient page and the desk | all pass |
@@ -96,6 +96,7 @@ Vocura is a prototype. A hospital would first need:
 
 ## More
 
+[All documents](docs/README.md) · 
 [What was tested, and what still goes wrong](docs/EVIDENCE.md) · [Evaluation](docs/EVALUATION.md) · [Latest engineering report](docs/V25_REPORT.md) ·
 [Hospital service](docs/HOSPITAL_SYSTEM.md) · [Integration contract](docs/INTEGRATION.md) ·
 [Long operating reference](docs/OPERATIONS.md) · [Settings](.env.example)

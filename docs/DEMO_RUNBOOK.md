@@ -1,6 +1,6 @@
 # Demo runbook
 
-Three required demonstrations plus in-hospital coordination, all with synthetic patients. Each section says what hardware and credentials it needs, the manual steps, and which parts were exercised on the consolidated branch. **Verified here** means an automated API and PostgreSQL scenario in the [evaluation index](EVALUATION.md) (scenario ids in brackets) passed; it does not mean a person was heard or a browser was used. **Needs the stack** means it has not been run on the development machine, which had no Docker, LiveKit, Sarvam, Twilio or Ollama.
+Three required demonstrations plus in-hospital coordination, all with synthetic patients. Each section says what hardware and credentials it needs, the manual steps, and which parts were exercised. **Before every demo run `python tests/demo_check.py`** and make one real call. **Verified here** means an automated API and PostgreSQL scenario in the [evaluation index](EVALUATION.md) (scenario ids in brackets) passed; it does not mean a person was heard or a browser was used. **Needs the stack** means that row was not run when it was written, in mid-December. Since then whole bookings, an emergency and the two-way staff handoff have been run on the live site with computer-made voices and tones: see [EVIDENCE.md](EVIDENCE.md). A real telephone line and real callers have not been tried.
 
 ## Startup
 
@@ -43,7 +43,7 @@ Startup seeds new demo versions transactionally. Existing rows and historic answ
 
 ## Quick reception replay
 
-1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer (its source is shown on the staff console), or say that it could not verify one.
+1. Start a fresh call. Listen for “How can I help?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer (its source is shown on the staff console), or say that it could not verify one.
 2. Say “Is Dr Shah available?” Listen for a time from the Eye clinic inventory. Checking availability alone should leave the booking list empty. Say “Book an appointment with Dr Shah”, then “option two instead”. Listen for the revised time before saying “yes confirm”. Repeat confirmation and check that staff see one booking.
 3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the red band on the staff desk. Accept from any desk, join and speak. Ask each person to repeat a different word spoken by the other. Repeat without accepting to see the call go to staff phones after a minute.
 4. For browser lookup, use a previously registered synthetic patient. Under **Patient identification**, enter their registered name and birth date, leave **Patient number** blank, and choose **Find my record**. Retrieve the code through the registered contact or supervised demo mailbox. Enter it and check that the page displays **Identity verified**.
@@ -184,7 +184,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 | Every desk alerted, first to accept takes it, accept grant bound to its own call under concurrent urgent calls, 60 s microphone-only token | Verified here [HO-02, HO-06, HO-07] |
 | Fallback: timeout, phones after a minute, pickup by another desk, hang-up, resolve | Verified here [HO-03, HO-08 to HO-15] with LiveKit participant state mocked |
 | Staff packet content, history and transcripts without secrets | Verified here [HO-01, SD-01, SD-14, DB-09] |
-| Real two-way audio, a second desk's browser, the 90 s wait with a live room | Needs the stack: `node tests/browser/check.mjs` with `CHECK_URGENT=1`, `tests/browser/takeover-binding.mjs`. Not run. |
+| Real two-way audio with two desks: listen, join in, take over, lose the microphone, pass to the other desk, finish, hand back | Run on the live site on 24 December 2026: `node tests/browser/live-supervision.mjs`. Tones, not people. The 90 s wait was not part of it. |
 | Two physical devices | Needs hardware (see README). Not run. |
 
 ## In-hospital coordination: visit day, records and callbacks

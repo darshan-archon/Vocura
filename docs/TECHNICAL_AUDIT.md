@@ -1,5 +1,7 @@
 # Vocura technical audit: architecture, search, scale and reliability
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Audited at commit `699ad2e` on `charan's-branch` (17 Dec 2026). Read-only: no source was changed for this report.
 Every claim below points at code. Where something can only be settled by measuring, it says so. **No benchmark has been
 run; no number here is a measured capacity.**

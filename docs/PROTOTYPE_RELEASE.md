@@ -1,5 +1,7 @@
 # Vocura prototype delivery
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 This release combines backend a6011a1 and UI d4ecedd on release/prototype. Use synthetic patients only. The release targets a laptop demonstration. Physical two-device audio and public telephone delivery are still open.
 
 ## Start the configured laptop

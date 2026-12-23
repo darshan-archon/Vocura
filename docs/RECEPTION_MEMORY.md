@@ -1,5 +1,7 @@
 # Conversation, memory and spoken delivery
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Development review against fbcc32b on Darshan's charan's-branch. Synthetic hospital and local Ollama only. See [evidence](RECEPTION_EVIDENCE.json) for actual replies, latency and failures. This is a development build, not a hospital release.
 
 ## Path from microphone to speaker

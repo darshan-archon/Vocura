@@ -1,5 +1,7 @@
 # Conversation audit and handoff
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Working from 6de61e1 on Darshan's Charan branch. This pass covers conversation handling in services/api (main, desk_dialogue, Hindi catalogue, verification/session handling and tests), speech timing in services/voice (worker and tests), isolated evaluations under tests and the evaluation index. Preserve authentication, the hospital write boundary and existing emergency precedence. Calls here use synthetic identities. No real messages, hospital data or provider traffic.
 
 ## Baseline trace

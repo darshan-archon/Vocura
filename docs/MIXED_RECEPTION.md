@@ -1,5 +1,7 @@
 # Local mixed speech and conversational follow-ups
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Working on Darshan's Charan branch from c6db660. This pass covers services/voice (local speech and worker startup), services/api (linked booking follow-ups, doctor_choice.py and tests), Compose health, the offline checks in tests and docs/EVALUATION.md. No API payload changes, new service, database migration or grant of private audio access. Final discovery passed 537 API tests against disposable PostgreSQL and 137 voice tests in the offline container. API tests include controlled intent responses. A background hospital sync attempt logged a relative-URL error with the fixture active. This did not fail the suite and remains unresolved.
 
 ## What changed

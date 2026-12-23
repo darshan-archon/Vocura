@@ -1,5 +1,7 @@
 # Conversation continuity and spoken repairs
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claim and handoff
 
 Charan · darshan-archon/Vocura · charan's-branch · base 0630dd9. Scope covers services/api admission, conversation, resume, hospital verification, audit, staff history and localization, services/voice recognition, worker recovery and tests, room scripts and evaluation. No new service, schema migration or model. Only the synthetic hospital and public research recordings were used. No cloud speech credits or real patient communications.

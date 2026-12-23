@@ -1,5 +1,7 @@
 # Evaluation, traceability and acceptance index
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Local conversation and meaning evaluation, 21 December 2026
 
 The frontdesk-v24 working tree remains separate from localhost v22. The [evidence and limitations](../tests/meaning_eval/README.md) distinguish known regressions from new improvised synthetic turns. No clinical, production or human speech acceptance is implied.

@@ -20,7 +20,7 @@ const LIMIT = Number(process.env.LIMIT || 100) * 1000
 const ANSWERS = [
   [/which doctor|one of them|whoever is free|कौन[- ]?से डॉक्टर|किस डॉक्टर|जो (?:भी )?(?:सबसे )?पहले|इनमें से/i, ['any']],
   [/which department|किस विभाग/i, ['open']],
-  [/(?:is|are) (?:now )?(?:confirmed|booked)|you(?:'re| are) booked|booking is confirmed|पुष्टि हो गई|बुक हो ग|पक्का हो ग/i, ['no_more']],
+  [/(?:is|are) (?:now )?(?:confirmed|booked)|you(?:'re| are) booked|booking is confirmed|पुष्टि हो गई|बुक हो ग|पक्का हो ग/i, ['next', 'no_more']],
   [/yes confirm|has an appointment|can see you|offered time|shall i book|like me to book|want me to book|बुक कर|बुक करूँ|समय .*(?:है|हैं).*(?:ठीक|चुनें|कहें)/i, ['who', 'aside', 'change', 'book', 'yes']],
   [/i heard [\d ,]{9,}|number correct|number right|मैंने [\d ,]{9,}|नंबर सही|[\d ,]{12,}[^?]*सही/i, ['no', 'yes']],
   [/(?:have|heard) the name|name as|is that (?:right|correct)|नाम .*(?:सही|ठीक) (?:है|हैं)/i, ['yes']],
@@ -28,7 +28,7 @@ const ANSWERS = [
   [/name|नाम/i, ['name']],
   [/number|नंबर|अंक/i, ['wrong', 'number', 'no']],
 ]
-const OFTEN = {open: 2, yes: 5, dob: 2, name: 2, number: 2, book: 2}        // how many times a caller repeats an answer when asked again
+const OFTEN = {open: 2, yes: 9, dob: 2, name: 2, number: 2, book: 2}        // how many times a caller repeats an answer when asked again
 
 const browser = await chromium.launch({channel: 'chrome', headless: true,
   args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']})
@@ -143,7 +143,8 @@ async function call(name, index) {
       }
       { const lines = await said(), last = lines.length - 1 - [...lines].reverse().findIndex(([who]) => who === 'you'); asked = lines.slice(last + 1).map(l => l[1]).join(' ') || asked }
       if (/112|staff member has been|urgent/i.test(asked) && name.startsWith('sos_')) { how = 'reached staff'; if (used.hello || !clips.hello) break; next = 'hello'; continue }
-      const left = keys => keys.find(k => clips[k] && (used[k] || 0) < (OFTEN[k] || 1))
+      // next.wav asks for a visit for somebody else; from then on number2.wav, name2.wav … answer for that person
+      const left = keys => (used.next ? keys.map(k => clips[k + '2'] ? k + '2' : k) : keys).find(k => clips[k] && (used[k] || 0) < (OFTEN[k.replace('2', '')] || 1))
       const rule = ANSWERS.find(([rx, keys]) => rx.test(asked) && left(keys))
       if (!rule) { how = `had no answer for: ${asked.slice(-160)}`; break }
       next = left(rule[1])

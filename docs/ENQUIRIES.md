@@ -1,5 +1,7 @@
 # Exploring care before booking
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claim and handoff
 
 On Darshan's charan's-branch the conversation work covers services/api (public schedule reads, task boundaries, listening and evaluation), services/voice (interruption control), patient interaction in apps/web, tests and the evaluation index. The baseline is 40173c4. Use only isolated synthetic records. No paid inference or hospital notifications. Results and limitations appear below.

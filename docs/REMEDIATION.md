@@ -1,5 +1,7 @@
 # Vocura: root-cause audit and remediation (21 Dec 2026)
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 **Status:** this is not production ready. Every finding below was measured on a separate test copy of the API: Docker project `vqeval`, a throwaway database, port 18000. The demo on port 5173 was not touched. Nothing here is committed. The clinical wording needs review by a clinician before anyone relies on it.
 
 Re-run everything with the commands in `tests/remediation/`. See "How to reproduce" at the end.

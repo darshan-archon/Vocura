@@ -1151,7 +1151,8 @@ def second_look(db, turn, text, screen):
     """True when the question about danger alone (danger.py) says somebody needs help now. A small doubt is enough when
     the screen already heard a health matter, or could not answer. Not asked about a sentence whose every word is an
     ordinary request."""
-    if not (danger.enabled() and orchestrator.enabled() and len(text.split()) > 2) or orchestrator.every_word_known(db, turn.text):
+    if not (danger.enabled() and orchestrator.enabled() and len(text.split()) > 2) or (
+            orchestrator.plain_visit(turn.text) or orchestrator.every_word_known(db, turn.text)):
         return False
     try:
         answer = model_memory.ask(db, "danger", turn.text, lambda: danger.look(turn.text))

@@ -33,7 +33,7 @@ import model_gate
 import dialogue_state
 
 MODEL = model_gate.model()
-VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v5" if os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified" else "intent-v3", "passage": "passage-v2", "plan": "plan-v2", "danger": "danger-v2"}  # bump when a prompt changes, so old answers are worked out again
+VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v5" if os.getenv("VOCURA_CONVERSATION_ENGINE") == "unified" else "intent-v3", "passage": "passage-v2", "plan": "plan-v2", "danger": "danger-v3"}  # bump when a prompt changes, so old answers are worked out again
 # Health labels from the safety screen are never replayed from memory: each one is asked again.
 HEALTH = ("staff", "clinical", "now", "maybe")
 AGREE = 2

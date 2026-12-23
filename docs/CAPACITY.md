@@ -1,5 +1,7 @@
 # Concurrent calls and safety screening
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 The earlier [42 of 60 result](DOCTOR_CHOICE.md) counted calls with the reason **Safety screening unavailable**. Those were HTTP turns on different calls with a one-second model stand-in. There were 25 distinct prompts. A staff request, an urgent page, acknowledgement and a working audio connection remain separate outcomes.
 
 ## What changed

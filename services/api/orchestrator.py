@@ -1785,6 +1785,29 @@ def every_word_known(db, text):
     return True
 
 
+# "मुझे अपनी माँ के घुटने के लिए डॉक्टर को दिखाना है": who, which part of the body, which doctor, which day. Nothing here says
+# how anybody is. Chest, heart, head, breath and blood are left out on purpose. CLINICAL REVIEW NEEDED
+SEEING = re.compile(r"\b(?:doctors?|dr|appointment|specialist|see|seen|check-up|checkup|dikhan[ae]|dikhani|milna)\b|डॉक्टर|डाक्टर|अपॉइंटमेंट|दिखान[ाेी]|मिलना")
+VISIT_WORDS = frozenset("""i i'd we my our me a an the to for his her their with of in on at and please hi hello namaste need needs want wants would like has have is
+see seen bring take show book get him them doctor doctors dr appointment specialist check-up checkup visit about someone somebody
+mother father mom mum dad papa mummy son daughter wife husband brother sister uncle aunt grandmother grandfather grandma grandpa mother's father's son's daughter's
+wife's husband's children's
+knee knees back shoulder shoulders elbow wrist ankle foot feet hand hands leg legs arm ear ears eye eyes tooth teeth skin bone bones nose hair ent
+today tomorrow monday tuesday wednesday thursday friday saturday sunday morning afternoon evening
+mujhe hume apni apne apna meri mere mera hamari hamare maa mummy ke ki ka ko se liye hai hain chahiye dikhana dikhane dikhani milna lena wale wali kal aaj beti bete
+beta pati patni bhai behen dada dadi nana nani ghutne ghutna kamar kandhe haddi aankh daant kaan
+नमस्ते मुझे हमें अपनी अपने अपना मेरी मेरे मेरा हमारी हमारे माँ मां मम्मी पापा पिता पिताजी जी बेटे बेटी बेटा पति पत्नी भाई बहन दादी दादा नाना नानी चाचा चाची सास ससुर
+के की का को से लिए है हैं चाहिए चाहती चाहता दिखाना दिखाने दिखानी मिलना लेना ले जाना पास में वाले वाली डॉक्टर डाक्टर अपॉइंटमेंट स्किन हड्डी हड्डियों
+घुटने घुटना घुटनों पीठ कमर कंधे कंधा कोहनी कलाई टखने पैर पैरों हाथ आँख आंख आँखों आंखों कान दाँत दांत दाँतों दांतों नाक त्वचा बाल पेट महिला
+आज कल सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार सुबह दोपहर शाम""".split())
+
+
+def plain_visit(text):
+    """Only a request to see a doctor, with not one word outside the list above."""
+    said = re.findall(r"[^\s,.!?।]+", text.casefold().replace("’", "'"))
+    return bool(SEEING.search(text.casefold())) and all(word in VISIT_WORDS for word in said)
+
+
 TRAVELLING = re.compile(r"(?:my |the )?(?:little one|son|daughter|kid|child|he|she|i)(?: really| badly)? (?:needs?|has|have) to go(?:,? (?:now|quick|quickly))?|"
                         r"(?:i|we|i'm|we're|he|she|they|am|are|is|will|be|coming|travelling|driving|from|far|away|by|car|bus|train|auto|taxi|outside|town|the|a|now|"
                         r"hum|main|log|bahar|door|se|gaadi|bus|aa|rahe|raha|rahi|hain|hoon|hu|हम|मैं|लोग|बाहर|दूर|से|गाड़ी|बस|ट्रेन|आ|रहे|रहा|रही|हैं|हूँ|हूं|यहाँ|yahan| )+")
@@ -1815,6 +1838,20 @@ def unread_part(db, text):
         return ""
     left = ", ".join(p for p, k in zip(parts, known) if not k)
     return left if len(left.split()) > 1 else ""
+
+
+def leaves_part_out(text, rows):
+    """Beside a health matter the screen heard: is there a part of the sentence that no reading accounts for? "I wanted to
+    ask about insurance, my stool is black like tar" was answered with the insurance desk only. CLINICAL REVIEW NEEDED"""
+    parts = [p for p in (part.strip() for part in tp.SPLIT.split(text)) if len(p.split()) > 1]
+    if len(parts) < 2:
+        return False
+    for part in parts:
+        plan = tp.read_words(surface(part), rows, {})
+        if not (plan and plan.goals and not any(g.subject.startswith("unknown:") for g in plan.goals)
+                or everyday_worry(part) or stated_preference(part) or TRAVELLING.fullmatch(surface(part))):
+            return True
+    return False
 
 
 # A worry made only of these words is an everyday one: the usual reading names a department for it. Anything else the
@@ -2083,7 +2120,7 @@ def answer_turn(db, turn, words, language, previous, offered, screen):
             plan.goals = [tp.Goal("book", "appointment", origin="model")]     # "my wife told me to ring and sort out her check-up"
     if plan is not None and any(g.prop == "about" for g in plan.goals):
         booking = False                 # "which patients does she see?" has the word "see" in it and asks for no visit
-    if not owns(plan, ctx, offered, screen, medical, booking):
+    if not owns(plan, ctx, offered, screen, medical, booking) or screen == "clinical" and leaves_part_out(turn.text, rows):
         raw = surface(turn.text)
         if (plan is not None and plan.kinds() <= {"other"} and not plan.transition and not ctx.active
                 and not ctx.suspended and not offered and screen in (None, "other") and len(raw.split()) >= 3

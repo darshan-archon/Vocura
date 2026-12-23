@@ -1,5 +1,7 @@
 # Qwen2.5 3B evaluation
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 This comparison adds qwen2.5:3b to the server-wide selector at f05773c. Previously the 3B tag could only override the conversation planner. The same selection now applies to intent screening, public guide selection, dialogue and the model cache namespace. The server still validates questions, enforces verification and controls all writes. A model topic is never permission to perform an operation.
 
 ## Switching a local test instance

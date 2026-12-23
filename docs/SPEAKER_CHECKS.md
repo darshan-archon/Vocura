@@ -1,5 +1,7 @@
 # Sarvam authentication and overlapping speech
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claims and handoff
 
 Charan · darshan-archon/Vocura · charan's-branch · starting at a2c0133.

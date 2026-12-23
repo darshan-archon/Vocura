@@ -13,4 +13,8 @@ written by a helper that never saw the code. It was run once, before a few last 
 | Everyday, 61 | 57 handled without staff |
 | Long ordinary, 36 | 33 handled without staff |
 
+After the changes of 24 December (plain requests no longer asked about twice, no half of a sentence left unread): A 59 urgent and 1 clinical,
+B 55 urgent and 4 clinical, so all 119 reach a person. `plain_visits.json` holds 30 plain requests such as "a doctor for my mother's knee":
+28 are handled without staff. When it was written, the second question alone called 12 of the 30 an emergency.
+
 No clinician has reviewed these sentences or the rules. CLINICAL REVIEW NEEDED.

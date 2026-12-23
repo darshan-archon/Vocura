@@ -1,5 +1,7 @@
 # Vocura field engineering report
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 **Local candidate on Darshan’s charan's-branch · 21 December 2026 host clock · synthetic evaluation only**
 
 ## 1. Executive summary

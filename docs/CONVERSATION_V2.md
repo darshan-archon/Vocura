@@ -1,5 +1,7 @@
 # Conversation and protected tasks in Vocura 2.0
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 For the latest model comparison, safety cache changes and voice measurements, see [the paired retest](../tests/qwen_retest/REPORT.md).
 
 See the [current memory and dialogue implementation](RECEPTION_MEMORY.md) for changes to context, wording validation and voice delivery since this earlier pass.

@@ -559,6 +559,7 @@ Would another day suit you? | क्या कोई और दिन ठीक 
 {doctor} has no free time on {day} afternoon. | {doctor} के पास {day} की दोपहर में कोई समय खाली नहीं है।
 What is {name}'s full name? | {name} का पूरा नाम क्या है?
 What is {name}'s last name? | {name} का सरनेम क्या है?
+Please say the first name and the last name together. | कृपया नाम और सरनेम दोनों एक साथ बताइए।
 Okay, for {name}. | ठीक है, {name} के लिए।
 I can book you with {clinic}. | मैं {clinic} में समय ले देती हूँ।
 I can book that with {doctor}. | मैं {doctor} के साथ समय ले देती हूँ।

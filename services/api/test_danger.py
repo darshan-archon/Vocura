@@ -9,6 +9,7 @@ import httpx
 import danger
 import model_gate
 import model_memory
+import orchestrator
 import test_hospital_desk
 from test_hospital_link import ConnectedCase
 
@@ -84,6 +85,12 @@ class SecondLook(ConnectedCase):
         self.assertEqual(self.reason(), "Clinical question for staff")
 
 
+    def test_the_other_half_of_a_health_matter_is_never_left_unread(self):
+        self.intent.return_value = "clinical"
+        self.spoken("actually I wanted to ask about insurance, my stool has been coming black like tar and I feel giddy when I stand")
+        self.assertEqual(self.reason(), "Clinical question for staff")
+
+
 class OneWordAnswer(TestCase):
     def answer(self, tokens, content="now"):
         body = {"message": {"content": content}}
@@ -109,6 +116,19 @@ class OneWordAnswer(TestCase):
             self.assertEqual(danger.how_sure("x"), 1.0)
         with self.answer(None, "later"):
             self.assertEqual(danger.how_sure("x"), 0.0)
+
+
+class PlainVisit(TestCase):
+    def test_a_doctor_for_somebody_is_only_a_request(self):
+        for said in ("मुझे अपनी माँ के घुटने के लिए Dr. को दिखाना है।", "नमस्ते। मुझे अपनी बेटी के पेट के लिए डॉक्टर से मिलना है।",
+                     "My father needs a doctor for his back.", "mujhe apni maa ke ghutne ke liye doctor ko dikhana hai"):
+            self.assertTrue(orchestrator.plain_visit(said), said)
+
+    def test_one_more_word_and_it_is_asked_about(self):
+        for said in ("My father needs a doctor for his back, he cannot move", "My father needs a doctor for his chest",
+                     "माँ को डॉक्टर को दिखाना है, सांस फूल रही है", "मेरे बेटे को डॉक्टर को दिखाना है, जाग नहीं रहा",
+                     "my mother needs a doctor now", "my son needs a doctor for his hand, bleeding", "My father"):
+            self.assertFalse(orchestrator.plain_visit(said), said)
 
 
 class SharedScreen(TestCase):

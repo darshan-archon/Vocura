@@ -78,8 +78,8 @@ attempt("model", model)
 def times():
     with psycopg.connect() as db:
         return dict(db.execute('''SELECT c.clinician, count(s.starts) FILTER (WHERE s.his_status='open') FROM clinics c
-            LEFT JOIN slots s ON s.clinic=c.id AND s.starts BETWEEN now() AT TIME ZONE 'Asia/Kolkata' + interval '1 hour'
-                AND now() AT TIME ZONE 'Asia/Kolkata' + interval '3 days'
+            LEFT JOIN slots s ON s.clinic=c.id AND s.starts BETWEEN (now() AT TIME ZONE 'Asia/Kolkata') + interval '1 hour'
+                AND (now() AT TIME ZONE 'Asia/Kolkata') + interval '3 days'
             WHERE c.active AND c.source='hospital' GROUP BY 1''').fetchall())
 attempt("times", times)
 attempt("open_calls", lambda: psycopg.connect().execute(

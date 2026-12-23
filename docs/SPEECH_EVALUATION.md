@@ -1,5 +1,7 @@
 # Hindi, Hinglish and alert routing
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 These checks use synthetic hospital records and public research audio. The follow-up compares local and hosted inference. The
 work starts from darshan-archon/Vocura commit `3afed43`. [Recorded counts and limitations](evaluation/speech-2026-12-18.json)
 are separate from the 175 challenge scenarios. No new handset, provider or two-device pass is implied.

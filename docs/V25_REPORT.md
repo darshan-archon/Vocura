@@ -1,5 +1,7 @@
 # Vocura V25 — final engineering report
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Date: 22 December 2026. Branch `charan's-branch`, base commit `c412497`, working tree **uncommitted**.
 The candidate runs only in the isolated evaluation stack (Compose project `vqeval`, API on 127.0.0.1:18000,
 throwaway tmpfs database, synthetic hospital). The demo on port 5173 and its volumes were not touched.

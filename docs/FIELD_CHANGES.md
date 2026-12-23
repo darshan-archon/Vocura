@@ -1,5 +1,7 @@
 # Local change inventory
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Compared with the SHA-256 inventory of the working tree taken before the field pass. This includes changes to files that were already untracked at the start. Git diff alone will not reconstruct this candidate. All paths are relative to the Darshan checkout. Secrets, private manifests and generated test environments are outside this file list.
 
 Changed 24 existing paths and added 72 including this inventory. All 770 original inventory paths remain present. No staged changes. The final working tree also contains pre-existing user work.

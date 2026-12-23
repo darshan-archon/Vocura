@@ -1,5 +1,7 @@
 # Speech under interference and safe confirmations
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 18 December 2026 · Darshan’s Vocura · starting point fd12744 · synthetic demo and noncommercial research
 
 ## Follow-up

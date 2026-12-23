@@ -1,5 +1,7 @@
 # Reception under interruption and load
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 This evaluation covers an isolated demo hospital and synthetic callers. It is a development comparison for the team. It cannot establish clinical safety, real-world recognition accuracy or a production latency target.
 
 ## What changed
