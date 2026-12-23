@@ -73,7 +73,7 @@ Last full run, 23 December 2026:
 
 | What | Result |
 |---|---|
-| API tests | 1,066 on each of the two conversation engines, all pass |
+| API tests | 1,067 on each of the two conversation engines, all pass |
 | Voice service tests | 167, all pass |
 | Hospital service tests | 65, all pass |
 | Browser tests of the patient page and the desk | all pass |

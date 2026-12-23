@@ -15,7 +15,7 @@ export type CallEvent = {seq: number, call: string, kind: string, at: string, de
 export type Caller = {name: string, mrn?: string, id?: number, new?: boolean} | null
 // What staff need the moment they look at a call: what the caller wants, what is done, what they are doing now.
 export type Did = {text: string, kind: 'done' | 'staff' | 'open' | 'quiet', handoff?: boolean}
-export type Brief = {wanted: string, did: Did[], now: string | null}
+export type Brief = {wanted: string, did: Did[], now: string | null, todo?: boolean}
 export type HandoffEvent = {kind: string, at: string, detail: Record<string, string | boolean>}
 async function communicate(call: string, attempt: string, action: string) {
   const res = await fetch('/api/staff/handoffs/' + call + '/communication', {

@@ -91,7 +91,7 @@ export default function HandoffCard({item, compact, phones = null, record}: {ite
   return <li id={'request-' + item.call} tabIndex={-1} className={'hcard ' + tone + (item.ended ? ' ended' : '')} data-call={item.call} data-stage={stage}>
     <div className="hcard-band">
       <span className={'tag ' + (urgent ? 'urgent' : review ? 'wait' : 'ai')}>{(urgent || review) && <Icon name="alert"/>}{item.urgency}</span>
-      <Person who={item.patient} fallback="Unidentified caller"/><Lang code={language}/>
+      <Person who={item.patient} fallback="Caller not identified"/><Lang code={language}/>
       {!item.ended && !item.owner && <Ticker since={item.history?.[0]?.at}/>}
     </div>
     <div className="hcard-body">

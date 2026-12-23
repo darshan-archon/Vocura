@@ -11,7 +11,7 @@ export default function Dock({onLive,inactive}: {onLive: boolean, inactive: bool
   const resolved = connection.call && calls?.some(c => c.call === connection.call && c.resolved)
   const claim = connection.joined && connection.attempt && handoffs?.find(i => i.call === connection.call && i.attempt === connection.attempt && !i.ended)
   const brief = (calls?.find(c => c.call === connection.call) ?? handoffs?.find(c => c.call === connection.call))?.brief
-  const name = callerOf(connection.call)?.name ?? 'Unidentified caller'
+  const name = callerOf(connection.call)?.name ?? 'Caller not identified'
   const title = joining ? 'Connecting'
     : connection.mode === 'listen' ? 'Listening' : connection.mode === 'join' ? 'You joined the call' : 'Your call'
   const replaced = connection.joined && connection.attempt && handoffs?.some(item =>

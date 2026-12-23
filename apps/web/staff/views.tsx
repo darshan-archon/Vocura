@@ -43,11 +43,13 @@ export function Handoffs({phones = null, record}: {phones?: boolean | null, reco
 // Calls that ended before anyone answered. Yesterday's and older are folded away, so today's stand out.
 const DAY = 24 * 60 * 60 * 1000
 const recently = (item: Handoff) => !item.history[0] || Date.now() - Date.parse(item.history[0].at) < DAY
-export const endedRecently = (items: Handoff[] | null) => (items ?? []).filter(item => item.ended && recently(item))
+// Only calls somebody can still do something about: urgent ones, and callers who can be rung. The rest are on Calls.
+const unfinished = (items: Handoff[] | null) => (items ?? []).filter(item => item.ended && (item.urgency === 'Urgent' || item.brief?.todo !== false))
+export const endedRecently = (items: Handoff[] | null) => unfinished(items).filter(recently)
 
 export function EndedReviews() {
   const {handoffs, resolve} = useLive()
-  const gone = (handoffs ?? []).filter(item => item.ended).sort(order)
+  const gone = unfinished(handoffs).sort(order)
   const recent = gone.filter(recently), older = gone.filter(item => !recently(item))
   const [all, setAll] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -69,6 +71,7 @@ export function EndedReviews() {
 
 // A caller who hung up before anyone answered: what they wanted, and one press to ring them or clear it.
 function WriteUp({item}: {item: Handoff}) {
+  const known = item.patient?.id != null
   const {resolve, setTimeline} = useLive()
   const [saving, setSaving] = useState(false)
   async function save(how: string, callBack?: object) {
@@ -79,9 +82,11 @@ function WriteUp({item}: {item: Handoff}) {
       <p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Urgent</span>}
         <span className="muted">{whyStaff(item.reason)}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</span></p>
       <CallBrief brief={item.brief} now={false}/>
+      {!item.number && known && <p className="muted">Their number is in the hospital record.</p>}
       <div className="writeup-acts" role="group" aria-label="What did you do?">
         {item.number && <button className="btn sm" disabled={saving} onClick={() => void save('Calling them back', {})}><Icon name="phone"/>Call back <span className="num">{item.number.slice(0, 2)}•• ••{item.number.slice(-2)}</span></button>}
-        <button className="btn sm" disabled={saving} onClick={() => void save(item.number ? 'No help needed' : 'They left no number to call')}>{item.number ? 'No help needed' : 'No number left, clear it'}</button>
+        {!item.number && known && <button className="btn sm" disabled={saving} onClick={() => void save('Called them back')}>I called them</button>}
+        <button className="btn sm" disabled={saving} onClick={() => void save(item.number || known ? 'No help needed' : 'They left no number to call')}>{item.number || known ? 'No help needed' : 'No number to call, clear it'}</button>
         <button className="linkish" onClick={() => setTimeline(item.call)}>Read the call</button>
       </div>
   </li>

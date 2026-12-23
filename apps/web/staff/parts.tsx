@@ -71,11 +71,11 @@ function CallRow({item}: {item: ActiveCall}) {
   </li>
 }
 
-export function CallList({calls}: {calls: ActiveCall[] | null}) {
+export function CallList({calls, withStaff = 0}: {calls: ActiveCall[] | null, withStaff?: number}) {
   const {callsUnavailable} = useLive()
   if (callsUnavailable) return <p className="notice warn" role="status"><Icon name="refresh"/>Live call status is unavailable. Reconnecting…</p>
   if (calls === null) return <p className="muted" role="status">Checking for callers on the line…</p>
-  if (!calls.length) return <p className="quiet-line"><Icon name="phone"/>The line is free. Calls show here while they are happening.</p>
+  if (!calls.length) return <p className="quiet-line"><Icon name="phone"/>{withStaff ? 'No other calls right now.' : 'The line is free. Calls show here while they are happening.'}</p>
   return <><ul className="calllist">{calls.map(item => <CallRow key={item.call} item={item}/>)}</ul>
     <p className="muted hint">Listening keeps your microphone off. Taking over lets you speak and quiets the automated receptionist.</p></>
 }

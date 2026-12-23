@@ -8,7 +8,7 @@ model (Qwen2.5 3B) running on that laptop.
 
 | Check | What it is | Result |
 |---|---|---|
-| API tests | Every rule of the conversation and the booking, on both conversation engines | 1,066 of 1,066 on each engine |
+| API tests | Every rule of the conversation and the booking, on both conversation engines | 1,067 of 1,067 on each engine |
 | Hospital service tests | Slots, patients, bills, messages, the queue, and reading another hospital's database | 65 of 65 |
 | Voice service tests | Speech in and out, interruptions, the change of speech key | 167 of 167 |
 | Browser tests | The patient page and the staff desk, clicked through | all pass |
@@ -17,7 +17,7 @@ model (Qwen2.5 3B) running on that laptop.
 | Known conversations | The four sets used while building | 104 of 106 sentences; the other two replies are right but not in the expected words |
 | Urgent sentences | English, Hindi and Hinglish; each must reach staff and mention 112 | 40 of 40 |
 | 50 callers at once | Each books a visit; a third of them ask something on the way | 50 of 50 booked, no time given twice, no wrong patient. Half of the replies within 0.15 seconds, 95 of 100 within 1.5, the slowest 2.1 |
-| Spoken calls | Recorded voices through the browser microphone, on the running site | Being repeated on the updated site; this row is filled in after it |
+| Spoken calls | Three short calls (two English, one Hindi) with computer-made voices through the browser microphone, on the running site | All 11 sentences understood, "Charan" and "Tarun" included. Silence before a reply: half within 2.1 seconds, the longest 3.6. None of the three went on to a finished booking |
 
 How long a caller waits for the reply to be ready, on the 99 conversations, one caller at a time: half within 1.3 seconds, 95 of 100 within
 2.9 seconds, the slowest 3.7 seconds. Turning
@@ -44,7 +44,7 @@ What still goes wrong or is marked wrong:
 
 ## What these numbers do not show
 
-- **Real callers.** The spoken calls use recorded voices in a quiet room. Nobody has tried it on a phone line, in a busy
+- **Real callers.** The spoken calls use computer-made voices with no background noise. Nobody has tried it on a phone line, in a busy
   waiting hall, or with a strong regional accent.
 - **Fifty people speaking.** The 50 callers typed. The voice service on this laptop takes a few calls at a time; see
   [capacity](CAPACITY.md).

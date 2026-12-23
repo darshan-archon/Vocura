@@ -70,6 +70,10 @@ class CallSummaryTests(unittest.TestCase):
         s = call(turns=[("When is he free?", goals(("info", "parking", "answered"), ("availability", "ref", "clarify")))])
         self.assertIn("Answered 1 of 2 questions", [d["text"] for d in s["did"]])
 
+    def test_two_answered_questions_read_as_both(self):
+        s = call(turns=[("Hours, and where do I park?", goals(("info", "visiting_hours", "answered"), ("info", "parking", "answered")))])
+        self.assertIn("Answered both questions", [d["text"] for d in s["did"]])
+
     def test_hanging_up_before_staff_answer_asks_for_a_call_back(self):
         s = call(turns=[("Can I talk to a person", {})], handoff={"reason": "Caller requested staff", "ended": True})
         self.assertEqual(s["next"], {"text": "Call them back. They hung up before staff answered.", "todo": True})

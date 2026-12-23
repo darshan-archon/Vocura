@@ -78,7 +78,7 @@ export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: 
       <div className="col">
         <Panel title="On the phone now" count={callsUnavailable ? null : other?.length || null}>
           {inLine > 0 && <p className="line-wait" role="status"><Icon name="clock"/>{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</p>}
-          <CallList calls={other}/>
+          <CallList calls={other} withStaff={active.length}/>
         </Panel>
         <Panel title="Latest calls" aside={<a href="#calls">See all calls</a>}>
           <LatestCalls data={phone.data} error={phone.error} go={desk.go}/>

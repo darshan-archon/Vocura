@@ -234,7 +234,7 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
             done(f"A time opened on the day they wanted. Moved to {day_time(data.get('slot') or '')}")
     if asked:
         total = len(asked + missed + loose)
-        done("Answered " + ("their question" if total == 1 else f"all {total} questions" if len(asked) == total
+        done("Answered " + ("their question" if total == 1 else ("both questions" if total == 2 else f"all {total} questions") if len(asked) == total
                             else f"{len(asked)} of {total} questions"))
     if missed:
         done("Not in the hospital guide: " + listed(missed), "open")
@@ -336,7 +336,7 @@ def summaries(db, calls):
 def briefs(calls, db=None):
     """What staff need the moment they look at a call or pick it up."""
     with nullcontext(db) if db else psycopg.connect() as db:
-        return {call: {k: s[k] for k in ("wanted", "did", "now")} for call, s in summaries(db, calls).items()}
+        return {call: {**{k: s[k] for k in ("wanted", "did", "now")}, "todo": s["next"]["todo"]} for call, s in summaries(db, calls).items()}
 
 
 def recap(db, call, lang):

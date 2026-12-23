@@ -81,7 +81,7 @@
 .ladder small { grid-column: 2; font-size: inherit; }
 
 /* call back, and calls that ended early */
-.cb, .writeups li { padding: 14px 18px; border-radius: 16px; background: var(--sunk); }
+.cb, .writeups li[data-call] { padding: 14px 18px; border-radius: 16px; background: var(--sunk); }
 .cb { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
 .cb.is-due { background: var(--marigold-wash); }
 .cb.is-urgent { background: var(--sindoor-wash); }
