@@ -82,15 +82,14 @@
 
 /* call back, and calls that ended early */
 .cb, .writeups li[data-call] { padding: 14px 18px; border-radius: 16px; background: var(--sunk); }
-.cb { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+.cb { display: grid; gap: 4px; }
 .cb.is-due { background: var(--marigold-wash); }
 .cb.is-urgent { background: var(--sindoor-wash); }
 .cb-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cb-top b { font-size: var(--t-md); }
-.cb > :is(.cb-why, .cb-meta) { grid-column: 1; }
+.cb-why { font-size: var(--t-md); font-weight: 600; line-height: 1.4; }
 .cb-meta { color: var(--ink-3); font-size: var(--t-xs); }
-.cb-meta .linkish { margin-left: 12px; }
-.cb-acts { grid-column: 2; grid-row: 1 / 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 300px; }
+.cb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .writeup-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .writeup-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .inline-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
@@ -404,8 +403,6 @@
   .journey-icon { width: 34px; height: 34px; }
   .path li:not(:last-child)::before { left: 16px; }
   .dept-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .cb { grid-template-columns: minmax(0, 1fr); }
-  .cb-acts { grid-column: 1; grid-row: auto; justify-content: flex-start; max-width: none; }
   .asked-list li, .wait-list li { grid-template-columns: minmax(0, 1fr); }
   .asked-list .btn { justify-self: start; }
   .brief-list > li { grid-template-columns: minmax(0, 1fr); gap: 6px; }

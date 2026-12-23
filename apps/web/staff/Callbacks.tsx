@@ -44,15 +44,15 @@ function CallbackRow({item, done}: {item: CallbackRequest, done: () => void}) {
       <Lang code={item.language}/>
     </div>
     <p className="cb-why">{(item.source === 'handoff' && item.reason ? `“${item.reason}”` : item.reason) || (item.source === 'queue' ? 'Asked for a call back while waiting in line' : 'Call back')}</p>
-    <p className="cb-meta">{when}{item.attempts ? `, tried ${item.attempts} of 3` : ''}{item.owner && !mine ? `, ${personName(item.owner)} has it` : ''}
-      {item.call && <button className="linkish" onClick={() => setTimeline(item.call!)}>Read the call</button>}</p>
+    <p className="cb-meta">{when}{item.attempts ? `, tried ${item.attempts} of 3` : ''}{item.owner && !mine ? `, ${personName(item.owner)} has it` : ''}</p>
     <div className="cb-acts">
       {!item.phone ? <button className="btn sm" disabled={busy} onClick={() => void run('attempts', {result: 'read', note: ''})}><Icon name="check"/>Mark as read</button>
         : !item.owner ? <button className="btn sm" disabled={busy} onClick={() => void run('claim')}><Icon name="phone"/>I'll call back</button>
         : mine ? <>
           {item.phone && <a className="btn sm primary" href={'tel:' + item.phone}><Icon name="phone"/>Call</a>}
-          {RESULTS.map(([result, label]) => <button key={result} className="btn sm quiet" disabled={busy} onClick={() => void run('attempts', {result, note: ''})}>{label}</button>)}
+          {RESULTS.map(([result, label]) => <button key={result} className="btn sm" disabled={busy} onClick={() => void run('attempts', {result, note: ''})}>{label}</button>)}
         </> : null}
+      {item.call && <button className="linkish" onClick={() => setTimeline(item.call!)}>Read the call</button>}
     </div>
     {error && <p className="why" role="alert"><Icon name="alert"/>{error}</p>}
   </li>
