@@ -1,0 +1,136 @@
+""""Is it booked?": the one question the backend can always answer, at any point of a call, and what becomes of a booking
+whose answer from the hospital was lost.
+
+A booking that got no answer is never repeated blindly and never called booked. The hospital is asked under the same key:
+when the caller asks or says yes again, and every few seconds in the background after they have hung up. The answer is one
+of three: it was made (they are told, or texted), it was not made (it is tried again only on their yes, with the same key,
+so it can never become two), or the hospital still does not answer (a person takes over)."""
+import logging
+import re
+
+import psycopg
+
+import audit
+import hospital_link
+import steps
+import turn_plan
+import waitlist
+from speech_rules import surface
+
+NO_ANSWER = "Hospital booking system not answering"      # why the call is handed to a person
+UNCLEAR = "The hospital's booking system did not answer, so that is not confirmed yet. Shall I try again?"
+STILL_UNCLEAR = ("I still can't reach the hospital's booking system, so I can't say that it is booked. "
+                 "I have asked a staff member to check it with you. Please stay on the call.")
+NOTHING = "Nothing has been booked on this call yet. "
+MADE = "It did go through. "
+NOT_MADE = "That booking did not go through. "
+
+# Whole sentences only, about nothing but the booking: they are answered from the record and are not sent to the model's
+# safety screen, which took "did it go through?" for an emergency. The fixed distress rules still come first, on every turn.
+# CLINICAL REVIEW NEEDED with the other closed answers (steps.CLOSED).
+_LEAD = (r"(?:(?:hello|hi|hey|ok|okay|so|and|then|sorry|wait|please|um|uh|hmm|but|actually|just|are you there|just tell me|tell me|"
+         r"can you (?:tell me|check)|could you (?:tell me|check)|i want to know|if|whether|to|तो|अच्छा|हेलो|हैलो|और|क्या|kya|toh?|accha|achha|haan) )*")
+_THING = r"(?:it|that|this|(?:my|the|our|his|her) (?:booking|appointment|visit|slot|time))"
+_AFTER = r"(?: (?:now|yet|then|already|or not|for (?:me|him|her|us|my \w+)|right|no|na|correct|yes|please))*"
+_BOOKED = r"(?:booked|confirmed|reserved|fixed)"
+_HIS = r"(?:(?:मेरा|मेरी|वो|वह|यह|ये|mera|meri|wo|woh|vo|ye|yeh|अपॉइंटमेंट|अपॉइन्टमेंट|बुकिंग|समय|टाइम|appointment|booking|time) )*"
+ASKS = re.compile(_LEAD + rf"""(?:
+    (?:is|was|has|did|does)\ {_THING}\ (?:been\ |all\ |already\ |really\ |actually\ |get\ |got\ |now\ )*(?:{_BOOKED}|go\ through|gone\ through|went\ through)(?:\ in)?
+    |{_THING}\ (?:is|was|has\ been|went|has\ gone)\ (?:all\ |already\ )?(?:{_BOOKED}|through)(?=\ (?:right|no|na|correct|yes|or\ not))
+    |(?:it's|that's)\ (?:all\ |already\ )?{_BOOKED}(?=\ (?:now\ )?(?:right|no|na|correct|yes|or\ not))
+    |(?:am\ i|are\ we)\ (?:all\ |already\ )*{_BOOKED}(?:\ in)?
+    |(?:is\ he|is\ she)\ (?:all\ |already\ )*booked(?:\ in)?
+    |(?:did|have)\ you\ (?:already\ )?(?:book|booked|confirm|confirmed)\ {_THING}
+    |{_HIS}(?:बुक|पक्का|पक्की|कन्फर्म|कंफर्म|book|pakka|pakki|confirm)(?:\ (?:हो|ho))?\ (?:गया|गई|गयी|चुका|चुकी|है|gaya|gayi|gya|gyi|chuka|hai|हुआ|हुई|hua|hui)
+        (?:\ (?:है|hai))?(?:\ (?:क्या|ना|न|नहीं|कि\ नहीं|या\ नहीं|kya|na|nahi|ki\ nahi|ya\ nahi))*
+    )""".replace("\n", "").replace("    ", "").replace("\\ ", " ") + _AFTER, re.I)
+RETRY = re.compile(r"(?:(?:yes|yeah|ok|okay|sure|please|haan|ha|ji|हाँ|हां|जी|ठीक है) )*(?:(?:try|check|do) (?:it |that |this )?(?:again|once more|one more time)|"
+                   r"(?:phir se|dobara|fir se) (?:try|koshish|check) (?:karo|kijiye|kar do|kariye)|"
+                   r"(?:फिर से|दोबारा) (?:कोशिश|ट्राई|चेक|देख) ?(?:करो|करें|कीजिए|कर दीजिए|लीजिए|करिए)?)(?: please| प्लीज)?", re.I)
+HELLO = re.compile(r"(?:(?:hello|hi|hey|are you there|हेलो|हैलो|सुन रहे हैं|आप हैं) ?)+", re.I)
+
+
+def asked(text):
+    """The caller asks, in a sentence about nothing else, whether the visit is booked."""
+    said = surface(text)
+    if not ASKS.fullmatch(said):
+        return False
+    # In Hindi the same words tell and ask ("बुक हो गया"): asked with a question word, a tag or a question mark
+    return bool(re.search(r"[A-Za-z]", said) and not re.search(r"\b(?:gaya|gayi|gya|gyi|hai|chuka|hua|hui)\b", said)
+                or text.rstrip().endswith("?") or re.search(r"(?:क्या|kya|ना|न|na|नहीं|nahi)(?:$| )", said))
+
+
+def settle(db, call):
+    """("made", ref), ("not made", event) or ("no answer", event) for this call's booking that got no answer; None without one."""
+    event = waitlist.unsettled(db, call)
+    if not event:
+        return None
+    try:
+        found = hospital_link.find(event["key"])
+    except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused):
+        return "no answer", event
+    if not found:
+        return "not made", event
+    return "made", waitlist.adopt(db, call, event["key"], found)
+
+
+def answer(db, turn, offered, previous, language, handoff):
+    """The reply, or None when this turn is about something else (or is a yes that may simply go ahead)."""
+    import conversation
+    import main
+    call, asks = turn.call_id, asked(turn.text)
+    again = bool(RETRY.fullmatch(surface(turn.text)))
+    agrees = (again or steps.only_agrees(turn.text)) and not turn.interrupted
+    hello = bool(HELLO.fullmatch(surface(turn.text)))
+    if not (asks or agrees or hello):
+        return None
+    outcome = settle(db, call)
+    if outcome:
+        how, what = outcome
+        if how == "made":
+            return MADE + main.confirmed_reply(db, what, language)
+        if how == "no answer":
+            return handoff(db, call, NO_ANSWER)
+        if agrees:
+            return steps.Heard("yes confirm") if again else None
+        if offered and main.offer_open(db, call):
+            return NOT_MADE + conversation.repeat_selection(db, call, offered)
+        return NOT_MADE + "Shall I look for a time again?"
+    if not asks:
+        return None
+    booked = db.execute("""SELECT c.clinician, b.starts FROM bookings b JOIN clinics c ON c.id=b.clinic
+        WHERE b.call_id=%s AND b.cancelled_at IS NULL ORDER BY b.starts DESC LIMIT 1""", (call,)).fetchone()
+    if booked:
+        return f"Yes, it is booked. You will see {booked[0]} on {main.spoken(booked[1])}."
+    if offered and main.offer_open(db, call):
+        return "Not yet. " + conversation.repeat_selection(db, call, offered)
+    question = steps.say_again(db, turn, offered, previous, language)
+    if question and (db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s AND stage NOT IN ('done','failed')", (call,)).fetchone()
+                  or question != previous):
+        return "Not yet. " + question
+    if re.search(r"\b(?:my|his|her|our|the) (?:booking|appointment|visit)\b|मेरा|मेरी|mera|meri|अपॉइंटमेंट|\bappointment\b", surface(turn.text), re.I):
+        return None         # a visit they made before this call: the usual checks look it up
+    return NOTHING + "Would you like to book a visit, or check one you already have?"
+
+
+def settle_open():
+    """Bookings that got no answer on calls nobody is speaking on any more: ask the hospital what became of them. A visit
+    that was made after all is kept and confirmed by text; one that was not leaves staff a reason to ring back."""
+    with psycopg.connect() as db:
+        calls = [row[0] for row in db.execute(f"""SELECT DISTINCT u.call_id FROM call_events u JOIN calls c ON c.id=u.call_id
+            WHERE u.kind='booking.unknown' AND u.at>now()-interval '1 day' AND u.at<now()-interval '20 seconds' AND {waitlist.OPEN_QUESTION}
+            AND (c.closed_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM turns t WHERE t.call_id=c.id AND t.at>now()-interval '1 minute'))
+            LIMIT 20""")]
+    for call in calls:
+        with psycopg.connect() as db:
+            if not db.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE SKIP LOCKED", (call,)).fetchone():
+                continue
+            outcome = settle(db, call)
+            if not outcome:
+                continue
+            how, what = outcome
+            if how == "no answer":
+                return              # still down: everything else can wait for the next round
+            if how == "not made":
+                audit.record(db, call, "booking.not_made", op=what["key"])
+            logging.info("A booking without an answer is settled: %s", how)

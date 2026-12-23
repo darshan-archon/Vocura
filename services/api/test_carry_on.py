@@ -79,6 +79,7 @@ class CarryOn(ConnectedCase):
         self.turn("whoever is free first")                              # nor is it handed out as "the earliest"
         self.assertNotEqual(self.offered()[1], held)
         self.db.execute("UPDATE calls SET offer_expires_at=now()-interval '1 second' WHERE id=%s", (first,))
+        self.db.execute("UPDATE slot_holds SET claimed_at=claimed_at-interval '3 minutes' WHERE call_id=%s", (first,))
         self.offer()                                                    # let go of again, it is offered once more
         self.assertEqual(self.offered()[1], held)
 

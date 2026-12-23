@@ -28,7 +28,7 @@ LOCK = 8120  # our copy: writes share it, a refresh takes it alone while it appl
 
 # kind of record -> (columns the SELECT must have, columns it may have)
 COLUMNS = {
-    "departments": ({"id", "name"}, {"code", "name_hi", "location", "location_hi", "preparation", "preparation_hi"}),
+    "departments": ({"id", "name"}, {"code", "name_hi", "location", "location_hi", "preparation", "preparation_hi", "treats", "treats_hi"}),
     "doctors": ({"id", "name", "department_id"}, {"code", "name_hi", "qualification", "room", "languages", "gender"}),
     "slots": ({"doctor_id", "starts", "status"}, {"id", "places"}),
     "sessions": ({"doctor_id", "weekday", "starts", "ends"}, {"minutes", "places"}),
@@ -490,13 +490,15 @@ def keep_staff(db, source, departments, doctors):
     ids = {}
     for d in departments:
         name = words(d["name"])
-        ids[key(d["id"])] = db.execute("""INSERT INTO departments(source_id,code,name,name_hi,location,location_hi,preparation,preparation_hi)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (source_id) DO UPDATE SET code=excluded.code, name=excluded.name,
+        ids[key(d["id"])] = db.execute("""INSERT INTO departments(source_id,code,name,name_hi,location,location_hi,preparation,preparation_hi,treats,treats_hi)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (source_id) DO UPDATE SET code=excluded.code, name=excluded.name,
                 name_hi=excluded.name_hi, location=excluded.location, location_hi=excluded.location_hi,
-                preparation=excluded.preparation, preparation_hi=excluded.preparation_hi RETURNING id""",
+                preparation=excluded.preparation, preparation_hi=excluded.preparation_hi, treats=excluded.treats,
+                treats_hi=excluded.treats_hi RETURNING id""",
             (key(d["id"]), code_of(d), name, words(d.get("name_hi")) or name, words(d.get("location")),
              words(d.get("location_hi")) or words(d.get("location")), words(d.get("preparation")),
-             words(d.get("preparation_hi")) or words(d.get("preparation")))).fetchone()[0]
+             words(d.get("preparation_hi")) or words(d.get("preparation")), words(d.get("treats")) or None,
+             words(d.get("treats_hi")) or None)).fetchone()[0]
     found = {}
     for d in doctors:
         if key(d["department_id"]) not in ids:

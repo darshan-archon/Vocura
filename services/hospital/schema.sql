@@ -104,6 +104,11 @@ CREATE INDEX IF NOT EXISTS lab_orders_by_appointment ON lab_orders(appointment_i
 -- (POST /api/v1/messages/{id}/delivery). This mock has no gateway, so its messages stay queued.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'queued';
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS status_at timestamptz;
+-- Handing texts to an SMS company (sms.py). A text more than a day old is never sent.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS tries integer NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS next_try timestamptz NOT NULL DEFAULT now();
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS handed_over_at timestamptz;
+CREATE INDEX IF NOT EXISTS messages_to_send ON messages(id) WHERE status='queued' AND handed_over_at IS NULL;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'messages'::regclass AND conname = 'messages_status_check') THEN
     ALTER TABLE messages ADD CONSTRAINT messages_status_check CHECK (status IN ('queued', 'delivered', 'failed'));
@@ -115,6 +120,8 @@ ALTER TABLE idempotent_writes ADD COLUMN IF NOT EXISTS fingerprint text;
 -- A connected hospital (source.py): the ids of its own records, and what its timetable says about a time before our
 -- visits are counted. All of these stay empty for the demo hospital.
 ALTER TABLE departments ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+-- What the department looks after, in the hospital's own everyday words, for "what does Dr Rao treat?". May be empty.
+ALTER TABLE departments ADD COLUMN IF NOT EXISTS treats text, ADD COLUMN IF NOT EXISTS treats_hi text;
 ALTER TABLE doctors ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
 ALTER TABLE doctors ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS source_id text UNIQUE;

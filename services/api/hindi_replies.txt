@@ -564,3 +564,26 @@ I have passed it on to our staff. | मैंने यह बात हमा�
 I have passed it on, and our staff will call you on that number. | मैंने यह बात पहुँचा दी है। हमारा स्टाफ़ आपको इसी नंबर पर फ़ोन करेगा।
 That's fine. | कोई बात नहीं।
 I have passed on what you told me, without a number. | मैंने आपकी बात बिना नंबर के आगे पहुँचा दी है।
+If you prefer {day}, {doctor} is free then. | अगर आपको {day} ही चाहिए, तो उस दिन {doctor} खाली हैं।
+Another caller is deciding on that time. | वह समय अभी किसी और के लिए रखा गया है।
+If you prefer {day}, {doctor} is free in the afternoon. | अगर आपको {day} ही चाहिए, तो {doctor} उस दिन दोपहर में खाली हैं।
+If you prefer {day}, {doctor} is free in the morning. | अगर आपको {day} ही चाहिए, तो {doctor} उस दिन सुबह खाली हैं।
+{second} is not free. | {second} का समय खाली नहीं है।
+There is no free time then. | उस समय कोई जगह खाली नहीं है।
+And which year? | और कौन सा साल?
+There is nothing near {second} on {day}. | {day} को {second} के आसपास कोई समय खाली नहीं है।
+There is no free time then on {day}. | {day} को उस समय कोई जगह खाली नहीं है।
+The hospital's booking system did not answer, so that is not confirmed yet. | अस्पताल के बुकिंग सिस्टम से जवाब नहीं मिला, इसलिए यह अभी पक्का नहीं है।
+Shall I try again? | क्या मैं फिर से कोशिश करूँ?
+I still can't reach the hospital's booking system, so I can't say that it is booked. | अस्पताल के बुकिंग सिस्टम से अब भी संपर्क नहीं हो पा रहा, इसलिए मैं नहीं कह सकती कि यह बुक हो गया है।
+I have asked a staff member to check it with you. | मैंने स्टाफ से इसे आपके साथ जाँचने को कहा है।
+Nothing has been booked on this call yet. | इस कॉल पर अभी कुछ बुक नहीं हुआ है।
+Would you like to book a visit, or check one you already have? | क्या आप अपॉइंटमेंट बुक करना चाहेंगे, या पहले से बुक अपॉइंटमेंट देखना चाहेंगे?
+It did go through. | बुकिंग हो गई थी।
+That booking did not go through. | वह बुकिंग नहीं हो पाई।
+Shall I look for a time again? | क्या मैं फिर से समय देखूँ?
+Not yet. | अभी नहीं।
+Yes, it is booked. | हाँ, बुक हो गया है।
+I have told the staff that it is urgent. | मैंने स्टाफ को बता दिया है कि यह ज़रूरी है।
+I'm still here. | मैं यहीं हूँ।
+A staff member has been asked to join this call, and they can see what you have told me. | स्टाफ को इस कॉल पर आने के लिए कहा गया है, और आपने जो बताया है वह उन्हें दिख रहा है।

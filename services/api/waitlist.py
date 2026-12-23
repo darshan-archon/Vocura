@@ -1,17 +1,36 @@
 """Appointment inventory shared by the web, voice and offer delivery worker."""
+import logging
+from datetime import date
 from uuid import uuid4
+
+import psycopg
 
 import audit
 import hospital_link
+import natural
+import spoken_time
 from notifications import notify_booking
 
 
 class BookingUnknown(Exception):
     """A booking write raised, so its outcome is unknown; the caller's transaction rolls back."""
 
-    def __init__(self, op, call_id, kind):
+    def __init__(self, op, call_id, kind, key=None, clinic=None, slot=None):
         super().__init__(f"{kind} {op}")
         self.op, self.call_id, self.kind = op, call_id, kind
+        self.key, self.clinic, self.slot = key, clinic, slot      # a new booking only: what the hospital was asked for
+
+
+# A booking that got no answer (call_events u) and that nothing later on the call has settled.
+OPEN_QUESTION = """u.data ? 'key' AND NOT EXISTS (SELECT 1 FROM call_events e WHERE e.call_id=u.call_id AND e.seq>u.seq
+    AND e.kind IN ('booking.succeeded','booking.reconciled','booking.not_made'))"""
+
+
+def unsettled(db, call):
+    """{"key", "clinic", "slot"} of this call's booking that got no answer, or None."""
+    row = db.execute(f"SELECT u.data FROM call_events u WHERE u.call_id=%s AND u.kind='booking.unknown' AND {OPEN_QUESTION} ORDER BY u.seq DESC LIMIT 1",
+                     (call,)).fetchone()
+    return row and row[0]
 
 MATCH = """s.clinic=%s AND (%s::date IS NULL OR s.starts::date=%s)
     AND (%s='any' OR (%s='morning')=(s.starts::time<time '12:00'))
@@ -60,12 +79,94 @@ def choices(db, clinic, day, period, limit=3, excluded=()):
     return [row[0] for row in rows]
 
 
+# A hold lasts as long as its caller is deciding: the time is still on offer to them (or proposed as the new time of
+# their visit) on a call that is open, or the turn that took it has not been stored yet. Hanging up, saying no, asking
+# for another time and three minutes of nothing all end it, without anything having to remember to let go.
+DECIDING = """EXISTS (SELECT 1 FROM calls c WHERE c.id=h.call_id AND c.closed_at IS NULL AND (
+    c.offered=h.starts AND c.clinic=h.clinic AND c.offer_expires_at>clock_timestamp()
+    OR EXISTS (SELECT 1 FROM hospital_sessions s JOIN slots t ON t.his_id=s.new_slot WHERE s.call_id=c.id AND s.stage='move'
+               AND t.clinic=h.clinic AND t.starts=h.starts AND s.updated_at>clock_timestamp()-interval '3 minutes')
+    OR h.claimed_at>clock_timestamp()-interval '15 seconds'
+       AND NOT EXISTS (SELECT 1 FROM turns t WHERE t.call_id=c.id AND t.at>h.claimed_at)))"""
+
+
+def held(db, call, clinic):
+    """The times with this doctor that other callers are deciding on now."""
+    return [row[0] for row in db.execute(f"""SELECT h.starts FROM slot_holds h WHERE h.clinic=%s AND h.call_id<>%s AND {DECIDING}
+        UNION SELECT offered FROM calls WHERE clinic=%s AND id<>%s AND offered IS NOT NULL
+        AND offer_expires_at>clock_timestamp() AND closed_at IS NULL""", (clinic, call, clinic, call))]
+
+
+def claim(call, clinic, starts):
+    """Keep one time for this caller; False when another caller has it. Two callers can ask in the same instant, before
+    either turn is stored, so this is settled at once on its own connection: the primary key lets exactly one through."""
+    try:
+        with psycopg.connect(autocommit=True, connect_timeout=2) as own:
+            own.execute("SET lock_timeout='2s'")
+            return bool(own.execute(f"""INSERT INTO slot_holds AS h (clinic, starts, call_id) VALUES (%s,%s,%s)
+                ON CONFLICT (clinic, starts) DO UPDATE SET call_id=excluded.call_id, claimed_at=clock_timestamp()
+                WHERE h.call_id=excluded.call_id OR NOT {DECIDING} RETURNING 1""", (clinic, starts, call)).fetchone())
+    except psycopg.Error as exc:
+        logging.warning("A time could not be kept for a caller: %s", type(exc).__name__)
+        return True         # offered all the same: the booking itself still lets only one patient have it
+
+
+def secure(call, clinic, slots):
+    """`slots` from the first one that can be kept for this caller; [] when others are deciding on every one."""
+    return next((slots[i:] for i, slot in enumerate(slots) if claim(call, clinic, slot)), [])
+
+
 def to_offer(db, call, clinic, day, period, limit=3, excluded=()):
-    """The times to offer this caller: free ones that nobody else is deciding on at this moment, so that two callers are
-    not promised the same one. When there is no other, it is offered all the same and the first yes gets it."""
-    held = [row[0] for row in db.execute("""SELECT offered FROM calls WHERE clinic=%s AND id<>%s AND offered IS NOT NULL
-        AND offer_expires_at>clock_timestamp() AND closed_at IS NULL""", (clinic, call))]
-    return (held and choices(db, clinic, day, period, limit, [*excluded, *held])) or choices(db, clinic, day, period, limit, excluded)
+    """The times this caller can be offered: free, and nobody else is deciding on them. When others are deciding on every
+    time the doctor has left, they are offered all the same and the first yes gets one."""
+    others = held(db, call, clinic)
+    found = choices(db, clinic, day, period, limit, [*excluded, *others])
+    if found or not others or day or period != "any":
+        return found
+    return choices(db, clinic, day, period, limit, excluded)
+
+
+def want(db, call, text):
+    """Keep the clock time the caller names ("at 4 pm", "after 11"). A new "in the morning" without one lets it go."""
+    asked = spoken_time.clock(text)
+    if asked:
+        db.execute("UPDATE calls SET wanted_time=%s WHERE id=%s", (spoken_time.note(asked), call))
+    elif natural.when(text, date.today())[1]:
+        db.execute("UPDATE calls SET wanted_time=NULL WHERE id=%s", (call,))
+    return asked
+
+
+def wanted(db, call):
+    row = db.execute("SELECT wanted_time FROM calls WHERE id=%s", (call,)).fetchone()
+    return spoken_time.read_note(row and row[0])
+
+
+def keep(db, call, clinic, day, period, limit=3):
+    """The times to offer now, the first of them kept for this caller: the clock time they asked for or the nearest."""
+    clock = wanted(db, call)
+    for _ in range(4):
+        slots = spoken_time.near(to_offer(db, call, clinic, day, period, 400 if clock else limit), clock, limit)
+        mine = secure(call, clinic, slots)
+        if mine:
+            # one went to someone else in this instant: fill the list up again behind the one that is kept
+            return mine if clock or len(mine) == len(slots) else [mine[0], *[s for s in to_offer(db, call, clinic, day, period, limit + 1)
+                                                                   if s > mine[0]]][:limit]
+        if not slots:
+            return []
+    return slots
+
+
+def same_day_elsewhere(db, call, clinic, day, period="any"):
+    """What there still is on `day`, for a caller to whom the day matters more: this doctor at another time of day, or
+    another doctor of the same department."""
+    if period != "any" and to_offer(db, call, clinic, day, "any", 1):
+        doctor = db.execute("SELECT clinician FROM clinics WHERE id=%s", (clinic,)).fetchone()[0]
+        return f"If you prefer {day.strftime('%A %B %d')}, {doctor} is free in the {'afternoon' if period == 'morning' else 'morning'}. "
+    for other, name in db.execute("""SELECT o.id, o.clinician FROM clinics o JOIN clinics k ON k.department=o.department
+            WHERE k.id=%s AND o.id<>k.id AND o.active AND o.source=k.source ORDER BY o.his_doctor""", (clinic,)).fetchall():
+        if to_offer(db, call, other, day, period, 1):
+            return f"If you prefer {day.strftime('%A %B %d')}, {name} is free then. "
+    return ""
 
 
 def entry(db, patient):
@@ -147,7 +248,7 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
             with db.transaction():
                 row = insert()
                 if row and row[2] == "hospital":
-                    hospital_link.book(db, row[0], op, call or owner)
+                    hospital_link.book(db, row[0], key, call or owner)
                 return row and row[0]
         except hospital_link.Refused as refused:
             hospital_link.refused(db, clinic, slot, refused.error)
@@ -157,7 +258,15 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
         return None
 
     op = op or uuid4()
-    saved = attempt(db, op, call or owner, kind, slot, write)
+    # The same visit asked for again after no answer goes out under its first key: the hospital books it once at most.
+    before = unsettled(db, call or owner) if kind == "book" else None
+    key = before["key"] if before and (before["clinic"], before["slot"]) == (clinic, str(slot)) else str(op)
+    try:
+        saved = attempt(db, op, call or owner, kind, slot, write)
+    except BookingUnknown as lost:
+        if kind == "book" and clinic:
+            lost.key, lost.clinic, lost.slot = key, clinic, str(slot)
+        raise
     if why:
         db.execute("UPDATE booking_attempts SET error=%s WHERE call_id=%s AND coalesce(turn_id,op_id)=%s", (why[0], call or owner, op))
     if saved:
@@ -168,11 +277,11 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
         return reference
 
 
-def adopt(db, call, op):
+def adopt(db, call, op, found=None):
     """A turn whose write timed out rolled back here, but the hospital may still have booked it. Look the
     appointment up by the turn's idempotency key and keep it, so the caller hears the real outcome."""
     try:
-        found = hospital_link.find(op)
+        found = found or hospital_link.find(op)
     except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused):
         return None
     if not found:
@@ -186,6 +295,7 @@ def adopt(db, call, op):
     if not row:
         return db.execute("SELECT ref FROM bookings WHERE his_appointment=%s OR call_id=%s", (found["id"], call)).fetchone()[0]
     db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (found["slot_id"],))
+    db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL WHERE id=%s", (call,))    # it is theirs, no longer an offer
     db.execute("""INSERT INTO booking_attempts(turn_id,call_id,kind,slot,status,ref)
         VALUES (%s,%s,'book',%s::timestamp AT TIME ZONE 'Asia/Kolkata','succeeded',%s)
         ON CONFLICT(call_id,(coalesce(turn_id,op_id))) DO UPDATE SET status='succeeded',ref=excluded.ref""",

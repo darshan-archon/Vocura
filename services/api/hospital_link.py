@@ -182,16 +182,20 @@ def sync_catalogue(db):
     for doctor in doctors:
         d = departments[doctor["department_id"]]
         db.execute("""INSERT INTO clinics(id,department,clinician,hours,source,active,department_code,department_hi,
-                clinician_hi,his_doctor,location,location_hi,preparation,preparation_hi,clinician_gender)
-            VALUES (%s,%s,%s,'{}','hospital',true,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                clinician_hi,his_doctor,location,location_hi,preparation,preparation_hi,clinician_gender,
+                qualification,languages,room,treats,treats_hi)
+            VALUES (%s,%s,%s,'{}','hospital',true,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             ON CONFLICT (id) DO UPDATE SET department=excluded.department, clinician=excluded.clinician,
                 source='hospital', active=true, department_code=excluded.department_code,
                 department_hi=excluded.department_hi, clinician_hi=excluded.clinician_hi, his_doctor=excluded.his_doctor,
                 location=excluded.location, location_hi=excluded.location_hi, preparation=excluded.preparation,
-                preparation_hi=excluded.preparation_hi, clinician_gender=excluded.clinician_gender""",
+                preparation_hi=excluded.preparation_hi, clinician_gender=excluded.clinician_gender,
+                qualification=excluded.qualification, languages=excluded.languages, room=excluded.room,
+                treats=excluded.treats, treats_hi=excluded.treats_hi""",
             (PREFIX + doctor["code"], d["name"], doctor["name"], known_as[d["id"]], d["name_hi"], doctor["name_hi"],
              doctor["id"], d["location"], d["location_hi"], d["preparation"], d["preparation_hi"],
-             doctor.get("gender")))
+             doctor.get("gender"), doctor.get("qualification") or None, doctor.get("languages") or None,
+             doctor.get("room") or None, d.get("treats") or None, d.get("treats_hi") or None))
     working = [PREFIX + doctor["code"] for doctor in doctors]
     db.execute("UPDATE clinics SET active=(id=ANY(%s)) WHERE active<>(id=ANY(%s))", (working, working))
     # Reminders and the staff console read what to bring and where to go from reminder_guides.
@@ -275,6 +279,11 @@ async def follow():
             await asyncio.to_thread(step)
         except (psycopg.Error, Refused, KeyError, ValueError):
             logging.exception("Hospital sync failed")
+        try:
+            import booking_check
+            await asyncio.to_thread(booking_check.settle_open)
+        except (psycopg.Error, KeyError, ValueError):
+            logging.exception("Unanswered bookings could not be checked")
         await asyncio.sleep(2)
 
 

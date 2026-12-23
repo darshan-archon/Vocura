@@ -14,6 +14,7 @@ import doctor_choice
 import hospital_desk
 import hospital_link
 import natural
+import spoken_time
 import waitlist
 from returning import spoken
 from speech_rules import surface
@@ -314,21 +315,21 @@ def start(db, turn, ctx, selection):
     chosen = datetime.fromisoformat(selection["start"])
     day = chosen.date()
     period = selection["period"]
-    now_free = waitlist.choices(db, row[0], day, period, limit=1)
+    now_free = waitlist.choices(db, row[0], day, "any", limit=400)
     if not now_free:
         return clarify(NO_TIME)
-    if now_free[0] != chosen:
+    if chosen not in now_free:
         # Do not swap another time into a caller's request. Read the new
         # availability and require a new selection, even after a consent turn.
         return "The schedule has changed. " + describe(db, [row], day, period)
     # Never overwrite a verified session, a return flow, or an existing
     # operation. The normal workflow handles these independently.
-    if not db.execute("""UPDATE calls SET clinic=%s,doctor_choice='named',preferred_date=%s,period=%s,
+    if not db.execute("""UPDATE calls SET clinic=%s,doctor_choice='named',preferred_date=%s,period=%s,wanted_time=%s,
                    slots_asked=true,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
             WHERE id=%s AND his_patient IS NULL AND NOT identity_disputed AND offered IS NULL
             AND NOT EXISTS(SELECT 1 FROM return_sessions WHERE call_id=%s)
             AND NOT EXISTS(SELECT 1 FROM bookings WHERE call_id=%s)""",
-            (row[0], day, period, turn.call_id, turn.call_id, turn.call_id)).rowcount:
+            (row[0], day, period, spoken_time.note((chosen.time(), "at")), turn.call_id, turn.call_id, turn.call_id)).rowcount:
         return clarify(ASK_TO_CHOOSE)
     state.record(mode="workflow", expects="phone", suspended=False)
     if ctx.active:

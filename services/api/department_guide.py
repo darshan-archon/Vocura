@@ -142,7 +142,7 @@ def classify(words, *, prompted=False):
     codes = {BY_WORD[t] for t in tokens if t in BY_WORD}
     if prompted:
         for code, pattern in natural.ALIAS_RE.items():
-            if pattern.fullmatch(text) and text not in ("rao", "shah"):
+            if pattern.fullmatch(text):
                 return "directory", code
     if not codes or tokens - FILLER - CONCERNS - BY_WORD.keys():
         return None

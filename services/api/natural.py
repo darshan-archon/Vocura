@@ -10,6 +10,8 @@ import re
 import unicodedata
 from datetime import date, timedelta
 
+import spoken_time
+
 
 def spelling(text):
     # Same folding as hindi.spelling: nukta dropped, chandrabindu read as anusvara.
@@ -29,10 +31,10 @@ CLINIC_ALIASES = {
             # Speech recognition often hears "eye clinic" as "I clinic", or as one word, "iClinic".
             "i clinic", "iclinic", "i drs?", "i doctors", "i specialist", "i checkup", "i check up", "i department", "i appointment", "i test",
             "ophthalmolog\\w*", "optometrist",
-            "shah", "netra", "aankh\\w*", "आंख[\u0900-\u097f]*", "नेत्र",
+            "netra", "aankh\\w*", "आंख[\u0900-\u097f]*", "नेत्र",
             "आई (?:डॉक्टर|डॉ|स्पेशलिस्ट|क्लिनिक|चेकअप|विभाग)"],
     "general": ["general medicine", "general physician", "general dr", "general checkup", "family dr", "physician",
-                "gp", "general", "medicine", "rao", "samanya", "सामान्य", "जनरल", "मेडिसिन", "फिजिशियन"],
+                "gp", "general", "medicine", "samanya", "सामान्य", "जनरल", "मेडिसिन", "फिजिशियन"],
     "child": ["paediatrics?", "pediatrics?", "paediatrician", "pediatrician", "child specialist", "child dr",
               "children'?s dr", "kids dr", "baby dr", "bal rog", "बाल रोग", "बच्चों के डॉ", "बच्चों के डॉक्टर",
               "शिशु रोग"],
@@ -98,7 +100,7 @@ i we me my our you your i'd i'll i'm we'd can could may might would will shall l
 hi hello hey namaste good morning afternoon evening noon ok okay yes yeah sir madam ma'am ji just only also some any
 book booking booked get have take make schedule fix arrange reserve give see meet visit consult consultation
 appointment appointments slot slots time timing dr clinic department specialist physician checkup general medicine
-eye eyes ophthalmologist ophthalmology family gp shah rao paediatrics pediatrics paediatrician pediatrician
+eye eyes ophthalmologist ophthalmology family gp paediatrics pediatrics paediatrician pediatrician
 orthopaedics orthopedics orthopaedic orthopedic ortho dermatology dermatologist ent skin bone bones children kids for with at in on of from by today tomorrow day after next this
 coming week weekend monday tuesday wednesday thursday friday saturday sunday mother father mom mum dad son daughter
 wife husband child kid baby brother sister grandmother grandfather grandma grandpa parents myself someone is it
@@ -316,10 +318,13 @@ SCHEDULE.update({"टुमारो": "tomorrow", "टुमॉरो": "tomorr
 
 
 def when(words, today):
-    """(day, period) a booking request names: today/tomorrow/day after tomorrow/a weekday, and morning/afternoon."""
+    """(day, period) a booking request names: a date, today/tomorrow/day after tomorrow/a weekday, and morning/afternoon.
+    A clock time ("at 4 pm") settles the half of the day too; the time itself is spoken_time.clock."""
     text = " ".join(SCHEDULE.get(w, w) for w in fold(words).split())
-    day = None
-    if re.search(r"\bday after tomorrow\b|\bparson\b|" + hindi_word("परसों"), text):
+    day = spoken_time.calendar_day(words, today)
+    if day:
+        pass
+    elif re.search(r"\bday after tomorrow\b|\bparson\b|" + hindi_word("परसों"), text):
         day = today + timedelta(days=2)
     elif re.search(r"\btomorrow\b|\bkal\b|" + hindi_word("कल"), text):
         day = today + timedelta(days=1)
@@ -336,4 +341,4 @@ def when(words, today):
         period = "morning"
     elif re.search(r"\b(?:afternoon|evening|noon)\b|\b(?:dopahar|shaam)\b|" + hindi_word("(?:दोपहर|शाम)"), text):
         period = "afternoon"
-    return day, period
+    return day, period or spoken_time.period(spoken_time.clock(words))

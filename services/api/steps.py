@@ -20,6 +20,7 @@ import model_gate
 import model_memory
 import natural
 import redact
+import spoken_time
 import turn_plan
 import voice
 import waitlist
@@ -239,8 +240,12 @@ def fix_name(text, name):
 
 
 # ------------------------------------------------------------------ another time, day or doctor
-def offer(db, call, clinic, slots, lead=""):
+def offer(db, call, clinic, slots, lead="", want=None):
     """Hold a new spoken offer. Same terms as any other offer: three minutes, and nothing booked before a yes."""
+    slots = waitlist.secure(call, clinic, slots) or waitlist.secure(call, clinic, [
+        s for s in waitlist.to_offer(db, call, clinic, None, "any", limit=400) if s >= slots[0]][:12]) or slots
+    slots = [s for s in slots if s.date() == slots[0].date()][:3]
+    lead += spoken_time.missed(slots[0], want)      # the clock time just asked for, when this is not it
     db.execute("""UPDATE calls SET clinic=%s, offered=%s, slot_choices=%s, wants_day=NULL,
         offer_expires_at=now()+interval '3 minutes' WHERE id=%s""", (clinic, slots[0], slots, call))
     department, doctor = db.execute("SELECT department, clinician FROM clinics WHERE id=%s", (clinic,)).fetchone()
@@ -263,6 +268,7 @@ def another_time(db, call, meaning, text, offered):
     today = datetime.now(INDIA).date()
     text = re.sub(r"\b(morning|afternoon|evening)s\b", r"\1", text, flags=re.I)
     day, period = natural.when(surface(text), today)
+    clock = waitlist.want(db, call, text)       # "do you have anything at four?", "after 11 would be better"
     evening = bool(EVENING.search(text))
     if period and AVOIDS.search(text):          # "mornings are hard for me" asks for anything but a morning
         period, evening = ("afternoon" if period == "morning" else "morning"), False
@@ -270,6 +276,8 @@ def another_time(db, call, meaning, text, offered):
         # "anything sooner?" and "a bit later" say which way themselves
         sooner, later = re.search(r"\b(?:sooner|earlier)\b", text, re.I), re.search(r"\blater\b", text, re.I)
         meaning = "earlier" if sooner and not later else "later" if later and not sooner else meaning
+    if clock and meaning in {"later", "earlier"}:
+        meaning = "preference"                  # they said which time, so it is not simply a later or an earlier one
     if meaning in {"later", "earlier"} and not (day or period or evening or TIMING.search(text)):
         return None                             # "I can't make it then": ask what would suit, do not guess
     rows = doctor_choice.catalogue(db)
@@ -280,12 +288,18 @@ def another_time(db, call, meaning, text, offered):
         return f"{mine[2]} has no free times at the moment. Would another doctor suit you?"
     if offered is None:
         offered = free[0]
-        if meaning in {"no_preference", "yes"}:
+        if meaning in {"no_preference", "yes"} and not clock:
             return offer(db, call, clinic, same_day(free))
         meaning = "preference" if meaning == "earlier" else meaning
 
+    def best(slots):
+        """The clock time they named or the nearest to it; without one, up to three choices spread over the day."""
+        return spoken_time.near(slots, waitlist.wanted(db, call)) if waitlist.wanted(db, call) else same_day(slots)
+
     def fits(slot):
-        if evening and slot.hour < 16:
+        if clock and clock[1] != "at" and not (slot.time() >= clock[0] if clock[1] == "after" else slot.time() <= clock[0]):
+            return False
+        if evening and not clock and slot.hour < 16:
             return False
         if period == "morning":
             return slot.hour < 12
@@ -309,14 +323,15 @@ def another_time(db, call, meaning, text, offered):
             return (f"{named[0][2]} has no free times at the moment. Would another doctor suit you?" if len(named) == 1 else
                     f"{mine[2]} is the only doctor with free times in {mine[1]} right now. Would another day suit you?")
         _, row = min(found, key=lambda f: f[0])
-        return offer(db, call, row[0], same_day(times(row, day)), lead)
+        return offer(db, call, row[0], best(times(row, day)), lead, clock)
     if day:
         wanted = [s for s in free if s.date() == day and fits(s)]
         if wanted:
-            return offer(db, call, clinic, same_day(wanted))
-        lead = f"{mine[2]} has no free time on {day:%A %B %d}{' evening' if evening else ' ' + period if period else ''}. "
+            return offer(db, call, clinic, best(wanted), want=clock)
+        lead = f"{mine[2]} has no free time on {day:%A %B %d}{' evening' if evening else ' ' + period if period else ''}. " + (
+            waitlist.same_day_elsewhere(db, call, clinic, day, period or "any") if not evening else "")
         rest = [s for s in free if s.date() > day and fits(s)] or [s for s in free if s.date() > day] or free
-        return offer(db, call, clinic, same_day(rest), lead) if rest else lead + "Would another doctor suit you?"
+        return offer(db, call, clinic, best(rest), lead, clock) if rest else lead + "Would another doctor suit you?"
     if meaning == "earlier":
         sooner = [s for s in free if s < offered]
         if sooner:
@@ -331,10 +346,18 @@ def another_time(db, call, meaning, text, offered):
                 WHERE id=%s AND offered=%s AND offer_expires_at>clock_timestamp() RETURNING id""", (call, offered)).fetchone():
             return first + conversation.repeat_selection(db, call, offered)     # they have heard the other times already
         return offer(db, call, clinic, same_day([s for s in free if s >= offered]) or [offered], first)
-    if evening or period:
-        wanted = [s for s in free if s >= offered.replace(hour=0) and fits(s)]
+    if evening or period or clock:
+        wanted = [s for s in free if s >= offered.replace(hour=0, minute=0) and fits(s)]
+        same = [s for s in wanted if s.date() == offered.date()]
+        if clock and wanted and not (spoken_time.close(same, clock) if clock[1] == "at" else same):
+            # "do you have anything at five?" about a day that has nothing near it: say so before another day is offered
+            lead = (f"There is nothing near {clock[0]:%I:%M %p} on {offered:%A %B %d}. " if clock[1] == "at" else
+                    f"There is no free time then on {offered:%A %B %d}. ")
+            return offer(db, call, clinic, best([s for s in wanted if s.date() > offered.date()] or wanted), lead)
         if wanted:
-            return offer(db, call, clinic, same_day(wanted))
+            return offer(db, call, clinic, best(same if clock and same else wanted), want=clock)
+        if not (evening or period):
+            return offer(db, call, clinic, same_day(free) or [offered], "There is no free time then. ")
         return offer(db, call, clinic, same_day(free) or [offered],
                      f"{mine[2]} has no free time in the {'evening' if evening else period}. ")
     if meaning == "later":
@@ -527,6 +550,16 @@ def plain(db, turn, words, ctx, offered, step, value, language):
         if step in ASK:
             return ("Yes, I am here. ", "जी, मैं यहाँ हूँ। ")[language == "hi-IN"] + ASK[step][language == "hi-IN"]
         return True
+    if step in {"phone", "confirm_phone", "who", "dob", "new_dob", "name", "offer"} and (told := who_will_see_them(db, call, raw, step, language)):
+        return told
+    if step == "offer" and takes_the_first(db, call, text, offered) and not turn.interrupted:
+        return Heard("yes confirm")     # "Shall I book the first one?" "The first one, please."
+    if step == "offer" and (option := option_named(db, call, text)):
+        return Heard(option)
+    if step == "offer" and spoken_time.clock(text) and all(w in AROUND_A_TIME for w in surface(spoken_time.strip(text)).split()):
+        picked = picks_a_time(db, turn, text, offered)      # nothing but a time: no model is needed to know what is meant
+        if picked:
+            return picked
     if step in {"confirm_phone", "confirm_name"}:
         if hospital_desk.plain_answer(db, call, words, text):
             return True
@@ -548,7 +581,7 @@ def plain(db, turn, words, ctx, offered, step, value, language):
                     or hospital_desk.agreed(words) or natural.offer_reply(words)) or None
     if step == "when":
         asked = natural.when(raw, datetime.now(INDIA).date())
-        if any(asked) or EVENING.search(raw):
+        if any(asked) or EVENING.search(raw) or spoken_time.clock(text):
             return another_time(db, call, "preference", text, None)
         return None
     if step == "doctor":
@@ -570,6 +603,42 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     if hospital_desk.plain_answer(db, call, words, text):
         return True
     return count >= (3 if step in {"phone", "phone_private", "code"} else 5) or None
+
+
+WHO_SEES = re.compile(r"(?:(?:and|so|but|ok|okay) )?(?:who|which doctor|what doctor) (?:will|would|am|are|is) (?:i|we|he|she|they|my \w+|the patient|it) ?(?:be |going to )?(?:be )?"
+                      r"(?:see(?:ing)?|meet(?:ing)?|with|get(?:ting)?|consult(?:ing)?)(?: (?:with|there|then|me|us))?|(?:and )?who (?:will|would) (?:see|check|treat) (?:me|us|him|her|them|my \w+)|"
+                      r"(?:(?:मैं|मुझे|हम) )?(?:किस|कौन से|कौन सा|कौनसे) डॉक्टर (?:से|को) (?:मिलूँगा|मिलूंगा|मिलूँगी|मिलूंगी|मिलना है|दिखाना है|दिखाऊँगा|दिखाऊंगा|मिलेंगे)|(?:मुझे )?कौन (?:सा डॉक्टर )?देखें?गे?|"
+                      r"(?:main )?(?:kis|kaun se) doctor (?:se|ko) (?:milunga|milungi|milna hai|dikhana hai|milenge)")
+OTHER_DOCTOR = re.compile(r"(?:(?:no|sorry|actually|wait|please|can|could|i|we|want|to|would|like|i'd|let me|you|मुझे|हमें|नहीं|जी|mujhe|nahi) )*"
+                          r"(?:(?:change|switch) (?:the |my )?doctors?|(?:have |see |get |book |with )*(?:a different|another|some other|other) doctor(?: instead)?|"
+                          r"(?:डॉक्टर|डॉ) (?:बदलना|बदल|चेंज)(?: (?:है|दो|दीजिए|करना|करना है|चाहता हूँ|चाहती हूँ))*|(?:दूसरे|दूसरा|कोई और|किसी और) डॉक्टर(?: (?:से|को|का|के|चाहिए|मिलना|दिखाना|है|पास))*|"
+                          r"doctor (?:badalna|badal|change karna)(?: (?:hai|do|dijiye))*|(?:doosra|dusra|koi aur|kisi aur) doctor(?: (?:se|ko|chahiye|milna|dikhana|hai))*)(?: please| प्लीज़?)?")
+
+
+def who_will_see_them(db, call, raw, step, language):
+    """"Who will I be seeing?" and "I want to change the doctor", from the choice kept on the call. None = neither."""
+    seeing, other = WHO_SEES.fullmatch(raw), OTHER_DOCTOR.fullmatch(raw)
+    if not seeing and (not other or step == "offer"):       # for another doctor's times: offered_answer
+        return None
+    choice, clinic = db.execute("SELECT doctor_choice, clinic FROM calls WHERE id=%s", (call,)).fetchone()
+    rows = doctor_choice.catalogue(db)
+    mine = next((r for r in rows if r[0] == clinic), None)
+    if not mine or (seeing and not choice and step != "offer"):
+        return None
+    hindi = language == "hi-IN"
+    team = [r for r in rows if r[1] == mine[1]]
+    spoken_name = lambda r: r[4] if hindi and r[4] else r[2]
+    listed = lambda found: (" या " if hindi else " or ").join(filter(None, (", ".join(map(spoken_name, found[:-1])), spoken_name(found[-1]))))
+    if seeing:
+        ask = (ASK[step][hindi] if step in ASK else hospital_desk.REASK[step])
+        if step == "offer" or choice == "named" or len(team) == 1:
+            return (f"{spoken_name(mine)}। " if hindi else f"{mine[2]}, in {mine[1]}. ") + ask
+        return (f"{listed(team)}, जो भी पहले खाली हों। चाहें तो किसी एक का नाम बता दीजिए। " if hindi else
+                f"{listed(team)}, whoever is free first. You can name one if you prefer. ") + ask
+    others = [r for r in team if r is not mine]
+    if hindi:
+        return "ज़रूर। आप किस डॉक्टर से मिलना चाहेंगे?" + (f" इसी विभाग में {listed(others)} भी हैं।" if others else "")
+    return (f"Of course. {mine[1]} also has {listed(others)}. " if others else "Of course. ") + "Which doctor would you like?"
 
 
 NO_MATTER = re.compile(r"\b(?:any\w*|whoever|whichever|either|earliest|first|mind|matter|preference|care|sure|idea|know)\b|कोई|पता", re.I)
@@ -648,6 +717,8 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
             return f"Okay, for {who}. {readback(step, value)}"
         if meaning in {"repeat", "yes", "confused"}:
             return readback(step, value)
+    if step == "offer" and meaning in {"stop", "refuse"} and text.rstrip().endswith("?") and not TURNS_AWAY.search(text):
+        meaning, line = "talk", ""      # a question is not a "no thanks"
     if step == "offer":
         result = offered_answer(db, turn, meaning, offered, ctx, language)
         if result:
@@ -738,6 +809,8 @@ def keep_preference(db, turn, step, language):
     still kept, or the caller would be told it was noted when it was not. None = there is nothing in it to keep."""
     raw = surface(turn.text)
     import conversation
+    if step in {"dob", "new_dob"} and spoken_time.only_a_date(turn.text):
+        return None                     # "4 April", without the year
     if (step not in DETAILS or turn.text.rstrip().endswith("?") or conversation.SAME_DAY.fullmatch(raw)
             or turn_plan.ASKING.search(raw) or TURNS_AWAY.search(turn.text) or turn_plan.SUFFERING.search(raw)):
         return None
@@ -757,6 +830,10 @@ def noted(db, turn, step, language):
     import main
     raw = surface(turn.text)
     lead = main.booking_progress(db, turn.call_id)
+    who = db.execute("""SELECT k.clinician, k.clinician_hi FROM calls c JOIN clinics k ON k.id=c.clinic
+        WHERE c.id=%s AND c.doctor_choice='named'""", (turn.call_id,)).fetchone()
+    if who:         # the doctor they asked for, not only the department
+        lead = f"ठीक है, मैं {who[1] or who[0]} के साथ देखती हूँ। " if language == "hi-IN" else f"Okay, I'll look for {who[0]}. "
     if any(day_and_time(turn.text)):        # with what was kept before: "tomorrow", then "in the afternoon"
         lead = conversation.preference_reply(*db.execute("SELECT preferred_date, period FROM calls WHERE id=%s",
                                                          (turn.call_id,)).fetchone()) + " "
@@ -779,6 +856,23 @@ def said_name(db, call, text):
     return Heard(f"my name is {name}")
 
 
+def bare_name(text):
+    """"रवि कुमार" or "amit patel" on its own: name_words looks for capital letters, which Hindi does not have and people who
+    type leave out. Two to four words, none of them a word that is used to ask, answer or describe an illness; the name is
+    read back before anything is kept."""
+    import orchestrator
+    import voice
+    parts = text.strip(" .!।").split()
+    if (2 <= len(parts) <= 4 and all(re.fullmatch(r"[a-z]{2,}", w) and w not in CLOSED and w not in turn_plan.STOP and w not in voice.SPEECH
+                                     and natural.fold(w) not in natural.QUESTION_VOCAB and not AGREES.fullmatch(w) for w in parts)
+            and not orchestrator.medical_words(text) and not turn_plan.PERSON_RX.search(text) and not turn_plan.SUFFERING.search(text)):
+        return [w.capitalize() for w in parts]
+    if not 2 <= len(parts) <= 4 or NOT_A_NAME.search(text) or turn_plan.PERSON_RX.search(surface(text)):
+        return []
+    return parts if all(re.fullmatch(r"[\u0900-\u097f]{2,}", w) and w not in turn_plan.STOP and natural.fold(w) not in natural.QUESTION_VOCAB
+                        and not AGREES.fullmatch(w) for w in parts) else []
+
+
 def given_name(db, call, text):
     """A name said in pieces: "Just Rohan." and then "Sharma." The first piece waits in the draft registration."""
     if titled(text):
@@ -788,7 +882,7 @@ def given_name(db, call, text):
         parts = hospital_desk.full_name(text.strip(" .!")).split()      # speech arrives without capitals too
     else:
         parts = [w for w in name_words(text) if w.lower() not in CLOSED
-                 and natural.fold(w) not in natural.QUESTION_VOCAB and not AGREES.fullmatch(w)]
+                 and natural.fold(w) not in natural.QUESTION_VOCAB and not AGREES.fullmatch(w)] or bare_name(text)
     first = hospital_desk.session(db, call)[5]
     if first and (parts == [first] or re.search(r"\b(?:no|don't have|only|just|that's (?:it|all))\b", text, re.I) and len(parts) < 2):
         return Heard(f"my name is {first}")      # one name is a full name for many people
@@ -887,21 +981,75 @@ WHICH_DAY = ("No problem, I haven't booked anything. Which day or time would sui
              "कोई बात नहीं, मैंने कुछ बुक नहीं किया है। आपको कौन सा दिन या समय ठीक रहेगा?")
 
 
+THE_FIRST = re.compile(r"(?:(?:yes|yeah|ok|okay|sure|alright|fine|great|haan|ha|ji|theek hai|हाँ|हां|जी|ठीक है) )*"
+                       r"(?:(?:i'll take|i will take|let's do|book|take|let's go with|go with) )?(?:the )?(?:very )?"
+                       r"(?:first|pehla|pahla|पहला)(?: (?:one|slot|time|option|wala|वाला))?"
+                       r"(?: (?:please|is fine|is good|works|works for me|sounds good|theek hai|kar do|kar dijiye|ठीक है|कर दीजिए|कर दो))*", re.I)
+
+
+WHICH_ONE = re.compile(r"(?:(?:yes|yeah|ok|okay|sure|alright|haan|ha|ji|हाँ|हां|जी|ठीक है|no|nahi|नहीं) )*(?:(?:i'll take|i will take|let's do|"
+                       r"book|take|let's go with|go with|i'd like|i want|what about|how about|actually) )?(?:the )?"
+                       r"(?:(?P<second>second|middle|2nd|doosra|dusra|दूसरा|बीच वाला)|(?P<third>third|3rd|teesra|tisra|तीसरा)|(?P<last>last|aakhri|akhri|आखिरी|आख़िरी))"
+                       r"(?: (?:one|slot|time|option|wala|वाला))?"
+                       r"(?: (?:please|is fine|is good|works|works for me|sounds good|theek hai|kar do|kar dijiye|ठीक है|कर दीजिए|कर दो|चलेगा))*", re.I)
+
+
+def option_named(db, call, text):
+    """"The second one", "the last one": the workflow's own word for that option, or None when so many were not read out."""
+    m = WHICH_ONE.fullmatch(surface(text))
+    choices = m and db.execute("SELECT slot_choices FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    index = m and (1 if m["second"] else 2 if m["third"] else len(choices or ()) - 1)
+    return ("option one", "option two", "option three")[index] if choices and 0 < index < len(choices) else None
+
+
+def takes_the_first(db, call, text, offered):
+    """"Shall I book the first one?" "The first one, please.": a full yes when the first of several is what is on offer."""
+    choices = db.execute("SELECT slot_choices FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    return bool(choices and len(choices) > 1 and choices[0] == offered and THE_FIRST.fullmatch(surface(text)))
+
+
+AROUND_A_TIME = ONLY_YES | frozenset("""at around about by on would be better best good i'd i i'll like prefer want can could we do make what how
+one slot o'clock baje bajey बजे बजेे wala वाला chalega चलेगा theek ठीक rahega रहेगा mil sakta sakti मिल सकता hai है kya क्या ka का ko को se से
+have has there there's any anything something free available instead no not actually rather tomorrow""".split())
+
+
+def picks_a_time(db, turn, text, offered):
+    """"10:45 works for me", "what about four?" while times are on offer. The time they name is the time that counts: one of
+    the times read out is chosen, the one on offer is confirmed only by a plain yes, and any other is looked up. It is never
+    answered as if they had said yes to the time on offer. None when they name no exact time."""
+    clock = spoken_time.clock(text)
+    if not clock or clock[1] != "at" or not offered:
+        return None
+    import main
+    day = natural.when(surface(text), datetime.now(INDIA).date())[0]
+    if clock[0] == offered.time() and day in (None, offered.date()):
+        rest = " ".join(w for w in surface(spoken_time.strip(text)).split() if w not in {"at", "the", "one", "for", "slot"})
+        return Heard("yes confirm") if (not rest or only_agrees(rest)) and not turn.interrupted else conversation.repeat_selection(db, turn.call_id, offered)
+    choices = db.execute("SELECT slot_choices FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0] or []
+    for index, slot in enumerate(choices):
+        if slot.time() == clock[0] and slot.date() == (day or slot.date()):
+            return Heard(next(name for name, at in main.OPTIONS.items() if at == index))
+    return another_time(db, turn.call_id, "preference", text, offered)
+
+
 def offered_answer(db, turn, meaning, offered, ctx, language):
     call, text = turn.call_id, turn.text
     asked_day, asked_period = natural.when(surface(text), datetime.now(INDIA).date())
-    if (meaning in {"later", "earlier"} and not (asked_day or asked_period or EVENING.search(text) or TIMING.search(text)
+    clock = spoken_time.clock(text)
+    if clock and clock[1] == "at" and meaning in {"yes", "no", "later", "earlier", "other_day", "talk", "wait", "preference", "unknown"}:
+        return picks_a_time(db, turn, text, offered)
+    if (meaning in {"later", "earlier"} and not (asked_day or asked_period or clock or EVENING.search(text) or TIMING.search(text)
                                                  or AVOIDS.search(text) or TURNS_AWAY.search(text))):
         meaning = "wait"                # "I need to think about it": nothing was turned down, so the time stays on offer
     if meaning == "yes":
         # booking needs the model AND a plain agreement with nothing attached; anything else hears the offer again
-        if agrees(text) and not asked_day and not turn.interrupted:
+        if (agrees(text) and not asked_day or takes_the_first(db, call, text, offered)) and not turn.interrupted:
             return Heard("yes confirm")
         return conversation.repeat_selection(db, call, offered)
     if meaning == "repeat":
         return conversation.repeat_selection(db, call, offered)
     if meaning in {"later", "earlier", "other_day", "other_doctor"} or (
-            meaning in {"no", "question", "talk"} and (asked_day or asked_period or EVENING.search(text))):
+            meaning in {"no", "question", "talk"} and (asked_day or asked_period or clock or EVENING.search(text))):
         found = another_time(db, call, meaning, text, offered)
         state.record(open_step="offer")
         if found:
@@ -936,6 +1084,27 @@ def doctor_wanted(db, call, text):
     menu = [r[0] for r in doctor_choice.pending_menu(db, call)]
     found = db.execute("SELECT clinician FROM clinics WHERE id=ANY(%s) AND clinician_gender=%s", (menu, asked)).fetchall()
     return found[0][0] if len(found) == 1 else None
+
+
+def say_again(db, turn, offered, previous, language):
+    """They said yes, or "haan", over a reply that was still being spoken, and nothing is waiting for a yes. A person
+    just finishes what they were saying: the open question, or the answer when it was public. None = nothing to go back to."""
+    import desk_dialogue
+    ctx = desk_dialogue.context(db, turn.call_id, previous, language, offered)
+    step = current(db, turn, ctx, offered, previous)
+    if step and step[0] in {"confirm_phone", "confirm_name"}:
+        import main
+        return main.direct_response(db, turn.call_id, "please repeat", None)    # the number itself: they may not have heard it
+    if step and step[0] in ASK:
+        state.aside("listen", mode="workflow", author="orchestrator")
+        state.record(orchestrator="say_again", open_step=step[0], expects="preference" if step[0] == "when" else "")
+        return ASK[step[0]][language == "hi-IN"]
+    last = (state.recent(db, turn.call_id)[:1] or [{}])[0]
+    if last.get("mode") == "public" and last.get("author") == "orchestrator" and previous:
+        state.aside("listen", mode="public", author="orchestrator")
+        state.record(orchestrator="say_again", listed=last.get("listed") or [])
+        return previous
+    return None
 
 
 def book_with(row, doctor, text):
@@ -980,7 +1149,8 @@ def note_preference(db, call, text, *, answering=False):
     named = natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(raw))
     if ANY_DOCTOR.search(raw) and not (day or period):
         raw = "earliest"                # "any doctor is fine": whoever is free first in the department already chosen
-    elif (day or period) and not named and answering:
+    elif (day or period or spoken_time.clock(text)) and not named and answering:
+        waitlist.want(db, call, text)
         db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date), period=coalesce(%s,period)
             WHERE id=%s""", (day, period, call))
         return
@@ -988,6 +1158,6 @@ def note_preference(db, call, text, *, answering=False):
         # "kal nahi, parso subah": only when they want to come. The other words must not unsettle the doctor chosen.
         ahead = (day - datetime.now(INDIA).date()).days if day else -1
         raw = " ".join(filter(None, ({-1: "", 0: "today", 1: "tomorrow", 2: "day after tomorrow"}.get(
-            ahead, ("next " if ahead >= 7 else "") + f"{day or datetime.now(INDIA):%A}".lower()), period)))
+            ahead, f"on {day.day} {day:%B}".lower() if day else ""), period)))
     if day or period or raw == "earliest" or named:
-        main.select_doctor(db, call, raw)
+        main.select_doctor(db, call, raw, said=text)

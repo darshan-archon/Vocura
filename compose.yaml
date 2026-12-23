@@ -143,6 +143,9 @@ services:
       HOSPITAL_SOURCE: ${HOSPITAL_SOURCE:-}
       HOSPITAL_SOURCE_URL: ${HOSPITAL_SOURCE_URL:-}
       INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+      # Empty: texts stay on the Messages screen. Set to the hospital's SMS company to really send them (docs/OPERATIONS.md).
+      SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      SMS_GATEWAY_TOKEN: ${SMS_GATEWAY_TOKEN:-}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
       VOCURA_ENV: ${VOCURA_ENV:-development}

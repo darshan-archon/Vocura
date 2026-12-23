@@ -97,8 +97,7 @@ class BookingOutcomeTests(Outcomes):
         self.assertEqual(failure["reason"], "booking_transaction_failed")
         outcome = self.outcome(key)
         self.assertEqual(outcome["status"], "unknown")
-        self.assertIn(UNCONFIRMED, outcome["reply"])
-        self.assertIn("will not make another booking", outcome["reply"])
+        self.assertIn("not confirmed yet. Shall I try again?", outcome["reply"])
         self.assertEqual(self.events(), ["booking.unknown"])
         self.outcome(key)
         self.assertEqual(self.events(), ["booking.unknown"])  # only the 503 path records it; lookups are read-only

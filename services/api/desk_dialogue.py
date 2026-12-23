@@ -620,7 +620,7 @@ def response(db, turn, ctx, move, previous, handoff):
         return say("decline", limit, "public")
     if move in {"stop", "restart"}:
         stop_draft(db, call, ctx)
-        db.execute("""UPDATE calls SET preferred_date=NULL,period='any',doctor_choice=NULL,
+        db.execute("""UPDATE calls SET preferred_date=NULL,wanted_time=NULL,period='any',doctor_choice=NULL,
                       slots_asked=false WHERE id=%s""", (call,))
         return say("reset", "specify") if move == "restart" else say("withdraw", "how")
     if move == "defer":

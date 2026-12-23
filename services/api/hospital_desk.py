@@ -28,6 +28,8 @@ import natural
 import resume
 import waitlist
 from returning import spoken
+import spoken_time
+from spoken_time import MONTHS, number_word
 
 READY = object()  # identified just now for a booking: main.py goes on to offer a time
 
@@ -39,11 +41,12 @@ SPEAK_PHONE = "Say staff for help, or say the first five digits slowly."
 NOT_TEN = "That is not a ten digit mobile number. " + ASK_FIRST_HALF
 ASK_DOB = "What is the patient's date of birth?"
 ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for example, 12 March 1985."
+ASK_YEAR = "And which year?"
 ASK_CODE = "Please say the code, one digit at a time."
 ASK_CALL_BACK = "What mobile number should they call you on?"      # pass_on.py
 PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 7)}
 WAIT_FOR_DIGITS = "Of course. Take your time."
-DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE, ASK_CALL_BACK,
+DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, ASK_CODE, ASK_CALL_BACK,
                  *PARTIAL_PHONE.values())
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
@@ -110,11 +113,6 @@ YES, NO = _Answer("yes"), _Answer("no")
 SENSITIVE = {"reschedule", "cancel", "bill", "report"}
 WORD_DIGITS = {"zero": "0", "oh": "0", "o": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
                "six": "6", "seven": "7", "eight": "8", "nine": "9"}
-MONTHS = {name: number for number, names in enumerate([
-    ("january", "jan", "जनवरी"), ("february", "feb", "फरवरी", "फ़रवरी"), ("march", "mar", "मार्च"),
-    ("april", "apr", "अप्रैल", "अप्रेल"), ("may", "मई"), ("june", "jun", "जून"), ("july", "jul", "जुलाई"),
-    ("august", "aug", "अगस्त"), ("september", "sep", "sept", "सितंबर", "सितम्बर"), ("october", "oct", "अक्टूबर"),
-    ("november", "nov", "नवंबर", "नवम्बर"), ("december", "dec", "दिसंबर", "दिसम्बर")], start=1) for name in names}
 
 
 # ------------------------------------------------------------------ reading what was said
@@ -166,31 +164,53 @@ def phone_number(words):
     return found if len(found) == 10 and found[0] in "6789" else None
 
 
-_UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
-_ORDINALS = ("zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth "
-             "fifteenth sixteenth seventeenth eighteenth nineteenth").split()
-_HINDI = ("शून्य एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस "
-          "चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस "
-          "इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरेपन चौवन पचपन छप्पन "
-          "सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरेसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर "
-          "चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उन्यासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी "
-          "नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे").split()
-NUMBER_WORDS = {**{w: n for n, w in enumerate(_UNITS)}, **{w: n for n, w in enumerate(_ORDINALS)},
-                **{w: n for n, w in enumerate(_HINDI)}, "oh": 0, "पाँच": 5, "छः": 6, "पन्द्रह": 15, "अठाईस": 28,
-                **{w: 10 * n for n, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split(), 0) if n > 1},
-                "twentieth": 20, "thirtieth": 30, "hundred": 100, "सौ": 100, "thousand": 1000, "हज़ार": 1000, "हजार": 1000}
-# Other spellings the speech recogniser writes ("दो हज़ार अट्ठारह", "उन्नीस सौ छ्यासठ").
-NUMBER_WORDS.update({w: n for n, words in {
-    18: "अट्ठारह अठ्ठारह", 22: "बाइस", 23: "तेइस", 27: "सत्ताइस", 28: "अट्ठाइस अठाइस", 31: "इकत्तीस", 42: "बियालीस",
-    46: "छयालीस छियालिस", 58: "अठ्ठावन अठावन", 63: "तिरसठ", 64: "चौसठ", 65: "पैसठ", 66: "छ्यासठ छयासठ", 67: "सरसठ",
-    69: "उन्हत्तर", 78: "अठत्तर", 79: "उनासी उनयासी", 91: "इक्यानबे", 92: "बानबे", 93: "तिरानबे", 94: "चौरानबे",
-    95: "पचानबे", 96: "छियानबे", 97: "सत्तानबे", 98: "अट्ठानबे", 99: "निन्यानबे"}.items() for w in words.split()})
-FOLDED_NUMBERS = {natural.spelling(w): n for w, n in NUMBER_WORDS.items()}
+def number_in(text):
+    """(mobile number, was it all they said) when a sentence holds exactly one: "my number is 98…, I need a skin doctor"."""
+    runs, run, other, repeat = [], "", False, 1
+    for token in re.findall(r"[^\W\d_]+|\d+", natural.spelling(text.casefold())) + ["."]:
+        digit = token if token.isdigit() else PHONE_WORDS.get(token, "")
+        if token in ("double", "triple") and run:
+            repeat = 2 if token == "double" else 3
+            continue
+        if digit:
+            run += digit * repeat if len(digit) == 1 else digit
+        else:
+            if len(run) >= 6:
+                runs.append(run)
+            run = ""
+            other = other or token not in NUMBER_LEAD
+        repeat = 1
+    found = phone_number(runs[0]) if len(runs) == 1 else None
+    return found, bool(found) and not other
 
 
-def number_word(token):
-    """The value of a number said as a word, whatever the nukta or chandrabindu spelling; None for any other word."""
-    return NUMBER_WORDS.get(token, FOLDED_NUMBERS.get(natural.spelling(token)))
+def without_number(text):
+    """The other parts of a sentence that also held the number: "my number is 98… and is there parking?"."""
+    parts = re.split(r"[,.;?!।]+\s*|\s+(?:and|aur|और)\s+", text)
+    rest = [p for p in parts if p.strip() and not number_in(p)[1]]     # only a part that is nothing but the number goes
+    return ", ".join(rest)
+
+
+NUMBER_LEAD = frozenset(". yes yeah ok okay sure please haan ji it is it's its s my the mobile phone number नंबर मेरा है मोबाइल फोन जी हां हाँ".split())
+
+
+def use_number(db, call, number, reply, aside=False):
+    """They gave the number before it was asked for, or along with something else: read it back instead of asking for it."""
+    row = db.execute("""SELECT s.stage, s.phone FROM hospital_sessions s JOIN calls c ON c.id=s.call_id
+        WHERE s.call_id=%s AND NOT c.paused""", (call,)).fetchone()
+    if not row or row[0] != "phone" or row[1]:
+        return reply
+    readback = f"I heard {grouped(number)}. Is that right?"
+    asks = next((q for q in (ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF) if q in reply), None)
+    if not asks and not aside:
+        return reply
+    save(db, call, stage="confirm_phone", phone=number, failures=0)
+    if asks:
+        return reply.replace(asks, readback)
+    parts = re.split(r"(?<=[.!?।])\s+", reply.strip())          # the answer to the other part, then the number
+    if len(parts) > 1 and re.search(r"\?$|carry on|जब आप तैयार", parts[-1]):
+        parts = parts[:-1]
+    return " ".join([*parts, readback])
 
 
 def _compose(nums):
@@ -366,7 +386,7 @@ def begin(db, call, purpose, request=None):
     """Start identifying the caller; the request that started it ("move my appointment to Friday") is kept for after."""
     db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,request) VALUES (%s,'phone',%s,%s)
         ON CONFLICT (call_id) DO UPDATE SET stage='phone', purpose=excluded.purpose, phone=NULL, candidates=NULL,
-        patient=NULL, name=NULL, born=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, request=excluded.request,
+        patient=NULL, name=NULL, born=NULL, born_part=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, request=excluded.request,
         updated_at=now()""", (call, purpose, request))
     db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (call,))
     return ASK_PHONE
@@ -482,7 +502,7 @@ def plain_answer(db, call, words, heard=""):
         return (bool(phone_number(words)) or agreed(words) or bool(NO.fullmatch(words))
                 or (stage == "phone" and 3 <= len(phone_piece(words)) <= 9))
     if stage in ("dob", "new_dob"):
-        return date_of_birth(words) is not None
+        return date_of_birth(words) is not None or spoken_time.only_a_date(words) or bool(with_year(db, call, words))
     if stage == "code":
         return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words))
     if stage == "move" and doctor_choice.plain(doctor_choice.catalogue(db), words):
@@ -576,6 +596,24 @@ def clarify(db, call, failures, handoff, prompt):
         return handoff(db, call, "Patient verification needs staff assistance")
     save(db, call, failures=failures + 1)
     return prompt
+
+
+def with_year(db, call, words):
+    """"4 April" in one turn and "1985" in the next are one date of birth."""
+    part = db.execute("SELECT born_part FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    return date_of_birth(f"{part[0]} {words}") if part and part[0] and not spoken_time.only_a_date(words) else None
+
+
+def birth_date(db, call, words):
+    """(the date of birth, None), or (None, what to ask) when only the day and month were said."""
+    said = date_of_birth(words) or with_year(db, call, words)
+    if said:
+        save(db, call, born_part=None)
+        return said, None
+    if spoken_time.only_a_date(words):
+        save(db, call, born_part=words)
+        return None, ASK_YEAR
+    return None, None
 
 
 def converse(db, call_turn, words, language, handoff, row):
@@ -681,9 +719,9 @@ def converse(db, call_turn, words, language, handoff, row):
         save(db, call, stage="dob", patient=chosen, failures=0)
         return "Thank you. " + ASK_DOB
     if stage == "dob":
-        said = date_of_birth(words)
+        said, ask = birth_date(db, call, words)
         if not said:
-            return clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
+            return ask or clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
         try:
             verified = hospital_link.request("POST", f"/patients/{patient}/verify",
                                              json={"date_of_birth": said.isoformat()})["verified"]
@@ -725,9 +763,9 @@ def converse(db, call_turn, words, language, handoff, row):
         save(db, call, stage="new_dob", failures=0)
         return ASK_DOB
     if stage == "new_dob":
-        said = date_of_birth(words)
+        said, ask = birth_date(db, call, words)
         if not said:
-            return clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
+            return ask or clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
         made = hospital_link.request("POST", "/patients", key=call_turn.turn_id, json={
             "full_name": name, "date_of_birth": said.isoformat(), "phone": phone, "language": language[:2]})
         if not made["created"]:
@@ -1037,8 +1075,8 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
         save(db, call, stage="move", new_slot=None)
         return (f"Please name a doctor in {department}: {doctor_choice.listing(group)}. "
                 "Say speak to staff to change departments.")
-    choices = (waitlist.to_offer(db, call, clinic, day, period or "any", limit=1)
-               or waitlist.to_offer(db, call, clinic, None, period or "any", limit=1))
+    choices = (waitlist.keep(db, call, clinic, day, period or "any", limit=1)
+               or waitlist.keep(db, call, clinic, None, period or "any", limit=1))
     if not choices:
         save(db, call, stage="move", new_slot=None)
         return (f"There is no other free time with {selected[2]} in the next three weeks. "

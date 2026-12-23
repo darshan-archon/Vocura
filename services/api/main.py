@@ -2,11 +2,13 @@ import asyncio
 import anyio
 import ahead
 import audit
+import booking_check
 import contextvars
 from contextlib import nullcontext
 import staff_stream
 import triage
 import registry
+import spoken_time
 import waitlist
 import hospital_link
 import hospital_desk
@@ -83,7 +85,7 @@ from intake import intake_turn
 from notifications import visit_details, reminder_worker
 from visits import update_visit, close_callback, migrate_callbacks, callback_summary
 from record_status import StatusUpdate, record_update, status_for_visit
-from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, RED_FLAGS, screening_text, wants_a_person
+from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, MORE_FLAGS, RED_FLAGS, UNHEARD, screening_text, wants_a_person
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
 from hindi import UNRESOLVED_MOVE, clean, localize, normalize_turn, unclear_schedule
 from speech_rules import BROKEN_SPEECH, review_only
@@ -909,7 +911,8 @@ def overlap_check(call: UUID, body: OverlapCheck, x_service_token: str = Header(
     # persist a bystander's transcript or infer who made a statement.
     if not any(not review_only(t) and (
             handoff_reason(normalize_turn(t)) == "Urgency or distress"
-            or uncertain_warning(t) or DISTRESS.search(DENIAL.sub(" ", normalize_turn(t))))
+            or uncertain_warning(t) or any(rx.search(DENIAL.sub(" ", normalize_turn(t)))
+                                           for rx in (DISTRESS, RED_FLAGS, MORE_FLAGS, UNHEARD)))
             for t in body.tracks):
         return {"upgraded": False}
     with transaction_slot(), psycopg.connect() as db:
@@ -1119,8 +1122,9 @@ SCREEN_POLICY = (
     '"intent": "urgent"|"clinical"|"book"|"other"}.\n'
     'First decide emergency, reading the whole message even when it also asks something ordinary (a fee, the pharmacy, '
     'parking, hours, a booking). emergency is true for anything that may be an emergency now or recently: chest pain '
-    'or tightness, trouble breathing, fainting or not waking, heavy bleeding, a fit, stroke signs, a bad fall or '
-    'injury, burns, swallowing poison, cleaning liquid or too many pills, very high fever in a baby or a drowsy child, '
+    'or tightness, trouble breathing, fainting or not waking, heavy bleeding, a fit, stroke signs '
+    '(slurred or strange speech, a crooked face, one side weak or not working), a bad fall or injury, burns, an electric '
+    'shock, swallowing poison, cleaning liquid, a battery or too many pills, a baby breathing strangely, very high fever in a baby or a drowsy child, '
     'wanting to die or self-harm, or the caller sounds in danger or distress. If unsure, emergency is true.\n'
     'Then intent. urgent: the same as emergency true. clinical: asking for medical advice, or describing a '
     'non-urgent symptom (pain for weeks or months, itching, a rash, a mild cough, acidity) without asking for a '
@@ -1158,6 +1162,16 @@ def urgent_screen(db, turn, words, paused, review):
         return None
     try:
         intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
+        # An ordinary question in the same breath hides an emergency from the model: "he took 20 pills, and is there
+        # parking?" was filed under parking. What is left once the ordinary part is taken out is asked about on its own.
+        if intent != "staff" and orchestrator.enabled() and (left := orchestrator.unread_part(db, turn.text)):
+            alone = screening_text(normalize_turn(left))
+            part = alone and model_memory.ask(db, "intent", alone, lambda: booking_intent(alone))
+            if part == "clinical" and orchestrator.everyday_worry(left):
+                part = None
+            if part in ("staff", "clinical"):
+                intent = part
+                dialogue_state.record(screened_by="part")
     except model_memory.NeedModel:
         raise
     except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError, model_gate.Busy, model_gate.Unavailable) as exc:
@@ -1165,12 +1179,40 @@ def urgent_screen(db, turn, words, paused, review):
         dialogue_state.record(screen="unavailable", screen_error=f"{type(exc).__name__}: {str(exc)[:80]}")
         return None
     dialogue_state.record(screen=intent)
+    if intent == "clinical" and dialogue_state.snapshot().get("screened_by") == "part" and not paused:
+        return request_handoff(db, turn.call_id, department_guide.CLINICAL)      # never only the fee, or the way to the lift
     if intent != "staff":
         return None
     if paused:
         triage.assign(db, turn.call_id)
-        return ""
+        return while_waiting(db, turn, urgent=True)
     return request_handoff(db, turn.call_id, "Urgency or distress")
+
+
+def own_doctor(words):
+    """Without a hospital connected there are two built-in clinics; their doctors' names stand for them (schema.sql)."""
+    if hospital_link.connected():
+        return words
+    return re.sub(r"\b(?:dr|doctor) (rao|shah)\b", lambda m: {"rao": "general medicine", "shah": "eye clinic"}[m[1]], words)
+
+
+ALERTED = "I have told the staff that it is urgent. Please stay on the call. If it is an emergency, call 112."
+STILL_HERE = "I'm still here. A staff member has been asked to join this call, and they can see what you have told me."
+ANYONE = re.compile(r"(?:(?:hello|hi|hey|ok|okay|so|and|please|sorry|excuse me|हेलो|हैलो|हलो|accha|अच्छा|तो) ?)*"
+                    r"(?:(?:is )?(?:anyone|anybody|someone|somebody) (?:there|here|coming|listening)|are you (?:still )?there|can you hear me|"
+                    r"how (?:much )?long(?:er)?(?: (?:will|do|does|is|must|should|have) .*)?|how many minutes.*|what is happening|what's happening|"
+                    r"koi hai|kitn[ai] (?:time|der|samay)(?: .*)?|sun rahe ho|कोई है|कितनी देर.*|कितना (?:समय|टाइम).*|सुन (?:रहे|रही) (?:हो|हैं))?", re.I)
+
+
+def while_waiting(db, turn, *, urgent=False):
+    """What someone waiting for staff hears when they speak. Silence would leave them wondering whether anyone is there,
+    most of all when they have just said something urgent; the same line after every few words would talk over them."""
+    seconds, last = db.execute("""SELECT extract(epoch FROM clock_timestamp()-at), reply FROM turns
+        WHERE call_id=%s AND reply<>'' ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone() or (999, "")
+    if urgent:
+        return "" if "112" in last and seconds < 10 else ALERTED
+    asked = ANYONE.fullmatch(surface(turn.text)) or turn.text.rstrip().endswith("?")
+    return STILL_HERE if seconds > (6 if asked else 20) else ""
 
 
 def archive_resolved(db, call):
@@ -1242,7 +1284,13 @@ def request_handoff(db, call_id, reason):
         triage.assign(db, call_id)
         return "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112."
     if reason == "Clinical question for staff":
-        return "I can't give medical advice over the phone, but I've asked our clinical staff to help you."
+        return ("I can't give medical advice over the phone, but I've asked our clinical staff to help you. "
+                "If it is an emergency, call 112.")
+    if reason == "Safety screening unavailable":
+        # We could not tell whether it is urgent, so say what to do if it is.
+        return "I have requested a staff member. Please stay on the call. If it is an emergency, call 112."
+    if reason == booking_check.NO_ANSWER:
+        return booking_check.STILL_UNCLEAR
     if reason == BOOKING_SWITCHED_OFF:
         return "I cannot book appointments by phone right now. I have asked a staff member to take your call. Please stay on the line."
     return "I have requested a staff member. Please stay on the call."
@@ -1265,7 +1313,7 @@ def choose_department(db):
     return "Which department would you like: " + (", ".join(names[:-1]) + " or " + names[-1] if len(names) > 1 else "".join(names)) + "?"
 
 
-def select_doctor(db, call, words, *, availability=False):
+def select_doctor(db, call, words, *, availability=False, said=None):
     """Store the preference across identity checks. Invalidate every part of a replaced offer."""
     clinic, state, day, period = db.execute("""SELECT clinic, doctor_choice, preferred_date, period
         FROM calls WHERE id=%s""", (call,)).fetchone()
@@ -1273,6 +1321,7 @@ def select_doctor(db, call, words, *, availability=False):
     day, period = asked_day or day, asked_period or period
     rows = doctor_choice.catalogue(db)
     clinic, state = doctor_choice.resolve(db, rows, words, clinic, state, day, period, availability=availability)
+    waitlist.want(db, call, said or words)
     db.execute("""UPDATE calls SET clinic=%s, doctor_choice=%s, preferred_date=%s, period=%s, slots_asked=true,
         offered=NULL, slot_choices=NULL, offer_expires_at=NULL, wants_day=NULL WHERE id=%s""",
         (clinic, state, day, period, call))
@@ -1289,8 +1338,20 @@ def offer_again(db, call, clinic, offered, lead, taken=()):
     times with the same doctor, which need their own yes. None when there is nothing to offer (or the older engine)."""
     if not (hospital_link.connected() and orchestrator.enabled()):
         return None
-    free = [s for s in waitlist.to_offer(db, call, clinic, None, "any", limit=400, excluded=taken) if s >= offered]
+    every = waitlist.to_offer(db, call, clinic, None, "any", limit=400, excluded=taken)
+    free = [s for s in every if s >= offered]
+    if not (free and free[0].date() == offered.date()):
+        free = [s for s in every if s.date() == offered.date()][-1:] or free    # nothing later that day: the nearest before it
+    if free and free[0].date() != offered.date():
+        # "I'm sorry, another patient has taken that slot. Friday at 9:30?" left out why the day had changed.
+        doctor = db.execute("SELECT clinician FROM clinics WHERE id=%s", (clinic,)).fetchone()[0]
+        lead += (f"{doctor} has no free time on {spoken_day(offered)}. "
+                 + waitlist.same_day_elsewhere(db, call, clinic, offered.date()))
     return steps.offer(db, call, clinic, steps.same_day(free), lead) if free else None
+
+
+def offer_open(db, call):
+    return bool(db.execute("SELECT offer_expires_at>clock_timestamp() FROM calls WHERE id=%s", (call,)).fetchone()[0])
 
 
 def confirmed_reply(db, ref, language):
@@ -1502,11 +1563,14 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
                 if not db.execute("SELECT preferred_date FROM calls WHERE id=%s", (call,)).fetchone()[0]:
                     return "I do not have a day yet. " + question
                 preference = same_day[1]
+            if preference and row[0] in ("dob", "new_dob") and spoken_time.only_a_date(raw):
+                preference = None           # "4 April", without the year: the start of a date of birth
             if preference:
                 # Preserve the selected doctor. Availability will be rechecked
                 # against these preferences only after the identity step.
                 day, period = natural.when(preference, datetime.now(ZoneInfo("Asia/Kolkata")).date())
                 if day or period:
+                    waitlist.want(db, call, preference)
                     selected, period = db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date),
                         period=coalesce(%s,period) WHERE id=%s RETURNING preferred_date,period""",
                         (day, period, call)).fetchone()
@@ -1572,7 +1636,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if review and paused:
         if review != "Caller requested staff":
             handoff_recovery.require_review(db, turn.call_id)
-        return ""
+        return while_waiting(db, turn)
     screened = DENIAL.sub(" ", words)
     # Preserve contextual screening of an explicit English denial. Even if
     # the model selects staff for that exact denial it remains a review.
@@ -1586,10 +1650,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if prior and clean(prior[0] or "") in {"i can't","i cant","i cannot","i can not"}:
             reason = "Urgency or distress"
     unclear = not turn.typed and uncertain_warning(turn.text)
-    if unclear or reason == "Urgency or distress" or DISTRESS.search(screened) or RED_FLAGS.search(screened):
+    if unclear or reason == "Urgency or distress" or DISTRESS.search(screened) or RED_FLAGS.search(screened) \
+            or MORE_FLAGS.search(screened) or UNHEARD.search(screened):
         if paused:
             triage.assign(db, turn.call_id, uncertain=unclear)
-            return ""
+            return while_waiting(db, turn, urgent=True)
         return request_handoff(db, turn.call_id, triage.UNCLEAR if unclear else "Urgency or distress")
     if not paused and re.search(r"(?:i (?:cannot|can't|can not) (?:speak|talk|hear you)|"
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
@@ -1681,6 +1746,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
             question = hospital_desk.turn(db, turn, "repeat", language, request_handoff)
             return "I stopped speaking. " + question
+        if orchestrator.enabled() and hospital_link.connected():
+            if line := steps.say_again(db, turn, offered, previous, language):
+                return line
         return conversation.INTERRUPTED
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
@@ -1710,6 +1778,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and (asks_if_automated(turn.text) or asks_if_automated(words)):
         # Asked directly, the receptionist says what it is; the call goes on, and staff are one word away.
         return AUTOMATED
+    if not paused and not continuing and not review and reason is None and hospital_link.connected():
+        checked = booking_check.answer(db, turn, offered, previous, language, request_handoff)
+        if isinstance(checked, steps.Heard):        # "yes, try again": the workflow's own yes
+            turn = turn.model_copy(update={"text": str(checked)})
+            words = normalize_turn(turn.text)
+        elif checked:
+            dialogue_state.record(screen="other", screened_by="closed_answer", booking_check=True)
+            return checked
     settled = (not paused and not reason and orchestrator.enabled()
                and steps.skips_screen(db, turn.call_id, turn.text, offered))
     if settled:
@@ -2134,7 +2210,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         intent = "availability"
     elif booking:
         intent = "book"
-    elif not public_service and (natural.clinic_choice(words) or natural.routine_booking(words)
+    elif not public_service and (natural.clinic_choice(own_doctor(words)) or natural.routine_booking(own_doctor(words))
           or (hospital_link.connected() and not hospital_desk.identifying(db, turn.call_id)
               and doctor_choice.plain(doctor_choice.catalogue(db), words))):
         # A clinic named on its own, or a plain request to book or see a doctor: every word is from a closed
@@ -2216,17 +2292,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return request_handoff(db, turn.call_id, review)
         if paused:
             triage.assign(db, turn.call_id)
-            return ""
+            return while_waiting(db, turn, urgent=True)
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if intent == "clinical":
         # A health question that is not an emergency: staff take it without an urgent page. The caller is still
         # told Vocura gives no medical advice. While already waiting for staff, staff are asked to review it.
         if paused:
             handoff_recovery.require_review(db, turn.call_id)
-            return ""
+            return while_waiting(db, turn)
         return request_handoff(db, turn.call_id, review or department_guide.CLINICAL)
     if paused:
-        return ""
+        return while_waiting(db, turn)
     if hospital_link.connected() and (not hospital_desk.identifying(db, turn.call_id)
                                      or natural.plain_question(words)):
         about = hospital_desk.about(db, turn.call_id, words, turn.text, language)
@@ -2392,6 +2468,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             clinic = matches[0][0]
             db.execute("UPDATE calls SET clinic=%s,offered=NULL WHERE id=%s", (clinic,turn.call_id))
             offered = None
+        if waitlist.want(db, turn.call_id, turn.text) and offered:
+            db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
+            offered = None
         if (asked_day and asked_day != day) or (asked_period and asked_period != period):
             # "tomorrow morning", "कल सुबह", "on Friday": search that day and time of day from now on.
             day, period = asked_day or day, asked_period or period
@@ -2412,6 +2491,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         index = OPTIONS[words]
         if not valid or not options or index >= len(options):
             return "That choice is unavailable. Ask for the next available appointment."
+        if connected and options[index] != offered and not waitlist.claim(turn.call_id, clinic, options[index]):
+            again = offer_again(db, turn.call_id, clinic, options[index], "Another caller is deciding on that time. ", [options[index]])
+            if again:
+                return again
         db.execute("UPDATE calls SET offered=%s WHERE id=%s",(options[index],turn.call_id))
         return conversation.repeat_selection(db, turn.call_id, options[index])
     if (offered and words in CONFIRM and previous.endswith(EXPLICIT_OFFER)
@@ -2484,7 +2567,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         # Who the appointment is for comes first: the hospital books only for a patient on its records.
         return hospital_desk.begin(db, turn.call_id, "book")
     ensure_slots(db)
-    slots = waitlist.to_offer(db, turn.call_id, clinic, day, period)
+    slots = waitlist.keep(db, turn.call_id, clinic, day, period)
     department, doctor = db.execute("SELECT department,clinician FROM clinics WHERE id=%s",(clinic,)).fetchone()
     if not slots and (day or period != "any"):
         # Nothing on the asked day or time of day: offer the nearest free time, the same time of day first, as a
@@ -2494,12 +2577,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                                        or [s for s in waitlist.to_offer(db, turn.call_id, clinic, None, "any", limit=80) if s.date() > day][:1])
         if later:
             # The day the caller wanted is full: book the first free time after it as a backup and wait for their day.
-            nearest = later
+            nearest = waitlist.secure(turn.call_id, clinic, later) or later
             db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',
                 wants_day=%s WHERE id=%s""", (nearest[0], nearest, day, turn.call_id))
-            return (f"{doctor} has no free time on {spoken_day(day)}. The next free time after that is {spoken(nearest[0])}. "
+            return (f"{doctor} has no free time on {spoken_day(day)}{'' if period == 'any' else ' ' + period}. "
+                    + waitlist.same_day_elsewhere(db, turn.call_id, clinic, day, period)
+                    + f"The next free time after that is {spoken(nearest[0])}. "
                     + conversation.offer_terms(db, turn.call_id) + "Say yes confirm to book.")
         if nearest:
+            nearest = waitlist.secure(turn.call_id, clinic, nearest) or nearest
             db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',
                 wants_day=NULL WHERE id=%s""", (nearest[0], nearest, turn.call_id))
             return (f"There are no available slots for those preferences. The next available time for {department} "
@@ -2510,7 +2596,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return "There are no available slots." + hint
     db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',wants_day=NULL
         WHERE id=%s""", (slots[0], slots, turn.call_id))
-    first = f"{department} with {doctor} has an appointment on {spoken(slots[0])}."
+    first = (spoken_time.missed(slots[0], waitlist.wanted(db, turn.call_id))
+             + f"{department} with {doctor} has an appointment on {spoken(slots[0])}.")
     # Only omit a repeated date when every option is on that exact day.
     # Keep the default choice explicit, particularly after reading other times.
     if connected and len(slots) in (2, 3) and all(s.date() == slots[0].date() for s in slots):
@@ -2601,7 +2688,8 @@ def process_turn(turn):
         # The turn rolled back with its write, so nothing is committed. Leave a durable trace for staff and
         # the outcome endpoint, from a fresh connection (the failed one has released its locks by now).
         with psycopg.connect() as db:
-            audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=audit.BOOKING_TRANSACTION_FAILED)
+            asked = {"key": exc.key, "clinic": exc.clinic, "slot": exc.slot} if exc.key else {}
+            audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=audit.BOOKING_TRANSACTION_FAILED, **asked)
         raise HTTPException(503, "Booking outcome not confirmed") from exc
     finally:
         dialogue_state.finish_delivery(token)
@@ -2865,7 +2953,22 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
                                   ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
         dialogue_state.inherit((prior_meta[0] if prior_meta else None) or {}, turn.text,
                                stage and stage[0] in desk_dialogue.FIELDS)
-        reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
+        number, alone = hospital_desk.number_in(turn.text) if hospital_link.connected() and not state[1] else (None, False)
+        heard = turn
+        if (number and alone and not state[0] and (not stage or stage[0] == "done")
+                and orchestrator.offered_to_book(db, turn.call_id, previous)):
+            heard = turn.model_copy(update={"text": "yes, book it"})        # "Would you like me to book that?" "98765 43210"
+        aside = (hospital_desk.without_number(turn.text) if number and not alone and stage and stage[0] == "phone"
+                 and orchestrator.enabled() else "")
+        if aside and orchestrator.public_question(db, aside):
+            heard = turn.model_copy(update={"text": aside})
+        else:
+            aside = ""
+        reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
+        if number and reply:
+            reply = hospital_desk.use_number(db, turn.call_id, number, reply, bool(aside))
+            if aside:
+                dialogue_state.record(suspended=False, mode="workflow", expects="")     # the readback is the open question
         if contextual.enabled():
             import spoken_reply
             if state[1] or other_screen or state[0]:
@@ -2954,7 +3057,8 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header(), voi
         status = attempt[0] if attempt else "none" if turn else "unknown"
         if status == "unknown" and hospital_link.connected():
             # Nothing committed here, but the hospital may have booked it before the answer was lost.
-            adopted = waitlist.adopt(db, call, turn_id)
+            lost = waitlist.unsettled(db, call)
+            adopted = waitlist.adopt(db, call, lost["key"] if lost and lost.get("op") == str(turn_id) else turn_id)
             if adopted:
                 db.commit()
                 return {"status": "succeeded", "reply": say(confirmed_reply(db, adopted, row[0]))}
@@ -2965,7 +3069,8 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header(), voi
                 reply = "This request requires current verification."
             reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
         else:
-            reply = NOT_CONFIRMED
+            lost = waitlist.unsettled(db, call)
+            reply = booking_check.UNCLEAR if lost and lost.get("op") == str(turn_id) else NOT_CONFIRMED
         if voice and turn:
             urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
                 AND resolved_at IS NULL""",(call,)).fetchone()

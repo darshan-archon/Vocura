@@ -23,8 +23,10 @@ from dataclasses import asdict, dataclass, field
 
 import department_guide
 import dialogue_tools as tools
+import doctor_facts
 import hospital_name
 import natural
+import spoken_time
 from speech_rules import surface
 
 VERSION = "plan-v2"
@@ -174,7 +176,7 @@ AVAILABLE = re.compile(
     r"(?<![\wऀ-ॿ])(?:available|availability|free|work(?:s|ing)?|in on|sees?|come|comes|coming|"
     r"tomorrow|today|kal|aaj|parson|slots?|openings?|morning|afternoon|evening|"
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|"
-    r"aayenge|ayenge|milenge|baithte|आएंगे|आएँगे|आयेंगे|मिलेंगे|बैठते|कल|आज|उपलब्ध)(?![\wऀ-ॿ])")
+    r"aayenge|ayenge|milenge|baithte|khali|khaali|mil sakt[aei]|मिल सकत[ाेी]|milengi|milegi|milega|baithti|आएंगे|आएँगे|आयेंगे|आएंगी|आएँगी|मिलेंगे|मिलेंगी|मिलेगी|मिलेगा|बैठते|बैठती|कल|आज|खाली|उपलब्ध)(?![\wऀ-ॿ])")
 SPECIALTY = {
     "skin": r"dermatolog\w*|skin|twacha|त्वचा|स्किन",
     "bone": r"orthop(?:a)?edic\w*|ortho|bones?|haddi|हड्डी|joints?",
@@ -189,6 +191,8 @@ PROVIDER = re.compile(r"(?<![\wऀ-ॿ])(?:doctors?|drs?|specialists?|department
 TIME_WORDS = re.compile(r"(?<![\wऀ-ॿ])(?:(?:after|before|by|till|until|at|around) )?(?:\d{1,2}(?::\d\d)?|one|two|three|four|"
                         r"five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)(?: ?(?:am|pm|a\.m\.|p\.m\.|o'clock|baje|बजे))?"
                         r"(?![\wऀ-ॿ])")
+ANY_TIME = re.compile(r"(?<![\wऀ-ॿ])(?:any ?time(?: is (?:fine|ok|okay|good))?|any day(?: is (?:fine|ok|okay|good))?|whenever|as soon as possible|asap|"
+                      r"kabhi bhi|kisi bhi (?:din|time|samay)|jaldi se jaldi|कभी भी|किसी भी (?:दिन|समय|टाइम)|जल्दी से जल्दी)(?![\wऀ-ॿ])")
 CIRCUMSTANCE = re.compile(r"(?<![\wऀ-ॿ])(?:while (?:we|i|you|she|he|they)(?: are|'re)? (?:wait|waiting)|while waiting|"
                           r"(?:when|once|after) (?:we|i|she|he|they) (?:get|reach|arrive)(?: there| here)?|on the day|"
                           r"intezaar karte (?:hue|samay)|इंतज़ार करते (?:हुए|समय))(?![\wऀ-ॿ])")
@@ -197,7 +201,13 @@ ORDINAL = re.compile(
     r"(?<![\wऀ-ॿ])(?:(?P<pos>first|second|third|last|other|another|1st|2nd|3rd|former|latter)"
     r"(?: one| doctor| dr| person)?|(?P<hi>pehle|pahle|pehla|pehli|dusre|doosre|dusra|doosra|teesre|"
     r"पहले|पहला|दूसरे|दूसरा|तीसरे)(?: (?:wale|wala|waale|वाले|वाला|wali|वाली))?)(?![\wऀ-ॿ])")
-PRONOUN = re.compile(r"(?<![\wऀ-ॿ])(?:he|she|him|her|they|them|that doctor|this doctor|वो|वह)(?![\wऀ-ॿ])")
+# "Book me with him", "I'd like to see her", "उनसे मिलना है": the visit is with the doctor being talked about.
+WITH_THEM = re.compile(r"\b(?:with|see|meet|consult|visit|choose|pick|prefer|take) (?P<en>him|her|that doctor|this doctor|the same doctor|the doctor)\b|"
+                       r"(?<![\wऀ-ॿ])(?P<hi>उन|इन|un|in)(?P<case>से|को|के साथ|se|ko|ke sa+th)(?= (?:\S+ ){0,2}?(?:मिल|दिखा|बुक|अपॉइंट|book|appoint|mil|dikha))")
+PRONOUN = re.compile(r"(?<![\wऀ-ॿ])(?:he|she|he's|she's|him|her|they|them|that doctor|this doctor|wo|woh|voh|वो|वह|वे|उनका|उनके|उनकी|उनको|उन्हें|उनसे|"
+                     r"unka|unke|unki|unko|unse)(?![\wऀ-ॿ])")
+# "What is his speciality?", "what does the doctor see?": only while one doctor is being talked about.
+THEIR_OWN = re.compile(r"(?<![\wऀ-ॿ])(?:his|her|their|the doctor(?:'s)?|the dr|iska|inka|inke|inki|इनका|इनके|इनकी|डॉक्टर साहब|doctor sahab)(?![\wऀ-ॿ])")
 POSITION = {"first": 0, "1st": 0, "former": 0, "second": 1, "2nd": 1, "latter": -1, "other": "other",
             "another": "other", "third": 2, "3rd": 2, "last": -1, "pehle": 0, "pahle": 0, "pehla": 0,
             "pehli": 0, "पहले": 0, "पहला": 0, "dusre": 1, "doosre": 1, "dusra": 1, "doosra": 1,
@@ -207,7 +217,7 @@ REMEMBER = re.compile(
     r"(?P<verb>prefers?|wants?|likes?|would like|would rather|needs?|insists on|is (?:more )?comfortable with|"
     r"only sees|walks with|uses|is allergic to|cannot|can't)"
     r"(?! to (?:book|cancel|reschedule|change|make|get|check|know)\b| to see (?:a |the )?doctor\b)"
-    r"(?P<value>(?: (?!and |but |so |also |is there|where |can |what |how )\S+){1,10})")
+    r"(?P<value>(?: (?!and |but |so |also |is there|is (?:dr|the|he|she|it|this|that|any)\b|are |does |do you|which |when |will |could |where |can |what |how )\S+){1,10})")
 REMEMBER_HI = re.compile(
     rf"(?:meri|mere|मेरी|मेरे) (?P<who>{_REL}) (?:ko|को) (?P<value>.+?) (?:chahiye|pasand hai|chahte|चाहिए|पसंद है|चाहती|चाहते)")
 RECALL = re.compile(
@@ -311,6 +321,7 @@ ALL_DEPARTMENTS = re.compile(
     r"doctors ke (?:baare|bare)|डॉक्टरों के बारे|"
     r"\bdepartments (?:do you have|are there|does the hospital have)|\blist (?:of )?(?:the )?departments\b|"
     r"kaun ?kaun se (?:department|vibhag)|kaun se (?:department|vibhag)|कौन(?: कौन)? से विभाग|कौन-कौन से विभाग|सारे विभाग")
+AND_THEM = re.compile(r"(?:ok |okay |ठीक है )?(?:and|aur|और) ")      # "Is Dr Rao in today?" ... "And Dr Shah?"
 SOCIAL = {
     # Whole-utterance social moves. Anything more than these words is a request and goes through the plan.
     "greet": re.compile(
@@ -323,8 +334,9 @@ SOCIAL = {
                       r"आप कैसे (?:हो|हैं)|kaise ho"),
     "bye": re.compile(
         r"(?:(?:ok(?:ay)?|alright|great|thanks|thank you(?: so much| very much)?|thanks a lot|shukriya|dhanyavaad|dhanyawad|"
-        r"धन्यवाद|शुक्रिया|no|nahi|नहीं) ?)*(?:bye|goodbye|good bye|bye bye|that'?s all|that is all|that'?s it|that'?s everything|"
+        r"धन्यवाद|शुक्रिया|theek hai|accha|achha|ठीक है|अच्छा|no|nahi|नहीं) ?)*(?:bye|goodbye|good bye|bye bye|that'?s all|that is all|that'?s it|that'?s everything|"
         r"nothing else|no more questions|that'?s all i needed|bas itna hi|bas itna|bas|बस इतना ही|बस|alvida|अलविदा|"
+        r"(?:i'?ll|i will|i'?m going to|let me) (?:hang up|go)(?: now)?|(?:phone |फोन )?(?:rakhta|rakhti|rakh raha|rakh rahi|रखता|रखती|रख रहा|रख रही) (?:hoon|hu|hun|हूँ|हूं)|"
         r"(?:have a )?good (?:day|night))(?: (?:thanks|thank you|bye|for now|for today|ji|जी))*"),
     "thanks": re.compile(
         r"(?:(?:ok(?:ay)?|alright|great|perfect|got it|achha|accha|theek hai|ठीक है) ?)*(?:thanks|thank you|thank you so much|"
@@ -336,6 +348,8 @@ SOCIAL = {
         r"i was just (?:checking|asking|curious|wondering)|just (?:checking|asking|wanted to know)|abhi nahi|abhi nahin|"
         r"अभी नहीं|ज़रूरत नहीं|zaroorat nahi|bas pooch raha tha|bas pooch rahi thi|बस पूछ रहा था|बस पूछ रही थी)"
         r"(?: (?:thanks|thank you|though|for now|i was just checking|just checking|ji|जी))*"),
+    "ack": re.compile(r"(?:(?:ok|okay|alright|all right|right|fine|good|great|perfect|nice|got it|i see|i understand|understood|hmm|accha|achha|"
+                      r"theek hai|thik hai|samajh gay[ai]|अच्छा|ठीक है|ठीक|समझ गया|समझ गई|हम्म) ?)+"),
     "no": re.compile(r"no|nope|nah|nahi|nahin|नहीं|na|no no|nahi nahi"),
 }
 
@@ -390,7 +404,7 @@ def social(text):
     words = re.sub(r"^(?:(?:um|uh|hmm|oh|so|well|haan|ji|जी|हाँ) )+", "", words)
     if not words:
         return ""
-    for act in ("greet", "how", "bye", "thanks", "decline", "no"):
+    for act in ("greet", "how", "bye", "thanks", "decline", "ack", "no"):
         if SOCIAL[act].fullmatch(words):
             return act
     # thanks in anybody's own words, as long as nothing else is said with it: "you've been a great help, thank you"
@@ -445,6 +459,7 @@ BOOK = re.compile(rf"\b{WANTS}(?:see|meet|visit|consult(?: with)?|show (?:it|thi
                   r"\b(?:fit|squeeze|put) (?:me|him|her|us|them) (?:in|down)\b|"
                   r"\b(?:get|have) (?:my|his|her|our|their)(?: [a-z']+){1,3} (?:checked|looked at|seen|examined|tested)\b|"
                   r"(?:को|\bko) (?:[^ ]+ ){0,3}(?:दिखाना|दिखवाना|dikhana|dikhwana) (?:है|चाहता|चाहती|था|थी|hai|chahta|chahti|tha|thi)|"
+                  r"(?:से|\bse) (?:[^ ]+ ){0,3}(?:मिलना|milna) (?:है|चाहता|चाहती|था|थी|hai|chahta|chahti|tha|thi)|"
                   r"(?:चेकअप|जाँच|जांच|\bcheck ?up) (?:[^ ]+ )?(?:कराना|करवाना|karana|karwana)|"
                   r"\b(?:book|booking|appointment|appoint|schedule a|see a (?:\w+ )?doctor|see (?:someone|somebody|anyone)|consult|be seen|"
                   r"(?:can|could|may) (?:i|we|he|she|they) come in|(?:get|have) (?:it|this|me|him|her|them) (?:checked|looked at|seen)|"
@@ -483,13 +498,15 @@ DIRECTORY_CUE = re.compile(r"(?<![\wऀ-ॿ])(?:which|who|whom|where|kaun|kon|ki
                            r"is there one|do you have)(?![\wऀ-ॿ])")
 SENTENCE = re.compile(r"(?<=[.?!;।])\s+")
 # Hindi conjunctions need the same word boundaries: "या" (or) also ends "क्या", "बताया", "किया".
+# "और बताइए", "aur kuch bataiye" is "tell me more", not the start of something else.
+MORE = re.compile(r"(?<![\wऀ-ॿ])(?:और|aur) (?=(?:कुछ |ज़्यादा |ज्यादा |जानकारी |kuch |zyada |jaankari )*(?:बता|जानक|जानन|bata|jaan))")
 SPLIT = re.compile(r"\s*(?:[,;?!।]|\.(?:\s|$)|(?<![\wऀ-ॿ])(?:and|also|aur|plus|but|then|or|और|तथा|लेकिन|या)(?![\wऀ-ॿ]))\s*")
 
 STOP = frozenset("""
 a an the is are am was were be been being can could would should will shall may might must do does did
 i we you me my our your us he she it its they them his her their this that these those there here
 what which who whom whose where when why how please tell know want like need let just only also and or
-to of for in on at by with from about into as so if then than too very some any all one ones
+to of for in on at by with from about into as so if then than too very some any all one ones option options borrow
 have has had get got go going come coming see seeing find give say said told mention mentioned
 okay ok yes yeah no hello hi hey thanks thank sorry excuse actually well also still again
 hospital nivara aapka aapke aapki आपका आपके आपकी हमारा हमारे हमारी sir madam maam ji there's what's where's it's i'm i'd i'll you're that's don't doesn't
@@ -601,7 +618,8 @@ def clause_reading(text, catalogue):
     # "when we get there" sets the scene and "for those coming along" says who it is for: neither is the question
     raw = FOR_THE_PEOPLE.sub(" ", CIRCUMSTANCE.sub(" ", surface(text)))
     raw = WITH_DOCTOR.sub(r"\1", raw)
-    left = raw
+    plain = spoken_time.strip(raw)      # "4 बजे" and "28 December" say when; "बजे" there does not ask about opening hours
+    left = plain
     subjects = []
     # Directory first: doctor names and specialties are not facility subjects.
     doctors = []
@@ -642,7 +660,7 @@ def clause_reading(text, catalogue):
     for key in tools.WORDS:
         _, left = _consume(tools.WORDS[key], left)
     props = set()
-    probe = re.sub(r"step[- ]free", "stepfree", raw)
+    probe = re.sub(r"step[- ]free", "stepfree", plain)
     for key, rx in PROPERTY_RX.items():
         if rx.search(probe):
             props.add(key)
@@ -654,14 +672,16 @@ def clause_reading(text, catalogue):
             subjects.remove("companions")
         if not subjects:
             subjects.append("documents")
-    if AVAILABLE.search(probe):
+    if AVAILABLE.search(probe) or any(when(raw)):
         props.add("availability")
     for rx in (AVAILABLE, PROVIDER, ORDINAL, PRONOUN, EXIST, CONCERN, BOOK, CANCEL, CHANGE):
         _, left = _consume(rx, left)
     left = TIME_WORDS.sub(" ", left)
+    left = ANY_TIME.sub(" ", left)
     left = CIRCUMSTANCE.sub(" ", left)   # "while we wait", "when we get there": context, not a request
     residue = [w for w in left.split() if w not in STOP and w not in PEOPLE and w not in NUMBER
-               and not w.isdigit() and len(w) > 1 and not w.startswith("'")]
+               and not w.isdigit() and len(w) > 1 and not w.startswith("'")
+               and not (w == "next" and "availability" in props)]           # "when is she free next?"
     return Clause(raw, subjects, props, depts, doctors, residue)
 
 
@@ -839,6 +859,13 @@ def as_heard(text):
     return re.sub(rf"(?<!\S){natural.SPOKEN_APPOINTMENT}(?!\S)", "अपॉइंटमेंट", text)
 
 
+OPENING_NOW = re.compile(r"\b(?:free|available|availability|slots?|times?|earliest|next|soonest|khali|khaali)\b|खाली|उपलब्ध|समय")
+SITS = re.compile(r"sits?|sitting|baith\w*|room|cabin|chamber|बैठत\S*|कमरा|कमरे|केबिन")   # where a doctor is found
+# One department, not a list of them: "which department is that?", "yeh kaun sa vibhag hai?"
+WHICH_DEPARTMENT = re.compile(r"\b(?:which|what) (?:department|dept|clinic) (?:is|was|would|will|do|does|did)\b|"
+                              r"\bkaun ?s[ae] (?:department|vibhag)\b|कौन स[ाे] (?:विभाग|डिपार्टमेंट)")
+
+
 def read_words(text, catalogue, context):
     """Deterministic plan over the closed vocabulary. Unknown words go to residue, never guessed."""
     text = as_heard(text)
@@ -847,6 +874,7 @@ def read_words(text, catalogue, context):
     goals, residue = [], []
     listed = context.get("listed") or []
     last = context.get("last") or {}
+    focus = context.get("doctor") or ""         # the one doctor being talked about, named by the caller or by us
     transition = ""
     # "the second one" right after "directions, or what to bring?": the caller picks from the options just offered
     choices = [c for c in context.get("choices") or [] if c in tools.PUBLIC]
@@ -880,6 +908,8 @@ def read_words(text, catalogue, context):
     sentences = SENTENCE.split(folded)
     if listed:
         sentences = carry_reference(sentences)
+    if focus:
+        sentences = [MORE.sub("", s) for s in sentences]
     for sentence in sentences:
         stated, sentence, current = preferences(sentence, catalogue, current)
         goals.extend(stated)
@@ -908,7 +938,14 @@ def read_words(text, catalogue, context):
             if (not c.depts and not c.doctors and THERE.search(c.text) and "list" in c.props
                     and str(last.get("subject")).startswith("dept:")):
                 c.depts, c.residue = [last["subject"][5:]], []      # "and who sits there?": in the department just located
-            ref = _ref(c.text) if listed else ""
+            ref = _ref(c.text) if listed else "pronoun" if PRONOUN.search(c.text) and (
+                focus or doctor_facts.asks(c.text, text) and doctor_facts.plain(c.text)) else ""
+            if focus and not ref and not c.doctors and THEIR_OWN.search(c.text) and doctor_facts.asks(c.text, text):
+                ref = "pronoun"
+            if ref == "pronoun" and (c.subjects or people(c.text)) and "availability" not in c.props and not c.doctors:
+                ref = ""   # "what is his fee?", "does he need a referral?": the subject says what is asked
+            if ref == "pronoun" and not c.doctors and (c.depts or SUFFERING.search(c.text)) and not doctor_facts.asks(c.text, text):
+                ref = ""   # "he has a fever": the patient, not the doctor we were talking about
             if listed and not ref and not c.depts and not c.doctors and SOONEST.search(c.text):
                 ref, c.residue = "pronoun", []                      # "take the earliest one": of the doctors just named
             if ref == "pronoun" and WHAT_TO_BRING.search(c.text) and not PROVIDER.search(c.text):
@@ -930,6 +967,7 @@ def read_words(text, catalogue, context):
                 # "my eyes have been blurry for a week, can I see someone?": the other half says which department
                 depts = c.depts or clause_reading(surface(text), catalogue).depts
                 depts = [d for d in depts if d != "bone"] or depts      # "a rash on my arm" is about the skin
+                c.residue = [w for w in c.residue if w not in {"milna", "मिलना"}]
                 made.append(Goal("book", "dept:" + depts[0] if c.depts or len(depts) == 1 else "appointment",
                                  person=(people(c.text) or [""])[0], day=day, period=period))
             elif c.depts and "hours" in c.props and not c.doctors and not ref:
@@ -938,15 +976,29 @@ def read_words(text, catalogue, context):
                   or (PROVIDER.search(c.text) and not c.subjects)):
                 wanted = next((NUMBER[w] for w in c.text.split() if w in NUMBER), 0)
                 about = last if last.get("kind") == "availability" else context.get("about") or {}
-                if "availability" in c.props or (FREE.search(c.text) and (c.doctors or ref)):
+                # "Does Dr Shah see children?", "which department does he work in?": the verb is a clinic's, the question is
+                # about the doctor. With a day or a time in it, it is about when.
+                if ((c.doctors or ref == "pronoun") and not (day or period) and doctor_facts.asks(c.text, text)
+                        and (doctor_facts.plain(c.text) not in {"", "unfinished"} or c.depts and "availability" in c.props)
+                        and not FREE.search(c.text) and not OPENING_NOW.search(c.text)):
+                    kind, prop = "directory", "about"
+                elif "availability" in c.props or (FREE.search(c.text) and (c.doctors or ref)):
                     kind, prop = "availability", "availability"
                     if ref and not c.depts and period and not day:
                         day = about.get("day", "")      # "that doctor, in the afternoon?": the day they just asked about
                 elif "location" in c.props and (c.depts or c.doctors or (ref and "availability" not in c.props)):
                     kind, prop = "dept_location", "location"   # "the first one, which floor?" is where, not when
-                elif c.doctors and not c.depts and about and WHAT_ABOUT.search(c.text):
+                    if c.doctors or ref:
+                        c.residue = [w for w in c.residue if not SITS.fullmatch(w)]
+                elif c.doctors and not c.depts and about and (WHAT_ABOUT.search(c.text) or AND_THEM.match(surface(text))
+                                                              and doctor_facts.plain(c.text) == "" and not c.residue):
                     kind, prop = "availability", "availability"     # "what about Dr Rao?": the same question, about him
                     day, period = day or about.get("day", ""), period or about.get("period", "")
+                elif (c.doctors or ref == "pronoun") and doctor_facts.asks(c.text, text) and not (
+                        ref == "pronoun" and about and (WHAT_ABOUT.search(c.text) or context.get("they"))):
+                    # Any other question about one doctor asks about the doctor. A free time was once the answer to all of
+                    # them: "what does he check?" was told when he is next free.
+                    kind, prop = "directory", "about"
                 elif ref and not c.depts and about:
                     # "what about the other doctor?" continues the previous question.
                     kind, prop = "availability", "availability"
@@ -956,6 +1008,12 @@ def read_words(text, catalogue, context):
                 else:
                     kind, prop = "directory", "list"
                 common = dict(count=wanted, day=day, period=period, ref=ref if not c.doctors else "")
+                if prop == "about":
+                    # what is asked about them travels with the question; it is not a word left over in the rest of the turn
+                    common["attrs"] = {"asked": c.text, "left": doctor_facts.leftover(c.text, c.residue),
+                                       "dept": c.depts[0] if c.depts else ""}
+                    common["day"] = common["period"] = ""
+                    c.residue = []
                 if c.doctors:
                     if kind == "directory" and sex:             # "is Dr Mehta a man or a woman?": on the hospital's list
                         prop, c.residue = "gender", [w for w in c.residue if not (FEMALE.search(w) or MALE.search(w))]
@@ -966,6 +1024,9 @@ def read_words(text, catalogue, context):
                     made.extend(Goal(kind, f"dept:{code}", prop, **common) for code in c.depts)
                 elif ref:
                     made.append(Goal(kind, "ref", prop, **common))
+                elif focus and WHICH_DEPARTMENT.search(c.text) and not c.residue and not SUFFERING.search(surface(text)):
+                    # "which department would that be?" while a doctor is being talked about
+                    made.append(Goal("directory", "ref", "about", ref="pronoun", attrs={"asked": c.text, "left": [], "dept": ""}))
                 else:
                     # "which department handles that?" with no recognisable department: the model maps it.
                     made.append(Goal("directory", "dept:?", "list", count=wanted))
@@ -1195,7 +1256,7 @@ def validate(payload, context):
     if not isinstance(payload, dict) or not isinstance(payload.get("g"), list):
         raise ValueError("Plan without goals")
     goals, rejected = [], []
-    listed = context.get("listed") or []
+    listed = context.get("listed") or context.get("doctor") or []
     for item in payload["g"][:6]:
         if not isinstance(item, list) or not item or not all(isinstance(x, str) for x in item):
             rejected.append("shape")
@@ -1322,7 +1383,8 @@ def merge(words_plan, goals, rejected, text="", booking=False):
     if any(g.kind == "availability" for g in goals) and not any(g.kind == "directory" for g in goals):
         # The words found the doctor's name; whether they ask who that is or when he is free is the model's to hear.
         for w in words_plan.goals:
-            if w.kind == "directory" and w.subject.startswith("doctor:"):
+            if w.kind == "directory" and w.subject.startswith("doctor:") and (
+                    w.prop != "about" or not w.attrs.get("fact") and not doctor_facts.plain(w.attrs.get("asked", ""))):
                 w.kind, w.prop = "availability", "availability"
     resolved = {w.kind for w in words_plan.goals if w.subject not in {"dept:?", ""}}
     goals = [g for g in goals if not (g.subject == "dept:?" and (g.kind in resolved or resolved & {"availability",

@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS clinic_closures (
 ALTER TABLE slots ADD COLUMN IF NOT EXISTS clinic text NOT NULL DEFAULT 'general' REFERENCES clinics;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS clinic text NOT NULL DEFAULT 'general' REFERENCES clinics;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS preferred_date date;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS wanted_time text; -- "at 16:00", "after 11:00": the clock time they asked for (spoken_time.py)
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS period text NOT NULL DEFAULT 'any';
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_alias text;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_reason text;
@@ -198,6 +199,9 @@ ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_code text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_hi text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS clinician_hi text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS clinician_gender text;  -- as the hospital publishes it (female/male)
+-- What callers ask about a doctor (doctor_facts.py), copied from the hospital's directory. Empty = the hospital does not say.
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS qualification text, ADD COLUMN IF NOT EXISTS languages text[],
+    ADD COLUMN IF NOT EXISTS room text, ADD COLUMN IF NOT EXISTS treats text, ADD COLUMN IF NOT EXISTS treats_hi text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS his_doctor integer UNIQUE;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location_hi text;
@@ -220,6 +224,7 @@ CREATE TABLE IF NOT EXISTS hospital_sessions (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS request text;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS born_part text; -- "4 April", until the year is said
 -- A hospital slot is offered while the hospital has it open; Vocura's own clinics keep their weekday hours.
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
     WHERE c.active AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'
@@ -329,6 +334,7 @@ CREATE TABLE IF NOT EXISTS call_events (
     at timestamptz NOT NULL DEFAULT clock_timestamp(), data jsonb NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS call_events_by_call ON call_events(call_id, seq);
+CREATE INDEX IF NOT EXISTS call_events_unanswered ON call_events(at) WHERE kind='booking.unknown'; -- booking_check.settle_open
 
 -- Bilingual approved knowledge. Language lives on the row and, by convention, in doc_id (HOSP-GUIDE-<CATEGORY>-<lang>),
 -- so versions, withdrawal and the answer_sources key stay per document and language without touching the primary key.
@@ -357,6 +363,12 @@ CREATE INDEX IF NOT EXISTS booking_attempts_by_call ON booking_attempts(call_id,
 ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS ended_at timestamptz;
 
 -- Keep existing row identifiers. Older attempts used op_id as their confirming turn.
+-- The time a caller is deciding on is kept for them while they decide (waitlist.py). One row a time; no patient data.
+-- call_id is not a foreign key: it is written on its own connection while the turn holds the call's row.
+CREATE TABLE IF NOT EXISTS slot_holds (
+    clinic text NOT NULL, starts timestamp NOT NULL, call_id uuid NOT NULL,
+    claimed_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY (clinic, starts)
+);
 ALTER TABLE booking_attempts ADD COLUMN IF NOT EXISTS turn_id uuid;
 ALTER TABLE booking_attempts ALTER COLUMN op_id SET DEFAULT gen_random_uuid();
 CREATE UNIQUE INDEX IF NOT EXISTS booking_attempts_by_call_turn

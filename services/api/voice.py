@@ -177,6 +177,8 @@ def stems(items):
 # came back as "Sure, what's the date of birth?", made entirely of harmless words.
 ASKS = {"number": r"\b(?:number|mobile|phone)\b", "name": r"\bnames?\b", "birth": r"\b(?:birth|born|dob)\b",
         "code": r"\bcode\b", "department": r"\bdepartments?\b", "doctor": r"\b(?:doctors?|dr)\b"}
+OUR_OFFER = re.compile(r"(?:^|[.!?] )(?:so,? |or |and )?(?:would you like me to|do you want me to|shall i|should i)\b[^.?!]*\?\s*$", re.I)
+OFFERING = re.compile(r"\b(?:would you like|do you want|shall i|should i|want me to|can i|may i|if you(?:'d| would) like|i can|like me to|let me know if)\b[^.?!]*\?\s*$", re.I)
 PERSONAL = {"number", "name", "birth", "code"}
 
 
@@ -209,6 +211,10 @@ def faithful(text, notes, caller="", talk=""):
         return "link"
     if notes.rstrip().endswith("?") and not text.rstrip().endswith("?"):
         return "question"
+    if "?" in text and "?" not in notes:
+        return "question added"         # "Which department is she from? Dr Mehta is in ...": the caller's own words back at them
+    if OUR_OFFER.search(notes) and not OFFERING.search(text):
+        return "offer turned round"     # "Would you like me to check when they're free?" became "When are they free?"
     if (asks(text) - asks(notes)) & PERSONAL or asks(questions(notes)) - asks(text):
         return "asks for something else"
     known = stems(words(notes) | words(caller) | SPEECH)

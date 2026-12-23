@@ -44,7 +44,8 @@ WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "U
        "Safety screening unavailable": "Could not check whether it was urgent",
        "Clinical question for staff": "Had a medical question for staff",
        "Audio check unanswered": "The line went quiet", "Unclear response to audio check": "The line was unclear",
-       "Repeated unclear speech": "The line was unclear", "Needs staff assistance": "Needed a person"}
+       "Repeated unclear speech": "The line was unclear", "Needs staff assistance": "Needed a person",
+       "Hospital booking system not answering": "The hospital's booking system did not answer"}
 STEP = {"phone": "Giving their mobile number", "confirm_phone": "Checking their mobile number", "dob": "Giving their date of birth",
         "who": "Saying which family member it is for", "name": "Giving their name", "confirm_name": "Checking their name",
         "new_dob": "Registering as a new patient", "code": "Reading out the code we texted",
@@ -269,7 +270,9 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
     if ring:
         done(ring[0], ring[1])
         todo = todo or ring[2]
-    if not todo and "booking.unknown" in kinds and "booking.reconciled" not in kinds and not visit:
+    if not todo and "booking.not_made" in kinds and not visit and not stopped:
+        todo = "Call them back. The hospital's booking system did not answer, so their visit was not booked."
+    elif not todo and "booking.unknown" in kinds and "booking.reconciled" not in kinds and not visit:
         todo = "Check the hospital book. We could not confirm whether the booking went through."
     if not did:
         done("Still talking" if live else "Hung up without saying anything" if not sentences else "Nothing was booked or changed", "quiet")

@@ -1,12 +1,17 @@
+import json
 import os
+import threading
 import unittest
 from datetime import date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
 from fastapi.testclient import TestClient
+
+import sms
 
 KEY = "test-integration-key"
 
@@ -428,3 +433,80 @@ class MessageDeliveryTests(HospitalCase):
         self.assertEqual(late.json()["status"], "unchanged")
         self.assertEqual(self.client.get(f"/api/v1/messages/{message}").json()["status"], "delivered")
         self.assertEqual(self.client.get("/api/v1/messages/999999999").status_code, 404)
+
+
+class TextSendingTests(HospitalCase):
+    """Texts reach an SMS company only when one is set up; each is sent once, and never a day late (sms.py)."""
+
+    def setUp(self):
+        super().setUp()
+        from app import connect
+        self.connect = connect
+        self.got, self.answers = [], []
+        test = self
+
+        class Company(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                test.got.append((self.headers["Authorization"], json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                code, body = test.answers.pop(0) if test.answers else (200, b"{}")
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Company)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.enterContext(patch.dict(os.environ, SMS_GATEWAY_URL=f"http://127.0.0.1:{server.server_port}/send", SMS_GATEWAY_TOKEN="company-key"))
+        with self.connect() as db:
+            db.execute("UPDATE messages SET handed_over_at=now()")      # texts of the other tests
+
+    def text(self, kind="reminder", body="Reminder text"):
+        patient, _ = self.patient()
+        with self.connect() as db:
+            db.execute("UPDATE messages SET handed_over_at=now()")
+        return self.client.post("/api/v1/messages", headers={"Idempotency-Key": uuid4().hex},
+                                json={"patient_id": patient, "kind": kind, "body": body}).json()["message_id"]
+
+    def status(self, message):
+        return self.client.get(f"/api/v1/messages/{message}").json()["status"]
+
+    def test_taken_once_then_delivered(self):
+        message = self.text(body="कल सुबह 10 बजे")
+        self.assertEqual(sms.send_due(self.connect), 1)
+        self.assertEqual(sms.send_due(self.connect), 0)
+        key, sent = self.got[0]
+        self.assertEqual((key, sent["id"], sent["text"]), ("Bearer company-key", message, "कल सुबह 10 बजे"))
+        self.assertRegex(sent["to"], r"^\+91\d{10}$")
+        self.assertEqual(self.status(message), "queued")
+        self.client.post(f"/api/v1/messages/{message}/delivery", json={"status": "delivered"})
+        self.assertEqual(self.status(message), "delivered")
+
+    def test_no_answer_is_tried_again_and_a_refusal_is_final(self):
+        message = self.text()
+        self.answers = [(503, b""), (200, b'{"status": "delivered"}')]
+        self.assertEqual(sms.send_due(self.connect), 0)
+        self.assertEqual(sms.send_due(self.connect), 0)          # not at once
+        with self.connect() as db:
+            db.execute("UPDATE messages SET next_try=now() WHERE id=%s", (message,))
+        self.assertEqual(sms.send_due(self.connect), 1)
+        self.assertEqual(self.status(message), "delivered")
+        refused = self.text()
+        self.answers = [(422, b"")]
+        sms.send_due(self.connect)
+        self.assertEqual(self.status(refused), "failed")
+
+    def test_old_texts_are_not_sent_late(self):
+        message = self.text()
+        with self.connect() as db:
+            db.execute("UPDATE messages SET created_at=now()-interval '2 days' WHERE id=%s", (message,))
+        self.assertEqual(sms.send_due(self.connect), 0)
+        self.assertEqual(self.got, [])
+
+    def test_an_open_line_is_refused(self):
+        with patch.dict(os.environ, SMS_GATEWAY_URL="http://sms.example.com/send"), self.assertRaises(SystemExit):
+            sms.check()

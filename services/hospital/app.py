@@ -25,6 +25,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
 import simulate
+import sms
 import source as his
 from seed import extend_slots, seed
 
@@ -124,8 +125,19 @@ async def run_the_day():
         await asyncio.sleep(60)
 
 
+async def send_texts():
+    while True:
+        try:
+            await asyncio.to_thread(sms.send_due, connect)
+        except psycopg.Error:
+            pass
+        await asyncio.sleep(2)
+
+
 @asynccontextmanager
 async def lifespan(app):
+    if sms.ready():
+        sms.check()
     if not os.environ.get("PGOPTIONS"):  # tests run in their own schema of an existing database
         ensure_database()
     try:
@@ -134,6 +146,8 @@ async def lifespan(app):
     except his.MappingError as exc:
         raise SystemExit(f"Hospital database: {exc}") from exc
     tasks = [asyncio.create_task(open_new_days())]
+    if sms.ready() and not os.environ.get("PGOPTIONS"):
+        tasks.append(asyncio.create_task(send_texts()))
     if his.active():
         if not os.environ.get("PGOPTIONS"):
             tasks.append(asyncio.create_task(follow_source()))

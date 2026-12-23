@@ -50,6 +50,8 @@ def step(event):
             return "The booking did not go through" + (f" ({d['reason'].replace('_', ' ')})" if d.get("reason") else "")
         case "booking.unknown":
             return "The booking outcome was unclear: check the hospital book"
+        case "booking.not_made":
+            return "Checked with the hospital: that booking was not made"
         case "booking.reconciled":
             return "Checked the booking outcome with the hospital"
         case "hospital.lookup":

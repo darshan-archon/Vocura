@@ -1,0 +1,157 @@
+""""Is it booked?" and bookings whose answer from the hospital was lost (booking_check). Fictional patients, in-memory hospital."""
+import os
+from unittest import TestCase
+from unittest.mock import patch
+from uuid import uuid4
+
+import booking_check
+import call_summary
+import hospital_link
+import main
+import model_gate
+from test_hospital_link import SERVICE, ConnectedCase
+
+ASKING = ("Is it booked?", "hello? is it booked?", "did it go through?", "so am I confirmed?", "is my appointment booked?", "did you book it?",
+          "it's booked right?", "my appointment is confirmed, right?", "has the booking gone through?", "ok so is that booked for my mother?",
+          "kya book ho gaya?", "appointment pakka hai na?", "क्या बुक हो गया?", "अपॉइंटमेंट पक्का है ना?")
+NOT_ASKING = ("is it serious", "it is confirmed", "did he go through surgery", "book it", "is he confirmed covid positive?", "did it go through his leg?",
+              "is the doctor booked?", "बुक हो गया", "it went through his hand", "बुक कर दीजिए", "is she fixed", "was his arm fixed")
+
+
+class WordingTests(TestCase):
+    def test_only_whole_questions_about_the_booking(self):
+        for said in ASKING:
+            self.assertTrue(booking_check.asked(said), said)
+        for said in NOT_ASKING:
+            self.assertFalse(booking_check.asked(said), said)
+
+
+class BookingCheckTests(ConnectedCase):
+    def setUp(self):
+        super().setUp()
+        self.db.execute("DELETE FROM slot_holds")
+        self.enterContext(patch.dict(os.environ, VOCURA_CONVERSATION_ENGINE="unified", VOCURA_LISTEN="model", VOCURA_SPEAK="off",
+                                     MAX_ACTIVE_CALLS="200", MAX_CALLS_PER_MINUTE="200"))
+        self.enterContext(patch("model_gate.chat", side_effect=model_gate.Unavailable("no model in this test")))
+        self.enterContext(patch("listen.ask", side_effect=model_gate.Unavailable("no model")))
+        self.new_call()
+
+    def offer(self):
+        self.turn("Book an appointment with Dr Neha Shah")
+        self.assertIsNotNone(self.offered()[1])
+
+    def lose(self, *, written):
+        """A "yes" whose answer never arrives. Returns what the voice line then reads out."""
+        turn = str(uuid4())
+        with patch.object(self.hospital, "timeout_after_write", True) if written else patch.object(
+                hospital_link, "send", side_effect=hospital_link.Unreachable("ConnectError")):
+            lost = self.client.post("/internal/turn", headers=SERVICE, json={"call_id": self.call, "turn_id": turn, "text": "yes confirm"})
+            self.assertEqual(lost.status_code, 503)
+            if written:
+                return turn
+        return self.client.get(f"/internal/calls/{self.call}/outcome", params={"turn_id": turn}, headers=SERVICE).json()["reply"]
+
+    def down(self):
+        return patch.object(hospital_link, "send", side_effect=hospital_link.Unreachable("ConnectError"))
+
+    def visits(self):
+        return len([a for a in self.hospital.appointments.values() if a["patient_id"] == self.patient and a["status"] == "booked"])
+
+    def kinds(self):
+        return [k for (k,) in self.db.execute("SELECT kind FROM call_events WHERE call_id=%s ORDER BY seq", (self.call,))]
+
+    def hang_up_a_while_ago(self):
+        self.db.execute("UPDATE calls SET closed_at=now() WHERE id=%s", (self.call,))
+        self.db.execute("UPDATE call_events SET at=at-interval '1 minute' WHERE call_id=%s", (self.call,))
+
+    # the question, at different moments of a call
+    def test_the_answer_comes_from_the_record_at_every_step(self):
+        self.assertIn("Nothing has been booked on this call yet", self.turn("did it go through?"))
+        self.offer()
+        reply = self.turn("is it booked?")
+        self.assertTrue(reply.startswith("Not yet."), reply)
+        self.assertIsNotNone(self.offered()[1])                 # asking does not let the time go
+        self.assertIn("confirmed", self.turn("yes confirm"))
+        self.assertIn("Yes, it is booked. You will see Dr Neha Shah", self.turn("did it go through?"))
+        self.assertEqual(self.visits(), 1)
+
+    def test_asking_while_details_are_open_repeats_the_open_question(self):
+        self.new_call(patient=False)
+        self.turn("Book an appointment with Dr Neha Shah")
+        reply = self.turn("is it booked?")
+        self.assertTrue(reply.startswith("Not yet.") and "number" in reply, reply)
+
+    def test_it_never_pages_anyone(self):
+        for said in ASKING:
+            self.turn(said)
+        self.assertNotIn("handoff.requested", self.kinds())
+
+    # the hospital's answer was lost
+    def test_not_made_and_asked_again(self):
+        self.offer()
+        self.assertEqual(self.lose(written=False), booking_check.UNCLEAR)
+        reply = self.turn("hello? is it booked?")
+        self.assertTrue(reply.startswith("That booking did not go through."), reply)
+        self.assertIn("confirmed", self.turn("yes confirm"))
+        self.assertEqual(self.visits(), 1)
+
+    def test_try_again_is_a_yes_to_trying_again(self):
+        self.offer()
+        self.lose(written=False)
+        self.assertIn("confirmed", self.turn("yes, try again"))
+        self.assertEqual(self.visits(), 1)
+
+    def test_made_after_all(self):
+        self.offer()
+        self.lose(written=True)
+        reply = self.turn("did it go through?")
+        self.assertTrue(reply.startswith("It did go through.") and "confirmed" in reply, reply)
+        self.assertEqual(self.visits(), 1)
+        self.assertIsNone(self.db.execute("SELECT offered FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
+
+    def test_a_second_yes_goes_out_under_the_first_key(self):
+        self.offer()
+        first = self.lose(written=True)
+        with patch.object(hospital_link, "find", return_value=None):        # the hospital has not got to it yet
+            self.assertIn("confirmed", self.turn("yes confirm"))
+        self.assertEqual(self.visits(), 1)
+        self.assertEqual([a["key"] for a in self.hospital.appointments.values() if a["patient_id"] == self.patient], [first])
+
+    def test_still_down_goes_to_a_person_and_the_caller_is_never_left_in_silence(self):
+        self.offer()
+        self.lose(written=False)
+        with self.down():
+            self.assertEqual(self.turn("yes, try again"), booking_check.STILL_UNCLEAR)
+            self.db.execute("UPDATE turns SET at=at-interval '8 seconds' WHERE call_id=%s", (self.call,))
+            self.assertEqual(self.turn("hello?"), main.STILL_HERE)
+            self.assertEqual(self.turn("I have terrible chest pain"), main.ALERTED)
+        self.assertIsNotNone(self.db.execute("SELECT triage_at FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0])
+        self.assertEqual(self.visits(), 0)
+
+    def test_an_emergency_comes_before_the_booking(self):
+        self.offer()
+        self.lose(written=True)
+        self.assertIn("112", self.turn("my father has chest pain"))
+
+    # and the caller hung up
+    def test_made_after_all_is_kept_and_confirmed_by_text(self):
+        self.offer()
+        self.lose(written=True)
+        self.hang_up_a_while_ago()
+        booking_check.settle_open()
+        booking_check.settle_open()
+        self.assertEqual(self.kinds().count("booking.reconciled"), 1)
+        self.assertEqual(self.db.execute("""SELECT count(*) FROM visit_messages m JOIN bookings b USING(ref)
+            WHERE b.call_id=%s AND m.kind='Confirmation'""", (self.call,)).fetchone()[0], 1)
+
+    def test_not_made_leaves_staff_a_reason_to_ring_back(self):
+        self.offer()
+        self.lose(written=False)
+        self.hang_up_a_while_ago()
+        with self.down():
+            booking_check.settle_open()
+        self.assertNotIn("booking.not_made", self.kinds())      # nobody knows yet
+        booking_check.settle_open()
+        booking_check.settle_open()
+        self.assertEqual(self.kinds().count("booking.not_made"), 1)
+        self.assertIn("Call them back", call_summary.summaries(self.db, [self.call])[str(self.call)]["next"]["text"])

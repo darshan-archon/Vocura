@@ -5,7 +5,8 @@ name = "Name of the hospital"
 refresh_seconds = 10            # how often the hospital's records are read again
 
 [read]
-# Must have: id, name. May have: code, name_hi, location, location_hi, preparation, preparation_hi (what to do before a visit).
+# Must have: id, name. May have: code, name_hi, location, location_hi, preparation, preparation_hi (what to do before a visit),
+# treats, treats_hi (what the department looks after, in everyday words: "burns and wound care").
 departments = "SELECT dept_id AS id, dept_name AS name FROM departments"
 # Must have: id, name (as staff say it, "Dr Asha Rao"), department_id. May have: code, name_hi, qualification, room, languages, gender.
 doctors = "SELECT doctor_id AS id, doctor_name AS name, dept_id AS department_id FROM doctors"

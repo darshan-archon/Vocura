@@ -126,7 +126,7 @@ class TranscriptRoute(ReceptionApiCase):
                        "मेरे सीने में दर्द नहीं है"):
             with self.subTest(phrase=phrase):
                 self.reset_call()
-                self.assertNotIn("112", self.turn(phrase))
+                self.assertNotIn("urgent", self.turn(phrase))
                 self.assertNotEqual(self.packet()["urgency"], "Urgent")
                 self.assertIsNone(self.db.execute("SELECT triage_at FROM handoffs WHERE call_id=%s",
                                                 (self.call,)).fetchone()[0])

@@ -30,7 +30,7 @@ SHOWN = {
     "knowledge.answered": ("lang", "doc_id", "version", "heading"), "knowledge.abstained": ("lang",),
     "knowledge.conflict": ("lang", "fact_key", "doc_ids"),
     "booking.succeeded": ("operation", "slot", "ref"), "booking.failed": ("operation", "slot", "reason"),
-    "booking.unknown": ("operation",), "booking.reconciled": ("operation", "ref"),
+    "booking.unknown": ("operation",), "booking.not_made": (), "booking.reconciled": ("operation", "ref"),
     # Steps the receptionist took in the hospital system on the call. Counts and references only, never a date of birth.
     "hospital.lookup": ("matches",), "hospital.identified": ("purpose",), "hospital.verification_failed": (),
     "hospital.registered": ("mrn", "created"), "hospital.code_sent": (), "hospital.rescheduled": ("appointment",),

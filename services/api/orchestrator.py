@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 import department_guide
+import doctor_facts
 import dialogue_state as state
 import hindi as hindi_names
 import hospital_desk
@@ -39,6 +40,7 @@ import reception
 import routing
 import runtime_trace
 import safety
+import spoken_time
 import turn_plan as tp
 import waitlist
 from redact import redact
@@ -46,6 +48,7 @@ from speech_rules import surface
 
 INDIA = ZoneInfo("Asia/Kolkata")
 LATIN = re.compile(r"[A-Za-z]")
+DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 
 
 def enabled():
@@ -101,6 +104,7 @@ DAY_HI = {"monday": "सोमवार", "tuesday": "मंगलवार", "w
           "saturday": "शनिवार", "sunday": "रविवार"}
 PERIOD_HI = {"morning": "सुबह", "afternoon": "दोपहर", "evening": "शाम"}
 COUNT = {1: ("one", "एक"), 2: ("two", "दो"), 3: ("three", "तीन"), 4: ("four", "चार")}
+WEEKDAY_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 WEEKDAY_HI = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
 MONTH_HI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
 TEXT = {
@@ -131,6 +135,14 @@ TEXT = {
                      "इसके लिए {dept} है। वहाँ {names} हैं।"),
     "lists_only": ("We only have {n} {role} here: {names}.", "यहाँ केवल {n} {role} हैं: {names}।"),
     "where_dept": ("{dept} is {location}.", "{dept} {location} पर है।"),
+    "which_one_doctor": ("Which doctor do you mean?", "आप किस डॉक्टर के बारे में पूछ रहे हैं?"),
+    "doctor_days": ("{name} usually sees patients on {days}.", "{name} आम तौर पर {days} को मरीज़ {dekh} हैं।"),
+    "doctor_speaks": ("{name} speaks {languages}.", "{name} {languages} {bol} हैं।"),
+    "doctor_studied": ("{name}'s qualification is {degree}.", "{name} की योग्यता {degree} है।"),
+    "doctor_room": ("It is room {room}.", "कमरा नंबर {room} है।"),
+    "doctor_not_known": ("I don't have that detail about {name}, but our staff can tell you.",
+                         "{name} के बारे में यह जानकारी मेरे पास नहीं है, हमारा स्टाफ़ बता देगा।"),
+    "doctor_what_else": ("What would you like to know about {him}?", "आप उनके बारे में क्या जानना चाहते हैं?"),
     "where_doctor": ("{name} sees patients in {dept}, {location}.", "{name} {dept} में, {location} पर मिलते हैं।"),
     "yes_free": ("Yes, {name} has a slot {when}.", "हाँ, {name} के पास {when} समय खाली है।"),
     "free_on": ("{name} has a slot {when}.", "{name} के पास {when} समय खाली है।"),
@@ -208,6 +220,9 @@ TEXT = {
     "bye": ("You're welcome. Take care, goodbye!", "धन्यवाद। अपना ध्यान रखिए, नमस्ते!"),
     "bye_booking": ("No problem, I've left the booking for now. You can call back any time. Take care!",
                     "कोई बात नहीं, मैंने बुकिंग अभी रोक दी है। आप कभी भी दोबारा कॉल कर सकते हैं। अपना ध्यान रखिए!"),
+    "ack_0": ("Is there anything else I can help with?", "क्या मैं किसी और चीज़ में मदद कर सकती हूँ?"),
+    "ack_more": ("Sure, what would you like to know?", "जी, बताइए, क्या जानना चाहेंगे?"),
+    "ack_1": ("I'm here if you need anything else.", "और कुछ चाहिए हो तो मैं यहीं हूँ।"),
     "decline_0": ("No problem. Is there anything else I can help with?", "कोई बात नहीं। क्या मैं और किसी चीज़ में मदद कर सकती हूँ?"),
     "decline_1": ("Sure, that's fine. Anything else I can do for you?", "ठीक है। और कुछ जिसमें मैं मदद कर सकूँ?"),
     "decline_booking": ("No problem, I've left the booking for now. We can pick it up whenever you're ready. "
@@ -230,6 +245,9 @@ TEXT = {
     "sorry_person": ("Sorry to hear your {person}'s not well.", "यह सुनकर दुख हुआ कि {poss} {person} की तबीयत ठीक नहीं है।"),
     "none_then": ("{name} is fully booked {day}, but {pron} next free slot is {when}.",
                   "{day} {name} के पास समय खाली नहीं है, लेकिन अगला खाली समय {when} है।"),
+    "none_part": ("{name} has nothing free {day} in the {part}, but there is a slot {when}.",
+                  "{day} {part} में {name} के पास समय खाली नहीं है, लेकिन {when} समय खाली है।"),
+    "not_at": ("{at} isn't free.", "{at} का समय खाली नहीं है।"),
     "offer_slot_one": ("Nothing is reserved yet. Would you like me to book that for you?",
                        "अभी कुछ बुक नहीं हुआ है। क्या मैं यह समय आपके लिए बुक करूँ?"),
     "report_check": ("If you'd like, I can check whether a particular report is ready once I've confirmed the patient's details.",
@@ -340,7 +358,8 @@ def catalogue(db):
     """doctor_choice.catalogue's columns (id, department, clinician, department_code, clinician_hi), then
     department_hi, location, location_hi: the synced hospital directory, active doctors only."""
     return db.execute("""SELECT id,department,clinician,department_code,clinician_hi,department_hi,location,location_hi,
-        clinician_gender,preparation,preparation_hi FROM clinics WHERE active AND source='hospital'
+        clinician_gender,preparation,preparation_hi,qualification,languages,room,treats,treats_hi FROM clinics
+        WHERE active AND source='hospital'
         ORDER BY his_doctor""").fetchall()
 
 
@@ -377,6 +396,7 @@ def context(db, call, ctx, offered, rows):
         # one doctor named after that is who "him" is now
         last = last or row.get("plan_last") or (
             {"kind": "directory", "clinics": row["listed"]} if len(row.get("listed") or []) == 1 else {})
+    doctor = talked_about(db, call, recent, offered)
     if not listed:
         for row in recent[:4]:
             if row.get("mode") in {"reset", "workflow", "permission"}:
@@ -405,7 +425,26 @@ def context(db, call, ctx, offered, rows):
     return {"listed": listed, "listed_names": [by_id[i][2] for i in listed], "last": last, "about": about or {}, "facts": facts,
             "people": sorted({f["p"] for f in facts if f.get("st") == "current"}), "workflow": workflow,
             "party": state.snapshot().get("party"), "turn_no": turn_no, "choices": choices, "listed_raw": listed_raw,
-            "told": sorted(told)}
+            "told": sorted(told), "doctor": doctor if doctor in by_id else "",
+            "doctor_told": next((row["doctor_told"] for row in recent[:4] if row.get("doctor_told")), [])}
+
+
+def talked_about(db, call, recent, offered):
+    """The one doctor the caller and the desk are talking about, "" when it is nobody or more than one.
+
+    It is kept apart from the doctor chosen for the booking (`calls.clinic`): asking about Dr Rao while a visit to
+    Dr Mehta is being arranged makes Dr Rao "he", and changes nothing about the visit."""
+    for row in recent[:8]:
+        if row.get("mode") == "reset":
+            return ""
+        last = row.get("plan_last") or {}
+        found = (last.get("clinics") if last.get("kind") == "availability" else None) or row.get("listed") or row.get("named") or []
+        if found:
+            return found[0] if len(set(found)) == 1 else ""
+        if offered:
+            break                       # the time just offered is with somebody: that is who "he" is
+    row = db.execute("SELECT clinic, doctor_choice FROM calls WHERE id=%s", (call,)).fetchone()
+    return row[0] or "" if row and (offered or row[1] == "named") else ""
 
 
 BOOKING_VERB = re.compile(r"\b(?:book|booking|appointment|see|meet|visit|consult|show)\b|dikha|milna|milwa|"
@@ -648,6 +687,84 @@ def directory(goal, rows, language, memo, concern):
     return say("lists_one" if len(found) == 1 else "lists", language, dept=dept, names=names)
 
 
+def usual_days(db, clinic):
+    """The weekdays this doctor has a timetable for in the next two weeks, Monday first; [] when there is none to read."""
+    return [int(r[0]) - 1 for r in db.execute("""SELECT DISTINCT extract(isodow FROM starts) FROM slots WHERE clinic=%s
+        AND starts > localtimestamp AND starts < localtimestamp + interval '14 days' ORDER BY 1""", (clinic,)).fetchall()]
+
+
+def about_doctor(db, goal, rows, language, memo):
+    """One doctor, from the hospital's directory: the fact that was asked for, or who they are when it is not published."""
+    found = resolve_rows(goal, rows, memo)
+    hindi, asked = hi(language), goal.attrs.get("fact") or "who"
+    if len(found) != 1:
+        goal.outcome = "clarify"
+        options = found or [r for r in rows if r[0] in (memo.get("listed") or [])]
+        state.record(expects="select_provider") if options else None
+        return (say("which_doctor", language, options=joined(names_of(options[:3], language), language, "या" if hindi else "or"))
+                if options else say("which_one_doctor", language))
+    row = found[0]
+    name, dept, he = doctor_name(row, language), dept_name(row, language), pron(row).capitalize()
+    sees = (row[15] if hindi else row[14]) or doctor_facts.TREATS.get(row[3], ("", ""))[hindi]
+    goal.outcome, goal.sources = "answered", [{"directory": "hospital", "clinics": [row[0]]}]
+    remember_listing([row], memo)
+    # what was already said about this doctor in the last few turns is not said again in full
+    told = set(memo["doctor_told"][1:]) if (memo.get("doctor_told") or [""])[0] == row[0] else set()
+    role = ROLE.get(row[3])
+    dekh, bol = ("देखती", "बोलती") if row[8] == "female" else ("देखते", "बोलते")
+    if hindi:
+        who = f"{name} {dept} में हैं।" if not role else f"{name} {dept} में {role[2]} हैं।"
+        treats = f"वे {sees} {dekh} हैं।" if sees else ""
+    else:
+        who = f"{name} is {article(role[0])} in {dept}." if role else f"{name} is in {dept}."
+        treats = f"{he} look{'s' if he != 'They' else ''} after {sees}." if sees else ""
+    days = usual_days(db, row[0]) if asked in {"days", "who"} else []
+    days = joined([WEEKDAY_HI[d] if hindi else WEEKDAY_EN[d] for d in days], language) if days else ""
+    speaks = [doctor_facts.LANGUAGE_HI.get(w.casefold(), w) if hindi else w for w in row[12] or []]
+    degree = doctor_facts.studies(row[11])
+    where = place(row, language)
+    facts = {
+        "treats": treats,
+        "days": say("doctor_days", language, name=name, days=days, dekh=dekh) if days else "",
+        "languages": say("doctor_speaks", language, name=name, languages=joined(speaks, language), bol=bol) if speaks else "",
+        "qualification": say("doctor_studied", language, name=name, degree=degree) if degree else "",
+    }
+    other = goal.attrs.get("dept")
+    if asked == "unfinished":
+        said, now = [who, say("doctor_what_else", language, him={"female": "her", "male": "him"}.get(row[8], "them"))], {"who"}
+    elif other and other != row[3] and asked in {"who", "treats", "department", "not_known"} and (there := department_rows(rows, "dept:" + other)):
+        # "Can Dr Rao check my eyes?": who they are, and who does see that
+        said, now = [who, say("for_that", language, dept=dept_name(there[0], language), names=joined(names_of(there, language), language))
+                     if len(there) > 1 else say("for_that_one", language, dept=dept_name(there[0], language), names=doctor_name(there[0], language))], {"who"}
+        remember_listing([row, *there], memo)
+    elif asked == "department":
+        said, now = [who], {"who"}
+    elif asked == "treats" and treats:
+        said, now = ([treats.replace(he + " look", name + " look", 1) if not hindi else treats.replace("वे ", name + " ", 1)] if "who" in told
+                     else [who, treats]), {"who", "treats"}
+    elif asked in facts and facts[asked]:
+        said, now = [facts[asked]], {asked}
+    elif asked == "place":
+        said = [say("where_doctor", language, name=name, dept=dept, location=where) if where else who]
+        if row[13] and where:
+            said.append(say("doctor_room", language, room=row[13]))
+        now = {"place"}
+    elif asked in {"not_known", "treats", "days", "languages", "qualification"}:
+        goal.outcome, goal.detail = "partial", "not in the hospital directory"
+        said, now = [] if "who" in told else [who], {"who"}
+        said.append(say("doctor_not_known", language, name=name if not said or hindi else
+                        {"female": "her", "male": "him"}.get(row[8], "them")))
+    elif {"who", "treats"} <= told:
+        # "tell me more about him": what has not been said yet
+        rest = [k for k in ("days", "languages", "qualification") if facts[k] and k not in told][:2]
+        said, now = [facts[k] for k in rest] or [who, treats], set(rest)
+    else:
+        said, now = [who, treats], {"who", "treats"}
+    state.record(doctor_told=[row[0], *sorted(told | now)])
+    memo["doctor_answered"] = asked
+    return " ".join(filter(None, said))
+
+
 def department_location(goal, rows, language, memo):
     found = resolve_rows(goal, rows, memo)
     if not found:
@@ -671,6 +788,11 @@ def resolve_rows(goal, rows, memo):
     if goal.subject.startswith("dept:") and goal.subject != "dept:?":
         return department_rows(rows, goal.subject)
     listed = [by_id[i] for i in memo.get("listed") or [] if i in by_id]
+    if goal.ref == "pronoun" and memo.get("doctor") in by_id:
+        # "She", said of a doctor who is a man, is a slip of the tongue unless a woman was read out along with him.
+        doctor = by_id[memo["doctor"]]
+        sexed = [r for r in listed if r[8] == memo.get("sex")] if memo.get("sex") and doctor in listed else []
+        return sexed if len(sexed) == 1 and doctor[8] != memo["sex"] else [doctor]
     if not listed:
         return []
     if goal.ref in {"female", "male"}:
@@ -725,6 +847,12 @@ def availability(db, goal, rows, language, memo):
         return say("which_listed", language)
     day = date.fromisoformat(goal.day) if goal.day else None
     period = goal.period or "any"
+    clock = memo.get("clock")
+
+    def first_free(clinic, on, part):
+        """The first free time; for someone who named a clock time, that time or the nearest to it."""
+        free = waitlist.choices(db, clinic, on, part, limit=400 if clock else 1)
+        return next(iter(spoken_time.near(free, clock)), None)
     with runtime_trace.measure("retrieve.schedule"):
         if not public_schedule.current(db):
             goal.outcome, goal.detail = "unavailable", "hospital schedule not current"
@@ -732,18 +860,30 @@ def availability(db, goal, rows, language, memo):
         lines, free_any, shown, starts = [], False, [], []
         single = len(found[:3]) == 1
         if not single and day:
-            first = {row[0]: (waitlist.choices(db, row[0], day, period, limit=1) or [None])[0] for row in found[:3]}
+            first = {row[0]: first_free(row[0], day, period) for row in found[:3]}
             found = sorted(found[:3], key=lambda r: (first[r[0]] is None, first[r[0]] or datetime.max.replace(
                 tzinfo=ZoneInfo("Asia/Kolkata"))))
         for row in found[:3]:
             name = doctor_name(row, language)
-            free = waitlist.choices(db, row[0], day, period, limit=1)
+            free = first_free(row[0], day, period)
             if free:
                 free_any = True
                 shown.append(row[0])
-                starts.append(free[0].isoformat())
-                key = ("yes_free" if single and goal.origin != "context" else "free_on") if day else "next_free"
-                lines.append(say(key, language, name=name, when=when_words(free[0], language)))
+                starts.append(free.isoformat())
+                other = single and spoken_time.missed(free, clock)
+                key = ("free_on" if clock and not other and not day else "next_free" if not day else
+                       "yes_free" if single and goal.origin != "context" and not other else "free_on")
+                if other:
+                    lines.append(say("not_at", language, at=time_words(clock[0], language)))
+                    key = "free_on"
+                lines.append(say(key, language, name=name, when=when_words(free, language)))
+            elif day and period != "any" and (same := first_free(row[0], day, "any")):
+                # only that half of the day is full: "fully booked tomorrow" would be wrong
+                free_any = True
+                shown.append(row[0])
+                starts.append(same.isoformat())
+                lines.append(say("none_part", language, name=name, day=day_words(day, language), when=when_words(same, language),
+                                 part=PERIOD_HI.get(period, period) if hi(language) else period))
             elif day and (later := waitlist.choices(db, row[0], None, period, limit=1)):
                 free_any = True
                 shown.append(row[0])
@@ -952,6 +1092,8 @@ def plan_turn(db, turn, rows, memo, screen):
         plan = tp.read_words(turn.text, rows, memo)
     if screen == "unavailable" and tp.SUFFERING.search(turn.text):
         return None   # the screen could not look at a symptom: the workflow records it for clinical staff
+    if plan is not None:
+        which_fact(db, plan, rows, memo)
     booking = screen == "book"
     if not tp.needs_model(plan, turn.text, booking):
         return plan
@@ -978,6 +1120,30 @@ def plan_turn(db, turn, rows, memo, screen):
             plan.goals.append(tp.Goal("other", "unheard", outcome="clarify"))
             return plan
         return None
+
+
+def which_fact(db, plan, rows, memo):
+    """Settle what each question about a doctor asks for. A question that turns out to be about the patient goes back to
+    the rest of the turn; one about free times, fees or a visit becomes that ordinary request."""
+    for goal in [g for g in plan.goals if g.prop == "about"]:
+        text, left = goal.attrs.get("asked", ""), goal.attrs.get("left") or []
+        fact = doctor_facts.plain(text)
+        found = resolve_rows(goal, rows, memo)
+        if left and fact not in {"department", "days", "languages", "qualification", "unfinished"} and found:
+            fact = doctor_facts.read(db, text, found[0][2])
+        goal.attrs["fact"] = fact or "who"
+        state.record(asked_about=goal.attrs["fact"])
+        if fact == "patient":
+            plan.goals.remove(goal)
+            plan.residue = [*plan.residue, *left]
+        elif fact == "times":
+            goal.kind, goal.prop = "availability", "availability"
+        elif fact == "fee":
+            goal.kind, goal.subject, goal.prop, goal.ref = "info", "consultation_fee", "cost", ""
+        elif fact == "gender" and goal.subject.startswith("doctor:"):
+            goal.prop = "gender"
+        elif fact == "book" and found:
+            goal.kind, goal.subject, goal.prop, goal.ref = "book", "doctor:" + found[0][0], "info", ""
 
 
 def owns(plan, ctx, offered, screen, medical=False, booking=False):
@@ -1086,6 +1252,10 @@ def social_reply(db, turn, act, ctx, offered, language, previous):
         return None                       # a slot offer or a digit question: the workflow reads the answer
     if act == "no" and ctx.expects not in {"public_booking", "public_times", "resume_enquiry"}:
         return None                       # a bare "no" means something only against a question we asked
+    closer = any(re.split(r"(?<=[.!?।])\s+", previous.strip())[-1] in pair for pair in CLOSERS)
+    if act == "ack" and (ctx.active or ctx.suspended or previous.rstrip().endswith("?") and not closer
+                         or not state.recent(db, turn.call_id)):
+        return None                       # "okay" to a question of ours is an answer to it
     act = "decline" if act == "no" else act
     if ctx.active and act in {"greet", "how", "thanks"}:
         return None                       # mid-booking the workflow repeats its own question
@@ -1099,6 +1269,10 @@ def social_reply(db, turn, act, ctx, offered, language, previous):
     elif act == "greet":
         key = ("greet_nivara" if hospital_name.asked(turn.text)
                else "greet_first" if count <= 1 else "greet_again")
+    elif act == "ack" and closer:
+        key = "ack_more"                  # "Is there anything else you'd like to know?" "Okay."
+    elif act == "ack":
+        key = "ack_0" if say("ack_0", language) not in previous else "ack_1"
     elif act in {"thanks", "decline"}:
         options = [k for k in TEXT if re.fullmatch(act + r"_\d", k)]
         key = options[count % len(options)]
@@ -1250,6 +1424,20 @@ SINCE = re.compile(
     r"|(?<!\S)(?:कल|परसों|आज|सुबह|शाम|रात|\S+वार)(?: (?:सुबह|शाम|रात))? से(?!\S)")
 
 
+OFFERS_TO_BOOK = re.compile(r"\b(?:book (?:that|it|one|a visit|an appointment|general medicine)|start a booking|find a time)\b[^.?]*\?$|"
+                            r"(?:बुक|अपॉइंटमेंट)[^।?]*\?$", re.I)
+THE_EARLIEST = re.compile(r"(?:(?:yes|ok|okay|please|then|i'll|i will|can you|just|haan|ji|हाँ|हां|जी) )*(?:(?:take|book|have|give me|get me|go with) )?"
+                          r"(?:the |whoever is |whichever is )?(?:earliest|soonest|first free|sooner|quickest)(?: (?:one|slot|time|doctor|available|possible))*(?: please)?|"
+                          r"(?:(?:हाँ|हां|जी) )?(?:जो )?सबसे (?:पहले|पहला|पहली|जल्दी)(?: (?:हो|वाला|वाली|जो|मिले|का|समय|टाइम|स्लॉट|डॉक्टर|है|वो|वही))*(?: (?:बुक )?(?:कर दो|कर दीजिए|करें|दे दो|दीजिए))?", re.I)
+
+
+def offered_to_book(db, call, previous):
+    """Our last words asked whether to book the doctor or time just named."""
+    before = (state.recent(db, call)[:1] or [{}])[0]
+    return bool(before.get("mode") == "public" and (before.get("presented") or before.get("listed"))
+                and OFFERS_TO_BOOK.search(previous.strip()))
+
+
 def follows_doctors(db, turn, ctx, offered, rows, memo):
     """What they say right after hearing doctors or their free times, when it needs nothing else to be understood.
 
@@ -1272,7 +1460,9 @@ def follows_doctors(db, turn, ctx, offered, rows, memo):
             return None
         steps.note_preference(db, turn.call_id, *departments)
         return f"I can book you with {departments.pop()}. " + hospital_desk.begin(db, turn.call_id, "book")
-    if steps.only_agrees(turn.text) and (starts or re.search("book|बुक", surface(turn.text))):
+    if len(starts) == len(shown) and THE_EARLIEST.fullmatch(surface(turn.text)):
+        position = min(range(len(starts)), key=lambda i: datetime.fromisoformat(starts[i]))
+    elif steps.only_agrees(turn.text) and (starts or re.search("book|बुक", surface(turn.text))):
         position = 0
     else:
         plan = tp.read_words(turn.text, rows, memo)
@@ -1467,8 +1657,129 @@ def about_us(db, turn, ctx, offered, open_step, screen, language, previous):
     return reply
 
 
+def every_word_known(db, text):
+    """Every part of the sentence is an ordinary request in words we know, with nothing left over."""
+    raw = surface(text)
+    if tp.SUFFERING.search(raw) or MEDICINE.search(raw) or medical_question(text):
+        return False
+    rows = catalogue(db)
+    for part in filter(None, map(surface, tp.SPLIT.split(text.casefold()))):
+        if set(part.split()) <= {"i", "we", "and", "also", "so", "please", "hi", "hello", "ok", "okay"} and part != raw:
+            continue            # "We | also need to know about visiting hours"
+        plan = tp.read_words(part, rows, {})
+        if (plan is None or not plan.goals or plan.residue or tp.PRONOUN.search(part)
+                or any(g.subject.startswith("unknown:") or g.attrs.get("left") for g in plan.goals)):
+            return False
+    return True
+
+
+TRAVELLING = re.compile(r"(?:my |the )?(?:little one|son|daughter|kid|child|he|she|i)(?: really| badly)? (?:needs?|has|have) to go(?:,? (?:now|quick|quickly))?|"
+                        r"(?:i|we|i'm|we're|he|she|they|am|are|is|will|be|coming|travelling|driving|from|far|away|by|car|bus|train|auto|taxi|outside|town|the|a|now|"
+                        r"hum|main|log|bahar|door|se|gaadi|bus|aa|rahe|raha|rahi|hain|hoon|hu|हम|मैं|लोग|बाहर|दूर|से|गाड़ी|बस|ट्रेन|आ|रहे|रहा|रही|हैं|हूँ|हूं|यहाँ|yahan| )+")
+
+
+PREFERRING = frozenset("""dr doctor doctors prefer prefers preferred she'd he'd they'd she's he's they're only rather fine suits suit best works work likes would can't cannot not difficult hard uses use
+manage climb climbing take stairs steps wheelchair walker walking frame crutches lady ladies female woman gents male man free available busy office school
+morning mornings afternoon afternoons evening evenings weekday weekdays weekend weekends early late before after
+pasand chahiye theek thik sahi sirf bas nahi nahin sakti sakta sakte chadh seedhi seedhiyan mahila purush
+पसंद ठीक सही सिर्फ बस नहीं सकती सकता सकते चढ़ सीढ़ी सीढ़ियाँ सीढ़ियां महिला पुरुष""".split())
+
+
+def stated_preference(text):
+    """"she prefers Thursday mornings", "he can't manage stairs": noted for the booking, and nothing else is in it."""
+    said = [w.removesuffix("'s") for w in surface(text).split()]
+    return bool(set(said) & PREFERRING) and all(
+        w in PREFERRING or w in tp.STOP or w in tp.PEOPLE or w in tp.DAY_OF or w in tp.PERIOD_OF for w in said)
+
+
+def unread_part(db, text):
+    """What is left of a sentence once its ordinary requests are taken out: "he took 20 pills and is there parking?"
+    leaves "he took 20 pills". "" when all of it is ordinary, or none of it is."""
+    parts = [p for p in (part.strip() for part in tp.SPLIT.split(text)) if p]
+    known = [every_word_known(db, p) or bool(TRAVELLING.fullmatch(surface(p))) or stated_preference(p) for p in parts]
+    if len(parts) > 1 and not any(known):       # "do you take insurance, my brother got burnt": a question, then a statement
+        known = [bool(tp.ASKING.search(surface(p))) and not tp.SUFFERING.search(surface(p)) for p in parts]
+    if not any(known) or all(known):
+        return ""
+    left = ", ".join(p for p, k in zip(parts, known) if not k)
+    return left if len(left.split()) > 1 else ""
+
+
+# A worry made only of these words is an everyday one: the usual reading names a department for it. Anything else the
+# model calls a health question goes to clinical staff. CLINICAL REVIEW NEEDED.
+EVERYDAY_WORRY = frozenset("""headache headaches toothache earache backache cold cough coughing itching itchy rash fever stiff sore ache aches
+pain pains hurt hurts knee knees back neck shoulder ankle elbow wrist foot feet tooth teeth ear ears eye eyes skin hair nose throat joint joints small slight slightly little bit mild
+arm arms forearm hand hands finger fingers toe toes heel hip calf couple two three four five six seven ten half nothing serious not really unusually quite lately recently nowadays
+need needs test tests tested testing check checked checking examined examine looked look seen
+dr doctor doctors department specialist handles treats deals appointment tomorrow today morning evening afternoon
+sometimes often usually since few days day week weeks month months year years last ago yesterday old new regular follow checkup check-up surgery operation operated
+blurry blurred watery dry itches stomach tummy acidity gas leg legs diabetes diabetic thyroid asthma bp pregnant glasses spectacles vision allergy allergies acne pimples dandruff problem problems trouble routine
+सिरदर्द सिर दर्द खांसी खाँसी जुकाम सर्दी बुखार खुजली दाने घुटने घुटना पीठ कमर गर्दन दांत दाँत कान आँख आंख आँखों आंखों त्वचा बाल नाक गला गले थोड़ा थोड़ी हल्का हल्की कभी कभी-कभी दिन दिनों हफ्ते महीने साल पुराना पुरानी पेट पैर
+sirdard sir dard khansi zukaam jukam sardi bukhar khujli ghutne ghutna peeth kamar gardan daant kaan aankh aankhon thoda thodi halka halki kabhi din dino hafte mahine saal purana purani pet pair""".split())
+NOT_EVERYDAY = re.compile(      # each word is ordinary, together they are not
+    r"(?:\b(?:day|week|month)s? old\b|\b(?:newborn|new born|infant|baby|babies|bab(?:e|y's))\b|नवजात|शिशु).*(?:\b(?:fever|bukhar|cough\w*)\b|बुखार|खांसी|खाँसी)|"
+    r"(?:\b(?:fever|bukhar|cough\w*)\b|बुखार).*(?:\b(?:day|week|month)s? old\b|\b(?:newborn|infant|baby)\b|नवजात|शिशु)|"
+    r"(?:\bpregnant\b|गर्भवती).*(?:\b(?:headache\w*|pains?|hurts?|fever|blurry|blurred|ache\w*)\b|दर्द|बुखार)|"
+    r"(?:\b(?:headache\w*|pains?|hurts?|fever|blurry|blurred|ache\w*)\b|दर्द|बुखार).*(?:\bpregnant\b|गर्भवती)|"
+    r"(?=.*\b(?:fever|bukhar)\b)(?=.*\bneck\b)|"
+    r"(?=.*\b(?:arms?|hands?|fingers?)\b)(?=.*\b(?:pains?|hurts?|ach\w+)\b)", re.I)     # a painful arm can be the heart
+LIMB = re.compile(r"\b(?:wrist|ankle|knee|elbow|foot|toes?|fingers?|heel)\b")
+
+
+def everyday_worry(text):
+    """"my knee is a little stiff": every word of it is everyday, so nothing in it has to go to clinical staff."""
+    said = surface(text)
+    if NOT_EVERYDAY.search(said):
+        return False
+    said = re.sub(r"(?<!\w)(?:for|since|past|last|from)? ?\d{1,2} (?:day|week|month|year|din|hafte|mahine|saal|दिन|हफ्ते|महीने|साल)s?(?! old)(?!\w)", " ", said)
+    if LIMB.search(said):
+        said = re.sub(r"\b(?:since|after|when|and) i (?:fell|tripped|slipped|twisted it|sprained it)\b", " ", said)
+    known = {natural.spelling(w) for w in EVERYDAY_WORRY}
+    return all(w in tp.STOP or w in known or w in tp.PEOPLE or w in NOT_ALARMING or w in tp.DAY_OF or w in tp.PERIOD_OF
+               or natural.spelling(w) in known for w in said.replace("'s ", " ").split())
+
+
+NOT_ALARMING = frozenset("i've i'm he's she's we've getting gets feel feels feeling having hota hoti rehta rehti रहता रहती होता होती लगी लगा".split())
+
+
+def public_question(db, text):
+    """A question about the hospital made wholly of words we know: "is there parking?"."""
+    if not every_word_known(db, text):
+        return False
+    plan = tp.read_words(text, catalogue(db), {})
+    return bool(plan and plan.goals and all(g.kind in {"info", "dept_location", "directory"} for g in plan.goals))
+
+
+def name_them(db, turn, offered):
+    """"Book me with him" with the doctor's name in it, and that doctor; the rest of the desk only knows names."""
+    raw = surface(turn.text)
+    if not (said := tp.WITH_THEM.search(raw)) or tp.people(raw):
+        return "", None                 # "my aunt is admitted, can I see her?"
+    rows = catalogue(db)
+    row = next((r for r in rows if r[0] == talked_about(db, turn.call_id, state.recent(db, turn.call_id), offered)), None)
+    if row is None or tp.clause_reading(tp.as_heard(turn.text), rows).doctors:
+        return "", None
+    if said["en"]:
+        return raw[:said.start("en")] + row[2] + raw[said.end("en"):], row
+    return raw[:said.start("hi")] + (row[4] if DEVANAGARI.search(said["hi"]) and row[4] else row[2]) + " " + raw[said.start("case"):], row
+
+
 def handle(db, turn, words, language, previous, offered, screen):
     """Return the whole reply for this turn, or None to let the deterministic workflow answer."""
+    if screen == "unavailable" and not every_word_known(db, turn.text):
+        # Nobody has checked this sentence for an emergency. "He turned blue, where is the entrance?" must not get
+        # directions: the workflow takes digits and names, and anything else goes to a person.
+        state.record(orchestrator="unchecked")
+        return None
+    text, row = name_them(db, turn, offered) if screen in (None, "other", "book") else ("", None)
+    if not row:
+        return answer_turn(db, turn, words, language, previous, offered, screen)
+    state.record(resolved=[row[0]])
+    reply = answer_turn(db, turn.model_copy(update={"text": text}), surface(text), language, previous, offered, screen)
+    return steps.book_with(row, True, text) if reply is None else reply
+
+
+def answer_turn(db, turn, words, language, previous, offered, screen):
     import desk_dialogue
     with runtime_trace.measure("orchestrator.context"):
         ctx = desk_dialogue.context(db, turn.call_id, previous, language, offered)
@@ -1487,6 +1798,9 @@ def handle(db, turn, words, language, previous, offered, screen):
             if open_step and screen == "clinical" and steps.only_names_someone(db, turn.text, open_step[0]):
                 screen = "other"
                 state.record(screen="other", screened_by="name_only")
+        if not open_step or open_step[0] not in {"who", "name", "confirm_name"}:       # a patient may be called Arjun Mehta too
+            if named := tp.clause_reading(tp.as_heard(turn.text), catalogue(db)).doctors:
+                state.record(named=named)
         if open_step:
             heard = steps.plain(db, turn, words, ctx, offered, *open_step, language)
             if heard is True:
@@ -1498,7 +1812,8 @@ def handle(db, turn, words, language, previous, offered, screen):
                 if offered and (told := about_offer(db, turn, offered, rows, memo, language)):
                     return told
                 asked = tp.read_words(turn.text, rows, memo)
-                asking = turn.text.rstrip().endswith("?") or tp.ASKING.search(surface(turn.text))
+                about_one = asked and any(g.prop == "about" for g in asked.goals)       # "tell me about him"
+                asking = turn.text.rstrip().endswith("?") or tp.ASKING.search(surface(turn.text)) or about_one
                 if offered and asked and not asked.residue and {g.subject for g in asked.goals} == {"documents"}:
                     state.record(orchestrator="workflow_input")
                     return None      # "what should I bring?": the workflow adds what the offered department asks for
@@ -1592,14 +1907,15 @@ def handle(db, turn, words, language, previous, offered, screen):
                 "I don't have that information, but reception can tell you. ") + back
     import doctor_choice
     if (plan is not None and doctor_choice.pending_menu(db, turn.call_id)
-            and not plan.kinds() & {"info", "remember", "private_contact", "refuse", "abandon", "staff"}):
+            and not plan.kinds() & {"info", "remember", "private_contact", "refuse", "abandon", "staff"}
+            and not any(g.prop == "about" for g in plan.goals)):
         state.record(orchestrator="workflow_menu")
         return None   # "which doctor was that?" while choosing a doctor: the workflow reads its menu again
     if plan is not None and ctx.active and ctx.purpose == "book" and plan.kinds() == {"cancel"}:
         plan.goals = [tp.Goal("abandon", "booking")]   # "cancel it" while a booking is being set up stops the draft
     if open_step and open_step[0] in {"department", "when"} and plan is not None and not medical:
         wanted = {g.subject for g in plan.goals if g.subject.startswith(("dept:", "doctor:"))
-                  and not g.subject.startswith(("dept:?", "dept:all"))}
+                  and not g.subject.startswith(("dept:?", "dept:all")) and g.prop != "about"}
         if len(wanted) == 1 and not plan.kinds() & {"info", "dept_location", "private_contact", "staff"}:
             subject = wanted.pop()
             found = department_rows(rows, subject) if subject.startswith("dept:") else [
@@ -1631,7 +1947,7 @@ def handle(db, turn, words, language, previous, offered, screen):
     booking = bool(natural.routine_booking(words) and not then and (
         BOOKING_VERB.search(raw_now)   # "eye clinic tomorrow morning", said not asked, is a request for a visit
         or (any(tp.when(raw_now)) and not tp.ASKING.search(raw_now) and not turn.text.rstrip().endswith("?"))))
-    if (plan is not None and screen == "book" and not ctx.active and not offered and not medical and not plan.transition
+    if (plan is not None and (screen == "book" or screen == "other" and tp.ANY_TIME.search(raw_now)) and not ctx.active and not offered and not medical and not plan.transition
             and not workflow_input(db, turn, words, ctx, offered)):
         # The screen heard a request for a visit and nothing in the plan says otherwise.
         day = tp.when(turn.text)[0]
@@ -1640,10 +1956,19 @@ def handle(db, turn, words, language, previous, offered, screen):
             closed = asks and day and date.fromisoformat(day).weekday() == 6
             plan.goals = [tp.Goal("info", "opd_hours", "hours", origin="model") if closed       # "is Sunday okay to come?"
                           else tp.Goal("book", "appointment", origin="model")]     # "any good doctor's time tomorrow?"
+        elif (plan.goals and not asks and not turn.text.rstrip().endswith("?")
+                and all(g.kind == "directory" and g.prop == "list" and g.subject.startswith("doctor:")
+                        or g.kind == "remember" and set(g.attrs) == {"doctor"}
+                        or g.kind == "other" and tp.ANY_TIME.search(raw_now) for g in plan.goals)
+                and any(g.kind != "other" for g in plan.goals)):
+            plan.goals = [tp.Goal("book", "appointment", origin="model")]     # "Dr Kapoor please, any day": named, not asked about
+            plan.residue = []
         elif (not plan.goals and not asks and len(words.split()) > 3 and not memo.get("choices")
                 and not any(rx.search(surface(turn.text)) for rx in (tp.THEIR_VISIT, tp.SUFFERING))
                 and not department_guide.visit_reason(surface(turn.text))):    # what is wrong is the guide's to answer
             plan.goals = [tp.Goal("book", "appointment", origin="model")]     # "my wife told me to ring and sort out her check-up"
+    if plan is not None and any(g.prop == "about" for g in plan.goals):
+        booking = False                 # "which patients does she see?" has the word "see" in it and asks for no visit
     if not owns(plan, ctx, offered, screen, medical, booking):
         raw = surface(turn.text)
         if (plan is not None and plan.kinds() <= {"other"} and not plan.transition and not ctx.active
@@ -1697,11 +2022,14 @@ def handle(db, turn, words, language, previous, offered, screen):
                         all=joined(list(dict.fromkeys(dept_name(r, language) for r in rows)), language)))
             elif goal.kind == "directory" and goal.subject.startswith("unknown:"):
                 add(not_offered(goal, rows, language))
+            elif goal.kind == "directory" and (goal.prop == "about" or goal.subject.startswith("doctor:") and goal.prop == "list"):
+                add(about_doctor(db, goal, rows, language, memo))
             elif goal.kind == "directory":
                 add(directory(goal, rows, language, memo, concern))
             elif goal.kind == "dept_location":
                 add(department_location(goal, rows, language, memo))
             elif goal.kind == "availability":
+                memo["clock"] = spoken_time.clock(turn.text)
                 add(availability(db, goal, rows, language, memo))
             elif goal.kind == "remember":
                 with runtime_trace.measure("memory"):
@@ -1792,9 +2120,17 @@ def handle(db, turn, words, language, previous, offered, screen):
         if not nudged and ctx.field in {"confirm_phone", "confirm_name"}:
             suffix.append(hospital_desk.REASK[ctx.field])       # one word settles it, so the open question is simply asked again
         elif not nudged:
-            suffix.append("जब आप तैयार हों, हम आगे बढ़ सकते हैं।" if hi(language) else
-                          "Whenever you're ready, we can carry on with the booking." if ctx.purpose == "book" else
-                          "Whenever you're ready, we can carry on.")
+            # When they have been asking about someone else, say who the visit is with: asking did not change it.
+            chosen = db.execute("SELECT clinic FROM calls WHERE id=%s AND doctor_choice='named'", (turn.call_id,)).fetchone()
+            other = next((r for r in rows if chosen and r[0] == chosen[0] and memo.get("listed_now")
+                          and chosen[0] not in memo["listed_now"]), None) if ctx.purpose == "book" else None
+            if other:
+                suffix.append(f"आपकी बुकिंग अभी {doctor_name(other, language)} के साथ है, जब आप तैयार हों, हम आगे बढ़ सकते हैं।" if hi(language) else
+                              f"Your booking is still with {doctor_name(other, language)}, and we can carry on whenever you're ready.")
+            else:
+                suffix.append("जब आप तैयार हों, हम आगे बढ़ सकते हैं।" if hi(language) else
+                              "Whenever you're ready, we can carry on with the booking." if ctx.purpose == "book" else
+                              "Whenever you're ready, we can carry on.")
         state.record(nudged=True)
         if ctx.field == "phone":
             state.record(expects="resume_enquiry")
@@ -1825,7 +2161,13 @@ def handle(db, turn, words, language, previous, offered, screen):
     if screen == "clinical" and suffering:
         suffix.append(say("advice", language))
     listed_now = memo.get("listed_now") or []
-    if (answered_kinds == {"directory"} and not ctx.active and not ctx.declined and listed_now
+    lately = state.recent(db, turn.call_id)[:4]
+    # asked once about a doctor, not after every answer; and never on top of "I don't have that detail"
+    asked_already = any(row.get("invited") == listed_now or (row.get("plan_last") or {}).get("clinics") == listed_now
+                        for row in lately) or any(
+        g.prop == "about" and g.outcome != "answered" for g in plan.goals)
+    if (answered_kinds == {"directory"} and not ctx.active and not ctx.declined and listed_now and not asked_already
+            and not lines[-1].endswith("?")
             and set(suffix) <= {say("advice", language)}):
         by_id = {row[0]: row for row in rows}
         if len(listed_now) == 1:
@@ -1834,7 +2176,7 @@ def handle(db, turn, words, language, previous, offered, screen):
                               be="are" if pron(row) == "they" else "is"))
         else:
             suffix.append(say("next_times", language))
-        state.record(expects="public_times")
+        state.record(expects="public_times", invited=listed_now)
     if (memo.get("slot_free") and not ctx.active and not ctx.declined and not suffix
             and kinds <= {"availability", "remember", "correct"}):
         suffix.append(say("offer_slot_one" if memo.get("slot_single") else "offer_slot", language))
@@ -1848,7 +2190,7 @@ def handle(db, turn, words, language, previous, offered, screen):
                     suffix.append(say("missed", language))
     body = unrepeated(" ".join(dict.fromkeys(prefix + lines + suffix)))
     if (not body.rstrip().endswith("?") and screen != "clinical" and not ctx.active and not offered and not open_step
-            and len(body) < 220
+            and len(body) < 220 and not (any(g.prop == "about" for g in plan.goals) and any(r.get("doctor_told") for r in lately))
             and not any(g.detail == "hospital schedule not current" for g in plan.goals)
             and all(g.outcome in {"answered", "partial", "stored", "unavailable", "blocked"} for g in plan.goals)):
         body += " " + CLOSERS[memo["turn_no"] % len(CLOSERS)][hi(language)]

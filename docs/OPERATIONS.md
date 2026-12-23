@@ -186,6 +186,15 @@ These are on by default. Each is covered by tests; none is a measured capacity f
   "delivered" or "failed" only when the hospital reports what its SMS gateway said (`GET /messages/{id}` on the hospital
   API; the gateway posts receipts to `/messages/{id}/delivery`). A hospital outage is retried 1, 5, 15 and 60 minutes
   later; after 5 tries the message is marked failed for staff to see. A message the hospital refuses fails at once.
+- **Sending real texts.** Set `SMS_GATEWAY_URL` (https only) and `SMS_GATEWAY_TOKEN` on the hospital service and every
+  queued text, including the one-time codes, is posted to the hospital's SMS company as `{"id", "to", "text"}`
+  (`services/hospital/sms.py`). Most companies need a small adapter for their own field names. Each text is sent once,
+  retried up to five times if the company does not answer, and dropped when it is a day old (five minutes for a code).
+  Left empty, as in the demo, texts stay on the Messages screen. Tested against a stand-in company, not a real one.
+- **When a booking's answer is lost.** The caller hears that it is not confirmed yet and is asked whether to try again;
+  a second try uses the first try's key, so it can never book twice. If they hang up, a background check asks the
+  hospital: a visit that was made is confirmed by text, and one that was not puts "Call them back" in front of staff.
+  `tests/faults` breaks the connection in thirteen scenarios and compares both databases.
 - **The model's time budget.** The default `MODEL_TURN_SECONDS` budget is 14 seconds including ordinary
   dispatch time. Identical in-flight intent prompts can share one classification. Each caller still has
   a separate safety check, deadline, confirmation and transaction. Screens can wait beyond
@@ -285,7 +294,7 @@ several API hosts share one database or the connection count nears the role limi
 
 Not done yet, and needed before real patient data: HTTPS for the staff desk, caller page and phone bridge; removing
 `DEV_NO_PASSWORD` from `compose.override.yaml`; encrypting the backup folder; a proxy that forwards caller addresses
-(for per-address limits); an SMS gateway sending the hospital's messages and reporting delivery; and agreements with
+(for per-address limits); a contract with an SMS company (the sending side is ready, see "Sending real texts"); and agreements with
 the speech, phone and hosting providers. docs/TECHNICAL_AUDIT.md lists the rest.
 
 ## Staff accounts and consent

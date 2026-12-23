@@ -188,7 +188,7 @@ def follow_up(db, turn, text, language, offered, previous):
         db.execute("""UPDATE calls SET offered=NULL, slot_choices=NULL, offer_expires_at=NULL,
             clinic=coalesce((SELECT id FROM clinics WHERE active AND source='hospital' ORDER BY his_doctor LIMIT 1),
                             (SELECT id FROM clinics WHERE active AND id='general'),clinic),
-            doctor_choice=NULL, preferred_date=NULL, period='any', slots_asked=false, wants_day=NULL
+            doctor_choice=NULL, preferred_date=NULL, wanted_time=NULL, period='any', slots_asked=false, wants_day=NULL
             WHERE id=%s""", (call,))
         return RESET_REPLY
     if repeat and previous:

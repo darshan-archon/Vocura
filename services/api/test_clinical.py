@@ -6,8 +6,8 @@ from routing import handoff_reason
 from test_audit import kinds
 from test_escalation import ReceptionApiCase
 
-DEFLECTION_HI = "मैं फ़ोन पर चिकित्सा सलाह नहीं दे सकती, लेकिन मैंने हमारे क्लिनिकल स्टाफ से आपकी मदद करने को कहा है।"
-DEFLECTION = "I can't give medical advice over the phone, but I've asked our clinical staff to help you."
+DEFLECTION_HI = "मैं फ़ोन पर चिकित्सा सलाह नहीं दे सकती, लेकिन मैंने हमारे क्लिनिकल स्टाफ से आपकी मदद करने को कहा है। आपात स्थिति हो तो 112 पर कॉल करें।"
+DEFLECTION = "I can't give medical advice over the phone, but I've asked our clinical staff to help you. If it is an emergency, call 112."
 CLINICAL = "Clinical question for staff"
 ASKS = {
     "en-IN": ["What does my report mean?", "Which tablet should I take for my headache?", "Should I double my dose?", "What do I have?",

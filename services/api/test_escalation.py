@@ -130,7 +130,7 @@ class EscalationTests(ReceptionApiCase):
         self.turn("A human please")
         self.assert_paused("Caller requested staff")
         self.intent.return_value = "staff"
-        self.assertEqual(self.turn("Something is very wrong"), "")
+        self.assertIn("it is urgent", self.turn("Something is very wrong"))      # raised, and they are told so
         self.assert_paused()
 
     def test_numeric_verification_stays_local(self):
