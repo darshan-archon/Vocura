@@ -5,6 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import booking_check
+import hindi
 import call_summary
 import hospital_link
 import main
@@ -39,6 +40,50 @@ class BookingCheckTests(ConnectedCase):
     def offer(self):
         self.turn("Book an appointment with Dr Neha Shah")
         self.assertIsNotNone(self.offered()[1])
+
+    def test_questions_about_the_visit_just_booked_need_no_number(self):
+        self.new_call()
+        self.intent.return_value = "other"
+        self.assertNotIn("You will see", self.turn("what time is my appointment?"))      # nothing booked yet: the usual checks
+        self.new_call()
+        self.offer()
+        self.turn("yes confirm")
+        for asks in ("What time is my appointment?", "when should I come?", "which doctor is it with?", "मुझे कब आना है?", "अपॉइंटमेंट कितने बजे है?",
+                     "sorry, what day was that?", "and what date is my appointment?", "किस तारीख को आना है?"):
+            self.assertIn("You will see Dr Neha Shah on", self.turn(asks), asks)
+        for other in ("when does the pharmacy open?", "which doctor is good for my knee?", "what day is it today?", "when is my son's appointment?"):
+            self.assertNotIn("You will see", self.turn(other), other)
+        self.new_call()
+        self.turn("it's for my mother")
+        self.offer()
+        self.turn("yes confirm")
+        self.assertIn("You will see Dr Neha Shah on", self.turn("when is my mother's appointment?"))
+
+    def booked_call(self):
+        self.new_call()
+        self.intent.return_value = "other"
+        self.offer()
+        self.assertIn("is confirmed", self.turn("yes confirm"))
+
+    def test_a_goodbye_never_makes_a_booked_visit_sound_dropped(self):
+        self.booked_call()
+        self.turn("cancel my appointment")
+        self.assertIn("nothing has been changed", self.turn("no thanks, bye"))
+
+    def test_a_second_visit_on_the_call_is_never_answered_as_booked(self):
+        for asks in ("I want to book another appointment with Dr Anil Rao", "also book my son with Dr Kavita Iyer", "book me with Dr Anil Rao too",
+                     "एक और अपॉइंटमेंट चाहिए", "मेरे बेटे को भी दिखाना है", "Dr Anil Rao ke saath appointment chahiye", "I need an appointment"):
+            self.booked_call()
+            self.intent.return_value = "book"
+            reply = self.turn(asks)
+            self.assertIn("I can book one visit on each call, so I have asked a staff member", reply, asks)
+            self.assertIn("stays as it is", reply)
+            self.assertNotIn("इस उत्तर", hindi.localize(reply))
+            self.assertTrue(self.db.execute("SELECT paused FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
+        for again in ("yes book it", "ok book that", "please book"):
+            self.booked_call()
+            self.intent.return_value = "book"
+            self.assertIn("You will see Dr Neha Shah on", self.turn(again), again)
 
     def lose(self, *, written):
         """A "yes" whose answer never arrives. Returns what the voice line then reads out."""

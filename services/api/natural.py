@@ -244,11 +244,19 @@ def routine_booking(words):
     return bool(tokens) and all(t in ROUTINE_VOCAB for t in tokens) and any(t in BOOKING_SIGNAL for t in tokens)
 
 
+# What follows "doctor" when no name does: "doctor ko dikhana hai", "डॉक्टर से मिलना है", "a doctor who sees children"
+AFTER_DOCTOR = frozenset(spelling(w) for w in """ko se ke ka ki ne hai hain ho hoga honge chahiye chaiye kaun kab kahan kahaan aaj kal hi bhi sahab saab
+sahib ji ya aur mil milega milenge milna dikhana dekhte baithte aate karte who whom that which is are was for in at on of to from with about here there
+please can could will would should today tomorrow now or and but first soon again if because since any either not
+को से के का की ने है हैं हो होगा होंगे चाहिए कौन कब कहाँ कहां आज कल ही भी साहब जी या और मिल मिलेगा मिलेंगे मिलना दिखाना देखते बैठते आते करते""".split())
+
+
 def unknown_doctor(words, matches):
     """A 'dr <name>' whose name is not one of the named clinics' doctors ("dr smith"); 'dr tomorrow' is not a name."""
     known = {word for row in matches for word in spelling(row[2].lower()).replace("doctor ", "").replace("dr ", "").split()}
-    for name in re.findall(r"\bdr (\w+)", fold(words)):
-        if name not in ROUTINE_VOCAB and name not in known:
+    # \w leaves out the Hindi vowel signs: "को" was read as "क" and taken for a name
+    for name in re.findall(r"\bdr ([\w\u0900-\u0963]+)", fold(words)):
+        if name not in ROUTINE_VOCAB and name not in known and name not in AFTER_DOCTOR:
             return True
     return False
 
@@ -317,7 +325,63 @@ SCHEDULE.update({"टुमारो": "tomorrow", "टुमॉरो": "tomorr
                  "आफ्टरनुन": "afternoon"})
 
 
+_DAY = (r"(?:day after tomorrow|tomorrow|today|parson|kal|aaj|" + spelling("परसों|कल|आज") + "|" + "|".join(WEEKDAYS) +
+        r"|\d{1,2}(?:st|nd|rd|th))")
+_HALF = r"(?:mornings?|afternoons?|evenings?|noon|subah|shaam|dopahar|" + spelling("सुबह|मॉर्निंग|दोपहर|शाम") + ")"
+_L, _R = r"(?<![\w\u0900-\u0963])", r"(?![\w\u0900-\u0963])"
+_UNIT = rf"(?:{_DAY}s?(?: {_HALF})?|{_HALF})"
+RULED_OUT = re.compile(
+    # "not tomorrow", but not "why not tomorrow?"
+    rf"{_L}(?<!why )(?<!if )not (?:(?:on|for|in|this|by|the) )*(?P<a>{_UNIT}){_R}|"
+    # "I can't come tomorrow", but not "I can't make it, tomorrow is better"
+    rf"{_L}(?:can't|cannot|can not|won't|couldn't|don't want|do not want|not able to|unable to)(?: (?!wait|if|but|and|so|is|are|then)[a-z']+){{0,4}}? "
+    rf"(?:(?:on|in|the|this) )*(?P<b>{_UNIT}){_R}(?! (?:is|would|will|works?|suits?|please|instead|better|maybe|may|might|could)\b)|"
+    # "tomorrow doesn't work", "mornings are difficult"
+    rf"{_L}(?P<c>{_UNIT}) (?:isn't|is not|doesn't|does not|won't|will not|don't|do not|are not|aren't|(?:is|are) (?:no good|not|bad|difficult|hard|busy|tough|too \w+)){_R}|"
+    # "I'm busy tomorrow"
+    rf"{_L}(?:i'm|i am|we're|we are|i'll be|i will be|we'll be|he's|she's|they're) (?:busy|away|out|travelling|traveling|working|not free|not available|not around|not here) "
+    rf"(?:(?:on|in|the|this) )*(?P<e>{_UNIT}){_R}|"
+    # "कल नहीं", "kal nahi", "सोमवार को मुश्किल है"
+    rf"{_L}(?P<d>{_UNIT}) (?:(?:ko|ke din|mein|me|wala|to|" + spelling("को|के दिन|में|वाला|तो") + r") )*(?:nahi|nahin|mat|mushkil|" + spelling("नहीं|नही|मत|मुश्किल") + rf"){_R}")
+_ASKS = re.compile(r"\?|(?<![\w\u0900-\u0963])(?:kya|" + spelling("क्या") + r")(?![\w\u0900-\u0963])")
+
+
+def set_aside(words):
+    """(what is left, what was ruled out): "not tomorrow, on Friday" leaves Friday, "शाम नहीं, सुबह" leaves the morning.
+    Whichever day came first used to win, so the very day a caller had turned down was looked up again."""
+    text = " ".join(SCHEDULE.get(w, w) for w in fold(words).split())
+    out = []
+
+    def drop(m):
+        unit = m["a"] or m["b"] or m["c"] or m["d"] or m["e"]
+        out.append(unit)
+        return " | "
+    left = RULED_OUT.sub(drop, text)
+    if out and _ASKS.search(text) and not re.search(_L + _UNIT + _R, left) and not re.search(r"\bnot\b|n't\b", text):
+        return text, []                 # "कल नहीं है क्या?" asks whether there is a time tomorrow
+    if out and re.search(_L + _HALF + _R, left) and not re.search(_L + _DAY + _R, left):
+        for unit in out:                # "कल शाम नहीं, सुबह": still tomorrow
+            day = re.match(_DAY, unit)
+            if day and day[0] != unit:
+                left = f"{day[0]} {left}"
+    return " ".join(left.replace("|", " ").split()), out
+
+
+def names_a_time(text):
+    return bool(re.search(_L + _UNIT + _R, text))
+
+
 def when(words, today):
+    """The day and half of the day asked for, whatever else was turned down in the same breath."""
+    left, out = set_aside(words)
+    if out:
+        found = _when(left, today)
+        if any(found):
+            return found
+    return _when(words, today)
+
+
+def _when(words, today):
     """(day, period) a booking request names: a date, today/tomorrow/day after tomorrow/a weekday, and morning/afternoon.
     A clock time ("at 4 pm") settles the half of the day too; the time itself is spoken_time.clock."""
     text = " ".join(SCHEDULE.get(w, w) for w in fold(words).split())

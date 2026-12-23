@@ -90,7 +90,10 @@ class VisitTests(VisitCase):
         self.assertIn("0 patients ahead", self.turn("queue status"))
 
     def test_reminder_status_survives_verification_and_check_in(self):
-        self.assertIn("pending", self.verify("What is my reminder status?"))
+        # tomorrow's visit is due its reminder at once: the sender may already have run while the caller was being verified
+        self.assertRegex(self.verify("What is my reminder status?"), "Your reminder is (?:pending|in your messages)")
+        self.db.execute("UPDATE visit_messages SET delivered_at=NULL WHERE ref=%s AND kind='Reminder'", (self.ref,))
+        self.assertIn("pending", self.turn("reminder status"))
         self.db.execute("UPDATE visit_messages SET delivered_at=now() WHERE ref=%s AND kind='Reminder'",(self.ref,))
         self.assertIn("in your messages",self.turn("reminder status"))
         self.check_in()

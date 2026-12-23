@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 import hospital_link
 from hospital_fake import Hospital
+import orchestrator
 from main import app
 
 SERVICE = {"X-Service-Token": os.environ.get("SERVICE_TOKEN", "")}
@@ -119,8 +120,11 @@ class CatalogueTests(ConnectedCase):
 
     def test_an_unknown_doctor_hears_the_departments(self):
         self.new_call()
-        self.assertEqual(self.turn("book an appointment with dr smith"),
-                         "Which department would you like: General Medicine or Ophthalmology?")
+        reply = self.turn("book an appointment with dr smith")
+        if orchestrator.enabled():        # says so, instead of asking for a department as if no name had been given
+            self.assertEqual(reply, "I can't find a Dr Smith here. What is the problem, or which department do you need?")
+        else:
+            self.assertEqual(reply, "Which department would you like: General Medicine or Ophthalmology?")
 
 
 class BookingTests(ConnectedCase):

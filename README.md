@@ -73,11 +73,13 @@ Last full run, 23 December 2026:
 
 | What | Result |
 |---|---|
-| API tests | 1,067 on each of the two conversation engines, all pass |
-| Voice service tests | 167, all pass |
-| Hospital service tests | 65, all pass |
+| API tests | 1,171 on each of the two conversation engines, all pass |
+| Voice service tests | 179, all pass |
+| Hospital service tests | 69, all pass |
 | Browser tests of the patient page and the desk | all pass |
-| 50 callers at once, each booking a visit | 50 booked, no time given twice, half of the replies within 0.15 s |
+| 50 callers at once, each booking a visit | 50 booked, no time given twice, half of the replies within 0.26 s |
+| Five spoken calls at once in a noisy room (computer-made voices) | four booked, the emergency reached staff in 4.1 s |
+| The hospital's system failing during a booking | 13 of 13 cases right |
 
 The 50 callers were scripts that typed, not people speaking. [What was tested](docs/EVIDENCE.md) says what each number does
 and does not show.

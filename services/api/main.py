@@ -1291,6 +1291,9 @@ def request_handoff(db, call_id, reason):
         return "I have requested a staff member. Please stay on the call. If it is an emergency, call 112."
     if reason == booking_check.NO_ANSWER:
         return booking_check.STILL_UNCLEAR
+    if reason == hospital_desk.ANOTHER_VISIT:
+        return (("The visit you booked stays as it is. " if booking_check.visit(db, call_id) else "")
+                + "I can book one visit on each call, so I have asked a staff member to help you with the next one. Please stay on the call.")
     if reason == BOOKING_SWITCHED_OFF:
         return "I cannot book appointments by phone right now. I have asked a staff member to take your call. Please stay on the line."
     return "I have requested a staff member. Please stay on the call."
@@ -1446,6 +1449,12 @@ HEARING_ACK = frozenset({
 
 
 def hearing_reply(db, turn, words, offered, language, previous, review):
+    if orchestrator.enabled() and (clean(turn.text) in HEARING_ACK or steps.only_agrees(turn.text)):
+        row = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s", (turn.call_id,)).fetchone()
+        again = (conversation.repeat_selection(db, turn.call_id, offered) if offered else
+                 hospital_desk.REASK.get(row[0]) if row else None)
+        if again:
+            return "Thank you. " + again
     if clean(turn.text) in HEARING_ACK:
         # Repeat only a fixed digit prompt, never a prior reply with patient data.
         for prompt in (VERIFY,) + hospital_desk.DIGIT_PROMPTS:
@@ -1721,7 +1730,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and hearing_check:
         if reason or HUMAN.search(words):
             return request_handoff(db, turn.call_id, reason or "Caller requested staff")
-        return hearing_reply(db, turn, words, offered, language, previous, review)
+        if not orchestrator.enabled() or review or not steps.answers_us(db, turn.call_id, turn.text, offered):
+            return hearing_reply(db, turn, words, offered, language, previous, review)
+        hearing_check = False       # they answered the question itself: go on with it, through the usual safety checks
     if not paused and KEEP_VISIT.fullmatch(clean(turn.text)):
         # Withdraw only a pending cancellation on this call. No hospital
         # mutation, identity lookup or disclosure of an appointment's status.
@@ -1745,10 +1756,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return conversation.repeat_selection(db, turn.call_id, offered)
         if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
             question = hospital_desk.turn(db, turn, "repeat", language, request_handoff)
-            return "I stopped speaking. " + question
+            return conversation.CUT_OFF + question
         if orchestrator.enabled() and hospital_link.connected():
             if line := steps.say_again(db, turn, offered, previous, language):
                 return line
+            # "हाँ" over the confirmation itself: they cut off the day and the time, so that is what they hear again
+            if line := "is confirmed" in previous and booking_check.visit(db, turn.call_id):
+                return "Yes, it is booked. " + line
         return conversation.INTERRUPTED
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.
@@ -2375,7 +2389,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         desk = hospital_desk.turn(db, turn, words, language, request_handoff)
         if desk is hospital_desk.READY:
             follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language, continuing=True)
-            return hospital_desk.greeting(db, turn.call_id) + " " + follow
+            return hospital_desk.greeting(db, turn.call_id) + " " + hospital_desk.already_booked(db, turn.call_id) + follow
         if desk is not None:
             return desk
         linked = mode = None
@@ -2403,10 +2417,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     resumed = db.execute("SELECT call_id FROM intake WHERE handling_call=%s", (turn.call_id,)).fetchone()
     owner = db.execute("SELECT origin_call FROM demo_patients WHERE patient_no=%s FOR UPDATE",(linked,)).fetchone()[0] if linked else resumed[0] if resumed else turn.call_id
     existing = db.execute("SELECT ref,cancelled_at FROM bookings WHERE call_id=%s", (owner,)).fetchone()
+    if existing and connected and hospital_desk.another_visit(db, owner, turn.text):
+        raise hospital_desk.SecondVisit
     if existing and existing[1]:
         return "This appointment was cancelled."
     if existing:
-        return "Your appointment is booked. Your reference is " + existing[0] + "."
+        visit = connected and booking_check.visit(db, turn.call_id)
+        return "Your appointment is booked. " + (visit or "Your reference is " + existing[0] + ".")
     waitlist.refresh(db)
     clinic, day, period, options, valid, heard, visit_type = db.execute("""SELECT clinic,preferred_date,period,
         slot_choices,offer_expires_at>clock_timestamp(),heard_offer,nullif(intake_reason,'') FROM calls WHERE id=%s""",
@@ -2440,7 +2457,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return (f"Waitlist offer from {department} with {doctor} for {spoken(slot)}. "
                 f"Accept by {expires.astimezone(ZoneInfo('Asia/Kolkata')):%I:%M %p} India time. "
                 "Say accept waitlist offer or decline waitlist offer.")
-    if connected and intent in {"availability", "book"}:
+    stands = offered and valid and connected and orchestrator.enabled() and steps.adds_nothing(db, turn.text)
+    if connected and intent in {"availability", "book"} and not stands:
         question = select_doctor(db, turn.call_id, preference, availability=bool(availability))
         if question:
             if not availability and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
@@ -2449,7 +2467,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         clinic, day, period = db.execute("SELECT clinic, preferred_date, period FROM calls WHERE id=%s",
                                          (turn.call_id,)).fetchone()
         offered = None
-    elif intent in {"availability", "book"}:
+    elif intent in {"availability", "book"} and not stands:
         db.execute("UPDATE calls SET slots_asked=true WHERE id=%s", (turn.call_id,))
         rows = db.execute("""SELECT id,department,clinician,department_code,clinician_hi FROM clinics WHERE active
             ORDER BY his_doctor NULLS FIRST, id""").fetchall()
@@ -2541,6 +2559,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return conversation.repeat_selection(db, turn.call_id, offered)
     if offered:
         if words not in {"no","no thanks","cancel","never mind"}:
+            again = conversation.repeat_selection(db, turn.call_id, offered) if valid and orchestrator.enabled() else ""
+            if again and again != previous:
+                return again        # not a yes: the same time is read out once more and still needs one
             # An unrecognised correction is not continuing consent.
             db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
                 WHERE id=%s""", (turn.call_id,))
@@ -2836,6 +2857,13 @@ def turn_once(turn, started):
 NAME_STAGES = ("who", "name", "confirm_name")
 
 
+def hears_a_name(stage, language):
+    """Whether the recogniser should spell what comes next as a name (cloud_speech.BothLanguages). "Is that right?" is
+    mostly answered with a yes, and in that mode a Hindi caller's "हाँ, सही है" came back as "Haan. Dermatology.". So a Hindi
+    call listens normally there; if the name was wrong it is asked for again, in the right mode."""
+    return stage in NAME_STAGES and not (stage == "confirm_name" and language == "hi-IN")
+
+
 def voice_controls(db, call, reply, triage, *, recovering=None):
     """Return live controls for a committed turn, including after a dropped HTTP response."""
     language, offered, stage, latest, paused = db.execute("""SELECT c.language, c.offered IS NOT NULL,
@@ -2853,7 +2881,7 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
                 "awaiting_digits":bool(digits and not paused), "triage":bool(triage)}
     if controls["awaiting_digits"] and stage in ("phone","dob","new_dob","code"):
         controls["field"] = stage       # how long to wait for the rest of a number depends on which number it is
-    if stage in NAME_STAGES and not paused:
+    if hears_a_name(stage, language) and not paused:
         controls["asks_name"] = True    # the recogniser spells names differently (cloud_speech.BothLanguages)
     if not paused and not triage:
         mode = dialogue_state.last_mode(db, call)
@@ -2954,7 +2982,8 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         dialogue_state.inherit((prior_meta[0] if prior_meta else None) or {}, turn.text,
                                stage and stage[0] in desk_dialogue.FIELDS)
         number, alone = hospital_desk.number_in(turn.text) if hospital_link.connected() and not state[1] else (None, False)
-        heard = turn
+        meant = conversation.as_said(turn.text)
+        heard = turn if meant == turn.text else turn.model_copy(update={"text": meant})
         if (number and alone and not state[0] and (not stage or stage[0] == "done")
                 and orchestrator.offered_to_book(db, turn.call_id, previous)):
             heard = turn.model_copy(update={"text": "yes, book it"})        # "Would you like me to book that?" "98765 43210"
@@ -2964,7 +2993,10 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             heard = turn.model_copy(update={"text": aside})
         else:
             aside = ""
-        reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
+        try:
+            reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
+        except hospital_desk.SecondVisit:
+            reply = request_handoff(db, turn.call_id, hospital_desk.ANOTHER_VISIT)
         if number and reply:
             reply = hospital_desk.use_number(db, turn.call_id, number, reply, bool(aside))
             if aside:
@@ -3467,13 +3499,13 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
             state["conversational"] = True
         if digits and stage in ("phone","dob","new_dob","code"):
             state["field"] = stage
-        if stage in NAME_STAGES:
+        if hears_a_name(stage, state["language"]):
             state["asks_name"] = True
         return {**state, "awaiting_digits":digits, "cloudAllowed":bool(active and not private and state["phase"] is None)}
 
 
 PRIORITY = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review", "Caller requested staff": "Routine",
-            BOOKING_SWITCHED_OFF: "Routine"}
+            BOOKING_SWITCHED_OFF: "Routine", hospital_desk.ANOTHER_VISIT: "Routine"}
 
 
 @app.get("/api/staff/handoffs")

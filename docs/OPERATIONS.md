@@ -161,6 +161,8 @@ These are on by default. Each is covered by tests; none is a measured capacity f
   `docker compose run --rm -e CONFIRM=yes backup sh /setup/backup.sh restore vocura vocura-<time>.dump`.
 - **Restarts and health checks.** Every long-running service restarts on failure. The API (`/api/health`), the hospital
   (`/health`) and the web server are checked, and each health check also checks the database.
+- **Other people in the room.** The voice service lets through the voice nearest the phone and leaves out people talking
+  behind it. `VOCURA_NEAREST_VOICE=off` turns that off. It costs almost no processor time and downloads nothing.
 - **Waiting in line, for browser and phone callers.** When every reception line is busy (`MAX_ACTIVE_CALLS`, 12) or
   too many calls started this minute (`MAX_CALLS_PER_MINUTE`, 20), the caller waits in line instead of being turned
   away. Lines are handed out one at a time under a database lock, so two API processes never give the same line twice.

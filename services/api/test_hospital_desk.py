@@ -3,12 +3,13 @@ import httpx
 import re
 import unittest
 from unittest.mock import patch
-from datetime import date
+from datetime import date, datetime
 from uuid import uuid4
 
 import hindi
 import hospital_desk
 import hospital_link
+import orchestrator
 from test_hospital_link import SERVICE, ConnectedCase
 
 # These tests run on both conversation engines. Where the two rightly say or keep something differently, the test names
@@ -74,8 +75,13 @@ class ParsingTests(unittest.TestCase):
 
     def test_yes_and_no_as_people_say_them(self):
         for said in ("yes that's right", "that is correct", "yes it is", "haan sahi hai", "जी हाँ बिल्कुल सही", "yeah that's it",
-                     "yes move it", "ok"):
+                     "yes book it", "ok"):
             self.assertTrue(hospital_desk.agreed(said), said)
+        # a yes to something else: only the reader of that very question may take it
+        for said in ("yes move it", "yes cancel it", "ok leave it", "haan rehne do", "हाँ रद्द कर दो", "yes keep it"):
+            self.assertFalse(hospital_desk.agreed(said), said)
+        self.assertTrue(hospital_desk.change_consent("move", "yes move it"))
+        self.assertFalse(hospital_desk.change_consent("move", "yes cancel it"))
         for said in ("no that's wrong", "no it is not", "नहीं गलत है", "not right", "no keep it as it is"):
             self.assertTrue(hospital_desk.NO.fullmatch(said), said)
             self.assertFalse(hospital_desk.agreed(said), said)
@@ -90,6 +96,20 @@ class ParsingTests(unittest.TestCase):
             self.assertFalse(hospital_desk.change_consent(other, explicit))
             for unclear in ("yes keep it","yes i think","yes book it","same please","yes do not cancel"):
                 self.assertFalse(hospital_desk.change_consent(operation,unclear))
+
+    def test_agreeing_to_a_change_in_ones_own_words(self):
+        agreeing = {"cancel": ("please cancel it", "yes go ahead and cancel", "हाँ कैंसल कर दीजिए", "हाँ कैंसिल कर दो", "जी हाँ रद्द कर दीजिए",
+                               "haan cancel kar do", "yes that's the one cancel it", "you can cancel it", "yes i want to cancel it",
+                               "हाँ मुझे कैंसल करना है", "हाँ कर दीजिए", "कर दीजिए", "yes that one"),
+                    "move": ("हाँ बदल दीजिए", "हाँ शिफ्ट कर दीजिए", "yes that works", "please move it", "yes please go ahead", "जी बदल दो", "that's fine")}
+        turning_down = {"cancel": ("no don't cancel", "मत करो", "cancel mat karo", "रहने दीजिए", "yes but wait", "कैंसल मत कीजिए", "never mind keep it",
+                                   "is it cancelled", "do you cancel", "yes i can", "cancel the other one", "yes cancel both", "yes move it"),
+                        "move": ("don't move it", "मत बदलो", "leave it", "रहने दो", "keep the old one", "yes but friday", "yes cancel it", "yes friday")}
+        for kind in agreeing:
+            for words in agreeing[kind]:
+                self.assertTrue(hospital_desk.change_consent(kind, words), (kind, words))
+            for words in turning_down[kind]:
+                self.assertFalse(hospital_desk.change_consent(kind, words), (kind, words))
 
     def test_directions_are_not_account_requests(self):
         self.assertIsNone(hospital_desk.purpose_of("where do i pay my bill"))
@@ -1350,7 +1370,7 @@ class VoiceJourneyTests(ConnectedCase):
                 prompt = self.spoken(code)
                 self.assertTrue(prompt["pending_offer"])
                 self.assertEqual(self.spoken("could you please repeat that")["reply"],prompt["reply"])
-                self.assertIn("stopped speaking", self.spoken("yes",interrupted=True)["reply"])
+                self.assertIn("at the same time", self.spoken("yes",interrupted=True)["reply"])
                 self.assertEqual(self.spoken("please repeat")["reply"],prompt["reply"])
                 self.assertEqual(self.hospital.appointments[key]["status"],"booked")
                 self.assertEqual(self.hospital.appointments[key]["slot_id"],slot["id"])
@@ -1377,10 +1397,88 @@ class VoiceJourneyTests(ConnectedCase):
         # "Yes" during an interrupted prompt is not sufficient for a hospital write.
         response = self.client.post("/internal/turn", headers=SERVICE, json={
             "call_id":self.call, "turn_id":str(uuid4()), "text":"yes", "interrupted":True})
-        self.assertIn("stopped speaking", response.json()["reply"])
+        self.assertIn("at the same time", response.json()["reply"])
         self.assertNotEqual(self.hospital.appointments[appointment]["status"], "cancelled")
         self.assertEqual(self.turn("yes"), "Your appointment is cancelled.")
         self.assertEqual(self.hospital.appointments[appointment]["status"], "cancelled")
+
+    def several_visits(self, ask, *doctors):
+        """A caller with one visit per doctor id, verified by the texted code. Returns (what they are then asked, appointment ids)."""
+        patient, phone = self.known_caller()
+        visits, after = [], datetime.min
+        for doctor in doctors:
+            slot = min((s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == doctor and s["starts"] > after),
+                       key=lambda s: s["starts"])
+            after = slot["starts"]
+            visits.append(self.hospital.make(slot["id"], patient, "new", "front desk", None))
+        hospital_link_step()
+        self.new_call(patient=False)
+        self.identify(phone, ask=ask)
+        self.turn("2 april 1985")
+        return self.turn(re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]), visits
+
+    def state_of(self, visits):
+        return [self.hospital.appointments[v]["status"] for v in visits]
+
+    def test_several_visits_are_asked_about_and_only_the_one_named_changes(self):
+        self.intent.return_value = "other"
+        for answer, at in (("the second one", 1), ("the one with Dr Shah", 1), ("दूसरा वाला", 1), ("the last one", 1), ("Dr Anil Rao's", 0)):
+            asked, visits = self.several_visits("cancel my appointment", 1, 3)
+            self.assertTrue(asked.startswith("You have 2 visits coming up. The first is with Dr Anil Rao on"), asked)
+            self.assertIn("The second is with Dr Neha Shah on", asked)
+            self.assertIn(("Dr Anil Rao", "Dr Neha Shah")[at], self.turn(answer), answer)
+            self.assertEqual(self.state_of(visits), ["booked"] * 2)
+            self.assertEqual(self.turn("yes"), "Your appointment is cancelled.")
+            self.assertEqual(self.state_of(visits)[at], "cancelled")
+            self.assertEqual(self.state_of(visits)[1 - at], "booked")
+
+    def test_the_visit_named_in_the_request_needs_no_question(self):
+        self.intent.return_value = "other"
+        asked, visits = self.several_visits("cancel my appointment with Dr Neha Shah", 1, 3)
+        self.assertTrue(asked.startswith("Shall I cancel your appointment with Dr Neha Shah on"), asked)
+        asked, visits = self.several_visits("move my appointment with Dr Anil Rao to the afternoon", 1, 3)
+        self.assertTrue(asked.startswith("Your appointment with Dr Anil Rao is on"), asked)
+        self.assertIn("moved to", self.turn("yes"))
+        self.assertEqual(self.state_of(visits), ["booked"] * 2)
+        now = self.hospital.slots[self.hospital.appointments[visits[0]]["slot_id"]]["starts"]
+        # the older engine reads out the patient's next visit instead, which is another one here
+        expected = f"You will see Dr Anil Rao on {now:%A %B %d}" if orchestrator.enabled() else "Your next appointment is with"
+        self.assertIn(expected, self.turn("what time is my appointment now?"))
+
+    def test_words_at_the_code_question_use_up_no_try(self):
+        self.intent.return_value = "other"
+        patient, phone = self.known_caller()
+        slot = next(s for s in self.hospital.slots.values() if s["status"] == "open")
+        visit = self.hospital.make(slot["id"], patient, "new", "front desk", None)
+        hospital_link_step()
+        self.new_call(patient=False)
+        self.identify(phone, ask="cancel my appointment")
+        self.turn("2 april 1985")
+        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        for said in ("it is on the other phone", "let me look for it", "my son has it", "it did not come"):
+            self.assertNotIn("does not match", self.turn(said), said)
+        self.assertIn("Shall I cancel", self.turn(code))
+        self.assertEqual(self.state_of([visit]), ["booked"])
+
+    def test_an_unclear_answer_to_a_cancellation_is_asked_about_once(self):
+        self.intent.return_value = "other"
+        for answers, end in ((("हाँ, कैंसल कर दीजिए",), "Your appointment is cancelled."), (("the blue folder", "yes"), "Your appointment is cancelled."),
+                             (("no",), "Your appointment is not cancelled."), (("the blue folder", "green one"), "Your appointment is not cancelled.")):
+            asked, visits = self.several_visits("cancel my appointment", 1)
+            self.assertTrue(asked.startswith("Shall I cancel your appointment with Dr Anil Rao on"), asked)
+            for answer in answers[:-1]:
+                self.assertIn("Shall I cancel", self.turn(answer))
+            self.assertEqual(self.turn(answers[-1]), end, answers)
+            self.assertEqual(self.state_of(visits), ["cancelled" if end.endswith("is cancelled.") else "booked"], answers)
+
+    def test_not_saying_which_visit_changes_nothing(self):
+        self.intent.return_value = "other"
+        for answers, end in ((("no, leave it",), "Nothing is changed."), (("yes", "yes"), "staff member"), (("both of them",), "staff member")):
+            asked, visits = self.several_visits("cancel my appointment", 1, 3)
+            for answer in answers:
+                reply = self.turn(answer)
+            self.assertIn(end, reply, answers)
+            self.assertEqual(self.state_of(visits), ["booked"] * 2)
 
     def test_change_expiry_is_checked_inside_the_open_transaction(self):
         patient, phone = self.known_caller()

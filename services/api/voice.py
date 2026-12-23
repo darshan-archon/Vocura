@@ -190,6 +190,19 @@ def questions(text):
     return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if s.endswith("?"))
 
 
+SWAP = {"i": "you", "me": "you", "my": "your", "we": "you", "our": "your", "am": "are", "i'm": "you're", "mine": "yours"}
+
+
+def echoes(text, caller):
+    """The caller's own question handed back to them: "Which doctor will I be seeing?" "Which doctor will you be seeing?"."""
+    if "?" not in caller:
+        return False
+    turned = lambda s: {SWAP.get(w, w) for w in re.findall(r"[a-z']+", s.lower())} - {"so", "and", "the", "a", "please", "okay", "ok"}
+    theirs = [turned(q) for q in questions(caller).split("?") if len(q.split()) >= 4]
+    ours = [turned(q) for q in questions(text).split("?") if len(q.split()) >= 4]
+    return any(len(a & b) >= 0.8 * max(len(a), len(b)) for a in theirs for b in ours)
+
+
 def faithful(text, notes, caller="", talk=""):
     """None when `text` says what `notes` says, else a short reason for the trace."""
     if not text or len(text) > len(notes) * 1.5 + 70:
@@ -213,6 +226,8 @@ def faithful(text, notes, caller="", talk=""):
         return "question"
     if "?" in text and "?" not in notes:
         return "question added"         # "Which department is she from? Dr Mehta is in ...": the caller's own words back at them
+    if echoes(text, caller) and not echoes(notes, caller):
+        return "echo"
     if OUR_OFFER.search(notes) and not OFFERING.search(text):
         return "offer turned round"     # "Would you like me to check when they're free?" became "When are they free?"
     if (asks(text) - asks(notes)) & PERSONAL or asks(questions(notes)) - asks(text):

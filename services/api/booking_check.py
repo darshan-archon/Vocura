@@ -60,6 +60,16 @@ def asked(text):
                 or text.rstrip().endswith("?") or re.search(r"(?:क्या|kya|ना|न|na|नहीं|nahi)(?:$| )", said))
 
 
+def visit(db, call):
+    """"You will see Dr X on ..." for the visit booked on this call, or None."""
+    import main
+    booked = db.execute("""SELECT c.clinician, b.starts FROM bookings b JOIN clinics c ON c.id=b.clinic
+        WHERE b.call_id=%s AND b.cancelled_at IS NULL ORDER BY b.starts DESC LIMIT 1""", (call,)).fetchone() or db.execute(
+        """SELECT k.clinician, h.changed_to FROM hospital_sessions h JOIN calls c ON c.id=h.call_id JOIN clinics k ON k.id=c.clinic
+        WHERE h.call_id=%s AND h.changed_to IS NOT NULL AND h.cancelled IS NOT TRUE""", (call,)).fetchone()     # one they moved
+    return booked and f"You will see {booked[0]} on {main.spoken(booked[1])}."
+
+
 def settle(db, call):
     """("made", ref), ("not made", event) or ("no answer", event) for this call's booking that got no answer; None without one."""
     event = waitlist.unsettled(db, call)
@@ -98,10 +108,8 @@ def answer(db, turn, offered, previous, language, handoff):
         return NOT_MADE + "Shall I look for a time again?"
     if not asks:
         return None
-    booked = db.execute("""SELECT c.clinician, b.starts FROM bookings b JOIN clinics c ON c.id=b.clinic
-        WHERE b.call_id=%s AND b.cancelled_at IS NULL ORDER BY b.starts DESC LIMIT 1""", (call,)).fetchone()
-    if booked:
-        return f"Yes, it is booked. You will see {booked[0]} on {main.spoken(booked[1])}."
+    if line := visit(db, call):
+        return "Yes, it is booked. " + line
     if offered and main.offer_open(db, call):
         return "Not yet. " + conversation.repeat_selection(db, call, offered)
     question = steps.say_again(db, turn, offered, previous, language)

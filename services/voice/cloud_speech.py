@@ -8,6 +8,7 @@ The voice is the same speaker in both languages. If the newer voice model is ref
 if a key runs out of credit the next key does, without dropping the call.
 """
 import logging
+import re
 
 from livekit.agents import stt, tts
 from livekit.plugins import sarvam
@@ -22,6 +23,20 @@ SPEECH_RATE = 22050
 def hospital_words(names=()):
     """Names the recogniser should expect. Kept short: a long list starts to replace ordinary words."""
     return list(dict.fromkeys(n for n in names if n and len(n) <= 64))[:24]
+
+
+RUN = re.compile(r"(?:(?:and|or|और|या)\s+)?(?:(?:dr|doctor|डॉ|डॉक्टर)\.?\s*)?", re.I)
+
+
+def without_hints(text, names):
+    """The recogniser sometimes writes down the list of names it was given in place of what was said: "By the way,
+    Dr Anil Rao, Dr Farah Qureshi, Dr Kavita Iyer ...". Nobody says three full names in a row: that part is taken out."""
+    known = "|".join(sorted({re.escape(re.sub(r"^(?:dr|doctor)\.?\s+", "", n, flags=re.I)) for n in names if n}, key=len, reverse=True))
+    if not known:
+        return text
+    one = RUN.pattern + f"(?:{known})"
+    rest, found = re.subn(rf"{one}(?:[\s,.;]+{one}){{2,}}[\s,.;]*", " ", text, flags=re.I)
+    return " ".join(rest.split()) if found else text
 
 
 class Voices:

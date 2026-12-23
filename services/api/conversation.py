@@ -242,7 +242,8 @@ def follow_up(db, turn, text, language, offered, previous):
     return result + " " + offer_terms(db, call) + "Say yes confirm to book this slot."
 
 
-INTERRUPTED = "I stopped speaking. Please tell me what you would like to do."
+CUT_OFF = "Sorry, we spoke at the same time. "
+INTERRUPTED = CUT_OFF + "What would you like to do?"
 
 
 def repeat_selection(db, call, offered):
@@ -336,6 +337,36 @@ _DIRECT_STAFF = re.compile(
 
 def direct_staff(text):
     return _DIRECT_STAFF.fullmatch(text) is not None
+
+
+LEAD_IN = re.compile(r"^\W*(?:(?:by the way|u+m+|u+h+|h+m+|listen|one (?:more|other|last|quick) (?:thing|question)|(?:just )?(?:one|a|a quick|a small) question|"
+                     r"suniye|ek (?:aur )?baat(?: batai?ye)?|वैसे|सुनिए|एक (?:और )?बात(?: बताइए)?)\s*[.,…!:।-]+\s*)+(?=\S+\s+\S)", re.I)
+
+
+# In a Hindi sentence the recogniser writes everyday English words in English letters: "दूसरा वाला time book कर दो",
+# "कल नहीं, Friday को". Everything that reads Hindi here knows them in Hindi letters. Only words of arranging a visit are
+# listed: names and anything about health are left exactly as they came.
+IN_HINDI = {en: hi for line in """doctor डॉक्टर|doctors डॉक्टर|appointment अपॉइंटमेंट|appointments अपॉइंटमेंट|book बुक|booking बुकिंग|confirm कन्फर्म|cancel कैंसल
+change चेंज|time टाइम|slot स्लॉट|number नंबर|phone फोन|mobile मोबाइल|morning सुबह|afternoon दोपहर|evening शाम|tomorrow कल|today आज|monday सोमवार
+tuesday मंगलवार|wednesday बुधवार|thursday गुरुवार|friday शुक्रवार|saturday शनिवार|sunday रविवार|first पहला|second दूसरा|third तीसरा|ok ठीक है|okay ठीक है
+yes हाँ|please प्लीज़|fees फीस|fee फीस|parking पार्किंग|pharmacy फार्मेसी|canteen कैंटीन|lift लिफ्ट|report रिपोर्ट|reports रिपोर्ट|department विभाग""".splitlines()
+            for en, hi in (pair.split(" ", 1) for pair in line.split("|"))}
+
+
+def one_script(text):
+    if not re.search(r"[\u0900-\u0963]", text):
+        return text
+    text = re.sub(r"\b[Dd]r\b(?=\s+[\u0900-\u0963])", "डॉक्टर", text)        # "Dr को", not "Dr Vikram Singh को"
+    return re.sub(r"\b(?<![-'])[A-Za-z]+\b(?!['-])", lambda m: IN_HINDI.get(m[0].lower(), m[0]), text)
+
+
+def as_said(text):
+    """The caller's words as they were meant. The recogniser writes "Dr." and a full stop there is not the end of a
+    sentence: "मुझे माँ के घुटने के लिए Dr. को दिखाना है" was cut in two and the knee was lost. It also writes a pause as a
+    full stop: "By the way. Which doctor will I be seeing?" is one question."""
+    text = re.sub(r"\s*[।॥]\s*", ". ", text).strip()      # the Hindi full stop was read as part of the word before it: "दीजिए।"
+    text = re.sub(r"\b(Dr|Mr|Mrs|Ms|Prof|dr|mr|mrs|ms|prof)\.(?=\s|$)", r"\1", text)
+    return one_script(LEAD_IN.sub("", text))
 
 
 def inline_language(text):

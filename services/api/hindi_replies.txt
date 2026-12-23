@@ -207,6 +207,16 @@ Thank you, {name}. | धन्यवाद, {name}।
 Your record is found. | आपका रिकॉर्ड मिल गया है।
 For your security, I have sent a six digit code to the mobile number on the patient's record. | आपकी सुरक्षा के लिए, मैंने मरीज के रिकॉर्ड वाले मोबाइल नंबर पर छह अंकों का कोड भेजा है।
 You have no upcoming appointments. | आपका कोई आने वाला अपॉइंटमेंट नहीं है।
+The visit you booked stays as it is. | आपका बुक किया हुआ अपॉइंटमेंट वैसा ही रहेगा।
+I can book one visit on each call, so I have asked a staff member to help you with the next one. | एक कॉल पर मैं एक ही अपॉइंटमेंट बुक कर सकती हूँ, इसलिए अगले के लिए मैंने स्टाफ के कर्मचारी को बुलाया है।
+You have {count} visits coming up. | आपके {count} अपॉइंटमेंट आने वाले हैं।
+The first is with {doctor} on {slot} India time. | पहला {doctor} के साथ {slot} का है।
+The second is with {doctor} on {slot} India time. | दूसरा {doctor} के साथ {slot} का है।
+The third is with {doctor} on {slot} India time. | तीसरा {doctor} के साथ {slot} का है।
+The fourth is with {doctor} on {slot} India time. | चौथा {doctor} के साथ {slot} का है।
+Which one do you mean? | इनमें से कौन सा?
+I'm not sure which one. | मैं समझ नहीं पाई कि कौन सा।
+Nothing is changed. | कुछ नहीं बदला गया है।
 You have no upcoming appointment to change. | बदलने के लिए आपका कोई आने वाला अपॉइंटमेंट नहीं है।
 You have {count} more after that. | उसके बाद आपके {count} और अपॉइंटमेंट हैं।
 Your next appointment is with {doctor}, {clinic}, on {slot} India time. | आपका अगला अपॉइंटमेंट {clinic} में {doctor} के साथ {slot} भारतीय समय पर है।
@@ -587,3 +597,22 @@ Yes, it is booked. | हाँ, बुक हो गया है।
 I have told the staff that it is urgent. | मैंने स्टाफ को बता दिया है कि यह ज़रूरी है।
 I'm still here. | मैं यहीं हूँ।
 A staff member has been asked to join this call, and they can see what you have told me. | स्टाफ को इस कॉल पर आने के लिए कहा गया है, और आपने जो बताया है वह उन्हें दिख रहा है।
+There is already a visit booked with {doctor} on {slot} India time. | {doctor} के साथ {slot} का अपॉइंटमेंट पहले से बुक है।
+Sorry, we spoke at the same time. | माफ़ कीजिए, हम दोनों एक साथ बोल पड़े।
+What would you like to do? | बताइए, आप क्या करना चाहेंगे?
+I can't find a Dr {name} here. | इस नाम के डॉक्टर यहाँ नहीं हैं।
+What is the problem, or which department do you need? | क्या तकलीफ़ है, या किस विभाग में दिखाना है?
+Would you like to book with them? | क्या मैं उनसे समय ले दूँ?
+Sorry, I am getting a lot at once. | माफ़ कीजिए, एक साथ बहुत सारी बातें आ रही हैं।
+Please say that again, one request at a time. | कृपया एक-एक करके फिर से बताइए।
+Please confirm the offered time separately to book. | बुक करने के लिए कृपया बताए गए समय के लिए अलग से हाँ कहिए।
+Please repeat your request. | कृपया अपनी बात फिर से बताइए।
+Is that the doctor you want to see? | क्या आप इन्हीं डॉक्टर को दिखाना चाहते हैं?
+For registration, please say the patient's name without a title. | रजिस्ट्रेशन के लिए मरीज़ का नाम बताइए, आगे डॉक्टर या श्री लगाए बिना।
+Which doctor would you like? | आप किस डॉक्टर को दिखाना चाहेंगे?
+I have cleared the offer. | मैंने वह समय छोड़ दिया है।
+Staff have not recorded that status yet. | स्टाफ ने अभी यह जानकारी दर्ज नहीं की है।
+Your previous offer is still available. | पहले बताया गया समय अब भी खाली है।
+I have asked hospital staff to join this call. | मैंने अस्पताल के स्टाफ से इस कॉल पर आने को कहा है।
+If you need urgent help, hang up and dial 112 now. | अगर तुरंत मदद चाहिए, तो फोन रखकर अभी 112 पर कॉल करें।
+If this is an emergency, hang up and dial 112 now. | अगर यह इमरजेंसी है, तो फोन रखकर अभी 112 पर कॉल करें।

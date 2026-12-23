@@ -16,6 +16,7 @@ deterministic workflow (main.py, hospital_desk.py), which this module hands back
 from __future__ import annotations
 
 import steps
+import difflib
 import json
 import os
 import re
@@ -220,6 +221,15 @@ TEXT = {
     "bye": ("You're welcome. Take care, goodbye!", "धन्यवाद। अपना ध्यान रखिए, नमस्ते!"),
     "bye_booking": ("No problem, I've left the booking for now. You can call back any time. Take care!",
                     "कोई बात नहीं, मैंने बुकिंग अभी रोक दी है। आप कभी भी दोबारा कॉल कर सकते हैं। अपना ध्यान रखिए!"),
+    "bye_another": ("No problem, I won't book another one. The visit you booked stays as it is. Take care!",
+                    "कोई बात नहीं, मैं दूसरी बुकिंग नहीं कर रही हूँ। आपकी बुक की हुई मुलाकात वैसी ही रहेगी। अपना ध्यान रखिए!"),
+    "decline_another": ("No problem, I won't book another one. The visit you booked stays as it is. Is there anything else I can help with?",
+                        "कोई बात नहीं, मैं दूसरी बुकिंग नहीं कर रही हूँ। आपकी बुक की हुई मुलाकात वैसी ही रहेगी। "
+                        "क्या मैं और किसी चीज़ में मदद कर सकती हूँ?"),
+    "bye_change": ("No problem, nothing has been changed. You can call back any time. Take care!",
+                   "कोई बात नहीं, कुछ भी बदला नहीं गया है। आप कभी भी दोबारा कॉल कर सकते हैं। अपना ध्यान रखिए!"),
+    "decline_change": ("No problem, nothing has been changed. Is there anything else I can help with?",
+                       "कोई बात नहीं, कुछ भी बदला नहीं गया है। क्या मैं और किसी चीज़ में मदद कर सकती हूँ?"),
     "ack_0": ("Is there anything else I can help with?", "क्या मैं किसी और चीज़ में मदद कर सकती हूँ?"),
     "ack_more": ("Sure, what would you like to know?", "जी, बताइए, क्या जानना चाहेंगे?"),
     "ack_1": ("I'm here if you need anything else.", "और कुछ चाहिए हो तो मैं यहीं हूँ।"),
@@ -1248,7 +1258,7 @@ def recheck(plan, memo):
 def social_reply(db, turn, act, ctx, offered, language, previous):
     """Greetings, thanks, goodbyes and "no thanks" answered the way a person at a desk would. None = not social here."""
     import desk_dialogue
-    if offered or ctx.field in PROTECTED:
+    if offered or ctx.field in PROTECTED and not (ctx.field == "code" and act in {"bye", "decline"}):
         return None                       # a slot offer or a digit question: the workflow reads the answer
     if act == "no" and ctx.expects not in {"public_booking", "public_times", "resume_enquiry"}:
         return None                       # a bare "no" means something only against a question we asked
@@ -1265,7 +1275,10 @@ def social_reply(db, turn, act, ctx, offered, language, previous):
     if act in {"bye", "decline"} and ctx.active:
         desk_dialogue.stop_draft(db, turn.call_id, ctx)
         state.record(suspended=False, draft_ended=True)
-        key = "bye_booking" if act == "bye" else "decline_booking"
+        booked = db.execute("SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL", (turn.call_id,)).fetchone()
+        what = ("another" if booked else "booking") if ctx.purpose in (None, "book") else (
+            "change" if ctx.purpose in {"cancel", "reschedule"} else "")       # never "I've left the booking" to someone who has one
+        key = f"{act}_{what}" if what else "bye" if act == "bye" else "decline_0"
     elif act == "greet":
         key = ("greet_nivara" if hospital_name.asked(turn.text)
                else "greet_first" if count <= 1 else "greet_again")
@@ -1398,7 +1411,7 @@ def converse(db, turn, language, previous, kind=""):
         # They asked for a fact and this reply has none to give: it may ask back or say it cannot tell, never state one.
         script_ok = script_ok and all(p.endswith("?") or CANNOT_SAY.search(p) or len(p.split()) <= 3
                                       for p in re.split(r"(?<=[.!?।])\s+", text) if p)
-    ok = (text and len(text) <= 260 and script_ok and not FACTISH.search(text) and not RISKY.search(text)
+    ok = (text and len(text) <= 260 and script_ok and not FACTISH.search(text) and not RISKY.search(text) and not steps.PROMISES.search(text)
           and not re.search(r"\b(?:i am|i'm) (?:a )?(?:human|person|real)\b", text, re.I))
     return (text, "model") if ok else (fallback, "fixed, model text rejected")
 
@@ -1426,6 +1439,8 @@ SINCE = re.compile(
 
 OFFERS_TO_BOOK = re.compile(r"\b(?:book (?:that|it|one|a visit|an appointment|general medicine)|start a booking|find a time)\b[^.?]*\?$|"
                             r"(?:बुक|अपॉइंटमेंट)[^।?]*\?$", re.I)
+# "Would you like me to check when they're free?" "98765 43210": someone who answers with a number wants to come
+OFFERS_TIMES = re.compile(r"\b(?:free|available|times?)\b[^.?]*\?$|(?:खाली|समय)[^।?]*\?$", re.I)
 THE_EARLIEST = re.compile(r"(?:(?:yes|ok|okay|please|then|i'll|i will|can you|just|haan|ji|हाँ|हां|जी) )*(?:(?:take|book|have|give me|get me|go with) )?"
                           r"(?:the |whoever is |whichever is )?(?:earliest|soonest|first free|sooner|quickest)(?: (?:one|slot|time|doctor|available|possible))*(?: please)?|"
                           r"(?:(?:हाँ|हां|जी) )?(?:जो )?सबसे (?:पहले|पहला|पहली|जल्दी)(?: (?:हो|वाला|वाली|जो|मिले|का|समय|टाइम|स्लॉट|डॉक्टर|है|वो|वही))*(?: (?:बुक )?(?:कर दो|कर दीजिए|करें|दे दो|दीजिए))?", re.I)
@@ -1435,7 +1450,7 @@ def offered_to_book(db, call, previous):
     """Our last words asked whether to book the doctor or time just named."""
     before = (state.recent(db, call)[:1] or [{}])[0]
     return bool(before.get("mode") == "public" and (before.get("presented") or before.get("listed"))
-                and OFFERS_TO_BOOK.search(previous.strip()))
+                and (OFFERS_TO_BOOK.search(previous.strip()) or OFFERS_TIMES.search(previous.strip())))
 
 
 def follows_doctors(db, turn, ctx, offered, rows, memo):
@@ -1486,7 +1501,7 @@ def follows_doctors(db, turn, ctx, offered, rows, memo):
 
 # words that belong to coming for a visit and ask for nothing else
 COMING = frozenset("आना जाना आऊँ जाऊँ आऊं जाऊं कितने किस किसके पास मिलना दिन aana jana jaana aau jau aaun jaun kitne kis kiske "
-                   "paas milna din day".split())
+                   "paas milna din day date tarikh taarikh तारीख".split())
 
 
 # things a caller asks about that have no place and no hours of their own
@@ -1503,6 +1518,13 @@ def visit_question(turn, rows, memo, offered=None):
     # "which doctor?", not "which doctors?" and not "another doctor"
     one = (offered and re.search(r"\b(?:which|who|kaun|kon|kis)\b|कौन|किस", raw)
            and not re.search(r"\b(?:doctors|others?|another|else|aur|dusr\w*|change|badal\w*)\b|और|दूसर|बदल", raw))
+    if plan.goals and {g.kind for g in plan.goals} == {"check_booking"} and not offered:
+        # "what time is my appointment?", asked by someone who has just booked, moved or looked one up. "My son's" is that
+        # visit only when he has come up before on this call.
+        named = tp.PERSON_RX.search(raw)
+        if named and tp.person_of(named[0]) not in (memo.get("people") or ()):
+            return None
+        plan.goals, last = [], {}
     if (plan.transition or set(plan.residue) - COMING or tp.SUFFERING.search(raw)
             or plan.goals and not (all(g.subject == "dept:?" for g in plan.goals)
                                    and (one or plan.residue or re.search(r"\b(?:was|is) (?:that|it)\b", raw)))):
@@ -1511,6 +1533,9 @@ def visit_question(turn, rows, memo, offered=None):
             and re.search(r"\b(?:it|that|there|woh?|yeh)\b|वह|वो|यह", raw)):
         return None                     # "which floor is it?" about the pharmacy they just asked for
     props = {"list"} if plan.goals else set().union(*(tp.clause_reading(c, rows).props for c in re.split(r" (?:and|aur|और) ", raw)))
+    if re.search(r"\b(?:what|which) (?:day|date|time)\b|\b(?:kis|kaun ?se) (?:din|tarikh|taarikh)\b|(?:किस|कौन ?से|कौनसे) (?:दिन|तारीख)", raw) and not (
+            re.search(r"\b(?:today|aaj)\b|आज", raw)):
+        props.add("hours")              # "sorry, what day was that?"
     return props & {"location", "hours", "list"} or None
 
 
@@ -1535,6 +1560,9 @@ def about_offer(db, turn, offered, rows, memo, language):
 def about_visit(db, turn, ctx, offered, rows, memo, language):
     """Those questions after a visit was booked or looked up on this call. It is read from the hospital again, never
     from what was said."""
+    if tp.PERSON_RX.search(surface(turn.text)):         # who has been spoken about on this call: "it's for my son"
+        said_before = db.execute("SELECT said FROM turns WHERE call_id=%s AND turn_id<>%s AND said<>''", (turn.call_id, turn.turn_id)).fetchall()
+        memo = {**memo, "people": {tp.person_of(w) for (text,) in said_before for w in tp.PERSON_RX.findall(surface(text))}}
     props = None if ctx.active or offered or turn.interrupted else visit_question(turn, rows, memo)
     if not props:
         return None
@@ -1585,15 +1613,73 @@ def two_answers(db, turn, asked, step, language):
     return " ".join([*facts, re.sub(r"^It\b", "Your number" if step.startswith("phone") else "The " + steps.ASKED_FOR.get(step, "detail"), why)])
 
 
+SAID_DOCTOR = re.compile(
+    r"\b(?:[Dd]r|[Dd]octor|DR)\.? (?P<en>[A-Z][a-z]+(?: [A-Z][a-z]+)?)|\bdr\.? (?P<low>[a-z]+)|"
+    r"डॉ\.? (?P<hi>[\u0900-\u0963]+(?: [\u0900-\u0963]+)?) (?:से|को|के|का|की)|"
+    r"डॉक्टर (?P<full>[\u0900-\u0963]+(?: [\u0900-\u0963]+)?) (?:से|को) (?:मिलना|मिलने|दिखाना|दिखाने|अपॉइंटमेंट|बुक)")
+
+
+def doctor_not_here(db, turn, rows, language):
+    """"I want to see Dr Verma" where nobody of that name works: said now, not after they have given a number, a name and a
+    date of birth. A surname heard slightly wrong gets the doctor it is closest to, as a question."""
+    import conversation
+    import doctor_choice
+    text = conversation.as_said(turn.text)
+    m = SAID_DOCTOR.search(text)
+    if not m or doctor_choice.named(rows, natural.fold(surface(text))):
+        return None
+    ordinary = natural.AFTER_DOCTOR | natural.ROUTINE_VOCAB | tp.STOP | tp.DAY_OF.keys() | tp.PEOPLE.keys()
+    said = [w for w in (m["en"] or m["low"] or m["hi"] or m["full"]).split()]
+    if natural.spelling(said[0].lower()) in ordinary or tp.clause_reading(surface(said[0]), rows).depts:
+        return None
+    said = [w for w in said if natural.spelling(w.lower()) not in ordinary]
+    if not said:
+        return None
+    keys = [hospital_desk.sounds(w) for w in said]
+    def likeness(row):
+        names = [n for name in (row[2], row[4]) if name for n in re.sub(r"^(?:Dr|डॉ)\.? ", "", name).split()]
+        return max(max(difflib.SequenceMatcher(None, k, hospital_desk.sounds(n)).ratio(),
+                       difflib.SequenceMatcher(None, w.lower(), n.lower()).ratio()) for k, w in zip(keys, said) for n in names)
+    ranked = sorted(((likeness(r), r) for r in rows if r[2]), key=lambda pair: -pair[0])
+    near = ranked[0][1] if ranked and ranked[0][0] >= .75 and (len(ranked) == 1 or ranked[1][0] < ranked[0][0]) else None
+    name = " ".join(w.capitalize() for w in said)
+    who = f"a Dr {name}" if name.isascii() else "that doctor"
+    nobody = "इस नाम के डॉक्टर यहाँ नहीं हैं।" if name.isascii() else f"डॉ {name} नाम के डॉक्टर यहाँ नहीं हैं।"
+    state.record(orchestrator="answered")
+    if near:
+        # the name as they said it is left out: it would be looked for, and not found, all over again
+        steps.note_preference(db, turn.call_id, f"{near[2]} {surface(text[:m.start()] + ' ' + text[m.end():])}")
+        state.aside("directory", mode="public", author="orchestrator")
+        state.record(expects="public_booking", facts=[])
+        return (f"{nobody} {near[5] or near[1]} में {near[4] or near[2]} हैं। क्या मैं उनसे समय ले दूँ?" if hi(language) else
+                f"I can't find {who} here. We have {near[2]} in {near[1]}. Would you like to book with them?")
+    state.aside("directory", mode="public", author="orchestrator")
+    return (f"{nobody} आपको क्या तकलीफ़ है, या किस विभाग में दिखाना है?" if hi(language) else
+            f"I can't find {who} here. What is the problem, or which department do you need?")
+
+
+def only_we_know_where(plan, raw, rows):
+    """"मुझे अपनी माँ के घुटने के लिए डॉक्टर को दिखाना है" is a booking in the workflow's own words, but the workflow does not
+    know that a knee means Orthopaedics. Left to it, the department would be asked for again at the end."""
+    subject = plan.goals[0].subject
+    return (subject.startswith("dept:") and bool(department_rows(rows, subject))
+            and not natural.mentioned_clinics(rows, natural.fold(raw)))
+
+
 def start_booking(db, turn, plan, ctx, offered, screen, rows, language, previous=""):
     """"My eyes have been blurry for a week, can I see someone on Friday?" asks for a visit and says which department and
     day, in words the workflow's own booking phrases do not cover. Start the same protected booking with both noted.
     A request in the workflow's own words ("book an appointment with Dr Rao tomorrow") stays with the workflow."""
     raw = surface(turn.text)
+    if (plan is not None and plan.kinds() == {"book"} and not ctx.active and not offered and not ctx.declined
+            and screen in (None, "other", "book") and not hospital_link.switched_off(db)
+            and (nobody := doctor_not_here(db, turn, rows, language))):
+        return nobody
     if (plan is None or plan.kinds() != {"book"} or ctx.active or offered or ctx.declined or hospital_link.switched_off(db)
             or not (screen in (None, "other", "book") or screen == "clinical" and routing.wants_to_be_seen(turn.text))
-            or screen != "clinical" and (natural.routine_booking(raw) or hospital_desk.purpose_of(raw)
-                                         or natural.unknown_doctor(raw, rows))):
+            or screen != "clinical" and (natural.unknown_doctor(raw, rows)
+                                         or (natural.routine_booking(raw) or hospital_desk.purpose_of(raw))
+                                         and not only_we_know_where(plan, raw, rows))):
         return None
     if screen == "clinical":
         state.record(symptom=True)
@@ -1908,7 +1994,7 @@ def answer_turn(db, turn, words, language, previous, offered, screen):
     import doctor_choice
     if (plan is not None and doctor_choice.pending_menu(db, turn.call_id)
             and not plan.kinds() & {"info", "remember", "private_contact", "refuse", "abandon", "staff"}
-            and not any(g.prop == "about" for g in plan.goals)):
+            and not any(g.prop == "about" or g.kind == "availability" and g.day for g in plan.goals)):   # "anything on Friday?"
         state.record(orchestrator="workflow_menu")
         return None   # "which doctor was that?" while choosing a doctor: the workflow reads its menu again
     if plan is not None and ctx.active and ctx.purpose == "book" and plan.kinds() == {"cancel"}:

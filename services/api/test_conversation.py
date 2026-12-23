@@ -95,7 +95,7 @@ class InterruptedVisitTests(VisitCase):
         self.assertIn("confirm to cancel", self.verify("Cancel my appointment"))
         response = self.client.post("/internal/turn", headers=SERVICE, json={
             "call_id":str(self.call), "turn_id":str(uuid4()), "text":"confirm to cancel", "interrupted":True})
-        self.assertIn("stopped speaking", response.json()["reply"])
+        self.assertIn("at the same time", response.json()["reply"])
         self.assertIsNone(self.db.execute("SELECT cancelled_at FROM bookings WHERE ref=%s",(self.ref,)).fetchone()[0])
         self.assertIn("has been cancelled", self.turn("confirm to cancel"))
 

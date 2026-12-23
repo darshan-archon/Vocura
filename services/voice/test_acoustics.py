@@ -39,6 +39,24 @@ class PatternTests(TestCase):
         self.assertEqual(p.sample({"Speech":.7},-40,12),"fading_speech")
 
 
+    def test_other_people_in_the_room_are_not_a_caller_fading_away(self):
+        # A crowd 16 dB below the caller, who speaks for a few seconds, waits for the answer, speaks again. A test call
+        # like this was asked "Can you hear me?" and then sent to staff for answering with a date of birth.
+        crowd, caller = [-37, -35, -38, -36, -34, -37], [-20, -21, -19, -20, -22, -20, -21]
+        for opening in ([], crowd * 2):
+            p, now = Pattern(), 0
+            for level in [*opening, *caller, *caller, *crowd[:3], *caller, *(crowd * 4), *caller, *(crowd * 4)]:
+                now += .5
+                self.assertIsNone(p.sample({"Speech":.8}, level, now))
+
+    def test_a_caller_who_fades_is_still_noticed_in_a_room_with_people(self):
+        p, now, cues = Pattern(), 0, []
+        for level in [*([-48] * 8), *([-18] * 14), *([-48] * 3), *([-19] * 6), *([-36] * 6)]:
+            now += .5
+            cues.append(p.sample({"Speech":.8}, level, now))
+        self.assertIn("fading_speech", cues)
+
+
 class WorkflowTests(IsolatedAsyncioTestCase):
     async def test_cough_caption_cannot_answer_an_active_check(self):
         import worker

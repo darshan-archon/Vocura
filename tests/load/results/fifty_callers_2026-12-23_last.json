@@ -1,0 +1,19 @@
+{
+ "callers": 50,
+ "pause": 4.0,
+ "lasted": 31.2,
+ "booked": 50,
+ "finished": 50,
+ "told_booked_but_not": 0,
+ "wrong_patient": 0,
+ "more_than_one": 0,
+ "times_given_twice": 0,
+ "sent_to_staff": 0,
+ "callers_with_problems": 0,
+ "turns": 267,
+ "reply_seconds": {
+  "half": 0.26,
+  "p95": 2.09,
+  "worst": 2.88
+ }
+}

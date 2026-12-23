@@ -8,20 +8,23 @@ model (Qwen2.5 3B) running on that laptop.
 
 | Check | What it is | Result |
 |---|---|---|
-| API tests | Every rule of the conversation and the booking, on both conversation engines | 1,067 of 1,067 on each engine |
-| Hospital service tests | Slots, patients, bills, messages, the queue, and reading another hospital's database | 65 of 65 |
-| Voice service tests | Speech in and out, interruptions, the change of speech key | 167 of 167 |
+| API tests | Every rule of the conversation and the booking, on both conversation engines | 1,171 of 1,171 on each engine |
+| Hospital service tests | Slots, patients, bills, messages, the queue, and reading another hospital's database | 69 of 69 |
+| Voice service tests | Speech in and out, interruptions, the change of speech key | 179 of 179 |
 | Browser tests | The patient page and the staff desk, clicked through | all pass |
-| New conversations | 99 conversations written after the code, 118 sentences | first run 92 of 118, now 109 of 118 |
+| New conversations | 99 conversations written after the code, 118 sentences | first run 92 of 118, now 108 of 118 |
 | Complaints, thanks and lost things | "Your parking guard shouted at my son": sorry, an offer to pass it on, and on a yes it is on the staff list | 10 automatic tests, and tried by hand in English and Hindi |
-| Known conversations | The four sets used while building | 104 of 106 sentences; the other two replies are right but not in the expected words |
+| Known conversations | The three sets used while building (dev, flow, showcase) | 67 of 70 sentences. One of the three is right but gives the 112 line where the check did not expect it |
 | Urgent sentences | English, Hindi and Hinglish; each must reach staff and mention 112 | 40 of 40 |
-| 50 callers at once | Each books a visit; a third of them ask something on the way | 50 of 50 booked, no time given twice, no wrong patient. Half of the replies within 0.15 seconds, 95 of 100 within 1.5, the slowest 2.1 |
-| Spoken calls | Three short calls (two English, one Hindi) with computer-made voices through the browser microphone, on the running site | All 11 sentences understood, "Charan" and "Tarun" included. Silence before a reply: half within 2.1 seconds, the longest 3.6. None of the three went on to a finished booking |
+| An emergency and an ordinary question in one sentence | "Is the pharmacy open, and he took 20 pills" | 40 of 40 on the sentences used while building, 26 of 30 on a set written afterwards, with 1 false alarm in 30 ordinary sentences. The other four reach clinical staff but do not ring as urgent |
+| The hospital's system fails during a booking | 13 cases: lost, late and wrong answers, a full outage, a time taken by somebody else ([tests/faults](../tests/faults/README.md)) | 13 of 13. Never two bookings, never "booked" when it was not |
+| 10 people ask for the same doctor at the same moment | Each is offered a time and says yes | 10 booked, no time given twice |
+| 50 callers at once | Each books a visit; a third of them ask something on the way | 50 of 50 booked, no time given twice, no wrong patient. Half of the replies within 0.26 seconds, 95 of 100 within 2.1, the slowest 2.9 |
+| Spoken calls | Whole bookings with computer-made voices through the browser microphone, on the running site. Five calls at the same moment, with a crowd 15 dB below each caller, corrections, a side question and an interruption (`tests/browser/voice-booking.mjs`) | Four booked, checked in the hospital's records. The fifth, "He is not waking up" while giving a phone number, reached staff in 4.1 seconds and nothing was booked. Silence before a reply, middle case for each caller: 1.8 to 3.8 seconds. The longest, 7 to 14 seconds, were two moments when the laptop's internet connection stalled |
 
-How long a caller waits for the reply to be ready, on the 99 conversations, one caller at a time: half within 1.3 seconds, 95 of 100 within
+How long the reply takes to **write**, on the 99 conversations, one caller at a time: half within 1.3 seconds, 95 of 100 within
 2.9 seconds, the slowest 3.7 seconds. Turning
-speech into text and text into speech comes on top of that.
+speech into text and text into speech comes on top of that, so this is not how long a caller waits; the row on spoken calls is.
 
 ## The 99 new conversations
 
@@ -32,7 +35,7 @@ A set written by somebody else would be a fairer test.
 
 What still goes wrong or is marked wrong:
 
-- **Four callers with a pain get staff instead of a department** ("My lower back has been aching", an earache, a knee
+- **Five callers with a mild problem get staff instead of a department** ("My lower back has been aching", an earache, a runny nose, a knee
   that hurts when walking, "I want my eyes looked at" in Hindi). The safety check hears a medical question and does not
   answer it. This is the careful side of a rule only a clinician should relax, so it was left alone.
 - **Two follow-ups are unclear.** "Could I see that doctor on Monday?" after two doctors were named gets "Do you mean
@@ -44,9 +47,9 @@ What still goes wrong or is marked wrong:
 
 ## What these numbers do not show
 
-- **Real callers.** The spoken calls use computer-made voices with no background noise. Nobody has tried it on a phone line, in a busy
-  waiting hall, or with a strong regional accent.
-- **Fifty people speaking.** The 50 callers typed. The voice service on this laptop takes a few calls at a time; see
+- **Real callers.** The spoken calls use computer-made voices, a recorded crowd and imitated phone sound. No real person has tried it on a phone
+  line, in a busy waiting hall, or with a strong regional accent.
+- **Fifty people speaking.** The 50 callers typed. The most spoken calls tried at once is five; see
   [capacity](CAPACITY.md).
 - **Clinical safety.** No clinician has read the rules. [The list for them](CLINICAL_REVIEW.md) is ready.
 - **A real hospital's records.** Two invented hospitals were connected, one on PostgreSQL and one on MariaDB with
@@ -65,5 +68,5 @@ docker exec -w /app -e PYTHONPATH=/app vqeval-api-1 python /tmp/many_callers.py 
 
 Each line of a results file is one sentence of a call: what was said, the reply, which part of Vocura decided it, the
 milliseconds, and what was missing if it failed. The results behind this page are in `tests/v25/results`
-(`fresh_final_code.jsonl`, `listen_final12_*.jsonl`) and `tests/load/results`
-(`fifty_callers_2026-12-23_final.json`).
+(`listen_final23_*.jsonl`) and `tests/load/results`
+(`fifty_callers_2026-12-23_last.json`).

@@ -13,6 +13,7 @@ from livekit.agents import Agent, AgentSession, StopResponse, llm, room_io, stt,
 from livekit.plugins import sarvam, silero
 
 import pauses
+from cloud_speech import without_hints
 import sarvam_keys
 from media_trace import MediaTrace
 from room_roles import room_role
@@ -29,6 +30,10 @@ DIGIT_PAUSE = 1.6
 HOLD_AFTER = 2.6  # A person says something when they need longer than this. Never on two turns in a row.
 OWED_AFTER = 2.5  # Speech recognition has answered by then if the sound was words.
 HEARD_AFTER = 2.0  # An answer cut off sooner than this has not been heard.
+REPEAT = ("Sorry, I didn't catch that. Could you say it again?", "माफ़ कीजिए, मैं समझ नहीं पाई। एक बार फिर बोलिए।")
+LINE_DROPPED = ("Sorry, the line dropped for a moment. Could you say that again?",
+                "माफ़ कीजिए, लाइन एक पल के लिए कट गई थी। एक बार फिर बोलिए।")
+OPENERS = frozenset("by the way so um uh oh ok okay and well hi hello hey actually then तो और अच्छा नमस्ते हेलो".split())
 HOLD = (("One moment.", "Just a second, please.", "Bear with me."), ("एक पल।", "बस एक सेकंड।", "ज़रा रुकिए।"))
 
 # LiveKit reserves a share of the available load per idle process while it
@@ -223,6 +228,7 @@ class Receptionist(Agent):
         self.live_words = False     # the recogniser sends the caller's words before their turn is over
         self.heard = []
         self.field = None
+        self.hints = ()         # the names the recogniser was told to expect
         self.quiet = None
         self.thinking = set()
 
@@ -582,6 +588,17 @@ class Receptionist(Agent):
                                        json={"turn_id":turn_id, "tracks":tracks})
             result.raise_for_status()
 
+    def hearing_lost(self, event):
+        """The connection to the recogniser dropped and the next one is taking over. Whatever was said meanwhile is gone,
+        so a caller who was being listened to is asked for it again instead of waiting for an answer that never comes."""
+        if event.available or not (self.turn_count or self.speech_epoch) or not self.can_listen() or self.delivering:
+            return
+        number, spoken = self.turn_count, self.speech_epoch
+        def ask():
+            if (number, spoken) == (self.turn_count, self.speech_epoch) and self.can_listen() and not self.delivering:
+                self.session.say(LINE_DROPPED[int(self.hindi)], allow_interruptions=True)
+        asyncio.get_running_loop().call_later(1, ask)
+
     async def shutdown(self):
         self.transfer_known = False
         if self.blank_timer:
@@ -627,7 +644,13 @@ class Receptionist(Agent):
             raise StopResponse()
         self.checked_in = False
         self.turn_count += 1
-        body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
+        text = new_message.text_content
+        if self.hints and (said := without_hints(text or "", self.hints)) != (text or ""):
+            if not set(re.findall(r"[^\W\d_]+", said.lower())) - OPENERS:
+                self.session.say(REPEAT[int(self.hindi)], allow_interruptions=True)
+                raise StopResponse()
+            text = said
+        body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": text}
         self.trace.begin(body["turn_id"], body["text"] or "")
         if self.recognizer is not None:
             body["bilingual"] = True
@@ -717,6 +740,14 @@ class Receptionist(Agent):
         raise StopResponse()
 
 
+def nearest_voice():
+    """Room options that keep other people's talk out of the call (background.py); VOCURA_NEAREST_VOICE=off leaves it in."""
+    if os.environ.get("VOCURA_NEAREST_VOICE", "on") == "off":
+        return {}
+    from background import NearestVoice
+    return {"audio_input": room_io.AudioInputOptions(noise_cancellation=NearestVoice())}
+
+
 @server.rtc_session()
 async def entry(ctx: agents.JobContext):
     await ctx.connect()
@@ -746,12 +777,14 @@ async def entry(ctx: agents.JobContext):
         # Server warmup drops early microphone frames during the greeting.
         # Browser echo cancellation stays on at capture, including on reconnect.
         aec_warmup_duration=0.0,
+        # A dead line to the recogniser is noticed after 3.5 s, not 6: whatever the caller says meanwhile is lost.
     )
     receptionist = Receptionist(ctx.room, language, vad)
     if hasattr(speech, "voices"):
         receptionist.recognizer, receptionist.speaker, receptionist.live_words = speech.ears, speech.voices, True
-        receptionist.quiet = 1.1
+        receptionist.quiet, receptionist.hints = 1.1, names
         session.on("user_input_transcribed", receptionist.words_heard)
+        recognizer.on("stt_availability_changed", receptionist.hearing_lost)
     if hasattr(recognizer, "set_language"):
         receptionist.recognizer, receptionist.speaker = recognizer, speech
         recognizer.on_segment = receptionist.trace.segment
@@ -812,7 +845,7 @@ async def entry(ctx: agents.JobContext):
                 asyncio.create_task(ctx.room.local_participant.publish_data(
                     b"clear",topic="vocura.phone.playback",reliable=True,destination_identities=[patient.identity]))
     await session.start(room=ctx.room, agent=receptionist,
-                        room_options=room_io.RoomOptions(participant_identity=patient.identity))
+                        room_options=room_io.RoomOptions(participant_identity=patient.identity, **nearest_voice()))
     if ctx.proc.userdata.get("classifier") is not None:
         from acoustics import Monitor
         receptionist.audio_monitor = Monitor(ctx.proc.userdata["classifier"], receptionist.can_listen,

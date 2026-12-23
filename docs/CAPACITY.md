@@ -57,6 +57,13 @@ A separate five-room trial during other tests and before the final CPU settings 
 
 On the test machine the selected profile is `VOCURA_VOICE_IDLE=5`, `MAX_ACTIVE_CALLS=3`. Five warm processes provide spare workers for two urgent lines. The worker pool does not reserve specific workers for specific callers. Admission is controlled by the API. Keep the existing Compose defaults on other machines until they have been sized and tested. LiveKit can launch replacement processes during calls, which also use memory.
 
+### With cloud speech (23 December 2026)
+
+The figures above date from when speech was worked out on this machine. With speech from the cloud the voice service is much
+lighter: about 1 to 1.5 processor cores and 1 GB with five calls. Five spoken calls at the same moment, with a crowd 15 dB below each
+caller, were run with `MAX_ACTIVE_CALLS=6`: four booked and one emergency reached staff in 4.1 seconds. More than five have
+not been tried. Replies are written by one model on the same laptop with two places (`MODEL_CONCURRENCY=2`), and that is the next limit.
+
 ## Local operation and verification
 
 Use the admission queue to keep a small CPU machine out of overload. On this host use three ordinary lines (`MAX_ACTIVE_CALLS=3`) and leave the two existing urgent reserve lines intact. A separate three-line test with the one-second stand-in sent 60 distinct requests and two urgent probes. All ordinary turns were screened, 57 callers waited up to 31.46 seconds and the active and back-of-queue warnings reached triage in 0.045 and 0.060 seconds respectively. The harness uses one additional regular slot for the active probe. A reserved slot and a room token alone do not show that anyone can hear the caller.

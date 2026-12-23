@@ -24,6 +24,7 @@ import spoken_time
 import turn_plan
 import voice
 import waitlist
+from hindi import clean
 from returning import spoken
 from speech_rules import surface
 
@@ -127,7 +128,7 @@ ON_RECORD = re.compile(r"\b(?:numbers?|names?|surname|records?|register(?:ed)?|r
                        r"नंबर|नाम|रिकॉर्ड|रजिस्ट", re.I)
 CANNOT = re.compile(r"\b(?:not|no|never)\b|n't\b|नहीं|नही", re.I)
 ABILITY = re.compile(r"\b(?:can|could|say|said|tell|told|repeat|mean|get|come)\b|बोल|बता", re.I)
-WORD = re.compile(r"[\wऀ-ॿ']+")
+WORD = re.compile(r"[\wऀ-ॣ०-ॿ']+")       # not । and ॥, which end a sentence
 
 
 def closed_answer(text):
@@ -156,12 +157,16 @@ def skips_screen(db, call, text, offered):
 
 
 # ------------------------------------------------------------------ reading the plain parts ourselves
-NEGATES = re.compile(r"\b(?:no|not|don't|dont|doesn't|doesnt|isn't|won't|can't|cannot|never|nahi|nahin|wrong|old)\b|नहीं|नही|मत|गलत", re.I)
+NEGATES = re.compile(r"\b(?:no|not|don't|dont|doesn't|doesnt|isn't|won't|can't|cannot|never|nahi|nahin|wrong|old|mat|"
+                     r"leave|cancel|forget|drop|skip|stop|bye|goodbye|let it be|rehne|chhod\w*|chod\w*|purana|purani)\b|"
+                     r"नहीं|नही|मत|गलत|रहने|छोड़|छोड|रद्द|कैंसल|कैंसिल|पुरान", re.I)
 AGREES = re.compile(r"\b(?:yes|yeah|yep|yup|ya|sure|ok|okay|fine|good|great|perfect|right|correct|exactly|haan|han|ji|"
                     r"theek|thik|sahi|works?|suits?|go ahead|book it|take it|do it|that's (?:it|the one|my|her|his|our))\b|"
                     r"हाँ|हां|जी|ठीक|सही|यही|कर दीजिए|कर दो", re.I)
 HEDGES = re.compile(r"\b(?:but|if|unless|other|another|later|earlier|sooner|instead|change|different|wait|think|check|ask|"
-                    r"maybe|before|after|first|how|what|which|when|who|where)\b|\?|लेकिन|अगर|पहले|बाद|दूसर|क्या|कब", re.I)
+                    r"maybe|before|after|first|how|what|which|when|who|where|already|enough|keep|hold|call back|ring back|"
+                    r"expensive|costly|early|late|somebody|someone|else|phir|fir|soch\w*|pooch\w*|puch\w*|baad)\b|"
+                    r"\?|लेकिन|अगर|पहले|बाद|दूसर|क्या|कब|फिर|सोच|पूछ|महंग|महँग", re.I)
 FIRST_TIME = re.compile(r"\b(?:new|first|never|not (?:been|come|visited|registered)|haven't|no (?:record|file)|pehli|nay[aei])\b|"
                         r"नया|नई|नए|पहली|कभी नहीं", re.I)
 
@@ -181,7 +186,8 @@ ELSEWHERE = re.compile(r"\b(?:visit|came|ago|year|month|week|time|appointment|do
 
 # "Sure, go ahead and book it": every word is agreement, so no model is needed (and the small one once heard a no).
 ONLY_YES = frozenset("""yes yeah yep yup sure ok okay fine good great perfect right alright please thanks thank you go ahead and do it that this one
-book take the time slot works for me is absolutely lovely then let's haan han ji theek hai thik kar do dijiye हाँ हां जी ठीक है कर दीजिए दो बुक यही सही बिल्कुल बिलकुल एकदम हाँजी हांजी sahi bilkul""".split())
+book take the time slot works for me is absolutely lovely then let's haan han ji theek hai thik kar do dijiye हाँ हां जी ठीक है कर दीजिए दो बुक यही सही बिल्कुल बिलकुल एकदम हाँजी हांजी sahi bilkul
+confirm confirmed कन्फर्म कंफर्म करो करें कीजिए दें पक्का ओके karo karein kijiye pakka chalega rahega चलेगा रहेगा""".split())
 
 
 def only_agrees(text):
@@ -210,7 +216,7 @@ NAME_NOISE = frozenset("""just only it it's its is the name first last full surn
 
 def name_words(text):
     return [w.strip(".,!?'\"") for w in text.split()
-            if w.strip(".,!?'\"").lower().replace("’", "'") not in NAME_NOISE and re.fullmatch(r"[A-Z][a-z'][a-z'.-]*[.,!?]?", w.strip("'\""))]
+            if w.strip(".,!?'\"").lower().replace("’", "'") not in NAME_NOISE | hospital_desk.NOT_NAMES and re.fullmatch(r"[A-Z][a-z'][a-z'.-]*[.,!?]?", w.strip("'\""))]
 
 
 def fix_name(text, name):
@@ -262,16 +268,33 @@ AVOIDS = re.compile(r"\b(?:not|no|never|cannot|dont|cant|hard|difficult|busy|tou
 EVENING = re.compile(r"\bevening\b|\bshaam\b|\bafter work\b|शाम", re.I)
 
 
+LEADING_NO = re.compile(r"^\W*(?:(?:no|nope|nah|nahi|nahin|नहीं|नही|जी नहीं)[\s,.।!-]+)+", re.I)
+ASKS_FOR_ANY = re.compile(r"\b(?:any|anything|something|koi|kuch)\b|कोई|कुछ", re.I)
+
+
+def avoids(text):
+    """"Mornings are hard for me" turns the morning down. "No, is there anything in the evening?" asks for the evening."""
+    text = LEADING_NO.sub("", text)
+    return bool(AVOIDS.search(text)) and not (text.rstrip().endswith("?") and ASKS_FOR_ANY.search(text))
+
+
 def another_time(db, call, meaning, text, offered):
     """Look for what the caller asked for in the live schedule, and say so plainly when it is not there."""
     clinic = db.execute("SELECT clinic FROM calls WHERE id=%s", (call,)).fetchone()[0]
     today = datetime.now(INDIA).date()
+    left, ruled_out = natural.set_aside(surface(text))
     text = re.sub(r"\b(morning|afternoon|evening)s\b", r"\1", text, flags=re.I)
     day, period = natural.when(surface(text), today)
     clock = waitlist.want(db, call, text)       # "do you have anything at four?", "after 11 would be better"
     evening = bool(EVENING.search(text))
-    if period and AVOIDS.search(text):          # "mornings are hard for me" asks for anything but a morning
+    if ruled_out and any(natural.when(left, today)):
+        evening = bool(EVENING.search(left))    # "not in the evening, in the morning": what was turned down is already out
+    elif period and avoids(text):               # "mornings are hard for me" asks for anything but a morning
         period, evening = ("afternoon" if period == "morning" else "morning"), False
+    if ruled_out and day and not any(natural.when(left, today)):
+        day = None                              # "not tomorrow" and nothing else: that day is not offered again
+        if not (period or evening or clock):
+            return None
     if meaning in {"later", "earlier"}:
         # "anything sooner?" and "a bit later" say which way themselves
         sooner, later = re.search(r"\b(?:sooner|earlier)\b", text, re.I), re.search(r"\blater\b", text, re.I)
@@ -459,11 +482,16 @@ NOTHING_YET = re.compile(r"\b(?:nothing|not|won't|isn't|don't|without)\b[^.]{0,3
 CLOCK = re.compile(r"\b\d{1,2}[:.]\d\d\b|\b\d+ ?(?:am|pm|a\.m|p\.m)\b|\bo'?clock\b|\d", re.I)
 
 
+# Nobody will do these: "Okay, I'll keep you updated", said to someone who had just changed their mind
+PROMISES = re.compile(r"\b(?:i|we)(?:'ll| will| can|'m going to| am going to)\b[^.?!]{0,25}\b(?:(?:keep|get) you (?:updated|posted|informed)|let you know|get back to you|"
+                      r"(?:call|ring|phone|text|message|email|remind|notify|inform|update|contact) you|send you|follow up|call back|be in touch)\b", re.I)
+
+
 def safe_line(text, value, said):
     """The model's own line may be spoken only if it states nothing the backend did not give it."""
     if not text or len(text) > 260 or re.search(r"[ऀ-ॿ一-鿿]", text):
         return False
-    if UNSAFE.search(NOTHING_YET.sub("", text)) or HAVE.search(text):
+    if UNSAFE.search(NOTHING_YET.sub("", text)) or HAVE.search(text) or PROMISES.search(text):
         return False
     allowed = set(re.findall(r"\d+", value + " " + said))
     if any(n not in allowed for n in re.findall(r"\d+", text)):
@@ -486,6 +514,8 @@ NEEDS = {
     "code": (r"code|reception", r"department|birth"),
     "department": (r"department|doctor|problem|see|trouble", r"number|birth|\brecords?\b|\btexts?\b"),
     "doctor": (r"doctor|first|prefer|either|them", r"number|birth|department|problem|trouble|\brecords?\b|\btexts?\b"),
+    # with times on offer, the next thing said is about one of them ("Which doctor will you be seeing?" is not)
+    "offer": (r"\bbook\b|\bslots?\b|\btimes?\b|suits?\b|works? for you|\bday\b|take it", r"\bnumber\b|birth|which doctor|\bname\b"),
 }
 USES = re.compile(r"\b(?:i'll|i will|i'm|let me) (?:use|using|going with|go with) (?:that|this|the|your) (?:number|name|date)", re.I)
 
@@ -503,6 +533,8 @@ READS_BACK = re.compile(r"(?:^|[.,!?;]\s*|\b(?:so|and|okay) )is (?:that|it|this)
 
 
 def on_step(text, step, meaning, said="", lines=""):
+    if voice.echoes(text, said):
+        return False
     if USES.search(text) or step in NEEDS and step not in {"department", "doctor"} and READS_BACK.search(text):
         return False
     if re.search(r"\b(?:him|her|he|she|them)\b", text, re.I) and said and not someone(f"{said} {lines}") and not re.search(
@@ -535,12 +567,51 @@ def said_again(text, lines):
     return bool(bits) and all(b in lines for b in bits)
 
 
+# "Can you move that one to the afternoon?", after hearing "there is already a visit booked with Dr Kapoor": a time that is
+# only on offer cannot be moved, so the visit they have is meant. The move reads out both times and needs its own yes.
+MOVE_IT = re.compile(r"\b(?:move|shift|reschedule|postpone|prepone|push|change|switch)\b(?: \w+){0,3} (?:that|it|this|one|visit|appointment|booking|time)\b|"
+                     r"(?:उसी|उसे|उसको|उस|वही|वो|वह|पहले|पुरान\S+|usi|use|usko|wahi|pehle)\s.*(?:बदल|शिफ्ट|आगे|पीछे|badal|shift|change|move|aage)", re.I)
+
+
+THAT_VISIT = re.compile(r"\b(?:what|which) (?:time|day|date)\b.*\b(?:was|other|old|already|existing|earlier|have)\b|\bwhen\b.*\b(?:was|other|old|already|existing|"
+                        r"that|it|visit|appointment)\b|\b(?:forgot|forgotten|remember)\b|(?:कब|कितने बजे|किस दिन|\bkab\b|kitne baje|kis din).*(?:थ[ािी]|वाल|पहले|"
+                        r"\bth[aie]\b|wal[aie]|pehle)|भूल|bhool", re.I)
+
+
+def the_other_visit(db, turn, raw, offered):
+    """"Oh, I forgot about that. What time was it?" right after they heard about a visit they already have: that visit again,
+    then the time on offer, so neither can be taken for the other."""
+    if not THAT_VISIT.search(raw) or MOVE_IT.search(raw):
+        return None
+    last = db.execute("SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (turn.call_id,)).fetchone()
+    visit = re.search(r"There is already a visit booked with .+? India time\. ", last[0] if last else "")
+    return visit[0] + conversation.repeat_selection(db, turn.call_id, offered) if visit else None
+
+
+def moves_the_other(db, call, text, raw):
+    if not MOVE_IT.search(raw) or re.search(r"\b(?:doctor|dr)\b|डॉक्टर|डॉ", raw, re.I):
+        return None
+    if not db.execute("""SELECT 1 FROM turns t WHERE t.call_id=%s AND t.reply LIKE '%%There is already a visit booked with%%'
+            AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.call_id=t.call_id AND b.cancelled_at IS NULL)""", (call,)).fetchone():
+        return None
+    release(db, call)
+    day, period = natural.when(raw, datetime.now(INDIA).date())
+    clock = spoken_time.clock(text)
+    who = db.execute("""SELECT substring(reply from 'already a visit booked with (.+?) on ') FROM turns WHERE call_id=%s
+        AND reply LIKE '%%There is already a visit booked with%%' ORDER BY at DESC LIMIT 1""", (call,)).fetchone()
+    return Heard("move my appointment" + (f" with {who[0]}" if who and who[0] else "") + (f" to {day:%A}" if day else "") + (f" {period}" if period else "") + (f" {clock[1]} {clock[0]:%I:%M %p}" if clock and hasattr(clock[0], "strftime") else ""))
+
+
 def plain(db, turn, words, ctx, offered, step, value, language):
     """Answers that need no model: True for the workflow's own readers, a reply, or None."""
     call, text = turn.call_id, turn.text
     raw = surface(text)
     count = len(hospital_desk.digits(natural.spelling(words)))
     refused = bool(hospital_desk.NO.fullmatch(words)) or words in {"no", "no thanks"}
+    if step in {"move", "cancel"} and hospital_desk.session(db, call)[9] is None:       # "Which one do you mean?"
+        if turn_plan.social(text) == "greet":
+            return Heard("repeat")
+        return "?" not in text or None
     if turn_plan.social(text) == "greet":
         if step == "offer" or step == "doctor":
             return True                 # the workflow reads the times or the doctors out again
@@ -554,6 +625,10 @@ def plain(db, turn, words, ctx, offered, step, value, language):
         return told
     if step == "offer" and takes_the_first(db, call, text, offered) and not turn.interrupted:
         return Heard("yes confirm")     # "Shall I book the first one?" "The first one, please."
+    if step == "offer" and (seen := the_other_visit(db, turn, raw, offered)):
+        return seen
+    if step == "offer" and (moves := moves_the_other(db, call, text, raw)):
+        return moves
     if step == "offer" and (option := option_named(db, call, text)):
         return Heard(option)
     if step == "offer" and spoken_time.clock(text) and all(w in AROUND_A_TIME for w in surface(spoken_time.strip(text)).split()):
@@ -565,13 +640,16 @@ def plain(db, turn, words, ctx, offered, step, value, language):
             return True
         if only_agrees(text) and not turn.interrupted:
             return Heard("yes")         # "हाँ, सही है", "yes that is right": agreement in more words than the workflow lists
+        if step == "confirm_name" and not turn.interrupted and yes_and_noise(text, value):
+            return Heard("yes")
         return corrected(db, call, step, text)
     if step == "offer":
         if words in {"cancel", "never mind"}:
             return offered_answer(db, turn, "stop", offered, ctx, language)
         if refused:
             return offered_answer(db, turn, "no", offered, ctx, language)
-        if only_agrees(text) and not turn.interrupted:
+        if not turn.interrupted and (only_agrees(text) or hospital_desk.agreed(words)):
+            # "हाँ, book कर दीजिए": the workflow does not know every way to say yes, so it is told in its own words
             return Heard("yes confirm")
         fact = about_doctor(db, turn, offered, language)
         if fact:
@@ -615,9 +693,15 @@ OTHER_DOCTOR = re.compile(r"(?:(?:no|sorry|actually|wait|please|can|could|i|we|w
                           r"doctor (?:badalna|badal|change karna)(?: (?:hai|do|dijiye))*|(?:doosra|dusra|koi aur|kisi aur) doctor(?: (?:se|ko|chahiye|milna|dikhana|hai))*)(?: please| प्लीज़?)?")
 
 
+# "डॉक्टर का नाम क्या है?" with a time on offer is about that doctor, not about everyone in the department
+HIS_NAME = re.compile(r"(?:(?:and|so|ok|okay|और|तो|अच्छा) )*(?:what(?:'s| is| was) (?:the |that |this )?(?:doctor|dr)'?s name(?: again)?|(?:which|what|who) (?:is the )?doctor(?: is (?:it|that|this))?|"
+                      r"who(?:'s| is) (?:it|that) with|(?:डॉक्टर|डॉ|doctor|dr) (?:का नाम|ka naam|ka name|का name)(?: क्या| kya)?(?: है| hai)?|"
+                      r"(?:(?:ये|यह|वो|ye|yeh) )?(?:कौन(?: से| सा|से)?|kaun(?: se| sa)?) (?:डॉक्टर|doctor)(?: (?:हैं|है|hain|hai))?|(?:डॉक्टर|doctor) (?:कौन|kaun)(?: (?:हैं|है|hain|hai))?)")
+
+
 def who_will_see_them(db, call, raw, step, language):
     """"Who will I be seeing?" and "I want to change the doctor", from the choice kept on the call. None = neither."""
-    seeing, other = WHO_SEES.fullmatch(raw), OTHER_DOCTOR.fullmatch(raw)
+    seeing, other = WHO_SEES.fullmatch(raw) or step == "offer" and HIS_NAME.fullmatch(raw), OTHER_DOCTOR.fullmatch(raw)
     if not seeing and (not other or step == "offer"):       # for another doctor's times: offered_answer
         return None
     choice, clinic = db.execute("SELECT doctor_choice, clinic FROM calls WHERE id=%s", (call,)).fetchone()
@@ -690,6 +774,11 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
             and (step not in {"offer", "move", "cancel"} or step == "offer" and meaning == "no" and not any(day_and_time(text)))
             and "abandon" in turn_plan.read_words(text, [], {}).kinds()):
         meaning, line = "stop", ""      # "leave it, I'll do it later" ends it in so many words
+        state.record(heard_as=meaning)
+    if (step == "offer" and meaning in {"yes", "later", "earlier", "other_day", "wait", "talk"} and "?" not in text and not ASKS_FOR_ANY.search(text)
+            and not any(day_and_time(text)) and not spoken_time.clock(text)
+            and "abandon" in turn_plan.read_words(text, [], {}).kinds()):
+        meaning, line = "stop", ""      # "रहने दीजिए, बाद में call करूँगी": later is when they will ring, not a later time
         state.record(heard_as=meaning)
     if meaning == "cancel_visit" and ctx.purpose == "book" and JUST_IT.fullmatch(" ".join(re.findall(r"[\w']+", text.lower()))):
         meaning, line = "stop", ""      # "cancel it" about the booking we are in the middle of
@@ -954,6 +1043,15 @@ def named_so_far(db, call):
         "SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 12", (call,)).fetchall()][::-1])
 
 
+def yes_and_noise(text, name):
+    """"Haan. Dermatology." to "I have the name as Sunita Sharma. Is that right?": a yes, then words that are no name at
+    all, or the same name again. Another name after the yes is not a yes."""
+    said = [w.casefold() for w in re.findall(r"[\w'ऀ-ॣ]+", text)]
+    allowed = hospital_desk.NOT_NAMES - {"no", "nope", "not", "wrong", "sorry", "nahi", "nahin", "galat", "नहीं", "नही", "गलत"}
+    return (bool(said) and said[0] in {"yes", "yeah", "yep", "yup", "haan", "haanji", "ji", "हाँ", "हां", "जी"} and "?" not in text
+            and all(w in allowed or w in (name or "").casefold() for w in said))
+
+
 def corrected(db, call, step, text):
     row = hospital_desk.session(db, call)
     if step == "confirm_phone":
@@ -994,18 +1092,36 @@ WHICH_ONE = re.compile(r"(?:(?:yes|yeah|ok|okay|sure|alright|haan|ha|ji|हा�
                        r"(?: (?:please|is fine|is good|works|works for me|sounds good|theek hai|kar do|kar dijiye|ठीक है|कर दीजिए|कर दो|चलेगा))*", re.I)
 
 
+ORDINALS = {word: at for at, group in ((0, "first 1st pehla pehle pahla पहला पहले पहली"), (1, "second 2nd doosra dusra doosre दूसरा दूसरे दूसरी"),
+                                        (2, "third 3rd teesra tisra तीसरा तीसरे तीसरी"), (-1, "last aakhri akhri आखिरी आख़िरी"))
+            for word in group.split()}
+WITH_A_CHOICE = ONLY_YES | frozenset("""a one ones option slot time i i'll i'd will want like let's give me with wala wale wali samay de dena chahiye chaiye karna karwa hi to
+वाला वाले वाली समय टाइम स्लॉट ऑप्शन दे देना दीजिएगा दीजिये चाहिए करना करवा करवाना रख रखें लीजिए ही तो मुझे मैं प्लीज़ प्लीज""".split())
+
+
+def which_named(text):
+    """0, 1, 2 or -1 (the last): the one time they picked by its place, said in any order: "दूसरा वाला टाइम बुक कर दो". None when
+    anything else is said with it."""
+    said = surface(text).split()
+    picked = {ORDINALS[w] for w in said if w in ORDINALS}
+    return picked.pop() if len(picked) == 1 and all(w in ORDINALS or w in WITH_A_CHOICE for w in said) else None
+
+
 def option_named(db, call, text):
     """"The second one", "the last one": the workflow's own word for that option, or None when so many were not read out."""
-    m = WHICH_ONE.fullmatch(surface(text))
-    choices = m and db.execute("SELECT slot_choices FROM calls WHERE id=%s", (call,)).fetchone()[0]
-    index = m and (1 if m["second"] else 2 if m["third"] else len(choices or ()) - 1)
+    m, place = WHICH_ONE.fullmatch(surface(text)), which_named(text)
+    if not m and not place:
+        return None
+    choices = db.execute("SELECT slot_choices FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    index = (1 if m["second"] else 2 if m["third"] else len(choices or ()) - 1) if m else place if place > 0 else len(choices or ()) - 1
     return ("option one", "option two", "option three")[index] if choices and 0 < index < len(choices) else None
 
 
 def takes_the_first(db, call, text, offered):
     """"Shall I book the first one?" "The first one, please.": a full yes when the first of several is what is on offer."""
     choices = db.execute("SELECT slot_choices FROM calls WHERE id=%s", (call,)).fetchone()[0]
-    return bool(choices and len(choices) > 1 and choices[0] == offered and THE_FIRST.fullmatch(surface(text)))
+    return bool(choices and len(choices) > 1 and choices[0] == offered
+                and (THE_FIRST.fullmatch(surface(text)) or which_named(text) == 0))
 
 
 AROUND_A_TIME = ONLY_YES | frozenset("""at around about by on would be better best good i'd i i'll like prefer want can could we do make what how
@@ -1069,6 +1185,39 @@ def offered_answer(db, turn, meaning, offered, ctx, language):
     if meaning in {"wait", "talk", "confused", "complaint"}:
         db.execute("UPDATE calls SET offer_expires_at=now()+interval '3 minutes' WHERE id=%s AND offered IS NOT NULL", (call,))
     return None
+
+
+SOMETHING_ELSE = re.compile(r"\b(?:other|another|different|else|next|more|soon\w*|earl\w*|late\w*|free|available|availability|slots?|times?|days?|when|"
+                            r"change|instead|doosr\w*|dusr\w*|aur|jaldi|kab|badal\w*|wrong|galat|not|no|"
+                            r"doctors?|dr|departments?|clinics?|specialists?|vibhag)\b|दूसर|और|जल्दी|कब|समय|टाइम|खाली|बदल|गलत|नहीं|डॉक्टर|डॉ|विभाग|क्लिनिक", re.I)
+
+
+def adds_nothing(db, text):
+    """Words over an offered time that name no doctor, department, day or time and ask for nothing else. The offer stands:
+    looking again could change the time without anybody having asked for that."""
+    said = surface(text)
+    rows = doctor_choice.catalogue(db)
+    return not (any(natural.when(said, datetime.now(INDIA).date())) or spoken_time.clock(text) or SOMETHING_ELSE.search(said)
+                or doctor_choice.named(rows, natural.fold(said)) or turn_plan.clause_reading(said, rows).depts)
+
+
+BOOKS_IT = re.compile(r"\b(?:book|confirm|take)\w*\b|बुक|कन्फर्म|पक्का", re.I)
+
+
+def answers_us(db, call, text, offered):
+    """After "Can you hear me?": words that plainly answer the question we had open, or plainly ask about something here.
+    They go on like any other sentence, with every safety check. A bare "yes" only says that they can hear."""
+    words = clean(text)
+    row = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    stage = row[0] if row else None
+    if (stage in {"dob", "new_dob"} and hospital_desk.date_of_birth(words)
+            or stage == "phone" and hospital_desk.number_in(text)[0]
+            or stage == "name" and hospital_desk.full_name(words)
+            or stage in {"confirm_phone", "confirm_name"} and hospital_desk.answer_words(words) == "no"
+            or offered and hospital_desk.agreed(words) and BOOKS_IT.search(words)):
+        return True
+    asked = turn_plan.clause_reading(surface(text), doctor_choice.catalogue(db))
+    return bool(asked.depts or asked.doctors or asked.props)
 
 
 def release(db, call):

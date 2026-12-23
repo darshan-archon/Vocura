@@ -87,17 +87,21 @@ YES_WORDS = frozenset("""yes yeah yep yup correct right ok okay sure exactly abs
     haan haa ha han ji sahi theek thik bilkul हाँ हां जी सही ठीक बिल्कुल बिलकुल हा""".split())
 NO_WORDS = frozenset("no nope wrong not incorrect nahi nahin galat mat नहीं नही गलत ना मत".split())
 FILLER_WORDS = frozenset("""that that's thats is it it's its this one the number name all good go ahead please
-    move change cancel book do shift keep as same leave
-    i think hai है हैं वो यह ये सब कर करें कीजिए दीजिए दें दो करो बदल बदलें बदलिए बदलो बुक रद्द कैंसल रहने
-    kar karo kijiye dijiye de do badal rehne""".split())
+    book do as same i think hai है हैं वो यह ये सब कर करें कीजिए दीजिए दें दो करो बुक kar karo kijiye dijiye de do""".split())
+# These say what to do with a visit. With a no they are still a no ("no, leave it as it is"). With a yes they are not a
+# plain yes: "ok, leave it" and "yes, cancel it" used to book the time on offer. A move or a cancellation that was just
+# read out has its own reader (CHANGE_ACTION).
+ACTION_WORDS = frozenset("""move change cancel shift keep leave badal rehne बदल बदलें बदलिए बदलो रद्द कैंसल कैंसिल रहने""".split())
 
 
 def answer_words(words):
     tokens = words.replace(",", " ").split()
-    if not tokens or any(t not in YES_WORDS | NO_WORDS | FILLER_WORDS for t in tokens):
+    if not tokens or any(t not in YES_WORDS | NO_WORDS | FILLER_WORDS | ACTION_WORDS for t in tokens):
         return None
     if any(t in NO_WORDS for t in tokens):
         return "no"
+    if any(t in ACTION_WORDS for t in tokens):
+        return "mixed" if any(t in YES_WORDS for t in tokens) else None
     return "yes" if any(t in YES_WORDS for t in tokens) else None
 
 
@@ -310,13 +314,25 @@ NAME_LEAD = re.compile(r"^(?:no|nahi|नहीं)?,?\s*(?:call me|my name is|th
 CLINICIAN_TITLE = re.compile(r"(?:dr|doctor|doc|डॉ|डॉक्टर|डाक्टर)\.?(?:\s|$)", re.I)
 
 
+# Never part of a patient's name: answers, and the hospital's own words. "हाँ, सही है" once came back from the recogniser as
+# "Haan. Dermatology." and was saved as a name.
+NOT_NAMES = frozenset("""yes yeah yep yup no nope not ok okay correct right wrong sure confirm confirmed thanks thank please sorry hello
+haan haanji nahi nahin sahi theek thik galat bilkul hai hain हाँ हां जी नहीं नही सही ठीक गलत बिल्कुल है हैं
+dermatology ophthalmology orthopaedics orthopedics orthopaedic orthopedic paediatrics pediatrics cardiology neurology radiology pathology
+gynaecology gynecology dentistry urology oncology psychiatry nephrology gastroenterology physiotherapy ent opd medicine department
+hospital clinic appointment booking reception doctor number mobile phone name surname question""".split())
+YES_OR_NO_FIRST = re.compile(r"^(?:(?:yes|yeah|yep|yup|no|nope|haan|haanji|ji|nahi|nahin|हाँ|हां|जी|नहीं|नही)[ ,.।]+)+(?=\S)", re.I)
+
+
 def full_name(words):
     """A name said on its own or as 'my name is ...' / 'the name is ...' / 'it's ...'."""
-    text = NAME_LEAD.sub("", words.strip())
+    text = NAME_LEAD.sub("", YES_OR_NO_FIRST.sub("", words.strip()))
     if CLINICIAN_TITLE.match(text):
         return None
     text = re.sub(r"\s+(?:है|हैं|hai|hain|please)$", "", text, flags=re.I)
     parts = text.split()
+    if any(p.strip(".,").casefold() in NOT_NAMES for p in parts):
+        return None
     if not 1 <= len(parts) <= 4 or any(
             unicodedata.category(c)[0] not in "LM" and c not in "'-." for part in parts for c in part):
         return None
@@ -382,8 +398,31 @@ def save(db, call, **values):
                [Jsonb(v) if k == "candidates" else v for k, v in values.items()] + [call])
 
 
+class SecondVisit(Exception):
+    """Another visit is asked for on a call that has booked one. A call holds one booking, so a person makes the next:
+    going on would end in "your appointment is booked" about the first."""
+
+
+ANOTHER_VISIT = "Another visit wanted after one was booked"
+ANOTHER = re.compile(r"\b(?:another|second|one more|also|too|as well|new|extra|aur ek|ek aur|bhi|doosr\w*|dusr\w*)\b|एक और|और एक|दूसर|भी(?: |$)|नया|नयी|नई")
+WANTS_VISIT = re.compile(r"\b(?:i|we|he|she|they|my \w+) (?:\w+ )?(?:wants?|needs?|(?:woul)?d like|have to|has to)\b.{0,30}\b(?:book|appointment|visit|see|slot)|"
+                         r"\bi'd like\b.{0,30}\b(?:book|appointment|visit|see)|\b(?:can|could) (?:you |i |we )(?:please )?(?:book|make|get|see|have)\b(?! (?:it|that|this)\b)|"
+                         r"\bbook (?:an?|my|for|me|with|him|her)\b|(?:appointment|अपॉइंटमेंट|अपॉइन्टमेंट).{0,12}(?:chahiye|lena|leni|book kar|चाहिए|लेना|लेनी|बुक कर)|"
+                         r"(?:dikhana|दिखाना|मिलना) (?:hai|है)")
+
+
+def another_visit(db, call, text):
+    """"Also book my son with Dr Shah", once a visit was booked on this call, and not "yes, book it" said again."""
+    raw = natural.fold(text.casefold())
+    booked, = db.execute("SELECT clinic FROM bookings WHERE call_id=%s", (call,)).fetchone()
+    clinics = {r[0] for r in natural.mentioned_clinics(doctor_choice.catalogue(db), raw)}
+    return bool(clinics and booked not in clinics or ANOTHER.search(raw) or WANTS_VISIT.search(raw))
+
+
 def begin(db, call, purpose, request=None):
     """Start identifying the caller; the request that started it ("move my appointment to Friday") is kept for after."""
+    if purpose == "book" and db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (call,)).fetchone():
+        raise SecondVisit
     db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,request) VALUES (%s,'phone',%s,%s)
         ON CONFLICT (call_id) DO UPDATE SET stage='phone', purpose=excluded.purpose, phone=NULL, candidates=NULL,
         patient=NULL, name=NULL, born=NULL, born_part=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, request=excluded.request,
@@ -411,9 +450,27 @@ CHANGE_ACTION = {
 }
 
 
+# The same said in any other order ("haan, cancel kar dijiye", "yes, I want to cancel it"): every word has to be a yes, the
+# change just read out, or one of these. One word outside them, a "not" or a "wait", and it is no consent.
+CHANGE_WORDS = {"cancel": frozenset("cancel कैंसल कैंसिल रद्द radd".split()),
+                "move": frozenset("move change shift reschedule बदल बदलो शिफ्ट चेंज badal badlo".split())}
+SAYS_YES = frozenset("yes yeah yep yup sure ok okay correct right absolutely fine works good haan han ha ji bilkul theek thik sahi हां हा जी बिल्कुल ठीक सही".split())
+DOES_IT = re.compile(r"\b(?:do it|go ahead|kar (?:do|dijiye|den|dena))\b|कर (?:दो|दें|दीजिए|दीजिये|देना)")
+WITH_CONSENT = frozenset("""please it that this one the my appointment visit booking you can could i want to would like and go ahead do that's thats for me
+मुझे है को इसे इसको उसे उसको यही यह ये वही वाला करना कर दीजिए दीजिये दो दें देना कीजिए कीजिये करिए करें करो चाहता चाहती हूं हूँ मेरा मेरी अपॉइंटमेंट अपॉइन्टमेंट प्लीज प्लीज़ कृपया
+hai ko ise isse usko yahi yeh wahi wala karna kar dijiye den dena kijiye karo mujhe chahta chahti hoon mera meri""".split())
+
+
 def change_consent(stage, words):
     text = natural.spelling(words)
-    return bool(CHANGE_YES.fullmatch(text) or CHANGE_ACTION[stage].fullmatch(text))
+    if CHANGE_YES.fullmatch(text) or CHANGE_ACTION[stage].fullmatch(text):
+        return True
+    said = text.split()
+    if len(said) < 2 or not all(w in SAYS_YES or w in CHANGE_WORDS[stage] or w in WITH_CONSENT for w in said):
+        return False
+    if ("you" in said) != bool({"can", "could"} & set(said)):       # "you can cancel it", but not "do you cancel" or "I can"
+        return False
+    return bool(DOES_IT.search(text) or set(said) & (SAYS_YES | CHANGE_WORDS[stage]))
 
 
 def retire_change(db, call):
@@ -499,7 +556,7 @@ def plain_answer(db, call, words, heard=""):
     if stage == "phone" and (continuation := REMAINDER.fullmatch(words)):
         return bool(phone_piece(continuation[1], continuation=True))
     if stage in ("phone", "confirm_phone"):
-        return (bool(phone_number(words)) or agreed(words) or bool(NO.fullmatch(words))
+        return (bool(phone_number(words)) or agreed(words) or bool(answer_words(words))
                 or (stage == "phone" and 3 <= len(phone_piece(words)) <= 9))
     if stage in ("dob", "new_dob"):
         return date_of_birth(words) is not None or spoken_time.only_a_date(words) or bool(with_year(db, call, words))
@@ -508,7 +565,7 @@ def plain_answer(db, call, words, heard=""):
     if stage == "move" and doctor_choice.plain(doctor_choice.catalogue(db), words):
         return True
     if stage in ("confirm_name", "move", "cancel"):
-        return agreed(words) or bool(NO.fullmatch(words))
+        return agreed(words) or bool(answer_words(words))
     if stage == "name":
         return only_a_name(words, heard)
     return False
@@ -752,7 +809,7 @@ def converse(db, call_turn, words, language, handoff, row):
             save(db, call, stage="name", name=None, failures=0)
             return "Please say the full name again."
         yes = confirms_identity(stage, words)
-        corrected = None if yes or agreed(words) else full_name(words)
+        corrected = None if yes or agreed(words) or answer_words(words) else full_name(words)
         if corrected and corrected.casefold() == name.casefold():
             return clarify(db, call, failures, handoff, "That matches what I heard. " + REASK["confirm_name"])
         if corrected and len(corrected.split()) >= 2 and not NEW_REQUEST.fullmatch(words):
@@ -788,6 +845,8 @@ def converse(db, call_turn, words, language, handoff, row):
         if not valid:
             save(db,call,stage="failed",code_digest=None)
             return handoff(db,call,"Patient verification failed")
+        if not said:                # not a number at all ("one second, it is on the other phone"): no try is used up
+            return ASK_CODE
         if not hmac.compare_digest(code_hash(call,patient,purpose,said), code or ""):
             if failures >= 2:
                 save(db, call, stage="failed")
@@ -796,12 +855,14 @@ def converse(db, call_turn, words, language, handoff, row):
             return "That code does not match. " + ASK_CODE
         save(db, call, stage="done", failures=0, code_digest="verified")
         return act(db, call_turn, request or words, language, handoff, purpose, patient)
+    if stage in ("move", "cancel") and target is None:
+        return which_one(db, call_turn, words, handoff, purpose, patient, candidates, failures)
     if stage in ("move", "cancel") and words == "repeat":
         return repeat_change(db, call, patient, stage, target, new_slot)
     if stage == "move":
         return moving(db, call_turn, words, purpose, patient, target, new_slot, language)
     if stage == "cancel":
-        return cancelling(db, call_turn, words, patient, target)
+        return cancelling(db, call_turn, words, patient, target, failures)
     return None
 
 
@@ -829,6 +890,22 @@ def greeting(db, call):
         return intro
     first = name and name.split()[0]
     return f"Thank you, {first}." if first else "Thank you."
+
+
+def already_booked(db, call):
+    """A visit they already have with the doctor about to be offered. A person at the desk mentions it before booking a
+    second one: it is often forgotten, or was made by somebody else in the family. "" when there is none."""
+    patient, his_doctor, doctor = db.execute("""SELECT c.his_patient, k.his_doctor, k.clinician FROM calls c
+        LEFT JOIN clinics k ON k.id=c.clinic WHERE c.id=%s""", (call,)).fetchone()
+    if not patient or not his_doctor:
+        return ""
+    try:
+        found = upcoming(patient)
+    except (hospital_link.Unreachable, hospital_link.Refused, hospital_link.Disabled):
+        return ""                       # nice to know, never a reason to hold up the booking
+    now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
+    visit = next((a for a in found if a["doctor_id"] == his_doctor and starts(a) > now), None)
+    return f"There is already a visit booked with {doctor} on {spoken(starts(visit))}. " if visit else ""
 
 
 def code_hash(call,patient,purpose,code):
@@ -901,20 +978,20 @@ def checked_visit(db, call, previous, language, *, location, prepare):
 
 
 def visit_on_call(db, call):
-    """The visit this call has booked or has just looked up, as the hospital holds it now: (clinic id, doctor, start).
+    """The visit this call has booked, moved or just looked up, as the hospital holds it now: (clinic id, doctor, start).
 
     None when there is none, or when it is no longer certain whose it is; empty when the hospital no longer shows it.
     A visit that was only looked up counts for three minutes, as in checked_visit."""
-    row = db.execute("""SELECT c.his_patient, b.his_appointment FROM calls c LEFT JOIN hospital_sessions h ON h.call_id=c.id
+    row = db.execute("""SELECT c.his_patient, b.his_appointment, CASE WHEN h.cancelled IS NOT TRUE THEN h.changed_to END FROM calls c LEFT JOIN hospital_sessions h ON h.call_id=c.id
         LEFT JOIN bookings b ON b.call_id=c.id AND b.cancelled_at IS NULL
         WHERE c.id=%s AND c.his_patient IS NOT NULL AND NOT c.identity_disputed
         AND (h.call_id IS NULL OR h.stage='done' AND h.patient=c.his_patient)
-        AND (b.his_appointment IS NOT NULL OR h.purpose='check' AND h.updated_at > now()-interval '3 minutes')
+        AND (b.his_appointment IS NOT NULL OR h.changed_to IS NOT NULL AND h.cancelled IS NOT TRUE OR h.purpose='check' AND h.updated_at > now()-interval '3 minutes')
         ORDER BY b.his_appointment DESC NULLS LAST LIMIT 1""",
                      (call,)).fetchone()
     if not row:
         return None
-    found = [a for a in upcoming(row[0]) if row[1] in (None, a["id"])]
+    found = [a for a in upcoming(row[0]) if row[1] in (None, a["id"]) and (row[1] or row[2] in (None, starts(a)))]
     clinic = clinic_of(db, found[0]) if found else None
     return (clinic[0], clinic[2], starts(found[0])) if clinic else ()
 
@@ -1008,22 +1085,20 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
             save(db, call, stage="done")
             return ("You have no upcoming appointments." if purpose == "check"
                     else "You have no upcoming appointment to change.")
-        if purpose != "check" and len(found) > 1:
-            # Avoid guessing which appointment the caller intended.
-            save(db,call,stage="done")
-            return handoff(db,call,"Multiple appointments need staff selection")
-        first = found[0]
         if purpose != "check":
-            save(db,call,original_slot=first["slot_id"])
+            left = which_visits(db, sorted(found, key=starts), words, answering=purpose == "cancel")
+            if len(left) == 1:
+                return change(db, call, words, purpose, left[0])
+            if len(left) > 4:
+                save(db, call, stage="done")
+                return handoff(db, call, SEVERAL)
+            # Never guess which one they mean. The question stays open with no target until one is named.
+            save(db, call, stage=STAGE[purpose], target=None, new_slot=None, candidates=[a["id"] for a in left], failures=0)
+            return which_question(db, left)
+        first = found[0]
         _, department, doctor = clinic_of(db, first)
-        if purpose == "check":
-            save(db, call, stage="done")
-            return check_summary(first, department, doctor, len(found))
-        if purpose == "cancel":
-            save(db, call, stage="cancel", target=first["id"])
-            return f"Shall I cancel your appointment with {doctor} on {spoken(starts(first))}?"
-        save(db, call, target=first["id"])
-        return propose_move(db, call, words, first)
+        save(db, call, stage="done")
+        return check_summary(first, department, doctor, len(found))
     if purpose == "queue":
         today = hospital_link.request("GET", f"/patients/{patient}/queue")
         save(db, call, stage="done")
@@ -1056,6 +1131,74 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
             return f"There was no lab test at your visit on {when}."
         return " ".join(f"Your {lab['test']} report: {lab['status'].capitalize()}." for lab in last["lab"])
     return None
+
+
+SEVERAL = "Multiple appointments need staff selection"
+STAGE = {"cancel": "cancel", "reschedule": "move"}
+PLACES = ("first", "second", "third", "fourth")
+PLACE = {word: at for at, group in enumerate(("first 1st pehla pahla pehli पहला पहली पहले", "second 2nd doosra dusra doosri dusri दूसरा दूसरी दूसरे",
+                                              "third 3rd teesra tisra teesri तीसरा तीसरी तीसरे", "fourth 4th chautha चौथा चौथी"))
+         for word in group.split()} | dict.fromkeys("last aakhri akhri आखिरी आख़िरी".split(), -1)
+EVERY = frozenset("both all every each dono donon sab sabhi saare दोनों दोनो सब सभी सारे".split())
+NONE_OF_THEM = frozenset("keep leave none neither nothing nevermind rehne रहने छोड़".split())
+
+
+def which_visits(db, visits, words, *, answering):
+    """Those of `visits` (in order of time) the words can mean. In "move my visit with Dr Rao to Friday" the day is where it
+    should go, so days, times and places in the list count only for a cancellation or as the answer to "which one?"."""
+    clinics = {r[0] for r in natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(words))}
+    tests = [lambda a: clinic_of(db, a)[0] in clinics] if clinics else []
+    if answering:
+        places = {PLACE[w] for w in words.split() if w in PLACE}
+        if len(places) == 1 and -1 <= (at := places.pop()) < len(visits):
+            return [visits[at]]
+        day, period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+        clock = spoken_time.clock(words)
+        tests += ([lambda a: starts(a).date() == day] if day else []) + (
+            [lambda a: starts(a).time() == clock[0]] if clock else
+            [lambda a: (starts(a).hour < 12) == (period == "morning")] if period in {"morning", "afternoon", "evening"} else [])
+    for test in tests:
+        visits = [a for a in visits if test(a)] or visits
+    return visits
+
+
+def which_question(db, visits):
+    return (f"You have {len(visits)} visits coming up. " + "".join(
+        f"The {place} is with {clinic_of(db, a)[2]} on {spoken(starts(a))}. " for place, a in zip(PLACES, visits)) + "Which one do you mean?")
+
+
+def change(db, call, words, purpose, appointment):
+    save(db, call, target=appointment["id"], original_slot=appointment["slot_id"], failures=0)
+    if purpose != "cancel":
+        return propose_move(db, call, words, appointment)
+    save(db, call, stage="cancel")
+    return f"Shall I cancel your appointment with {clinic_of(db, appointment)[2]} on {spoken(starts(appointment))}?"
+
+
+def which_one(db, call_turn, words, handoff, purpose, patient, asked, failures):
+    """The answer to which_question. Nothing changes here: the visit they name is read out for a yes first."""
+    call = call_turn.call_id
+    request, valid = db.execute("""SELECT request, code_until>clock_timestamp() AND code_digest='verified'
+        FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()
+    visits = sorted((a for a in upcoming(patient) if a["id"] in (asked or ())), key=starts)
+    if not valid or not visits:
+        save(db, call, stage="done", code_digest=None, code_until=None)
+        return "That appointment can no longer be changed. Say speak to staff for help."
+    if words == "repeat":
+        return which_question(db, visits)
+    said = set(words.split())
+    left = visits if said & EVERY else which_visits(db, visits, words, answering=True)
+    if len(left) == 1 and not (said & NONE_OF_THEM):
+        return change(db, call, request or "", purpose, left[0])
+    if NO.fullmatch(words) or said & NONE_OF_THEM:
+        save(db, call, stage="done", candidates=[], code_digest=None, code_until=None)
+        audit.record(db, call, "call.withdrawn")
+        return "Nothing is changed."
+    if said & EVERY or failures and len(left) == len(visits):
+        save(db, call, stage="done")
+        return handoff(db, call, SEVERAL)
+    save(db, call, candidates=[a["id"] for a in left], failures=failures + (len(left) == len(visits)))
+    return "I'm not sure which one. " + which_question(db, left)
 
 
 def propose_move(db, call, words, appointment, previous=None, choosing=False):
@@ -1182,9 +1325,17 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
     return propose_move(db, call, words, appointment, new_slot, choosing=new_slot is None)
 
 
-def cancelling(db, call_turn, words, patient, target):
+TURNS_DOWN = re.compile(r"\b(?:no|not|don't|dont|never|nah|nope|keep|leave|wait|stop|mat|nahi|nahin|rehne|mind)\b|नहीं|नही|मत|रहने|छोड़|रुक")
+
+
+def cancelling(db, call_turn, words, patient, target, failures=0):
     call = call_turn.call_id
     appointment = verified_visit(db, call, patient, target)
+    other = SAYS_YES | CHANGE_WORDS["move"] | {"book", "बुक"}         # a yes to something else ends it: no later "yes" may cancel
+    if (appointment and not failures and not change_consent("cancel", words) and not TURNS_DOWN.search(words)
+            and not other & set(natural.spelling(words).split())):
+        save(db, call, failures=1)          # neither a yes nor a no: ask once more before leaving the visit as it is
+        return repeat_change(db, call, patient, "cancel", target, None)
     save(db, call, stage="done")
     if not appointment:
         return "That appointment can no longer be changed. Say speak to staff for help."

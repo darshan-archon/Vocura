@@ -34,6 +34,42 @@ class Owed(IsolatedAsyncioTestCase):
     def said(self):
         return [c.args[0] for c in self.session.say.call_args_list]
 
+    async def test_a_dropped_connection_asks_again_for_what_was_lost(self):
+        self.session.user_state = "listening"
+        self.session.agent_state = "listening"
+        with patch("asyncio.get_running_loop") as loop:
+            lost = lambda: self.agent.hearing_lost(SimpleNamespace(available=False))
+            due = lambda: loop.return_value.call_later.call_args.args[1]()
+            lost()
+            loop.return_value.call_later.assert_not_called()        # at the start of a call nothing was said yet
+            self.agent.speech_epoch += 1
+            lost()
+            loop.return_value.call_later.assert_called_once()       # their very first words were lost
+            self.agent.turn_count = 3
+            lost()
+            due()
+            self.assertIn("say that again", self.said()[-1])
+            lost()
+            self.agent.speech_epoch += 1        # they are already saying it again
+            due()
+            self.agent.transfer_phase = "connected"
+            calls = loop.return_value.call_later.call_count
+            lost()
+            self.assertEqual((len(self.said()), loop.return_value.call_later.call_count), (1, calls))
+
+    async def test_the_recognisers_own_list_of_names_is_not_the_caller(self):
+        from cloud_speech import without_hints
+        names = ["Dr Anil Rao", "Dr Arjun Mehta", "Dr Farah Qureshi", "Dr Kavita Iyer", "Dr Meera Kapoor", "Dermatology"]
+        echo = "By the way, Dr. Anil Rao, Dr. Farah Qureshi, Dr. Kavita Iyer, Dr. Meera Kapoor."
+        self.assertEqual(without_hints(echo, names), "By the way,")
+        self.assertEqual(without_hints("My father fell. " + echo[12:], names), "My father fell.")
+        for real in ("Dr Rao or Dr Iyer?", "Is it Dr Anil Rao or Dr Kavita Iyer?", "Dermatology, Dr Meera Kapoor", "मुझे Dr Meera Kapoor से मिलना है"):
+            self.assertEqual(without_hints(real, names), real)
+        self.agent.hints = names
+        with self.assertRaises(StopResponse):
+            await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content=echo))
+        self.assertIn("say it again", self.said()[-1])
+
     async def test_both_questions_are_answered(self):
         await self.turn(VISIT, over=True, interruptible=True)
         self.assertEqual(self.said(), [])

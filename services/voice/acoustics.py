@@ -54,11 +54,19 @@ class Pattern:
         self.levels = deque(maxlen=32)
         self.hits = deque(maxlen=6)
         self.faint = deque(maxlen=6)
+        self.heard = deque(maxlen=60)       # every level of speech, in order
         self.last = -100.
 
     def reset(self):
         self.hits.clear()
         self.faint.clear()
+
+    def others(self, db):
+        """Speech at this level was there before, and the caller then spoke well above it: other people in the room, not a
+        caller fading away. A crowd was answered with "Can you hear me?" and its callers were sent to staff."""
+        levels = list(self.heard)
+        louder = max((i for i, x in enumerate(levels) if x >= db+10), default=0)
+        return sum(abs(x-db) < 5 for x in levels[:louder]) >= 3
 
     def sample(self, scores, db, now):
         for events in (self.hits, self.faint):
@@ -73,7 +81,12 @@ class Pattern:
             if not self.hits or now-self.hits[-1] >= 1.6:
                 self.hits.append(now)
         elif speech:
-            if len(self.levels) >= 8 and db < median(self.levels)-14:
+            soft = len(self.levels) >= 8 and db < median(self.levels)-14
+            others = soft and self.others(db)
+            self.heard.append(db)
+            if others:
+                pass
+            elif soft:
                 self.faint.append(now)
             else:
                 self.levels.append(db)

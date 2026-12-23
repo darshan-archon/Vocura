@@ -387,6 +387,9 @@ FOR_THE_PEOPLE = re.compile(
     r"(?:मरीज़? के )?(?:साथ|saath) (?:आने|aane|आए|aaye|रहने|rehne) (?:वालों|वाले|walon|wale|waalon) (?:के लिए|ke liye)")
 WHAT_TO_BRING = re.compile(r"\b(?:what|anything|kya)\b.{0,30}\b(?:bring|carry|take along|laana|lana|le ?kar)\b|"
                            r"क्या (?:लाना|लेकर|ले कर)")
+# "कुछ साथ लाना है?", "साथ में क्या लाऊँ?": a thing to bring, not a person
+THINGS_ALONG = re.compile(r"(?:कुछ|क्या|\b(?:kuch|kuchh|kya)\b)(?: भी| bhi)? (?:साथ|saath|sath)(?: में| mein| me)? (?:ला|ले|la|le)|"
+                          r"(?:साथ|\b(?:saath|sath)\b)(?: में| mein| me)? (?:कुछ|क्या|kuch|kuchh|kya)(?: भी| bhi)? (?:ला|ले|la|le)", re.I)
 FOLLOW_UP_VISIT = re.compile(r"\bfollow[- ]?up\b|\breview (?:visit|appointment)\b|\brevisit\b|फॉलो ?अप|दोबारा दिखाना")
 THING_PRONOUN = re.compile(r"(?<![\wऀ-ॿ])(?:it|its|it's|that|there|that place|wahan|vahan|woh|wo|वहाँ|वहां|वो|वह)(?![\wऀ-ॿ])")
 NOT_A_THING = frozenset("""use used using opening open hours hour time timing timings cost price fee fees charge location
@@ -398,6 +401,14 @@ MORE_THAN_THANKS = re.compile(r"\d|(?<![\wऀ-ॿ])(?:yes|yeah|yep|sure|correct|
                               r"लेकिन|lekin|पर|wait|also|and|और|one more|is|are|can|could|do|does|what|when|where|how|who)(?![\wऀ-ॿ])")
 
 
+# "No, that's all, thank you" in Hindi comes in any order and number of pieces, so it is read by its words
+_words = lambda text: frozenset(natural.spelling(text).split())
+NONE, THING, ENOUGH = _words("नहीं नही nahi nahin nai"), _words("कुछ kuch kuchh"), _words("इतना यही itna yahi yehi")
+NOT_ANY = NONE | _words("बस bas")
+CLOSING = NOT_ANY | THING | ENOUGH | _words("""ही hi था tha और aur चाहिए chahiye जी ji ठीक है हाँ theek hai haan अभी abhi के लिए ke liye सब sab धन्यवाद dhanyavaad
+dhanyawad dhanyavad शुक्रिया shukriya थैंक थैंक्यू थैंक्स यू thanks thank you ok okay ओके नमस्ते namaste अलविदा alvida बाय bye""")
+
+
 def social(text):
     """The social move a whole utterance makes, or ''. Checked in order: goodbye before thanks before a refusal."""
     words = " ".join(re.sub(r"[.?!,;।]", " ", text.casefold().replace("’", "'")).split())
@@ -407,6 +418,12 @@ def social(text):
     for act in ("greet", "how", "bye", "thanks", "decline", "ack", "no"):
         if SOCIAL[act].fullmatch(words):
             return act
+    said = {natural.spelling(w) for w in words.split()}
+    if said <= CLOSING and "?" not in text:
+        if said & NOT_ANY and (said & ENOUGH or said & THING and said & NONE):
+            return "bye"                # "नहीं। बस इतना ही। धन्यवाद।", "और कुछ नहीं चाहिए"
+        if said & NONE and GRATEFUL.search(words) and not said & THING:
+            return "decline"            # "नहीं, धन्यवाद"
     # thanks in anybody's own words, as long as nothing else is said with it: "you've been a great help, thank you"
     if (GRATEFUL.search(words) and len(words.split()) <= 9 and "?" not in text and not MORE_THAN_THANKS.search(words)
             and not any(rx.search(words) for rx in (BOOK, CHANGE, CANCEL, SUFFERING, PROVIDER, THEIR_VISIT)) and not any(when(words))):
@@ -459,6 +476,9 @@ BOOK = re.compile(rf"\b{WANTS}(?:see|meet|visit|consult(?: with)?|show (?:it|thi
                   r"\b(?:fit|squeeze|put) (?:me|him|her|us|them) (?:in|down)\b|"
                   r"\b(?:get|have) (?:my|his|her|our|their)(?: [a-z']+){1,3} (?:checked|looked at|seen|examined|tested)\b|"
                   r"(?:को|\bko) (?:[^ ]+ ){0,3}(?:दिखाना|दिखवाना|dikhana|dikhwana) (?:है|चाहता|चाहती|था|थी|hai|chahta|chahti|tha|thi)|"
+                  # "बेटे के कान के लिए दिखाना है", "आँख दिखानी थी": showing it to a doctor, not showing the way or a paper
+                  r"(?<!रास्ता )(?<!कार्ड )(?<!रिपोर्ट )(?<!पर्ची )(?<!काग़ज़ )(?<!कागज )(?:दिखाना|दिखानी|दिखवाना|दिखवानी) (?:है|हैं|चाहता|चाहती|चाहते|था|थी)|"
+                  r"(?<!rasta )(?<!raasta )(?<!card )(?<!report )(?<!parchi )\b(?:dikhana|dikhani|dikhwana|dikhwani) (?:hai|hain|chahta|chahti|chahte|tha|thi)\b|"
                   r"(?:से|\bse) (?:[^ ]+ ){0,3}(?:मिलना|milna) (?:है|चाहता|चाहती|था|थी|hai|chahta|chahti|tha|thi)|"
                   r"(?:चेकअप|जाँच|जांच|\bcheck ?up) (?:[^ ]+ )?(?:कराना|करवाना|karana|karwana)|"
                   r"\b(?:book|booking|appointment|appoint|schedule a|see a (?:\w+ )?doctor|see (?:someone|somebody|anyone)|consult|be seen|"
@@ -500,7 +520,7 @@ SENTENCE = re.compile(r"(?<=[.?!;।])\s+")
 # Hindi conjunctions need the same word boundaries: "या" (or) also ends "क्या", "बताया", "किया".
 # "और बताइए", "aur kuch bataiye" is "tell me more", not the start of something else.
 MORE = re.compile(r"(?<![\wऀ-ॿ])(?:और|aur) (?=(?:कुछ |ज़्यादा |ज्यादा |जानकारी |kuch |zyada |jaankari )*(?:बता|जानक|जानन|bata|jaan))")
-SPLIT = re.compile(r"\s*(?:[,;?!।]|\.(?:\s|$)|(?<![\wऀ-ॿ])(?:and|also|aur|plus|but|then|or|और|तथा|लेकिन|या)(?![\wऀ-ॿ]))\s*")
+SPLIT = re.compile(r"\s*(?:[,;?!।]|(?<!\b[Dd]r)(?<!\b[Mm]r)(?<!\b[Mm]rs)(?<!\b[Mm]s)\.(?:\s|$)|(?<![\wऀ-ॿ])(?:and|also|aur|plus|but|then|or|और|तथा|लेकिन|या)(?![\wऀ-ॿ]))\s*")
 
 STOP = frozenset("""
 a an the is are am was were be been being can could would should will shall may might must do does did
@@ -519,6 +539,7 @@ tell explain check look help know sure mind quick quickly right now
 much many time times do they does whether wait hold sec moment just anything everything something
 before after that first okay
 though tho actually basically anyway anyways btw really maybe perhaps exactly um uh umm uhh er hmm
+liye लिए लिये possible whoever whichever
 na haan achha accha acha arre arey yaar zara waise वैसे अच्छा यार अरे ज़रा जरा
 दीजिए दीजिये दे दो दें प्लीज़ प्लीज करना करनी करने करवाना करवानी करवा कराना करानी अपना अपनी अपने समय बदलना बदलनी बदल बदलवाना बदलवानी
 रीशेड्यूल रिशेड्यूल री शेड्यूल शिफ्ट चेंज आगे पीछे बढ़ा बढ़ाना बढ़ानी जगह badalna badalni badal badlo badalwana aage peeche badha badhana badhani jagah
@@ -665,6 +686,9 @@ def clause_reading(text, catalogue):
         if rx.search(probe):
             props.add(key)
         _, left = _consume(rx, left)
+    if THINGS_ALONG.search(raw):
+        subjects = [s for s in subjects if s != "companions"] or ["documents"]
+        props.add("documents")
     if "documents" in props and WHAT_TO_BRING.search(raw):
         # "what all does she need to carry?" asks what to bring; a family member in the sentence is not a
         # question about who may come along
@@ -717,6 +741,9 @@ def schedule_words(text):
 def when(text):
     from datetime import datetime
     from zoneinfo import ZoneInfo
+    left, out = natural.set_aside(schedule_words(text))
+    if out and not natural.names_a_time(left):
+        return "", ""           # "not tomorrow" names no day to come
     day, period = natural.when(schedule_words(text), datetime.now(ZoneInfo("Asia/Kolkata")).date())
     return (day.isoformat() if day else ""), (period or "")
 
@@ -786,7 +813,7 @@ TO_DO = re.compile(r"\b(?:want|wants|wanted|like|need|needs|hop\w+|plan\w*|try\w
 
 
 WHAT_ABOUT = re.compile(r"^(?:and |ok(?:ay)? |so |then )*(?:what|how) about\b|^(?:and|aur|और)\b")
-SOONEST = re.compile(r"\b(?:earliest|soonest|first available|next available|whoever is (?:free )?first|sabse (?:pehle|jaldi))\b|"
+SOONEST = re.compile(r"\b(?:earliest|soonest|first available|next available|who(?:ever)?(?:'s| is)? (?:free )?(?:first|earliest|soonest)|sabse (?:pehle|jaldi))\b|"
                      r"सबसे (?:पहले|जल्दी)")
 THERE = re.compile(r"(?<![\wऀ-ॿ])(?:there|wahan|vahan|wahaan|वहाँ|वहां)(?![\wऀ-ॿ])")
 
@@ -864,6 +891,33 @@ SITS = re.compile(r"sits?|sitting|baith\w*|room|cabin|chamber|बैठत\S*|�
 # One department, not a list of them: "which department is that?", "yeh kaun sa vibhag hai?"
 WHICH_DEPARTMENT = re.compile(r"\b(?:which|what) (?:department|dept|clinic) (?:is|was|would|will|do|does|did)\b|"
                               r"\bkaun ?s[ae] (?:department|vibhag)\b|कौन स[ाे] (?:विभाग|डिपार्टमेंट)")
+
+
+CANNOT_COME = frozenset(natural.spelling("""i'll be nahi nahin aa aana sakti sakta sakte paungi paunga payenge possible ho payega
+नहीं नही आ आना सकती सकता सकते पाऊँगी पाऊँगा पाएँगे पाएँगी पाएगा पाएगी हो संभव""").split())
+
+
+def another_day(text, catalogue, context):
+    """"Not tomorrow, on Friday", "I can't come tomorrow", said about the doctor whose free time was just read out."""
+    left, out = natural.set_aside(schedule_words(text))
+    if not out or context.get("workflow"):
+        return None
+    if natural.names_a_time(left):
+        plan = read_words(left, catalogue, context)
+        return plan if plan.goals and not plan.residue else None
+    about = context.get("about") or {}
+    clinics = about.get("clinics") or context.get("listed") or []
+    depts = {row[3] for row in catalogue if row[0] in clinics}
+    if len(depts) != 1 or not all(w in STOP or w in CANNOT_COME for w in left.split()):
+        return None
+    subject = "doctor:" + clinics[0] if len(clinics) == 1 else "dept:" + depts.pop()
+    day, period = when(out[-1])
+    if day:                             # the first free time from the day after the one that does not suit
+        from datetime import date, timedelta
+        day, period = (date.fromisoformat(day) + timedelta(days=1)).isoformat(), ""
+    else:
+        day, period = about.get("day", ""), {"morning": "afternoon", "afternoon": "morning"}.get(period, "")
+    return Plan([Goal("availability", subject, "availability", day=day, period=period, origin="context")], [], "words")
 
 
 def read_words(text, catalogue, context):
@@ -946,7 +1000,7 @@ def read_words(text, catalogue, context):
                 ref = ""   # "what is his fee?", "does he need a referral?": the subject says what is asked
             if ref == "pronoun" and not c.doctors and (c.depts or SUFFERING.search(c.text)) and not doctor_facts.asks(c.text, text):
                 ref = ""   # "he has a fever": the patient, not the doctor we were talking about
-            if listed and not ref and not c.depts and not c.doctors and SOONEST.search(c.text):
+            if listed and ref in {"", "first"} and not c.depts and not c.doctors and SOONEST.search(c.text):
                 ref, c.residue = "pronoun", []                      # "take the earliest one": of the doctors just named
             if ref == "pronoun" and WHAT_TO_BRING.search(c.text) and not PROVIDER.search(c.text):
                 ref = ""   # "what should he bring with him?": he is the patient, not a doctor just listed
@@ -1100,6 +1154,8 @@ def read_words(text, catalogue, context):
         goals, residue = [Goal("info", "consultation_fee", "cost")], []    # "how much will it cost?": seeing the doctor
     if not goals and not residue and not transition and not booked:
         goals = problem_or_time(surface(text), catalogue, context)
+    if not goals and not transition and not booked and (found := another_day(text, catalogue, context)):
+        return found
     if booked and not goals:
         transition = transition or "booked"     # they told us about a visit and have not said what they want done with it
     if any(g.kind == "directory" and g.subject not in {"dept:?"} for g in goals):
@@ -1116,6 +1172,11 @@ def read_words(text, catalogue, context):
 
 
 COSTS = frozenset("lagega lagegi lagenge aayega ayega aega hoga लगेगा लगेगी लगेंगे आएगा आयेगा होगा होगी".split())
+
+
+# "It's for my eyes", "it's about her ears", "घुटने के लिए": the answer to "what is the problem, or which department?"
+FOR_THE_PART = re.compile(r"(?:(?:it'?s|it is|that'?s|this is|its|yes|haan|ye|yeh|हाँ|हां|यह|ये) )*(?:(?:for|about|regarding|to do with|with) (?:my|his|her|their|the|our) .+|"
+                          r".+ (?:ke liye|के लिए)(?: (?:hai|है))?)")
 
 
 def problem_or_time(raw, catalogue, context):
@@ -1140,6 +1201,10 @@ def problem_or_time(raw, catalogue, context):
     day, period = when(raw)
     if (day or period) and len(listed) == 1 and not context.get("workflow"):
         return [Goal("availability", "dept:" + listed.pop(), "availability", day=day, period=period, origin="context")]
+    if not context.get("workflow") and FOR_THE_PART.fullmatch(raw):
+        depts = clause_reading(raw, catalogue).depts
+        if len(depts) == 1 and depts != ["child"]:          # "it's for my son" says who, not what
+            return [Goal("directory", "dept:" + depts[0], "list")]
     return []
 
 
