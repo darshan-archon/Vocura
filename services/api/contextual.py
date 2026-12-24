@@ -79,7 +79,7 @@ PRICE = re.compile(r"\b(?:consultation|consult|opd|doctor|visit) (?:fee[s]?|pric
 PRIVATE = re.compile(r"\b(?:otp|password|my records?|results?|prescription|diagnosis|my reports?|my bill|"
                      r"my appointments?|my booking|insurance number|my details)\b|मेरी रिपोर्ट")
 NEGATED = re.compile(r"\b(?:except|without|don't|not|neither|no|instead of|nahi|nahin|mat)\b|नहीं")
-PROTECTED = {"offer", "move", "cancel", "failed", "code", "who", "whose", "dob", "new_dob", "name", "confirm_name"}
+PROTECTED = {"offer", "move", "cancel", "failed", "code", "who", "whose", "relation", "dob", "new_dob", "name", "confirm_name"}
 
 
 def enabled():

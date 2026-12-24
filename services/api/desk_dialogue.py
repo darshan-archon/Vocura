@@ -98,7 +98,7 @@ def say(*keys):
     return " ".join(LINES[key] for key in keys if key)
 
 
-FIELDS = frozenset({"phone", "confirm_phone", "name", "confirm_name", "who", "whose", "dob", "new_dob", "code"})
+FIELDS = frozenset({"phone", "confirm_phone", "name", "confirm_name", "who", "whose", "relation", "dob", "new_dob", "code"})
 STOPPED = {"declined", "declined_book"}
 
 
@@ -783,6 +783,8 @@ def is_aside(ctx, words, heard):
             or hospital_desk.NO_PHONE.fullmatch(words) or hospital_desk.NEW_REQUEST.fullmatch(words)
             or hospital_desk.readback_yes(ctx.field, words)):
         return False
+    if ctx.field == "relation":
+        return heard.rstrip().endswith("?")
     if ctx.field == "whose" and (more_visits.same_patient(words, None) is not None or more_visits.SAME_NUMBER.fullmatch(words)):
         return False
     if ctx.field in {"name", "who", "whose", "confirm_name"}:

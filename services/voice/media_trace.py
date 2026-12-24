@@ -33,8 +33,13 @@ class MediaTrace:
     def segment(self, text, **fields):
         self.segments.append((key(text), time.monotonic(), fields))
 
-    def begin(self, uid, text):
+    def begin(self, uid, text, metrics=None):
+        """`metrics` is LiveKit's own measure of this turn, both from the moment the caller stopped speaking: until the
+        last words were text, and until the turn was over."""
         fields = dict(worker=WORKER)
+        for name, given in (("heard_ms", "transcription_delay"), ("turn_ms", "end_of_turn_delay")):
+            if isinstance(value := (metrics or {}).get(given), (int, float)):
+                fields[name] = round(1000*value)
         matches = [part for part in self.segments if part[0] == key(text) and ms(part[1]) < 10000]
         if len(matches) == 1:
             self.segments.remove(matches[0])

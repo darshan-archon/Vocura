@@ -2,7 +2,7 @@
 import asyncio
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import Mock, PropertyMock, patch
+from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 from uuid import uuid4
 
 from livekit.agents import StopResponse
@@ -56,6 +56,27 @@ class Owed(IsolatedAsyncioTestCase):
             calls = loop.return_value.call_later.call_count
             lost()
             self.assertEqual((len(self.said()), loop.return_value.call_later.call_count), (1, calls))
+
+    async def test_a_line_that_cannot_hear_says_so(self):
+        self.agent.recognizers = 2
+        told = AsyncMock()
+        self.agent.room.local_participant = SimpleNamespace(set_attributes=told)
+        event = lambda ear, available=False: SimpleNamespace(stt=ear, available=available)
+        ears = object(), object()
+        self.agent.hearing(event(ears[0]))
+        self.agent.hearing(event(ears[0]))
+        await asyncio.sleep(0)
+        told.assert_not_called()                    # the other one still listens
+        self.agent.hearing(event(ears[1]))
+        await asyncio.sleep(0)
+        told.assert_called_once_with({"vocura.hearing": "lost"})
+        self.assertIn("can't hear you", self.said()[-1])
+        self.session.user_state, self.session.agent_state = "away", "listening"
+        self.agent.check_in(SimpleNamespace(new_state="away"))
+        self.assertIn("can't hear you", self.said()[-1])
+        self.agent.hearing(event(ears[0], True))
+        await asyncio.sleep(0)
+        told.assert_called_with({"vocura.hearing": "ok"})
 
     async def test_the_recognisers_own_list_of_names_is_not_the_caller(self):
         from cloud_speech import without_hints

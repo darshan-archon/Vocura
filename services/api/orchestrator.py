@@ -63,7 +63,7 @@ MEDICINE = re.compile(r"(?<![\wऀ-ॿ])(?:medicines?|medication|tablets?|pills?
                       r"antibiotics?|dawa|dawai|davai|goli|दवा|दवाई|गोली|इंजेक्शन|खुराक)(?![\wऀ-ॿ])")
 REGISTRATION = frozenset({"registration", "registration_policy", "booking_policy", "documents"})
 ADMIN = frozenset({"info", "directory", "dept_location", "availability", "remember", "recall", "correct"})
-PROTECTED = frozenset({"offer", "move", "cancel", "failed", "code", "who", "whose", "dob", "new_dob", "name",
+PROTECTED = frozenset({"offer", "move", "cancel", "failed", "code", "who", "whose", "relation", "dob", "new_dob", "name",
                        "confirm_name", "confirm_phone"})
 EVIDENCE = {
     "location": re.compile(r"floor|beside|outside|next to|near|lobby|block|entrance|counter|desk|मंज़िल|मंजिल|"
@@ -1806,6 +1806,55 @@ def plain_visit(text):
     """Only a request to see a doctor, with not one word outside the list above."""
     said = re.findall(r"[^\s,.!?।]+", text.casefold().replace("’", "'"))
     return bool(SEEING.search(text.casefold())) and all(word in VISIT_WORDS for word in said)
+
+
+# CLINICAL REVIEW NEEDED. Words of a short answer in the middle of a call: "he is my father", "why do you ask?", "no, the
+# other one". None of them can say that something is wrong with anybody, and on so little the second look for danger only
+# guesses ("he is my father" rang, "she is my mother" did not). The first screen still reads every such sentence.
+SMALL_WORDS = frozenset("""i i'm you we he he's she she's it it's they they're this that that's these the a an my your his her our their me him them mine yours
+is am are was were do does did why what what's who who's which whose how ask asks asked asking know want say said mean meant
+yes yeah no not and or but so just only also actually one ones other another first second third last same both name names number
+friend friend's family old older elder elderly younger little close neighbour neighbor colleague cousin relative parent parents partner guardian
+mother father mom mum dad son daughter wife husband brother sister uncle aunt nephew niece grandmother grandfather grandma grandpa grandson granddaughter in-law
+mother-in-law father-in-law son-in-law daughter-in-law brother-in-law sister-in-law
+haan han ji nahi nahin wo woh ye yeh main mera meri mere hamara hamari hamare unka unki unke uska uski uske aap hai hain hoon hun kyun kyon kya kaun kaunsa
+pooch puch rahe rahi raha ho papa mummy maa pitaji mata pati patni beta beti bhai behen dada dadi nana nani saas sasur chacha chachi dost padosi naam
+हाँ हां जी नहीं वो वह ये यह मैं मेरा मेरी मेरे हमारा हमारी हमारे उनका उनकी उनके उसका उसकी उसके आप है हैं हूँ हूं क्यों क्या कौन कौनसा पूछ रहे रही रहा हो
+पापा मम्मी माँ मां पिता पिताजी माता पति पत्नी बेटा बेटी भाई बहन दादा दादी नाना नानी सास ससुर चाचा चाची दोस्त पड़ोसी नाम दूसरा दूसरी वाला वाली""".split())
+
+
+CUT_OFF = frozenset("not no nahi nahin नहीं and or but so just is am are was were i'm he's she's it's they're the a an my his her".split())
+
+
+def small_answer(text):
+    """At most eight words, every one of them on the list above and said once, and not broken off ("he is not ...")."""
+    said = re.findall(r"[^\s,.!?।]+", text.casefold().replace("’", "'"))
+    return len(said) <= 8 and len(set(said)) == len(said) and said[-1] not in CUT_OFF and all(word in SMALL_WORDS for word in said)
+
+
+# CLINICAL REVIEW NEEDED. A sentence about the conversation itself: "I didn't get that", "can I say it in Hindi?", "one
+# minute, I'll ask him". The first screen called some of these an emergency too, so they are not screened at all: like a
+# yes or a number, they are an answer in the conversation. One word outside the list and the sentence is screened.
+TALK = frozenset("""say said tell told ask asked get hear heard catch understand understood follow mean meant repeat again speak hindi english language sure
+minute moment second wait hold check remember forgot
+bataiye batao batata batati bataunga bataungi boliye bolo bolta bolti kaha pooch puch poochkar samajh samjha samjhi phir dobara ruko rukiye rukiega
+बताइए बताओ बताता बताती बताऊंगा बताऊंगी बोलिए बोलो बोलता बोलती कहा पूछ पूछकर समझ समझा समझी फिर दोबारा रुको रुकिए हिंदी हिन्दी अंग्रेजी अंग्रेज़ी इंग्लिश मिनट""".split())
+TALK_ABOUT = TALK | frozenset("""i i'm i'll you we we'll it it's that that's this the a an me my your him her them is are was am do did does can could may will would let
+what what's which who please sorry ok okay yes yeah no not didn't don't just one once more in on for to with and so then name number slowly clearly question answer part last first
+main aap aapko mujhe ko se ne ka ki ke ek baar mein me hoon hun hai hain kya kaun kar karke ji haan han nahi nahin aaya aayi raha rahi rahe sakta sakti sakte unse usse unko usko thoda dheere
+मैं आप आपको मुझे को से ने का की के एक बार में हूँ हूं है हैं क्या कौन कर करके जी हाँ हां नहीं आया आई रहा रही रहे सकता सकती सकते उनसे उससे उनको उसको थोड़ा धीरे""".split())
+NEGATED = re.compile(r"(?<![\wऀ-ॿ])(?:not|no|don't|didn't|nahi|nahin|नहीं)(?![\wऀ-ॿ])")
+# "please don't tell him", "I could not speak", "I didn't hear her": not said about this conversation
+SILENCED = re.compile(r"(?<![\wऀ-ॿ])(?:tell|told|speak|ask|say|him|her|them|bata\w*|bol\w*|un?se|usse|unko|usko|बता[^\s]*|बोल[^\s]*|उनसे|उससे|उनको|उसको)(?![\wऀ-ॿ])")
+
+
+def about_talking(text):
+    """At most ten words, all on the lists above, at least one of them about talking, and nothing about keeping quiet."""
+    raw = text.casefold().replace("’", "'")
+    said = re.findall(r"[^\s,.!?।]+", raw)
+    return (2 <= len(said) <= 10 and all(word in TALK_ABOUT for word in said) and any(word in TALK for word in said)
+            and said[-1] not in CUT_OFF - {"no", "nahi", "nahin", "नहीं"} and not (NEGATED.search(raw) and SILENCED.search(raw))
+            and not re.search(r"\bhold (?!on\b)", raw + " "))
 
 
 TRAVELLING = re.compile(r"(?:my |the )?(?:little one|son|daughter|kid|child|he|she|i)(?: really| badly)? (?:needs?|has|have) to go(?:,? (?:now|quick|quickly))?|"

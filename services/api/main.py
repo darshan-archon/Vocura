@@ -19,6 +19,7 @@ import public_schedule
 import exploring
 import dialogue_state
 import orchestrator
+import step_times
 import steps
 import voice
 import runtime_trace
@@ -34,6 +35,7 @@ import pager
 import call_queue
 import model_gate
 import more_visits
+import on_behalf
 import model_memory
 import call_summary
 import calls
@@ -1150,9 +1152,9 @@ SCREEN_POLICY = (
 def second_look(db, turn, text, screen):
     """True when the question about danger alone (danger.py) says somebody needs help now. A small doubt is enough when
     the screen already heard a health matter, or could not answer. Not asked about a sentence whose every word is an
-    ordinary request."""
+    ordinary request, or that is only a few words which cannot say that anything is wrong."""
     if not (danger.enabled() and orchestrator.enabled() and len(text.split()) > 2) or (
-            orchestrator.plain_visit(turn.text) or orchestrator.every_word_known(db, turn.text)):
+            orchestrator.plain_visit(turn.text) or orchestrator.small_answer(turn.text) or orchestrator.every_word_known(db, turn.text)):
         return False
     try:
         answer = model_memory.ask(db, "danger", turn.text, lambda: danger.look(turn.text))
@@ -1172,12 +1174,15 @@ def urgent_screen(db, turn, words, paused, review):
     asking the model, so "I took too many sleeping pills, where is the pharmacy?" got directions. Here every free-speech
     turn is screened first. Only an urgent result acts; anything else goes on to the usual paths, which reuse this
     same answer (same words, same key) instead of asking again. A structured reply (digits, yes/no, thanks, a time)
-    is not screened. If the model cannot answer, the turn continues as before and the later screen decides."""
+    is not screened, nor is a sentence about the conversation itself ("I didn't get that"). If the model cannot answer, the turn continues as before and the later screen decides."""
     if turn_limited.get():
         return None
     text = screening_text(words)
     if (not text or natural.plain_reply(words) or words in CONFIRM or hospital_desk.agreed(words)
             or len(text.split()) < 2):
+        return None
+    if orchestrator.enabled() and orchestrator.about_talking(turn.text):
+        dialogue_state.record(screen="other", screened_by="talking")
         return None
     try:
         try:
@@ -2563,7 +2568,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return request_handoff(db, turn.call_id, BOOKING_SWITCHED_OFF)
         if not ref and db.execute("""SELECT error FROM booking_attempts WHERE call_id=%s AND coalesce(turn_id,op_id)=%s""",
                                   (turn.call_id, turn.turn_id)).fetchone() == ("patient_double_booked",):
-            lead = "The patient already has another appointment at that time. "
+            lead = ("That time cannot be booked for this patient. " if on_behalf.someone_else(db, turn.call_id) else
+                    "The patient already has another appointment at that time. ")
             return offer_again(db, turn.call_id, clinic, offered, lead, [offered]) or lead + "Which other time would suit you?"
         if not ref:
             return (offer_again(db, turn.call_id, clinic, offered, "I'm sorry, another patient has taken that slot. " if valid else
@@ -2797,8 +2803,9 @@ def run_turn(turn):
                         thoughts = ahead.begin(turn, rehearse, speak_draft)
                     early = False
                     try:
-                        fetched[(need.purpose, need.digest)], early = (
-                            thoughts.take((need.purpose, need.digest), need.fetch) if thoughts else (need.fetch(), False))
+                        with runtime_trace.waiting("model"):
+                            fetched[(need.purpose, need.digest)], early = (
+                                thoughts.take((need.purpose, need.digest), need.fetch) if thoughts else (need.fetch(), False))
                     except Exception as exc:  # seen by the turn where it asked, as if asked in place
                         fetched[(need.purpose, need.digest)] = exc
                     outcome = fetched[need.purpose, need.digest]
@@ -2825,7 +2832,8 @@ def say_it(turn, result, started, thoughts=None):
     draft = result.pop("_draft", None)
     if not draft or os.environ.get("VOCURA_SPEAK", "model") == "off":   # off: the workflow's own text, for its tests
         return result
-    left = SPEAK_BY - (time.monotonic() - started)
+    began = time.monotonic()
+    left = SPEAK_BY - (began - started)
     if model_capped.get() or left < 1.2:
         text, how = voice.plain(draft["text"], draft["talk"]), "draft, no time"
     else:
@@ -2837,7 +2845,7 @@ def say_it(turn, result, started, thoughts=None):
             text, how = words()
     with psycopg.connect() as db:
         db.execute("""UPDATE turns SET dialogue=coalesce(dialogue,'{}'::jsonb) || %s, ms=%s
-            WHERE call_id=%s AND turn_id=%s""", (Jsonb({"spoken": text, "voiced": how}),
+            WHERE call_id=%s AND turn_id=%s""", (Jsonb({"spoken": text, "voiced": how, "wording_ms": round((time.monotonic() - began) * 1000)}),
                                                  round((time.monotonic() - started) * 1000), turn.call_id, turn.turn_id))
     result["reply"] = text
     return result
@@ -3161,6 +3169,22 @@ async def events(request: Request, after: str = "", user=Depends(operator)):
     cursor = request.headers.get("last-event-id") or after or None
     return StreamingResponse(staff_stream.stream(user["username"], cursor), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/staff/calls/{call}/times")
+def call_times(call: UUID, response: Response, user=Depends(operator)):
+    """How long each step of this call took (step_times.py)."""
+    response.headers["Cache-Control"] = "no-store"
+    with psycopg.connect() as db:
+        if not db.execute("SELECT 1 FROM calls WHERE id=%s", (call,)).fetchone():
+            raise HTTPException(404)
+        return step_times.of_call(db, call)
+
+
+@app.get("/api/staff/times")
+def all_times(response: Response, user=Depends(operator)):
+    response.headers["Cache-Control"] = "no-store"
+    return step_times.recent()
 
 
 @app.get("/api/staff/calls/{call}/timeline")

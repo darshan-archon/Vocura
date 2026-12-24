@@ -32,7 +32,7 @@ def sweep(db, keep_days=None):
         db.execute("""UPDATE handoffs SET summary = %s, context = '{}',
             resolution = CASE WHEN resolution IS NULL THEN NULL ELSE %s END WHERE call_id = ANY(%s)""",
                    (REMOVED, REMOVED, old))
-        db.execute("UPDATE calls SET welcome = NULL, resume_request = NULL, intake_alias = '' WHERE id = ANY(%s)", (old,))
+        db.execute("UPDATE calls SET welcome = NULL, resume_request = NULL, intake_alias = '', relations = '{}' WHERE id = ANY(%s)", (old,))
     # Expire short-lived identity material independently of transcript retention.
     # A caller who hung up before staff answered still has to be rung: only their number stays, for a day at most.
     waiting = """EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.ended_at > now()-interval '1 day'

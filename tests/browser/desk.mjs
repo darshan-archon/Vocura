@@ -98,6 +98,11 @@ async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
     json(route, new URL(route.request().url()).searchParams.has('page') ? history : {
       ...history, calls:[{...callItem, live:true, seconds:null, outcome:'Still on the line'}, callItem]}))
   await page.route('**/api/staff/calls/*/transcript', route => json(route, transcript))
+  const spread = (usual, slow = usual * 2) => ({average: usual, usual, slow, n: 3})
+  const usual = {hearing: spread(300), pause: spread(800), model: spread(900), hospital: spread(40), wording: spread(400), backend: spread(110), voice: spread(150), total: spread(2700)}
+  await page.route('**/api/staff/calls/*/times', route => json(route, {steps: usual, staff: {pickup: 8, connect: 1.2},
+    turns: [{n: 1, at: ago(200), hearing: 300, pause: 800, model: 900, hospital: 40, wording: 400, backend: 110, voice: 150, total: 2700}]}))
+  await page.route('**/api/staff/times', route => json(route, {days: 7, turns: usual, staff: {pickup: spread(9), connect: spread(1.2)}}))
   await page.route(url => url.pathname === '/api/staff/outreach', route =>
     json(route, new URL(route.request().url()).searchParams.get('view') === 'due' ? [message] : []))
   await page.route('**/api/staff/outreach/rules', route => {
@@ -256,7 +261,16 @@ try {
     await said.filter({hasText: 'Your appointment is confirmed.'}).waitFor()
     const order = await said.evaluateAll(items => items.map(item => item.className))
     assert.deepEqual(order, ['convo-caller', 'convo-vocura', 'convo-caller', 'convo-step', 'convo-vocura'], 'transcript in order')
-    assert.equal(await page.locator('.transcript').getByText(/Answered at once|Replied in/).count(), 0, 'no reply timings for staff')
+    assert.equal(await page.locator('.transcript').getByText(/Answered at once|Replied in/).count(), 0, 'no reply timings in the conversation')
+    // How long each step took stays folded until somebody asks.
+    assert.equal(await page.locator('.call-times').count(), 0)
+    await page.locator('.transcript').getByText('See how long each step took').click()
+    const times = page.locator('.call-times')
+    await times.getByText('On average the caller heard an answer 2.7 s after they stopped speaking.').waitFor()
+    assert.equal(await times.locator('.step-times li').count(), 7)
+    assert.match(await times.locator('tbody tr').first().innerText(), /2\.7 s\s+Understanding, 0\.9 s/)
+    await times.getByText('Staff picked up after 8.0 s and were on the line 1.2 s later.').waitFor()
+    if (shots) await times.screenshot({path: shots + '/desk-call-times.png'})
     if (shots) await page.screenshot({path: shots + '/desk-calls.png', fullPage: true})
 
     // Messages go out on their own; staff can send one early or pause a kind.
@@ -268,6 +282,8 @@ try {
     await due.getByText('Goes out by itself').waitFor()
     assert.equal(await page.getByRole('switch').count(), 0, 'the on/off switches live in Settings')
     await nav.getByRole('link', {name: 'Settings'}).click()
+    await page.getByText(/On average an answer starts 2\.7 s after the caller stops speaking/).waitFor()
+    if (shots) await page.screenshot({path: shots + '/desk-settings.png', fullPage: true})
     await page.getByRole('switch', {name: 'Reminder messages'}).click()
     await page.getByText('Reminder messages are paused.').waitFor()
     assert.deepEqual(paused, ['reminder'])
@@ -405,8 +421,11 @@ try {
     outage = false
     await page.locator('.wall.red').getByRole('heading',{name:/3 people need help now/}).waitFor()
     assert.equal(await page.getByText(/Ramesh Iyer|MRN 2410118|Chest pain/).count(),0)
+    await page.route('**/api/staff/times', route => route.fulfill({json: {}}))       // an answer the page cannot read
     await page.goto(base + 'staff#settings')
     await page.locator('#staff-nav').waitFor()
+    await page.getByText('This part could not be shown.').waitFor()
+    await page.getByRole('heading', {name: 'Is everything working?'}).waitFor()     // and everything else is still there
     await page.locator('.skip').focus()
     await page.keyboard.press('Enter')
     assert.ok(page.url().endsWith('#settings'))

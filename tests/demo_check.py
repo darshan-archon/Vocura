@@ -85,6 +85,10 @@ attempt("times", times)
 attempt("open_calls", lambda: psycopg.connect().execute(
     "SELECT count(*), count(*) FILTER (WHERE EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=calls.id AND h.resolved_at IS NULL)) "
     "FROM calls WHERE closed_at IS NULL").fetchone())
+def waits():
+    import step_times
+    return step_times.recent()["turns"]
+attempt("waits", waits)
 print(json.dumps(out, default=str))
 """
 
@@ -111,6 +115,13 @@ def inside():
         full = [doctor for doctor, free in times.items() if not free]
         add(BAD if len(full) == len(times) else LOOK if full else GOOD, "Free times to book",
             f"{sum(times.values())} with {len(times)} doctors in the next 3 days" + (f"; none with {', '.join(full)}" if full else ""))
+    waits = found["waits"]
+    if "error" in waits:
+        add(LOOK, "How long callers wait", waits["error"])
+    elif "total" in waits:
+        steps = sorted(((name, spread["average"]) for name, spread in waits.items() if name != "total"), key=lambda s: -s[1])[:2]
+        add(GOOD if waits["total"]["average"] < 4000 else LOOK, "How long callers wait", f"{waits['total']['average'] / 1000:.1f} s on average over "
+            f"{waits['total']['n']} answers this week; most of it: " + ", ".join(f"{name} {ms / 1000:.1f} s" for name, ms in steps))
     calls = found["open_calls"]
     if isinstance(calls, dict):
         add(LOOK, "Calls still open", calls["error"])

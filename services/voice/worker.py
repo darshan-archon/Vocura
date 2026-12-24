@@ -32,6 +32,9 @@ HOLD_AFTER = 2.6  # A person says something when they need longer than this. Nev
 OWED_AFTER = 2.5  # Speech recognition has answered by then if the sound was words.
 HEARD_AFTER = 2.0  # An answer cut off sooner than this has not been heard.
 REPEAT = ("Sorry, I didn't catch that. Could you say it again?", "माफ़ कीजिए, मैं समझ नहीं पाई। एक बार फिर बोलिए।")
+# No recogniser answers (out of reach, or every key out of credit): the page says so too (useOrbState.ts).
+CANNOT_HEAR = ("I can't hear you at the moment. Please type to me on this page, or press Get a person. In an emergency, call 112.",
+               "मैं अभी आपको सुन नहीं पा रही हूँ। कृपया इसी पेज पर लिखें, या “किसी व्यक्ति को बुलाएँ” दबाएँ। आपात स्थिति हो तो 112 पर कॉल करें।")
 LINE_DROPPED = ("Sorry, the line dropped for a moment. Could you say that again?",
                 "माफ़ कीजिए, लाइन एक पल के लिए कट गई थी। एक बार फिर बोलिए।")
 OPENERS = frozenset("by the way so um uh oh ok okay and well hi hello hey actually then तो और अच्छा नमस्ते हेलो".split())
@@ -208,6 +211,7 @@ class Receptionist(Agent):
         self.overlap = None
         self.turn_count = 0
         self.speech_epoch = 0
+        self.recognizers, self.unheard, self.deaf = 0, set(), False
         self.holds = 0
         self.last_hold = -1
         self.last_reply = None
@@ -420,7 +424,9 @@ class Receptionist(Agent):
                 or self.human_in_control() or self.session.agent_state != "listening"):
             return
         self.checked_in = True
-        if self.hindi:
+        if self.deaf:
+            words = CANNOT_HEAR[int(self.hindi)]
+        elif self.hindi:
             words = "मैं लाइन पर हूँ। स्टाफ से बात करने के लिए स्टाफ कहें।"
             if not phone:
                 words += " आप यहाँ लिख भी सकते हैं।"
@@ -589,14 +595,28 @@ class Receptionist(Agent):
                                        json={"turn_id":turn_id, "tracks":tracks})
             result.raise_for_status()
 
+    def hearing(self, event):
+        """Is any recogniser left? The caller's page shows it, so that nobody talks to a line that cannot hear them."""
+        (self.unheard.discard if event.available else self.unheard.add)(id(event.stt))
+        deaf = 0 < self.recognizers <= len(self.unheard)
+        if deaf == self.deaf:
+            return
+        self.deaf = deaf
+        logging.log(logging.ERROR if deaf else logging.INFO, "No recogniser can be used" if deaf else "Hearing again")
+        task = asyncio.create_task(self.room.local_participant.set_attributes({"vocura.hearing": "lost" if deaf else "ok"}))
+        self.thinking.add(task)
+        task.add_done_callback(self.thinking.discard)
+        if deaf and self.transfer_phase is None and not self.human_in_control():
+            self.session.say(CANNOT_HEAR[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
+
     def hearing_lost(self, event):
         """The connection to the recogniser dropped and the next one is taking over. Whatever was said meanwhile is gone,
         so a caller who was being listened to is asked for it again instead of waiting for an answer that never comes."""
-        if event.available or not (self.turn_count or self.speech_epoch) or not self.can_listen() or self.delivering:
+        if event.available or self.deaf or not (self.turn_count or self.speech_epoch) or not self.can_listen() or self.delivering:
             return
         number, spoken = self.turn_count, self.speech_epoch
         def ask():
-            if (number, spoken) == (self.turn_count, self.speech_epoch) and self.can_listen() and not self.delivering:
+            if (number, spoken) == (self.turn_count, self.speech_epoch) and not self.deaf and self.can_listen() and not self.delivering:
                 self.session.say(LINE_DROPPED[int(self.hindi)], allow_interruptions=True)
         asyncio.get_running_loop().call_later(1, ask)
 
@@ -652,7 +672,7 @@ class Receptionist(Agent):
                 raise StopResponse()
             text = said
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": text}
-        self.trace.begin(body["turn_id"], body["text"] or "")
+        self.trace.begin(body["turn_id"], body["text"] or "", getattr(new_message, "metrics", None))
         if self.recognizer is not None:
             body["bilingual"] = True
         if self.delivering or self.unheard_question or (
@@ -788,6 +808,8 @@ async def entry(ctx: agents.JobContext):
         receptionist.recognizer, receptionist.speaker, receptionist.live_words = speech.ears, speech.voices, True
         receptionist.quiet, receptionist.hints = 1.1, names
         session.on("user_input_transcribed", receptionist.words_heard)
+        receptionist.recognizers = len(getattr(recognizer, "_stt_instances", ()))
+        recognizer.on("stt_availability_changed", receptionist.hearing)
         recognizer.on("stt_availability_changed", receptionist.hearing_lost)
     if hasattr(recognizer, "set_language"):
         receptionist.recognizer, receptionist.speaker = recognizer, speech

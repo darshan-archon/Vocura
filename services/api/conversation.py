@@ -10,7 +10,7 @@ REPEAT = re.compile(
     r"(?:please )?(?:what do you need again|what did you need|repeat(?: that| the options| the offer)?|say that again|what did you say|"
     r"(?:can|could) you (?:please )?(?:repeat(?: that)?|say that again)|i (?:missed|didn't hear) that|"
     r"could you say that more slowly|say that again slowly|sorry (?:what was that|can you repeat that)|"
-    r"pardon(?: me)?|sorry what(?: was that again)?|(?:sorry )?i (?:didn't|did not) catch that|one more time|"
+    r"pardon(?: me)?|sorry what(?: was that again)?|(?:sorry )?i (?:didn't|did not) (?:catch|get|hear|understand|follow) (?:that|it|you)|one more time|"
     r"dobara batao|(?:ek baar )?(?:phir|fir) se (?:boliye|bataiye|bolo|batao)|"
     r"(?:(?:एक बार|ज़रा|जरा|कृपया) )?(?:फिर(?: से)?|दोबारा|वापस) (?:बोलो|बोला|बोलिए|बोलिये|बोलें|बताओ|बताएं|बताइए|बताइय|बताइये)|"
     r"(?:(?:प्लीज|प्लीज़|please) )?(?:एक बार |ek baar )?(?:रिपीट|repeat) "
@@ -257,8 +257,8 @@ def repeat_selection(db, call, offered):
 # number, a doctor's specialty, or one sentence in a different script.
 LANGUAGE = re.compile(
     r"(?:(?:please|okay|ok|actually|sorry|प्लीज़|प्लीज|कृपया) )?"
-    r"(?:(?:(?:can|could|would) (?:you|we) (?:please )?)?"
-    r"(?:speak|talk|respond|continue|switch|say that|tell me)(?: to me)? (?:in |to )?|"
+    r"(?:(?:(?:can|could|would|do|may) (?:you|we|i) (?:please )?)?"
+    r"(?:speak|talk|respond|continue|switch|say (?:that|it|this)|tell (?:me|you)|answer)(?: to (?:me|you))? (?:in |to )?|"
     r"i (?:prefer|would prefer) |in )?"
     r"(?P<lang>hindi|english|हिंदी|हिन्दी|इंग्लिश|इंग्लिश्|अंग्रेज़ी|अंग्रेजी)"
     r"(?: (?:mein|me|main|में|मे)(?: (?:baat |बात )?(?:bolo|boliye|batao|bol|karo|kijiye|"

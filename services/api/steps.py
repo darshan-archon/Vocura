@@ -20,6 +20,7 @@ import model_gate
 import model_memory
 import more_visits
 import natural
+import on_behalf
 import redact
 import spoken_time
 import turn_plan
@@ -89,7 +90,7 @@ def current(db, turn, ctx, offered, previous):
         return "confirm_name", row[5] or ""
     if ctx.field == "whose":
         return "whose", more_visits.booked(db, call)[-1]["name"] or ""
-    if ctx.field in {"who", "dob", "new_dob", "name", "code"}:
+    if ctx.field in {"who", "dob", "new_dob", "name", "code", "relation"}:
         return ctx.field, ""
     if ctx.field in {"move", "cancel"}:
         return ctx.field, ""
@@ -423,6 +424,7 @@ ASK = {
     "confirm_phone": ("Is that number right?", "क्या वह नंबर सही है?"),
     "confirm_name": ("Is that name right?", "क्या वह नाम सही है?"),
     "whose": ("Is this one for the same patient?", "क्या यह भी उन्हीं मरीज़ के लिए है?"),
+    "relation": ("And who is the patient to you?", "और मरीज़ आपके कौन हैं?"),
     "department": ("Which department do you need, or what is the problem?", "आपको किस विभाग में दिखाना है, या क्या तकलीफ़ है?"),
     "doctor": ("Do you have a preference, or should I pick whoever is free first?", "किसी खास डॉक्टर को दिखाना है, या जो पहले खाली हों उन्हें देखूँ?"),
     "offer": ("Shall I book that time, or look for another one?", "क्या मैं यह समय बुक कर दूँ, या कोई और समय देखूँ?"),
@@ -456,6 +458,7 @@ WHY = {
     "new_dob": ("It goes on the new patient record.", "यह नए रिकॉर्ड में लिखी जाती है।"),
     "name": ("It goes on the new patient record.", "यह नए रिकॉर्ड में लिखा जाता है।"),
     "who": ("More than one patient uses this number.", "इस नंबर पर एक से ज़्यादा मरीज़ हैं।"),
+    "relation": ("Only so that our staff know who is calling. You do not have to say.", "सिर्फ़ इसलिए कि स्टाफ को पता रहे कि कौन कॉल कर रहा है। न बताना चाहें तो कोई बात नहीं।"),
     "code": ("It protects the patient's record.", "इससे मरीज़ का रिकॉर्ड सुरक्षित रहता है।"),
 }
 
@@ -625,6 +628,11 @@ def plain(db, turn, words, ctx, offered, step, value, language):
         if step in ASK:
             return ("Yes, I am here. ", "जी, मैं यहाँ हूँ। ")[language == "hi-IN"] + ASK[step][language == "hi-IN"]
         return True
+    if conversation.REPEAT.fullmatch(raw):          # "I didn't get that" is not an answer to the open question
+        if step == "relation":
+            return hospital_desk.REASK[step]
+        if step in hospital_desk.REASK or step == "offer":
+            return True                 # the workflow asks again, and knows how much of a number it has
     if step in {"phone", "confirm_phone", "who", "dob", "new_dob", "name", "offer"} and (told := who_will_see_them(db, call, raw, step, language)):
         return told
     if step == "offer" and takes_the_first(db, call, text, offered) and not turn.interrupted:
@@ -677,6 +685,13 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     if step == "who":
         row = hospital_desk.session(db, call)
         return bool(len(words.split()) <= 5 and hospital_desk.match_name(words, row[3] or [])) or None
+    if step == "relation":              # anything but a question or a goodbye is an answer: nothing depends on it
+        if "?" in text or "abandon" in turn_plan.read_words(text, [], {}).kinds():
+            return None
+        if on_behalf.answered(text) != "unsaid" or hospital_desk.purpose_of(words) not in (None, "book"):
+            return True
+        note_preference(db, call, text, answering=True)     # "tomorrow morning please": kept for the times that come next
+        return Heard("not said")        # "I'd rather not say" is fine here, and not a reason to pause the booking
     if step == "whose":
         return bool(more_visits.same_patient(words, value, more_visits.spoken_of(db, call)) is not None
                     or more_visits.SAME_NUMBER.fullmatch(raw)) or None
@@ -836,6 +851,8 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
             return result
         if meaning not in {"stop", "question"}:
             state.record(expects="preference")
+    if step == "relation" and meaning not in {"question", "why", "confused", "stop", "wait"}:
+        return Heard("not said")
     if step == "whose" and meaning in {"yes", "no", "for_someone"}:
         # the answer decides whose record the visit goes on: a "yes" that does not plainly say so is asked for again
         if meaning != "yes":

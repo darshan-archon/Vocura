@@ -18,6 +18,7 @@ const LIMIT = Number(process.env.LIMIT || 100) * 1000
 
 // The first rule that fits what was just asked, and whose recording this caller has not used up, is the answer.
 const ANSWERS = [
+  [/patient to you|relat(?:ed|ion)|आपके क्या लगते|आपके कौन|रिश्त/i, ['relation']],
   [/which doctor|one of them|whoever is free|कौन[- ]?से डॉक्टर|किस डॉक्टर|जो (?:भी )?(?:सबसे )?पहले|इनमें से/i, ['any']],
   [/which department|किस विभाग/i, ['open']],
   [/(?:is|are) (?:now )?(?:confirmed|booked)|you(?:'re| are) booked|booking is confirmed|पुष्टि हो गई|बुक हो ग|पक्का हो ग/i, ['next', 'no_more']],

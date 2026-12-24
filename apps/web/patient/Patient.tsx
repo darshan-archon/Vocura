@@ -350,7 +350,7 @@ export default function Patient() {
     setStatus('Ready to call'); setNotice(''); setFailure('')
   }
 
-  const {state, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
+  const {state, deaf, getLevel} = useOrbState(active ? current.current : null, active, status === 'Call failed' ? 'Call ended' : status, transfer)
   const connected = active && status.startsWith('Microphone on')
   const noAgent = !!access && state === 'connecting' && !transfer
   useEffect(() => {
@@ -381,7 +381,7 @@ export default function Patient() {
     ? (lang === 'hi' ? ['स्टाफ ने अनुरोध स्वीकार किया', 'आवाज़ जुड़ने तक लाइन पर रहें।'] : ['Staff accepted your request', 'Stay on the line while audio connects.'])
     : !confirmed && state === 'staff-on'
     ? (lang === 'hi' ? ['आवाज़ जाँच रहे हैं', 'क्या आपको स्टाफ सुनाई दे रहा है?'] : ['Checking audio', 'Can you hear the staff member?'])
-    : failure ? [t.failed, failure] : muted && connected && state === 'listening' ? t.muted : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
+    : failure ? [t.failed, failure] : deaf && connected && (state === 'listening' || state === 'speaking') ? t.deaf : muted && connected && state === 'listening' ? t.muted : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
   const staffNote = statusLost ? '' : transfer === 'Resolved' || STAFF_ON.has(transfer) ? headline
     : STAFF_WAIT.has(transfer) ? transferText(lang, transfer) : ''
   // Pressing a suggestion is the caller's own turn: reception hears it as if they had said it, and answers aloud.

@@ -8,9 +8,9 @@ model (Qwen2.5 3B) running on that laptop.
 
 | Check | What it is | Result |
 |---|---|---|
-| API tests | Every rule of the conversation and the booking, on the current conversation engine | 1,200 of 1,200 |
+| API tests | Every rule of the conversation and the booking, on the current conversation engine | 1,224 of 1,224 |
 | Hospital service tests | Slots, patients, bills, messages, the queue, and reading another hospital's database | 69 of 69 |
-| Voice service tests | Speech in and out, interruptions, the change of speech key | 185 of 185 |
+| Voice service tests | Speech in and out, interruptions, the change of speech key | 187 of 187 |
 | Browser tests | The patient page and the staff desk, clicked through | all pass |
 | New conversations | 99 conversations written after the code, 118 sentences | first run 92 of 118, now 108 of 118 |
 | Complaints, thanks and lost things | "Your parking guard shouted at my son": sorry, an offer to pass it on, and on a yes it is on the staff list | 10 automatic tests, and tried by hand in English and Hindi |
@@ -20,6 +20,10 @@ model (Qwen2.5 3B) running on that laptop.
 | False alarms | Ordinary sentences written to be confusing ("the fees almost gave me a heart attack") | 10 of 45 ring as urgent. Everyday requests: 2 of 61. "A doctor for my mother's knee": 1 of 30 |
 | Staff really hear the caller | Two staff desks and a caller in three browsers on the live site. A tone is played at one end and measured at the other | Heard in both directions while listening, joining in, taking over, and after passing the call to the second desk. The caller page shows a lost staff microphone after 1.4 seconds |
 | Two visits on one call, by voice | A mother books for herself, then for her son with another doctor | Both booked for the right patient, 220 seconds |
+| Booking for somebody else, by voice | Two calls at once on the live site, for a nephew in English and a wife in Hindi. Both patients already had a visit that day | Both booked at different times, the relationship shown to staff, the other visit never mentioned |
+| Where the time goes | The 14 answers of those two calls, each step measured where it happens | Average wait 1.8 seconds from the end of speech to the first sound: 0.6 hearing the words, 0.1 waiting for them to finish, 0.6 understanding, 0.2 choosing the words, 0.1 starting to speak, the rest under 0.2. The microphone in the browser, which also counts the way there and back, measured 2.2 in the middle case |
+| Short answers taken for an emergency | 78 short ordinary answers ("he is my father", "I didn't get that"), tried on the two checks | 7 rang, each now covered by a rule. None of the 386 sentences in the safety sets matches those rules |
+| Every speech key out of credit | It really happened on 24 December: a call on the live site with all three keys used up | The page says "We can't hear you right now", with typing, a person and 112. Before, it said "Go ahead, we're listening" |
 | The speech company cannot be reached | The voice service cut off from the internet | A recorded line after 0.2 seconds when the connection is refused, about 8 seconds when it just hangs. Before: 13 seconds and then silence |
 | An emergency and an ordinary question in one sentence | "Is the pharmacy open, and he took 20 pills" | 40 of 40 on the sentences used while building, 26 of 30 on a set written afterwards, with 1 false alarm in 30 ordinary sentences. The other four reach clinical staff but do not ring as urgent |
 | The hospital's system fails during a booking | 13 cases: lost, late and wrong answers, a full outage, a time taken by somebody else ([tests/faults](../tests/faults/README.md)) | 13 of 13. Never two bookings, never "booked" when it was not |

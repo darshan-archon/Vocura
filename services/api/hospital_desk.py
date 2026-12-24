@@ -26,6 +26,7 @@ import doctor_choice
 import hospital_link
 import more_visits
 import natural
+import on_behalf
 import resume
 import waitlist
 from returning import spoken
@@ -600,6 +601,9 @@ def turn(db, call_turn, words, language, handoff):
     if row is None and asked:
         db.execute("INSERT INTO hospital_sessions(call_id,stage,purpose) VALUES (%s,'done','identify')", (call,))
         row = session(db, call)
+    if row and row[0] == "relation" and asked not in (None, "book"):
+        save(db, call, stage="done")                # something else is wanted now: this question can wait for ever
+        row = session(db, call)
     if row and row[0] not in ("done", "failed"):
         # A corrected request is not an answer to the identity question.
         # Keep attempts and identity fields intact, never carry a previous
@@ -664,6 +668,7 @@ def turn(db, call_turn, words, language, handoff):
 REASK = {
     "phone": ASK_PHONE_AGAIN, "dob": ASK_DOB_AGAIN, "new_dob": ASK_DOB_AGAIN,
     "who": ASK_WHO, "name": ASK_NAME, "code": ASK_CODE, "whose": "Is this one for the same patient?",
+    "relation": on_behalf.ASK,
     "confirm_name": "Was the name correct? Say yes or no.",
     "confirm_phone": "Was the number correct? Say yes or no.",
 }
@@ -748,6 +753,10 @@ def converse(db, call_turn, words, language, handoff, row):
             return handoff(db, call, "Patient verification needs staff assistance")
         save(db, call, stage="name", patient=None, candidates=[], failures=0)
         return ASK_NAME
+    if stage == "relation":                         # the patient is identified; this only says who is calling
+        on_behalf.keep(db, call, patient, on_behalf.answered(call_turn.text))
+        save(db, call, stage="done", failures=0)
+        return READY
     if stage == "whose":
         last = more_visits.booked(db, call)[-1]
         same = more_visits.same_patient(words, last["name"], more_visits.spoken_of(db, call))
@@ -931,9 +940,15 @@ def identified(db, call_turn, words, language, handoff, purpose, patient, first,
     purpose = resume.after_verification(db, call, patient, purpose)
     save(db, call, stage="done", purpose=purpose, patient=patient, failures=0, **({"name": first} if first else {}))
     audit.record(db, call, "hospital.identified", purpose=purpose)
+    shared = len(db.execute("SELECT candidates FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0] or ()) > 1
+    on_behalf.note(db, call, patient, call_turn.text, shared)
     if purpose == "book":
+        if on_behalf.of(db, call) == "other":       # for somebody they have not explained: asked once, whatever the answer
+            on_behalf.keep(db, call, patient, "unsaid")
+            save(db, call, stage="relation")
+            return ("Thank you. " if greet else "") + on_behalf.ASK
         return READY
-    thanks = f"Thank you, {first}. " if greet and first else ""
+    thanks = (f"Thank you, {first}. " if not on_behalf.someone_else(db, call) else "Thank you. ") if greet and first else ""
     if purpose == "identify":
         return thanks + "Your record is found. How can I help you today?"
     request = db.execute("SELECT request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
@@ -947,12 +962,17 @@ def greeting(db, call):
         save(db, call, intro=None)
         return intro
     first = name and name.split()[0]
+    if on_behalf.someone_else(db, call) and on_behalf.of(db, call) != "named":
+        return "Thank you."                         # the caller is not the patient
     return f"Thank you, {first}." if first else "Thank you."
 
 
 def already_booked(db, call):
     """A visit they already have with the doctor about to be offered. A person at the desk mentions it before booking a
-    second one: it is often forgotten, or was made by somebody else in the family. "" when there is none."""
+    second one: it is often forgotten, or was made by somebody else in the family. "" when there is none, and for a caller
+    who is booking for another person: a date of birth does not show that the patient wants their visits talked about."""
+    if on_behalf.someone_else(db, call):
+        return ""
     patient, his_doctor, doctor = db.execute("""SELECT c.his_patient, k.his_doctor, k.clinician FROM calls c
         LEFT JOIN clinics k ON k.id=c.clinic WHERE c.id=%s""", (call,)).fetchone()
     if not patient or not his_doctor:
@@ -1121,7 +1141,8 @@ def about(db, call, words, heard, language):
             return f"The hospital has {listing(departments, 'and')}. Which one would you like?"
         if PREPARE.search(text):
             patient = db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0]
-            found = upcoming(patient) if patient else []
+            # what to bring for the patient's next visit would tell somebody else that there is one, and where
+            found = upcoming(patient) if patient and not on_behalf.someone_else(db, call) else []
             named = [row for row in rows if found and row[8] == found[0]["doctor_id"]]
         if not named:
             return None

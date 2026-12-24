@@ -3,6 +3,7 @@ import {Room, RoomEvent, Participant} from 'livekit-client'
 import {callPhase, deriveOrbState, type OrbState} from './orbState'
 
 const AGENT_STATE = 'lk.agent.state'
+const HEARING = 'vocura.hearing'        // "lost" while no speech service can turn the caller's words into text (worker.py)
 
 // The AI receptionist. livekit-client marks it with isAgent; staff observers (listen-/join-) and staff takeover
 // participants are ordinary participants and never match.
@@ -16,16 +17,19 @@ export function useOrbState(room: Room | null, active: boolean, status: string, 
   const [agentAttribute, setAgentAttribute] = useState<string | undefined>()
   const [agentSpeaking, setAgentSpeaking] = useState(false)
   const [agentPresent, setAgentPresent] = useState(false)
+  const [deaf, setDeaf] = useState(false)
   useEffect(() => {
     setAgentAttribute(undefined)
     setAgentSpeaking(false)
     setAgentPresent(false)
+    setDeaf(false)
     if (!room) return
     const sync = () => {
       const agent = findAgent(room)
       setAgentPresent(!!agent)
       setAgentAttribute(agent?.attributes?.[AGENT_STATE])
       setAgentSpeaking(!!agent?.isSpeaking)
+      setDeaf(agent?.attributes?.[HEARING] === 'lost')
     }
     const events = [RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected,
       RoomEvent.ActiveSpeakersChanged, RoomEvent.Connected, RoomEvent.Reconnected]
@@ -49,5 +53,5 @@ export function useOrbState(room: Room | null, active: boolean, status: string, 
     if (now === 'staff-on') return Math.max(0, ...[...current.remoteParticipants.values()].map(p => p.audioLevel))
     return 0
   }, [])
-  return {state, failed: phase === 'failed', getLevel}
+  return {state, failed: phase === 'failed', deaf, getLevel}
 }

@@ -19,6 +19,8 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
+import on_behalf
+
 INDIA = ZoneInfo("Asia/Kolkata")
 
 TOPIC = {"payment_methods": "how to pay", "consultation_fee": "the consultation fee", "opd_hours": "clinic hours",
@@ -47,7 +49,7 @@ WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "U
        "Repeated unclear speech": "The line was unclear", "Needs staff assistance": "Needed a person",
        "Hospital booking system not answering": "The hospital's booking system did not answer"}
 STEP = {"phone": "Giving their mobile number", "confirm_phone": "Checking their mobile number", "dob": "Giving their date of birth",
-        "who": "Saying which family member it is for", "whose": "Saying who the next visit is for", "name": "Giving their name", "confirm_name": "Checking their name",
+        "relation": "Saying who the patient is to them", "who": "Saying which family member it is for", "whose": "Saying who the next visit is for", "name": "Giving their name", "confirm_name": "Checking their name",
         "new_dob": "Registering as a new patient", "code": "Reading out the code we texted",
         "move": "Choosing a new time for the visit", "cancel": "Confirming the cancellation"}
 CHOOSING = {"department": "Choosing a department", "doctor": "Choosing a doctor"}
@@ -162,7 +164,7 @@ def person(username):
 
 
 def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None, live=False, doctors=None, now=None,
-          offer=None, choice=None):
+          offer=None, choice=None, relations=None):
     """The summary of one call from its rows. Pure, so it can be tested without a database."""
     doctors, now = doctors or {}, now or datetime.now(INDIA).replace(tzinfo=None)
     kinds = {kind for kind, _ in events}
@@ -300,7 +302,7 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
         about = quote(alarm or words) if sentences and sentences[0].startswith("They said") else sentences[-1 if wants else 0] if sentences else ""
         line = " ".join(filter(None, [about, open_item])) or did[0]["text"]
     silent = "Has not said what they need yet." if live else "They did not say anything we could make out."
-    return {"call": str(call), "wanted": " ".join(sentences) or silent, "did": did,
+    return {"call": str(call), "wanted": " ".join(filter(None, [" ".join(sentences) or silent, on_behalf.words(relations)])), "did": did,
             "now": doing(turns, bookings, session, handoff, offer, choice) if live else None, "next": following, "line": line.rstrip("."), "words": words or None}
 
 
@@ -335,9 +337,9 @@ def summaries(db, calls):
            FROM handoffs h WHERE call_id=ANY(%s::uuid[])""", (calls,))}
     return {call: build(call, turns=turns[call], events=events[call], bookings=bookings[call], session=sessions.get(call),
                         handoff=handoffs.get(call), live=closed is None, doctors=doctors, choice=choice,
-                        offer={"starts": offered, "doctor": doctor} if offered else None)
-            for call, closed, choice, offered, doctor in db.execute("""SELECT c.id::text, c.closed_at, c.doctor_choice,
-                CASE WHEN c.offer_expires_at > now() THEN c.offered END, k.clinician
+                        offer={"starts": offered, "doctor": doctor} if offered else None, relations=relations)
+            for call, closed, choice, offered, doctor, relations in db.execute("""SELECT c.id::text, c.closed_at, c.doctor_choice,
+                CASE WHEN c.offer_expires_at > now() THEN c.offered END, k.clinician, c.relations
                 FROM calls c LEFT JOIN clinics k ON k.id=c.clinic WHERE c.id=ANY(%s::uuid[])""", (calls,))}
 
 

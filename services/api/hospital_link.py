@@ -16,6 +16,7 @@ import httpx
 import psycopg
 
 import hindi
+import runtime_trace
 
 WAITLIST_LOCK = 870049
 PREFIX = "h-"  # Vocura clinic id of a hospital doctor: h-<doctor code>
@@ -123,11 +124,12 @@ def send(method, path, key=None, origin=None, **kwargs):
     try:
         url = os.environ["HOSPITAL_API_URL"].rstrip("/") + "/api/v1"
         timeout = float(os.environ.get("HOSPITAL_TIMEOUT","5"))
-        if transport is None:
-            response = hospital_client(url,timeout).request(method,path,headers=headers,**kwargs)
-        else:
-            with httpx.Client(base_url=url,transport=transport,timeout=timeout) as client:
-                response = client.request(method,path,headers=headers,**kwargs)
+        with runtime_trace.waiting("hospital"):
+            if transport is None:
+                response = hospital_client(url,timeout).request(method,path,headers=headers,**kwargs)
+            else:
+                with httpx.Client(base_url=url,transport=transport,timeout=timeout) as client:
+                    response = client.request(method,path,headers=headers,**kwargs)
     except httpx.HTTPError as exc:
         raise Unreachable(type(exc).__name__) from exc
     try:

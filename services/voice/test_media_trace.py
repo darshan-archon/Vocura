@@ -19,6 +19,15 @@ class Isolation(unittest.TestCase):
         self.assertNotIn("private",json.dumps(info))
         self.assertFalse(t.receipt("a","started"))
 
+    def test_the_pause_and_the_listening_are_kept_apart(self):
+        t = MediaTrace()
+        t.begin("a", "private", {"transcription_delay": 0.31, "end_of_turn_delay": 1.1, "started_speaking_at": 1.0})
+        info = t.receipt("a", "started")
+        self.assertEqual((info["heard_ms"], info["turn_ms"]), (310, 1100))
+        for metrics in (None, {}, {"transcription_delay": None}):       # not measured is not 0
+            t.begin("b", "private", metrics)
+            self.assertNotIn("heard_ms", t.receipt("b", "completed"))
+
     def test_ambiguous_segments_and_unmatched_text_are_not_timed(self):
         t=MediaTrace()
         for n in range(20):

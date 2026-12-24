@@ -3,6 +3,16 @@ import {Icon, type IconName} from '../ui/Icons'
 import {useLive, type ActiveCall, type Booking, type Brief, type Caller, type Did} from './data'
 import {LANGUAGE} from './words'
 
+// One broken part must never blank the whole desk: urgent callers still show, and the rest still works.
+export class Safe extends React.Component<{children: React.ReactNode}, {broken: boolean}> {
+  state = {broken: false}
+  static getDerivedStateFromError() { return {broken: true} }
+  render() {
+    return this.state.broken ? <p className="notice warn" role="alert"><Icon name="alert"/>This part could not be shown.{' '}
+      <button className="btn quiet sm" onClick={() => location.reload()}>Reload the page</button></p> : this.props.children
+  }
+}
+
 export function Panel({title, aside, children, id, className, count, scrolls}: {title: string, aside?: React.ReactNode, children: React.ReactNode,
   id?: string, className?: string, count?: number | null, scrolls?: boolean}) {
   const heading = (id ?? title.toLowerCase().replace(/[^a-z]+/g, '-')) + '-title'

@@ -8,7 +8,7 @@ import SignIn from './SignIn'
 import Dock from './Dock'
 import Timeline from './Timeline'
 import {Ladder, Ticker} from './HandoffCard'
-import {Person} from './parts'
+import {Person, Safe} from './parts'
 import Live from './Live'
 import Appointments from './Appointments'
 import Departments from './Departments'
@@ -211,6 +211,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
             : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? personName(first_urgent.owner) + ' has taken this call.' : 'Another desk is answering.'}</p>}
         </div>
       </section>}
+      <Safe key={view.id}>
       {view.id === 'live' && <Live desk={desk} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk} query={query}/>}
@@ -218,9 +219,10 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
       {view.id === 'messages' && <Messages desk={desk}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}
+      </Safe>
     </main>
-    <Timeline inactive={patient !== null}/>
-    {patient != null && <PatientDrawer id={patient} desk={desk} onClose={() => setPatient(null)}/>}
+    <Safe><Timeline inactive={patient !== null}/></Safe>
+    {patient != null && <Safe><PatientDrawer id={patient} desk={desk} onClose={() => setPatient(null)}/></Safe>}
     <Dock inactive={patient !== null} onLive={view.id === 'live'}/>
     <div className="sr" aria-live="assertive" aria-atomic="true">{say.urgent}</div>
     <div className="sr" aria-live="polite" aria-atomic="true">{say.polite}</div>

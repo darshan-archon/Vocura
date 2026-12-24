@@ -237,6 +237,7 @@ CREATE TABLE IF NOT EXISTS hospital_sessions (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS request text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS relations jsonb NOT NULL DEFAULT '{}'; -- who the caller says they are to each patient (on_behalf.py)
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS last_phone text;   -- the number confirmed for the visit before: "same number"
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS other_than bigint; -- they said this patient is not the one
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS born_part text; -- "4 April", until the year is said
