@@ -100,6 +100,29 @@ class ReceptionistTimingTests(IsolatedAsyncioTestCase):
             await self.agent.timings.close()
         self.assertEqual(self.session.say.call_count, 2)
 
+    async def test_a_lost_receipt_is_sent_again_a_few_times(self):
+        refused = httpx.HTTPStatusError("no", request=Mock(), response=Mock(status_code=404))
+        busy = httpx.HTTPStatusError("no", request=Mock(), response=Mock(status_code=503))
+        for answers, sent, told in (([httpx.ReadTimeout("slow"), busy, None], 3, False), ([httpx.ConnectError("down")] * 9, 3, True),
+                                    ([refused] * 9, 1, True)):
+            with self.subTest(sent=sent, told=told), patch("engine.tracing.RETRY_AFTER", (0, 0)):
+                send = AsyncMock(side_effect=answers)
+                reporter = Reporter(send)
+                with self.assertLogs(level=logging.INFO) as logs:
+                    reporter.finish(TurnTimer("t", None))
+                    await asyncio.gather(*reporter.tasks)
+                self.assertEqual(send.await_count, sent)
+                self.assertEqual("not reported" in " ".join(logs.output), told)
+                self.assertEqual(len({str(call.args[0]) for call in send.await_args_list}), 1)
+
+    async def test_the_end_of_a_call_does_not_wait_for_the_next_try(self):
+        send = AsyncMock(side_effect=httpx.ConnectError("down"))
+        reporter = Reporter(send)
+        with patch("engine.tracing.RETRY_AFTER", (60, 60)):
+            reporter.finish(TurnTimer("t", None))
+            await asyncio.wait_for(reporter.close(0.05), 2)
+        self.assertEqual((send.await_count, reporter.tasks), (1, set()))
+
     async def test_the_end_of_a_call_does_not_wait_for_a_stuck_report(self):
         never = asyncio.Event()
 

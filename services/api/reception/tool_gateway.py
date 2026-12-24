@@ -40,7 +40,8 @@ class Refuse(Exception):
 
 @dataclass
 class Scope:
-    """Built by the backend, once for each turn and never from model output: `reads` and `proposals` count up in it.
+    """Built by the backend, never from model output: `reads` and `proposals` count up in it. A model that chooses its
+    own calls gets one for the whole turn. The event desk chooses its calls itself, and builds one for each.
 
     `verified_subject` is the subject whose identity was checked. Without it no patient tool runs, even if the call has
     one subject. The database does not record it, so here the gateway relies on the backend being right."""

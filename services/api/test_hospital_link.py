@@ -23,6 +23,7 @@ class ConnectedCase(unittest.TestCase):
             db.execute("CREATE SCHEMA " + cls.schema)
         cls.addClassCleanup(cls.drop_schema)
         cls.hospital = Hospital()
+        hospital_link.CARDS.clear()  # every stand-in hospital numbers its patients from 1
         cls.enterClassContext(patch.dict(os.environ, PGOPTIONS="-c search_path=" + cls.schema,
                                          HOSPITAL_API_URL="http://hospital.test", HOSPITAL_API_KEY="test-hospital-key"))
         cls.enterClassContext(patch.object(hospital_link, "transport", cls.hospital.transport))

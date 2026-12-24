@@ -2,15 +2,32 @@
 
 Effects are only recorded. Nothing in this package performs them.
 """
+from datetime import datetime, timedelta
+
 from psycopg.types.json import Jsonb
 
-from reception import reducer, state
+from reception import events, reducer, state
 
 
 def load(db, call):
     """The state of a call, locked until the transaction ends. None for a legacy call."""
     row = db.execute("SELECT state::text FROM call_runtime WHERE call_id=%s FOR UPDATE", (call,)).fetchone()
     return state.loads(row[0]) if row else None
+
+
+def after(last, at):
+    """`at` as an event time, but always later than `last`, the time of the event before it.
+
+    The clock can be set back during a call. The rules compare event times, so these must follow the order in
+    which things arrived. That order is known, because every writer holds the row from `load`."""
+    now = events.stamp(at)
+    return max(now, events.stamp(datetime.fromisoformat(last) + timedelta(microseconds=1))) if last else now
+
+
+def last(db, call):
+    row = db.execute("""SELECT event->>'occurred_at' FROM reception_events WHERE call_id=%s
+                        ORDER BY revision DESC LIMIT 1""", (call,)).fetchone()
+    return row and row[0]
 
 
 def apply(db, call, batch):

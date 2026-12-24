@@ -1,0 +1,23 @@
+{
+"1856a5b8986a1b719b422afe11cca050d3e0991046d8d6d94f7a41944f522a7e": "{\"intent\":\"other\"}",
+"2345fd57a0e5e07fc78e7a227cbb4defcad4ad226d0239f81e65e0579403be3d": "{\"intent\":\"other\"}",
+"317165a39e3aaeb7d9f9eb833c70892622cc96af62b22a5b31345338eb9bd2ea": "{\"intent\":\"other\"}",
+"33af9a52d26aca53e86dc18ee9bc56e1b579b964272de90cd939979a0edf2d16": "!timed out",
+"3de35c07a40f2fa0397a376850b7738e62f256bf94a973dd6d6cd9c16fb2a70d": "{\n  \"topics\": [\n    \"next\"\n  ]\n}",
+"4b7827e8e991c86ab775984ce4c1554020e6793c3f62ec4b4aff7338eab0508d": "1",
+"4c7209b59f8967a64c08eb77c6d4fa9e3740f804dcbafed2eaa3f7b50a743734": "{\"intent\":\"other\"}",
+"5b9d043ae1adab9819cbd80b373448c3e98c689147381747cec17db87a9eb59c": "{\"intent\":\"other\"}",
+"76de31cc194f3d7bf7676aaa29c17acdf95faa85eb5905ef9c0367bc1a12dd4b": "{\"intent\":\"other\"}",
+"7f2a4c6d2ae7d9caca96170cfe6a24dd4d0fc973a6de43e8b52f522ab33a6681": "{ \"topics\": [ \"help\" ] }",
+"856243038426e03e8dbfd4751aeb40a32b729344103c3561fa6ffecb49f01c4a": "{\"intent\":\"other\"}",
+"9b92ed5211eee4ab5c79c35cfc2ada5bf19be34864516ce323ad2de220df7c89": "{\"intent\":\"other\"}",
+"9ec09bcfb1d2aeaffc9c6b0b1e14f08e993ad71aa7d2e207369011de16515bd9": "{\"intent\":\"other\"}",
+"a438e97981d211e2b5bae23184fa99053efa91275b2dc3cc11652824c2ca08c2": "{\"intent\":\"staff\"}",
+"a5bd239e3a0e7950193a921ef8a02ac85dd109c516fc74db4e22c81165f2fd05": "{\"intent\":\"other\"}",
+"b099450545556d16581a1559e4dc16bc1f6785782004707efbff68c3a0262711": "\"What hospital service are you looking for?\"",
+"c4e87c6202f1735eca1567f9568090cee43d48ffba033a349d2a3a9131d25a39": "{\"intent\":\"other\"}",
+"e61a4caf12646bfd040561cfcf1be30e20008acba45975505ce2cefb09e99a5a": "{\"intent\":\"other\"}",
+"e7d4e266d2f04fc364e137068ac9e70557131ea5635681b6880a0b1a015756ce": "0",
+"f29aa90684da2e3e0240ef7a3e4700871d5cef06ecef302141277b6b449391d2": "{\"intent\":\"other\"}",
+"fe387c77f071c03ac139869870bf3758f606fa432059bd8e4cad76b94b8d19ba": "{\"intent\":\"other\"}"
+}

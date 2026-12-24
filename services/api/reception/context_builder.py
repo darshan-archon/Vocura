@@ -9,7 +9,7 @@ import re
 import desk_dialogue
 import dialogue_tools
 import doctor_choice
-from reception import events, memory_manager, reducer, state
+from reception import memory_manager, recovery, reducer, state
 
 BUDGET = 1600  # characters of compact JSON
 MODES = frozenset("aside clarify objection pause public reset permission workflow".split())
@@ -69,7 +69,8 @@ def _can_confirm(db, runtime):
     offer = runtime and runtime["offer"]
     if not offer or runtime["lifecycle"] != "active" or offer["tool"] not in state.CONSENT_TOOLS:
         return False
-    now = events.stamp(db.execute("SELECT clock_timestamp()").fetchone()[0])
+    heard = runtime["responses"].get(offer["response_id"], {}).get("ended_at")
+    now = recovery.after(max(offer["made_at"], heard or ""), db.execute("SELECT clock_timestamp()").fetchone()[0])
     turn = {"interrupted": False, "source": "voice", "at": now, "order": len(runtime["turns"]) + 1}
     proposed = {"turn_id": "next", "occurred_at": now,
                 "payload": {key: offer[key] for key in ("offer_id", "offer_revision", "tool", "digest")}}

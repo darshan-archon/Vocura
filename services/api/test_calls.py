@@ -1,5 +1,8 @@
 import os
 
+from psycopg.types.json import Jsonb
+
+import calls
 from hospital_desk import ASK_PHONE
 from test_hospital_link import ConnectedCase
 
@@ -32,6 +35,74 @@ class CallHistoryTests(ConnectedCase):
         self.assertEqual((listed["outcome"], listed["asked"], listed["turns"], listed["handledBy"]),
                          ("Booked", "eye clinic tomorrow morning", 3, "Vocura"))
         self.assertEqual(listed["patient"]["name"], "Asha Verma")
+
+    def test_steps_stay_with_their_turn_when_the_clock_was_set_back(self):
+        call = self.new_call()
+        for said in ("eye clinic tomorrow morning", "Dr Mehta", "yes confirm"):
+            self.turn(said)
+        before = [(line["who"], line["text"]) for line in self.transcript(call)["lines"]]
+        for back in (2, 60):
+            self.db.execute("UPDATE call_events SET at=at-make_interval(secs=>%s) WHERE call_id=%s", (back, call))
+            after = [(line["who"], line["text"]) for line in self.transcript(call)["lines"]]
+            self.assertEqual(after, before)
+        last = len(after) - 1 - [who for who, _ in after][::-1].index("caller")
+        self.assertEqual({who for who, _ in after[last + 1:-1]}, {"step"})
+        self.assertEqual((after[last][1], after[-1][0]), ("yes confirm", "vocura"))
+
+    def shown(self, call):
+        return [(line["who"], line["text"]) for line in self.transcript(call)["lines"]]
+
+    def add(self, call, kind, at="clock_timestamp()", **data):
+        self.db.execute(f"INSERT INTO call_events(call_id,kind,at,data) VALUES (%s,%s,{at},%s)", (call, kind, Jsonb(data)))
+
+    def test_a_step_between_two_turns_stands_between_them(self):
+        call = self.new_call()
+        self.turn("eye clinic tomorrow morning")
+        for kind in ("booking.unknown", "handoff.accepted", "handoff.handback"):
+            self.add(call, kind, by="Neha")
+        self.turn("Dr Mehta")
+        self.add(call, "handoff.accepted", by="Ravi")
+        steps = ["The booking outcome was unclear: check the hospital book", "Neha accepted", "Neha handed the call back to Vocura"]
+        for back in (0, 60):  # also when the clock was set back
+            self.db.execute("UPDATE call_events SET at=at-make_interval(secs=>%s) WHERE call_id=%s", (back, call))
+            shown = self.shown(call)
+            asked = shown.index(("caller", "Dr Mehta"))
+            self.assertEqual([text for _, text in shown[asked - 3:asked]], steps)
+            self.assertEqual(shown[asked - 4][0], "vocura")
+            self.assertEqual(shown[-1], ("step", "Ravi accepted"))
+
+    def test_a_call_that_was_open_during_the_upgrade_keeps_its_order(self):
+        call = self.new_call()
+        self.turn("eye clinic tomorrow morning")
+        self.add(call, "knowledge.abstained")
+        old = self.shown(call)
+        self.db.execute("UPDATE turns SET last_event=NULL,first_event=NULL,stored_in=NULL WHERE call_id=%s", (call,))
+        self.assertEqual(sorted(self.shown(call)), sorted(old))
+        self.turn("Dr Mehta")
+        shown = self.shown(call)
+        self.assertLess(shown.index(("step", "Not in the hospital guide, so Vocura did not guess")), shown.index(("caller", "Dr Mehta")))
+        self.assertEqual([row["said"] for row in calls.unanswered(self.db) if row["call"] == call], ["eye clinic tomorrow morning"])
+
+    def test_turns_from_before_the_column_are_ordered_by_time(self):
+        call = self.new_call()
+        self.turn("eye clinic tomorrow morning")
+        self.db.execute("UPDATE turns SET last_event=NULL WHERE call_id=%s", (call,))
+        self.db.execute("DELETE FROM call_events WHERE call_id=%s", (call,))
+        for text, seconds in (("early", -5), ("late", 60)):
+            self.db.execute("INSERT INTO call_events(call_id,kind,at,data) SELECT %s,'knowledge.answered',at+make_interval(secs=>%s),"
+                            "jsonb_build_object('heading',%s::text) FROM turns WHERE call_id=%s", (call, seconds, text, call))
+        self.assertEqual([line["who"] for line in self.transcript(call)["lines"]], ["step", "caller", "vocura", "step"])
+
+    def test_an_unanswered_question_is_the_one_that_was_asked(self):
+        call = self.new_call()
+        self.turn("eye clinic tomorrow morning")
+        self.db.execute("INSERT INTO call_events(call_id,kind) VALUES (%s,'knowledge.abstained')", (call,))
+        self.turn("Dr Mehta")
+        for back, known in ((60, True), (0, False)):  # by its turn, then by time as for old rows
+            self.db.execute("UPDATE call_events SET at=clock_timestamp()-make_interval(secs=>%s) WHERE kind='knowledge.abstained'", (back,))
+            if not known:
+                self.db.execute("UPDATE turns SET last_event=NULL WHERE call_id=%s", (call,))
+            self.assertEqual([row["said"] for row in calls.unanswered(self.db) if row["call"] == call], ["Dr Mehta"])
 
     def test_private_answers_never_reach_the_transcript(self):
         call = self.new_call(patient=False)

@@ -101,6 +101,7 @@ DENIED_BEFORE = re.compile(natural.spelling(
     r"(?<![\w'])(?:not|never|neither|nor|cannot|can't|cant|don't|dont|do not|won't|isn't|instead of|rather than|than|over|except|"
     r"excluding|other than|apart from|forget|drop|skip|avoid|nothing|without|(?:any|every|no|all)\w*(?: \w+)? but)" + SMALL))
 NO_BEFORE = _ends(r"no")
+NO_WORD = r" (?:ko |se |को |से )?(?:nahi|nahin|nhi|नहीं|नही)(?!\S)"
 NO_AFTER = _begins(r"(?:slots?|appointments?|times?|bookings?)")
 DENIED_AFTER = _begins(
     r"(?:(?:ko|se|ke paas|ke liye|wala|wale|mein|से|के पास|का|को|के लिए|वाला|में|main|hum|मैं|हम|appointment) ){0,2}(?:(?:theek|thik|possible|ठीक|सही) )?"
@@ -515,6 +516,12 @@ def _people(text, taken):
     return people
 
 
+def people(text):
+    """The relatives named in these words, each once."""
+    return list(dict.fromkeys(person[0] for clause in _clauses(text) for person in _people(clause, [])
+                              if not _addressed(clause, person)))
+
+
 def _without(text, spans):
     for start, end in spans:
         text = text[:start] + " " * (end - start) + text[end:]
@@ -739,7 +746,8 @@ def proposals(db, text, language, today, memory):
             values["department"], values["doctor"] = row[1].lower(), row[0]
         else:
             values["department"] = values["doctor"] = CONFLICT
-    elif row is None and doctor_choice.SWITCH.search(said):
+    elif row is None and (other := doctor_choice.SWITCH.search(said)) and not (
+            DENIED_BEFORE.search(said[:other.start()]) or re.match(r"\S*" + NO_WORD, said[other.end():])):
         values["doctor"] = FORGET
     lost |= CONFLICT in values.values() or any(state == DROP for clause in clauses for m, state in clause.found
                                               if values[m.key] is FORGET)

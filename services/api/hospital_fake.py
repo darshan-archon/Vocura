@@ -271,6 +271,10 @@ class Hospital:
                 "qualification": "MBBS", "department": department["name"], "location": department["location"]},
                 "patients": patients}
 
+    def code_message(self):
+        """The latest identity code. Background work can add other messages after it."""
+        return next(m for m in reversed(self.messages) if m["kind"] == "verification")
+
     def reply(self, status, body):
         return httpx.Response(status, json=body)
 

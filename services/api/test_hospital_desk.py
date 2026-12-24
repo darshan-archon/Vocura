@@ -457,7 +457,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.identify(phone, ask="प्लीज़ मेरा अपॉंटमेेंट रिशेड्यूल कर दीजिए")
         self.assertIn("six digit code", self.turn("2 april 1985"))
         self.assertEqual(self.hospital.appointments[key]["slot_id"], slot["id"])
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         self.assertIn("Dr Neha Shah can see you on", self.turn(code))
         self.assertEqual(self.hospital.appointments[key]["slot_id"], slot["id"])
         self.assertIn("Your appointment is moved to", self.turn("yes"))
@@ -1140,7 +1140,7 @@ class VoiceJourneyTests(ConnectedCase):
         booked = self.db.execute("SELECT his_appointment FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0]
         current = self.hospital.appointments[booked]["slot_id"]
         self.assertIn("six digit code", self.turn("change my doctor"))
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         self.assertIn("Dr Arjun Mehta", self.turn(code))
         self.assertIn("change departments", self.turn("Dr Rao"))
         self.turn("yes")
@@ -1163,7 +1163,7 @@ class VoiceJourneyTests(ConnectedCase):
                 self.new_call(patient=False)
                 self.identify(phone,ask=action+" my appointment")
                 self.assertIn("six digit code", self.turn("2 april 1985"))
-                self.turn(re.search(r"\d{6}",self.hospital.messages[-1]["body"])[0])
+                self.turn(re.search(r"\d{6}",self.hospital.code_message()["body"])[0])
                 self.hospital.timeout_after_write = True
                 key = uuid4()
                 try:
@@ -1185,7 +1185,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone,ask="cancel my appointment")
         self.turn("2 april 1985")
-        self.turn(re.search(r"\d{6}",self.hospital.messages[-1]["body"])[0])
+        self.turn(re.search(r"\d{6}",self.hospital.code_message()["body"])[0])
         link = hospital_desk.hospital_link
         request = link.request
 
@@ -1243,7 +1243,7 @@ class VoiceJourneyTests(ConnectedCase):
         told = self.turn("2 april 1985")
         self.assertTrue(told.startswith("Thank you, Asha. Your next appointment is with Dr Neha Shah, Ophthalmology, on"), told)
         self.assertIn("six digit code", self.turn("I want to reschedule my appointment"))
-        offer = self.turn(re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0])
+        offer = self.turn(re.search(r"\d{6}", self.hospital.code_message()["body"])[0])
         self.assertIn("Dr Neha Shah can see you on", offer)
         moved = self.turn("yes")
         self.assertTrue(moved.startswith("Your appointment is moved to"), moved)
@@ -1315,7 +1315,7 @@ class VoiceJourneyTests(ConnectedCase):
                 self.new_call(patient=False)
                 self.identify(phone, ask=command)
                 self.turn("2 april 1985")
-                code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+                code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
                 self.assertTrue(self.spoken(code)["pending_offer"])
                 self.spoken(reply)
                 self.assertEqual(self.hospital.appointments[key]["status"], "booked")
@@ -1331,7 +1331,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask="cancel my appointment")
         self.turn("2 april 1985")
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         self.assertTrue(self.spoken(code)["pending_offer"])
         self.assertIn("रद्द कर दूँ", self.spoken("Can we speak in Hindi please")["reply"])
         self.assertIn("रद्द कर दूँ", self.spoken("yes cancel my appointment", interrupted=True)["reply"])
@@ -1350,7 +1350,7 @@ class VoiceJourneyTests(ConnectedCase):
                 self.new_call(patient=False)
                 self.identify(phone, ask=command)
                 self.turn("2 april 1985")
-                code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+                code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
                 prompt = self.spoken(code)
                 self.assertTrue(prompt["pending_offer"])
                 self.assertEqual(self.spoken("could you please repeat that")["reply"],prompt["reply"])
@@ -1375,7 +1375,7 @@ class VoiceJourneyTests(ConnectedCase):
         sent = self.turn_full("2 april 1985")
         self.assertIn("I requested a six digit code", sent["reply"])
         self.assertTrue(sent["awaiting_digits"])
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         self.assertIn("That code does not match.", self.turn("one two three"))
         self.assertTrue(self.turn(say_digits(code)).startswith("Shall I cancel your appointment with Dr Anil Rao on"))
         # "Yes" during an interrupted prompt is not sufficient for a hospital write.
@@ -1394,7 +1394,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask="cancel my appointment")
         self.turn("2 april 1985")
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         body = {"call_id":self.call, "turn_id":str(uuid4()), "text":code, "bilingual":True}
         self.assertTrue(self.client.post("/internal/turn", headers=SERVICE, json=body).json()["pending_offer"])
         with self.db.transaction():
@@ -1417,7 +1417,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask="cancel my appointment")
         self.assertIn("six digit code", self.turn("2 april 1985"))
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         self.db.execute("UPDATE hospital_sessions SET code_until=now()-interval '1 second' WHERE call_id=%s",(self.call,))
         self.turn(code)
         self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s",(self.call,)).fetchone()[0],
@@ -1428,7 +1428,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask="bill status")
         self.assertIn("six digit code", self.turn("2 april 1985"))
-        code = re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
+        code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         self.assertEqual(self.turn(code), "I could not find a visit in the last 60 days.")
 
     def test_a_day_named_before_identification_is_kept_for_the_move(self):
@@ -1441,7 +1441,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask=f"I need to move my appointment to {later:%A}")
         self.assertIn("six digit code", self.turn("2 april 1985"))
-        offer = self.turn(re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0])
+        offer = self.turn(re.search(r"\d{6}", self.hospital.code_message()["body"])[0])
         self.assertIn(f"Dr Anil Rao can see you on {later:%A %B %d}", offer)
         moved = self.turn("yes that's right")
         self.assertIn("On the day, please come to Ground floor, Block A. Bring a list of the medicines you take.", moved)

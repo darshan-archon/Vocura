@@ -92,6 +92,14 @@ test_bench() {   # the 30 development conversations with recorded model answers.
   dc exec -T -e PYTHONPATH=/app:/bench api python -B -W ignore /bench/run.py </dev/null >"$OUT/bench-replay.log" 2>&1 \
     && echo "bench: $(tail -1 "$OUT/bench-replay.log") | OK" || { echo "bench: FAILED"; tail -15 "$OUT/bench-replay.log"; return 1; }
 }
+test_event() {   # the same conversations on the new engine, without and with its natural replies.
+  mkdir -p "$OUT"; local pids=() failed=0 one
+  for one in "" --natural; do
+    ( dc exec -T -e PYTHONPATH=/app:/bench api python -B -W ignore /bench/run.py --engine event $one </dev/null >"$OUT/bench-event$one.log" 2>&1 \
+      && echo "event$one: $(tail -1 "$OUT/bench-event$one.log") | OK" || { echo "event$one: FAILED"; tail -15 "$OUT/bench-event$one.log"; exit 1; } ) & pids+=($!)
+  done
+  for one in "${pids[@]}"; do wait "$one" || failed=1; done; return "$failed"
+}
 test_shadow() {   # the same conversations with the new engine watching. Fails if a reply changes or nothing is compared.
   mkdir -p "$OUT"
   dc exec -T -e PYTHONPATH=/app:/bench api python -B -W ignore /bench/run.py --engine shadow </dev/null >"$OUT/bench-shadow.log" 2>&1 \
@@ -147,11 +155,11 @@ ENV
     case "${2:-all}" in
       all)
         # The small suites share no state with each other. The API runs follow, one at a time.
-        pids=(); for one in lab hospital voice bench shadow; do "test_$one" & pids+=($!); done
+        pids=(); for one in lab hospital voice bench shadow event; do "test_$one" & pids+=($!); done
         for one in "${pids[@]}"; do wait "$one" || failed=1; done
         for one in api api_raised; do "test_$one" || failed=1; done ;;
-      lab|api|api_raised|hospital|voice|bench|shadow) "test_$2" || failed=1 ;;
-      *) echo "suites: all lab api api_raised hospital voice bench shadow"; exit 2 ;;
+      lab|api|api_raised|hospital|voice|bench|shadow|event) "test_$2" || failed=1 ;;
+      *) echo "suites: all lab api api_raised hospital voice bench shadow event"; exit 2 ;;
     esac
     echo "Logs: $OUT"; exit "$failed" ;;
   replay)   # replay <file under tests/> [args]: transcripts through the real API and local model

@@ -31,11 +31,11 @@ ASK = "eye clinic tomorrow morning earliest"
 
 
 class SettingsTests(unittest.TestCase):
-    def test_only_legacy_and_shadow_can_start(self):
-        for value in ("legacy", "shadow"):
+    def test_only_a_known_engine_can_start(self):
+        for value in ("legacy", "shadow", "event"):
             with patch.dict(os.environ, V2S_ENGINE=value):
                 self.assertEqual(orchestrator.engine(), value)
-        for value in ("event", "nonsense", ""):
+        for value in ("nonsense", ""):
             with patch.dict(os.environ, V2S_ENGINE=value), self.assertRaisesRegex(SystemExit, "V2S_ENGINE"):
                 orchestrator.engine()
         with patch.dict(os.environ):
@@ -44,7 +44,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_the_api_reads_the_setting_as_it_starts(self):
         self.assertIs(main.orchestrator, orchestrator)
-        for value, code in (("shadow", 0), ("event", 1), ("nonsense", 1)):
+        for value, code in (("shadow", 0), ("event", 0), ("nonsense", 1)):
             done = subprocess.run([sys.executable, "-B", "-c", "import reception.orchestrator"], capture_output=True,
                                   text=True, env={**os.environ, "V2S_ENGINE": value}, cwd=Path(main.__file__).parent)
             self.assertEqual(done.returncode, code, done.stderr)
@@ -73,22 +73,26 @@ class IsolationTests(unittest.TestCase):
     def test_the_package_imports_only_the_standard_library_psycopg_and_itself(self):
         self.assertIn("orchestrator.py", [path.name for path in self.sources])
         allowed = (set(sys.stdlib_module_names) - self.REFUSED) | {"psycopg", "reception"}
-        readers = {"extract.py", "context_builder.py", "tool_gateway.py", "control_stream.py"}  # wrap legacy code, checked by their own tests
+        readers = {"extract.py", "context_builder.py", "tool_gateway.py"}  # wrap legacy code, checked by their own tests
         for path in self.sources:
             if path.name in readers:
                 continue
+            outside = {"control_stream.py": {"asyncio", "starlette"}}.get(path.name, set())  # the open event stream of a worker
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 names = ([alias.name for alias in node.names] if isinstance(node, ast.Import)
                          else [node.module] if isinstance(node, ast.ImportFrom) and not node.level else [])
                 for name in names:
-                    self.assertIn(name.split(".")[0], allowed, path.name)
+                    self.assertIn(name.split(".")[0], allowed | outside, path.name)
                 if isinstance(node, ast.Name):
                     self.assertNotIn(node.id, {"__import__", "exec", "eval"}, path.name)
 
     def test_the_package_writes_only_its_own_tables(self):
-        written = {table for path in self.sources for table in re.findall(
+        written = {table for path in self.sources if path.name != "control_stream.py" for table in re.findall(
             r"\b(?:INSERT INTO|DELETE FROM|UPDATE|TRUNCATE)\s+(\w+)", path.read_text(encoding="utf-8"))}
-        self.assertEqual(written - {"SET", "control_outbox"}, set(TABLES))  # SET: ON CONFLICT DO UPDATE SET
+        self.assertEqual(written - {"SET"}, set(TABLES))  # SET: ON CONFLICT DO UPDATE SET
+        stream = (self.sources[0].parent / "control_stream.py").read_text(encoding="utf-8")
+        self.assertLessEqual(set(re.findall(r"\b(?:INSERT INTO|DELETE FROM|UPDATE|TRUNCATE)\s+(\w+)", stream)) - {"SET"},
+                             {"control_outbox"})
 
 
 class ShadowCase(ConnectedCase):
@@ -351,7 +355,7 @@ class BookingTests(ShadowCase):
                 self.turn("yes")
                 self.assertEqual(self.booked(), 1)
                 self.assertIn("six digit code", self.turn(ask))
-                offered, reply = self.say(re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0])
+                offered, reply = self.say(re.search(r"\d{6}", self.hospital.code_message()["body"])[0])
                 if prompt not in reply:
                     offered, reply = self.say("Dr Arjun Mehta")
                 self.assertIn(prompt, reply)

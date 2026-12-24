@@ -232,8 +232,11 @@ def today(db):
 def unanswered(db, days=7, limit=40):
     """What callers asked that the hospital guide could not answer, newest first, so staff can add it."""
     rows = db.execute("""SELECT e.call_id::text, e.at, t.said FROM call_events e
-        JOIN LATERAL (SELECT said FROM turns t WHERE t.call_id=e.call_id AND t.at<=e.at AND t.said<>''
-                      ORDER BY t.at DESC LIMIT 1) t ON true
+        -- The turn that was stored next, as in transcript(). By time where that is not known: an older turn has no sequence.
+        JOIN LATERAL (SELECT t.said FROM turns t, LATERAL (SELECT coalesce(t.last_event>=e.seq AND (t.first_event<e.seq
+                          OR NOT EXISTS (SELECT 1 FROM turns o WHERE o.call_id=e.call_id AND o.last_event IS NULL)), false) AS known) k
+                      WHERE t.call_id=e.call_id AND t.said<>'' AND (k.known OR t.at<=e.at)
+                      ORDER BY k.known DESC, CASE WHEN k.known THEN t.at END, t.at DESC LIMIT 1) t ON true
         WHERE e.kind IN ('knowledge.abstained', 'knowledge.conflict') AND e.at>now()-make_interval(days => %s)
         ORDER BY e.at DESC LIMIT %s""", (days, limit)).fetchall()
     return [{"call": call, "at": at.isoformat(), "said": said} for call, at, said in rows]
@@ -253,6 +256,21 @@ def last_said(db, calls, count=3):
     return found
 
 
+def place(turns, seq):
+    """(turn time, order) of a step among the lines, or None if only its time can tell. turns: [(first event, last event, at)].
+
+    The clock can be set back during a call, so a step is placed by its number: in the turn that took it, before the
+    next caller line if it happened between two turns, or after the last turn. Turns from before an upgrade have no numbers."""
+    before = None
+    for first, last, at in turns:
+        if last is not None and seq <= last:
+            if first is not None and seq > first:
+                return at, 1
+            return (at, -1) if before is None or before[1] is not None else None
+        before = first, last, at
+    return (before[2], 3) if before and before[1] is not None else None
+
+
 def transcript(db, call):
     """The call as staff read it: caller lines, Vocura lines and steps, in order. None if the call is unknown."""
     head = db.execute("SELECT opened_at, closed_at, language, channel FROM calls WHERE id=%s", (call,)).fetchone()
@@ -261,16 +279,17 @@ def transcript(db, call):
     opened, closed, language, channel = head
     hindi = language == "hi-IN"
     stored = journey.rows(db, call)
-    lines, heard = [], journey.heard(stored)
-    for turn, at, said, reply, decided, ms in db.execute("""SELECT turn_id::text, at, said, reply, decided_by, ms FROM turns
-            WHERE call_id=%s AND said IS NOT NULL ORDER BY at""", (call,)):
+    lines, heard, known = [], journey.heard(stored), []
+    for turn, at, said, reply, decided, ms, first, last in db.execute("""SELECT turn_id::text, at, said, reply, decided_by, ms, first_event, last_event
+            FROM turns WHERE call_id=%s ORDER BY at""", (call,)):
+        known.append((first, last, at))
         # A turn's time is when the caller finished speaking; Vocura answered `ms` later, after any steps it took.
         if said:
             lines.append({"at": at.isoformat(), "who": "caller", "text": said})
-        if reply:
+        if reply and said is not None:
             lines.append({"at": (at + timedelta(milliseconds=ms or 0)).isoformat(), "who": "vocura",
                           "text": spoken_back(localize(reply) if hindi else reply), "english": spoken_back(reply) if hindi else None,
-                          "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at,
+                          "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at, "_known": last is not None,
                           **({"playback": heard[turn]} if turn in heard else {})})
     events = db.execute("""SELECT seq, call_id, kind, at, data FROM call_events WHERE call_id=%s AND kind=ANY(%s)
         ORDER BY seq""", (call, list(SHOWN))).fetchall()
@@ -278,15 +297,19 @@ def transcript(db, call):
         shown = visible(row)
         words = step(shown)
         if words:
-            lines.append({"at": shown["at"], "who": "step", "kind": shown["kind"], "text": words})
-    # A step taken while working out a reply (a guide answer, a booking) is logged a moment after the reply's own
-    # time, so a reply is read after every step of its turn that came within two seconds of it.
-    steps = [datetime.fromisoformat(line["at"]) for line in lines if line["who"] == "step"]
+            lines.append({"at": shown["at"], "who": "step", "kind": shown["kind"], "text": words, "_place": place(known, shown["seq"])})
+    # Where the turn of a step is not known: a step taken while working out a reply (a guide answer, a booking) is logged a
+    # moment after the reply's own time, so a reply is read after every step that came within two seconds of it.
+    steps = [datetime.fromisoformat(line["at"]) for line in lines if line["who"] == "step" and not line["_place"]]
     spoke = sorted(datetime.fromisoformat(line["at"]) for line in lines if line["who"] == "caller")
     def placed(line):
         at = datetime.fromisoformat(line["at"])
-        asked = line.pop("_asked", None)
-        if asked is not None:
+        asked, place = line.pop("_asked", None), line.pop("_place", None)
+        if place:
+            return place
+        if line.pop("_known", False):
+            at = asked
+        elif asked is not None:
             # The window ends two seconds after the reply, or when the caller next speaks if that is sooner.
             later = [said for said in spoke if said > asked]
             ends = min([at + timedelta(seconds=2)] + later[:1])

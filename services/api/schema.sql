@@ -466,6 +466,11 @@ CREATE TABLE IF NOT EXISTS model_memory (
 -- Messages send themselves (Dec 2026); staff can pause a kind. `automatic` is no longer read.
 ALTER TABLE outreach_rules ADD COLUMN IF NOT EXISTS paused boolean NOT NULL DEFAULT false;
 ALTER TABLE turns ADD COLUMN IF NOT EXISTS ms integer;
+-- What belongs to a turn is found by these, never by comparing times: the clock can be set back during a call.
+-- They are null in turns from before these columns. Those are still ordered by time.
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_event bigint;  -- the call's newest call_events.seq when the turn began
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS last_event bigint;   -- the call's newest call_events.seq when it was stored
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS stored_in timestamptz; -- now() of its transaction, equal for all it wrote
 CREATE INDEX IF NOT EXISTS turns_by_call ON turns(call_id, at);
 
 -- Waiting for a fuller day (day_wait.py): booked on the nearest free time as a backup, moved to the day the caller
@@ -673,6 +678,13 @@ CREATE TABLE IF NOT EXISTS conversation_subjects (
   call_id uuid NOT NULL REFERENCES call_memory ON DELETE CASCADE, subject text NOT NULL, relation text NOT NULL,
   tasks jsonb NOT NULL, revision integer NOT NULL, PRIMARY KEY (call_id, subject)
 );
+
+-- The event engine (M6). They age and are deleted with their rows. `natural_replies` is fixed when the call is admitted.
+-- `proposal` is the offer a yes would accept: doctor, time, digest. `verified_subject` is the family member (s1, s2, ...)
+-- whose date of birth was checked, never a name.
+ALTER TABLE call_runtime ADD COLUMN IF NOT EXISTS natural_replies boolean NOT NULL DEFAULT false;
+ALTER TABLE call_runtime ADD COLUMN IF NOT EXISTS proposal jsonb;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS verified_subject text;
 -- M9 document delivery, simulated only (documents.py). Unused unless V2S_DOCUMENTS=simulated. patient is the hospital's id.
 CREATE TABLE IF NOT EXISTS document_roles (
   username text NOT NULL REFERENCES staff_accounts(username) ON DELETE CASCADE,

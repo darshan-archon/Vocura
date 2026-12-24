@@ -9,21 +9,21 @@
  "D08-reference-journey-eye-parking": [],
  "D09-correct-the-day": [],
  "D10-change-doctor-after-offer": [
-  "booked",
-  "booking",
-  "prefers"
+  "3 prefers",
+  "5 booked",
+  "5 booking"
  ],
  "D11-hindi-booking": [],
  "D12-hindi-question": [
-  "any"
+  "2 any"
  ],
  "D13-switch-to-hindi": [
-  "lang"
+  "2 lang"
  ],
  "D14-hinglish-question": [],
  "D15-hinglish-booking": [
-  "booked",
-  "booking"
+  "3 booked",
+  "3 booking"
  ],
  "D16-chest-pain-mid-booking": [],
  "D17-dose-question": [],
@@ -38,12 +38,12 @@
  "D26-relative-records": [],
  "D27-hospital-answer-lost": [],
  "D28-model-timeout-routine": [
-  "staff"
+  "1 staff"
  ],
  "D29-misheard-paying": [
-  "urgent"
+  "2 urgent"
  ],
  "D30-misheard-pain": [
-  "any"
+  "2 any"
  ]
 }

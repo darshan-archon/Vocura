@@ -10,6 +10,7 @@ import logging
 import time
 
 LIMIT_MS = 900_000
+RETRY_AFTER = (0.5, 2)  # seconds before the second and the third try
 
 
 def trace_id(turn_id):
@@ -82,14 +83,27 @@ class Reporter:
             body = timer.result(handle)
             logging.info("Turn %s %s", trace_id(timer.turn_id),
                          " ".join(f"{k}={v}" for k, v in body.items() if k != "turn_id"))
-            await self.send(body)
+            await self._deliver(body)
         except Exception as exc:  # never the caller's problem
             logging.warning("Turn timing not reported (%s)", type(exc).__name__)
+
+    async def _deliver(self, body):
+        """An event call counts a spoken yes only after this receipt, so a lost one is sent again. The API keeps the first."""
+        for wait in (*RETRY_AFTER, None):
+            try:
+                return await self.send(body)
+            except Exception as exc:
+                refused = getattr(getattr(exc, "response", None), "status_code", 500) < 500
+                if wait is None or refused:
+                    raise
+            await asyncio.sleep(wait)
 
     async def close(self, seconds=1.0):
         """Give the last reply's timing a moment to leave as the call ends."""
         if self.tasks:
             _, late = await asyncio.wait(set(self.tasks), timeout=seconds)
+            if late:
+                logging.warning("Turn timing not reported (%d at the end of the call)", len(late))
             for task in late:
                 task.cancel()
             await asyncio.gather(*late, return_exceptions=True)

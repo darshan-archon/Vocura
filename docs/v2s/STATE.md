@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-24. **M0 to M5 and M7 are done. M9 is in as a simulation, off by default. M8.1 is built but not connected, and its trial needs the owner's approval.** The newest website from Charan's branch is in. M6 (natural conversation) is next. On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
+Updated 2026-12-24. **M0 to M5 and M7 are done. M9 is in as a simulation, off by default. M8.1 is built but not connected, and its trial needs the owner's approval.** The newest website from Charan's branch is in. M6 (natural conversation) is in, off by default (`V2S_ENGINE=legacy`). On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -55,6 +55,9 @@ Results, review findings and limits: `docs/v2s/evidence/M7.md`. Design: `M7-DESI
 ## Port from Charan's branch
 Urgent phrases, Hindi lines, stricter redaction and taking back a staff request: `docs/v2s/evidence/PORT.md`. `hindi_voice.py` is not connected (`PORT-WIRING.md`, section 2). Needs a clinician and a Hindi reader.
 
+## M6
+Design and changes: `docs/v2s/M6-DESIGN.md` (section 10). Results, reviews and limits: `docs/v2s/evidence/M6.md`. Switch on with `V2S_ENGINE=event` and `V2S_NATURAL_REPLIES=1`. The model chooses a meaning and never writes words a caller hears, although the owner asked for fuller replies: the local model was too slow and its Hindi often wrong. `v2s.sh test event` replays the new engine.
+
 ## M8.1 and M9
 - M8.1: `docs/v2s/evidence/M8-1.md`. Do not connect it (`M8-1-WIRING.md`) before the owner approves a real trial in writing.
 - M9: `docs/v2s/evidence/M9.md`. `V2S_DOCUMENTS=off`. No encryption, real scanner, mail or screens. Choices to confirm: `M9-WIRING.md`, section 4.
@@ -70,9 +73,10 @@ Urgent phrases, Hindi lines, stricter redaction and taking back a staff request:
 - `v2s.sh test` refuses while the demo is running.
 
 ## Next step
-1. M6: find why the model times out (35 of 68 practice checks passed, 56 timeouts), then compare with the old engine, review, commit, push.
+1. M6 follow-up: last review fixes, live calls on the new engine, the 17 unrecorded answers with the real model, then the 40 locked conversations once for all three candidates.
 2. Live failure checks for the control link, then decide whether to switch it on.
-3. M8.2 with local parts only, and M8.3 as a rehearsal on this PC.
+3. Charan's newer commit `52a375a` (seen 2026-12-24, not taken yet), after M6 because both touch `main.py`: permission before booking for somebody else (`permission.py`), an emergency told over several turns (`pieces.py`), denied or long past events (`not_now.py`), faint voices, four urgency levels (`urgency.py`), and the matching staff pages without step times.
+4. M8.2 with local parts only, and M8.3 as a rehearsal on this PC.
 
 ## Known limits
 - Windows stops WSL when nothing uses it, which kills the lab and any build. Keep `wsl -d VocuraLocal -u root -- sleep infinity` open in another window. `Start-V2S.cmd` does this.

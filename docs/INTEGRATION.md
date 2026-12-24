@@ -54,6 +54,20 @@ The admitted patient's urgent button requires an explicit `urgentRecorded` flag 
 
 Booking attempts identify a confirmation by `(call_id, turn_id)`. New rows use a separate UUID primary key, `op_id`. Existing rows retain their original primary keys and use `op_id` as the turn ID when `turn_id` is null. `kind` is `book`, `reschedule` or `waitlist`. `status` is `pending`, `succeeded`, `failed` or `unknown`. A definite rejection (slot taken, no longer available) is recorded `failed` with the spoken reason. A scheduler failure or timeout rolls the whole turn back (booking, notices, attempt row), the API answers 503 and records `booking.unknown` from a fresh connection; retrying the same `turn_id` is safe and books once. A notification-enqueue failure rolls the booking back with it (atomic by design). The registry API (`/api/registry/requests/{ref}/appointments`) writes an attempt with a generated operation id.
 
+### The event engine (`V2S_ENGINE=event`)
+
+`V2S_ENGINE` is `legacy` (default), `shadow` or `event`. `V2S_NATURAL_REPLIES` is `0` (default) or `1`. Any other value stops the API at start. Both are stored in `call_runtime` when a call is admitted, and that row decides from then on, so a restart or a changed setting does not change a running call. A call without a row is legacy.
+
+The requests and responses above are the same for every engine. In an event call:
+
+- **Playback receipts are required.** After each reply the worker sends `POST /internal/calls/{call}/timing` with `turn_id`, `spoken`, `played_ms` and `interrupted`. A spoken yes books, moves or cancels only if the offer was made in the turn directly before it and was heard to the end. Otherwise the offer is read out again. If a receipt cannot be stored the answer is an error. The worker tries up to 3 times (after 0.5 and 2 seconds, not after a 4xx answer), beside the call.
+- **An offer names one time.** It is stored with a digest in `call_runtime.proposal`. Before a booking, the consent rule of `reception/reducer.py` and `tool_gateway.revalidate` run in the transaction of the write. If the time was just taken, the next one is offered at once and needs its own yes.
+- **Identity belongs to one family member** (`hospital_sessions.verified_subject`). When the call turns to someone else, the old patient, code and offer are dropped, and the identity check starts again, also when that happens in the middle of the check. A relative's report or bill is never answered from the checked person's record.
+- If voice booking is switched off or the hospital is unavailable, the call goes to staff.
+- A turn, its memory and its events are committed together. Event times always rise within a call, even if the clock is set back.
+
+With `V2S_NATURAL_REPLIES=1`, free speech that passed the safety screen gets one more model call instead of the older dialogue call. Plain answers such as "I have never been there" are read by fixed patterns and need no second call, but only if nothing except filler words is left over. The model gets one of two short prompts: the public subjects if the words ask something, or else the meanings that fit the open question. With it go the open question, the goal, the family relation and the words of this turn with numbers hidden. It returns one meaning, or up to three subjects, from closed lists. It writes nothing that the caller hears. Code reads the facts and chooses the reply. `turns.dialogue` holds `plan` (meaning and question), `outcomes` (each part of the turn: `answered`, `asked_back` or `not_known`), and `sources`. It never holds the caller's words. If the model fails, the desk asks its question again and nothing is lost.
+
 ### Optional communication check
 
 With `VOCURA_AUDIO_CHECKS=1` and a verified local model, the worker may call

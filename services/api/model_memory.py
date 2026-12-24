@@ -31,8 +31,8 @@ import model_gate
 import models
 import dialogue_state
 
-ROLES = {"intent": "classify", "passage": "select_evidence", "dialogue": "plan"}  # which model each answer came from
-VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
+ROLES = {"intent": "classify", "passage": "select_evidence", "dialogue": "plan", "plan": "plan"}  # which model each answer came from
+VERSIONS = {"dialogue": "dialogue-v3", "plan": "plan-v4", "intent": "intent-v1", "passage": "passage-v2"}  # bump when a prompt changes, so old answers are worked out again
 SAFE_AT_ONCE = {"intent": {"staff"}}
 AGREE = 2
 
@@ -139,7 +139,7 @@ def learn(db, purpose, digest, answer):
 def ask(db, purpose, text, model, evidence=None):
     """The answer for `text`: from memory when safe, otherwise from `model()` (and remembered). Sets `decided`."""
     digest = key(purpose, text, evidence)
-    if purpose == "dialogue":
+    if purpose in ("dialogue", "plan"):
         # A conversational answer belongs to this single turn. No retention,
         # replay across calls, or shared inference based on another caller.
         fetched = ready.get()

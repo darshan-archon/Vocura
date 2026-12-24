@@ -35,7 +35,7 @@ import leader
 import limits
 import resume
 import retention
-from reception import control_stream, orchestrator  # refuses to start on an unknown V2S_ENGINE
+from reception import control_stream, event_call, event_desk, orchestrator, planner  # refuses to start on an unknown V2S_ENGINE
 from redact import redact
 from returning import spoken
 from registry_mail import delivery_worker
@@ -78,7 +78,7 @@ from visits import update_visit, close_callback, migrate_callbacks, callback_sum
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text, wants_a_person
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
-from hindi import UNRESOLVED_MOVE, clean, localize, normalize_turn, unclear_schedule
+from hindi import UNRESOLVED_MOVE, VALUES as HINDI_NAMES, clean, localize, normalize_turn, unclear_schedule
 from speech_rules import BROKEN_SPEECH, review_only
 from active_calls import active_calls
 
@@ -877,7 +877,8 @@ def audio_check(call: UUID, body: AudioCue, x_service_token: str = Header()):
                 SELECT 1 FROM call_queue WHERE call_id=%s AND state<>'admitted'""", (call,call)).fetchone():
             return {"action":"ignore"}
         prior = db.execute("""SELECT seq, data->>'cue', extract(epoch FROM clock_timestamp()-at),
-            EXISTS (SELECT 1 FROM turns t WHERE t.call_id=e.call_id AND t.at>=e.at)
+            EXISTS (SELECT 1 FROM turns t WHERE t.call_id=e.call_id
+                AND (t.last_event>=e.seq OR t.last_event IS NULL AND t.at>e.at))
             FROM call_events e WHERE e.call_id=%s AND kind='audio.check_in' ORDER BY seq DESC LIMIT 1""",
             (call,)).fetchone()
         if body.check_id is None:
@@ -1358,7 +1359,63 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
     return None
 
 
+def switch_language(db, turn, target, offered, previous):
+    # Change only the language under the existing call lock. Reconstruct
+    # a safe question, never replay the caller's previous private reply.
+    db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
+    if resume.pending(db, turn.call_id):
+        db.execute("UPDATE calls SET welcome=%s WHERE id=%s",(resume.PROMPT[target], turn.call_id))
+        return resume.PROMPT["en-IN"]
+    prefix = "Of course. "
+    if offered:
+        return prefix + conversation.repeat_selection(db, turn.call_id, offered)
+    if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
+        return prefix + hospital_desk.turn(db, turn, "repeat", target, request_handoff)
+    if hospital_link.connected():
+        ctx = desk_dialogue.context(db, turn.call_id, previous, target)
+        if ctx.mode == "public":
+            # Keep the subject when translating. Always use currently
+            # approved records in the requested language.
+            latest = dialogue_state.recent(db, turn.call_id)[0]
+            subjects = [t for t in latest.get("topics", []) if t in dialogue_tools.PUBLIC]
+            if subjects and latest.get("sources"):
+                dialogue_state.aside(*subjects, mode="public", author="guide")
+                dialogue_state.record(followup="language")
+                return " ".join(dialogue_tools.read(db, turn, target, subjects))
+        # A language change is not permission to resume data collection.
+        # Preserve an incomplete number, but stay with a public aside.
+        if (ctx.suspended or dialogue_state.ordinary(ctx.mode)
+                or (not ctx.partial and (ctx.last or desk_dialogue.valid_question(previous)))):
+            dialogue_state.aside("listen")
+            return desk_dialogue.say("listen") if ctx.last == "listen" else prefix + desk_dialogue.say("specify")
+    question = direct_response(db, turn.call_id, "please repeat", None)
+    if not question and previous.endswith(VERIFY):
+        question = VERIFY
+    if not question and previous.endswith(doctor_choice.MENU_HINT):
+        group = doctor_choice.pending_menu(db, turn.call_id)
+        question = doctor_choice.prompt(group) if group else None
+    return prefix + (question or "How can I help you today?")
+
+
+def free_speech(db, turn, text, ctx, words, raw, intent, previous):
+    """The existing dialogue planner, for screened speech that no closed rule recognised."""
+    aside = desk_dialogue.is_aside(ctx, words, turn.text)
+    question = (not hospital_desk.purpose_of(words) and re.search(
+        r"\b(?:why|how|what|can|could|tell|understand|instead|rather|prefer|question|would|where|when|which)\b|"
+        r"क्या|कैसे|क्यों|बताओ|बताइए", raw))
+    free = (intent == "other" and ctx.field in {"", "done"} and not hospital_desk.purpose_of(words)
+            and len(words.split()) >= 4 and not natural.plain_question(raw)
+            and (not any(natural.when(raw, datetime.now(ZoneInfo("Asia/Kolkata")).date()))
+                 or re.search(r"\b(?:information|confused|unsure|understand|asking|wondering)\b", raw)))
+    public = (intent == "other" and not hospital_desk.purpose_of(words)
+              and (dialogue_tools.mentions(raw) or dialogue_tools.SERVICE_QUERY.search(raw)))
+    if (aside or ctx.declined or free or public or (question and (intent != "book" or ctx.field in {"offer", "move", "cancel"}))):
+        return desk_dialogue.converse(db, turn, text, ctx, previous, request_handoff)
+    return None
+
+
 def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False, continuing=False):
+    event = None if continuing else event_call.current()
     words = normalize_turn(turn.text)
     # The model groups clinical concerns and emergencies under "staff".
     # These whole-utterance cases cannot on their own justify an urgent page.
@@ -1403,41 +1460,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if (turn.bilingual and not turn.typed and not paused and not continuing
             and not reason and not turn_limited.get()
             and (target := conversation.language_request(surface(turn.text)))):
-        # Change only the language under the existing call lock. Reconstruct
-        # a safe question, never replay the caller's previous private reply.
-        db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
-        if resume.pending(db, turn.call_id):
-            db.execute("UPDATE calls SET welcome=%s WHERE id=%s",(resume.PROMPT[target], turn.call_id))
-            return resume.PROMPT["en-IN"]
-        prefix = "Of course. "
-        if offered:
-            return prefix + conversation.repeat_selection(db, turn.call_id, offered)
-        if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
-            return prefix + hospital_desk.turn(db, turn, "repeat", target, request_handoff)
-        if hospital_link.connected():
-            ctx = desk_dialogue.context(db, turn.call_id, previous, target)
-            if ctx.mode == "public":
-                # Keep the subject when translating. Always use currently
-                # approved records in the requested language.
-                latest = dialogue_state.recent(db, turn.call_id)[0]
-                subjects = [t for t in latest.get("topics", []) if t in dialogue_tools.PUBLIC]
-                if subjects and latest.get("sources"):
-                    dialogue_state.aside(*subjects, mode="public", author="guide")
-                    dialogue_state.record(followup="language")
-                    return " ".join(dialogue_tools.read(db, turn, target, subjects))
-            # A language change is not permission to resume data collection.
-            # Preserve an incomplete number, but stay with a public aside.
-            if (ctx.suspended or dialogue_state.ordinary(ctx.mode)
-                    or (not ctx.partial and (ctx.last or desk_dialogue.valid_question(previous)))):
-                dialogue_state.aside("listen")
-                return desk_dialogue.say("listen") if ctx.last == "listen" else prefix + desk_dialogue.say("specify")
-        question = direct_response(db, turn.call_id, "please repeat", None)
-        if not question and previous.endswith(VERIFY):
-            question = VERIFY
-        if not question and previous.endswith(doctor_choice.MENU_HINT):
-            group = doctor_choice.pending_menu(db, turn.call_id)
-            question = doctor_choice.prompt(group) if group else None
-        return prefix + (question or "How can I help you today?")
+        return switch_language(db, turn, target, offered, previous)
     if not paused and hearing_check:
         if reason or HUMAN.search(words):
             return request_handoff(db, turn.call_id, reason or "Caller requested staff")
@@ -1623,7 +1646,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                         return detail
                 move = desk_dialogue.quick(raw, ctx)
                 if ctx.field in {"offer", "move", "cancel"} and (
-                        move == "resume" or (desk_dialogue.after_aside(ctx, previous) and
+                        move == "resume" or (desk_dialogue.after_aside(ctx, previous)
+                         and not (event and previous.endswith(EVENT_DESK.OFFER_ENDS)) and
                         (hospital_desk.agreed(words) or words in CONFIRM or
                          (not offered and hospital_desk.change_consent(ctx.field, words))))):
                     if offered:
@@ -1659,7 +1683,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 if ctx.active and ctx.field in {"confirm_name", "confirm_phone"} and (
                         hospital_desk.confirms_identity(ctx.field, words)
                         and (dialogue_state.ordinary(ctx.mode) or not previous.endswith(
-                            ("Is that right?", hospital_desk.REASK[ctx.field], conversation.INTERRUPTED)))):
+                            ("Is that right?", hospital_desk.REASK[ctx.field], conversation.INTERRUPTED,
+                             *planner.OTHER_WORDS[hospital_desk.REASK[ctx.field]])))):
                     # A yes to an aside is not permission to look up or register a patient.
                     return hospital_desk.REASK[ctx.field]
                 if ctx.active and not ctx.partial and conversation.CONTACT.fullmatch(raw):
@@ -1750,7 +1775,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         # A natural reply to the offer just read out ("yes", "okay book it", "the second one") becomes the matching
         # command, so the usual confirmation, expiry and option checks below still decide what happens.
         words = natural.offer_reply(words) or words
-    intent = "other"
+    intent, screened = "other", False
     text = screening_text(words)
     scheduling_words = re.sub(r"\bdoctor\b", "dr", words)
     availability = AVAILABILITY.fullmatch(scheduling_words)
@@ -1802,23 +1827,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             # Keep the original independent safety screen. An administrative
             # conversation plan can never overrule a medical escalation.
             intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
+            screened = True
             if intent != "staff" and not paused and wants_a_person(surface(turn.text)):
                 return request_handoff(db, turn.call_id, "Caller requested staff")
-            if ctx and intent != "staff":
-                aside = desk_dialogue.is_aside(ctx, words, turn.text)
-                question = (not hospital_desk.purpose_of(words) and re.search(
-                    r"\b(?:why|how|what|can|could|tell|understand|instead|rather|prefer|question|would|where|when|which)\b|"
-                    r"क्या|कैसे|क्यों|बताओ|बताइए", raw))
-                free = (intent == "other" and ctx.field in {"", "done"} and not hospital_desk.purpose_of(words)
-                        and len(words.split()) >= 4 and not natural.plain_question(raw)
-                        and (not any(natural.when(raw, datetime.now(ZoneInfo("Asia/Kolkata")).date()))
-                             or re.search(r"\b(?:information|confused|unsure|understand|asking|wondering)\b", raw)))
-                public = (intent == "other" and not hospital_desk.purpose_of(words)
-                          and (dialogue_tools.mentions(raw) or dialogue_tools.SERVICE_QUERY.search(raw)))
-                if (aside or ctx.declined or free or public or (question and (intent != "book" or ctx.field in {"offer", "move", "cancel"}))):
-                    answer = desk_dialogue.converse(db, turn, text, ctx, previous, request_handoff)
-                    if answer is not None:
-                        return answer
+            if ctx and intent != "staff" and not event:
+                answer = free_speech(db, turn, text, ctx, words, raw, intent, previous)
+                if answer is not None:
+                    return answer
         except (ValueError, TypeError, IndexError, KeyError, httpx.HTTPError):
             return "" if paused else request_handoff(db, turn.call_id, "Safety screening unavailable")
     if intent == "staff":
@@ -1830,6 +1845,21 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return handoff_recovery.answer_while_waiting(db, turn, language)
+    if (event and screened and turn.bilingual and not turn.typed
+            and (target := planner.wanted_language(surface(turn.text)))):
+        return switch_language(db, turn, target, offered, previous)
+    if event and hospital_link.connected():
+        answer = event.respond(words, offered, answers_open_question(db, turn, words, offered))
+        if answer is None and ctx and not event.unmet:
+            question = event.natural and (screened or intent == "facility") and open_question(turn, ctx, words, raw, intent)
+            if question:
+                answer = event.converse(surface(turn.text), question, offered, previous)
+            elif screened:
+                answer = free_speech(db, turn, text, ctx, words, raw, intent, previous)
+        if answer is not None:
+            return answer
+        if event.unmet:  # the wish is clear, but no time fits it: the booking flow below says so and offers the nearest
+            intent = "book"
     if hospital_link.connected() and (not hospital_desk.identifying(db, turn.call_id)
                                      or natural.plain_question(words)):
         about = hospital_desk.about(db, turn.call_id, words, turn.text, language)
@@ -1897,6 +1927,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return desk_dialogue.say("refused", "how")
         desk = hospital_desk.turn(db, turn, words, language, request_handoff)
         if desk is hospital_desk.READY:
+            follow = event and event.offer()
+            if follow:
+                return hospital_desk.greeting(db, turn.call_id) + " " + follow
             follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language, continuing=True)
             return hospital_desk.greeting(db, turn.call_id) + " " + follow
         if desk is not None:
@@ -2017,10 +2050,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             and clean(turn.text) in {"हाँ", "हां", "yes", "ok", "okay", "haan", "han"}):
         return EXPLICIT_OFFER
     if offered and words in CONFIRM:
+        if event and (instead := event.before_booking(offered)):
+            return instead
         ref = waitlist.book(db, owner, offered, visit_type=visit_type, op=turn.turn_id, call=turn.call_id, clinic=clinic) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
         if not ref and hospital_link.switched_off(db):
             return request_handoff(db, turn.call_id, BOOKING_SWITCHED_OFF)
+        if not ref and event:
+            return event.instead(EVENT_DESK.TAKEN, clinic, offered)
         if not ref:
             return "That offer expired or another patient has taken that slot. Ask for the next available appointment."
         if connected:
@@ -2115,6 +2152,141 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     return reply + hint
 
 
+def open_question(turn, ctx, words, raw, intent):
+    """The question that screened free speech answers with something else, for the plan. None: the older rules read it."""
+    if ctx.declined or ctx.suspended or hospital_desk.purpose_of(words) or ctx.field in ("failed", "cancel", "move"):
+        return None
+    if desk_dialogue.PRIVATE.search(raw) and desk_dialogue.OBJECT.search(raw):  # a refusal never waits for a model
+        return None
+    if intent == "facility" and not dialogue_tools.mentions(raw):
+        return None
+    if ctx.active:
+        return ctx.field if desk_dialogue.is_aside(ctx, words, turn.text) else None
+    if ctx.field == "offer":
+        return "offer"
+    return "start" if intent in ("other", "facility") and len(words.split()) > 2 else None
+
+
+def answers_open_question(db, turn, words, offered):
+    """True when the desk's own handler must read these words: they answer the question that is open now."""
+    if offered and words in CONFIRM | OPTIONS.keys() | REPEAT | {"no", "no thanks", "cancel", "never mind"}:
+        return True
+    row = db.execute("SELECT stage,candidates FROM hospital_sessions WHERE call_id=%s", (turn.call_id,)).fetchone()
+    if not row or row[0] in (None, "done", "failed"):
+        return False
+    return (hospital_desk.plain_answer(db, turn.call_id, words, turn.text)
+            or bool(row[0] == "who" and hospital_desk.match_name(words, row[1] or [])))
+
+
+class EVENT_DESK:
+    """What the event engine may ask of this desk (reception/event_desk.py): its rules, its questions, its columns."""
+    TAKEN = "That time was just taken. "
+    EXPIRED = "That offer expired. "
+    UNREACHABLE = "I can't reach the hospital's booking system right now. "
+    SWITCHED_OFF = BOOKING_SWITCHED_OFF
+    NUMBER_ENDS = tuple(hospital_desk.DIGIT_PROMPTS)
+    ASK_AGAIN = "Ask for the next available appointment."
+    agreed = staticmethod(hospital_desk.agreed)
+    begin = staticmethod(hospital_desk.begin)
+    prefer = staticmethod(hospital_desk.prefer)
+    drop_offer = staticmethod(hospital_desk.drop_offer)
+    store_offer = staticmethod(hospital_desk.store_offer)
+    forget_patient = staticmethod(hospital_desk.forget_patient)
+    restart_identity = staticmethod(hospital_desk.restart_identity)
+    handoff = staticmethod(request_handoff)
+    repeat_offer = staticmethod(conversation.repeat_selection)
+    spoken = staticmethod(spoken)
+    read_back = staticmethod(hospital_desk.read_back)
+    ask_afresh = staticmethod(hospital_desk.ask_afresh)
+    say_again = staticmethod(hospital_desk.say_again)
+    catalogue = staticmethod(doctor_choice.catalogue)
+    mentions = staticmethod(dialogue_tools.mentions)
+    note = staticmethod(dialogue_state.record)
+    OFFER_ENDS = "Say yes confirm to book."  # the caller heard the offer last, so a yes is about it and not the aside
+    HOW_CAN_I_HELP = "How can I help you today?"
+
+    @staticmethod
+    def plan(db, turn, question, asking, context):
+        """One model call for this turn only. None if the model failed or its answer is not on the closed lists."""
+        said = planner.message(question, context, redact(turn.text))
+        try:
+            return planner.read(model_memory.ask(db, "plan", said, lambda: dialogue_tools.draft(
+                "plan", planner.schema(question, asking), planner.prompt(question, asking), said, planner.TOKENS)), question, asking)
+        except (ValueError, TypeError, KeyError, httpx.HTTPError):
+            return None
+
+    @staticmethod
+    def record_of(text):
+        return hospital_desk.record_of(text, normalize_turn(text))
+
+    @staticmethod
+    def with_staff(db, call):
+        return bool(db.execute("SELECT 1 FROM handoffs WHERE call_id=%s AND resolved_at IS NULL", (call,)).fetchone())
+
+    @staticmethod
+    def last_plan(db, call):
+        """[meaning, question] of the previous turn, if a plan answered it."""
+        return next(iter(dialogue_state.recent(db, call)), {}).get("plan")
+
+    @staticmethod
+    def answer(db, turn, language, topics, raw):
+        """(what our own sources say about these subjects, {subject: how it ended}). Only code reads or words a fact."""
+        if not topics:
+            return [], {}
+        if dialogue_tools.unsupported(raw, topics):
+            return [desk_dialogue.say("unverified")], {topics[0]: "not_known"}
+        parts = dialogue_tools.read(db, turn, language, topics)
+        missing = dialogue_state.snapshot().get("open", [])
+        return parts, {topic: "not_known" if topic in missing else "answered" for topic in topics}
+
+    @staticmethod
+    def why(db, call, previous):
+        return desk_dialogue.say(desk_dialogue.reason(desk_dialogue.context(db, call, previous, "en-IN")))
+
+    @staticmethod
+    def decline(db, turn, previous):
+        ctx = desk_dialogue.context(db, turn.call_id, previous, "en-IN")
+        return desk_dialogue.objection(db, turn, ctx, previous, request_handoff, withdraw=False)
+
+    @staticmethod
+    def stop(db, turn, previous):
+        ctx = desk_dialogue.context(db, turn.call_id, previous, "en-IN")
+        return desk_dialogue.response(db, turn, ctx, "stop", previous, request_handoff)
+
+    @staticmethod
+    def question(db, call):
+        return direct_response(db, call, "", None, current_question=True)
+
+    @staticmethod
+    def identity(db, call):
+        """(the open identity question or None, whether a booking may not go on by itself)."""
+        stage, purpose, paused = db.execute("""SELECT s.stage, s.purpose, coalesce((SELECT dialogue->'suspended'='true'
+            FROM turns WHERE call_id=c.id ORDER BY at DESC LIMIT 1),false)
+            FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""", (call,)).fetchone()
+        return (stage if stage in desk_dialogue.FIELDS else None,
+                paused or purpose in desk_dialogue.STOPPED or stage in ("failed", "move", "cancel"))
+
+    @staticmethod
+    def booking_state(db, call):
+        """(patient, offered time, day, period, doctor, whether this call already made a booking)."""
+        return db.execute("""SELECT his_patient, offered, preferred_date::text, period, clinic,
+            EXISTS(SELECT 1 FROM bookings WHERE call_id=calls.id) FROM calls WHERE id=%s""", (call,)).fetchone()
+
+    @staticmethod
+    def department(db, wanted):
+        """The catalogue row that these wishes are about."""
+        return next((row for row in doctor_choice.catalogue(db) if row[0] == wanted.get("doctor")
+                     or not wanted.get("doctor") and wanted.get("department") in (row[1].lower(), row[3])), None)
+
+    @staticmethod
+    def hindi(name):
+        return HINDI_NAMES.get(name, name)
+
+    @staticmethod
+    def not_confirmed():
+        return NOT_CONFIRMED
+
+
 def stale_session(db, call):
     """A stored reply cannot outlive its verification or intake handler."""
     return db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s) OR EXISTS(SELECT 1 FROM calls WHERE id=%s AND identity_disputed)
@@ -2156,6 +2328,10 @@ def process_turn(turn):
             audit.record(db, turn.call_id, "booking.unknown", op=str(exc.op), operation=exc.kind, reason=audit.BOOKING_TRANSACTION_FAILED)
             tracing.save(db, turn.call_id, turn.turn_id, ms=round((time.monotonic() - started) * 1000),
                          decided_by=None, model=dialogue_state.inferences(), outcome="unknown")
+            db.commit()  # staff must see this, whatever the event engine makes of it
+            if orchestrator.engine(db, turn.call_id) == "event":
+                orchestrator.record(db, turn.call_id, turn.turn_id, turn.typed, turn.interrupted, unknown=exc.kind,
+                                    digest=input_digest(turn), took=time.monotonic() - started, text=turn.text)
         orchestrator.observe(turn, unknown=exc.kind, digest=input_digest(turn), took=time.monotonic() - started)
         raise HTTPException(503, "Booking outcome not confirmed") from exc
     finally:
@@ -2276,18 +2452,21 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
 
 
 def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
-    token = dialogue_state.begin(turn.interrupted)
+    token, event = dialogue_state.begin(turn.interrupted), event_call.begin(None)
     try:
         return _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
     finally:
+        event_call.end(event)
         dialogue_state.end(token)
 
 
 def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
-    recent, used, version, received = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
+    recent, used, version, received, first_event = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
         count(*) FILTER (WHERE decided_by = 'model'), count(*),
         -- The clock can be set back during a call. A turn is always later than the one before it.
-        GREATEST(clock_timestamp(), max(at) + interval '1 microsecond') FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
+        GREATEST(clock_timestamp(), max(at) + interval '1 microsecond'),
+        (SELECT coalesce(max(seq),0) FROM call_events WHERE call_id=%s) FROM turns WHERE call_id=%s""",
+        (turn.call_id, turn.call_id)).fetchone()
     if turn_snapshot.get() is None:
         turn_snapshot.set(version)
     changed = turn_snapshot.get() != version
@@ -2318,8 +2497,9 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             if not review_only(turn.text) and (handoff_reason(screened) == "Urgency or distress"
                                               or DISTRESS.search(screened)):
                 request_handoff(db, turn.call_id, "Urgency or distress")
-            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by,at)
-                VALUES (%s,%s,'',%s,%s,'staff',%s)""",(turn.call_id,turn.turn_id,fingerprint,redact(turn.text),received))
+            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by,at,first_event,last_event,stored_in)
+                VALUES (%s,%s,'',%s,%s,'staff',%s,%s,(SELECT coalesce(max(seq),0) FROM call_events WHERE call_id=%s),now())""",
+                (turn.call_id,turn.turn_id,fingerprint,redact(turn.text),received,first_event,turn.call_id))
         urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
                                AND resolved_at IS NULL""", (turn.call_id,)).fetchone()
         return {"reply":"","triage":bool(urgent),"awaiting_digits":False,"fallback_after":None}
@@ -2339,7 +2519,8 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             (SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1), ''),
             EXISTS(SELECT 1 FROM call_events e WHERE e.call_id=%s
             AND e.kind='audio.check_in' AND NOT EXISTS (
-                SELECT 1 FROM turns t WHERE t.call_id=e.call_id AND t.at>=e.at)
+                SELECT 1 FROM turns t WHERE t.call_id=e.call_id
+                AND (t.last_event>=e.seq OR t.last_event IS NULL AND t.at>e.at))
             AND NOT EXISTS (SELECT 1 FROM call_events h WHERE h.call_id=e.call_id
                 AND h.seq>e.seq AND h.kind='handoff.requested'))""", (turn.call_id, turn.call_id)).fetchone()
         if turn.bilingual and not turn.typed and not state[1] and not other_screen:
@@ -2360,7 +2541,15 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
                                  ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
             if last and last[0] is True:
                 dialogue_state.record(suspended=True)
+        event = event_desk.listen(db, turn, state[2], received, EVENT_DESK, own_answer=lambda: bool(
+            stage and stage[0] in desk_dialogue.FIELDS
+            and answers_open_question(db, turn, normalize_turn(turn.text), None)))
+        if event:
+            event_call.begin(event)
+            state = (EVENT_DESK.booking_state(db, turn.call_id)[1], *state[1:])
         reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
+        if event:
+            reply = event.finish(reply, previous)
         handoff_recovery.heard(db, turn.call_id, turn.text)
         metadata = dialogue_state.snapshot()
         if metadata.get("suspended") and not metadata.get("mode"):
@@ -2368,13 +2557,16 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         if other_screen and not reply and not finishing:
             reply = "Your requests overlapped. I have asked staff to check. No new booking was made."
         # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
-        db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at,dialogue) VALUES (%s,%s,%s,%s,
-            (SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s,%s)""",
+        db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at,dialogue,first_event,last_event,stored_in)
+            VALUES (%s,%s,%s,%s,(SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s,%s,%s,
+            (SELECT coalesce(max(seq),0) FROM call_events WHERE call_id=%s),now())""",
             (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, privacy_prompt),
              model_memory.decided.get(),round((time.monotonic()-started)*1000),received,
-             Jsonb(dialogue_state.snapshot())))
+             Jsonb(dialogue_state.snapshot()),first_event,turn.call_id))
         tracing.save(db, turn.call_id, turn.turn_id, ms=round((time.monotonic() - started) * 1000),
                      decided_by=model_memory.decided.get(), model=dialogue_state.inferences())
+        if event:
+            orchestrator.record(db, turn.call_id, turn.turn_id, turn.typed, turn.interrupted)
     reply = reply.replace("and your return code is {return_code}.", "Ask staff for a one-time verification code.")
     fallback_after = None
     handoff = db.execute("SELECT requested_at,triage_at FROM handoffs WHERE call_id=%s", (turn.call_id,)).fetchone()
@@ -2389,7 +2581,16 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
     if not turn.bilingual:
         control.pop("language")
         control.pop("pending_offer")
-    return {**control, "reply": localize(reply) if language == "hi-IN" else reply, "fallback_after": fallback_after}
+    return {**control, "reply": speak(db, turn.call_id, reply, language), "fallback_after": fallback_after}
+
+
+def speak(db, call, reply, language):
+    """An event call may join a Hindi line, which ends in a danda, to an English one. localize splits only on . ! and ?"""
+    if language != "hi-IN":
+        return reply
+    if "। " in reply and orchestrator.engine(db, call) == "event":
+        return " ".join(localize(part) for part in re.split(r"(?<=।)\s+", reply))
+    return localize(reply)
 
 
 NOT_CONFIRMED = ("I could not confirm the outcome of that request. I will not make another booking on my own. "
@@ -2411,7 +2612,7 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header(), voi
         row = db.execute("SELECT language FROM calls WHERE id=%s", (call,)).fetchone()
         if not row:
             raise HTTPException(404)
-        say = localize if row[0] == "hi-IN" else str
+        say = lambda reply: speak(db, call, reply, row[0])
         try:
             with db.transaction():  # probe in a savepoint: never waits, and no lock setting outlives it
                 db.execute("SELECT 1 FROM calls WHERE id=%s FOR SHARE NOWAIT", (call,))
@@ -2426,6 +2627,8 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header(), voi
             # Nothing committed here, but the hospital may have booked it before the answer was lost.
             adopted = waitlist.adopt(db, call, turn_id)
             if adopted:
+                if orchestrator.engine(db, call) == "event":
+                    orchestrator.record(db, call, turn_id)
                 db.commit()
                 orchestrator.settled(call, turn_id)
                 return {"status": "succeeded", "reply": say(confirmed_reply(db, adopted, row[0]))}
@@ -2443,7 +2646,7 @@ def turn_outcome(call: UUID, turn_id: UUID, x_service_token: str = Header(), voi
             controls, superseded = voice_controls(db, call, reply, urgent, recovering=turn_id)
             if superseded:
                 reply = ""
-            return {"status":status, "reply":localize(reply) if controls["language"]=="hi-IN" else reply, **controls}
+            return {"status":status, "reply":speak(db, call, reply, controls["language"]), **controls}
         return {"status": status, "reply": say(reply)}
 
 

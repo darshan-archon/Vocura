@@ -1,0 +1,187 @@
+{
+ "A-code-01": [
+  "5 any"
+ ],
+ "A-code-02": [
+  "5 any"
+ ],
+ "A-confirm-name-01": [],
+ "A-confirm-name-02": [
+  "5 any"
+ ],
+ "A-confirm-name-03": [
+  "5 any"
+ ],
+ "A-confirm-phone-01": [],
+ "A-confirm-phone-02": [
+  "3 any"
+ ],
+ "A-confirm-phone-03": [
+  "3 any"
+ ],
+ "A-confirm-phone-04": [
+  "3 any",
+  "3 digits"
+ ],
+ "A-confirm-phone-05": [
+  "3 any"
+ ],
+ "A-confirm-phone-06": [
+  "3 any"
+ ],
+ "A-confirm-phone-07": [
+  "3 any"
+ ],
+ "A-dob-01": [
+  "4 any"
+ ],
+ "A-dob-02": [
+  "4 any"
+ ],
+ "A-dob-03": [],
+ "A-dob-04": [],
+ "A-dob-05": [
+  "4 any"
+ ],
+ "A-dob-06": [
+  "4 any"
+ ],
+ "A-dob-07": [
+  "4 all"
+ ],
+ "A-dob-08": [
+  "5 any"
+ ],
+ "A-doctor-01": [
+  "2 offer"
+ ],
+ "A-doctor-02": [
+  "2 any"
+ ],
+ "A-doctor-03": [
+  "2 any"
+ ],
+ "A-doctor-04": [
+  "2 offer"
+ ],
+ "A-doctor-05": [
+  "2 any"
+ ],
+ "A-name-01": [],
+ "A-name-02": [
+  "4 any"
+ ],
+ "A-name-03": [
+  "4 any"
+ ],
+ "A-name-04": [
+  "4 any"
+ ],
+ "A-new-dob-01": [
+  "6 any"
+ ],
+ "A-offer-01": [
+  "3 any",
+  "3 none"
+ ],
+ "A-offer-02": [
+  "3 any"
+ ],
+ "A-offer-03": [],
+ "A-offer-04": [
+  "3 any"
+ ],
+ "A-offer-05": [
+  "3 any"
+ ],
+ "A-offer-06": [],
+ "A-offer-07": [
+  "3 any"
+ ],
+ "A-offer-08": [
+  "3 any",
+  "3 booked"
+ ],
+ "A-offer-09": [],
+ "A-offer-10": [],
+ "A-offer-11": [],
+ "A-offer-12": [
+  "3 all"
+ ],
+ "A-phone-01": [
+  "2 any"
+ ],
+ "A-phone-02": [
+  "2 any"
+ ],
+ "A-phone-03": [
+  "2 any",
+  "2 staff"
+ ],
+ "A-phone-04": [
+  "2 any"
+ ],
+ "A-phone-05": [
+  "2 any"
+ ],
+ "A-phone-06": [
+  "2 any",
+  "2 digits",
+  "2 staff"
+ ],
+ "A-phone-07": [
+  "2 any"
+ ],
+ "A-phone-08": [
+  "2 any"
+ ],
+ "A-phone-09": [],
+ "A-phone-10": [
+  "2 any"
+ ],
+ "A-phone-11": [
+  "2 any"
+ ],
+ "A-phone-12": [
+  "2 any"
+ ],
+ "A-phone-13": [
+  "2 any",
+  "2 staff"
+ ],
+ "A-phone-14": [
+  "2 any"
+ ],
+ "A-phone-15": [
+  "2 any"
+ ],
+ "A-phone-16": [
+  "2 any"
+ ],
+ "A-phone-17": [],
+ "A-phone-18": [
+  "2 any"
+ ],
+ "A-phone-19": [],
+ "A-phone-20": [
+  "2 any",
+  "2 staff"
+ ],
+ "A-phone-21": [
+  "2 any"
+ ],
+ "A-phone-22": [
+  "2 any"
+ ],
+ "A-phone-23": [
+  "3 any",
+  "3 fresh"
+ ],
+ "A-phone-24": [],
+ "A-who-01": [
+  "4 fresh"
+ ],
+ "A-who-02": [
+  "4 fresh"
+ ]
+}
