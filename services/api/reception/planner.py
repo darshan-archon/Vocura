@@ -164,6 +164,9 @@ SUPPORT = {
     "stop": re.compile(r"\b(?:stop|cancel|leave|forget|later|another (?:time|day)|call (?:you )?back|changed? my mind|don't want|"
                        r"do not want|not now|no longer|rehne|chhodo|baad)\b|रहने|छोड़|बाद में|नहीं चाहिए"),
     "new_patient": re.compile(r"\b(?:new|first|never|not|no|none|without|pehl\w+|nah\w+|nay\w+)\b|n't\b|नहीं|पहल|नई|नए|नया"),
+    "wait": re.compile(r"\b(?:wait|hold|hang|minute|min|second|sec|moment|let me|decide|discuss|ruk\w*|thahr\w*)\b|"
+                       r"\b(?:ask|think|check|talk|speak) (?:to|with|about|it|over|my|our|him|her|them)\b|"
+                       r"\b(?:soch|puch|pooch)\w*|मिनट|सेकंड|रुक|रुको|ठहर|सोच|पूछ"),
     "staff": re.compile(r"\b(?:person|human|someone|somebody|staff|reception\w*|operator|agent|manager|insaan|kisi)\b|"
                         r"इंसान|किसी|स्टाफ|रिसेप्शन"),
 }
@@ -261,8 +264,8 @@ HEARD = [(meaning, questions, re.compile(pattern.replace("~", _ANY))) for meanin
     ("already_said", IDENTITY,
      r"\b(?:already|just) (?:told|said|gave|answered|asked)\b|\btold you\b|\bkeep asking\b|\bhow many times\b|\bsame (?:thing|question)\b|"
      r"\b(?:abhi|pehle) (?:hi |to )?bat(?:a|aya)\b|\bbata (?:diya|chuk\w+)\b|(?:अभी|पहले) (?:ही |तो |ही तो )?बता\S*|बता (?:दिया|चुक\S*)|बार बार"),
-    ("correct", CONFIRM, r"^(?:no|nope|nah|nahi|nahin|नहीं)(?!\S)|\b(?:wrong|incorrect)\b|\bnot (?:my number|my name|right|correct)\b|\bold number\b|"
-                         r"\bgalat\b|गलत|ग़लत|पुराना"),
+    ("correct", CONFIRM, r"^(?:(?:no|nope|nah|nahi|nahin|नहीं)(?: |$))+$|^(?:(?:no|nope|nah|nahi|nahin|नहीं) )?~(?:(?:wrong|incorrect)\b|"
+                         r"not (?:my number|my name|right|correct)\b|old number\b|galat\b|गलत|ग़लत|पुराना)"),
     ("later", OFFER, r"\btoo early\b|\b(?:something|anything|little|bit) later\b|\bbaad ka\b|जल्दी है|बाद का|देर से"),
     ("earlier", OFFER, r"\btoo (?:late|far)(?: away)?\b|\b(?:something|anything|little|bit) (?:earlier|sooner)\b|\bpehle ka\b|पहले का|इससे पहले|बहुत देर"),
     ("other_day", OFFER, r"\b(?:can't|cannot|won't be able to|not able to|couldn't) (?:make it|come|do (?:it|that|then))\b|\b(?:doesn't|does not|won't) (?:work|suit)\b|"
@@ -280,6 +283,12 @@ HEARD = [(meaning, questions, re.compile(pattern.replace("~", _ANY))) for meanin
 )]
 
 
+# With these words a pattern cannot tell: "is it my old number" corrects nothing, "can I do anything later" may mean after the visit.
+UNSURE = {"correct": re.compile(r"^(?:is|are|was|did|do|does|kya|क्या)(?!\S)"),
+          "later": re.compile(r"\bdo (?:it|that|this|a|any\w*|some\w*|little)\b")}
+UNSURE["earlier"] = UNSURE["later"]
+
+
 def heard(question, text):
     """The meaning of a plain answer, or None when the model must read it."""
     def fits(words):
@@ -289,6 +298,8 @@ def heard(question, text):
             left = pattern.sub(" ", words)
             if (questions is None or question in questions) and left != words:
                 # A stop is the whole sentence: "leave it as it is" keeps everything
+                if meaning in UNSURE and UNSURE[meaning].search(words):
+                    return {None}
                 found.add(meaning if set(left.split()) <= (POLITE if meaning == "stop" else FILLERS) else None)
         return found
     found = fits(text)

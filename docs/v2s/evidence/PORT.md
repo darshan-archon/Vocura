@@ -30,7 +30,7 @@ This run also covers the live link fixes in `M7.md`.
 | Live calls `book`, `early`, `hindi`, `mixed`, `drop` | Passed. Silence after an interruption took 645 ms (target 250 ms, see M5) |
 | Live call `back` | Passed. The caller asked for staff, took it back by voice, then booked on the same call |
 
-In the first turn of the last call, speech recognition took 9.6 s. Later turns took 2.1 to 2.7 s. The cause was not looked into.
+Speech recognition took 9.6 s in the `mixed` call, against 2.1 to 2.7 s in an English one. Hindi turns are slow in general; see M8.2.
 
 ## Limits
 

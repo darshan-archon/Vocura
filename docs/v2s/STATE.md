@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-24. **M0 to M5 and M7 are done. M9 is in as a simulation, off by default. M8.1 is built but not connected, and its trial needs the owner's approval.** The newest website from Charan's branch is in. M6 (natural conversation) is in, off by default (`V2S_ENGINE=legacy`). On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
+Updated 2026-12-25. **M0 to M5 and M7 are done. M9 is in as a simulation, off by default. M8.1 is built but not connected, and its trial needs the owner's approval.** The newest website from Charan's branch is in. M6 (natural conversation) is in, off by default (`V2S_ENGINE=legacy`). On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -73,10 +73,10 @@ Design and changes: `docs/v2s/M6-DESIGN.md` (section 10). Results, reviews and l
 - `v2s.sh test` refuses while the demo is running.
 
 ## Next step
-1. M6 follow-up: last review fixes, live calls on the new engine, the 17 unrecorded answers with the real model, then the 40 locked conversations once for all three candidates.
+1. M6 is **not better than the old engine on unseen conversations (29 against 30 of 40)** and must stay off. Fix first: after "no, I said Dr Shah, not Dr Rao" it books the wrong doctor (L15), and "the eye doctor" after "Dr Sha" is lost (L39). Then the failures of all engines, above all false urgent alarms (evidence/M6.md). The locked set is used up: a new unseen set must come from an author who does not work on the engine.
 2. Live failure checks for the control link, then decide whether to switch it on.
 3. Charan's newer commit `52a375a` (seen 2026-12-24, not taken yet), after M6 because both touch `main.py`: permission before booking for somebody else (`permission.py`), an emergency told over several turns (`pieces.py`), denied or long past events (`not_now.py`), faint voices, four urgency levels (`urgency.py`), and the matching staff pages without step times.
-4. M8.2 with local parts only, and M8.3 as a rehearsal on this PC.
+4. M8.2 with local parts only. First: Hindi recognition takes 4 to 10 s per turn, because up to three models run one after another. Then compare the local models, and do M8.3 as a rehearsal on this PC.
 
 ## Known limits
 - Windows stops WSL when nothing uses it, which kills the lab and any build. Keep `wsl -d VocuraLocal -u root -- sleep infinity` open in another window. `Start-V2S.cmd` does this.

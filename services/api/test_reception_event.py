@@ -443,6 +443,65 @@ class IdentityTests(EventCase):
                 self.assertRegex(reply, "mobile number|staff")
                 self.assertIsNone(self.one("SELECT his_patient FROM calls WHERE id=%s")[0])
 
+    def test_a_new_request_for_another_person_is_what_the_check_is_for(self):
+        for said, purpose in (("cancel my mother's appointment", "cancel"), ("I want to cancel an appointment for my mother", "cancel"),
+                              ("reschedule my mother's appointment", "reschedule"), ("actually this is for my mother", "book")):
+            for steps in (0, 1, 2)[purpose == "book":]:
+                with self.subTest(said, steps=steps):
+                    self.begin()
+                    self.say("Book an appointment with Dr Rao")
+                    for answer in (" ".join(self.phone), "yes")[:steps]:
+                        self.say(answer)
+                    self.assertIn("mobile number", self.say(said))
+                    self.assertEqual(self.one("SELECT stage,purpose,patient FROM hospital_sessions WHERE call_id=%s"),
+                                     ("phone", purpose, None))
+        mother = self.hospital.register("Sita Verma", "1955-01-09", "97" + str(uuid4().int)[:8])
+        self.begin()
+        self.say("Book an appointment with Dr Rao")
+        self.say(" ".join(self.phone))
+        self.say("cancel my mother's appointment")
+        self.say(" ".join(self.hospital.patients[mother]["phone"]))
+        self.say("yes")
+        self.assertNotIn("to book", self.say("9 january 1955"))
+
+    def test_the_caller_keeps_their_own_record(self):
+        for said in ("Cancel my appointment, my mother is ill", "cancel my appointment my son is not well",
+                     "Cancel my appointment, my father is in another hospital", "Reschedule Friday's appointment",
+                     "what is my last visit's bill", "last visit's bill", "doctor's report", "is the doctor's report ready"):
+            with self.subTest(said):
+                self.offer()
+                self.assertNotRegex(self.say(said), "ten digit mobile number|What mobile number")
+                self.assertEqual(self.one("SELECT his_patient FROM calls WHERE id=%s")[0], self.patient)
+                self.assertEqual(self.one("SELECT verified_subject FROM hospital_sessions WHERE call_id=%s")[0], self.memory()[0])
+                self.assertEqual(self.memory()[1][self.memory()[0]][0], "self")
+
+    def test_any_way_to_name_a_relatives_record_needs_their_check(self):
+        for said, purpose in (("the report of my mother", "report"), ("my mother report", "report"), ("her report", "report"),
+                              ("uski report", "report"), ("report chahiye mummy ki", "report"), ("Asha ki report", "report"),
+                              ("how much does my mother owe", "bill"), ("how much does she owe", "bill"), ("माँ की रिपोर्ट", "report"),
+                              ("उनका बिल कितना है", "bill"), ("cancel the appointment of my father", "cancel")):
+            with self.subTest(said):
+                self.offer()
+                self.assertIn("mobile number", self.say(said))
+                self.assertIsNone(self.one("SELECT his_patient FROM calls WHERE id=%s")[0])
+                self.assertEqual(self.one("SELECT stage,purpose FROM hospital_sessions WHERE call_id=%s"), ("phone", purpose))
+
+    def test_her_report_is_that_of_the_relative_in_this_call(self):
+        self.begin()
+        self.say("Book an appointment with Dr Rao for my mother")
+        self.identify()
+        self.say("her report")
+        self.assertEqual(self.one("SELECT his_patient FROM calls WHERE id=%s")[0], self.patient)
+
+    def test_a_refused_doctor_and_a_wish_for_another_in_one_turn(self):
+        for said in ("I don't want him, give me another doctor", "not this doctor, another doctor",
+                     "I don't want him give me another doctor", "not this doctor another doctor"):
+            with self.subTest(said):
+                self.offer()
+                reply = self.say(said)
+                self.assertIn("Say yes confirm to book", reply)
+                self.assertNotIn("Dr Anil Rao", reply)
+
     def test_a_refused_change_of_doctor_forgets_nothing(self):
         for said in ("Not another doctor, this one is fine", "I don't want another doctor", "दूसरे डॉक्टर नहीं यही चाहिए",
                      "kisi aur doctor ko nahi dikhana"):

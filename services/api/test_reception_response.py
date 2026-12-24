@@ -213,7 +213,10 @@ class HeardTests(unittest.TestCase):
                     "rehne do yahi time", "I didn't forget it", "Can my son call you back later", "leave it to Dr Rao",
                     "I need to talk to a doctor", "let me see a doctor", "I need to ask someone at the hospital",
                     "I want to check with the doctor about my medicine")),
-                *(("confirm_phone", words) for words in ("No, it is correct", "That's not wrong", "nahi nahi sahi hai", "गलत नहीं है")),
+                *(("confirm_phone", words) for words in ("No, it is correct", "That's not wrong", "nahi nahi sahi hai", "गलत नहीं है",
+                                                         "no it is right", "no still my number", "is it my old number", "is that wrong",
+                                                         "क्या यह गलत है")),
+                *(("offer", words) for words in ("can I do anything later", "I will do it a bit later")),
                 *(("phone", words) for words in ("It is not my first time there", "पहली बार नहीं है", "I have no file with me",
                                                  "Don't use my wife's number", "I need to talk to a doctor", "let me see a doctor"))):
             with self.subTest(words):

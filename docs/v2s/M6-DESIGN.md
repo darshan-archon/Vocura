@@ -109,8 +109,8 @@ M6 agent: `main.py`, `schema.sql`, `model_memory.py`, `models.py`, `hospital_des
 - A fully booked wished day uses the older path with its waiting list, without a stored proposal. Moves and cancellations keep the older path, with the subject check and the reducer's rule added.
 - "haan confirm kar do" reads the offer again instead of booking. The older rule does not accept these words, and accepting them would loosen consent. D15 therefore still fails.
 - A yes counts only if the turn directly before it made the offer and the receipt says that reply was heard. After any other question or answer ("Who is this for?", "I don't have confirmed information about that") the offer, move or cancellation is read again and needs a new yes. The words then sometimes say "That offer expired", which is safe but not exact.
-- If the person changes during the identity check (phone readback, who, birth date, name), the check starts again for the same purpose, so a record chosen for the first person is never used for the second. This also asks for the phone number again at the question "who".
-- A report, bill or visit of a relative ("my mother's report") is not answered from the checked person's record. The relative's details are checked first.
+- If the person changes during the identity check (phone readback, who, birth date, name), the check starts again, so a record chosen for the first person is never used for the second. If the caller names a new request ("cancel my mother's appointment"), the check is for that one. This also asks for the phone number again at the question "who".
+- A report, bill or visit of a relative ("my mother's report") is not answered from the checked person's record. The relative's details are checked first. Only the words that own the record count, so "cancel my appointment, my mother is ill" stays the caller's. An unknown name counts as a relative, except days, tests and the like (`NOT_PEOPLE`). "Her report" means the one relative of this call, and with none it asks for details.
 - When voice booking is switched off or the hospital cannot be reached, the call goes to staff, as in legacy.
 
 **Plan and reply (narrower than sections 4 and 5)**
@@ -125,8 +125,8 @@ M6 agent: `main.py`, `schema.sql`, `model_memory.py`, `models.py`, `hospital_des
 - `new_patient` from the model also needs a supporting word of the caller. The model named it too easily.
 - There is no `compose` call and no retry. Joined answers are the approved texts one after another. At temperature 0 the same request gives the same bad answer again, so a second try only costs time.
 - A single known topic, a refusal to share a detail and everything that a fixed rule reads need no plan.
-- Plain unexpected answers ("I have not registered before", "hold on", "too early") are read by closed patterns (`planner.heard`), because on this GPU the plan often missed its 4.5 second limit. The safety screen still reads the words first. A pattern counts only if nothing but a closed list of filler words is left over, and a stop only if it is the whole sentence. So "I don't know, she fainted" and "I don't want another doctor" are not matched. Anything else goes to the plan: 29 of the 68 conversations need it, 13 before this rule. The rest of section 11 is the same for both ways.
-- The model proposes a stop, a request for staff or "that is wrong", but each needs a word of the caller that supports it. Otherwise the desk asks.
+- Plain unexpected answers ("I have not registered before", "hold on", "too early") are read by closed patterns (`planner.heard`), because on this GPU the plan often missed its 4.5 second limit. The safety screen still reads the words first. A pattern counts only if nothing but a closed list of filler words is left over, and a stop only if it is the whole sentence. So "I don't know, she fainted" and "I don't want another doctor" are not matched. Anything else goes to the plan: 28 of the 68 conversations need it, 13 before this rule. The rest of section 11 is the same for both ways.
+- The model proposes a wait, a stop, a request for staff or "that is wrong", but each needs a word of the caller that supports it. Otherwise the desk asks.
 
 **Evaluation**
 

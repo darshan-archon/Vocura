@@ -16,6 +16,7 @@ import re
 import secrets
 import unicodedata
 from datetime import date, datetime
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from psycopg.types.json import Jsonb
@@ -484,33 +485,96 @@ def forget_patient(db, call):
         WHERE call_id=%s AND verified_subject IS NOT NULL""", (call,))
 
 
-def restart_identity(db, call):
-    """Ask for the phone number again if a record was being chosen for someone else. Returns for what, or None."""
-    row = db.execute("""SELECT purpose,request FROM hospital_sessions WHERE call_id=%s
-        AND stage IN ('confirm_phone','who','dob','name','confirm_name','new_dob')""", (call,)).fetchone()
-    if row:
-        db.execute("UPDATE calls SET his_patient=NULL WHERE id=%s", (call,))
-        begin(db, call, *row)
-    return row and row[0]
+def restart_identity(db, call, purpose=None, request=None):
+    """Ask for the phone number again if a record was being chosen for someone else, or for another `purpose`. Returns for
+    what, or None."""
+    row = db.execute("""SELECT purpose,request,stage FROM hospital_sessions WHERE call_id=%s
+        AND stage IN ('phone','confirm_phone','who','dob','name','confirm_name','new_dob')""", (call,)).fetchone()
+    if not row:
+        return None
+    changed = purpose not in (None, row[0])
+    if row[2] == "phone" and not changed:
+        return None
+    db.execute("UPDATE calls SET his_patient=NULL WHERE id=%s", (call,))
+    begin(db, call, *((purpose, request) if changed else row[:2]))
+    return purpose if changed else row[0]
 
 
-OWNED = re.compile(r"(?:'s|(?<!\S)(?:ki|ka|ke|की|का|के)) (?:[^\W\d_]\S* ){0,2}?(?:(?P<report>reports?|results?|रिपोर्ट)|(?P<bill>bills?|बिल))(?!\S)")
-NAMED = re.compile(r"(?!(?:it|that|what|who|when|where|there|here|today|yesterday|patient|doctor|hospital)'s)[^\W\d_]+'s "
-                   r"(?:\w+ ){0,2}(?:reports?|results?|bills?|appointments?|visits?|bookings?)\b")
+# Whose record is asked for. Only the words that own the record count: "cancel my appointment, my mother is ill" is the caller's.
+RECORD = (r"(?:(?P<report>reports?|results?|रिपोर्ट)|(?P<bill>bills?|बिल)|"
+          r"(?P<visit>appointments?|visits?|bookings?|अपॉइंटमेंट|अपाइंटमेंट|बुकिंग))(?![\w'\u0900-\u097f])")
+WORD = r"[^\s\d.,;?!।']+"
+OF = r"(?:(?: ji| जी)? (?:ki|ka|ke|की|का|के))"
+OWN = r"(?:my|our|meri|mere|mera|hamari|hamare|apni|apne|मेरी|मेरे|मेरा|हमारी|हमारे|अपनी|अपने)"
+BETWEEN = rf"(?:(?!(?:{OWN}|i|is|was|not|ill|sick|the|cancel|book|move|change|ki|ka|ke|की|का|के|baad|pehle|saath|paas|wajah|बाद|पहले|साथ|पास) ){WORD} ){{0,2}}?"
+THEIRS = (r"(?:her|his|him|their|them|she|he|they|uski|uska|uske|unki|unka|unke|"
+          r"उसकी|उसका|उसके|उनकी|उनका|उनके)")
+NOT_PEOPLE = frozenset(natural.spelling(word) for word in rf"""it that this what who when where there here how let she he one
+    i my our your meri mere mera hamari hamare apni apne aapki aapke aapka iski iska iske kis kiski is us in un
+    today yesterday tomorrow day week month year morning afternoon evening night weekend last next first aaj kal parso parson
+    monday tuesday wednesday thursday friday saturday sunday {" ".join(MONTHS)}
+    patient doctor doctors dr sahab hospital clinic department lab pharmacy reception appointment visit booking bill report
+    test tests blood sugar thyroid urine scan xray ray mri ct ecg echo ultrasound covid dengue malaria eye heart
+    karne karna karni lene dene milne dikhane jane jaane aane करने लेने देने मिलने दिखाने जाने आने
+    jaanch janch jaach khoon peshab dawai ilaaj
+    मेरी मेरे मेरा हमारी हमारे अपनी अपने आपकी आपके आपका इसकी इसका इसके किस इस उस आज कल परसों दिन हफ्ते महीने सुबह शाम
+    सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार मरीज डॉक्टर साहब अस्पताल विभाग लैब अपॉइंटमेंट बुकिंग बिल रिपोर्ट
+    जांच टेस्ट खून शुगर थायराइड पेशाब दवाई एक्सरे""".split())
+VISIT_VERB = tuple((purpose, re.compile(natural.spelling(pattern))) for purpose, pattern in (
+    ("cancel", r"\bcancel|\bradd\b|रद्द|कैंसल|कैंसिल|केंसल"),
+    ("reschedule", r"\b(?:reschedul|move|change|shift|postpone|prepone|badal)|बदल|शिफ्ट"),
+    ("check", r"\b(?:check|when|what time|status|details|tell me|kab|kitne baje)\b|कब|कितने बजे")))
+
+
+@lru_cache(maxsize=1)
+def _owned():
+    from reception import extract  # it reads through this module
+    kin = "(?:" + "|".join(rx.pattern for rx in extract.KIN.values()) + ")"
+    forms = (
+        rf"(?<!\S)(?P<who>{WORD})(?:'s|{OF}) {BETWEEN}{RECORD}",  # my mother's lab report, Asha ki report
+        rf"(?P<who>{kin}) (?:(?:lab|blood|test) )?(?!\w+s\b){RECORD}",  # my mother report
+        rf"{RECORD} (?:of|for) (?:(?:the|my|our) )?(?P<who>(?:\w+ )?{kin}|{THEIRS})(?!\S*')",  # the report of my mother
+        rf"{RECORD} (?:{WORD} ){{0,3}}?(?P<who>{WORD}){OF}(?: liye| naam| लिए| नाम)?"
+        r"(?= (?:hai|chahiye|batao|dikhao|do|please|है|चाहिए|बताओ|दो)| *(?:$|[.,?!।]))",  # report chahiye mummy ki
+        rf"(?<!\S)(?P<who>{THEIRS}) {BETWEEN}{RECORD}",  # her report
+        r"\bhow much (?:do|does|did) (?P<who>.+?) (?:owe\b|have to pay\b(?! (?:for|to)\b))(?P<bill>)")
+    lead = rf"(?:(?:{OWN}|the) (?:\w+ )?)?(?:{kin}(?:'s|{OF})? (?:(?:and|or|aur|ya|और|या) )?(?:{OWN} )?)*$"
+    return [re.compile(natural.spelling(form)) for form in forms], re.compile(natural.spelling(lead))
+
+
+def _owners(raw, match, lead):
+    """The relatives in the words that own the record: "them" for a pronoun, "relative" for a name we do not know."""
+    from reception import extract
+    who = match["who"]
+    if re.fullmatch(natural.spelling(THEIRS), who):
+        return ["them"]
+    if re.match(r"[ -]in[ -]law", raw[match.end("who"):]):
+        return ["relative"]
+    named = extract.people(lead.search(raw[:match.start("who")])[0] + who)
+    return named or ([] if who.split()[-1] in NOT_PEOPLE or who == "we" else ["relative"])
 
 
 def record_of(text, words):
-    """(what is asked for, the relatives whose record it is) if these words ask about the report, bill or visit of someone
-    who is named. A name that we do not know is a "relative"."""
-    from reception import extract  # it reads through this module
-    raw = natural.spelling(text.lower().replace("’", "'"))
-    if re.match(r"(?:where|how do i get|which floor|which counter)\b", raw):
+    """(what is asked for, the relatives whose record it is) if these words ask about the report, bill or visit of someone."""
+    from reception import extract
+    raw = " ".join(natural.spelling(text.lower().replace("’", "'")).split())
+    if re.match(r"(?:where|how do i get|which floor|which counter)\b", raw) or re.search(r"\b(?:kahan|kidhar)\b|कहां|किधर", raw):
         return None, []
-    owned = OWNED.search(raw)
-    purpose = owned.lastgroup if owned else purpose_of(words)
-    if purpose not in ("report", "bill", "check", "reschedule", "cancel"):
-        return None, []
-    return purpose, extract.people(text) or ["relative"] * bool(NAMED.search(raw))
+    raw = re.sub(rf"\b(?:dr|doctor)\b\.? (?:(?!{OWN} ){WORD} )?(?!{OWN} ){WORD}(?='s|{OF} )", "doctor", raw)
+    forms, lead = _owned()
+    for form in forms:
+        for match in form.finditer(raw):
+            owners = _owners(raw, match, lead)
+            purpose = next(name for name in ("report", "bill", "visit") if match.groupdict().get(name) is not None)
+            if purpose == "visit":
+                purpose = None if extract.NEGATED.search(raw) else next((p for p, verb in VISIT_VERB if verb.search(raw)), None)
+            if owners and purpose:
+                return purpose, owners
+    of_name = re.search(r"\b(report|bill)s? of ([A-Z][a-z]+)\b", text)
+    if of_name and of_name[2].lower() not in NOT_PEOPLE:
+        return of_name[1], ["relative"]
+    purpose = purpose_of(words)
+    return purpose if purpose in ("report", "bill", "check", "reschedule", "cancel") else None, []
 
 
 def prefer(db, call, preferences):

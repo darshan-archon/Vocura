@@ -522,6 +522,17 @@ def people(text):
                               if not _addressed(clause, person)))
 
 
+# "I don't want him give me another doctor": the refusal ends before the wish.
+NEXT_WISH = re.compile(r"\b(?:(?:him|her|this|that|it|one) (?=(?:give|show|get|find|book|i) )|dr (?=(?:another|different|other|some|give|show|i) ))")
+
+
+def _other_doctor(text):
+    """Does this clause ask for another doctor, and not refuse one?"""
+    other = doctor_choice.SWITCH.search(text)
+    return bool(other) and not (DENIED_BEFORE.search(NEXT_WISH.split(text[:other.end()])[-1][:-len(other[0])])
+                                or re.match(r"\S*" + NO_WORD, text[other.end():]))
+
+
 def _without(text, spans):
     for start, end in spans:
         text = text[:start] + " " * (end - start) + text[end:]
@@ -746,8 +757,7 @@ def proposals(db, text, language, today, memory):
             values["department"], values["doctor"] = row[1].lower(), row[0]
         else:
             values["department"] = values["doctor"] = CONFLICT
-    elif row is None and (other := doctor_choice.SWITCH.search(said)) and not (
-            DENIED_BEFORE.search(said[:other.start()]) or re.match(r"\S*" + NO_WORD, said[other.end():])):
+    elif row is None and any(_other_doctor(clause.text) for clause in clauses):
         values["doctor"] = FORGET
     lost |= CONFLICT in values.values() or any(state == DROP for clause in clauses for m, state in clause.found
                                               if values[m.key] is FORGET)

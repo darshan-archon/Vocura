@@ -248,8 +248,8 @@ class EventTurn:
         failed = plan is None
         if failed:
             plan = planner.Plan("none" if known or asked else "unclear", tuple(known))
-        elif plan.meaning == "new_patient" and not planner.supported("new_patient", raw):
-            plan = planner.Plan("unclear", plan.topics)  # the small model names this one too easily
+        elif plan.meaning in ("new_patient", "wait") and not planner.supported(plan.meaning, raw):
+            plan = planner.Plan("unclear", plan.topics)  # the small model names these too easily
         meaning, supported = plan.meaning, planner.supported(plan.meaning, raw)
         if meaning == "staff" and supported:
             return self.desk.handoff(self.db, self.call, "Caller requested staff")
@@ -378,6 +378,10 @@ class EventTurn:
         return planner.vary(reply, previous, self.language)
 
 
+# A goal of memory -> what the desk's identity questions are for.
+PURPOSE = {"book": "book", "register": "book", "move": "reschedule", "cancel": "cancel", "check": "check"}
+
+
 def listen(db, turn, language, at, desk, own_answer):
     """Hook A: read the turn's words into memory before anything answers them. None if this is not an event call.
 
@@ -393,9 +397,12 @@ def listen(db, turn, language, at, desk, own_answer):
     own_answer = own_answer()
     proposals = [] if own_answer else orchestrator.read(db, turn.text, language, at, before)
     asked, owners = (None, []) if own_answer else desk.record_of(turn.text)
-    if len(owners) == 1 and not any(p["kind"] in ("subject", "reference") for p in proposals):
-        # "My mother's report": her details are needed first, and are kept as hers.
-        proposals = [{"kind": "subject", "relation": owners[0]}, *proposals]
+    if owners == ["them"]:  # the relative of this turn or this call
+        named = [p["relation"] for p in proposals if p["kind"] == "subject"] or [
+            subject["relation"] for subject in before["subjects"].values()]
+        owners = [relation for relation in named if relation != "self"] or ["relative"]
+    if len(owners) == 1:  # "my mother's report": her details are needed first, and are kept as hers
+        proposals = [{"kind": "subject", "relation": owners[0]}, *(p for p in proposals if p["kind"] not in ("subject", "reference"))]
     memory, effects = memory_manager.merge(before, order, proposals)
     if len(owners) > 1:
         effects = [*effects, {"kind": "clarify", "options": owners}]
@@ -407,11 +414,12 @@ def listen(db, turn, language, at, desk, own_answer):
     if verified and (verified != memory["active"] or len(owners) > 1 or "relative" in owners):
         desk.forget_patient(db, turn.call_id)
         verified = None
-    if not verified and len(owners) == 1 and asked in ("report", "bill"):
+    if not verified and len(owners) == 1 and asked:
         desk.begin(db, turn.call_id, asked, turn.text)
         heard.restarted = asked
     elif not verified and memory["active"] != before["active"]:
-        heard.restarted = desk.restart_identity(db, turn.call_id)
+        heard.restarted = desk.restart_identity(db, turn.call_id, next(
+            (PURPOSE[p["goal"]] for p in reversed(proposals) if p["kind"] == "start"), None), turn.text)
     elif any(e["kind"] == "offer.invalidate" and e["reason"] == "preference_changed" for e in effects):
         desk.drop_offer(db, turn.call_id)
     if not desk.booking_state(db, turn.call_id)[1]:

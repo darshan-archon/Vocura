@@ -67,7 +67,7 @@ class MeaningTests(PlanCase):
                 ("phone", "I have never been to your place", "new_patient", "register them on this call.*five digits|new record"),
                 ("phone", "no clue which one I gave you", "unknown", "number the patient uses now"),
                 ("phone", "can I give my wife's one", "someone_else", "family member's number is fine"),
-                ("phone", "my phone is in the other room", "wait", "Take your time"),
+                ("phone", "my phone is in the other room, wait", "wait", "Take your time"),
                 ("phone", "what is all this for", "why", "right hospital record"),
                 ("phone", "are you even listening to me", "already_said", "Sorry for asking again"),
                 ("dob", "she never told me that", "unknown", "reception can help"),
@@ -308,6 +308,16 @@ class OfferTests(PlanCase):
         self.assertIn("Say yes confirm to book", self.say("yes confirm"))
         self.assertEqual(self.made(), [])
         self.assertIn("is confirmed", self.say("yes confirm"))
+
+    def test_waiting_needs_a_word_of_the_caller(self):
+        for stage, ends in (("dob", "born|date of birth"), ("offer", "Say yes confirm to book")):
+            with self.subTest(stage):
+                self.at(stage)
+                self.plan("wait")
+                reply = self.say("he just told me his chest is tight")
+                self.assertNotIn("Take your time", reply)
+                self.assertRegex(reply, ends)
+                self.assertRegex(self.say("give me a moment, I will ask him"), "(?i)take your time")
 
     def test_nothing_that_fits_asks_and_leaves_nothing_to_confirm(self):
         self.at("offer")
