@@ -8,14 +8,16 @@ import sys
 PROJECT = "vocura-v2s"
 PORTS = {("livekit", "7890"), ("livekit", "7891"), ("livekit", "7892"), ("hospital", "9100"), ("web", "6173")}
 VOLUMES = {"vocura-v2s_records", "vocura-v2s_speech-budget", "vocura_models"}
-KEYS = ("SARVAM_API_KEY", "SARVAM_API_KEY_2", "VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2", "PAGER_URL",
-        "REGISTRY_SMTP_HOST", "LAB_STATUS_URL", "BILLING_STATUS_URL", "PUBLIC_LIVEKIT_URL")
+KEYS = ("SARVAM_API_KEY", "SARVAM_API_KEY_2", "SARVAM_API_KEY_3", "VOCURA_FREE_STT_KEY", "VOCURA_FREE_STT_KEY_2", "PAGER_URL",
+        "REGISTRY_SMTP_HOST", "LAB_STATUS_URL", "BILLING_STATUS_URL")
 FIXED = {"OLLAMA_URL": {"http://ollama:11434", "http://host.docker.internal:11434"},
          "HOSPITAL_SYSTEM_URL": {"http://hospital:8100", ""},
          "STT_PROVIDER": {"local"}, "VOCURA_FREE_STT_SECONDS": {"0"}, "V2S_REMOTE_SERVICES": {"none"},
          "V2S_MAX_REMOTE_COST_PER_CALL": {"0"}, "V2S_MAX_REMOTE_COST_PER_DAY": {"0"},
          "V2S_ENGINE": {"legacy", "shadow", "event"}, "V2S_LLM_PROVIDER": {"ollama"},
-         "V2S_STT": {"local"}, "V2S_TTS": {"local"}}
+         "V2S_STT": {"local"}, "V2S_TTS": {"local"},
+         # Without it a lab page falls back to port 7880, which is the demo.
+         "PUBLIC_LIVEKIT_URL": {"ws://127.0.0.1:7890"}}
 
 
 def problems(config):

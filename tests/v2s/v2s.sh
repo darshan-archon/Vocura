@@ -131,6 +131,11 @@ ENV
     dc up -d --wait --wait-timeout 300
     dc exec -T ollama ollama show "$MODEL" >/dev/null 2>&1 \
       || { echo "$MODEL is not in the shared model volume; the lab never downloads models."; exit 1; }
+    # If the demo holds the card while Ollama starts, the model runs on the CPU and every screening times out.
+    dc exec -T api python -c 'import model_gate; model_gate.warm()' </dev/null || true
+    if dc exec -T ollama ollama ps </dev/null | grep -q '100% CPU'; then
+      echo "WARNING: $MODEL is not on the graphics card. Stop the demo, then: docker restart $PROJECT-ollama-1"
+    fi
     echo "Patient http://localhost:6173/   Staff http://localhost:6173/staff   Hospital http://localhost:9100/" ;;
   stop)   guard; dc stop ;;
   status) guard; dc ps -a; dc exec -T ollama ollama list || true ;;

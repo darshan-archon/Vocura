@@ -161,6 +161,7 @@ services:
       VOCURA_FREE_STT_SECONDS: ${VOCURA_FREE_STT_SECONDS:-0}
       VOCURA_FREE_STT_DB: /speech-budget/usage.sqlite3
       VOCURA_VOICE_IDLE: ${VOCURA_VOICE_IDLE:-1}
+      V2S_PLAYBACK: ${V2S_PLAYBACK:-phrases}
       # Each room has its own process. Leave CPU time for LiveKit and other rooms.
       OMP_NUM_THREADS: "2"
       OMP_WAIT_POLICY: PASSIVE

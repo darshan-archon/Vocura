@@ -3,6 +3,8 @@ import logging
 import os
 import re
 import sys
+import time
+from types import SimpleNamespace
 from uuid import uuid4
 from pathlib import Path
 
@@ -12,7 +14,9 @@ from livekit.agents import Agent, AgentSession, StopResponse, room_io, stt, tts
 from livekit.plugins import sarvam, silero
 
 import sarvam_keys
-from engine.tracing import Reporter, TurnTimer
+from engine import speech_router
+from engine.session import Session
+from engine.tracing import Reporter, TurnTimer, metrics_of, trace_id
 from room_roles import room_role
 from outcome import FALLBACK, deliver_turn
 from providers import ProviderError, check_startup
@@ -25,6 +29,20 @@ SERVICE_TLS = httpx.create_ssl_context()
 SPEECH_PAUSE = 0.52
 HOLD_AFTER = 6.0  # Only fill an unusually long wait, at most once per call.
 HOLD = ("One moment, please.", "एक पल रुकिए।")
+# Speech that produced no turn is forgotten only after this long. It must outlast a slow local decode, or an early
+# "yes" still being decoded would lose its interrupted mark.
+FORGET_SPEECH = 8.0
+# Quiet needed before speech that was cut off or lost is said again. It must outlast the 1.1 s turn end plus a slow local
+# decode, or the repeat would start while the caller's words are still being decoded.
+REPEAT_QUIET = 4.0
+REPEATS = 2
+# What is owed to the caller, in the order it is said again. Urgent text and receipts are kept until they have been heard.
+URGENT, RECEIPT, OTHER = range(3)
+SYNTHESIS_LIMIT = 10.0  # for one phrase
+CUT_OFF = ("Sorry, I was cut off. Please say that again.", "माफ़ कीजिए, मेरी बात बीच में कट गई। कृपया फिर से कहिए।")
+PLAYBACK = os.getenv("V2S_PLAYBACK") or "phrases"
+if PLAYBACK not in ("phrases", "whole"):
+    raise ValueError("V2S_PLAYBACK must be phrases or whole")
 
 # LiveKit reserves a share of the available load per idle process while it
 # dispatches a job. With one warm process simultaneous rooms can go unanswered.
@@ -111,9 +129,36 @@ def sarvam_speech(language, keys=None):
     return recognizer, speech
 
 
-def interrupted_assistant(item):
-    # conversation_item_added also carries AgentHandoff and tool records.
-    return getattr(item, "role", None) == "assistant" and bool(getattr(item, "interrupted", False))
+async def replay(frames):
+    for frame in frames:
+        yield frame
+
+
+async def no_caption():
+    """Text for every phrase after the first, which already carried the caption of the whole reply."""
+    return
+    yield
+
+
+class SpokenReply:
+    """A finished Response in the shape engine.tracing reads from a LiveKit speech handle."""
+
+    def __init__(self, response):
+        self.response = response
+        self.interrupted = False
+        self.chat_items = []  # stays empty for an unknown playout, so that is never reported as spoken
+
+    async def wait_for_playout(self):
+        status = await self.response.wait()
+        self.interrupted = status == "interrupted"
+        if status == "unknown" or not self.response.played:
+            return
+        if self.interrupted:
+            await self.response.played[-1][0].wait_for_playout()
+        handle, synthesis = self.response.played[0]
+        items = handle.chat_items
+        self.chat_items = [SimpleNamespace(metrics={**metrics_of(items[-1] if items else None),
+                                                    "tts_node_ttfb": synthesis, "stopped_speaking_at": time.time()})]
 
 
 # Only while an actual communication check is pending. A transcript with
@@ -165,8 +210,17 @@ class Receptionist(Agent):
         self.turn_count = 0
         self.speech_epoch = 0
         self.hold_used = False
-        self.last_reply = None
+        self.v2 = Session(room.name, self.synthesize, self, self.send, whole=PLAYBACK == "whole")
+        self.v2.model_warm()  # prewarm loaded the models before this call was assigned
+        self.utterance = str(uuid4())
+        self.quiet_since = 0.0  # None while the caller is speaking
+        self.phone = None  # the caller's identity on a phone call, whose bridge buffers audio
+        self.clearing = set()
+        self.early_observers = []
+        self.owed = []  # openings and replies that may not have been heard, sorted by kind
+        self.offered = False  # the latest reply asked for a yes
         self.unheard_question = False
+        self.drops = 0  # times the caller's connection was lost
         self.delivering = set()
         self.recognizer = self.speaker = None
         self.language_revision = 0
@@ -176,6 +230,128 @@ class Receptionist(Agent):
         self.private = False
         self.mixed_opening = True
         self.timings = Reporter(self.report_timing)
+
+    async def synthesize(self, phrase):
+        began = time.monotonic()
+        async with asyncio.timeout(SYNTHESIS_LIMIT), self.session.tts.synthesize(phrase) as stream:
+            frames = [event.frame async for event in stream]
+        return frames, time.monotonic() - began
+
+    async def play(self, audio, protected):
+        frames, synthesis = audio
+        response = self.v2.playback.current
+        if not response.played:
+            response.over_caller = self.utterance in self.v2.interruption.utterances  # they had already begun to speak
+        # Urgent wording stays interruptible, so words spoken over it still become a turn.
+        handle = self.session.say(no_caption() if response.played else response.text, audio=replay(frames),
+                                  allow_interruptions=not response.id.startswith("welcome"),
+                                  add_to_chat_ctx=response.turn_id is not None)
+        response.played.append((handle, synthesis))
+        await handle.wait_for_playout()
+        if handle.interrupted:
+            self.v2.playback.stop(cut=True)
+        return not handle.interrupted
+
+    def flush(self):
+        if self.phone:
+            task = asyncio.create_task(self.room.local_participant.publish_data(
+                b"clear", topic="vocura.phone.playback", reliable=True, destination_identities=[self.phone]))
+            self.clearing.add(task)
+            task.add_done_callback(self.clearing.discard)
+        self.session.interrupt(force=True)
+
+    async def send(self, event):
+        turn = event["turn_id"]
+        logging.info("Playback %s %s", trace_id(turn) if turn else "-", event["kind"])
+
+    def prompt(self, text, notice=False):
+        """Speech that is not the reply to a turn, so it never changes whether that reply was heard."""
+        return self.v2.say(f"p:{uuid4()}", text, tracked=False, notice=notice)
+
+    def deliver(self, name, text, kind=OTHER, *, turn_id=None, question=False, unconfirmed=False, generation=None):
+        """Say an opening line or a reply. The caller of this passes the result to `owe` if it must not be lost."""
+        said = SimpleNamespace(name=name, text=text, kind=kind, question=question, repeats=0, options=dict(
+            turn_id=turn_id, protected=kind == URGENT, unconfirmed=unconfirmed, lasting=not question))
+        said.response = self.v2.say(name, text, generation=generation, **said.options)
+        return said
+
+    def owe(self, said):
+        """Only the newest ordinary reply is owed."""
+        kept = [item for item in self.owed if said.kind != OTHER or item.kind != OTHER]
+        self.owed = sorted(kept + [said], key=lambda item: item.kind)
+
+    def say_again(self):
+        """Runs after every poll. What was refused, lost with the connection or cut off by a noise is said once it is
+        possible again. An offer never is: the caller is asked to repeat, unless that has just been done."""
+        if (self.human_in_control() or self.v2.playback.busy or self.quiet_since is None
+                or time.monotonic() - self.quiet_since < REPEAT_QUIET):
+            return
+        for said in self.owed[:]:
+            status = said.response.status if said.response else "unknown"
+            if status == "completed" or (status == "interrupted" and said.name == "greeting"):
+                self.owed.remove(said)
+            elif not said.question:
+                self.repeat(said)
+            elif self.checked_in or self.prompt(CUT_OFF[int(self.hindi)]):
+                self.owed.remove(said)
+
+    def say_first(self):
+        """The caller's words became a turn. What they cut off or missed is said now, so that the answer to those words
+        waits behind it: urgent text unless all of it was heard, a receipt unless its first sentence was, and an
+        ordinary statement only if it began over their words. Not a question, which their words may answer."""
+        for said in self.owed[:]:
+            response, status = said.response, said.response.status if said.response else "unknown"
+            unheard = status == "interrupted" and response.last_completed is None
+            if said.kind == OTHER:
+                again = (unheard and said.name != "greeting" and not said.question and not said.text.endswith("?")
+                         and (not response.played or response.over_caller))
+            elif status is None:
+                continue  # still waiting its turn or playing
+            else:
+                again = unheard or status == "unknown" or (said.kind == URGENT and status != "completed")
+            if again:
+                self.repeat(said)
+            else:
+                self.owed.remove(said)
+
+    def repeat(self, said):
+        if said.repeats >= REPEATS:
+            self.owed.remove(said)
+            return
+        # Once this has been heard, nothing else would show that a later offer was not.
+        hides = not self.v2.playback.heard and self.v2.playback.reply is not said.response
+        if response := self.v2.say(f"{said.name}:{said.repeats + 1}", said.text, **said.options):
+            said.response = response
+            said.repeats += 1
+            self.unheard_question |= hides
+
+    def next_utterance(self):
+        self.utterance = str(uuid4())
+        if self.quiet_since is None:
+            self.v2.speech(self.utterance)
+
+    def follow_media(self, patient):
+        room, v2 = self.room, self.v2
+
+        def lost():
+            v2.media_lost()
+            self.drops += 1
+            self.checked_in = False
+            if self.quiet_since is None:
+                self.quiet_since = time.monotonic()  # the end of that speech may never be reported
+
+        def back():
+            v2.media_registered()
+            if self.quiet_since is not None:
+                self.quiet_since = time.monotonic()  # they need a moment to hear us again before anything is repeated
+        room.on("reconnecting", lost)
+        # Our own link can return while the caller is still away. Nothing may be said to an empty room.
+        room.on("reconnected", lambda: back() if patient in room.remote_participants else None)
+        room.on("participant_disconnected",
+                lambda person: lost() if person.identity == patient else None)
+        room.on("participant_connected",
+                lambda person: back() if person.identity == patient else None)
+        v2.media_registered()
 
     def set_language(self, code):
         if self.recognizer is None or code not in ("hi-IN", "en-IN"):
@@ -225,8 +401,8 @@ class Receptionist(Agent):
         return self.transfer_known and not self.private and not self.awaiting_digits and not self.human_in_control()
 
     def can_listen(self):
-        return (self.transfer_phase is None and not self.human_in_control()
-                and self.session.agent_state == "listening")
+        return (self.v2.ready and self.transfer_phase is None and not self.human_in_control()
+                and self.session.agent_state == "listening" and not self.v2.playback.busy)
 
     async def audio_check(self, cue, publication):
         if self.audio_pending:
@@ -240,8 +416,13 @@ class Receptionist(Agent):
         # The API also checks typed replies, call state, elapsed time and prior actions.
         url = f"http://api:8000/internal/calls/{self.room.name}/audio-check"
         headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
-        count = self.turn_count
         takeovers = self.takeovers
+        before = self.turn_count, takeovers, self.drops
+
+        def over():
+            """They spoke, staff took over, or the connection dropped: their silence says nothing."""
+            return (before != (self.turn_count, self.takeovers, self.drops) or publication.muted
+                    or not self.can_listen())
         try:
             async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS, headers=headers) as client:
                 async def post(body):
@@ -254,34 +435,35 @@ class Receptionist(Agent):
                         raise ValueError("Missing check identifier")
                     return data
                 outcome = await post({"cue": cue})
-                if (outcome["action"] != "ask" or takeovers != self.takeovers or count != self.turn_count
-                        or publication.muted or not self.can_listen()):
+                if outcome["action"] != "ask" or over():
                     return
-                self.checked_in = True
-                self.audio_pending = True
                 words = ("क्या आप मुझे सुन पा रहे हैं? कृपया जवाब दें। जवाब नहीं मिला तो मैं स्टाफ को बुलाऊँगी।"
                          if self.hindi else "Can you hear me? Please respond. If I don't hear back, I'll ask staff to help.")
-                handle = self.session.say(words, allow_interruptions=True, add_to_chat_ctx=False)
-                await handle.wait_for_playout()
+                asked = self.prompt(words)
+                if not asked:
+                    return
+                self.checked_in = self.audio_pending = True
+                if await asked.wait() == "unknown":
+                    self.checked_in = False
+                    return
                 await asyncio.sleep(12)
-                if takeovers != self.takeovers or count != self.turn_count or publication.muted or not self.can_listen():
+                if over():
                     return
                 # VAD alone can be background talk, coughing or an unfinished
                 # utterance. Give the transcript time to arrive, but never let
                 # an open microphone silently dismiss an unanswered check.
                 if self.session.user_state == "speaking":
                     await asyncio.sleep(8)
-                    if takeovers != self.takeovers or count != self.turn_count or publication.muted or not self.can_listen():
+                    if over():
                         return
                 outcome = await post({"cue": cue, "check_id": outcome["check_id"]})
                 if outcome["action"] == "review" and takeovers == self.takeovers and not self.human_in_control():
-                    self.session.say("मैंने स्टाफ को मदद के लिए बुलाया है।" if self.hindi else
-                                     "I have asked staff to help. Please stay on the call.")
+                    self.prompt("मैंने स्टाफ को मदद के लिए बुलाया है।" if self.hindi else
+                                "I have asked staff to help. Please stay on the call.")
         except (httpx.HTTPError, ValueError):
             logging.warning("Audio check could not be confirmed by the API")
-            if (self.audio_pending and count == self.turn_count and takeovers == self.takeovers
-                    and not publication.muted and self.can_listen() and self.session.user_state != "speaking"):
-                self.session.say(FALLBACK[self.hindi], allow_interruptions=True, add_to_chat_ctx=False)
+            if self.audio_pending and not over() and self.session.user_state != "speaking":
+                self.prompt(FALLBACK[self.hindi])
 
     def blank_repair(self):
         """Capture only public state. Never turn an empty decode into a patient turn."""
@@ -299,10 +481,9 @@ class Receptionist(Agent):
         def repeat():
             self.blank_timer = None
             if current():
-                self.checked_in = True
                 text = ("मुझे साफ़ सुनाई नहीं दिया। फिर से बोलिए या स्टाफ कहें।" if self.hindi else
                         "I couldn't hear that clearly. Please repeat it or say staff.")
-                self.session.say(text, allow_interruptions=True, add_to_chat_ctx=False)
+                self.checked_in = self.prompt(text) is not None
 
         def schedule():
             if current() and not self.blank_timer:
@@ -313,15 +494,20 @@ class Receptionist(Agent):
     def check_in(self, event, phone=False):
         if event.new_state == "speaking":
             self.speech_epoch += 1
+            if self.quiet_since is not None and time.monotonic() - self.quiet_since > FORGET_SPEECH:
+                self.next_utterance()
+            self.quiet_since = None
+            self.v2.speech(self.utterance)
             if self.blank_timer:
                 self.blank_timer.cancel()
                 self.blank_timer = None
             return
+        if self.quiet_since is None:
+            self.quiet_since = time.monotonic()
         # One gentle prompt per quiet stretch. Silence alone never determines urgency.
         if (event.new_state != "away" or self.checked_in or self.transfer_phase is not None
-                or self.human_in_control() or self.session.agent_state != "listening"):
+                or self.human_in_control() or self.session.agent_state != "listening" or self.v2.playback.busy):
             return
-        self.checked_in = True
         if self.hindi:
             words = "मैं लाइन पर हूँ। स्टाफ से बात करने के लिए स्टाफ कहें।"
             if not phone:
@@ -330,7 +516,7 @@ class Receptionist(Agent):
             words = "I am still here. Say staff to ask for a person."
             if not phone:
                 words += " You can also type on this call."
-        self.session.say(words,allow_interruptions=True,add_to_chat_ctx=False)
+        self.checked_in = self.prompt(words) is not None
 
     def takeover_mic(self):
         return any(room_role(person.identity,self.room.name) == "takeover" and
@@ -343,23 +529,29 @@ class Receptionist(Agent):
             self.media_paused = True
             self.takeovers += 1
             self.session.input.set_audio_enabled(False)
-            self.session.interrupt(force=True)
+            self.owed.clear()
+            self.v2.mute()
 
     def sync_media(self,*_):
         if self.takeover_mic():
+            if self.media_paused and self.v2.playback.busy:
+                self.v2.playback.stop(hard=True)  # a notice about the staff line, now that staff are back
             self.suspend_reception()
 
     def announce_observer(self,person):
         mode = room_role(person.identity,self.room.name)
         if mode in ("listen","join") and not self.takeover_mic():
-            if mode == "listen":
-                self.session.say("स्टाफ का एक सदस्य अब कॉल सुन रहा है।" if self.hindi else "A staff member is now listening.")
+            if not self.v2.ready:
+                self.early_observers.append(person)
+            elif mode == "listen":
+                self.prompt("स्टाफ का एक सदस्य अब कॉल सुन रहा है।" if self.hindi else "A staff member is now listening.", notice=True)
             else:
-                self.session.say("स्टाफ का एक सदस्य बातचीत में शामिल हुआ है।" if self.hindi else "A staff member has joined the conversation.")
+                self.prompt("स्टाफ का एक सदस्य बातचीत में शामिल हुआ है।" if self.hindi else "A staff member has joined the conversation.", notice=True)
 
     async def monitor_transfer(self,greeting):
         """greeting(first_time, welcome) builds the opening line from what the API knows about this caller."""
-        last = None
+        last = line = None  # the latest state dealt with, and the announcement of it if there was one
+        retries = 0
         first_status = True
         unavailable = False
         messages = {
@@ -384,6 +576,7 @@ class Receptionist(Agent):
                     if not unavailable:
                         logging.warning("Transfer state unavailable. Keeping previous media controls.")
                     unavailable = True
+                    self.say_again()
                     await asyncio.sleep(2)
                     continue
                 if unavailable:
@@ -397,33 +590,48 @@ class Receptionist(Agent):
                     self.set_language(data.get("language"))
                 self.apply_privacy(data)
                 self.transfer_known = True
+                self.say_again()
+                opened = None
                 if first_status and not resuming:
                     # A replacement worker may start in the middle of a human or urgent call.
                     if state is None and not self.human_in_control():
-                        self.unheard_question = data.get("reviewFirst") is True
-                        self.last_reply = self.session.say(
-                            greeting(data.get("firstTime"), data.get("welcome")), allow_interruptions=True)
+                        self.unheard_question |= data.get("reviewFirst") is True
+                        opened = self.deliver("greeting", greeting(data.get("firstTime"), data.get("welcome")))
                     elif data.get("welcome") and not self.human_in_control():
                         # Staff were asked for as the call opened (said it was urgent while waiting in line, or called
                         # back after hanging up while waiting for staff): say so, with the disclosure.
-                        self.session.say(greeting(False, data["welcome"]), allow_interruptions=False)
-                first_status = False
+                        opened = self.deliver("welcome", greeting(False, data["welcome"]), URGENT)
+                first_status = opened is not None and opened.response is None  # not connected yet: try again
+                if opened and opened.response and (opened.kind == URGENT or not self.owed):
+                    self.owe(opened)
                 # An urgent request starts open to every desk; the reply already told the caller staff are coming.
                 opening = state == "Waiting for staff" and last in (None, "Queued")
-                if state != last and state in messages and not opening and not self.takeover_mic():
-                    self.session.say(messages[state][int(self.hindi)])
-                last = state
+                # The connection dropped while it played, or it could not be synthesised.
+                lost = line is not None and line.status == "unknown" and retries < REPEATS
+                if (state != last or lost) and state in messages and not opening and not self.takeover_mic():
+                    if said := self.prompt(messages[state][int(self.hindi)], notice=True):
+                        retries = retries + 1 if state == last else 0
+                        last, line = state, said
+                elif state != last:
+                    last, line = state, None
                 await asyncio.sleep(2)
 
     def update_transfer(self,phase):
         self.transfer_phase = phase
         if phase in ("checking_audio", "connected", "connection_lost", "resolved"):
             self.suspend_reception()
-        if phase is None and not self.takeover_mic():
-            if self.media_paused:
-                self.session.input.set_audio_enabled(True)
-                self.session.say("इंतज़ार के लिए धन्यवाद, मैं फिर से आपके साथ हूँ।" if self.hindi else "Thank you for waiting. I'm back with you.")
+        back = self.media_paused and phase is None and not self.takeover_mic()
+        if back:
+            self.session.input.set_audio_enabled(True)
             self.media_paused = False
+        self.v2.snapshot(0, muted=self.human_in_control())  # the epoch stays 0 until the API sends one
+        if back:
+            self.prompt("इंतज़ार के लिए धन्यवाद, मैं फिर से आपके साथ हूँ।" if self.hindi else "Thank you for waiting. I'm back with you.")
+        if self.v2.ready:
+            waiting, self.early_observers = self.early_observers, []
+            for person in waiting:
+                if person.identity in self.room.remote_participants:
+                    self.announce_observer(person)
 
     async def report_overlap(self, turn_id, tracks):
         url = f"http://api:8000/internal/calls/{self.room.name}/overlap-check"
@@ -440,6 +648,7 @@ class Receptionist(Agent):
 
     async def shutdown(self):
         self.transfer_known = False
+        await self.v2.close()
         if self.blank_timer:
             self.blank_timer.cancel()
             self.blank_timer = None
@@ -461,17 +670,23 @@ class Receptionist(Agent):
         # Local ASR may caption the very sound that started this check. It
         # cannot answer the question, restart the deadline or trip the model.
         if self.audio_pending and COUGH_CAPTION.fullmatch(new_message.text_content or ""):
+            self.next_utterance()
             raise StopResponse()
+        turn = self.v2.final(self.utterance, new_message.text_content or "")
+        self.next_utterance()
+        if turn is None:
+            raise StopResponse()
+        generation = self.v2.generation
         self.checked_in = False
         self.turn_count += 1
-        body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": new_message.text_content}
+        offered = self.offered
+        body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": turn.text}
         if self.recognizer is not None:
             body["bilingual"] = True
-        if self.delivering or self.unheard_question or (
-                self.last_reply is not None and self.last_reply.interrupted is True):
+        if self.delivering or self.unheard_question or turn.interrupted:
             body["interrupted"] = True
-        self.last_reply = None
         self.unheard_question = False
+        self.say_first()
         clock = TurnTimer(body["turn_id"], new_message)
         spoken = None
         number = self.turn_count
@@ -483,14 +698,13 @@ class Receptionist(Agent):
         def interrupted():
             return self.takeovers != before or self.human_in_control()
 
-        pending_offer = False
-
-        conversational = False
+        pending_offer = conversational = triage = False
 
         def received(data):
-            nonlocal pending_offer, conversational
+            nonlocal pending_offer, conversational, triage
+            triage = data.get("triage") is True
             conversational = data.get("conversational") is True
-            pending_offer = data.get("pending_offer") is True and data.get("triage") is not True
+            pending_offer = self.offered = data.get("pending_offer") is True and not triage
             if pending_offer or data.get("triage") or data.get("awaiting_digits"):
                 self.mixed_opening = False
             if not interrupted() and number == self.turn_count:
@@ -501,8 +715,7 @@ class Receptionist(Agent):
             if (not self.hold_used and number == self.turn_count
                     and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
-                self.hold_used = clock.hold = True
-                self.session.say(HOLD[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
+                self.hold_used = clock.hold = self.prompt(HOLD[int(self.hindi)]) is not None
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.
         self.delivering.add(number)
@@ -526,13 +739,31 @@ class Receptionist(Agent):
             # preparing a question. Do not read a stale prompt over them or
             # interpret their next "yes" as agreement to an unheard offer.
             # Keep urgent guidance, receipts and uncertain outcomes audible.
-            if (digits or pending_offer) and (epoch != self.speech_epoch or number != self.turn_count):
-                if number == self.turn_count:
+            question, late = bool(digits or pending_offer) and not triage, number != self.turn_count
+            if not (question and late):
+                # A late reply to an older turn must not hide that the newer one was missed.
+                if late and not self.v2.playback.heard:
                     self.unheard_question = True
-            else:
-                spoken = self.last_reply = self.session.say(reply, allow_interruptions=True)
+                stale = question and (epoch != self.speech_epoch or generation != self.v2.generation)
+                # The API does not mark receipts. The answer to an offer is one, unless it asks for something else.
+                receipt = reply in FALLBACK or (offered and not question and not reply.endswith("?"))
+                kind = URGENT if triage else RECEIPT if receipt else OTHER
+                said = self.deliver(f"r:{body['turn_id']}", reply, kind, turn_id=body["turn_id"], question=question,
+                                    unconfirmed=triage or reply in FALLBACK, generation=-1 if stale else None)
+                if said.response:
+                    spoken = SpokenReply(said.response)
+                if not (late and said.response):
+                    self.unheard_question = said.response is None
+                if kind != OTHER or not late:
+                    self.owe(said)
         self.timings.finish(clock, spoken)
         raise StopResponse()
+
+
+def room_options(identity):
+    # The browser client leaves and rejoins at once when its media link fails. Closing the session on that would leave the
+    # caller with a silent line. The server closes the room itself once it is empty.
+    return room_io.RoomOptions(participant_identity=identity, close_on_disconnect=False)
 
 
 @server.rtc_session()
@@ -551,7 +782,9 @@ async def entry(ctx: agents.JobContext):
         # but still allow a mid-sentence hesitation before closing the turn.
         turn_handling={"turn_detection":"vad", "endpointing":{"min_delay":1.1},
                        "interruption":{"enabled":True, "min_duration":0.32, "min_words":0,
-                                       "discard_audio_if_uninterruptible":False}},
+                                       "discard_audio_if_uninterruptible":False,
+                                       # A stopped phrase never resumes: engine/playback.py has already ended it.
+                                       "resume_false_interruption":False}},
         user_away_timeout=18.0,
         # Server warmup drops early microphone frames during the greeting.
         # Browser echo cancellation stays on at capture, including on reconnect.
@@ -609,13 +842,10 @@ async def entry(ctx: agents.JobContext):
     ctx.add_shutdown_callback(receptionist.shutdown)
     session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:
-        @session.on("conversation_item_added")
-        def clear_interrupted_playback(event):
-            if interrupted_assistant(event.item):
-                asyncio.create_task(ctx.room.local_participant.publish_data(
-                    b"clear",topic="vocura.phone.playback",reliable=True,destination_identities=[patient.identity]))
+        receptionist.phone = patient.identity
     await session.start(room=ctx.room, agent=receptionist,
-                        room_options=room_io.RoomOptions(participant_identity=patient.identity))
+                        room_options=room_options(patient.identity))
+    receptionist.follow_media(patient.identity)
     if ctx.proc.userdata.get("classifier") is not None:
         from acoustics import Monitor
         receptionist.audio_monitor = Monitor(ctx.proc.userdata["classifier"], receptionist.can_listen,
@@ -664,7 +894,9 @@ if __name__ == "__main__":
         if os.environ.get("VOCURA_STARTUP_PROBE") == "1":
             STARTED.unlink(missing_ok=True)
         try:
-            check_startup()
+            speech_router.Settings.read()
+            if check_startup() != "local" and os.environ.get("V2S_REMOTE_SERVICES") == "none":
+                raise ProviderError("V2S_REMOTE_SERVICES=none needs STT_PROVIDER=local.")
         except ProviderError as error:
             raise SystemExit(str(error)) from error
     agents.cli.run_app(server)

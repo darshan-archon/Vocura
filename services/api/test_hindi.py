@@ -54,7 +54,7 @@ class HindiTests(ReceptionApiCase):
         for query, expected in [("", "en-IN"),("?language=hi-IN","hi-IN")]:
             response=self.client.post("/api/calls"+query)
             response.raise_for_status()
-            claims=jwt.decode(response.json()["token"],os.environ["LIVEKIT_API_SECRET"],algorithms=["HS256"])
+            claims=jwt.decode(response.json()["token"],os.environ["LIVEKIT_API_SECRET"],algorithms=["HS256"],leeway=5)
             self.assertEqual(claims["metadata"],expected)
             self.assertEqual(self.db.execute("SELECT language FROM calls WHERE id=%s",
                 (claims["video"]["room"],)).fetchone(), (expected,))

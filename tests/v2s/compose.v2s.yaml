@@ -9,6 +9,7 @@ x-v2s: &v2s
   V2S_ENGINE: ${V2S_ENGINE:-legacy}
   V2S_STT: ${V2S_STT:-local}
   V2S_TTS: ${V2S_TTS:-local}
+  V2S_PLAYBACK: ${V2S_PLAYBACK:-phrases}
   V2S_LLM_PROVIDER: ${V2S_LLM_PROVIDER:-ollama}
   V2S_LLM_MODEL: ${V2S_LLM_MODEL:-qwen3.5:4b}
   V2S_REMOTE_SERVICES: ${V2S_REMOTE_SERVICES:-none}
@@ -20,7 +21,9 @@ services:
   backup:
     profiles: ["off"]   # no nightly dumps from a disposable stack
   api:
-    environment: *v2s
+    environment:
+      <<: *v2s
+      PUBLIC_LIVEKIT_URL: ws://127.0.0.1:7890   # the page would otherwise dial the demo on 7880
     volumes:
       - ./tests/benchmarks:/bench:ro   # scenarios and runner only, never application source
   livekit:

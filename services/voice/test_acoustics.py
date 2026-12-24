@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest import TestCase, IsolatedAsyncioTestCase
 from unittest.mock import Mock, AsyncMock, PropertyMock, patch
+from uuid import uuid4
 
 from acoustics import Pattern, Monitor
 
@@ -84,11 +85,12 @@ class WorkflowTests(IsolatedAsyncioTestCase):
     async def test_response_or_takeover_during_check_suppresses_review(self):
         import worker
         import os
+        from test_takeover_media import captions, ready, spoken
         for action in ("answer","takeover","muted","none","noise","late_reply","late_mute"):
-            agent=worker.Receptionist(SimpleNamespace(name="fixture",remote_participants={}),"en-IN",Mock())
+            agent=worker.Receptionist(SimpleNamespace(name=str(uuid4()),remote_participants={}),"en-IN",Mock())
             session=Mock(agent_state="listening",user_state="listening")
             publication=Mock(muted=False)
-            session.say.return_value.wait_for_playout=AsyncMock()
+            ready(agent, session)
             waits = []
             async def change(delay):
                 waits.append(delay)
@@ -113,8 +115,9 @@ class WorkflowTests(IsolatedAsyncioTestCase):
                 post=AsyncMock(side_effect=responses)
                 client.return_value.__aenter__.return_value.post=post
                 await agent.audio_check("repeated_sound",publication)
+                await spoken(agent)
                 self.assertFalse(agent.audio_pending)
                 self.assertEqual(waits, [12, 8] if action in ("noise","late_reply","late_mute") else [12])
                 self.assertEqual(post.await_count, 2 if action in ("none","noise") else 1)
-                self.assertEqual(session.say.call_count, post.await_count)
+                self.assertEqual(len(captions(session)), post.await_count)
                 self.assertEqual(post.await_args_list[0].kwargs["json"],{"cue":"repeated_sound"})

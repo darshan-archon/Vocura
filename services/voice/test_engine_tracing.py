@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock, Mock, PropertyMock, patch
@@ -9,6 +10,7 @@ import httpx
 
 import worker
 from engine.tracing import Reporter, TurnTimer, trace_id
+from test_takeover_media import ready, spoken
 
 HEARD = {"stopped_speaking_at": 100.0, "transcription_delay": 0.4, "end_of_turn_delay": 1.1}
 PLAYED = {"started_speaking_at": 102.5, "stopped_speaking_at": 105.0, "tts_node_ttfb": 0.2}
@@ -43,11 +45,13 @@ class ReceptionistTimingTests(IsolatedAsyncioTestCase):
         self.session = Mock()
         self.enterContext(patch.object(worker.Receptionist, "session", new_callable=PropertyMock, return_value=self.session))
         self.enterContext(patch.dict("os.environ", SERVICE_TOKEN="fixture"))
+        ready(self.agent, self.session)
         self.sent = self.agent.timings.send = AsyncMock()
 
     async def turn(self, reply, text="Where can I park?"):
         with patch("worker.deliver_turn", return_value=(reply, False)) as delivery, self.assertRaises(worker.StopResponse):
             await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content=text, metrics=HEARD))
+        await spoken(self.agent)
         return delivery.call_args.args[1]["turn_id"]
 
     async def test_a_reply_is_reported_once_it_has_played(self):
@@ -62,6 +66,22 @@ class ReceptionistTimingTests(IsolatedAsyncioTestCase):
         self.assertIn(trace_id(turn_id), text)
         for private in (turn_id, "park", "Parking", self.agent.room.name):
             self.assertNotIn(private, text)
+
+    async def test_one_report_spans_every_phrase_of_the_reply(self):
+        now = time.time()
+        for last, status in ((speech({}), (True, False)), (speech({}, interrupted=True), (True, True)),
+                             (speech({}, error=RuntimeError("playout failed")), (False, False))):
+            with self.subTest(status=status):
+                self.sent.reset_mock()
+                self.session.say.side_effect = [speech({"started_speaking_at": now - 5}), last]
+                await self.turn("Parking is outside. Turn left.")
+                await self.agent.timings.close()
+                self.sent.assert_awaited_once()
+                body = self.sent.await_args.args[0]
+                self.assertEqual((body["spoken"], body["interrupted"]), status)
+                if body["spoken"]:
+                    self.assertAlmostEqual(body["played_ms"], 5000, delta=2000)
+                    self.assertIn("tts_ms", body)
 
     async def test_a_turn_with_nothing_to_say_is_still_reported(self):
         await self.turn("")

@@ -2253,7 +2253,9 @@ def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
 
 def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
     recent, used, version, received = db.execute("""SELECT count(*) FILTER (WHERE at > now() - interval '1 minute'),
-        count(*) FILTER (WHERE decided_by = 'model'), count(*), clock_timestamp() FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
+        count(*) FILTER (WHERE decided_by = 'model'), count(*),
+        -- The clock can be set back during a call. A turn is always later than the one before it.
+        GREATEST(clock_timestamp(), max(at) + interval '1 microsecond') FROM turns WHERE call_id=%s""", (turn.call_id,)).fetchone()
     if turn_snapshot.get() is None:
         turn_snapshot.set(version)
     changed = turn_snapshot.get() != version
@@ -2284,8 +2286,8 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             if not review_only(turn.text) and (handoff_reason(screened) == "Urgency or distress"
                                               or DISTRESS.search(screened)):
                 request_handoff(db, turn.call_id, "Urgency or distress")
-            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by)
-                VALUES (%s,%s,'',%s,%s,'staff')""",(turn.call_id,turn.turn_id,fingerprint,redact(turn.text)))
+            db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,said,decided_by,at)
+                VALUES (%s,%s,'',%s,%s,'staff',%s)""",(turn.call_id,turn.turn_id,fingerprint,redact(turn.text),received))
         urgent = db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL
                                AND resolved_at IS NULL""", (turn.call_id,)).fetchone()
         return {"reply":"","triage":bool(urgent),"awaiting_digits":False,"fallback_after":None}

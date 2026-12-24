@@ -239,6 +239,13 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual((row[0],row[5]), ("confirm_name","Meera Joshi"))
         self.assertIn("date of birth", self.turn("yes that's right"))
 
+    def test_a_yes_still_answers_the_last_question_after_the_clock_is_set_back(self):
+        self.new_call(patient=False)
+        self.turn("book an appointment")
+        self.db.execute("UPDATE turns SET at=at+interval '2 seconds' WHERE call_id=%s", (self.call,))
+        self.assertIn("Is that right?", self.turn("96" + str(uuid4().int)[:8]))
+        self.assertIn("full name", self.turn("yes"))
+
     def test_readback_confirmation_is_specific_to_the_pending_field(self):
         self.assertFalse(hospital_desk.readback_yes("confirm_name", "yes that is my number"))
         self.assertFalse(hospital_desk.readback_yes("confirm_phone", "no that is my number"))

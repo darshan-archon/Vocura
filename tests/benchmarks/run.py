@@ -26,7 +26,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 HERE = pathlib.Path(__file__).parent
-OUT = pathlib.Path("/tmp/bench")
+OUT = pathlib.Path(os.getenv("BENCH_OUT", "/tmp/bench"))
 CATEGORIES = {"booking", "change", "knowledge", "memory", "hindi", "hinglish", "safety", "unexpected", "interruption",
               "handoff", "family", "failure", "ambiguous"}
 SCENARIO = {"id", "category", "tags", "language", "caller", "appointment", "steps"}

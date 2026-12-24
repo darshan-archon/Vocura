@@ -36,7 +36,7 @@ class SupervisionTests(ControlledMediaCase):
         for mode, auth in (("listen",self.desk),("join",self.nurse)):
             response=self.action(mode,auth)
             response.raise_for_status()
-            grant=jwt.decode(response.json()["token"],os.environ["LIVEKIT_API_SECRET"],algorithms=["HS256"])["video"]
+            grant=jwt.decode(response.json()["token"],os.environ["LIVEKIT_API_SECRET"],algorithms=["HS256"],leeway=5)["video"]
             self.assertEqual(grant["room"],str(self.call))
             self.assertTrue(grant["canSubscribe"])
             self.assertEqual(grant["canPublish"],mode=="join")
