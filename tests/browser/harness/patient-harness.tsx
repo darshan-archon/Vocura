@@ -9,12 +9,12 @@ import FreeTimes, {type Times} from '../../../apps/web/patient/FreeTimes'
 import VisitSlip, {type Progress} from '../../../apps/web/patient/VisitSlip'
 
 const root = createRoot(document.getElementById('root')!)
-;(window as any).show = ({times, progress, lang = 'en'}: {times?: Times, progress?: Progress, lang?: 'en' | 'hi'}) => {
+;(window as any).show = ({times, progress, lang = 'en', taps = true}: {times?: Times, progress?: Progress, lang?: 'en' | 'hi', taps?: boolean}) => {
   root.render(<div className="pt" lang={lang}><main className="pt-main">
     <div className="call-col">{progress?.selection && <Assistance
       access={{call: 'fixture', secret: 'synthetic'}} hi={lang === 'hi'} selection={progress.selection}
       room={{localParticipant:{isMicrophoneEnabled: true}} as any} queued={false} transfer="" activity=""
-      onLine={() => {}} onCallback={() => {}} onUrgent={() => {}} onMuted={() => {}}/>}{times && <FreeTimes times={times} lang={lang} onPick={text => (window as any).picked = text}/>}</div>
+      onLine={() => {}} onCallback={() => {}} onUrgent={() => {}} onMuted={() => {}}/>}{times && <FreeTimes times={times} lang={lang} onPick={taps ? text => (window as any).picked = text : undefined}/>}</div>
     <aside className="side"><VisitSlip lang={lang} active progress={progress ?? null} staff=""/></aside>
   </main></div>)
 }

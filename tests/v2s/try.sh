@@ -55,7 +55,7 @@ case "$KIND" in
     fi
     copy "$ROOT/services/api" "$DIR" && copy "$ROOT/tests/benchmarks" "$DIR-bench" || exit 1
     docker exec "$API" rm -rf "$DIR-out"
-    docker exec -e PYTHONPATH="$DIR:$DIR-bench" -e BENCH_OUT="$DIR-out" "$API" \
+    docker exec -w "$DIR" -e PYTHONPATH="$DIR:$DIR-bench" -e BENCH_OUT="$DIR-out" "$API" \
       python -B -W ignore "$DIR-bench/run.py" "$@" 2>&1 | tail -n 400
     code=$?
     mkdir -p "$ROOT/.runtime/v2s"; rm -rf "$ROOT/.runtime/v2s/try-$LANE"

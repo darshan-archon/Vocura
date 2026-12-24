@@ -21,7 +21,7 @@
 .lang label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; min-width: 42px; padding: 0 16px;
   border-radius: var(--r-pill); font-weight: 600; font-size: var(--t-sm); color: var(--ink-2); cursor: pointer; }
 .lang label:hover { color: var(--brand-ink); }
-.lang label.on { background: var(--surface); color: var(--brand-ink); box-shadow: 0 1px 3px rgb(27 47 122 / 18%); }
+.lang label.on { background: var(--surface); color: var(--brand-ink); box-shadow: inset 0 0 0 1.5px var(--brand), 0 1px 3px rgb(27 47 122 / 18%); }
 .text-size label { padding: 0 8px; }
 .lang input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: inherit; }
 .lang label:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 2px; }
@@ -153,7 +153,7 @@
 .said.w-you { justify-self: end; justify-items: end; }
 .said.w-you p { background: var(--brand); color: #fff; border-radius: 20px 20px 6px 20px; }
 .said.w-staff p { background: var(--staff-wash); }
-.said.now p { opacity: .72; }
+.said.now p { opacity: .9; }
 .talk-empty { flex: 1 1 auto; display: grid; place-items: center; padding: 26px 20px; color: var(--ink-3); text-align: center; }
 
 .asks h2 { font-size: var(--t-md); color: var(--ink-2); font-weight: 600; }
@@ -219,14 +219,14 @@
 .times-days { display: grid; gap: 14px; }
 .times-day h3 { font-size: var(--t-md); font-weight: 600; margin-bottom: 8px; }
 .times-day ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
-.times-day button { display: grid; place-items: center; align-content: center; width: 100%; height: 100%; min-height: 54px; padding: 6px;
+.times-day :is(button, .slot) { display: grid; place-items: center; align-content: center; width: 100%; height: 100%; min-height: 54px; padding: 6px;
   border: 1.5px solid transparent; border-radius: 12px; background: var(--sunk); color: var(--ink); font: inherit; cursor: pointer; }
 .times-day button:hover:not(:disabled) { border-color: var(--brand); }
 .times-day button:disabled { cursor: default; }
-.times-day button b { font-weight: 650; line-height: 1.2; }
-.times-day button small { font-size: var(--t-xs); font-weight: 600; }
-.times-day button.opt { background: var(--brand-wash); color: var(--brand-ink); }
-.times-day button.on { background: var(--brand); color: #fff; }
+.times-day :is(button, .slot) b { font-weight: 650; line-height: 1.2; }
+.times-day :is(button, .slot) small { font-size: var(--t-xs); font-weight: 600; }
+.times-day :is(button, .slot).opt { box-shadow: inset 0 0 0 1.5px var(--brand); background: var(--brand-wash); color: var(--brand-ink); }
+.times-day :is(button, .slot).on { background: var(--brand); color: #fff; }
 
 /* ---------- online identity ---------- */
 .identify { border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); }
@@ -303,7 +303,6 @@
 }
 @media (max-width: 620px) {
   .emergency-band { justify-content: flex-start; padding: 7px 16px; font-size: var(--t-xs); line-height: 1.35; }
-  .emergency-band span { display: none; }
   .pt-top { padding: 10px 16px; gap: 8px; }
   .pt-tools { width: 100%; justify-content: space-between; }
   .brand-name { font-size: 1.25rem; }

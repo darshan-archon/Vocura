@@ -101,6 +101,56 @@ try {
     assert.deepEqual(actions.at(-1), [call, mode])
     await page.getByRole('button', {name: 'Dismiss'}).click()
   }
+  // A call of the new engine: what the caller asked for, and each request to the hospital with its own state.
+  {
+    const page = await browser.newPage()
+    const journeyCall = 'eeeeeeee', at = new Date().toISOString()
+    const told = call => ({call, at, endedAt: null, language: 'en', channel: 'web', patient: null, recorded: true, lines: [],
+      summary: {wanted: 'Wants to book a visit.', did: [{text: 'Still talking', kind: 'quiet'}], now: 'Choosing a doctor', next: {text: 'Still on the line.', todo: false}}})
+    const states = ['offered', 'sent', 'confirmed', 'rejected', 'unknown', 'expired', 'dropped']
+    await page.addInitScript(() => sessionStorage.setItem('vocura.console.ticket', 'fixture-ticket'))
+    await page.route('**/api/**', route => {
+      const url = route.request().url()
+      if (url.includes('/api/staff/events')) return route.fulfill({contentType: 'text/event-stream', body: ': open\n\n'})
+      return route.fulfill({json: url.endsWith('/session') ? {username: 'desk', role: 'receptionist'}
+        : url.endsWith('/api/staff/handoffs') ? [waiting(journeyCall), waiting('ffffffff')]
+        : url.endsWith(journeyCall + '/transcript') ? {...told(journeyCall), actions: states.map(state => ({tool: 'book', state, at})), notes: [{person: 'mother', items: [
+            {what: 'goal', value: 'Wants an appointment', replaced: true}, {what: 'department', value: 'Ophthalmology', replaced: false},
+            {what: 'doctor', value: 'Dr Venkatanarasimharajuvaripeta Subramaniam-Krishnamoorthy', replaced: false}]}]}
+        : url.endsWith('ffffffff/transcript') ? told('ffffffff')
+        : /\/api\/staff\/calls(\?|$)/.test(url) ? {calls: [], next: null} : []})
+    })
+    await page.goto(server.resolvedUrls.local[0] + 'staff')
+    const drawer = page.getByRole('complementary', {name: 'This call'})
+    const opener = page.locator(`.hlist li[data-call="${journeyCall}"]`).getByRole('button', {name: /^Read the call/})
+    await opener.focus()
+    await page.keyboard.press('Enter')
+    const requests = drawer.getByRole('region', {name: 'Requests to the hospital'}).locator('li')
+    await requests.first().waitFor()
+    await drawer.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+    const words = await requests.locator('.tag').allTextContents()
+    assert.equal(new Set(words).size, states.length, 'every state reads differently')
+    assert.deepEqual(await requests.evaluateAll(rows => rows.filter(row => row.querySelector('.tag.live')).map(row => row.dataset.state)),
+      ['confirmed'], 'only the hospital\u2019s yes looks like success')
+    assert.equal(await drawer.getByRole('region', {name: 'What the caller told us'}).locator('.replaced').count(), 1)
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({width, height: 860})
+      const out = await drawer.evaluate(el => [...el.querySelectorAll('*')].filter(x => {
+        const box = x.getBoundingClientRect()
+        return box.width && !x.closest('.sr') && (box.right > innerWidth + 1 || box.left < -1)
+      }).map(x => x.className || x.tagName))
+      assert.deepEqual(out, [], 'call timeline at ' + width)
+    }
+    if (process.env.SHOT_DIR) await page.screenshot({path: process.env.SHOT_DIR + '/journey.png'})
+    await page.keyboard.press('Escape')
+    await drawer.waitFor({state: 'detached'})
+    assert.ok(await opener.evaluate(el => el === document.activeElement), 'focus returns to the button that opened it')
+    await page.locator('.hlist li[data-call="ffffffff"]').getByRole('button', {name: /^Read the call/}).click()
+    await drawer.getByText('Wants to book a visit.').waitFor()
+    assert.equal(await drawer.locator('.tl-actions, .call-notes').count(), 0, 'a call without a journey looks as before')
+    await page.close()
+  }
+  console.log('PASS: requests offered, sent, confirmed, refused and unclear are told apart; calls without a journey look as before')
   console.log('PASS: every desk has the call controls; they target the selected call and reject mismatched grants')
   console.log('PASS: delayed selection, late response and refresh after the 50-event window')
 } finally {

@@ -22,11 +22,11 @@ export default function Recap({lang, progress, recap, lines, headline, helper, s
   const title = booking?.cancelled && !earlier.length ? t.cancelled : progress?.change?.changedTo ? t.moved : kept ? t.booked : t.done
   return <section className={'recap' + (visit ? ' has-visit' : '')} aria-labelledby={id}>
     <div className="recap-text">
-      <p className="headline" role="status">{headline}{helper && <span className="helper"> {helper}</span>}</p>
-      <h2 id={id}>{title}</h2>
+      <p className="headline">{headline}{helper && <span className="helper"> {helper}</span>}</p>
+      <h2 id={id} tabIndex={-1}>{title}</h2>
       {!visit && settled && <p>{!progress || recap?.unclear ? t.unclear : t.none}</p>}
       {recap && recap.asked.length > 0 && <div className="recap-asked"><span>{t.asked}</span><ul>{recap.asked.map(a => <li key={a}>{a}</li>)}</ul></div>}
-      {recap?.staff && <p className="recap-staff"><Icon name="person"/>{recap.staff === 'asked' ? t.staffAsked : t.staffSpoke}</p>}
+      {(recap?.staff === 'asked' || recap?.staff === 'spoke') && <p className="recap-staff"><Icon name="person"/>{recap.staff === 'asked' ? t.staffAsked : t.staffSpoke}</p>}
       <div className="recap-actions">
         {lines.length > 0 && <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="text"/>{t.read}</button>}
         <button type="button" className="btn quiet" onClick={onClear}><Icon name="x"/>{t.hide}</button>

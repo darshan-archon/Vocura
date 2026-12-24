@@ -4,6 +4,7 @@ import {clock, dayName, duration, shiftDay, stamp, todayIST} from '../lib/time'
 import type {Caller, Did} from './data'
 import {usePoll} from './poll'
 import {personName} from '../lib/auth'
+import {script} from '../patient/Conversation'
 import {CallTimes} from './StepTimes'
 import {DeskTabs, DidList, Empty, Lang, Panel, Person, Safe} from './parts'
 import type {Desk} from './Console'
@@ -16,11 +17,12 @@ type Totals = {calls: number, byVocura: number, booked: number, answered: number
 type History = {more?:boolean, calls: CallItem[], today: Totals | null, unanswered: {call: string, at: string, said: string}[]}
 type Line = {at: string, who: 'caller' | 'vocura' | 'step', text: string, english?: string | null, instant?: boolean, ms?: number | null, kind?: string,
   language?: 'hi' | 'en', playback?: 'committed' | 'started' | 'completed' | 'suppressed' | 'interrupted' | null}
-type Note = {person: string, items: {what: string, value: string, replaced: boolean}[]}
 // Said only when the caller may not have heard the line; a line that played normally needs no note.
 const audioStatus: {[state: string]: string | undefined} = {interrupted: 'The caller spoke over this', suppressed: 'The caller did not hear this'}
 type Transcript = {call: string, at: string | null, endedAt: string | null, language: 'en' | 'hi', channel: string | null, patient?: Caller,
-  recorded: boolean, lines: Line[], notes?: Note[], summary?: Summary}
+  recorded: boolean, lines: Line[], notes?: Note[], actions?: Action[], summary?: Summary}
+type Note = {person: string, items: {what: string, value: string, replaced: boolean}[]}
+type Action = {tool: string, state: string, at: string}
 type Summary = {wanted: string, did: Did[], now?: string | null, next: {text: string, todo: boolean}}
 
 // The tag colour for a call's outcome.
@@ -142,6 +144,25 @@ function HowLong({call}: {call: string}) {
   return <details className="times-fold" onToggle={e => setOpen(e.currentTarget.open)}><summary>See how long each step took</summary>{open && <Safe><CallTimes call={call}/></Safe>}</details>
 }
 
+const TOOL: Record<string, string> = {book: 'Book an appointment', move: 'Move an appointment', cancel: 'Cancel an appointment',
+  register: 'Register a patient', send_code: 'Send a code', waitlist: 'Join the waiting list', callback: 'Ask for a call back'}
+// Only the hospital's own answer may look like success. An offer or a request on its way must not.
+const ACTION: Record<string, [string, string]> = {offered: ['Offered, waiting for the caller’s yes', 'noDot'],
+  sent: ['Sent, waiting for the hospital', 'wait'], confirmed: ['Confirmed by the hospital', 'live'],
+  rejected: ['The hospital refused', 'alert'], unknown: ['Unclear: check the hospital book', 'urgent'],
+  expired: ['Offer ran out', 'noDot'], dropped: ['Offered, not taken up', 'noDot']}
+function Actions({actions}: {actions?: Action[]}) {
+  if (!actions?.length) return null
+  return <section className="tl-actions" aria-label="Requests to the hospital">
+    <h3>Requests to the hospital</h3>
+    <ul>{actions.map((action, i) => {
+      const [words, tone] = ACTION[action.state] ?? ['Unknown state', 'alert']
+      return <li key={i} data-state={action.state}><time dateTime={action.at} className="num">{clock(action.at)}</time>
+        <b>{TOOL[action.tool] ?? 'Other request'}</b><span className={'tag ' + tone}>{words}</span></li>
+    })}</ul>
+  </section>
+}
+
 // What the call was about and what came of it. The words themselves stay folded unless somebody came to read them.
 export function CallStory({call, words = false}: {call: string, words?: boolean}) {
   const found = usePoll<Transcript>('/api/staff/calls/' + call + '/transcript', 5000)
@@ -165,14 +186,15 @@ export function CallStory({call, words = false}: {call: string, words?: boolean}
           <span>{n.items.map((item, i) => <span key={i} className={item.replaced ? 'replaced' : ''}
             title={item.replaced ? 'The caller corrected this later' : undefined}>{item.value}</span>)}</span></li>)}</ul>
       </section>}
+      <Actions actions={t.actions}/>
       <details className="said" open={words}><summary>Read what was said</summary>
       {t.lines.length ? <ol className="convo">{t.lines.map((line, i) => line.who === 'step'
         ? <li key={i} className="convo-step"><span>{line.text}</span><time className="num">{clock(line.at)}</time></li>
         : <li key={i} className={'convo-' + line.who}>
           <span className="convo-who">{line.who === 'caller' ? 'Caller' : 'Receptionist'}</span>
-          <p lang={line.who === 'vocura' ? line.language ?? t.language : undefined}>{line.text}</p>
+          <p lang={script(line.text)}>{line.text}</p>
           {line.who === 'vocura' && line.playback && audioStatus[line.playback] && <small className="convo-heard"><Icon name="info"/>{audioStatus[line.playback]}</small>}
-          {line.english && line.english !== line.text && <p className="convo-english">{line.english}</p>}
+          {line.english && line.english !== line.text && <p className="convo-english" lang="en">{line.english}</p>}
         </li>)}</ol>
         : <Empty icon="text" title={t.recorded ? 'Nothing was said' : 'No words were recorded'}>{t.endedAt ? 'The call ended before anyone spoke.' : 'What is said appears here as it happens.'}</Empty>}
       </details>

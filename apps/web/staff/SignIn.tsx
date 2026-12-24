@@ -7,6 +7,7 @@ export default function SignIn({onSignedIn, notice, wall}: {onSignedIn: (user: O
   const [error, setError] = useState(notice ?? '')
   const [reveal, setReveal] = useState(false)
   const [busy, setBusy] = useState('')
+  useEffect(() => { document.title = (wall ? 'Wall screen' : 'Sign in') + ' · Vocura' }, [wall])
   useEffect(() => { void signInOptions().then(setOptions) }, [])
 
   async function attempt(username: string, password: string) {

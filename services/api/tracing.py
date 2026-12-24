@@ -22,7 +22,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 import model_gate
-from reception import orchestrator
+from reception import control_stream, orchestrator
 
 MAX_SPANS = 40
 _active = contextvars.ContextVar("turn_trace", default=None)
@@ -140,9 +140,12 @@ def report(rows):
 
 def mount(app, operator):
     @app.post("/internal/calls/{call}/timing", status_code=204)
-    def voice_timing(call: UUID, body: VoiceTiming, x_service_token: str = Header()):
+    def voice_timing(call: UUID, body: VoiceTiming, x_service_token: str = Header(),
+                     x_worker_lease: UUID | None = Header(None), x_worker_started: int = Header(0)):
         if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
             raise HTTPException(403)
+        if control_stream.retired(call, x_worker_lease, x_worker_started):
+            raise HTTPException(409)
         voice = body.model_dump(exclude={"turn_id"}, exclude_none=True)
         with psycopg.connect() as db:
             # The final reply can finish as the caller hangs up, so a recently closed call still counts.

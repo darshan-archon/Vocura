@@ -12,6 +12,8 @@ import logging
 
 import psycopg
 
+from reception import control_stream
+
 REMOVED = "Removed after the retention period."
 
 
@@ -35,7 +37,11 @@ def sweep(db, keep_days=None):
         db.execute("UPDATE calls SET welcome = NULL, resume_request = NULL, intake_alias = '' WHERE id = ANY(%s)", (old,))
     # Expire short-lived identity material independently of transcript retention.
     db.execute("""DELETE FROM hospital_sessions s USING calls c WHERE s.call_id=c.id
-        AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
+        AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'
+        AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.resolved_at IS NULL)""")
+    # Staff must still be able to ring somebody whose request is open: the number stays until they close it, the rest goes.
+    db.execute("""UPDATE hospital_sessions s SET name=NULL,born=NULL,intro=NULL,request=NULL,candidates=NULL,code_digest=NULL
+        FROM calls c WHERE s.call_id=c.id AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET admission_digest=NULL,admission_body=NULL,browser_seen=NULL
         WHERE admission_digest IS NOT NULL AND closed_at<now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET device_digest=NULL WHERE device_digest IS NOT NULL
@@ -48,6 +54,7 @@ def sweep(db, keep_days=None):
     db.execute("DELETE FROM shadow_checks WHERE at < now() - make_interval(days => %s)", (keep_days,))
     db.execute("DELETE FROM call_runtime WHERE updated_at < now() - make_interval(days => %s)", (keep_days,))
     db.execute("DELETE FROM call_memory WHERE updated_at < now() - make_interval(days => %s)", (keep_days,))
+    control_stream.forget(db)
     return len(old)
 
 

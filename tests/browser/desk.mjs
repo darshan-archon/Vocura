@@ -61,8 +61,8 @@ const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en'
   {at: ago(589), who: 'step', kind: 'booking.confirmed', text: 'Booked APT-501 with Dr Anil Rao'},
   {at: ago(588), who: 'vocura', text: 'Your appointment is confirmed.', instant: true, ms: 30}]}
 
-async function desk(browser, username, {width = 1280, takenBy = null} = {}) {
-  const page = await browser.newPage({viewport: {width, height: 860}})
+async function desk(browser, username, {width = 1280, scale = 1, takenBy = null} = {}) {
+  const page = await browser.newPage({viewport: {width, height: 860}, deviceScaleFactor: scale})
   page.setDefaultTimeout(6000)
   const claimed = [], read = [], paused = [], notes = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
@@ -415,11 +415,18 @@ try {
         history: ['requested','accepted','joined','connection_lost','fallback'].map(kind =>
           ({kind,at:new Date().toISOString(),detail:{}}))}))})
     })
+    await page.addInitScript(() => Object.defineProperty(AudioContext.prototype, 'state', {get: () => 'suspended'}))  // nobody has clicked yet
     await page.goto(base + 'wall')
     await page.getByText(/Staff queue offline/).waitFor()
     assert.equal(await page.getByText(/No urgent callers/).count(),0)
     outage = false
     await page.locator('.wall.red').getByRole('heading',{name:/3 people need help now/}).waitFor()
+    assert.ok(await page.locator('.wall-sound').evaluate(button => {
+      const light = color => color.match(/[\d.]+/g).slice(0, 3).map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+        .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0)
+      const {color, backgroundColor} = getComputedStyle(button), [a, b] = [light(color), light(backgroundColor)]
+      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+    }) >= 4.5, 'the sound button can be read')
     assert.equal(await page.getByText(/Ramesh Iyer|MRN 2410118|Chest pain/).count(),0)
     await page.route('**/api/staff/times', route => route.fulfill({json: {}}))       // an answer the page cannot read
     await page.goto(base + 'staff#settings')
@@ -432,6 +439,123 @@ try {
     await page.close()
   }
 
+  // A caller who hung up before staff answered stays until staff close it, whatever its brief says.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    const left = {...handoffs(null)[1], urgency: 'Routine', reason: 'Safety screening unavailable', number: null,
+      brief: {wanted: 'What they need is not recorded.', did: [], now: null, todo: false}}
+    await page.route('**/api/staff/handoffs', route => route.fulfill({json: [left]}))
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    await page.getByRole('region', {name: 'Calls that ended before staff answered'}).locator(`[data-call="${gone}"]`).waitFor()
+    await page.close()
+  }
+
+  // A queue that repeats a call, and a hang-up that a later, older snapshot does not know about yet.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    const waitingCall = {...handoffs(null)[0], waiting: true}
+    await page.route('**/api/staff/handoffs', route => route.fulfill({json: [waitingCall, {...waitingCall, attempt: 'older'}]}))
+    await page.addInitScript(() => {
+      const original = window.fetch.bind(window)
+      window.fetch = async (url, options) => String(url).includes('/api/staff/events')
+        ? new Response(new ReadableStream({start(c) { window.feed = text => c.enqueue(new TextEncoder().encode(text)) }}), {headers: {'Content-Type': 'text/event-stream'}})
+        : original(url, options)
+    })
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    await page.locator('.hlist li').first().waitFor()
+    assert.equal(await page.locator(`[data-call="${urgent}"]`).count(), 1, 'one card for one call')
+    await page.waitForFunction(() => window.feed && document.title.includes('Urgent caller waiting'))
+    await page.evaluate(call => window.feed('event: call\nid: b0.e9\ndata: ' + JSON.stringify({call, seq: 9, kind: 'handoff.failed',
+      at: new Date().toISOString(), detail: {reason: 'call_closed'}}) + '\n\n'), urgent)
+    await page.locator(`.writeups [data-call="${urgent}"]`).waitFor()
+    for (let i = 0; i < 8; i++) {  // more than one poll of the queue, which still says that the caller waits
+      assert.ok(!(await page.title()).includes('Urgent caller'), 'no ringing after the caller hung up')
+      assert.equal(await page.locator('.hlist .hcard').count(), 0)
+      await page.waitForTimeout(400)
+    }
+    await page.close()
+  }
+
+  // A confirmed takeover by someone else: nothing here offers to join, take over or accept.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    await page.route('**/api/staff/handoffs', route => route.fulfill({json: [{...handoffs('dev.demo')[0], state: 'Staff joined', confirmed: true}]}))
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    await page.locator('.hlist .hcard').waitFor()
+    await page.locator(`.calllist [data-call="${callA}"]`).getByRole('button', {name: 'Take over'}).waitFor()
+    assert.equal(await page.locator(`[data-call="${urgent}"]`).count(), 1)
+    assert.equal(await page.locator(`[data-call="${urgent}"]`).getByRole('button', {name: /Join|Take over|Accept|Listen/}).count(), 0)
+    await page.close()
+  }
+
+  // Long names and Hindi, at every width and at 200% zoom (half the width in CSS pixels at twice the density).
+  for (const [width, scale] of [[320, 1], [390, 1], [768, 1], [1024, 1], [1440, 1], [640, 2]]) {
+    const {page} = await desk(browser, 'mira.demo', {width, scale})
+    const long = {id: 9, name: 'Venkatanarasimharajuvaripeta Subramaniam-Krishnamoorthy', mrn: '2410999'}
+    const hindi = {id: 10, name: 'श्रीमती राजराजेश्वरी चट्टोपाध्याय', mrn: '2410998'}
+    const [first] = handoffs(null)
+    await page.route('**/api/staff/handoffs', route => route.fulfill({json: [{...first, patient: long},
+      {...first, call: gone, patient: hindi, urgency: 'Routine', lastSaid: ['मुझे अपनी माताजी के लिए नेत्र रोग विशेषज्ञ से मिलना है।']}]}))
+    await page.route('**/api/staff/active-calls', route => route.fulfill({json: [{call: callA, language: 'hi-IN', stage: 'Booking confirmation', patient: long}]}))
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    await page.getByText('मुझे अपनी माताजी', {exact: false}).waitFor()
+    await page.locator('.calllist li').waitFor()
+    await noSideScroll(page, `long names at ${width} x${scale}`)
+    const cut = await page.locator('.hcard .person, .callrow .person, .hcard .btn, .callrow .btn').evaluateAll(all => all.filter(el => {
+      const box = el.getBoundingClientRect()
+      return box.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline'
+    }).map(el => el.textContent))
+    assert.deepEqual(cut, [], `nothing cut off at ${width} x${scale}`)
+    if (shots) await page.screenshot({path: `${shots}/long-${width}x${scale}.png`, fullPage: true})
+    await page.close()
+  }
+
+  // Keyboard only: the urgent card's first control is Accept, and Enter answers that call.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    const accepted = []
+    await page.route('**/api/staff/handoffs/*/accept', route => {
+      accepted.push(route.request().url().split('/').at(-2))
+      return route.fulfill({status: 409, json: {detail: 'Another desk has this call'}})
+    })
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    await page.locator(`#request-${urgent}`).focus()
+    await page.keyboard.press('Tab')
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Accept and talk')
+    await page.keyboard.press('Enter')
+    await page.getByRole('alert').filter({hasText: 'Another desk has this call'}).waitFor()
+    assert.deepEqual(accepted, [urgent])
+    await page.close()
+  }
+
+  // Nobody signed in, and a session that ends: no names, no queue, only the sign-in form.
+  for (const path of ['staff', 'wall', 'engineering']) {
+    const page = await browser.newPage()
+    const asked = []
+    await page.route('**/api/**', route => { asked.push(new URL(route.request().url()).pathname); return route.fulfill({status: 401, json: {detail: 'Sign in'}}) })
+    await page.goto(base + path)
+    await page.getByLabel(/password/i).first().waitFor()
+    assert.deepEqual(asked.filter(url => /handoffs|active-calls|events|timing/.test(url)), [], path + ' asks for nothing before sign-in')
+    await page.close()
+  }
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    await page.locator('.hlist li').first().waitFor()
+    await page.route('**/api/staff/handoffs', route => route.fulfill({status: 401, json: {}}))
+    await page.route('**/api/staff/sign-in-options', route => route.fulfill({json: {passwordRequired: true, accounts: []}}))
+    await page.getByText('Your session ended. Sign in again.').waitFor()
+    assert.equal(await page.getByText(/Ramesh Iyer|Sunita Patel|Chest pain/).count(), 0)
+    await page.close()
+  }
+
+  console.log('PASS: one card per call, silent after a hang-up; no controls on a confirmed takeover; long names, Hindi, 200% zoom, keyboard, sign-in')
   console.log('PASS: one desk for all staff; names and MRNs; urgent band, ladder and wall; call history with transcripts; '
     + 'messages send on their own; the book reads time by doctor; departments and each doctor\'s day')
 } finally {

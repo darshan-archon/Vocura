@@ -73,7 +73,7 @@ class IsolationTests(unittest.TestCase):
     def test_the_package_imports_only_the_standard_library_psycopg_and_itself(self):
         self.assertIn("orchestrator.py", [path.name for path in self.sources])
         allowed = (set(sys.stdlib_module_names) - self.REFUSED) | {"psycopg", "reception"}
-        readers = {"extract.py", "context_builder.py", "tool_gateway.py"}  # wrap legacy code, checked by their own tests
+        readers = {"extract.py", "context_builder.py", "tool_gateway.py", "control_stream.py"}  # wrap legacy code, checked by their own tests
         for path in self.sources:
             if path.name in readers:
                 continue
@@ -88,7 +88,7 @@ class IsolationTests(unittest.TestCase):
     def test_the_package_writes_only_its_own_tables(self):
         written = {table for path in self.sources for table in re.findall(
             r"\b(?:INSERT INTO|DELETE FROM|UPDATE|TRUNCATE)\s+(\w+)", path.read_text(encoding="utf-8"))}
-        self.assertEqual(written - {"SET"}, set(TABLES))  # SET: ON CONFLICT DO UPDATE SET
+        self.assertEqual(written - {"SET", "control_outbox"}, set(TABLES))  # SET: ON CONFLICT DO UPDATE SET
 
 
 class ShadowCase(ConnectedCase):

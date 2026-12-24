@@ -149,19 +149,22 @@ export default function Assistance({access, room, controls, hi, queued, transfer
     </>}
     {round('alert', label('It’s urgent','ज़रूरी है'), () => void help('urgent'), {className: 'help-urgent'})}
   </div>
+  const paused = verificationPaused && !transfer && !queued ? label('Verification paused. You can still ask questions or check times.',
+    'पहचान की जाँच रुकी है। आप अब भी सवाल पूछ सकते हैं या समय देख सकते हैं।') : ''
+  const noted = correction?.mode === 'noted' && transfer && !queued ? label('Correction recorded. Staff will still need to check on you. You can ask general questions while waiting.',
+    'सुधार दर्ज हुआ। स्टाफ को अभी भी आपसे बात करनी होगी। इस बीच आप सामान्य सवाल पूछ सकते हैं।') : ''
+  const still = quiet ? label('Still there? If speaking is hard, you can type or ask for a person.', 'क्या आप लाइन पर हैं? बोलना मुश्किल हो तो लिखें या किसी को बुलाएँ।') : ''
   return <div className="assistance">
-    {verificationPaused && !transfer && !queued && <div className="assist-recovery">
-      <p role="status">{label('Verification paused. You can still ask questions or check times.',
-        'पहचान की जाँच रुकी है। आप अब भी सवाल पूछ सकते हैं या समय देख सकते हैं।')}</p>
+    <div className="sr" role="status" aria-atomic="false">{[paused, noted, still, notice].map((text, i) => <p key={i}>{text}</p>)}</div>
+    {paused && <div className="assist-recovery">
+      <p>{paused}</p>
       <button type="button" className="btn sm" disabled={busy || Boolean(value.trim())}
         onClick={() => void submit(label('Resume booking', 'बुकिंग जारी रखें'))}>
         <Icon name="back"/>{label('Resume verification', 'पहचान की जाँच जारी रखें')}
       </button>
     </div>}
     {correction && transfer && !queued && <div className="assist-recovery">
-      {correction.mode === 'noted'
-        ? <p role="status">{label('Correction recorded. Staff will still need to check on you. You can ask general questions while waiting.',
-          'सुधार दर्ज हुआ। स्टाफ को अभी भी आपसे बात करनी होगी। इस बीच आप सामान्य सवाल पूछ सकते हैं।')}</p>
+      {noted ? <p>{noted}</p>
         : <>
           <button type="button" disabled={correcting} className="btn sm" onClick={() => void correct()}>
             <Icon name="back"/>{correction.mode === 'withdraw'
@@ -172,7 +175,7 @@ export default function Assistance({access, room, controls, hi, queued, transfer
             'इससे स्टाफ को जानकारी मिलेगी। अनुरोध खुला रहेगा।')}</p>}
         </>}
     </div>}
-    {quiet && <p role="status">{label('Still there? If speaking is hard, you can type or ask for a person.', 'क्या आप लाइन पर हैं? बोलना मुश्किल हो तो लिखें या किसी को बुलाएँ।')}</p>}
+    {still && <p>{still}</p>}
     {controls ? createPortal(actions, controls) : actions}
     {!queued && !transfer && !verificationPaused && selection && selection.names.length > 0 && <section>
       <p>{selection.kind === 'doctor' ? label('Choose a doctor', 'डॉक्टर चुनें') : label('Choose a department', 'विभाग चुनें')}</p>
@@ -189,6 +192,6 @@ export default function Assistance({access, room, controls, hi, queued, transfer
           disabled={busy} value={value} onChange={e => setValue(e.target.value)} required/></label>
       <button className="btn primary" disabled={busy || !value.trim()}><Icon name="send"/>{busy ? label('Sending…','भेज रहे हैं…') : queued ? label('Call me','कॉल करें') : label('Send','भेजें')}</button>
     </form>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p>{notice}</p>}
   </div>
 }

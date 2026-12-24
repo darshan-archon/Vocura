@@ -23,13 +23,14 @@ export default function Dock({onLive,inactive}: {onLive: boolean, inactive: bool
     : claim && !connection.playback ? 'Waiting for the caller’s sound'
     : claim ? 'Ask if the caller can hear you' : resolved && connection.joined ? 'Outcome saved' : connection.state
   const settled = !connection.joined && !joining
-  return <div className="dock" inert={inactive} aria-live="polite">
+  return <div className="dock" inert={inactive}>
+    <p className="sr" role="status">{show && status}</p>
     {error && <div className="dock-error"><Icon name="alert"/><p role="alert">{error}</p><button className="btn sm" onClick={clearError}>Dismiss</button></div>}
     {show && <div className={'dock-bar' + ((trouble || replaced) ? ' bad' : connection.mode === 'listen' ? ' listen' : '')} role="region" aria-label="Your call connection">
       <span className={'dock-dot' + (connection.joined ? ' on' : joining ? ' wait' : '')} aria-hidden="true"></span>
       <div className="dock-what">
         <b>{settled ? status : title + ': ' + name}</b>
-        {!settled && <small role="status">{status}</small>}
+        {!settled && <small>{status}</small>}
         {!settled && brief && <small className="dock-want">{brief.wanted}</small>}
         {claim && !onLive && <a className="return-request" href="#live">See their request</a>}
       </div>

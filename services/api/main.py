@@ -3,7 +3,9 @@ import anyio
 import audit
 import contextvars
 from contextlib import nullcontext
+import staff_callback
 import staff_stream
+import step_times
 import tracing
 import triage
 import registry
@@ -15,6 +17,7 @@ import dialogue_state
 import dialogue_tools
 import doctor_choice
 import department_guide
+import call_summary
 import callers
 import desk
 import outreach
@@ -30,7 +33,7 @@ import leader
 import limits
 import resume
 import retention
-from reception import orchestrator  # refuses to start on an unknown V2S_ENGINE
+from reception import control_stream, orchestrator  # refuses to start on an unknown V2S_ENGINE
 from redact import redact
 from returning import spoken
 from registry_mail import delivery_worker
@@ -58,7 +61,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from livekit import api
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 from psycopg.types.json import Jsonb
 from routing import asks_if_automated, handoff_reason
 from accounts import LOCKED, authenticate, bootstrap
@@ -110,6 +113,7 @@ async def lifespan(app):
         leader.migration_lock(db)  # several API processes may start at once: one migrates, the others wait
         db.execute(Path("schema.sql").read_text())
         db.execute(Path("registry.sql").read_text())
+        db.execute(Path("control.sql").read_text())
         bootstrap(db)
         migrate_callbacks(db)
         seed_knowledge(db)
@@ -201,6 +205,8 @@ def sign_in_options():
 # One desk role: every signed-in member of staff can do everything the desk offers (the hospital's decision, Dec 2026).
 desk.mount(app, operator)
 tracing.mount(app, operator)
+step_times.mount(app, operator)
+control_stream.mount(app, lambda call: voice_transfer(call, os.environ["SERVICE_TOKEN"]))
 
 
 class Intake(BaseModel):
@@ -547,23 +553,27 @@ async def recover_calls():
 def end_call(call: UUID, body: CloseCall, response: Response):
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect() as db:
-        row = db.execute("""SELECT closed_at,channel FROM calls
+        row = db.execute("""SELECT closed_at, closed_at<now()-interval '2 minutes', language FROM calls
             WHERE id=%s AND close_digest=%s FOR UPDATE""",
             (call,hashlib.sha256(body.secret.encode()).hexdigest())).fetchone()
         if not row:
             raise HTTPException(404)
-        if row[0]:
+        if row[1]:
             return {"ended":True}
-        close_locked(db, call)
+        if not row[0]:
+            close_locked(db, call)
+        # A call that reception ended (a spoken goodbye) still owes the caller's page the final slip.
         # A fast hangup may beat the last poll. Do not let slip rendering roll back closure.
-        progress = None
+        progress = recap = None
         try:
             with db.transaction():
                 progress = call_progress(db,call)
+                recap = call_summary.recap(db, call, "hi" if row[2] == "hi-IN" else "en")
         except Exception:
             logging.exception("Final visit slip unavailable")
-    orchestrator.closed(call, "caller_ended")
-    return {"ended": True, "progress":progress}
+    if not row[0]:
+        orchestrator.closed(call, "caller_ended")
+    return {"ended": True, "progress": progress, "recap": recap}
 
 
 @app.post("/api/calls/{call}/wait")
@@ -793,6 +803,7 @@ class Turn(BaseModel):
     call_id: UUID
     turn_id: UUID
     text: str = Field(min_length=1, max_length=3000)
+    _withheld: bool = PrivateAttr(False)  # `interrupted` was set by `handle`, not by the worker
 
 
 class OverlapCheck(BaseModel):
@@ -2102,9 +2113,13 @@ def stale_session(db, call):
 
 
 @app.post("/internal/turn")
-async def handle(turn: Turn, x_service_token: str = Header()):
+async def handle(turn: Turn, x_service_token: str = Header(), x_worker_lease: UUID | None = Header(None),
+                 x_worker_started: int = Header(0)):
     if not compare_digest(x_service_token, os.environ["SERVICE_TOKEN"]):
         raise HTTPException(403)
+    if x_worker_lease and await asyncio.to_thread(control_stream.retired, turn.call_id, x_worker_lease, x_worker_started):
+        # A newer worker has the call. This turn is still screened for emergencies, but no yes in it counts.
+        turn._withheld, turn.interrupted = not turn.interrupted, True
     return await dispatch_turn(turn.text, process_turn, turn)
 
 
@@ -2186,7 +2201,7 @@ def transaction_slot():
 
 def input_digest(turn):
     digest_input = turn.text.strip().encode()
-    if turn.interrupted:
+    if turn.interrupted and not turn._withheld:  # a repeat after the worker was replaced is the same turn
         digest_input = b"\xffinterrupted\0" + digest_input
     return hmac.digest(os.environ["SERVICE_TOKEN"].encode(), digest_input, "sha256").hex()
 
@@ -2431,6 +2446,11 @@ def call_timeline(call: UUID, user=Depends(operator)):
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
+def callback_numbers(ids):
+    with psycopg.connect() as db:
+        return staff_callback.masked(db, ids)
+
+
 def recent_lines(ids):
     with psycopg.connect() as db:
         return calls.last_said(db, ids)
@@ -2505,8 +2525,9 @@ def line_waiting():
 async def list_active_calls(response: Response):
     response.headers["Cache-Control"] = "no-store"
     rows = await active_calls()
-    who = await asyncio.to_thread(callers.names, [row["call"] for row in rows])
-    return [{**row, "patient": who.get(row["call"])} for row in rows]
+    who, brief = await asyncio.gather(*(asyncio.to_thread(read, [row["call"] for row in rows])
+                                        for read in (callers.names, call_summary.briefs)))
+    return [{**row, "patient": who.get(row["call"]), "brief": brief.get(row["call"])} for row in rows]
 
 
 class VisitUpdate(BaseModel):
@@ -2797,8 +2818,12 @@ async def handoffs(request: Request, user=Depends(operator)):
         history.setdefault(str(call), []).append({"kind": kind.split(".", 1)[1], "at": at.isoformat(), "detail": staff_stream.visible_detail(kind, data)})
     who = await asyncio.to_thread(callers.names, [item["call"] for item in result])
     said = await asyncio.to_thread(recent_lines, [item["call"] for item in result])
+    brief = await asyncio.to_thread(call_summary.briefs, [item["call"] for item in result])
+    numbers = await asyncio.to_thread(callback_numbers, [item["call"] for item in result if item["ended"]])
     for item in result:
         item["lastSaid"] = said.get(item["call"], [])
+        item["brief"] = brief.get(item["call"])
+        item["number"] = numbers.get(item["call"])
         item["history"] = history.get(item["call"], [])
         item["phase"] = HANDOFF_PHASES.get(item["state"])
         item["repeatAfter"] = pager.REPAGE_AFTER
@@ -2967,6 +2992,8 @@ def communication(call: UUID, body: Communication, user=Depends(operator), x_des
 
 class Resolution(BaseModel):
     note: str = Field(min_length=1, max_length=500)
+    call_back: bool = False  # this member of staff will ring them
+    phone: str | None = Field(None, max_length=20)  # only when the caller gave none on the call
 
 
 @app.post("/api/staff/handoffs/{call}/resolve")
@@ -2975,6 +3002,8 @@ def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(operator),
     if not note:
         raise HTTPException(422, "Enter the outcome")
     with psycopg.connect() as db:
+        if resolution.call_back:
+            db.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE", (call,))  # before the handoff, as /end does
         row = db.execute("""UPDATE handoffs SET resolved_by=%s,resolution=%s,resolved_at=now()
             WHERE call_id=%s AND resolved_at IS NULL
             -- An urgent caller is closed only once staff have spoken to them, or after they hung up.
@@ -2984,6 +3013,8 @@ def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(operator),
         if not row:
             raise HTTPException(409, "No open overdue handoff")
         audit.record(db, call, "handoff.resolved", by=user["username"])
+        if resolution.call_back:
+            staff_callback.promise(db, call, user["username"], resolution.phone)
     return {"resolved_by": user["username"]}
 
 class GuideSection(BaseModel):

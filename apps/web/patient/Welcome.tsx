@@ -11,11 +11,11 @@ type Ask = (text: string) => void
 
 const FACT_ICON: Record<string, IconName> = {opd_hours: 'clock', visiting_hours: 'people', pharmacy: 'pill', consultation_fee: 'rupee', documents: 'file', parking: 'car'}
 
-// Things to say, as buttons: shown on the call until the caller has said something.
-export function Asks({title, lines, onAsk, disabled}: {title: string, lines: string[], onAsk: Ask, disabled?: boolean}) {
+// Things to say, shown on the call until the caller has said something: buttons, or plain text without onAsk.
+export function Asks({title, lines, onAsk, disabled}: {title: string, lines: string[], onAsk?: Ask, disabled?: boolean}) {
   return <section className="asks" aria-labelledby="asks-title">
     <h2 id="asks-title">{title}</h2>
-    <ul>{lines.map(line => <li key={line}><button type="button" className="ask" disabled={disabled} onClick={() => onAsk(line)}>{line}</button></li>)}</ul>
+    <ul>{lines.map(line => <li key={line}>{onAsk ? <button type="button" className="ask" disabled={disabled} onClick={() => onAsk(line)}>{line}</button> : <span className="ask">{line}</span>}</li>)}</ul>
   </section>
 }
 

@@ -43,8 +43,8 @@ export function Handoffs({phones = null, record}: {phones?: boolean | null, reco
 // Calls that ended before anyone answered. Yesterday's and older are folded away, so today's stand out.
 const DAY = 24 * 60 * 60 * 1000
 const recently = (item: Handoff) => !item.history[0] || Date.now() - Date.parse(item.history[0].at) < DAY
-// Only calls somebody can still do something about: urgent ones, and callers who can be rung. The rest are on Calls.
-const unfinished = (items: Handoff[] | null) => (items ?? []).filter(item => item.ended && (item.urgency === 'Urgent' || item.brief?.todo !== false))
+// Every one of them, with or without a number: a caller who needed help leaves this list only when staff close the card.
+const unfinished = (items: Handoff[] | null) => (items ?? []).filter(item => item.ended)
 export const endedRecently = (items: Handoff[] | null) => unfinished(items).filter(recently)
 
 export function EndedReviews() {

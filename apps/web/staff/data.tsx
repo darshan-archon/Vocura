@@ -46,6 +46,12 @@ export function takeoverStage(item: Handoff, joining: string | null, failed: str
   if (stage === 'Queued' && item.state === 'Waiting for staff' && item.history.some(event => event.kind === 'fallback')) return 'Failed or timed out'
   return stage
 }
+// One card per call, and no waiting card for a caller who has hung up, even if a snapshot is older than the hang-up.
+export function currentQueue(items: Handoff[], gone: Set<string>) {
+  const byCall = new Map<string, Handoff>()
+  for (const item of items) if (!byCall.has(item.call) || byCall.get(item.call)!.ended) byCall.set(item.call, item)
+  return [...byCall.values()].map(item => gone.has(item.call) ? {...item, ended: true} : item)
+}
 export function grantRoom(token: string) {
   try {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
@@ -101,6 +107,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
   const [revision, setRevision] = useState(0)
   const lastId = useRef('')
   const wakeQueue = useRef<() => void>(() => {})
+  const gone = useRef(new Set<string>())  // callers who hung up while waiting for staff
 
   // ---- booking and call-event stream (every desk) ----
   useEffect(() => {
@@ -123,6 +130,10 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
             })
           } else if (event === 'call') {
             const item: CallEvent = JSON.parse(data)
+            if (item.kind === 'handoff.failed' && item.detail.reason === 'call_closed') {
+              gone.current.add(item.call)
+              setHandoffs(old => old && currentQueue(old, gone.current))
+            }
             if (item.kind.startsWith('handoff.')) wakeQueue.current()
             setEvents(old => old.some(previous => previous.seq === item.seq) ? old : [...old, item].sort((a, b) => a.seq - b.seq).slice(-80))
           } else if (event === 'stream.reset') {
@@ -161,7 +172,7 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
         if (!response.ok) throw Error()
         const data = await response.json()
         if (!Array.isArray(data)) throw Error()
-        if (!stopped) { setHandoffs(data); setQueueStatus('') }
+        if (!stopped) { setHandoffs(currentQueue(data, gone.current)); setQueueStatus('') }
       } catch { if (!stopped) setQueueStatus('Staff queue offline. Check the backup desk. Any calls shown may be out of date.') }
       finally {
         running = false

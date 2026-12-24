@@ -3,7 +3,7 @@ import {T, type Lang} from './copy'
 
 export type Line = {id: string, text: string, who: string}
 
-const script = (text: string) => /[ऀ-ॿ]/.test(text) ? 'hi' : 'en'
+export const script = (text: string) => /[ऀ-ॿ]/.test(text) ? 'hi' : 'en'
 
 // The call in writing, as it happens: the caller on the right, the hospital on the left. For anyone who hears badly, has
 // a bad line, or wants to check a time that was just said. `live` is a sentence still being spoken.

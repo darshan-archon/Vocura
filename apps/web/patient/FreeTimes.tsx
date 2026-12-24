@@ -10,8 +10,9 @@ export type Times = {
 
 // The free times the caller is choosing from, shown while the receptionist offers them: the same public facts the
 // hospital's own booking page shows (doctor, department, times), never anything about other patients.
+// Without onPick, reception cannot take a tap, so the times are plain text to read and say.
 // Pressing a time says it to the receptionist. It never books: the receptionist still asks, and the caller still says yes.
-export default function FreeTimes({times, lang, onPick, disabled}: {times: Times, lang: Lang, onPick: (text: string) => void, disabled?: boolean}) {
+export default function FreeTimes({times, lang, onPick, disabled}: {times: Times, lang: Lang, onPick?: (text: string) => void, disabled?: boolean}) {
   const t = TIMES[lang]
   const days = [...new Set(times.slots.map(slotDate))]
   const wanted = times.day ? slotDay(times.day + 'T00:00', lang) : ''
@@ -27,13 +28,14 @@ export default function FreeTimes({times, lang, onPick, disabled}: {times: Times
         <ul>{times.slots.filter(s => slotDate(s) === day).map(slot => {
           const option = times.options.indexOf(slot)
           const offered = slot === times.offer
-          return <li key={slot}><button type="button" className={offered ? 'on' : option >= 0 ? 'opt' : ''} disabled={disabled} onClick={() => onPick(slotSaid(slot, lang))}>
-            <b className="num">{slotTime(slot, lang)}</b>
-            {offered && <small>{t.onOffer}</small>}
-          </button></li>
+          const look = offered ? 'on' : option >= 0 ? 'opt' : ''
+          const words = <><b className="num">{slotTime(slot, lang)}</b>{offered && <small>{t.onOffer}</small>}</>
+          return <li key={slot}>{onPick
+            ? <button type="button" className={look} disabled={disabled} onClick={() => onPick(slotSaid(slot, lang))}>{words}</button>
+            : <span className={'slot ' + look}>{words}</span>}</li>
         })}</ul>
       </div>)}
     </div> : <p className="times-none">{t.none}</p>}
-    {times.slots.length > 0 && <p className="times-hint"><Icon name="info"/>{times.offer ? (times.options.length > 1 ? t.hint : t.hintOne) : t.browse}</p>}
+    {times.slots.length > 0 && <p className="times-hint"><Icon name="info"/>{times.offer ? (times.options.length > 1 ? (onPick ? t.hint : t.hintSay) : t.hintOne) : onPick ? t.browse : t.browseSay}</p>}
   </section>
 }

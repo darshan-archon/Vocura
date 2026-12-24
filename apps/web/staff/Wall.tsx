@@ -21,17 +21,21 @@ export default function Wall() {
   const others = waitingOn(handoffs).filter(item => item.urgency !== 'Urgent')
   const time = now.toLocaleTimeString('en-IN', {timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit'})
 
+  const heading = waiting.length ? waiting.length + (waiting.length === 1 ? ' person needs' : ' people need') + ' help now' : 'Staff are connecting'
+  const reason = first?.state === 'Priority line pending' ? 'Waiting for a free priority line.' : waiting.length ? 'Answer at any reception desk.' : 'Not yet confirmed that they can hear each other.'
+
   return <div className={'wall' + (urgent.length ? ' red' : '')}>
+    <p className="sr" aria-live="assertive">{first && heading + '. ' + reason}</p>
     <header className="wall-top"><Brand sub="Urgent callers"/>
       <span className={'live-state ' + (queueStatus ? 'reconnecting' : live)}><span className="live-dot" aria-hidden="true"/>{queueStatus ? 'Queue unavailable' : live === 'live' ? 'Live' : 'Reconnecting'}</span>
       {!alerts.soundReady && alerts.sound && <button className="wall-sound"><Icon name="bell"/>Click once so this screen can ring</button>}
       <time className="num">{time}</time></header>
     <main className="wall-main">
       {queueStatus && <h2 role="alert">{queueStatus}</h2>}
-      {first ? <section className="wall-urgent" aria-live="assertive">
+      {first ? <section className="wall-urgent">
         <p className="wall-kicker"><Icon name="alert"/>{waiting.length ? 'Urgent caller waiting' : 'Checking staff connection'} <Ticker since={first.history[0]?.at}/></p>
-        <h1>{waiting.length ? waiting.length + (waiting.length === 1 ? ' person needs' : ' people need') + ' help now' : 'Staff are connecting'}</h1>
-        <p className="wall-reason">{first.state === 'Priority line pending' ? 'Waiting for a free priority line.' : waiting.length ? 'Answer at any reception desk.' : 'Not yet confirmed that they can hear each other.'}</p>
+        <h1>{heading}</h1>
+        <p className="wall-reason">{reason}</p>
         <Ladder item={first} phones={phones} privateScreen/>
       </section> : !queueStatus && <section className={'wall-calm' + (review ? ' review' : '')}>
         <span className="wall-ok" aria-hidden="true"><Icon name={review ? "clock" : "check"}/></span>

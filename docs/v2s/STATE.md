@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-24. **M0 to M5 are done.** The newest website from Charan's branch is in. M6 (natural conversation) is next. On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
+Updated 2026-12-24. **M0 to M5 and M7 are done.** The newest website from Charan's branch is in. M6 (natural conversation) is next. On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -42,23 +42,26 @@ Design: `docs/v2s/M3-DESIGN.md`. Results, review findings and limits: `docs/v2s/
 Every model call goes through `services/api/models.py` (`models.ask`). Results and limits: `docs/v2s/evidence/M4.md`. Notes: `docs/v2s/M4-WIRING.md`.
 
 ## Website
-The patient and staff pages follow the newest redesign on Charan's branch (`2fb5870`, 2026-12-24), by the owner's decision. Fetch that branch before website work, because it changes often. They were copied, and no branch was merged. Ours adds `/engineering`. The page also expects API parts that do not exist yet: `brief` on calls, the call `recap`, `/api/staff/times`, call-back on resolve, `/api/hospital/guide`, `understood`, `notes`, `playback` and `workflow` in the transcript, a `correction` action, and the worker listening to `vocura.ask` for tapped times. It works without them.
+The patient and staff pages follow the newest redesign on Charan's branch (`2fb5870`, 2026-12-24), by the owner's decision. Fetch that branch before website work, because it changes often. They were copied, and no branch was merged. Ours adds `/engineering`. M7 supplies the call briefs, recap, step times, call-back, notes and playback. Still missing in the API: `/api/hospital/guide`, `understood`, a `correction` action, and the worker listening to `vocura.ask` for tapped times. The browser checks open `apps/web/dist`, so run `npm run build` first.
 
 ## M5
 `services/voice/engine/{playback,interruption,session}.py`, connected to `worker.py`. Results, review findings and limits: `docs/v2s/evidence/M5.md`. Notes: `docs/v2s/M5-WIRING.md`. The 250 ms target for silence after an interruption is not met. Real calls: `tests/browser/voice-local.mjs [book|early|hindi|mixed|drop]`, run on Windows with `VOCURA_ISOLATED_URL=http://127.0.0.1:6173`.
 
 **Clock:** WSL's clock was measured jumping back about 1.7 s, twice in a minute. `_locked_turn` in `main.py` therefore saves every turn as later than the one before it. Do not order events or judge age by wall-clock time alone.
 
+## M7
+Results, review findings and limits: `docs/v2s/evidence/M7.md`. The design and wiring notes follow with the link fix. The control link is off (`V2S_CONTROL_PUSH=0`). It must stay off until a worker with a wrong clock can no longer lock out the live one, and a real socket has been tested. Live check: `tests/browser/live-supervision.mjs` with `TEST_WEB_URL=http://localhost:6173 TEST_LAB_API=vocura-v2s-api-1` and two staff logins.
+
 ## In progress by others (one writer per file)
 | Work | Files | Wiring notes |
 |---|---|---|
 | M6 conversation | `main.py`, `schema.sql`, `reception/`, `tests/benchmarks/` | `M6-DESIGN.md` |
-| M7 control stream and desk | `control_stream.py`, `control_client.py`, `apps/web` | `M7-WIRING.md` |
+| M7 follow-up, before the link can be switched on | `control_stream.py`, `control_client.py` | `M7-WIRING.md` |
 | Port from Charan's branch: urgent phrases, Hindi lines, redaction, handoff recovery | see notes | `PORT-WIRING.md` |
 | M8.1 simulated cloud speech | `engine/{speech_router,remote_speech,pauses}.py`, `sarvam_keys.py` | `M8-1-WIRING.md`. Built and reviewed. Not connected |
 | M9 simulated documents | `documents.py`, `document_store.py` | `M9-WIRING.md`. Built and reviewed. Not connected |
 
-Wiring into `main.py` and `schema.sql` waits for M6. M7's review found that connecting call briefs (section 7 of its notes) would hide callers who still need help. Fix that first.
+Wiring into `main.py` and `schema.sql` waits for M6.
 
 ## Testing while others work
 - Quick checks: `bash tests/v2s/try.sh <lane> api|voice|bench ...` in WSL. It builds nothing.
@@ -67,7 +70,7 @@ Wiring into `main.py` and `schema.sql` waits for M6. M7's review found that conn
 
 ## Next step
 1. M6: find why the model times out (35 of 68 practice checks passed, 56 timeouts), then compare with the old engine, review, commit, push.
-2. Connect M7, the port, M8.1 (off) and M9 (off), each with its own review and commit.
+2. Connect the port, M8.1 (off) and M9 (off), each with its own review and commit.
 3. M8 with simulated outside services only.
 
 ## Known limits

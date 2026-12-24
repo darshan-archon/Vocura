@@ -75,6 +75,7 @@ export default function Patient() {
   const [waitingAccess, setWaitingAccess] = useState<Access | null>(null)
   const [attempt, setAttempt] = useState<string>()
   const [verificationPaused, setVerificationPaused] = useState(false)
+  const [taps, setTaps] = useState(false)  // reception has said that it takes tapped words (docs/v2s/M7-WIRING.md)
   const [correction, setCorrection] = useState<{id: string, mode: 'review' | 'withdraw' | 'noted'}>()
   const [confirmed, setConfirmed] = useState(false)
   const [notice, setNotice] = useState('')
@@ -178,7 +179,7 @@ export default function Patient() {
   function reset(message: string) {
     cleanup.current = null
     setVerificationPaused(false)
-    setCorrection(undefined); setObserved(false); setMuted(false)
+    setCorrection(undefined); setObserved(false); setMuted(false); setTaps(false)
     setUrgentNotice(''); setWaitingAccess(null); setConfirmed(false); setAttempt(undefined); setStatusLost(false)
     setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setQueue(null); setStatus(message)
   }
@@ -197,6 +198,10 @@ export default function Patient() {
     room.on(RoomEvent.ParticipantConnected, syncObservers)
     room.on(RoomEvent.ParticipantDisconnected, syncObservers)
     room.on(RoomEvent.Reconnected, syncObservers)
+    const syncTaps = () => current.current === room && setTaps([...room.remoteParticipants.values()].some(p =>
+      p.isAgent && p.attributes['vocura.ask'] === '1'))
+    for (const event of [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.Reconnected,
+      RoomEvent.ParticipantAttributesChanged] as const) room.on(event, syncTaps)
     setObserved(false)
     setActive(true); setTransfer(''); setHistory([]); setCaption(null); setStatus('Joining reception…')
     room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
@@ -294,7 +299,7 @@ export default function Patient() {
       try { await room.localParticipant.setMicrophoneEnabled(true) }
       catch { setNotice(lang === 'hi' ? 'माइक उपलब्ध नहीं है। इसी कॉल पर लिखें।' : 'Microphone unavailable. You can type on this call.') }
       if (current.current !== room) { await room.disconnect(); return }
-      syncObservers()
+      syncObservers(); syncTaps()
       markLinked(call)
       setAccess({call, secret: close_secret})
       setStatus('Microphone on · connected to room')
@@ -358,7 +363,7 @@ export default function Patient() {
     const timer = setTimeout(() => setVoiceDelayed(true), 10000)
     return () => clearTimeout(timer)
   }, [noAgent])
-  const [headline, helper] = statusLost && active
+  const shown = statusLost && active
     ? (lang === 'hi' ? ['कॉल की स्थिति जाँच रहे हैं', 'लाइन पर रहें। हम फिर से जाँच कर रहे हैं।']
       : ['Checking call status', 'Stay on the line while we reconnect to reception.'])
     : noAgent && voiceDelayed
@@ -382,12 +387,17 @@ export default function Patient() {
     : !confirmed && state === 'staff-on'
     ? (lang === 'hi' ? ['आवाज़ जाँच रहे हैं', 'क्या आपको स्टाफ सुनाई दे रहा है?'] : ['Checking audio', 'Can you hear the staff member?'])
     : failure ? [t.failed, failure] : deaf && connected && (state === 'listening' || state === 'speaking') ? t.deaf : muted && connected && state === 'listening' ? t.muted : queue ? [t.waitTitle, t.waitLine(queue.position, queue.minutes)] : STATE[lang][state]
+  const [headline, helper] = shown
+  // Spoken by a screen reader. The turns of the talk itself are not: the caller hears those on the line.
+  const spoken = [statusLost || (shown === STATE[lang][state] && !transfer) ? '' : [headline, helper].filter(Boolean).join('. '),
+    active && observed ? t.observer : '', notice]
   const staffNote = statusLost ? '' : transfer === 'Resolved' || STAFF_ON.has(transfer) ? headline
     : STAFF_WAIT.has(transfer) ? transferText(lang, transfer) : ''
   // Pressing a suggestion is the caller's own turn: reception hears it as if they had said it, and answers aloud.
   function ask(text: string) {
     const room = current.current
     if (!room) { void start(text); return }
+    if (!taps) { setNotice(t.sayIt(text)); return }
     void room.localParticipant.publishData(new TextEncoder().encode(text), {reliable: true, topic: 'vocura.ask'})
       .then(() => { if (current.current === room) setHistory(old => [...old, {id: crypto.randomUUID(), who: 'you', text}]) })
       .catch(() => setNotice(lang === 'hi' ? 'यह भेजा नहीं जा सका। बोलकर या लिखकर बताएँ।' : 'That couldn’t be sent. Say it or type it instead.'))
@@ -409,14 +419,23 @@ export default function Patient() {
   const unspoken = connected && !transfer && !live && !history.some(line => line.who === 'you')
   const visited = Boolean(progress?.booking || progress?.earlier?.length || progress?.change?.changedTo)
   const showRecap = status === 'Call ended' && !active && (visited || history.length > 0 || Boolean(recap?.staff) || closure !== 'idle')
+  // The start page and the call replace each other. A focus that this removed moves to what took its place.
+  const wasActive = useRef<boolean | null>(null)
+  useEffect(() => {
+    const swapped = wasActive.current !== null && wasActive.current !== active
+    if (active || swapped) wasActive.current = active
+    if (wasActive.current === null || document.activeElement !== document.body) return
+    document.querySelector<HTMLElement>(active ? '.call .headline' : '.recap h2, #start-voice')?.focus({preventScroll: active || !swapped})
+  }, [active, showRecap])
   const warnings = <>
-    {notice && <p className="notice" role="status">{notice}</p>}
+    {notice && <p className="notice">{notice}</p>}
     {statusLost && <p className="notice warn" role="alert">{lang === 'hi' ? 'ताज़ा स्थिति नहीं मिल रही। यहाँ दिख रही जानकारी पुरानी हो सकती है।' : 'We can’t get updates right now. What you see here may be out of date.'}</p>}
     {offline && <p className="notice warn">{lang === 'hi' ? 'अस्पताल से संपर्क जाँच नहीं पाए।' : 'We couldn’t reach the hospital system.'}</p>}
     {active && urgentNotice && <p className="notice bad" role="alert"><Icon name="alert"/>{urgentNotice}</p>}
   </>
 
   return <div className={'pt ' + (active ? 'on-call' : 'is-home')} lang={lang}>
+    <div className="sr" role="status" aria-atomic="false">{spoken.map((text, i) => <p key={i}>{text}</p>)}</div>
     <a className="skip" href="#call">{lang === 'hi' ? 'कॉल पर जाएँ' : 'Skip to the call'}</a>
     <aside className="emergency-band" aria-label={t.emergencyCall}><Icon name="alert"/><p>{t.emergency999} <a href="tel:112">{t.emergencyCall}</a> <span>{t.emergencyOr}</span></p></aside>
     <header className="pt-top">
@@ -437,9 +456,9 @@ export default function Patient() {
       <section className={'call s-' + (muted && connected && state === 'listening' ? 'muted' : state)} id="call" aria-label={lang === 'hi' ? 'वॉइस कॉल' : 'Voice call'}>
         <VoiceTrace state={state} getLevel={getLevel}/>
         <div className="line-state">
-          <p className="headline" role="status" aria-live="polite">{headline}</p>
+          <p className="headline" tabIndex={-1}>{headline}</p>
           {helper && <p className="helper">{helper}</p>}
-          {observed && <p className="tag staff" role="status"><Icon name="ear"/>{t.observer}</p>}
+          {observed && <p className="tag staff"><Icon name="ear"/>{t.observer}</p>}
         </div>
         <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
           <div className="call-more" ref={setControls}/>
@@ -449,7 +468,7 @@ export default function Patient() {
       </section>
 
       <aside className="side">
-        {!statusLost && progress?.times && <FreeTimes times={progress.times} lang={lang} onPick={ask} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
+        {!statusLost && progress?.times && <FreeTimes times={progress.times} lang={lang} onPick={taps ? ask : undefined} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
         {statusLost ? <p className="notice warn">{lang === 'hi'
           ? 'अपॉइंटमेंट की ताज़ा जानकारी अभी उपलब्ध नहीं है।'
           : 'Your appointment details will come back once the hospital confirms them.'}</p>
@@ -459,7 +478,7 @@ export default function Patient() {
       <section className="talkbox" aria-label={t.conversation}>
         {warnings}
         {connected && <Conversation lines={history} live={live} lang={lang}/>}
-        {unspoken && <Asks title={t.sayTitle} lines={t.say} onAsk={ask} disabled={state !== 'listening' && state !== 'speaking'}/>}
+        {unspoken && <Asks title={taps ? t.sayTitle : t.sayOnly} lines={t.say} onAsk={taps ? ask : undefined} disabled={state !== 'listening' && state !== 'speaking'}/>}
         {current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'} controls={controls}
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
           onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
@@ -477,7 +496,7 @@ export default function Patient() {
           <div className="hero-text">
             <h1>{t.title(hospitalName)}</h1>
             <p className="lede">{t.lede}</p>
-            {!showRecap && <p className={failure ? 'headline' : 'headline sr'} role="status" aria-live="polite">{headline}</p>}
+            {!showRecap && <p className={failure ? 'headline' : 'headline sr'}>{headline}</p>}
             {failure && <p className="helper">{helper}</p>}
             {warnings}
             <button id="start-voice" className="btn call-start" onClick={() => void start()}><span className="call-icon"><Icon name="phone"/></span>{ended ? t.again : t.start}</button>

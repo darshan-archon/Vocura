@@ -62,7 +62,7 @@ try {
   assert.deepEqual(await languages.getByRole('radio').evaluateAll(list => list.map(x => x.value)), ['en-IN', 'hi-IN'])
   assert.equal(await page.getByRole('radio', {name: 'English'}).isChecked(), true)
   assert.equal(await page.getByRole('button', {name: 'Call reception'}).count(), 1)
-  assert.equal(await page.getByRole('status').first().textContent(), 'Ready when you are')
+  assert.equal(await page.locator('.headline').textContent(), 'Ready when you are')
   // Before a call: what the line can do with something to say for each, what to keep ready, that the receptionist
   // is automated, and that this line is not for emergencies.
   assert.ok(await page.getByRole('region', {name: 'What do you need?'}).getByRole('button').count() >= 4)
@@ -79,12 +79,17 @@ try {
   await page.getByRole('heading', {level: 1, name: 'निवारा अस्पताल से बात करें'}).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'hi')
   assert.equal(await page.getByRole('button', {name: 'रिसेप्शन को कॉल करें'}).count(), 1)
-  assert.equal(await page.getByRole('status').first().textContent(), 'जब चाहें, शुरू करें')
+  assert.equal(await page.locator('.headline').textContent(), 'जब चाहें, शुरू करें')
   assert.match(await page.locator('.emergency-band').textContent(), /112/)
   await page.setViewportSize({width:320,height:568})
   await page.evaluate(() => document.fonts.ready)
   const startBox = await page.locator('#start-voice').boundingBox()
   assert.ok(startBox && startBox.y + startBox.height <= 568, 'Hindi call action fits on a small phone')
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height: 700})
+    await page.locator('.emergency-band').getByText('इमरजेंसी विभाग').waitFor({timeout: 3000})
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll at ' + width)
+  }
   await page.setViewportSize({width:1440,height:900})
   await page.getByText('English', {exact: true}).click()
   await page.getByRole('heading', {level: 1, name: 'Talk to Nivara Hospital'}).waitFor()
@@ -115,13 +120,17 @@ try {
     await line.goto(server.resolvedUrls.local[0])
     await line.getByRole('button', {name: 'Call reception'}).click()
     await line.getByText('You’re in the queue').first().waitFor()
+    const focused = () => line.evaluate(() => document.activeElement.id || document.activeElement.className || document.activeElement.tagName)
+    assert.equal(await focused(), 'headline', 'the keyboard follows into the call')
     assert.match(await line.locator('.helper').textContent(), /number 2 in line, about 3 minutes/)
+    assert.match(await line.getByRole('status').first().textContent(), /in the queue.*number 2 in line/)
     assert.match(await line.locator('.emergency-band').textContent(), /call 112/i)
     assert.equal(await line.getByRole('button', {name: 'Leave the queue'}).count(), 1)
-    await line.getByText(/number 1 in line, about 1 minute\./).waitFor({timeout: 8000})
+    await line.locator('.helper').getByText(/number 1 in line, about 1 minute\./).waitFor({timeout: 8000})
     if (shots) await line.screenshot({path: shots + '/caller-waiting-1440.png'})
-    await line.getByText('The lines are still busy. Try again in a few minutes.').waitFor({timeout: 8000})
+    await line.getByText('The lines are still busy. Try again in a few minutes.').last().waitFor({timeout: 8000})
     assert.equal(await line.getByRole('button', {name: /Call (again|reception)/}).count(), 1, 'can try again')
+    assert.equal(await focused(), 'start-voice', 'and back out of it')
     await line.close()
     console.log('PASS: waiting in line shows the place, the wait, 112, and a clear end when lines stay busy')
   }
@@ -164,6 +173,14 @@ try {
     assert.match(await times.locator('.times-hint').textContent(), /say, or tap, the one/)
     assert.equal(await call.locator('.slip-offer').count(), 1, 'the slip shows the time on offer too')
     if (shots) await call.screenshot({path: shots + '/caller-times-1440.png'})
+
+    // Reception that has not said it takes taps: the same times as plain text, and no word of tapping.
+    for (const lang of ['en', 'hi']) {
+      await call.evaluate(p => window.show(p), {times: {...base, slots, offer: slots[0], options: slots.slice(0, 3)}, progress, lang, taps: false})
+      await call.locator('.times span.slot').first().waitFor()
+      assert.equal(await call.locator('.times button').count(), 0, 'a tap that nobody hears is not offered')
+      assert.doesNotMatch(await call.locator('.times').textContent(), /\btap\b|दबाएँ/)
+    }
 
     // The day asked for is full: the note explains the waiting list, and the slip shows it once booked.
     await call.evaluate(p => window.show(p), {times: {...base, day: '2026-12-19', full: true, slots: slots.slice(3), offer: slots[3], options: [slots[3]]}, progress})

@@ -20,7 +20,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from reception import events, memory_manager, recovery, reducer, state
+from reception import control_stream, events, memory_manager, recovery, reducer, state
 
 
 def engine():
@@ -251,6 +251,9 @@ def _record(db, call, turn_id, typed=False, interrupted=False, unknown=None, dig
     at, digest = facts["at"] or facts["now"] - timedelta(seconds=took), facts["digest"] or digest
     operation = _operation(facts, unknown, before["offer"])
     batch = _Batch(call, turn_id, before, facts["now"])
+    owner = control_stream.epoch(db, call)
+    if owner > before["epoch"]:
+        batch.add("owner.changed", epoch=owner)
     if str(event_id(call, "turn.submitted", turn_id)) in before["seen"]:
         if operation:  # delivered again: only an outcome that was unknown can be news
             _settle(batch, operation[1])

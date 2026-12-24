@@ -7,13 +7,14 @@ import './styles/patient.css'
 import './styles/staff.css'
 import './styles/desk.css'
 import Patient from './patient/Patient'
-import {lazy, Suspense} from 'react'
+import {lazy, Suspense, useEffect} from 'react'
 const STAFF_PAGES: Record<string, 'desk' | 'wall' | 'timing'> = {'/staff': 'desk', '/wall': 'wall', '/engineering': 'timing'}
 const Staff = lazy(() => import('./staff/Console'))
 import {Brand, Icon} from './ui/Icons'
 import {applyTextSize, savedTextSize} from './ui/TextSize'
 
 function NotFound() {
+  useEffect(() => { document.title = 'Page not found · Vocura' }, [])
   return <main className="missing">
     <Brand/>
     <h1>This page does not exist</h1>

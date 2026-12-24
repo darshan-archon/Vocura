@@ -15,6 +15,7 @@ from livekit.plugins import sarvam, silero
 
 import sarvam_keys
 from engine import speech_router
+from engine.control_client import Control, dialer
 from engine.session import Session
 from engine.tracing import Reporter, TurnTimer, metrics_of, trace_id
 from room_roles import room_role
@@ -43,6 +44,8 @@ CUT_OFF = ("Sorry, I was cut off. Please say that again.", "माफ़ की�
 PLAYBACK = os.getenv("V2S_PLAYBACK") or "phrases"
 if PLAYBACK not in ("phrases", "whole"):
     raise ValueError("V2S_PLAYBACK must be phrases or whole")
+CONTROL_PUSH = os.getenv("V2S_CONTROL_PUSH") == "1"
+CONTROL_CHECK = 10  # seconds between polls while the control link works
 
 # LiveKit reserves a share of the available load per idle process while it
 # dispatches a job. With one warm process simultaneous rooms can go unanswered.
@@ -199,6 +202,7 @@ class Receptionist(Agent):
         self.pause_detector = vad
         self.hindi = language == "hi-IN"
         self.monitor_task = None
+        self.control = self.control_task = None
         self.transfer_phase = None
         self.media_paused = False
         self.takeovers = 0
@@ -548,12 +552,44 @@ class Receptionist(Agent):
             else:
                 self.prompt("स्टाफ का एक सदस्य बातचीत में शामिल हुआ है।" if self.hindi else "A staff member has joined the conversation.", notice=True)
 
+    def follow_control(self, started, leave):
+        """Let the API push control changes. leave() ends this job once a newer worker has the call."""
+        self.control = Control(dialer("http://api:8000", self.room.name, os.environ["SERVICE_TOKEN"]),
+                               self.control_changed, self.control_lost, lambda: self.control_replaced(leave), started=started)
+        self.control_task = asyncio.create_task(self.control.run())
+
+    def control_changed(self, facts, epoch, revision):
+        validated_transfer(facts)
+        if not self.v2.epoch:
+            self.v2.epoch = epoch  # this worker's own number, not a change of owner: the greeting may be playing
+        self.update_transfer(facts["phase"], epoch)
+        self.set_language(facts.get("language"))
+        self.apply_privacy(facts)
+        self.transfer_known = True
+
+    def control_lost(self):
+        self.transfer_known = False  # until the next poll
+
+    def control_replaced(self, leave):
+        """Two receptionists must never answer one caller: this one is silent for good."""
+        if self.monitor_task:
+            self.monitor_task.cancel()
+        self.transfer_known = False
+        self.suspend_reception()
+        self.v2.closed = True
+        self.v2.playback.stop(hard=True)  # also a notice
+        leave()
+
+    def service_headers(self):
+        return {"X-Service-Token": os.environ["SERVICE_TOKEN"], **(self.control.identity if self.control else {})}
+
     async def monitor_transfer(self,greeting):
         """greeting(first_time, welcome) builds the opening line from what the API knows about this caller."""
         last = line = None  # the latest state dealt with, and the announcement of it if there was one
         retries = 0
         first_status = True
         unavailable = False
+        asked = 0.0
         messages = {
             "Staff accepted": ("A staff member has accepted and is connecting.", "कर्मचारी ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
             "Accepted": ("A staff member has accepted and is connecting.", "कर्मचारी ने अनुरोध स्वीकार किया है और जुड़ रहे हैं।"),
@@ -565,8 +601,16 @@ class Receptionist(Agent):
         url = f"http://api:8000/internal/calls/{self.room.name}/transfer"
         async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS) as client:
             while True:
+                if (self.control and self.control.connected and not first_status and not unavailable
+                        and time.monotonic() - asked < CONTROL_CHECK):
+                    data = self.control.facts  # applied when it was pushed
+                    self.update_transfer(data["phase"])  # a staff microphone may have gone since
+                    self.say_again()
+                    last, line, retries = self.announce_transfer(data["status"], last, line, retries, messages)
+                    await asyncio.sleep(2)
+                    continue
                 try:
-                    revision = self.language_revision
+                    revision, pushed = self.language_revision, self.control and self.control.revision
                     response = await client.get(url, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
                     response.raise_for_status()
                     data = response.json()
@@ -579,6 +623,11 @@ class Receptionist(Agent):
                     self.say_again()
                     await asyncio.sleep(2)
                     continue
+                if self.control and self.control.revision != pushed:
+                    continue  # a change was pushed after this answer was asked for
+                asked = time.monotonic()
+                if self.control:
+                    self.control.polled(data)
                 if unavailable:
                     logging.info("Transfer monitoring restored")
                     unavailable = False
@@ -604,19 +653,21 @@ class Receptionist(Agent):
                 first_status = opened is not None and opened.response is None  # not connected yet: try again
                 if opened and opened.response and (opened.kind == URGENT or not self.owed):
                     self.owe(opened)
-                # An urgent request starts open to every desk; the reply already told the caller staff are coming.
-                opening = state == "Waiting for staff" and last in (None, "Queued")
-                # The connection dropped while it played, or it could not be synthesised.
-                lost = line is not None and line.status == "unknown" and retries < REPEATS
-                if (state != last or lost) and state in messages and not opening and not self.takeover_mic():
-                    if said := self.prompt(messages[state][int(self.hindi)], notice=True):
-                        retries = retries + 1 if state == last else 0
-                        last, line = state, said
-                elif state != last:
-                    last, line = state, None
+                last, line, retries = self.announce_transfer(state, last, line, retries, messages)
                 await asyncio.sleep(2)
 
-    def update_transfer(self,phase):
+    def announce_transfer(self, state, last, line, retries, messages):
+        """Say a new state once. -> the latest state dealt with, its announcement if any, and how often it was repeated."""
+        # An urgent request starts open to every desk; the reply already told the caller staff are coming.
+        opening = state == "Waiting for staff" and last in (None, "Queued")
+        # The connection dropped while it played, or it could not be synthesised.
+        lost = line is not None and line.status == "unknown" and retries < REPEATS
+        if (state != last or lost) and state in messages and not opening and not self.takeover_mic():
+            said = self.prompt(messages[state][int(self.hindi)], notice=True)
+            return (state, said, retries + 1 if state == last else 0) if said else (last, line, retries)
+        return (state, None, retries) if state != last else (last, line, retries)
+
+    def update_transfer(self, phase, epoch=None):
         self.transfer_phase = phase
         if phase in ("checking_audio", "connected", "connection_lost", "resolved"):
             self.suspend_reception()
@@ -624,7 +675,7 @@ class Receptionist(Agent):
         if back:
             self.session.input.set_audio_enabled(True)
             self.media_paused = False
-        self.v2.snapshot(0, muted=self.human_in_control())  # the epoch stays 0 until the API sends one
+        self.v2.snapshot(self.v2.epoch if epoch is None else epoch, muted=self.human_in_control())
         if back:
             self.prompt("इंतज़ार के लिए धन्यवाद, मैं फिर से आपके साथ हूँ।" if self.hindi else "Thank you for waiting. I'm back with you.")
         if self.v2.ready:
@@ -643,11 +694,14 @@ class Receptionist(Agent):
     async def report_timing(self, body):
         async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
             result = await client.post(f"http://api:8000/internal/calls/{self.room.name}/timing",
-                                       headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]}, json=body)
+                                       headers=self.service_headers(), json=body)
             result.raise_for_status()
 
     async def shutdown(self):
         self.transfer_known = False
+        if self.control_task:
+            self.control_task.cancel()
+            await asyncio.gather(self.control_task, return_exceptions=True)
         await self.v2.close()
         if self.blank_timer:
             self.blank_timer.cancel()
@@ -690,7 +744,7 @@ class Receptionist(Agent):
         clock = TurnTimer(body["turn_id"], new_message)
         spoken = None
         number = self.turn_count
-        headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
+        headers = self.service_headers()
         # An old response cannot re-enter a call even after explicit hand-back.
         before = self.takeovers
         epoch = self.speech_epoch
@@ -768,6 +822,7 @@ def room_options(identity):
 
 @server.rtc_session()
 async def entry(ctx: agents.JobContext):
+    started = round(time.time() * 1000)
     await ctx.connect()
     patient = await ctx.wait_for_participant(identity="demo-" + ctx.room.name)
     phone = patient.metadata.startswith("phone:")
@@ -887,6 +942,8 @@ async def entry(ctx: agents.JobContext):
         # The final question gives callers a clear cue to speak.
         return f"{intro} {staff}{tone} {ask}"
     receptionist.monitor_task = asyncio.create_task(receptionist.monitor_transfer(greeting))
+    if CONTROL_PUSH:
+        receptionist.follow_control(started, lambda: ctx.shutdown("a newer worker has the call"))
 
 
 if __name__ == "__main__":

@@ -99,6 +99,7 @@ services:
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
       MAX_ACTIVE_CALLS: ${MAX_ACTIVE_CALLS:-12}
       MODEL_CONCURRENCY: ${MODEL_CONCURRENCY:-2}
+      V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
       MODEL_WAIT_SECONDS: ${MODEL_WAIT_SECONDS:-4}
       MODEL_TURN_SECONDS: ${MODEL_TURN_SECONDS:-14}
       MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-8}
@@ -106,7 +107,7 @@ services:
       HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
       # Optional: an ntfy topic address (https://ntfy.sh/<private-topic>) to push urgent-caller alerts to phones.
       PAGER_URL: ${PAGER_URL:-}
-    command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000"]
+    command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000 --ws-max-size 4096 --ws-max-queue 8"]
     restart: unless-stopped
     healthcheck:
       test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
@@ -162,6 +163,7 @@ services:
       VOCURA_FREE_STT_DB: /speech-budget/usage.sqlite3
       VOCURA_VOICE_IDLE: ${VOCURA_VOICE_IDLE:-1}
       V2S_PLAYBACK: ${V2S_PLAYBACK:-phrases}
+      V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
       # Each room has its own process. Leave CPU time for LiveKit and other rooms.
       OMP_NUM_THREADS: "2"
       OMP_WAIT_POLICY: PASSIVE

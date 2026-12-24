@@ -179,7 +179,7 @@ a.btn { text-decoration: none; }
 
 /* ---------- your own call ---------- */
 .dock { grid-area: dock; }
-.dock:not(:empty) { padding: 10px clamp(20px, 2.6vw, 44px) 14px; }
+.dock:has(> div) { padding: 10px clamp(20px, 2.6vw, 44px) 14px; }
 .dock-error { margin: 0 0 10px; background: var(--sindoor-wash); color: var(--sindoor-ink); }
 .dock-error p { flex: 1; }
 .dock-bar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 18px; border-radius: 20px; background: var(--staff); color: #fff; }
@@ -225,11 +225,19 @@ a.btn { text-decoration: none; }
 .tl b { font-weight: 600; }
 .tl p { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--ink-2); font-size: var(--t-xs); }
 
+.hcard-known:empty { display: none; }
+.tl-actions { margin-top: 18px; }
+.tl-actions h3 { font-size: var(--t-sm); font-weight: 650; margin-bottom: 6px; }
+.tl-actions ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tl-actions li { display: grid; grid-template-columns: 6.6rem 1fr; gap: 2px 14px; }
+.tl-actions time { color: var(--ink-3); }
+.tl-actions .tag { grid-column: 2; justify-self: start; height: auto; min-height: 24px; white-space: normal; }
+
 /* ---------- wall screen ---------- */
 .wall { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--paper); }
 .wall-top { display: flex; align-items: center; gap: 24px; padding: 24px 40px; }
 .wall-top time { margin-left: auto; font-size: 2.4rem; font-weight: 700; }
-.wall-sound { display: inline-flex; gap: 10px; align-items: center; min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--r-pill); background: var(--marigold); font-weight: 650; cursor: pointer; }
+.wall-sound { display: inline-flex; gap: 10px; align-items: center; min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--r-pill); background: var(--marigold); color: var(--ink); font-weight: 650; cursor: pointer; }
 .wall-main { display: grid; place-content: center; justify-items: center; gap: 24px; padding: 24px 40px; text-align: center; }
 .wall-main h1 { font-size: clamp(2.6rem, 7vw, 6.4rem); font-weight: 700; line-height: 1.02; }
 .wall-main p { font-size: clamp(1.2rem, 2.2vw, 2rem); }
@@ -267,7 +275,7 @@ a.btn { text-decoration: none; }
   .account-flag { left: 28px; top: 2px; }
   .account-menu { left: auto; right: 0; top: calc(100% + 8px); bottom: auto; width: min(288px, 88vw); }
   .console .stage { padding: 20px 16px 44px; }
-  .dock:not(:empty) { padding: 8px 12px 12px; }
+  .dock:has(> div) { padding: 8px 12px 12px; }
 }
 @media (max-width: 620px) {
   .conn:not(.bad) .conn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

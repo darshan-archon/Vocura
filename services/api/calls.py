@@ -11,7 +11,9 @@ Calls before transcripts were kept show the steps only.
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import call_summary
 import callers
+import journey
 from hindi import localize
 from redact import spoken_back
 from staff_stream import SHOWN, visible
@@ -141,8 +143,8 @@ def outcome(kinds, handoff):
     return "No request", "quiet"
 
 
-def history(db, day=None, patient=None, limit=200, offset=0):
-    """Calls, newest first: on one India-time day, or for one hospital patient."""
+def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
+    """Calls, newest first: on one India-time day, or for one hospital patient. Counting does not need the summaries."""
     # A caller who gave up waiting for a free line never reached reception (call_queue.py): not a call here.
     where, params = ["c.opened_at IS NOT NULL", """NOT EXISTS (SELECT 1 FROM call_queue q
         WHERE q.call_id=c.id AND q.admitted_at IS NULL)"""], {"limit": limit,"offset":offset}
@@ -166,6 +168,7 @@ def history(db, day=None, patient=None, limit=200, offset=0):
         FROM calls c LEFT JOIN handoffs h ON h.call_id=c.id
         WHERE {' AND '.join(where)} ORDER BY c.opened_at DESC,c.id DESC LIMIT %(limit)s OFFSET %(offset)s""", params).fetchall()
     who = callers.names([r[0] for r in rows])
+    told = call_summary.summaries(db, [r[0] for r in rows]) if summed else {}
     items = []
     for (call, opened, closed, language, channel, handed, urgent, accepted, joined, ended, resolved, reason,
          kinds, operations, first, turns, instant, ms) in rows:
@@ -190,12 +193,15 @@ def history(db, day=None, patient=None, limit=200, offset=0):
             "handledBy": accepted or ("Staff" if joined else "Vocura"),
             "reason": STAFF_REASONS.get(reason, reason) if handed else None,
             "turns": turns, "instant": instant, "ms": int(ms) if ms is not None else None})
+        if call in told:
+            items[-1] |= {"summary": told[call]["line"], "todo": told[call]["next"]["todo"],
+                          **{key: told[call][key] for key in ("wanted", "did", "next", "now")}}
     return items
 
 
 def today(db):
     """Today's totals and calls by hour, India time."""
-    items = history(db, limit=None)
+    items = history(db, limit=None, summed=False)
     by_hour = {}
     for item in items:
         hour = datetime.fromisoformat(item["at"]).astimezone(INDIA).hour
@@ -250,8 +256,9 @@ def transcript(db, call):
         return None
     opened, closed, language, channel = head
     hindi = language == "hi-IN"
-    lines = []
-    for at, said, reply, decided, ms in db.execute("""SELECT at, said, reply, decided_by, ms FROM turns
+    stored = journey.rows(db, call)
+    lines, heard = [], journey.heard(stored)
+    for turn, at, said, reply, decided, ms in db.execute("""SELECT turn_id::text, at, said, reply, decided_by, ms FROM turns
             WHERE call_id=%s AND said IS NOT NULL ORDER BY at""", (call,)):
         # A turn's time is when the caller finished speaking; Vocura answered `ms` later, after any steps it took.
         if said:
@@ -259,7 +266,8 @@ def transcript(db, call):
         if reply:
             lines.append({"at": (at + timedelta(milliseconds=ms or 0)).isoformat(), "who": "vocura",
                           "text": spoken_back(localize(reply) if hindi else reply), "english": spoken_back(reply) if hindi else None,
-                          "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at})
+                          "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at,
+                          **({"playback": heard[turn]} if turn in heard else {})})
     events = db.execute("""SELECT seq, call_id, kind, at, data FROM call_events WHERE call_id=%s AND kind=ANY(%s)
         ORDER BY seq""", (call, list(SHOWN))).fetchall()
     for row in events:
@@ -281,6 +289,8 @@ def transcript(db, call):
             at = max([at] + [shown for shown in steps if asked <= shown < ends])
         return (at, {"caller": 0, "step": 1, "vocura": 2}[line["who"]])
     lines.sort(key=placed)
+    extra = {"notes": journey.notes(db, call), "actions": journey.actions(stored)}
     return {"call": str(call), "at": opened.isoformat() if opened else None, "endedAt": closed.isoformat() if closed else None,
             "language": "hi" if hindi else "en", "channel": channel, "patient": callers.names([str(call)]).get(str(call)),
-            "recorded": any(line["who"] == "caller" for line in lines), "lines": lines}
+            "recorded": any(line["who"] == "caller" for line in lines), "lines": lines,
+            "summary": call_summary.summaries(db, [call])[str(call)], **{key: value for key, value in extra.items() if value}}

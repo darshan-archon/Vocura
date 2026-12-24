@@ -106,7 +106,7 @@ export default function Identify({callAccess, voiceMode, hindi}: {callAccess: Ca
         <small>{ticket?.state === 'verified' ? (hindi ? 'पहचान सत्यापित' : 'Identity verified') : hindi ? 'रिकॉर्ड खोजें या नया पंजीकरण करें' : 'Find your record or register, then confirm with a code'}</small></span>
       <Icon name="down" className="chev"/>
     </button></h2>
-    {open && <div className="identify-body" id="identify-body">
+    {open && <div className="identify-body" id="identify-body" lang="en">
       <ol className="mini-steps" aria-label="Progress">
         {['Your details', 'Code', 'Verified'].map((label, i) => <li key={label} className={i + 1 < stepOf ? 'done' : i + 1 === stepOf ? 'now' : ''} aria-current={i + 1 === stepOf ? 'step' : undefined}>{label}</li>)}
       </ol>

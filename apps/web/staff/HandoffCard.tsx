@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {clock, elapsed} from '../lib/time'
 import {personName} from '../lib/auth'
+import {script} from '../patient/Conversation'
 import {useLive, type Handoff} from './data'
 import {CallBrief, Lang, Person} from './parts'
 import {whyStaff} from './words'
@@ -100,7 +101,7 @@ export default function HandoffCard({item, compact, phones = null, record}: {ite
       {correction && <p role="status" className="hcard-summary"><strong>The caller corrected this:</strong> {correction}</p>}
       {item.summary && item.summary !== item.reason && !ROUTINE.test(item.summary) && <p className="hcard-summary">{item.summary}</p>}
       <div className="hcard-known"><CallBrief brief={item.brief} now={false}/>
-        {said.length > 0 ? <ol className="hcard-said" aria-label="What they last said">{said.map((line, i) => <li key={i}>“{line}”</li>)}</ol>
+        {said.length > 0 ? <ol className="hcard-said" aria-label="What they last said">{said.map((line, i) => <li key={i} lang={script(line)}>“{line}”</li>)}</ol>
           : urgent && <p>Nothing they said could be shown. Ask the caller directly.</p>}</div>
       {acceptable && <div className="hcard-acts">
         <button className={'btn ' + (urgent ? 'danger lg' : 'primary')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and talk</button>

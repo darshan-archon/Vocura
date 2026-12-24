@@ -14,6 +14,7 @@ export default function Microphone({room, hindi, listening}: {room: Room, hindi:
   const [open, setOpen] = useState(false)
   const meter = useRef<HTMLSpanElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let active = true
@@ -78,13 +79,13 @@ export default function Microphone({room, hindi, listening}: {room: Room, hindi:
     }
   }
   const selected = track?.getSettings().deviceId
-  return <div className="mic" ref={wrap} onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
-    <button type="button" className={'mic-btn' + (silent ? ' silent' : '')} aria-expanded={open} aria-controls="mic-pop"
+  return <div className="mic" ref={wrap} onKeyDown={event => { if (event.key === 'Escape' && open) { setOpen(false); toggle.current?.focus() } }}>
+    <button ref={toggle} type="button" className={'mic-btn' + (silent ? ' silent' : '')} aria-expanded={open} aria-controls="mic-pop"
       aria-label={(hindi ? 'माइक्रोफ़ोन सेटिंग' : 'Microphone settings') + (silent ? (hindi ? ' (आवाज़ नहीं आ रही)' : ' (hearing silence)') : '')}
       onClick={() => setOpen(value => !value)}>
       <Icon name="mic"/><span className="mic-meter" ref={meter} aria-hidden="true"><i/><i/><i/><i/><i/></span>
     </button>
-    {silent && listening && !open && <p className="mic-tip" role="status">{hindi ? 'आवाज़ नहीं आ रही। माइक म्यूट तो नहीं?' : 'We can’t hear you. Is the mic muted?'}</p>}
+    <div role="status">{silent && listening && !open && <p className="mic-tip">{hindi ? 'आवाज़ नहीं आ रही। माइक म्यूट तो नहीं?' : 'We can’t hear you. Is the mic muted?'}</p>}</div>
     {open && <div className="mic-pop" id="mic-pop">
       <label className="field"><span>{hindi ? 'माइक्रोफ़ोन इनपुट' : 'Microphone input'}</span>
         <select value={selected ?? ''} disabled={switching || !inputs.length} onChange={event => void select(event.target.value)}>

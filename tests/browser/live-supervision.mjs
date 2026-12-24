@@ -8,6 +8,9 @@ import {chromium} from 'playwright-core'
 
 const web = process.env.TEST_WEB_URL || 'http://localhost:5173'
 const api = process.env.TEST_API_URL
+// A container of the 2.0+S lab, whose Docker runs inside WSL. Never the demo.
+const lab = process.env.TEST_LAB_API
+if (lab) assert.match(lab, /^vocura-v2s-/)
 if (api) assert.ok(process.env.SERVICE_TOKEN, 'Set SERVICE_TOKEN for a native API')
 // Compose deliberately keeps the internal endpoint off the public network.
 const inject = `import json,os,sys,urllib.request
@@ -100,6 +103,8 @@ try {
   const state=async text=>progress.locator('.headline').filter({hasText:text}).waitFor()
   const turn=async text=>{
     const body=JSON.stringify({call_id:call,turn_id:randomUUID(),text})
+    if (lab) return JSON.parse(execFileSync('wsl',['-d','VocuraLocal','-u','root','--exec','docker','exec','-i',lab,'python','-c',inject],
+      {input:body,encoding:'utf8',timeout:55000}))
     if (!api) return JSON.parse(execFileSync('docker',['compose','exec','-T','api','python','-c',inject],
       {cwd:new URL('../../',import.meta.url),input:body,encoding:'utf8',timeout:55000}))
     const res=await fetch(api+'/internal/turn',{method:'POST',headers:{'Content-Type':'application/json',
@@ -108,11 +113,11 @@ try {
     return (await res.json()).reply
   }
   await click(active,'Listen')
-  await caller.getByText('A staff member is listening to this call.',{exact:true}).waitFor()
+  await caller.locator('.tag.staff').filter({hasText:'A staff member is listening to this call.'}).waitFor()
   await tone(caller,lead,'demo-',990,'listen patient to staff')
   assert.equal(await lead.evaluate(()=>window.micGains.length),0)
   await click(lead,'Leave the call')
-  await caller.getByText('A staff member is listening to this call.',{exact:true}).waitFor({state:'hidden'})
+  await caller.locator('.tag.staff').filter({hasText:'A staff member is listening to this call.'}).waitFor({state:'hidden'})
   await click(active,'Join in')
   await tone(lead,caller,'join-',770,'consult staff to patient')
   await tone(caller,lead,'demo-',990,'consult patient to staff')
