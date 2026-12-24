@@ -112,6 +112,10 @@ def step(event):
             return f"{by} handed the call back to Vocura"
         case "handoff.resolved":
             return f"{by} closed the request"
+        case "handoff.withdrawn":
+            return "The caller no longer wants staff"
+        case "handoff.correction":
+            return "The caller says the request was a misunderstanding"
         case "supervision.connected":
             return {"listen": f"{by} listened in", "join": f"{by} joined", "takeover": f"{by} took over"}.get(
                 d.get("mode"), f"{by} joined")

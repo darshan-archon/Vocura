@@ -84,6 +84,21 @@ CHEST = r"(?:chest|छाती|सीने|सिने|seene|seena|sine|chh?a
 IN = r"(?:me|mein|mai|men|में|मे)"
 NO = r"(?:nahi[n]?|nhi|nai|नहीं|नही)"
 PAIN = r"(?:dard|दर्द|pain|पेन)"
+# A denial after the symptom: "... bhi nahi hai", "... तो नहीं है लेकिन अपॉइंटमेंट चाहिए". It counts only when nothing follows,
+# or only these booking words. Anything else may take the denial back ("नहीं था, अब है", "नहीं और बढ़ता जा रहा है",
+# "नहीं है पर कभी कभी हो जाता है"), and no list of such endings is ever complete. So never add a word about time or feeling,
+# nor a bare "hai": "papa ko nahi hai, mujhe hai" denies it for one person only.
+AFTER_DENIAL = (r"(?:lekin|par|magar|but|bas|aur|and|mujhe|ek|1|i|we|an|a|the|my|want|need|to|please|book|appointment|booking|chahiye|chahie|"
+                r"(?:karna|karni)(?:\s+hai)?|karo|karwana|"
+                r"लेकिन|पर|मगर|बस|और|मुझे|एक|अपॉइंटमेंट|अपॉइन्टमेंट|बुकिंग|बुक|चाहिए|चाहिये|(?:करना|करनी|कराना|करानी)(?:\s+है)?)")
+BUT = r"(?:lekin|par|magar|but|bas|aur|and|लेकिन|पर|मगर|बस|और)"
+BOOKING = r"(?:appointment|booking|book|अपॉइंटमेंट|अपॉइन्टमेंट|बुकिंग|बुक)"
+_SOFT = r"bhi|भी|bilkul|बिल्कुल|बिलकुल|koi|कोई"
+# "तो नहीं" alone trails off into a "but", so "तो" needs its "है". Words after the denial must reach a booking word and must
+# not stop at a "but": a cut-off sentence stays urgent.
+DENIED = (rf"(?:(?:\s+(?:{_SOFT}))*\s*{NO}(?:\s+(?:hai|hain|है|हैं))?|(?:\s+(?:{_SOFT}|to|toh|तो))*\s*{NO}\s+(?:hai|hain|है|हैं))"
+          rf"(?=[\s,.;।!?]*$|(?:[\s,.;।!?]+{AFTER_DENIAL})*?[\s,.;।!?]+{BOOKING}(?:[\s,.;।!?]+{AFTER_DENIAL})*[\s,.;।!?]*$)"
+          rf"(?!.*\s{BUT}[\s,.;।!?]*$)")
 BREATH = r"(?:sa+ns|सांस|साँस|श्वास|breath|breathing|ब्रीदिंग)"
 MIXED_URGENT = re.compile(
     # A transcript can split the contraction or alternate scripts in a single phrase.
@@ -157,5 +172,5 @@ def mixed_urgent(text):
         return False
     # Strip only the explicitly negated cue. Remaining clauses still count.
     words = DENIAL.sub(" ", words)
-    words = re.sub(rf"{CHEST}(?: {IN})? {PAIN} {NO}(?: है| hai)?(?= |$)", " ", words)
+    words = re.sub(rf"{CHEST}(?: {IN})? {PAIN}{DENIED}", " ", words)
     return bool(MIXED_URGENT.search(words))

@@ -16,16 +16,16 @@ const audio=file=>readFileSync(new URL(file,import.meta.url)).toString('base64')
 const docker=args=>process.platform==='win32'
   ?execFileSync('wsl',['-d','VocuraLocal','-u','root','--','docker',...args],{encoding:'utf8',maxBuffer:4096000})
   :execFileSync('docker',args,{encoding:'utf8',maxBuffer:4096000})
-const synth=phrase=>docker(['exec',container,'python','-c',`
+const synth=(phrase,voice='hi_IN-pratham-medium')=>docker(['exec',container,'python','-c',`
 import sys,io,wave,base64
 from piper_tts import PiperVoice
-v=PiperVoice.load('/models/hi_IN-pratham-medium.onnx')
+v=PiperVoice.load('/models/'+sys.argv[2]+'.onnx')
 buf=io.BytesIO()
 with wave.open(buf,'wb') as w:
  w.setparams((1,2,v.config.sample_rate,0,'NONE',''))
  for s in v.synthesize(sys.argv[1]):w.writeframes(s.audio_int16_bytes)
 print(base64.b64encode(buf.getvalue()).decode())
-`,phrase]).trim()
+`,phrase,voice]).trim()
 
 let patient,call,secret,seen=0
 async function start(hi=false){
@@ -178,6 +178,16 @@ try{
       await patient.waitForFunction(before=>window.links.slice(before).some(link=>link.connectionState==='connected'),before)
       await patient.waitForTimeout(3000)
       console.log('the browser left the room and joined again')
+    }
+    if(mode==='back'){
+      const back=synth('Cancel the staff request.','en_US-lessac-medium')
+      await mark()
+      await turn('speak to staff')
+      await patient.waitForTimeout(4000)
+      await say(back,/back with reception/i)
+      const pending=await patient.request.post(base+'/api/calls/'+call+'/transfer',{data:{secret}})
+      assert.equal((await pending.json()).status??null,null,'The staff request should be gone')
+      console.log('the caller took back the staff request by voice')
     }
     if(mode==='early'){
       await patient.evaluate(src=>window.play(src),ask)

@@ -16,6 +16,16 @@ HIDDEN = "•"
 DEVANAGARI = str.maketrans("०१२३४५६७८९", "0123456789")
 DIGIT_WORDS = frozenset("""zero oh o one two three four five six seven eight nine double triple
     शून्य एक दो तीन चार पांच पाँच छह छः सात आठ नौ""".split())
+HINGLISH_DIGITS = frozenset("""shunya jeero ek teen char chaar panch paanch chhe chhah che chah saat sat aath aat nau
+    वन टू थ्री फोर फाइव सिक्स सेवन एट नाइन जीरो ज़ीरो छे""".split())
+# One of these says two digits: "ninety eight", "nineteen".
+TENS = frozenset("""ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen
+    twenty thirty forty fifty sixty seventy eighty ninety das""".split())
+# "ten thirty eleven thirty or twelve": times offered or asked for, not a number. A bare hour only from ten to twelve,
+# so a run of single digits can never pass as one.
+CLOCK_TIMES = re.compile(
+    r"(?:(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:ten|fifteen|(?:twenty|thirty|forty|fifty)(?: five)?)"
+    r"|ten|eleven|twelve)(?: |$))+")
 PHONE_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN)
 DOB_PROMPTS = (ASK_DOB, ASK_DOB_AGAIN)
 CODE_PROMPTS = (ASK_CODE, VERIFY)
@@ -54,23 +64,27 @@ def _spoken_digits(text):
     """Count spoken and numeric fragments together, including ASR punctuation."""
     out, run = [], []
     count, repeat, spoken = 0, 1, False
-    for word in text.split() + [""]:
-        part = word.strip(",.!?:;।॥()[]").casefold()
+    words = text.split() + [""]
+    parts = [word.strip(",.!?:;।॥()[]").casefold() for word in words]
+    for i, (word, part) in enumerate(zip(words, parts)):
         if part in ("double", "triple"):
             run.append(word)
             spoken = True
             repeat = 2 if part == "double" else 3
             continue
-        if part in DIGIT_WORDS or part.isdecimal():
+        # "do" is two in Hinglish, but only among other digit words: "what do 2410007 and ..." is English.
+        two = part == "do" and any(p in HINGLISH_DIGITS or p in DIGIT_WORDS for p in parts[max(i - 1, 0):i] + parts[i + 1:i + 2])
+        if two or part in DIGIT_WORDS or part in HINGLISH_DIGITS or part in TENS or part.isdecimal():
             run.append(word)
             spoken |= not part.isdecimal()
-            count += repeat * (len(part) if part.isdecimal() else 1)
+            count += repeat * (len(part) if part.isdecimal() else 2 if part in TENS else 1)
             repeat = 1
             continue
         # Purely numeric runs have already been processed by RUN. Preserve
         # seven-digit patient identifiers, including those spoken with spaces.
         short_code = count >= 4 and re.search(r"\b(?:pin|otp|code|confirmation|कोड)\b", " ".join(out[-4:]), re.I)
-        if short_code or (count >= 6 and (spoken or count != 7)):
+        said = " ".join(parts[i - len(run):i])
+        if short_code or (count >= 6 and (spoken or count != 7) and not CLOCK_TIMES.fullmatch(said)):
             out.append("(number)")
         else:
             out.extend(run)

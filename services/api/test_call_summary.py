@@ -3,7 +3,6 @@ from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
-from pathlib import Path
 import time
 import unittest
 from uuid import uuid4
@@ -81,10 +80,13 @@ class SummaryTests(unittest.TestCase):
         other = ("booking.succeeded", {"op": "3", "operation": "book", "slot": VISIT, "ref": "A1"})
         again = ("booking.succeeded", {"op": "1", "operation": "book", "slot": VISIT, "ref": "A1"})
         refused = ("booking.failed", {"op": "1", "operation": "book"})
-        move, moved = ("hospital.change_unconfirmed", {"operation": "move"}), ("hospital.rescheduled", {})
+        move, moved = ("hospital.change_unconfirmed", {"operation": "move", "visit": 7}), ("hospital.rescheduled", {"visit": 7})
+        elsewhere, cancelled = ("hospital.rescheduled", {"visit": 8}), ("hospital.cancelled", {"visit": 7})
+        old = ("hospital.change_unconfirmed", {"operation": "move"})  # before the visit was recorded
         for unclear, events in ((True, [first]), (True, [first, other]), (True, [first, second, saved]), (False, [first, saved]),
                                 (False, [first, again]), (True, [first, refused]), (True, [move]), (True, [move, saved]),
-                                (True, [move, other]), (False, [move, moved]), (True, [moved, move])):
+                                (True, [move, other]), (False, [move, moved]), (True, [moved, move]),
+                                (True, [move, elsewhere]), (False, [move, elsewhere, cancelled]), (True, [old, elsewhere])):
             with self.subTest(events):
                 found = build(events=events)
                 self.assertEqual("Check the hospital book" in found["next"]["text"], unclear, found)
@@ -190,7 +192,6 @@ class RecordedTests(RecordedCase):
         self.assertGreaterEqual(step_times.recent(self.db, 7)["turns"]["total"]["n"], 1)
 
 
-@unittest.skipUnless("resolved_at" in Path("retention.py").read_text(), "retention.py is not wired yet: docs/v2s/M7-WIRING.md section 7")
 class KeptNumberTests(RecordedCase):
     def test_an_open_card_keeps_its_number_and_nothing_else(self):
         self.hand_off("9812345678")
@@ -205,7 +206,6 @@ class KeptNumberTests(RecordedCase):
         self.assertEqual(staff_callback.masked(self.db, [str(self.call)]), {})
 
 
-@unittest.skipUnless("call_back" in main.Resolution.model_fields, "main.py is not wired yet: docs/v2s/M7-WIRING.md section 7")
 class RouteTests(ConnectedCase):
     def setUp(self):
         super().setUp()

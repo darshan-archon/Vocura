@@ -30,6 +30,7 @@ import model_memory
 import calls
 import callbacks
 import day_wait
+import handoff_recovery
 import leader
 import limits
 import resume
@@ -75,7 +76,7 @@ from intake import intake_turn
 from notifications import visit_details, reminder_worker
 from visits import update_visit, close_callback, migrate_callbacks, callback_summary
 from record_status import StatusUpdate, record_update, status_for_visit
-from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text
+from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text, wants_a_person
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
 from hindi import UNRESOLVED_MOVE, clean, localize, normalize_turn, unclear_schedule
 from speech_rules import BROKEN_SPEECH, review_only
@@ -898,7 +899,7 @@ class TypedTurn(CloseCall):
 
 
 class Assistance(CloseCall):
-    action: Literal["staff", "urgent", "audio_failed"]
+    action: Literal["staff", "urgent", "audio_failed", "correct"]
     attempt: UUID | None = None
 
 
@@ -949,6 +950,11 @@ def authorized_text(call, body, response):
 def assistance(call: UUID, body: Assistance):
     with psycopg.connect() as db:
         caller_access(db, call, body.secret)
+        if body.action == "correct":
+            result = body.attempt and handoff_recovery.correct(db, call, archive_resolved, attempt=body.attempt)
+            if not result:
+                raise HTTPException(409, "Request changed or being checked")
+            return {**transfer_state(db, call), "correction": result}
         if body.action == "audio_failed":
             row = db.execute("UPDATE handoffs SET "+triage.RELEASE+"""
                 WHERE call_id=%s AND attempt=%s AND accepted_by IS NOT NULL AND ended_at IS NULL
@@ -1028,6 +1034,8 @@ def request_handoff(db, call_id, reason):
     if db.execute("""INSERT INTO handoffs(call_id,reason,summary,context) VALUES (%s,%s,%s,%s)
         ON CONFLICT DO NOTHING""", (call_id, reason, summary, Jsonb(context))).rowcount:
         audit.record(db, call_id, "handoff.requested", reason=reason)
+    elif reason != handoff_recovery.VOLUNTARY:
+        handoff_recovery.require_review(db, call_id)
     db.execute("UPDATE calls SET paused=true,offered=NULL WHERE id=%s", (call_id,))
     hospital_desk.retire_change(db, call_id)
     db.execute("UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (call_id,))
@@ -1378,6 +1386,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
         return request_handoff(db, turn.call_id, "Needs staff assistance")
+    if (paused and not continuing and not review and reason in (None, handoff_recovery.VOLUNTARY)
+            and not turn_limited.get()):
+        recovery = handoff_recovery.control(db, turn, archive_resolved)
+        if recovery:
+            return recovery
     # A bare two-syllable fragment gets the established one repeat when
     # no slot is pending. Never carry a live offer through that ambiguity.
     if (not paused and not turn.typed and BROKEN_SPEECH.fullmatch(surface(turn.text))
@@ -1789,6 +1802,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             # Keep the original independent safety screen. An administrative
             # conversation plan can never overrule a medical escalation.
             intent = model_memory.ask(db, "intent", text, lambda: booking_intent(text))
+            if intent != "staff" and not paused and wants_a_person(surface(turn.text)):
+                return request_handoff(db, turn.call_id, "Caller requested staff")
             if ctx and intent != "staff":
                 aside = desk_dialogue.is_aside(ctx, words, turn.text)
                 question = (not hospital_desk.purpose_of(words) and re.search(
@@ -1814,7 +1829,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return ""
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
-        return ""
+        return handoff_recovery.answer_while_waiting(db, turn, language)
     if hospital_link.connected() and (not hospital_desk.identifying(db, turn.call_id)
                                      or natural.plain_question(words)):
         about = hospital_desk.about(db, turn.call_id, words, turn.text, language)
@@ -2346,6 +2361,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             if last and last[0] is True:
                 dialogue_state.record(suspended=True)
         reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
+        handoff_recovery.heard(db, turn.call_id, turn.text)
         metadata = dialogue_state.snapshot()
         if metadata.get("suspended") and not metadata.get("mode"):
             dialogue_state.record(mode="objection")
@@ -2613,7 +2629,9 @@ def transfer_state(db,call):
     phase = HANDOFF_PHASES.get(status)
     if phase == "connected" and not (media and media[1]):
         phase = "checking_audio"
-    return {"attempt": str(media[0]) if media else None, "confirmed": bool(media and media[1]),
+    correction = handoff_recovery.mode(db, call)
+    return {**({"correctionMode": correction} if correction else {}),
+            "attempt": str(media[0]) if media else None, "confirmed": bool(media and media[1]),
             "status":status,"phase":phase,"firstTime":bool(first),"welcome":welcome,
             "language":language, "urgentLine":urgent_line, "urgentRecorded":bool(media and media[2])}
 

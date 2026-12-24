@@ -45,12 +45,15 @@ Every model call goes through `services/api/models.py` (`models.ask`). Results a
 The patient and staff pages follow the newest redesign on Charan's branch (`2fb5870`, 2026-12-24), by the owner's decision. Fetch that branch before website work, because it changes often. They were copied, and no branch was merged. Ours adds `/engineering`. M7 supplies the call briefs, recap, step times, call-back, notes and playback. Still missing in the API: `/api/hospital/guide`, `understood`, a `correction` action, and the worker listening to `vocura.ask` for tapped times. The browser checks open `apps/web/dist`, so run `npm run build` first.
 
 ## M5
-`services/voice/engine/{playback,interruption,session}.py`, connected to `worker.py`. Results, review findings and limits: `docs/v2s/evidence/M5.md`. Notes: `docs/v2s/M5-WIRING.md`. The 250 ms target for silence after an interruption is not met. Real calls: `tests/browser/voice-local.mjs [book|early|hindi|mixed|drop]`, run on Windows with `VOCURA_ISOLATED_URL=http://127.0.0.1:6173`.
+`services/voice/engine/{playback,interruption,session}.py`, connected to `worker.py`. Results, review findings and limits: `docs/v2s/evidence/M5.md`. Notes: `docs/v2s/M5-WIRING.md`. The 250 ms target for silence after an interruption is not met. Real calls: `tests/browser/voice-local.mjs [book|early|hindi|mixed|drop|back]`, run on Windows with `VOCURA_ISOLATED_URL=http://127.0.0.1:6173`.
 
 **Clock:** WSL's clock was measured jumping back about 1.7 s, twice in a minute. `_locked_turn` in `main.py` therefore saves every turn as later than the one before it. Do not order events or judge age by wall-clock time alone.
 
 ## M7
-Results, review findings and limits: `docs/v2s/evidence/M7.md`. The design and wiring notes follow with the link fix. The control link is off (`V2S_CONTROL_PUSH=0`). It must stay off until a worker with a wrong clock can no longer lock out the live one, and a real socket has been tested. Live check: `tests/browser/live-supervision.mjs` with `TEST_WEB_URL=http://localhost:6173 TEST_LAB_API=vocura-v2s-api-1` and two staff logins.
+Results, review findings and limits: `docs/v2s/evidence/M7.md`. Design: `M7-DESIGN.md`. Still to connect: `M7-WIRING.md`. The control link works in the lab (median 67 ms) but is off (`V2S_CONTROL_PUSH=0`). It must stay off until the live failure checks listed in the evidence are done. `v2s.sh` ignores shell variables, so set it in the lab's env file. Live check: `tests/browser/live-supervision.mjs` with `TEST_WEB_URL=http://localhost:6173 TEST_LAB_API=vocura-v2s-api-1` and two staff logins.
+
+## Port from Charan's branch
+Urgent phrases, Hindi lines, stricter redaction and taking back a staff request: `docs/v2s/evidence/PORT.md`. `hindi_voice.py` is not connected (`PORT-WIRING.md`, section 2). Needs a clinician and a Hindi reader.
 
 ## M8.1 and M9
 - M8.1: `docs/v2s/evidence/M8-1.md`. Do not connect it (`M8-1-WIRING.md`) before the owner approves a real trial in writing.
@@ -60,10 +63,6 @@ Results, review findings and limits: `docs/v2s/evidence/M7.md`. The design and w
 | Work | Files | Wiring notes |
 |---|---|---|
 | M6 conversation | `main.py`, `schema.sql`, `reception/`, `tests/benchmarks/` | `M6-DESIGN.md` |
-| M7 follow-up, before the link can be switched on | `control_stream.py`, `control_client.py` | `M7-WIRING.md` |
-| Port from Charan's branch: urgent phrases, Hindi lines, redaction, handoff recovery | see notes | `PORT-WIRING.md` |
-
-Wiring into `main.py` and `schema.sql` waits for M6.
 
 ## Testing while others work
 - Quick checks: `bash tests/v2s/try.sh <lane> api|voice|bench ...` in WSL. It builds nothing.
@@ -72,7 +71,7 @@ Wiring into `main.py` and `schema.sql` waits for M6.
 
 ## Next step
 1. M6: find why the model times out (35 of 68 practice checks passed, 56 timeouts), then compare with the old engine, review, commit, push.
-2. Commit the M7 link fix, then connect the port, each with its own review.
+2. Live failure checks for the control link, then decide whether to switch it on.
 3. M8.2 with local parts only, and M8.3 as a rehearsal on this PC.
 
 ## Known limits

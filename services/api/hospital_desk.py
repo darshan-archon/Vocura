@@ -517,7 +517,7 @@ def turn(db, call_turn, words, language, handoff):
         except hospital_link.Unreachable:
             if row[0] in ("move","cancel"):
                 save(db,call,stage="done",target=None,new_slot=None)
-                audit.record(db, call, "hospital.change_unconfirmed", operation=row[0])
+                audit.record(db, call, "hospital.change_unconfirmed", operation=row[0], visit=row[9])
                 return "I could not confirm the appointment change. " + handoff(db,call,"Appointment change unconfirmed")
             return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
         except hospital_link.Disabled:
@@ -1065,7 +1065,7 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
         db.execute("UPDATE calls SET clinic=%s, offered=NULL, slots_asked=false WHERE id=%s", (new_clinic, call))
         save(db, call, stage="done", change_ref=moved["reference"], changed_to=starts(moved),cancelled=False)
         day_wait.end_for(db, target, "moved on a call")
-        audit.record(db, call, "hospital.rescheduled", appointment=moved["reference"])
+        audit.record(db, call, "hospital.rescheduled", appointment=moved["reference"], visit=target)
         return (f"Your appointment is moved to {spoken(starts(moved))}."
                 + visit_day(db, moved["doctor_id"], language))
     if (agreed(words) or (NO.fullmatch(words) and not natural.when(words, date.today())[0])
@@ -1095,5 +1095,5 @@ def cancelling(db, call_turn, words, patient, target):
     db.execute("UPDATE bookings SET cancelled_at=now() WHERE his_appointment=%s AND cancelled_at IS NULL", (target,))
     save(db,call,change_ref=appointment["reference"],cancelled=True,changed_to=None)
     day_wait.end_for(db, target, "cancelled on a call")
-    audit.record(db, call, "hospital.cancelled", appointment=appointment["reference"])
+    audit.record(db, call, "hospital.cancelled", appointment=appointment["reference"], visit=target)
     return "Your appointment is cancelled."

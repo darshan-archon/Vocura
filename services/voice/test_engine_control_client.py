@@ -18,8 +18,8 @@ def message(kind, revision, epoch=1, **fields):
     return json.dumps({"type": kind, "revision": revision, "epoch": epoch, **fields})
 
 
-def snapshot(revision, epoch=1, **facts):
-    return message("snapshot", revision, epoch, state={**FREE, **facts})
+def snapshot(revision, epoch=1, id=0, **facts):
+    return message("snapshot", revision, epoch, id=id, state={**FREE, **facts})
 
 
 def delta(after, revision, epoch=1, **facts):
@@ -104,7 +104,7 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
                 await self.again()
                 await self.says(snapshot(3), gap)
                 self.assertEqual(len(self.applied), 1)
-                self.assertEqual(self.links[-1].sent[-1], {"type": "refresh"})
+                self.assertEqual(self.links[-1].sent[-1], {"type": "refresh", "id": 0})
                 self.assertFalse(self.control.connected)
                 await self.says(snapshot(6, **STAFF))
                 self.assertEqual(self.applied[-1][2], 6)
@@ -117,15 +117,33 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
         self.control.polled({**FREE, **STAFF})  # staff took over, and the push has not arrived
         self.assertFalse(self.control.connected)
         await self.says(delta(3, 4, cloudAllowed=False))  # was on its way before that
-        self.assertEqual((len(self.applied), self.links[0].sent[-1]), (1, {"type": "refresh"}))
-        await self.says(snapshot(5, 2, **STAFF))
+        self.assertEqual((len(self.applied), self.links[0].sent[-1]), (1, {"type": "refresh", "id": 1}))
+        await self.says(snapshot(4))  # asked for earlier, read before staff took over
+        self.assertEqual((len(self.applied), self.control.connected), (1, False))
+        await self.says(snapshot(5, 2, id=1, **STAFF))
         self.assertEqual((self.applied[-1], self.control.connected), (({**FREE, **STAFF}, 2, 5), True))
+
+    async def test_the_first_snapshot_may_be_older_than_a_poll_as_well(self):
+        self.control.polled({**FREE, **STAFF})
+        await self.says(snapshot(3))
+        self.assertEqual((self.applied, self.links[0].sent), ([], [{"type": "refresh", "id": 1}]))
+        await self.says(snapshot(4, id=1, **STAFF))
+        self.assertTrue(self.control.connected)
+
+    async def test_a_new_link_starts_counting_again(self):
+        await self.says(snapshot(3))
+        self.control.polled({**FREE, **STAFF})
+        await self.says(OSError("gone"))
+        await self.says(delta(3, 3))
+        self.assertEqual(self.links[-1].sent, [{"type": "refresh", "id": 0}])
+        await self.says(snapshot(3))
+        self.assertTrue(self.control.connected)
 
     async def test_a_heartbeat_after_a_newer_poll_brings_the_state(self):
         await self.says(snapshot(3))
         self.control.polled({**FREE, **STAFF})
         await self.says(message("heartbeat", 3))
-        self.assertEqual(self.links[0].sent[-1], {"type": "refresh"})
+        self.assertEqual(self.links[0].sent[-1], {"type": "refresh", "id": 1})
 
     async def test_a_lost_link_reports_it_and_resumes_from_the_last_revision(self):
         await self.says(snapshot(3), OSError("gone"))

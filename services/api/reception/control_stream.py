@@ -17,17 +17,19 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 PUSH = os.environ.get("V2S_CONTROL_PUSH", "0") == "1"
 PATH = "/internal/v2/calls/{call}/control"
-PROTOCOL = "vocura.control.1"
+PROTOCOL = "vocura.control.2"
 # Everything about control that the poll reports, except `welcome` and `firstTime`: the opening is said once.
 FACTS = ("phase", "status", "confirmed", "urgentRecorded", "language", "awaiting_digits", "conversational",
          "reviewFirst", "cloudAllowed")
 CLOSED, REPLACED, MALFORMED, SILENT, AGAIN = 4000, 4001, 4002, 4003, 4004
 GONE, FAILED = 1000, 1011
+UNDECIDED = -1  # never sent
 HEARTBEAT = 2  # seconds
 ACK_WITHIN = 6
 WINDOW = 100  # revisions a returning worker may have missed
 MOST_LINKS = 64
 MOST_LEASES = 20  # workers of one call
+GONE_AFTER = 6  # seconds without an acknowledgement after which an owner no longer keeps an older job out
 CLOCK_STEP = 2000  # ms that a host's clock may jump back. Of two jobs that began closer together, the last to link wins
 LARGEST = 256  # characters of one message from the worker
 connect = psycopg.AsyncConnection.connect
@@ -40,7 +42,8 @@ class Link:
         self.socket, self.call, self.lease = socket, call, lease
         self.woken = asyncio.Event()
         self.code = None  # why the link ends
-        self.refresh = False
+        self.refresh = None  # the number of the worker's last request for a whole state
+        self.noted = 0.0  # the acknowledgement that the table knows of
         self.sent = self.newest = (0, 0)  # (revision, epoch): last sent, last seen in the table
         self.heard = self.spoke = 0.0
 
@@ -55,8 +58,8 @@ class Link:
                 message = json.loads(text) if len(text) <= LARGEST else None
                 kind = message.get("type") if isinstance(message, dict) else None
                 revision = message.get("revision") if kind == "ack" else None
-                if kind == "refresh":
-                    self.refresh = True
+                if kind == "refresh" and type(message.get("id")) is int:
+                    self.refresh = message["id"]
                     self.woken.set()
                 elif type(revision) is not int or not 0 <= revision <= self.sent[0]:
                     return self.end(MALFORMED)
@@ -71,12 +74,12 @@ class Link:
         state = None
         self.heard = time.monotonic()
         while self.code is None:
-            if state is None or self.refresh or self.newest[0] > self.sent[0]:
-                whole, self.refresh = self.refresh or (state is None and not after), False
+            if state is None or self.refresh is not None or self.newest[0] > self.sent[0]:
+                request, self.refresh = self.refresh, None
                 head, new = await asyncio.to_thread(_state, self.call, facts)
                 known = after if state is None else self.sent[0]
-                if whole:
-                    message = {"type": "snapshot", "state": new}
+                if request is not None or (state is None and not after):
+                    message = {"type": "snapshot", "id": request or 0, "state": new}
                 elif state is None:
                     message = {"type": "delta", "after": known, "state": {} if head[0] == known else new}
                 else:
@@ -137,6 +140,11 @@ class Hub:
 
     async def _look(self, db):
         links = list(self.links.values())
+        if heard := [link for link in links if link.heard > link.noted]:
+            for link in heard:
+                link.noted = link.heard
+            await db.execute(SEEN, ([link.call for link in heard], [link.lease for link in heard],
+                                    [time.monotonic() - link.noted for link in heard]))
         heads = {row[0]: row[1:] for row in await (await db.execute(HEADS, ([link.call for link in links],))).fetchall()}
         for link in links:
             closed, lease, *newest = heads.get(link.call, (True, None, 0, 0))
@@ -148,6 +156,8 @@ class Hub:
             link.woken.set()
 
 
+SEEN = """UPDATE control_outbox o SET seen=clock_timestamp()-make_interval(secs=>n.ago), heard=o.heard+1
+    FROM unnest(%s::uuid[],%s::uuid[],%s::float8[]) n(call,lease,ago) WHERE o.call_id=n.call AND o.lease=n.lease"""
 HEADS = """SELECT c.id, c.closed_at IS NOT NULL,
         (SELECT lease FROM control_outbox w WHERE w.call_id=c.id AND lease IS NOT NULL ORDER BY seq DESC LIMIT 1),
         count(o.call_id), count(o.call_id) FILTER (WHERE o.owner)
@@ -171,8 +181,10 @@ def _state(call, facts):
     return before, {name: now.get(name) for name in FACTS}
 
 
-def _bind(call, lease, started, after):
+def _bind(call, lease, started, after, owner_heard=None):
     """Make this worker the owner of the call. -> (close code or None, revision it may continue from), or None: refused.
+    (UNDECIDED, the owner's count of acknowledgements): an older job, and the owner has not shown that it is still there since
+    that count was `owner_heard`. One more is no proof: it may have been heard before the question and written down after it.
 
     Both locks are taken in the order of the takeover routes, so no change can slip between binding and the first look."""
     with psycopg.connect() as db:
@@ -183,29 +195,33 @@ def _bind(call, lease, started, after):
         db.execute("SELECT 1 FROM handoffs WHERE call_id=%s FOR UPDATE", (call,))
         owners = _owners(db, call)
         if _replaced(owners, lease, started):
-            return REPLACED, 0
+            heard = owners[-1][2]
+            known = any(lease == owner[0] for owner in owners)
+            return (REPLACED, 0) if known or (owner_heard is not None and heard > owner_heard + 1) else (UNDECIDED, heard)
         if owners and lease == owners[-1][0]:
             revision = _head(db, call)[0]
             return None, after if 0 < after <= revision <= after + WINDOW else 0
         if len(owners) >= MOST_LEASES:
             return None
-        db.execute("INSERT INTO control_outbox(call_id,source,owner,lease,started) VALUES (%s,'worker',true,%s,%s)",
+        db.execute("INSERT INTO control_outbox(call_id,source,owner,lease,started,seen) VALUES (%s,'worker',true,%s,%s,clock_timestamp())",
                    (call, lease, started))
         db.execute("SELECT pg_notify('vocura_control','')")
         return None, 0
 
 
 def _owners(db, call):
-    """[(lease, job start)] of every worker that has owned this call, the present one last."""
-    return db.execute("SELECT lease, started FROM control_outbox WHERE call_id=%s AND lease IS NOT NULL ORDER BY seq",
-                      (call,)).fetchall()
+    """[(lease, job start, count of acknowledgements, whether the last is recent)] of every worker that has owned this call, the present one last."""
+    return db.execute("""SELECT lease, started, heard,
+            coalesce(seen BETWEEN clock_timestamp()-make_interval(secs=>%s) AND clock_timestamp()+interval '2 seconds', false)
+        FROM control_outbox WHERE call_id=%s AND lease IS NOT NULL ORDER BY seq""", (GONE_AFTER, call)).fetchall()
 
 
 def _replaced(owners, lease, started):
-    leases = [owner for owner, _ in owners]
+    leases = [owner[0] for owner in owners]
     if lease in leases:
         return lease != leases[-1]
-    return bool(owners) and started < owners[-1][1] - CLOCK_STEP
+    # Clocks can be wrong, so an older job is kept out only by an owner that is still there.
+    return bool(owners) and owners[-1][3] and started < owners[-1][1] - CLOCK_STEP
 
 
 def epoch(db, call):
@@ -260,6 +276,13 @@ def mount(app, facts):
 async def _serve(hub, socket, call, facts, lease, started, after):
     try:
         bound = await asyncio.to_thread(_bind, call, lease, started, after)
+        heard, ends = bound and bound[1], time.monotonic() + GONE_AFTER + 1
+        while bound and bound[0] == UNDECIDED:  # until the owner shows that it is there, or is known to be gone
+            if time.monotonic() > ends:
+                bound = None  # the worker polls, and asks again
+                break
+            await asyncio.sleep(0.5)
+            bound = await asyncio.to_thread(_bind, call, lease, started, after, heard)
     except psycopg.Error as exc:
         logging.warning("Control link not bound (%s)", type(exc).__name__)
         bound = None

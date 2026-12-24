@@ -1,21 +1,21 @@
-import asyncio
 import itertools
 import json
 import os
+import socket
 import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import Header, HTTPException
+import uvicorn
 from starlette.websockets import WebSocketDisconnect
+from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.sync.client import connect
 
 import main
-import tracing
 from accounts import create
 from reception import control_stream, orchestrator
 from test_hospital_link import SERVICE, ConnectedCase
@@ -115,7 +115,7 @@ class AdmissionTests(ControlCase):
 
     def test_only_an_authorised_worker_with_a_known_version_gets_in(self):
         for options in ({"token": ""}, {"token": "wrong"}, {"versions": ()},
-                        {"versions": ("vocura.control.9",)}, {"lease": "not-a-uuid"}, {"after": "x"}, {"after": -1},
+                        {"versions": ("vocura.control.1",)}, {"lease": "not-a-uuid"}, {"after": "x"}, {"after": -1},
                         {"started": "x"}, {"started": -1}, {"started": 10 ** 18},
                         {"call": uuid4()}, {"call": "not-a-uuid"}):
             with self.subTest(options):
@@ -245,8 +245,8 @@ class RecoveryTests(ControlCase):
     def test_a_worker_that_sees_a_gap_asks_again(self):
         with Worker(self) as worker:
             first = worker.next()
-            worker.send("refresh")
-            self.assertEqual(worker.next(), first)
+            worker.send("refresh", id=7)
+            self.assertEqual(worker.next(), {**first, "id": 7})
 
     def test_a_missed_wake_up_is_found_by_the_next_look(self):
         with Worker(self) as worker:
@@ -325,6 +325,8 @@ class OwnerTests(ControlCase):
     def test_a_late_worker_of_an_older_job_does_not_take_the_call(self):
         with Worker(self) as new:
             new.next()
+            for seconds in (0.5, 1.5):
+                threading.Timer(seconds, new.send, ("ack",), {"revision": 1}).start()
             with Worker(self, started=new.started - 60_000) as late:
                 self.assertEqual(late.ended(), control_stream.REPLACED)
             self.turn("where can I park?")
@@ -336,6 +338,63 @@ class OwnerTests(ControlCase):
             with Worker(self, started=old.started - 1700) as new:
                 self.assertEqual(new.next()["epoch"], 2)
                 self.assertEqual(old.ended(), control_stream.REPLACED)
+
+    def test_a_wrong_clock_does_not_lock_out_the_only_worker(self):
+        self.enterContext(patch.object(control_stream, "GONE_AFTER", 1.5))
+        with Worker(self) as dead:
+            dead.next()
+        behind = {"lease": str(uuid4()), "started": dead.started - 60_000}
+        self.assertTrue(control_stream.retired(self.call, UUID(behind["lease"]), behind["started"]))
+        with Worker(self, **behind) as new:  # at once: it waits until the owner is known to be gone
+            self.assertEqual(new.next()["epoch"], 2)
+        self.assertEqual([control_stream.retired(self.call, UUID(lease), started) for lease, started in (
+            (dead.lease, dead.started), behind.values())], [True, False])
+
+    def test_an_acknowledgement_written_late_does_not_prove_that_the_owner_lives(self):
+        self.enterContext(patch.object(control_stream, "GONE_AFTER", 2))
+        with Worker(self) as dead:
+            dead.next()
+
+        self.db.execute("UPDATE control_outbox SET seen=clock_timestamp()-interval '1 second'")
+
+        def late():
+            with psycopg.connect() as db:
+                db.execute(control_stream.SEEN, ([self.call], [dead.lease], [0.9]))
+        threading.Timer(0.8, late).start()  # heard before the newcomer asked, written after it did
+        with Worker(self, started=dead.started - 60_000) as new:
+            self.assertEqual(new.next()["epoch"], 2)
+
+    def test_an_owner_last_seen_in_the_future_is_not_recent(self):
+        with Worker(self) as dead:
+            dead.next()
+        for ahead, kept_out in ((1, True), (30, False)):
+            self.db.execute("UPDATE control_outbox SET seen=clock_timestamp()+make_interval(secs=>%s)", (ahead,))
+            self.assertIs(control_stream.retired(self.call, uuid4(), dead.started - 60_000), kept_out)
+
+    def test_the_wait_for_the_owner_ends(self):
+        asked = []
+
+        def undecided(*_):
+            asked.append(1)
+            return (control_stream.UNDECIDED, 0) if len(asked) < 20 else None
+        with patch.object(control_stream, "GONE_AFTER", 0.5), patch.object(control_stream, "_bind", undecided):
+            with self.assertRaises(WebSocketDisconnect), Worker(self) as worker:
+                worker.next()
+        self.assertLess(len(asked), 6)
+
+    def test_an_older_worker_counts_once_the_owner_is_gone(self):
+        with Worker(self) as dead:
+            dead.next()
+        self.db.execute("UPDATE control_outbox SET seen=now()-interval '10 seconds'")
+        self.assertFalse(control_stream.retired(self.call, uuid4(), dead.started - 60_000))
+
+    def test_an_acknowledgement_is_written_down_for_every_api_process(self):
+        with Worker(self) as worker:
+            worker.next()
+            self.db.execute("UPDATE control_outbox SET seen=now()-interval '10 seconds'")
+            worker.send("ack", revision=1)
+            time.sleep(1)
+            self.assertTrue(self.db.execute("SELECT seen>now()-interval '3 seconds' FROM control_outbox").fetchone()[0])
 
     def test_a_worker_that_never_linked_is_retired_once_a_newer_one_has(self):
         lease = uuid4()
@@ -362,7 +421,6 @@ class OwnerTests(ControlCase):
         self.assertTrue(self.db.execute("SELECT triage_at FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0])
         self.assertEqual([self.timing_as(worker) for worker in (old, new, None)], [409, 204, 204])
 
-    @unittest.skipUnless("_withheld" in main.Turn.__private_attributes__, "main.py is not wired: docs/v2s/M7-WIRING.md section 2")
     def test_a_repeat_by_a_worker_replaced_meanwhile_is_the_same_turn(self):
         with Worker(self) as old:
             old.next()
@@ -434,7 +492,6 @@ class OwnerTests(ControlCase):
         self.accept(self.other).raise_for_status()
 
 
-@unittest.skipUnless(hasattr(orchestrator, "control_stream"), "orchestrator.py is not wired: docs/v2s/M7-WIRING.md")
 class RuntimeEpochTests(ControlCase):
     def setUp(self):
         self.enterContext(patch.object(orchestrator, "ENGINE", "shadow"))  # a call is given its engine when it opens
@@ -465,7 +522,7 @@ class LinkTests(ControlCase):
 
     def test_malformed_and_oversized_messages_end_the_link(self):
         for bad in ("{", "[]", '{"type":"ack"}', '{"type":"ack","revision":true}', '{"type":"ack","revision":99}',
-                    '{"type":"speak"}', "x" * 5000):
+                    '{"type":"speak"}', '{"type":"refresh"}', '{"type":"refresh","id":"1"}', "x" * 5000):
             with self.subTest(bad[:30]), Worker(self) as worker:
                 worker.next()
                 worker.socket.send_text(bad)
@@ -492,6 +549,47 @@ class LinkTests(ControlCase):
                     break
                 time.sleep(0.1)
         self.assertTrue(opened[0].closed)
+
+    def test_a_real_socket_carries_the_whole_protocol(self):
+        with socket.create_server(("127.0.0.1", 0)) as listening:
+            # The options of the Dockerfile. The app has been started by the test client already.
+            server = uvicorn.Server(uvicorn.Config(main.app, lifespan="off", log_level="error", ws_max_size=4096, ws_max_queue=8))
+            serving = threading.Thread(target=server.run, args=([listening],))
+            serving.start()
+            try:
+                address = "ws://127.0.0.1:%d/internal/v2/calls/%s/control" % (listening.getsockname()[1], self.call)
+                self.exchange(address)
+            finally:
+                server.should_exit = True
+                serving.join(10)
+        self.assertFalse(serving.is_alive())
+
+    def exchange(self, address):
+        def link(started, **headers):
+            return connect(address, subprotocols=[control_stream.PROTOCOL], open_timeout=10, additional_headers={
+                **SERVICE, "X-Worker-Lease": str(uuid4()), "X-Worker-Started": str(started), **headers})
+
+        def until(worker, kind):
+            for _ in range(20):
+                message = json.loads(worker.recv(timeout=5))
+                worker.send(json.dumps({"type": "ack", "revision": message["revision"]}))
+                if message["type"] == kind:
+                    return message
+            raise AssertionError("no " + kind)
+        with self.assertRaises(InvalidStatus) as refused:
+            link(1, **{"X-Service-Token": "wrong"})
+        self.assertEqual(refused.exception.response.status_code, 403)
+        with link(1_800_000_000_000) as old:
+            self.assertEqual(old.subprotocol, control_stream.PROTOCOL)
+            self.assertIsNone(until(old, "snapshot")["state"]["phase"])
+            until(old, "heartbeat")
+            self.turn("I have chest pain")
+            self.assertEqual(until(old, "delta")["state"]["phase"], "fallback")
+            with link(1_800_000_060_000) as new:
+                self.assertEqual(until(new, "snapshot")["epoch"], 2)
+                with self.assertRaises(ConnectionClosed) as closed:
+                    until(old, "never")
+                self.assertEqual(closed.exception.rcvd.code, control_stream.REPLACED)
 
     def test_no_heartbeat_without_a_working_database(self):
         real, down, opened = control_stream.connect, threading.Event(), []

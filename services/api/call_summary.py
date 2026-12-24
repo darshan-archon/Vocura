@@ -75,7 +75,7 @@ def called_back(ring):
 
 def unclear(events):
     """Whether the outcome of any booking or change is still unknown. Each booking is matched by its own id, a change made over
-    the hospital link by what it was. Something else that succeeded proves nothing."""
+    the hospital link by the visit. Something else that succeeded proves nothing."""
     waiting = set()
     for kind, data in events:
         if kind == "booking.unknown":
@@ -83,9 +83,9 @@ def unclear(events):
         elif kind in ("booking.succeeded", "booking.reconciled"):
             waiting.discard(data.get("op", kind))
         elif kind == "hospital.change_unconfirmed":
-            waiting.add(data.get("operation", kind))
+            waiting.add(data.get("visit", kind))
         elif kind in ("hospital.rescheduled", "hospital.cancelled"):
-            waiting.discard("move" if kind == "hospital.rescheduled" else "cancel")
+            waiting.discard(data.get("visit", kind))  # whatever was unclear about it, it is known now
     return bool(waiting)
 
 

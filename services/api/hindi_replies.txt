@@ -438,3 +438,98 @@ Is it the identity check or choosing a doctor and time? | क्या आप �
 Would you prefer to type your question or speak with reception? | आप अपना सवाल लिखना चाहेंगे या रिसेप्शन से बात करना चाहेंगे?
 You can choose a doctor or ask for the earliest available time. | आप डॉक्टर चुन सकते हैं या सबसे पहले मिलने वाला समय पूछ सकते हैं।
 Which subject should I go back to? | मैं किस विषय पर वापस आऊँ?
+What mobile number should I use for the patient? | मरीज़ का मोबाइल नंबर बताइए।
+You can say it one digit at a time. | आप एक-एक अंक करके बोल सकते हैं।
+You can say it slowly, one digit at a time. | आप इसे धीरे-धीरे, एक-एक अंक करके बोल सकते हैं।
+No problem, I've stopped that. | कोई बात नहीं, मैंने इसे यहीं रोक दिया है।
+You're back with reception. | आप फिर से रिसेप्शन से बात कर रहे हैं।
+What would you like to do next? | अब आप क्या करना चाहेंगे?
+I've noted the correction for staff. | मैंने आपकी बात स्टाफ के लिए दर्ज कर दी है।
+They still need to check on you. | स्टाफ को अभी भी आपसे बात करनी होगी।
+I can answer general hospital questions while you wait. | इस बीच मैं अस्पताल से जुड़े सामान्य सवालों के जवाब दे सकती हूँ।
+I may have misheard. | शायद मैंने ठीक से नहीं सुना।
+Would you like to hear the departments or tell me what you need help with? | आप विभागों के नाम सुनना चाहेंगे या बताएँगे कि आपको किस बात में मदद चाहिए?
+Where would you like to go in the hospital? | आप अस्पताल में कहाँ जाना चाहेंगे?
+I can't confirm wheelchair availability. | व्हीलचेयर उपलब्ध है या नहीं, इसकी पुष्टि नहीं कर सकती।
+Are you asking about the consultation fee or how to pay? | आप डॉक्टर की फीस पूछ रहे हैं या भुगतान का तरीका?
+What would help you plan your visit? | अस्पताल आने से पहले आप क्या जानना चाहेंगे?
+I can't verify the hospital schedule right now. | अभी अस्पताल के समय की पुष्टि नहीं हो पा रही है।
+You can ask staff or try again later. | आप स्टाफ से पूछ सकते हैं या बाद में फिर कोशिश कर सकते हैं।
+Which doctor or department would you like me to check? | किस डॉक्टर या विभाग का समय देखना है?
+I couldn't match that doctor in the current directory. | इस नाम के डॉक्टर अभी सूची में नहीं मिले।
+Which department should I look in? | किस विभाग में देखूँ?
+Which single day and time of day should I check? | कौन सा दिन और किस वक्त का समय देखूँ?
+Nothing is reserved. | कोई समय बुक नहीं किया गया है।
+I don't see an opening for that time. | उस वक्त कोई खाली समय नहीं दिख रहा है।
+Would you like to check another day? | किसी और दिन का समय देखूँ?
+Should I check before noon or after noon? | दोपहर बारह बजे से पहले का समय देखूँ या उसके बाद का?
+We can just look at options. | आप अभी सिर्फ़ विकल्प देख सकते हैं।
+Which department or doctor would you like to start with? | किस विभाग या डॉक्टर के बारे में जानना चाहेंगे?
+I'll pause the booking. | अभी बुकिंग रोक देती हूँ।
+We can check doctors and times without sharing a number. | बिना नंबर बताए भी डॉक्टर और उपलब्ध समय देख सकते हैं।
+You don't have to say it aloud. | आपको यह बोलकर बताने की ज़रूरत नहीं है।
+We can pause here, or you can type in this call. | हम यहीं रुक सकते हैं या आप इसी कॉल में लिख सकते हैं।
+You can check doctors and times without a number. | डॉक्टर और उपलब्ध समय देखने के लिए नंबर ज़रूरी नहीं है।
+I only need to verify the patient for a booking or a private request. | बुकिंग या निजी जानकारी के लिए ही मरीज़ की पहचान जाँचनी होगी।
+I'll pause the new booking. | नई बुकिंग अभी रोक देती हूँ।
+Would you like to check general availability or ask about an existing appointment? | आप खाली समय देखना चाहते हैं या पहले से तय अपॉइंटमेंट के बारे में पूछना है?
+We can compare times without changing a visit. | बिना अपॉइंटमेंट बदले भी हम अलग-अलग समय देख सकते हैं।
+I've stopped this request. | मैंने यह अनुरोध रोक दिया है।
+I haven't changed any appointment. | मैंने कोई अपॉइंटमेंट नहीं बदला है।
+We can look at departments first. | पहले हम विभाग देख सकते हैं।
+I can check with {doctor} again after verification. | पहचान की जाँच के बाद मैं {doctor} का समय फिर देख सकती हूँ।
+Which doctor did you mean? | आप किस डॉक्टर की बात कर रहे हैं?
+Please say the doctor's name. | कृपया डॉक्टर का नाम बताएँ।
+Would you like to compare another time or start a booking? | आप कोई और समय देखना चाहते हैं या बुकिंग शुरू करना चाहेंगे?
+In {clinic}, {doctors} are both free on {slot} India time. | {clinic} में {doctors} दोनों {slot} भारतीय समय पर उपलब्ध हैं।
+{doctor} in {clinic} is free on {slot} India time. | {clinic} में {doctor} {slot} भारतीय समय पर उपलब्ध हैं।
+The schedule has changed. | उपलब्ध समय बदल गया है।
+Would directions or parking information help with the drive? | आप आने का रास्ता या पार्किंग की जानकारी चाहेंगे?
+Would you like to check what to bring or where to check in? | आप जानना चाहेंगे कि क्या लाना है या कहाँ चेक इन करना है?
+Would you like directions or a list of what to bring? | आपको आने का रास्ता जानना है या क्या लाना है उसकी सूची चाहिए?
+I didn't list that option. | मैंने वह विकल्प नहीं बताया था।
+Which doctor or department should I check? | किस डॉक्टर या विभाग का समय देखूँ?
+What should that digit be? | वह अंक क्या होना चाहिए?
+Please repeat the full number so I can check it with you. | कृपया पूरा नंबर दोबारा बताइए ताकि मैं आपसे उसकी पुष्टि कर सकूँ।
+Whose visit would you like to discuss first? | आप पहले किसकी मुलाकात के बारे में बात करना चाहेंगे?
+We can pause here. Say resume when you're ready to continue. | हम यहाँ रुक सकते हैं। जब आप तैयार हों तो जारी रखने को कहें।
+Is that the doctor you want to see? For registration, please say the patient's name without a title. | क्या ये वो डॉक्टर हैं जिनसे आप मिलना चाहते हैं? पंजीकरण के लिए कृपया मरीज़ का नाम बिना उपाधि के बताइए।
+Would it help to check who can come along or how to get here? | क्या आप जानना चाहेंगे कि साथ कौन आ सकता है या यहाँ कैसे पहुँचना है?
+Would you like to know what to bring or where to check in? | क्या आप जानना चाहेंगे कि क्या लाना है या चेक इन कहाँ करना है?
+Would it help to explain registration or check what documents to bring? | क्या मैं रजिस्ट्रेशन का तरीका बताऊँ या यह कि कौन से दस्तावेज़ लाने हैं?
+Would you like to continue with the appointment? | क्या आप अपॉइंटमेंट की बात आगे बढ़ाना चाहेंगे?
+Would you like me to check appointment times? | क्या मैं अपॉइंटमेंट का समय देखूँ?
+I've stopped the booking request. | मैंने बुकिंग का अनुरोध रोक दिया है।
+For the exact street address, you can ask for staff. | पूरा पता जानने के लिए आप स्टाफ से बात कर सकते हैं।
+You can speak in English, Hindi, or a mix of both. | आप अंग्रेज़ी, हिंदी या दोनों मिलाकर बोल सकते हैं।
+I can't give out other patients' records or contact details. | मैं किसी दूसरे मरीज का रिकॉर्ड या संपर्क की जानकारी नहीं दे सकती।
+What else did you want to ask about? | आप और किस बारे में पूछना चाहते थे?
+I can't verify that charge. | मैं उस शुल्क की पुष्टि नहीं कर सकती।
+Reception can check it for you. | रिसेप्शन पर इसकी जानकारी मिल सकती है।
+Would you like to start a booking? | क्या आप अपॉइंटमेंट बुक करना शुरू करना चाहते हैं?
+Thanks for correcting me. | सुधार के लिए धन्यवाद।
+Reception would need to check that for you. | इसके लिए रिसेप्शन से जानकारी लेनी होगी।
+I can't confirm whether you need a referral. | मैं इसकी पुष्टि नहीं कर सकती कि आपको रेफरल की ज़रूरत है या नहीं।
+I can't verify the charge for that facility. | इस सुविधा का शुल्क मेरे पास उपलब्ध नहीं है।
+I can't verify the opening hours for that facility. | इस सुविधा के खुलने का समय मेरे पास उपलब्ध नहीं है।
+Which family member do you mean? | आप परिवार में किसकी बात कर रहे हैं?
+I can't verify parking charges. | पार्किंग के शुल्क की पुष्टि नहीं हो सकी।
+If you meant the consultation fee, here's what the guide says. | अगर आप परामर्श शुल्क पूछ रहे थे, तो अस्पताल की जानकारी यह है।
+That is the first free time with {doctor}. | {doctor} के पास यह पहला खाली समय है।
+I'm sorry, another patient has taken that slot. | माफ़ कीजिए, यह समय किसी और मरीज़ ने ले लिया है।
+That took a little while, so I checked again. | थोड़ी देर हो गई, इसलिए मैंने दोबारा देख लिया है।
+That is the earliest free time in the schedule. | इससे पहले कोई समय खाली नहीं है।
+{doctor} has no free time in the evening. | {doctor} के पास शाम को कोई समय खाली नहीं है।
+{doctor} has no free time in the morning. | {doctor} के पास सुबह कोई समय खाली नहीं है।
+{doctor} has no free time in the afternoon. | {doctor} के पास दोपहर में कोई समय खाली नहीं है।
+{doctor} has no free times at the moment. | {doctor} के पास अभी कोई समय खाली नहीं है।
+Would another doctor suit you? | क्या किसी और डॉक्टर से मिलना ठीक रहेगा?
+Would another day suit you? | क्या कोई और दिन ठीक रहेगा?
+{doctor} has no free time on {day} evening. | {doctor} के पास {day} की शाम को कोई समय खाली नहीं है।
+{doctor} has no free time on {day} morning. | {doctor} के पास {day} की सुबह कोई समय खाली नहीं है।
+{doctor} has no free time on {day} afternoon. | {doctor} के पास {day} की दोपहर में कोई समय खाली नहीं है।
+What is {name}'s last name? | {name} का सरनेम क्या है?
+I can book you with {clinic}. | मैं {clinic} में समय बुक कर सकती हूँ।
+Sure, I can help you move the visit. | ठीक है, मैं अपॉइंटमेंट बदलने में मदद करती हूँ।
+Sure, I can help you cancel the visit. | ठीक है, मैं अपॉइंटमेंट रद्द करने में मदद करती हूँ।
+Sure, I can look that up. | ठीक है, मैं देख लेती हूँ।

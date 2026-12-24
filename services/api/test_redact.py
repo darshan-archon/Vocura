@@ -61,3 +61,33 @@ class SpokenBackTests(unittest.TestCase):
         for line in ("Your appointment is moved to Friday December 18 at 10:30 AM India time.",
                      "The patient number is 2 4 1 0 3 9 4.", "Your reference is APT-956."):
             self.assertEqual(redaction.spoken_back(line), line)
+
+
+class SpokenNumbers(unittest.TestCase):
+    def test_numbers_said_in_hinglish_or_in_tens_are_hidden(self):
+        for phrase in ("nau aath saat chhe paanch chaar", "do teen char paanch chhe saat aath", "ek do teen char paanch chhe",
+                       "ninety eight forty five zero one", "नाइन एट सेवन सिक्स फाइव फोर", "nau eight saat 6 paanch 4"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(redact("staff " + phrase + " please"), "staff (number) please")
+        self.assertEqual(redact("my code is chaar paanch ek nau"), "my code is (number)")
+
+    def test_ordinary_words_and_times_stay(self):
+        for text in ("what do 2410007 and 2410008 mean", "do you open at ten thirty", "ek ya do din", "bed number char",
+                     "book it for twenty five to eleven", "mujhe do appointment chahiye", "the cat sat on it"):
+            with self.subTest(text=text):
+                self.assertEqual(redact(text), text)
+
+    def test_a_list_of_clock_times_stays_but_a_number_does_not(self):
+        for text in ("ten thirty eleven thirty or twelve thirty", "is it ten thirty eleven fifteen twelve forty five",
+                     "ten eleven twelve are all fine", "nine thirty, ten thirty, eleven thirty"):
+            with self.subTest(text=text):
+                self.assertEqual(redact(text), text)
+        for text in ("my code is ten thirty eleven thirty", "ninety eight forty five zero one", "nine eight seven six five four",
+                     "one two three four five six", "ten thirty eleven thirty four five six seven"):
+            with self.subTest(text=text):
+                self.assertIn("(number)", redact(text))
+
+    def test_an_answer_to_a_private_question_is_hidden_whatever_it_says(self):
+        # The teammate's branch shows answers without numbers. We keep hiding them.
+        self.assertEqual(redact("I have not registered before", ASK_PHONE), "(phone number)")
+        self.assertEqual(redact("why do you need that", ASK_DOB), "(date of birth)")

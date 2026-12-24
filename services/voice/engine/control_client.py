@@ -8,10 +8,10 @@ import logging
 import random
 from uuid import uuid4
 
-PROTOCOL = "vocura.control.1"
+PROTOCOL = "vocura.control.2"
 CLOSED, REPLACED = 4000, 4001  # the call ended; a newer worker owns the call
 SILENCE = 5  # seconds. The API sends something at least every 2
-CONNECT = 5
+CONNECT = 10  # the API may take 7 to find out whether an earlier worker is still there
 FIRST_WAIT, LONGEST_WAIT = 0.5, 15.0
 LARGEST = 4096  # characters of one message
 
@@ -35,12 +35,13 @@ class Control:
         self.revision = self.epoch = 0
         self.facts = {}
         self.connected = False
+        self._wanted = 0  # the number of the request that a whole state must answer to be new enough
         self._worked = False  # this link has brought a state, or confirmed the last one
 
     async def run(self):
         wait = FIRST_WAIT
         while True:
-            link, code, self._worked = None, None, False
+            link, code, self._worked, self._wanted = None, None, False, 0
             try:
                 link = await asyncio.wait_for(self.dial(self.identity, self.revision), CONNECT)
                 while True:
@@ -65,9 +66,10 @@ class Control:
 
     def polled(self, answer):
         """A poll that says something else is newer than what was pushed. Take nothing more from this link until it has sent a
-        whole state: a message already on its way may be older than the poll."""
-        if any(answer.get(name) != value for name, value in self.facts.items()):
+        whole state that was asked for after the poll: a message already on its way may be older."""
+        if not self.connected or any(answer.get(name) != value for name, value in self.facts.items()):
             self.facts, self.connected = {}, False
+            self._wanted += 1
 
     async def _take(self, link, text):
         message = json.loads(text) if len(text) <= LARGEST else None
@@ -78,15 +80,15 @@ class Control:
             raise ValueError("control message")
         if epoch < self.epoch or revision < self.revision:
             return
-        if kind == "snapshot":
+        if kind == "snapshot" and message.get("id", 0) >= self._wanted:
             facts = message.get("state")
         elif self.facts and message.get("after", revision) == self.revision:
             facts = {**self.facts, **message.get("state", {})}
-        elif kind == "delta" and revision == self.revision:
+        elif self.facts and kind == "delta" and revision == self.revision:
             return  # delivered twice
         else:
             self.connected = False  # something is missing: the poll takes over until the snapshot arrives
-            return await link.send(json.dumps({"type": "refresh"}))
+            return await link.send(json.dumps({"type": "refresh", "id": self._wanted}))
         if kind != "heartbeat":
             if not isinstance(facts, dict) or not facts:
                 raise ValueError("control state")

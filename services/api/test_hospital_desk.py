@@ -1200,6 +1200,8 @@ class VoiceJourneyTests(ConnectedCase):
                 key = uuid4()
                 answer = self.turn("yes",key)
                 self.assertIn("could not confirm", answer)
+                self.assertEqual(self.db.execute("""SELECT data->'visit' FROM call_events WHERE call_id=%s
+                    AND kind='hospital.change_unconfirmed'""",(self.call,)).fetchone()[0], visit)
                 self.assertEqual(answer,self.turn("yes",key))
                 self.turn("yes")
         finally:

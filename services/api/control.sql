@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS control_outbox (
   started bigint, -- when that worker's job began, in milliseconds by its own clock
   at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY (call_id, xid)
 );
+ALTER TABLE control_outbox ADD COLUMN IF NOT EXISTS seen timestamptz; -- when that worker last acknowledged something
+ALTER TABLE control_outbox ADD COLUMN IF NOT EXISTS heard integer NOT NULL DEFAULT 0; -- how often that was written down
 CREATE INDEX IF NOT EXISTS control_outbox_age ON control_outbox(at);
 CREATE OR REPLACE FUNCTION publish_control_change() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE

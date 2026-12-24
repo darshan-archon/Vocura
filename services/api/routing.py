@@ -2,12 +2,13 @@
 import re
 import unicodedata
 
-from speech_rules import mixed_urgent, review_only
+from safety import plain_request, wants_a_person
+from speech_rules import DENIED, NO, mixed_urgent, review_only, surface
 
 URGENT = re.compile(
     r"\b(chest pain|can(?:not|'t) breathe|struggling to breathe|difficulty breathing|"
     r"heavy bleeding|bleeding heavily|passed out|unconscious|emergency|urgent|distress|"
-    r"saans nahi(?:n)?|seene mein dard(?! nahi))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!\s*(?:नहीं|नही))|बेहोश|आपातकाल"
+    rf"saans nahi(?:n)?|seene (?:mein|me) dard(?!{DENIED}))\b|सांस नहीं|साँस नहीं|सीने में दर्द(?!{DENIED})|बेहोश|आपातकाल"
     # Do not let a request for a slot mask a time-critical warning.
     r"|\b(?:(?:sudden(?:ly)? (?:very )?(?:severe |intense |terrible |bad )?|worst (?:ever )?)head ?ache|"
     r"(?:my |his |her )?(?:throat|tongue|lips?) (?:is |are |has |have )?(?:swelling(?: up)?|swollen|closing up)|"
@@ -33,7 +34,9 @@ URGENT = re.compile(
     r"(?:not|isn't|is not|won't|will not) waking up|(?:not|isn't|is not) breathing|"
     r"(?:a lot of|lots of|so much) (?:bleeding|blood)|(?:won't|will not|doesn't|does not|not) stop(?:ping)? bleeding|"
     r"bleeding (?:won't|will not|doesn't|does not) stop|overdose|pain in (?:my|his|her|the) chest|chest (?:is )?hurting)\b"
-    r"|(?:सीने|छाती) में(?:(?!नहीं).){0,25}दर्द(?!\s*(?:नहीं|नही))"
+    rf"|(?:सीने|छाती) में(?:(?!नहीं).){{0,25}}दर्द(?!{DENIED})"
+    # "Not a lot of pain" is still some pain.
+    r"|(?:सीने|छाती) में(?:(?!नहीं).){0,12}(?:बहुत|ज़्यादा|ज्यादा|तेज|काफ)(?:(?!नहीं).){0,10}दर्द(?!\s*(?:नहीं|नही))"
     # Breathing trouble in other words: "सांस लेने में बहुत तकलीफ", "दम घुट रहा", "short of breath".
     r"|(?:सांस|साँस|स्वास|श्वास) (?:लेने )?में(?:(?!नहीं).){0,15}(?:तकलीफ|दिक्कत|परेशानी|मुश्किल)(?!\u093c?\s*(?:नहीं|नही))"
     r"|(?:सांस|साँस) (?:फूल|रुक|अटक)|दम घुट"
@@ -41,6 +44,85 @@ URGENT = re.compile(
     r"|\b(?:trouble breathing|short(?:ness)? of breath|gasping|can(?:not|'t) catch (?:my|his|her|their) breath)\b"
     r"|आत्महत्या|जान दे|मरना चाहत|दौरा पड़|दौरे पड़|झटके आ|लकवा|खून (?:बहुत|रुक नहीं|बंद नहीं)|बहुत खून"
 )
+
+
+def _compiled(*patterns):
+    """One rule from readable parts, spelled the way handoff_reason normalizes what was heard."""
+    return re.compile(unicodedata.normalize("NFKC", "|".join(patterns)))
+
+
+# CLINICAL REVIEW NEEDED before any real use: no clinician has approved the wording of WARNING_SIGNS and WARNING_EVENTS.
+# They only ever add urgent calls. A turn they do not match goes on exactly as before, to the model's safety screen.
+_WHO = (r"(?:he|she|patient|child|baby|kid|son|daughter|mom|mum|mother|mummy|dad|father|papa|wife|husband|brother|sister|"
+        r"friend|grand(?:mother|father|ma|pa)|aunt|uncle)")
+_CANT = r"(?:can(?:not|'t| not|t| t)|couldn't|unable to|not able to)"
+_ILL = r"(?:numb(?:ness)?|weak(?:ness)?|paraly[sz]ed)"
+_WORD = rf"(?: (?!{NO})\S+)"                       # any word but a Hindi "no"
+_SIDE = r"(?:एक|1|ek|बाईं|बायीं|दाईं|दायीं|baayi|daayi) (?:तरफ|taraf)"   # normalize_turn writes "एक" as 1
+_SUDDEN = r"(?:अचानक|achanak)"
+WARNING_SIGNS = _compiled(
+    # Stroke signs
+    r"\b(?:face|mouth) (?:(?:is|has|looks?|feels|went|gone|got|become|suddenly|all) )*(?:crooked|droopy|droop(?:ing|ed)|twisted)\b",
+    r"\bspeech (?:(?:is|has|become|became|suddenly|all) )*slurr(?:ed|ing)\b|\bslurring (?:(?:his|her|my|their) )?(?:words|speech)\b",
+    rf"\b(?:one|left|right) side(?: of (?:(?:my|his|her|the) )?(?:body|face))?(?: (?!not\b|isn't)\w+){{1,2}} {_ILL}\b",
+    rf"\b{_ILL} (?:on|in|down|of) (?:(?:my|his|her|the) )?(?:whole )?(?:one|left|right) side\b|\bsudden {_ILL}\b",
+    rf"\bsuddenly (?:(?:my|his|her) )?(?:\w+ )?(?:arm|leg|hand|face|side)s? (?:(?!not\b|isn't)\w+ ){{0,2}}{_ILL}\b",
+    rf"\bsuddenly {_CANT} (?:speak|talk)\b",
+    rf"(?:चेहरा|मुंह|मुँह|\b(?:chehra|muh|munh))(?: {_SIDE}(?: से| se)?)?(?: थोड़ा| thoda| {_SUDDEN})? (?:टेढ़ा|तिरछा|लटक|tedha|teda|tir?chh?a|latak)",
+    rf"{_SIDE}{_WORD}{{0,4}} (?:सुन्न|sunn\b)|(?:आधा शरीर|aadha sharir){_WORD}{{0,2}} (?:सुन्न|sunn\b)|{_SUDDEN}{_WORD}{{0,4}} (?:सुन्न|sunn\b)",
+    rf"(?:हाथ|पैर|\b(?:haa?th|pair))(?: {_SUDDEN}| बिल्कुल| भी| bilkul| bhi)* (?:काम|kaam) (?:(?:करना|karna) (?:बंद|band)|{NO} (?:कर रह|kar rah))",
+    rf"(?:ज़ुबान|जुबान|ज़बान|जबान|\bzuba+n|\bzaba+n){_WORD}? (?:लड़खड़ा|la[dr]kha[dr]a)|{_SUDDEN}(?: \S+){{0,3}} (?:बोल|bol) {NO} (?:पा|pa)",
+    # Sudden sight loss
+    rf"\bsuddenly (?:\w+ )?blind\b|\bcan(?:not|'t| not|t) see (?:(?:anything|properly|clearly) )?(?:suddenly|all of a sudden)\b",
+    r"\bsudden(?:ly)? (?:(?:my|his|her|the) )?(?:vision|eyesight|sight) (?:loss|(?:(?:has|is|just) )?(?:gone|went|lost|disappeared))\b",
+    rf"{_SUDDEN}{_WORD}{{0,4}} (?:(?:दिखना|दिखाई देना|dikhna|dikhai dena) (?:बंद|कम|band|kam))",
+    rf"{_SUDDEN}(?: (?!रिपोर्ट|report|ऐप|एप|app|अपॉइंटमेंट|बुकिंग|booking|slot|स्लॉट|{NO})\S+){{0,4}} (?:दिखाई|दिख|dikhai|dikh) {NO}",
+    # Someone who does not respond or wake
+    rf"\b{_WHO}(?:'s| s| is| has| was)? (?:not|isn't|isnt|isn t) responding\b(?! (?:to|on) (?:\w+ ){{0,2}}(?:e-?mails?|messages?|calls?|texts?|phone|whatsapp|sms)\b)",
+    rf"\b{_WHO}(?:'s| s)?(?: (?:is|was|has|became|become|gone|went|now|completely)){{0,3}} unresponsive\b",
+    rf"\b{_CANT} wake (?:him|her|them|(?:my|the) {_WHO})\b(?!(?: up)? (?:early|on time|at|in|before|by|till|until|for)\b)",
+    rf"\b{_WHO} (?:won't|will not|wont|doesn't|does not|can't|cannot) wake up\b(?! (?:early|on time|at|in|before|during|by|till|until|late|for)\b)",
+    # Overdose and poison
+    r"\boverdos(?:ed|ing)\b|\b(?:took|taken|swallowed|ate|eaten|consumed) (?:\w+ ){0,2}too many (?:\w+ ){0,2}(?:pills?|tablets?|capsules?|medicines?|painkillers?)\b",
+    r"\b(?:took|taken|swallowed|ate|consumed) (?:a |the )?(?:whole|entire|full) (?:bottle|strip|packet) of (?:\w+ ){0,2}(?:pills|tablets|capsules|medicines?|syrup)\b",
+    r"\bswallowed (?:(?:some|sleeping|a bunch of|a handful of) )+(?:pills|tablets)\b|\b(?:took|taken) (?:some )?poison\b|\b(?:was|been|is|got) poisoned\b",
+    r"\b(?:swallowed|drank|drunk|ate|eaten|consumed) (?:(?:some|a little|rat|toilet|floor) )*(?:poison|bleach|acid|phenyl|kerosene|detergent|pesticide|cleaning (?:liquid|fluid))\b",
+    rf"(?:ज़हर|जहर|फिनाइल|तेज़ाब|कीटनाशक|\b(?:zeh[ae]?r|jah[ae]?r|phenyl|tezaab|poison)){_WORD}? (?:खा|पी|पि|निगल|kha|pee|pi|nigal)",
+    rf"(?:ज़्यादा|ज्यादा|\b[zj]ya+da){_WORD}{{0,3}} (?:गोली|गोलियां|गोलियाँ|दवा|दवाई|goli\w*|dawai?|dawa+i){_WORD}? (?:खा|kha) (?:ली|लीं|li|lee|liya|ga[iy]\w*|गई|गया)",
+    rf"(?:नींद की|\bnee?nd ki) (?:गोली|गोलियां|गोलियाँ|goli\w*) (?:बहुत|bahut)? ?(?:ज़्यादा|ज्यादा|[zj]ya+da|सारी|saari) (?:खा|kha)",
+    # Self-harm
+    r"\bend it all\b|\b(?:do not|don't|dont) want to (?:live|be alive)\b(?! (?:in|at|with|near|here|there|like|far|away)\b)",
+    r"\b(?:want\w*|going|trying|thinking|thoughts|feel like) (?:to |of |about )?(?:hurt|harm|cut)(?:t?ing)? (?:myself|himself|herself)\b|\bharm(?:ed|ing)? (?:myself|himself|herself)\b",
+    r"\bcut(?:ting)? (?:my|his|her) (?:own )?wrists?\b|\bt(?:ake|ook|aking) (?:my|his|her) own life\b|\b(?:wants|wanted|going) to die\b|\bbetter off dead\b",
+    r"\bkhud ?k(?:u|hu)shi\b|\ba+tma ?hatya\b|\bmarna chaht|\bjee?na nahi[n]? chaht|\bjaan de (?:d|r)|खुदकुशी|ख़ुदकुशी|जीना (?:नहीं|नही) चाहत|(?:खुद|ख़ुद) को (?:मार|खत्म|ख़त्म|नुकसान)",
+    # Heart attack happening now
+    r"\b(?:(?:having|getting|like)(?: a)?|(?:this|it|it's|(?:this|it) is|be) a) (?:mild |massive |major |sudden )?heart attack\b|^(?:help )?heart attack\W*$",
+    # Bleeding, blue lips, fits, fainting, chest pain, breath
+    r"\bbleeding (?:(?:very|so) )?(?:a lot|badly|profusely|non ?stop)\b|(?:खून|ख़ून) बह रह|\bkhoon (?:beh|bah) rah|\bbahut khoon (?:beh|bah|nikal)|\bkhoon band nahi",
+    r"\bblue lips\b|\blips? (?:(?:are|is|look|looks|have|has|turning|turned|gone|going) )*blue\b",
+    rf"\b(?:face|{_WHO})(?: is| has)? (?:turning|turned|gone|going) blue\b|(?:होंठ|होठ|चेहरा) (?:नीले|नीला) (?:पड़|हो)",
+    r"\bconvulsing\b|\bfitting now\b|\bbehosh (?:ho rah|pad)|\bchest hurts\b|\bcan(?:not|'t| not|t| t) breathe?\b|\bstruggling to breath\b",
+)
+# The same words are often history given while booking a follow-up, so these do not count when it was long ago.
+_FELL = r"\b(?:fell|fallen|had a fall|slipped)\b(?! (?:in love|asleep|ill|sick|behind|dis[ck]|(?:my|his|her) mind)\b)"
+WARNING_EVENTS = _compiled(
+    r"\b(?:had|suffered) (?:a )?(?:mild |massive |major )?(?:heart attack|fit)\b|\bparaly(?:sis|tic) (?:attack|stroke)\b|\b(?:lakwa|paralysis) (?:ma+ra?|pada?|ho|aa)(?: ga[iy]| hai|$)",
+    r"(?:\bheart attack|\bdil ka daura|हार्ट ?अटैक)(?: \S+)? (?:aa|aa?ya|hua|pada|आ|आया|हुआ|पड़ा)(?= |$)",
+    r"\b(?:badly burn(?:t|ed)|severe(?:ly)? burn(?:s|t|ed)?)\b",
+    r"\b(?:lost|losing) (?:(?:all|my|his|her|their) )?(?:vision|sight|eyesight)\b(?! of\b)|\bwent blind\b",
+    r"(?:आंखों?|आँखों?|\ba+nkho?n?)(?: \S+){0,2} (?:रोशनी|नज़र|नजर|roshni|na[zj]ar) (?:चली ग|chali ga)",
+)
+WARNING_FALLS = _compiled(
+    rf"{_FELL}.{{0,40}}\b{_CANT} (?:\w+ )?(?:move|walk|stand|get up|sit up)\b(?! (?:the|my|his|her|our) (?:appointment|booking|slot|visit)\b)|{_FELL}.{{0,40}}\bnot (?:moving|getting up)\b",
+    rf"\b{_CANT} (?:move|stand|get up)\b.{{0,30}}{_FELL}",
+    rf"(?<!\S)(?:गिर\S{{0,3}}|gir(?:e|i|kar)?)(?: \S+){{0,7}} (?:हिल|डुल|चल|चला|उठ|खड़ा|खड़े|खड़ी|hil|dul|chal|chala|uth|utha|khad[aei]|khade)(?: \S+){{0,2}} {NO} (?:हो|पा|जा|रह|ho|pa|ja|rah)",
+)
+LONG_AGO = _compiled(
+    r"\b(?:years?|months?|weeks?) (?:ago|back)\b|\blast (?:year|month)\b|\b(?:since|for|from) (?:\w+ ){0,2}(?:months?|years?|childhood|birth)\b|\b(?:in childhood|as a child|in (?:19|20)\d\d)\b",
+    r"(?:पिछले|pichh?le) (?:साल|महीने|sa+l|mahine)|(?:साल|महीने|\bsa+l|\bmahine) (?:पहले|pehle|pahle)",
+)
+HISTORY = _compiled(r"\b(?:follow ?ups?|rehab\w*)\b")   # says why they come. Someone can still fall at a follow-up.
+RIGHT_NOW = _compiled(r"\b(?:now|again|just|today|right away|abhi|aaj|phir|dobara)\b|अभी|आज|फिर|दोबारा")
 STAFF = re.compile(r"\b(?:interpreter|translator|can(?:not|'t| not) hear (?:the )?(?:doctor|receptionist|other person))\b|दुभाषिया|"
                    r"\b(staff|human|nurse|front desk|real person|speak to someone|receptionist se|operator)\b"
                    r"|\b(?:speak|talk) (?:to|with) (?:a |an |the |some )?(?:person|someone|somebody|receptionist|operator|manager)\b"
@@ -86,7 +168,25 @@ def asks_if_automated(text):
     return bool(AUTOMATED.search(text)) and not ASKS_FOR_STAFF.search(text)
 
 
+# "My phone fell and does not work now", "the car fell over, I cannot drive it". Only when the thing itself is what fell and
+# what does not work: "चल नहीं पा रहा" after a bike fell is a rider who cannot walk.
+_THEN = r"(?: (?:है|था|hai|tha|और|aur|अब|ab|तो|to))*"
+_END = r"(?: (?:है|हूँ|हूं|hai|hoon|hu))?(?=[\s,.;।!?]*$)"
+THING_FELL = _compiled(
+    rf"(?:फ़ोन|फोन|मोबाइल|लैपटॉप|\bphone|\bmobile|\blaptop) (?:गिर|gir) (?:गया|gaya){_THEN} (?:चल|chal) {NO} (?:रहा|raha){_END}",
+    rf"(?:गाड़ी|कार|बाइक|\bga+di|\bcar|\bbike) (?:गिर|gir) (?:गई|gayi){_THEN} (?:चला|chala) {NO} (?:पा|pa) (?:रहा|रही|raha|rahi){_END}",
+)
 NEGATION = re.compile(r"\b(no|without|denies|do not have|don't have|not an?|not)\s+$")
+_DENIED_AFTER = re.compile(rf"\S*{DENIED}")       # "चेहरा टेढ़ा नहीं है"
+
+
+def _warning(text):
+    found, now = list(WARNING_SIGNS.finditer(text)), RIGHT_NOW.search(text)
+    if now or not LONG_AGO.search(text):
+        found += WARNING_FALLS.finditer(THING_FELL.sub(" ", text))
+        if now or not HISTORY.search(text):
+            found += WARNING_EVENTS.finditer(text)
+    return any(not NEGATION.search(text[:m.start()]) and not _DENIED_AFTER.match(text, m.end()) for m in found)
 
 
 def handoff_reason(text):
@@ -96,10 +196,14 @@ def handoff_reason(text):
     if mixed_urgent(text):
         return "Urgency or distress"
     matches = list(URGENT.finditer(text))
-    if any(not NEGATION.search(text[:m.start()]) for m in matches):
+    if any(not NEGATION.search(text[:m.start()]) for m in matches) or _warning(text):
         return "Urgency or distress"
     if STAFF.search(text):
         return "Caller requested staff"
     if matches or CLINICAL.search(text) or INJURY.search(text) or CLINICAL_QUESTION.search(text):
         return "Clinical question for staff"
+    # Anything else said with the request may be a symptom, so the model's safety screen must read it first.
+    # main.py offers staff after that screen.
+    if wants_a_person(surface(text)) and plain_request(surface(text)):
+        return "Caller requested staff"
     return None

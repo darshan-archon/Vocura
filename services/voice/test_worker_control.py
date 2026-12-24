@@ -1,7 +1,7 @@
-"""worker.py with the control link (V2S_CONTROL_PUSH=1). Skipped until docs/v2s/M7-WIRING.md is applied to worker.py."""
+"""worker.py with the control link (V2S_CONTROL_PUSH=1)."""
 import asyncio
 from types import SimpleNamespace
-from unittest import IsolatedAsyncioTestCase, skipUnless
+from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 from uuid import uuid4
 
@@ -17,7 +17,6 @@ OPEN = {"phase": None, "status": None, "language": "en-IN", "awaiting_digits": F
 STAFF = {**OPEN, "phase": "checking_audio", "status": "Joining", "cloudAllowed": False}
 
 
-@skipUnless(hasattr(Receptionist, "control_changed"), "worker.py is not wired: docs/v2s/M7-WIRING.md")
 class PushedControlTests(IsolatedAsyncioTestCase):
     def setUp(self):
         self.room = SimpleNamespace(name=str(uuid4()), remote_participants={})
@@ -57,6 +56,23 @@ class PushedControlTests(IsolatedAsyncioTestCase):
         speech.set()
         await spoken(self.agent)
         self.assertEqual(said.status, "completed")
+
+    async def talking(self):
+        self.push(OPEN, 1, 1)
+        self.session.say.return_value = SimpleNamespace(interrupted=False, chat_items=[], wait_for_playout=asyncio.Event().wait)
+        self.agent.v2.say("answer", "The clinic opens at nine.")
+        await sleep(0.05)
+        self.assertTrue(self.agent.v2.playback.busy)
+
+    async def test_a_takeover_that_is_over_does_not_cut_what_is_being_said(self):
+        await self.talking()
+        self.push(OPEN, 3, 6)  # staff came and went while the link was down
+        self.assertEqual((self.agent.v2.playback.busy, self.agent.v2.epoch, self.agent.v2.muted), (True, 3, False))
+
+    async def test_staff_who_own_the_call_after_an_outage_cut_it(self):
+        await self.talking()
+        self.push(self.taken_over(), 2, 6)
+        self.assertEqual((self.agent.v2.playback.busy, self.agent.v2.epoch, self.agent.v2.muted), (False, 2, True))
 
     async def test_an_older_epoch_cannot_unmute(self):
         self.push(self.taken_over(), 2, 3)

@@ -560,12 +560,14 @@ class Receptionist(Agent):
 
     def control_changed(self, facts, epoch, revision):
         validated_transfer(facts)
-        if not self.v2.epoch:
-            self.v2.epoch = epoch  # this worker's own number, not a change of owner: the greeting may be playing
+        if not self.v2.epoch or (facts["phase"] == self.transfer_phase and not self.human_in_control()):
+            # This worker's own number, or staff who came and went while the link was down: nothing to cut off.
+            self.v2.epoch = max(self.v2.epoch, epoch)
         self.update_transfer(facts["phase"], epoch)
         self.set_language(facts.get("language"))
         self.apply_privacy(facts)
         self.transfer_known = True
+        logging.info("Control applied revision=%s phase=%s", revision, facts["phase"])
 
     def control_lost(self):
         self.transfer_known = False  # until the next poll

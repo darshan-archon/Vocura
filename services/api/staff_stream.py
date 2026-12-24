@@ -27,6 +27,7 @@ SHOWN = {
     "handoff.requested": ("reason",), "handoff.alerted": ("desks",), "handoff.paged": ("after",), "handoff.repaged": ("after",), "handoff.fallback": ("reason",),
     "handoff.failed": ("reason",), "handoff.accepted": ("by",), "handoff.token_issued": (), "handoff.joined": (),
     "handoff.resolved": ("by",), "handoff.confirmed": ("by",), "handoff.page_failed": (),
+    "handoff.withdrawn": (), "handoff.correction": (),
     "knowledge.answered": ("lang", "doc_id", "version", "heading"), "knowledge.abstained": ("lang",),
     "knowledge.conflict": ("lang", "fact_key", "doc_ids"),
     "booking.succeeded": ("operation", "slot", "ref"), "booking.failed": ("operation", "slot", "reason"),
