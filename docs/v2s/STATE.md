@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-24. **M0 to M5 and M7 are done.** The newest website from Charan's branch is in. M6 (natural conversation) is next. On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
+Updated 2026-12-24. **M0 to M5 and M7 are done. M9 is in as a simulation, off by default. M8.1 is built but not connected, and its trial needs the owner's approval.** The newest website from Charan's branch is in. M6 (natural conversation) is next. On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
 
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
@@ -52,14 +52,16 @@ The patient and staff pages follow the newest redesign on Charan's branch (`2fb5
 ## M7
 Results, review findings and limits: `docs/v2s/evidence/M7.md`. The design and wiring notes follow with the link fix. The control link is off (`V2S_CONTROL_PUSH=0`). It must stay off until a worker with a wrong clock can no longer lock out the live one, and a real socket has been tested. Live check: `tests/browser/live-supervision.mjs` with `TEST_WEB_URL=http://localhost:6173 TEST_LAB_API=vocura-v2s-api-1` and two staff logins.
 
+## M8.1 and M9
+- M8.1: `docs/v2s/evidence/M8-1.md`. Do not connect it (`M8-1-WIRING.md`) before the owner approves a real trial in writing.
+- M9: `docs/v2s/evidence/M9.md`. `V2S_DOCUMENTS=off`. No encryption, real scanner, mail or screens. Choices to confirm: `M9-WIRING.md`, section 4.
+
 ## In progress by others (one writer per file)
 | Work | Files | Wiring notes |
 |---|---|---|
 | M6 conversation | `main.py`, `schema.sql`, `reception/`, `tests/benchmarks/` | `M6-DESIGN.md` |
 | M7 follow-up, before the link can be switched on | `control_stream.py`, `control_client.py` | `M7-WIRING.md` |
 | Port from Charan's branch: urgent phrases, Hindi lines, redaction, handoff recovery | see notes | `PORT-WIRING.md` |
-| M8.1 simulated cloud speech | `engine/{speech_router,remote_speech,pauses}.py`, `sarvam_keys.py` | `M8-1-WIRING.md`. Built and reviewed. Not connected |
-| M9 simulated documents | `documents.py`, `document_store.py` | `M9-WIRING.md`. Built and reviewed. Not connected |
 
 Wiring into `main.py` and `schema.sql` waits for M6.
 
@@ -70,8 +72,8 @@ Wiring into `main.py` and `schema.sql` waits for M6.
 
 ## Next step
 1. M6: find why the model times out (35 of 68 practice checks passed, 56 timeouts), then compare with the old engine, review, commit, push.
-2. Connect the port, M8.1 (off) and M9 (off), each with its own review and commit.
-3. M8 with simulated outside services only.
+2. Commit the M7 link fix, then connect the port, each with its own review.
+3. M8.2 with local parts only, and M8.3 as a rehearsal on this PC.
 
 ## Known limits
 - Windows stops WSL when nothing uses it, which kills the lab and any build. Keep `wsl -d VocuraLocal -u root -- sleep infinity` open in another window. `Start-V2S.cmd` does this.

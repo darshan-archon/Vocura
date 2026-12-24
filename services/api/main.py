@@ -20,6 +20,7 @@ import department_guide
 import call_summary
 import callers
 import desk
+import documents
 import outreach
 import pager
 import call_queue
@@ -206,6 +207,7 @@ def sign_in_options():
 desk.mount(app, operator)
 tracing.mount(app, operator)
 step_times.mount(app, operator)
+documents.mount(app, operator)  # simulated only, and off unless V2S_DOCUMENTS says so
 control_stream.mount(app, lambda call: voice_transfer(call, os.environ["SERVICE_TOKEN"]))
 
 

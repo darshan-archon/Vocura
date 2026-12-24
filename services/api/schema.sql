@@ -673,3 +673,48 @@ CREATE TABLE IF NOT EXISTS conversation_subjects (
   call_id uuid NOT NULL REFERENCES call_memory ON DELETE CASCADE, subject text NOT NULL, relation text NOT NULL,
   tasks jsonb NOT NULL, revision integer NOT NULL, PRIMARY KEY (call_id, subject)
 );
+-- M9 document delivery, simulated only (documents.py). Unused unless V2S_DOCUMENTS=simulated. patient is the hospital's id.
+CREATE TABLE IF NOT EXISTS document_roles (
+  username text NOT NULL REFERENCES staff_accounts(username) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('upload','review','release','revoke')), PRIMARY KEY (username, role)
+);
+CREATE TABLE IF NOT EXISTS document_files (  -- synthetic test files only: NOT encrypted
+  file_id uuid PRIMARY KEY, content bytea NOT NULL, sha256 text NOT NULL,
+  synthetic boolean NOT NULL DEFAULT true CHECK (synthetic)
+);
+CREATE TABLE IF NOT EXISTS documents (
+  id uuid NOT NULL, version integer NOT NULL, patient bigint NOT NULL, kind text NOT NULL, media_type text NOT NULL,
+  file_id uuid NOT NULL UNIQUE, current boolean NOT NULL DEFAULT true, uploaded_by text NOT NULL,
+  uploaded_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (id, version)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_current_document ON documents(id) WHERE current;
+CREATE TABLE IF NOT EXISTS document_consents (
+  id uuid PRIMARY KEY, patient bigint NOT NULL, proxy_digest text NOT NULL, recorded_by text NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now(), withdrawn_by text, withdrawn_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS document_requests (
+  id uuid PRIMARY KEY, document_id uuid NOT NULL, version integer NOT NULL,
+  recipient text NOT NULL CHECK (recipient IN ('patient','proxy')), consent_id uuid REFERENCES document_consents,
+  state text NOT NULL CHECK (state IN ('requested','verified','approved','issued','redeemed','expired','denied','revoked',
+    'delivery_failed')),
+  delivery text NOT NULL DEFAULT 'none' CHECK (delivery IN ('none','unknown','accepted','failed')),
+  requested_by text NOT NULL, verified_by text, approved_by text,
+  token_digest text UNIQUE, token_expires timestamptz, attempts integer NOT NULL DEFAULT 0, sends integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (document_id, version) REFERENCES documents(id, version),
+  CHECK ((recipient='proxy') = (consent_id IS NOT NULL)),
+  CHECK (state NOT IN ('issued','redeemed') OR (approved_by IS NOT NULL AND token_digest IS NOT NULL
+    AND token_expires IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS document_requests_document ON document_requests(document_id, version);
+CREATE TABLE IF NOT EXISTS document_commands (  -- idempotency keys of finished commands
+  actor text NOT NULL, key uuid NOT NULL, digest text NOT NULL, target uuid NOT NULL,
+  at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (actor, key)
+);
+CREATE TABLE IF NOT EXISTS document_events (  -- the audit: ids and fixed codes only
+  seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  command text NOT NULL, actor text NOT NULL, outcome text NOT NULL, request_id uuid, document_id uuid, version integer,
+  from_state text, to_state text, consent_id uuid,
+  username text, role text  -- a document role given to or taken from this staff login
+);
+CREATE INDEX IF NOT EXISTS document_events_request ON document_events(request_id, seq);

@@ -71,12 +71,15 @@ async def worker():
 
 def run():
     import callbacks
+    import documents
     import limits
     with psycopg.connect() as db:
         cleared = sweep(db)
         callbacks.forget(db, days())  # notes on closed call-back requests (their phone numbers go when they close)
         limits.forget(db)  # request counters older than a day
-        return cleared
+    with psycopg.connect() as db:  # on its own: must never hold up the transcripts above
+        documents.forget(db, days())  # simulated document files and requests; their audit rows stay for a year
+    return cleared
 
 
 if __name__ == "__main__":

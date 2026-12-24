@@ -99,6 +99,7 @@ services:
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
       MAX_ACTIVE_CALLS: ${MAX_ACTIVE_CALLS:-12}
       MODEL_CONCURRENCY: ${MODEL_CONCURRENCY:-2}
+      V2S_DOCUMENTS: ${V2S_DOCUMENTS:-off}   # off or simulated
       V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
       MODEL_WAIT_SECONDS: ${MODEL_WAIT_SECONDS:-4}
       MODEL_TURN_SECONDS: ${MODEL_TURN_SECONDS:-14}
