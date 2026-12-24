@@ -36,6 +36,18 @@ class Settings(unittest.TestCase):
             with self.subTest(env=env), self.assertRaises(SystemExit):
                 sr.Settings.read(env)
 
+    def test_a_remote_recognizer_needs_registering_enabling_choosing_and_a_budget(self):
+        env = {"V2S_STT": "sarvam", "V2S_REMOTE_SERVICES": "sarvam", "V2S_MAX_REMOTE_COST_PER_CALL": "0.5",
+               "V2S_MAX_REMOTE_COST_PER_DAY": "2"}
+        self.assertEqual(sr.Settings.read(env, registered=("sarvam",)),
+                         sr.Settings("sarvam", "local", frozenset({"sarvam"}), 500_000, 2_000_000))
+        self.assertEqual(sr.Settings.read({}, registered=("sarvam",)), sr.Settings("local", "local"))
+        for change in ({"V2S_REMOTE_SERVICES": "none"}, {"V2S_REMOTE_SERVICES": "sarvam,other"}, {"V2S_TTS": "sarvam"},
+                       {"V2S_MAX_REMOTE_COST_PER_CALL": "0"}, {"V2S_MAX_REMOTE_COST_PER_DAY": ""},
+                       {"V2S_MAX_REMOTE_COST_PER_DAY": "NaN"}, {"V2S_MAX_REMOTE_COST_PER_CALL": "-1"}):
+            with self.subTest(change=change), self.assertRaises(SystemExit):
+                sr.Settings.read({**env, **change}, registered=("sarvam",))
+
 
 class Local(unittest.IsolatedAsyncioTestCase):
     async def test_recognize_and_synthesize_load_once_and_only_when_needed(self):
@@ -45,6 +57,12 @@ class Local(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await adapter.recognize("audio", "hi-IN"), sr.Transcript("hello audio", True, None))
         self.assertEqual(await adapter.synthesize("hi", "en-IN"), b"frame")
         self.assertEqual(factory.loads, 1)
+
+    async def test_the_language_heard_is_kept(self):
+        async def recognize(audio):
+            return SimpleNamespace(alternatives=[SimpleNamespace(text="haan", confidence=0.5, language="hi")])
+        adapter = sr.LocalSpeechAdapter(lambda: lambda language: (SimpleNamespace(recognize=recognize), None))
+        self.assertEqual(await adapter.recognize("audio", "en-IN"), sr.Transcript("haan", True, 0.5, "hi"))
 
     async def test_errors_are_typed(self):
         adapter = sr.LocalSpeechAdapter(Factory())

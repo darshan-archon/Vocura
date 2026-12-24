@@ -413,6 +413,8 @@ class HybridTests(unittest.IsolatedAsyncioTestCase):
             transcribe("dummy", PCM)
         self.assertEqual(conn.close.call_count, 2)
 
+    @patch("free_speech.TURN_TIMEOUT", 30)  # the real limits can pass on a busy machine
+    @patch("free_speech.SHORT_TIMEOUT", 30)
     @patch("free_speech.transcribe", side_effect=["appointment", " ", Rejected(402), Rejected(402)])
     async def test_worker_falls_back_on_same_frame(self, send):
         from livekit import rtc

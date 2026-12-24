@@ -5,6 +5,7 @@ import json
 import secrets
 import wave
 
+HOST = "api.sarvam.ai"
 SETTINGS = {"model": "saaras:v4", "mode": "codemix", "language_code": "hi-IN"}
 
 
@@ -20,7 +21,8 @@ class Rejected(RuntimeError):
         super().__init__(f"Sarvam HTTP {status}")
 
 
-def transcribe(key, pcm, *, timeout=35, language_code="hi-IN"):
+def transcribe(key, pcm, *, timeout=35, language_code="hi-IN", conn=None):
+    """`conn` is a connection the caller has already opened; it is closed here. Without one, a new one is opened."""
     if not valid_key(key):
         raise ValueError("Invalid or unresolved Sarvam credential. Use the resolved free speech setting.")
     if language_code not in ("hi-IN", "unknown"):
@@ -36,7 +38,7 @@ def transcribe(key, pcm, *, timeout=35, language_code="hi-IN"):
     file = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="clip.wav"\r\n'
             'Content-Type: audio/wav\r\n\r\n')
     body = (fields + file).encode() + wav.getvalue() + f"\r\n--{boundary}--\r\n".encode()
-    conn = http.client.HTTPSConnection("api.sarvam.ai", timeout=timeout)
+    conn = conn or http.client.HTTPSConnection(HOST, timeout=timeout)
     try:
         conn.request("POST", "/speech-to-text", body, {
             "api-subscription-key": key,

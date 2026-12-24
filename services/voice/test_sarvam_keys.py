@@ -34,6 +34,25 @@ class KeyOrderTests(unittest.TestCase):
         sarvam_keys.note("b", True, self.notes)
         self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["b", "a"])
 
+    def test_the_third_key_is_used_when_the_first_two_have_run_out(self):
+        keys = sarvam_keys.configured({"SARVAM_API_KEY": "a", "SARVAM_API_KEY_2": "b", "SARVAM_API_KEY_3": "c"})
+        self.assertEqual(keys, ["a", "b", "c"])
+        sarvam_keys.note("a", False, self.notes, now=lambda: 100)
+        sarvam_keys.note("b", False, self.notes, now=lambda: 200)
+        self.assertEqual(sarvam_keys.in_order(keys, self.notes), ["c", "a", "b"])
+
+    def test_only_the_named_keys_are_read(self):
+        env = {"SARVAM_API_KEY": "sk_one", "SARVAM_API_KEY_2": "sk_two", "OTHER": "sk_other"}
+        keys = sarvam_keys.configured(env, ("SARVAM_API_KEY_2", "OTHER"))
+        self.assertEqual(keys, ["sk_two"])
+        self.assertIs(type(keys[0]), str)  # the older cloud path hands these to a library that may call str()
+
+    def test_a_hidden_key_shows_only_when_it_is_encoded_for_the_wire(self):
+        key = sarvam_keys.Key("sk_secret")
+        shown = f"{key} {key!r} {key!s} {key:>40} {[key]} {str(key)} %s {{}}".format(key) % key
+        self.assertNotIn("sk_secret", shown)
+        self.assertEqual((key, key.encode(), sarvam_keys.tag(key)), ("sk_secret", b"sk_secret", sarvam_keys.tag("sk_secret")))
+
     def test_the_note_holds_no_key(self):
         sarvam_keys.note("sk_secret_value", False, self.notes, now=lambda: 1)
         written = self.notes.read_text()
