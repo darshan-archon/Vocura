@@ -8,9 +8,9 @@ model (Qwen2.5 3B) running on that laptop.
 
 | Check | What it is | Result |
 |---|---|---|
-| API tests | Every rule of the conversation and the booking, on the current conversation engine | 1,224 of 1,224 |
+| API tests | Every rule of the conversation and the booking, on the current conversation engine | 1,245 of 1,245 |
 | Hospital service tests | Slots, patients, bills, messages, the queue, and reading another hospital's database | 69 of 69 |
-| Voice service tests | Speech in and out, interruptions, the change of speech key | 187 of 187 |
+| Voice service tests | Speech in and out, interruptions, the change of speech key | 192 of 192 |
 | Browser tests | The patient page and the staff desk, clicked through | all pass |
 | New conversations | 99 conversations written after the code, 118 sentences | first run 92 of 118, now 108 of 118 |
 | Complaints, thanks and lost things | "Your parking guard shouted at my son": sorry, an offer to pass it on, and on a yes it is on the staff list | 10 automatic tests, and tried by hand in English and Hindi |

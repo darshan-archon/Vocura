@@ -1,6 +1,7 @@
 """Booking for somebody else (on_behalf): what is already on their record is not told, and staff see who is calling."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import os
+import re
 from zoneinfo import ZoneInfo
 from unittest import TestCase
 from unittest.mock import patch
@@ -13,6 +14,7 @@ import model_gate
 import more_visits
 import on_behalf
 import orchestrator
+import permission
 from test_hospital_link import ConnectedCase
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -123,10 +125,22 @@ class CallTests(ConnectedCase):
         self.assertEqual(call_summary.summaries(self.db, [self.call])[self.call]["now"], "Saying who the patient is to them")
         reply = self.say("she's my neighbour")
         self.silent(reply)
-        self.assertIn("Say yes confirm to book", reply)
         self.assertEqual(self.relation(), "neighbour")
+        self.assertIn("six digit code", reply)              # a neighbour's word is not the patient's permission
+        self.assertIsNone(self.offered())
+        self.assertIn("Nobody has checked this", self.wanted())
+        self.assertIn("does not match", self.say("000000" if self.code() != "000000" else "111111"))
+        reply = self.say(self.code())
+        self.silent(reply)
+        self.assertIn("Say yes confirm to book", reply)
         self.assertIn("is confirmed", self.say("yes confirm"))
-        self.assertIn("Says they are calling for their neighbour.", call_summary.summaries(self.db, [self.call])[self.call]["wanted"])
+        self.assertIn("Says they are calling for their neighbour. Confirmed with a code sent to the patient's phone.", self.wanted())
+
+    def wanted(self):
+        return call_summary.summaries(self.db, [self.call])[self.call]["wanted"]
+
+    def code(self):
+        return re.search(r"\d{6}", self.hospital.messages[-1]["body"])[0]
 
     def test_not_hearing_the_question_is_not_an_answer(self):
         self.identified("I need to book Dr Neha Shah for someone else")
@@ -135,19 +149,89 @@ class CallTests(ConnectedCase):
         self.assertEqual(self.relation(), "father")
         self.assertIsNotNone(self.offered())
 
-    def test_no_answer_never_stops_the_booking(self):
+    def test_no_answer_means_a_code_from_the_patient(self):
         for said in ("I'd rather not say", "tomorrow morning please", "umm", "no"):
             self.identified("I need to book Dr Anil Rao for someone else")
             reply = self.say(said)
             self.silent(reply)
             self.assertNotIn("who is the patient to you", reply, said)
-            self.assertIsNotNone(self.offered(), (said, reply))
+            self.assertIn("six digit code", reply, said)
+            self.assertIsNone(self.offered(), said)
+            self.say(self.code())
+            self.assertIsNotNone(self.offered(), said)
             self.assertEqual(self.relation(), "unsaid", said)
             if "tomorrow" in said:
                 self.assertEqual(self.db.execute("SELECT preferred_date FROM calls WHERE id=%s", (self.call,)).fetchone()[0], datetime.now(INDIA).date() + timedelta(days=1))
 
     def offered(self):
         return self.db.execute("SELECT offered FROM calls WHERE id=%s", (self.call,)).fetchone()[0]
+
+    def test_a_child_is_booked_by_a_parent_and_nobody_else(self):
+        self.hospital.patients[self.asha]["date_of_birth"] = date(2016, 4, 2)
+        for request, answer, offered in (("I need to book Dr Neha Shah for my daughter", None, True),
+                                         ("I need to book Dr Neha Shah for my niece", None, False),
+                                         ("I need to book Dr Neha Shah", "I'm her mother", True),
+                                         ("I need to book Dr Neha Shah", "I'd rather not say", False),
+                                         ("I need to book Dr Neha Shah", "it's me", False)):
+            self.new_call("en-IN", patient=False)
+            for text in (request, self.phone, "yes"):
+                self.say(text)
+            reply = self.say("2 April 2016")
+            if answer:
+                self.assertEqual(reply, "Thank you. " + on_behalf.ASK)
+                reply = self.say(answer)
+            self.assertEqual(self.offered() is not None, offered, (request, answer, reply))
+            self.assertEqual("A parent or guardian has to book" in reply, not offered, reply)
+            if offered:
+                self.assertIn("is confirmed", self.say("yes confirm"))
+                self.assertIn("Nobody has checked this with the patient.", self.wanted())
+            else:
+                self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0], permission.REASON)
+
+    def test_a_sensitive_department_needs_the_patient_even_for_family(self):
+        with patch.dict(os.environ, {"VOCURA_SENSITIVE_DEPARTMENTS": "General Medicine"}):
+            self.assertIn("six digit code", self.identified("I need to book Dr Anil Rao for my mother"))
+            self.assertIn("Say yes confirm", self.identified("I need to book Dr Anil Rao"))
+
+    def test_a_hospital_can_ask_family_for_the_code_too(self):
+        with patch.dict(os.environ, {"VOCURA_FAMILY_BOOKING": "code"}):
+            self.assertIn("six digit code", self.identified("I need to book Dr Anil Rao for my mother"))
+
+    def test_the_hospital_is_never_written_to_without_permission(self):
+        """Whatever way a conversation got there."""
+        self.identified("I need to book Dr Neha Shah")
+        before = len(self.hospital.appointments)
+        on_behalf.keep(self.db, self.call, self.asha, "friend")
+        with self.assertRaises(hospital_link.Refused) as refused, self.db.transaction():
+            ref = self.db.execute("""INSERT INTO bookings(ref,call_id,clinic,starts) SELECT 'V-TEST',id,clinic,offered FROM calls
+                WHERE id=%s RETURNING ref""", (self.call,)).fetchone()[0]
+            hospital_link.book(self.db, ref, "k", self.call)
+        self.assertEqual(refused.exception.error, "permission_needed")
+        self.assertIn("six digit code", self.say("yes confirm"))
+        self.assertEqual(len(self.hospital.appointments), before)
+
+    def test_visits_somebody_else_has_are_told_only_with_their_code(self):
+        reply = self.identified("when is my mother's appointment")
+        self.silent(reply)
+        self.assertIn("six digit code", reply)
+        self.assertIn("Dr Anil Rao", self.say(self.code()))
+        self.assertIn("Dr Anil Rao", self.identified("when is my appointment"))
+
+    def test_the_rules(self):
+        for relation, child, code, sensitive, expected in (
+                (None, False, False, False, "yes"), ("self", False, False, True, "yes"), ("wife", False, False, False, "yes"),
+                ("of:son", False, False, False, "yes"), ("friend", False, False, False, "code"), ("unsaid", False, False, False, "code"),
+                ("uncle", False, False, False, "code"), ("employer", False, False, False, "code"), ("friend", False, True, False, "yes"),
+                ("wife", False, False, True, "code"), ("wife", False, True, True, "yes"), ("other", False, False, False, "ask"),
+                ("named", False, False, False, "yes"), ("named", False, False, True, "code"), ("son", True, False, False, "yes"),
+                ("of:guardian", True, False, False, "yes"), ("mother", True, False, False, "yes"), ("grandson", True, False, False, "person"),
+                ("neighbour", True, True, False, "person"), ("daughter", True, False, True, "person"), (None, True, False, False, "ask"),
+                ("named", True, False, False, "ask"), ("self", True, False, False, "person"), ("unsaid", True, False, False, "person")):
+            self.assertEqual(permission.rule(relation, child, code, sensitive), expected, (relation, child, code, sensitive))
+        for name in ("Obstetrics and Gynaecology", "Psychiatry", "स्त्री रोग", "Sexual Health", "De-addiction"):
+            self.assertTrue(permission.is_sensitive(name), name)
+        for name in ("General Medicine", "Dermatology", "Paediatrics", "Orthopaedics", "ENT", None):
+            self.assertFalse(permission.is_sensitive(name), name)
 
     def test_in_hindi(self):
         reply = self.identified("मुझे किसी और के लिए Dr Anil Rao को दिखाना है", "hi-IN")

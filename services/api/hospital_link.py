@@ -16,6 +16,7 @@ import httpx
 import psycopg
 
 import hindi
+import permission
 import runtime_trace
 
 WAITLIST_LOCK = 870049
@@ -308,6 +309,8 @@ def book(db, ref, op, call):
                                       (ref, call)).fetchone()
     if patient is None:
         raise Refused("patient_not_identified")
+    if permission.to_book(db, call) != "yes":       # the last word, whatever was said on the way here
+        raise Refused("permission_needed")
     made = request("POST", "/appointments", key=op,
                    json={"slot_id": slot, "patient_id": patient, "visit_type": VISIT_TYPES.get(visit, "new")})
     db.execute("UPDATE bookings SET his_appointment=%s WHERE ref=%s", (made["id"], ref))

@@ -27,6 +27,7 @@ import hospital_link
 import more_visits
 import natural
 import on_behalf
+import permission
 import resume
 import waitlist
 from returning import spoken
@@ -756,7 +757,7 @@ def converse(db, call_turn, words, language, handoff, row):
     if stage == "relation":                         # the patient is identified; this only says who is calling
         on_behalf.keep(db, call, patient, on_behalf.answered(call_turn.text))
         save(db, call, stage="done", failures=0)
-        return READY
+        return permitted(db, call, language, handoff)
     if stage == "whose":
         last = more_visits.booked(db, call)[-1]
         same = more_visits.same_patient(words, last["name"], more_visits.spoken_of(db, call))
@@ -862,6 +863,7 @@ def converse(db, call_turn, words, language, handoff, row):
                 return "I could not verify the patient. " + handoff(db, call, "Patient verification failed")
             save(db, call, failures=failures + 1)
             return "That date of birth does not match our records. Please say it again."
+        permission.born(db, call, patient, said, datetime.now(ZoneInfo("Asia/Kolkata")).date())
         first = next((c["first_name"] for c in candidates if c["id"] == patient), "")
         return identified(db, call_turn, words, language, handoff, purpose, patient, first)
     if stage == "name":
@@ -900,6 +902,7 @@ def converse(db, call_turn, words, language, handoff, row):
             return handoff(db, call, "Existing registration needs verification")
         audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=True)
         save(db, call, patient=made["id"])
+        permission.born(db, call, made["id"], said, datetime.now(ZoneInfo("Asia/Kolkata")).date())
         lead = "The patient is now registered. " + \
             f"The patient number is {spaced(made['mrn'])}. Please keep this number."
         reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)
@@ -922,6 +925,9 @@ def converse(db, call_turn, words, language, handoff, row):
             save(db, call, failures=failures + 1)
             return "That code does not match. " + ASK_CODE
         save(db, call, stage="done", failures=0, code_digest="verified")
+        permission.confirmed(db, call, patient)
+        if purpose == "book":
+            return permitted(db, call, language, handoff)
         return act(db, call_turn, request or words, language, handoff, purpose, patient)
     if stage in ("move", "cancel") and target is None:
         return which_one(db, call_turn, words, handoff, purpose, patient, candidates, failures)
@@ -943,11 +949,7 @@ def identified(db, call_turn, words, language, handoff, purpose, patient, first,
     shared = len(db.execute("SELECT candidates FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0] or ()) > 1
     on_behalf.note(db, call, patient, call_turn.text, shared)
     if purpose == "book":
-        if on_behalf.of(db, call) == "other":       # for somebody they have not explained: asked once, whatever the answer
-            on_behalf.keep(db, call, patient, "unsaid")
-            save(db, call, stage="relation")
-            return ("Thank you. " if greet else "") + on_behalf.ASK
-        return READY
+        return permitted(db, call, language, handoff, "Thank you. " if greet else "")
     thanks = (f"Thank you, {first}. " if not on_behalf.someone_else(db, call) else "Thank you. ") if greet and first else ""
     if purpose == "identify":
         return thanks + "Your record is found. How can I help you today?"
@@ -991,16 +993,40 @@ def code_hash(call,patient,purpose,code):
                        f"verify:{call}:{patient}:{purpose}:{code}".encode(),"sha256").hex()
 
 
-def send_code(db, call, patient, language):
+def permitted(db, call, language, handoff, thanks=""):
+    """READY when this caller may book for the patient, or what has to come first: who they are, a code from the patient's
+    own phone, or a person (permission.py)."""
+    may = permission.to_book(db, call)
+    if may == "yes":
+        return READY
+    audit.record(db, call, "booking.permission", needs=may)
+    db.execute("UPDATE calls SET offered=NULL, slot_choices=NULL, offer_expires_at=NULL WHERE id=%s", (call,))
+    if may == "ask":
+        save(db, call, stage="relation", failures=0)
+        return thanks + on_behalf.ASK
+    if may == "code":
+        patient = db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0]
+        save(db, call, purpose="book", patient=patient)
+        return thanks + send_code(db, call, patient, language, consent=True)
+    save(db, call, stage="done", failures=0)
+    return thanks + permission.CHILD_LINE + handoff(db, call, permission.REASON)
+
+
+def send_code(db, call, patient, language, consent=False):
     code = f"{secrets.randbelow(10 ** 6):06d}"
     hospital_name = os.environ.get("HOSPITAL_NAME_HI" if language == "hi-IN" else "HOSPITAL_NAME") or ""
     body = (f"{hospital_name}: आपका सत्यापन कोड {code} है। यह कोड किसी को न बताएँ।" if language == "hi-IN"
             else f"{hospital_name}: your verification code is {code}. Do not share it with anyone.")
+    if consent:                         # this one is meant to be passed on, by the patient, if they agree
+        body = (f"{hospital_name}: कोई आपके लिए अपॉइंटमेंट के बारे में कॉल कर रहा है। आप सहमत हों तभी उन्हें यह कोड बताएँ: {code}" if language == "hi-IN"
+                else f"{hospital_name}: someone is calling us about a visit for you. Only if you agree, give them this code: {code}")
     hospital_link.request("POST", "/messages", json={"patient_id": patient, "kind": "verification", "body": body.strip(": ")})
     purpose = db.execute("""UPDATE hospital_sessions SET code_until=now()+interval '5 minutes'
         WHERE call_id=%s RETURNING purpose""",(call,)).fetchone()[0]
     save(db, call, stage="code", code_digest=code_hash(call,patient,purpose,code), failures=0)
     audit.record(db, call, "hospital.code_sent")
+    if consent:
+        return "Because this is for somebody else, I sent a six digit code to the mobile number on the patient's record. " + ASK_CODE
     return ("For your security, I requested a six digit code for the mobile number on the patient's record. " + ASK_CODE)
 
 
@@ -1167,6 +1193,8 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
     if purpose in SENSITIVE and db.execute("SELECT code_digest FROM hospital_sessions WHERE call_id=%s",
                                            (call,)).fetchone()[0] != "verified":
         return send_code(db, call, patient, language)
+    if purpose in ("check", "queue") and not permission.to_be_told(db, call):
+        return send_code(db, call, patient, language, consent=True)
     if purpose in ("check", "reschedule", "cancel"):
         found = upcoming(patient)
         if purpose != "check":  # one that has already started can no longer be moved or cancelled

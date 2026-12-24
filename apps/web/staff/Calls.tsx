@@ -4,7 +4,6 @@ import {clock, dayName, duration, shiftDay, stamp, todayIST} from '../lib/time'
 import type {Caller, Did} from './data'
 import {usePoll} from './poll'
 import {personName} from '../lib/auth'
-import {CallTimes} from './StepTimes'
 import {DeskTabs, DidList, Empty, Lang, Panel, Person, Safe} from './parts'
 import type {Desk} from './Console'
 
@@ -137,11 +136,6 @@ function TranscriptPanel({call, words, close}: {call: string, words: boolean, cl
   </Panel>
 }
 
-function HowLong({call}: {call: string}) {
-  const [open, setOpen] = useState(false)
-  return <details className="times-fold" onToggle={e => setOpen(e.currentTarget.open)}><summary>See how long each step took</summary>{open && <Safe><CallTimes call={call}/></Safe>}</details>
-}
-
 // What the call was about and what came of it. The words themselves stay folded unless somebody came to read them.
 export function CallStory({call, words = false}: {call: string, words?: boolean}) {
   const found = usePoll<Transcript>('/api/staff/calls/' + call + '/transcript', 5000)
@@ -176,7 +170,6 @@ export function CallStory({call, words = false}: {call: string, words?: boolean}
         </li>)}</ol>
         : <Empty icon="text" title={t.recorded ? 'Nothing was said' : 'No words were recorded'}>{t.endedAt ? 'The call ended before anyone spoke.' : 'What is said appears here as it happens.'}</Empty>}
       </details>
-      <HowLong call={call}/>
     </>}
   </>
 }

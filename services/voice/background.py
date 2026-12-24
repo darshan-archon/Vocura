@@ -8,6 +8,11 @@ The nearest voice is the loudest one. This follows the level of the room between
 what stands clearly above it. In a quiet room every word stands above it, so all of them pass. It has no idea what is
 being said, sends nothing anywhere and adds no delay.
 
+A voice as faint as the talk around it does not stand above the room, so it was held back without a word. A crowd alone
+puts at most 10 of a second's 100 steps clearly above its own level, such a voice more than 20. When that happens twice
+within three seconds the filter opens for a while, and the call asks "Can you hear me?" (worker.faint_voice): somebody who
+answers is heard, and when nobody does, staff are asked to help. In a quiet room a weak voice always passes.
+
 What it cannot do: tell a television from a caller before the caller has spoken, or hold back a person who is nearly as
 loud as the caller. The listener for urgent sounds (acoustics.py) has its own copy of the sound, without this.
 """
@@ -29,12 +34,16 @@ ONE_OTHER = 14.0        # dB: the same with no crowd around, when the softer voi
 ONE_VOICE = 11.0        # dB between the loud and the soft parts of a second: one near voice has gaps, a crowd fills them
 AUDIBLE_ROOM = -55.0    # dBFS: a room quieter than this is left alone
 HOLD = 28               # steps kept open after the last loud one: the soft end of a word, the gap between two
+FAINT, MISSED = 3.0, 16  # dB above the room, and steps in a second: somebody is speaking and is being held back
+OPEN, REST = 1500, 3000  # steps the filter then stays open for, and before it may do that again
 FADE = 0.010            # seconds to open or close, so nothing clicks
 
 
 class NearestVoice(rtc.FrameProcessor):
-    def __init__(self):
+    def __init__(self, on_faint=None):
         self._enabled = True
+        self.on_faint = on_faint
+        self.steps, self.opened, self.missed, self.recent = 0, -REST, 0, deque(maxlen=3)
         self.block, self.readings, self.crowd = [], deque(maxlen=MEMORY), deque(maxlen=10)
         self.room, self.voice, self.power, self.hold, self.gain = -90.0, None, 0.0, 0, 0.0
         self.steady = False     # the room's noise is even: no words in it to keep out
@@ -68,11 +77,19 @@ class NearestVoice(rtc.FrameProcessor):
             # a voice near the phone. It may be a softer person than before, so the level follows downwards too
             self.voice = loud if self.voice is None or loud > self.voice else self.voice + (loud - self.voice) * 0.5
         self.room, self.steady = min(self.readings)
+        self.recent.append(self.missed >= MISSED)
+        self.missed = 0
+        if sum(self.recent) >= 2 and self.steps - self.opened >= REST:
+            self.opened = self.steps
+            self.recent.clear()
+            if self.on_faint:
+                self.on_faint()
 
     def hear(self, power):
         """One step's mean power (0 to 1). True when it is let through."""
         self.power += (power - self.power) * 0.45                       # about 20 ms: a click is not a voice
         level = 10 * np.log10(self.power + 1e-9)
+        self.steps += 1
         self.block.append(level)
         if len(self.block) >= (BLOCK if self.readings else SOONER):
             self.read()
@@ -83,7 +100,8 @@ class NearestVoice(rtc.FrameProcessor):
             self.hold = HOLD
             return True
         self.hold -= 1
-        return self.hold > 0
+        self.missed += self.hold <= 0 and level >= self.room + FAINT
+        return self.hold > 0 or self.steps - self.opened < OPEN
 
     def _process(self, frame):
         if not self._enabled:

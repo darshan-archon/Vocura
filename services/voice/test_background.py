@@ -88,6 +88,28 @@ class NearestVoice(unittest.TestCase):
         self.assertGreater(share(pcm, out, 11, 13), .95)
         self.assertLess(share(pcm, out, 13.5, 20), .1)
 
+    def test_a_voice_as_faint_as_the_talk_around_it_is_noticed_and_let_in(self):
+        for room, faint in ((-40, -40), (-50, -50), (-40, -38)):
+            asked = []
+            gate = background.NearestVoice(lambda: asked.append(gate.steps))
+            pcm, out = through(self.call(room, (6, 4, faint), (13, 4, faint)), gate)
+            self.assertEqual(len(asked), 1, (room, faint))      # once: not again within half a minute
+            self.assertLess(asked[0], 1000)
+            self.assertGreater(share(pcm, out, 13, 17), .99)    # what they say after "Can you hear me?" is heard
+
+    def test_talk_in_the_room_alone_is_not_a_faint_caller(self):
+        for level in (-30, -37, -45, -50):
+            asked = []
+            through(crowd(40, level), background.NearestVoice(lambda: asked.append(1)))
+            through(tone(40, level, 5, 3.7) + tone(40, level, 6, 4.4, 2), background.NearestVoice(lambda: asked.append(2)))
+            self.assertEqual(asked, [], level)
+
+    def test_a_caller_who_is_heard_is_not_asked(self):
+        asked = []
+        through(self.call(-37, (4, 2, -22), (12, 2, -22)), background.NearestVoice(lambda: asked.append(1)))
+        through(self.call(None, (3, 2, -50), (9, 3, -58)), background.NearestVoice(lambda: asked.append(1)))
+        self.assertEqual(asked, [])
+
     def test_a_long_answer_is_not_cut(self):
         pcm, out = through(self.call(-40, (3, 14, -22)))
         self.assertGreater(share(pcm, out, 3, 17), .95)

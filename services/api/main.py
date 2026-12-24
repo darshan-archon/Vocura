@@ -7,6 +7,7 @@ import contextvars
 from contextlib import nullcontext
 import staff_stream
 import triage
+import urgency
 import registry
 import spoken_time
 import waitlist
@@ -18,6 +19,7 @@ import contextual
 import public_schedule
 import exploring
 import dialogue_state
+import not_now
 import orchestrator
 import step_times
 import steps
@@ -32,10 +34,12 @@ import callers
 import desk
 import outreach
 import pager
+import pieces
 import call_queue
 import model_gate
 import more_visits
 import on_behalf
+import permission
 import model_memory
 import call_summary
 import calls
@@ -1166,6 +1170,27 @@ def second_look(db, turn, text, screen):
         return False
 
 
+def told_in_pieces(db, turn, previous, paused):
+    """An emergency that only shows when this turn is read with the ones before it (pieces.py), or None."""
+    if not (danger.enabled() and orchestrator.enabled()) or turn_limited.get():
+        return None
+    try:
+        found = pieces.look(db, turn, previous, lambda whole: model_memory.ask(
+            db, "danger", "pieces: " + whole, lambda: danger.look(whole, pieces.SURE)))
+    except model_memory.NeedModel:
+        raise
+    except (ValueError, TypeError, KeyError, httpx.HTTPError, model_gate.Busy, model_gate.Unavailable) as exc:
+        dialogue_state.record(pieces=type(exc).__name__)            # the turn's own screens still run
+        return None
+    if not found:
+        return None
+    dialogue_state.record(screen="staff", screened_by=found)
+    if paused:
+        triage.assign(db, turn.call_id)
+        return while_waiting(db, turn, urgent=True)
+    return request_handoff(db, turn.call_id, "Urgency or distress")
+
+
 def urgent_screen(db, turn, words, paused, review):
     """The model's emergency check, before any answer path.
 
@@ -1675,6 +1700,12 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
     return None
 
 
+def rings(screened, reason):
+    """The fixed rules: words that mean an emergency whatever the model says."""
+    return bool(reason == "Urgency or distress" or DISTRESS.search(screened) or RED_FLAGS.search(screened)
+                or MORE_FLAGS.search(screened) or UNHEARD.search(screened))
+
+
 def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False, continuing=False):
     words = normalize_turn(turn.text)
     # The model groups clinical concerns and emergencies under "staff".
@@ -1688,6 +1719,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     # Preserve contextual screening of an explicit English denial. Even if
     # the model selects staff for that exact denial it remains a review.
     reason = handoff_reason(screened)
+    # "He is not having chest pain", "a stroke two years ago": the words are there and the emergency is not. The model
+    # still reads the whole sentence, and a person still takes the call, as a clinical question (not_now.py).
+    calm = None if paused or turn.interrupted or not rings(screened, reason) else not_now.set_aside(turn.text)
+    if calm is not None and not rings(rest := DENIAL.sub(" ", normalize_turn(calm)), handoff_reason(rest)):
+        dialogue_state.record(screened_by="not_now")
+        return (told_in_pieces(db, turn, previous, paused) or urgent_screen(db, turn, words, paused, None)
+                or request_handoff(db, turn.call_id, "Clinical question for staff"))
     if review and screened == words:
         # A rule sent this to staff without an urgent page. The model may still hear an emergency in it.
         return urgent_screen(db, turn, words, paused, None) or request_handoff(db, turn.call_id, review)
@@ -1697,12 +1735,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if prior and clean(prior[0] or "") in {"i can't","i cant","i cannot","i can not"}:
             reason = "Urgency or distress"
     unclear = not turn.typed and uncertain_warning(turn.text)
-    if unclear or reason == "Urgency or distress" or DISTRESS.search(screened) or RED_FLAGS.search(screened) \
-            or MORE_FLAGS.search(screened) or UNHEARD.search(screened):
+    if unclear or rings(screened, reason):
         if paused:
             triage.assign(db, turn.call_id, uncertain=unclear)
             return while_waiting(db, turn, urgent=True)
         return request_handoff(db, turn.call_id, triage.UNCLEAR if unclear else "Urgency or distress")
+    if not continuing and (urgent := told_in_pieces(db, turn, previous, paused)) is not None:
+        return urgent
     if not paused and re.search(r"(?:i (?:cannot|can't|can not) (?:speak|talk|hear you)|"
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
@@ -2561,6 +2600,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if (offered and words in CONFIRM and previous.endswith(EXPLICIT_OFFER)
             and clean(turn.text) in {"हाँ", "हां", "yes", "ok", "okay", "haan", "han"}):
         return EXPLICIT_OFFER
+    if offered and words in CONFIRM and connected and (first := hospital_desk.permitted(db, turn.call_id, language, request_handoff)) is not hospital_desk.READY:
+        return first
     if offered and words in CONFIRM:
         ref = waitlist.book(db, owner, offered, visit_type=visit_type, op=turn.turn_id, call=turn.call_id, clinic=clinic) if valid else None
         db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (turn.call_id,))
@@ -2631,6 +2672,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if connected and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
         # Who the appointment is for comes first: the hospital books only for a patient on its records.
         return hospital_desk.begin(db, turn.call_id, "book")
+    if connected and (first := hospital_desk.permitted(db, turn.call_id, language, request_handoff)) is not hospital_desk.READY:
+        return first                    # the department is known now, and some need more than others
     ensure_slots(db)
     slots = waitlist.keep(db, turn.call_id, clinic, day, period)
     department, doctor = db.execute("SELECT department,clinician FROM clinics WHERE id=%s",(clinic,)).fetchone()
@@ -3575,7 +3618,8 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
 
 
 PRIORITY = {"Urgency or distress": "Urgent", "Needs staff assistance": "Needs review", "Caller requested staff": "Routine",
-            BOOKING_SWITCHED_OFF: "Routine", hospital_desk.ANOTHER_VISIT: "Routine"}
+            BOOKING_SWITCHED_OFF: "Routine", hospital_desk.ANOTHER_VISIT: "Routine",
+            permission.REASON: "Routine"}
 
 
 @app.get("/api/staff/handoffs")
@@ -3624,6 +3668,8 @@ async def handoffs(request: Request, user=Depends(operator)):
     for item in result:
         item["number"] = numbers.get(item["call"])
         item["lastSaid"] = said.get(item["call"], [])
+        item["level"] = urgency.level(item["reason"], item["urgency"] == "Urgent", item["lastSaid"])
+        item["levelName"] = urgency.NAMES[item["level"]]
         item["brief"] = brief.get(item["call"])
         item["history"] = history.get(item["call"], [])
         item["phase"] = HANDOFF_PHASES.get(item["state"])

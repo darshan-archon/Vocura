@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 import on_behalf
+import permission
 
 INDIA = ZoneInfo("Asia/Kolkata")
 
@@ -47,6 +48,7 @@ WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "U
        "Clinical question for staff": "Had a medical question for staff",
        "Audio check unanswered": "The line went quiet", "Unclear response to audio check": "The line was unclear",
        "Repeated unclear speech": "The line was unclear", "Needs staff assistance": "Needed a person",
+       permission.REASON: "Check they may book for this patient",
        "Hospital booking system not answering": "The hospital's booking system did not answer"}
 STEP = {"phone": "Giving their mobile number", "confirm_phone": "Checking their mobile number", "dob": "Giving their date of birth",
         "relation": "Saying who the patient is to them", "who": "Saying which family member it is for", "whose": "Saying who the next visit is for", "name": "Giving their name", "confirm_name": "Checking their name",
@@ -164,7 +166,7 @@ def person(username):
 
 
 def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None, live=False, doctors=None, now=None,
-          offer=None, choice=None, relations=None):
+          offer=None, choice=None, relations=None, standing=None):
     """The summary of one call from its rows. Pure, so it can be tested without a database."""
     doctors, now = doctors or {}, now or datetime.now(INDIA).replace(tzinfo=None)
     kinds = {kind for kind, _ in events}
@@ -302,7 +304,7 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
         about = quote(alarm or words) if sentences and sentences[0].startswith("They said") else sentences[-1 if wants else 0] if sentences else ""
         line = " ".join(filter(None, [about, open_item])) or did[0]["text"]
     silent = "Has not said what they need yet." if live else "They did not say anything we could make out."
-    return {"call": str(call), "wanted": " ".join(filter(None, [" ".join(sentences) or silent, on_behalf.words(relations)])), "did": did,
+    return {"call": str(call), "wanted": " ".join(filter(None, [" ".join(sentences) or silent, on_behalf.words(relations), permission.words(relations, standing)])), "did": did,
             "now": doing(turns, bookings, session, handoff, offer, choice) if live else None, "next": following, "line": line.rstrip("."), "words": words or None}
 
 
@@ -328,7 +330,7 @@ def summaries(db, calls):
            WHERE call_id=ANY(%s::uuid[])""", (calls,))}
     handoffs = {r[0]: {"urgent": r[1], "joined": r[2], "ended": r[3], "resolved": r[4], "owner": r[5], "reason": r[6],
                       "note": r[7], "said": r[8], "reach": r[9]} for r in db.execute(
-        """SELECT call_id::text, triage_at IS NOT NULL, confirmed_at IS NOT NULL, ended_at IS NOT NULL, resolved_at IS NOT NULL,
+        r"""SELECT call_id::text, triage_at IS NOT NULL, confirmed_at IS NOT NULL, ended_at IS NOT NULL, resolved_at IS NOT NULL,
              accepted_by, reason, CASE WHEN resolution LIKE 'Removed%%' THEN NULL ELSE resolution END,
              (SELECT t.said FROM turns t WHERE t.call_id=h.call_id AND t.said<>'' AND t.said !~ '^\(|•' AND t.at <= h.triage_at + interval '2 seconds'
               ORDER BY t.at DESC LIMIT 1),
@@ -337,9 +339,9 @@ def summaries(db, calls):
            FROM handoffs h WHERE call_id=ANY(%s::uuid[])""", (calls,))}
     return {call: build(call, turns=turns[call], events=events[call], bookings=bookings[call], session=sessions.get(call),
                         handoff=handoffs.get(call), live=closed is None, doctors=doctors, choice=choice,
-                        offer={"starts": offered, "doctor": doctor} if offered else None, relations=relations)
-            for call, closed, choice, offered, doctor, relations in db.execute("""SELECT c.id::text, c.closed_at, c.doctor_choice,
-                CASE WHEN c.offer_expires_at > now() THEN c.offered END, k.clinician, c.relations
+                        offer={"starts": offered, "doctor": doctor} if offered else None, relations=relations, standing=standing)
+            for call, closed, choice, offered, doctor, relations, standing in db.execute("""SELECT c.id::text, c.closed_at, c.doctor_choice,
+                CASE WHEN c.offer_expires_at > now() THEN c.offered END, k.clinician, c.relations, c.standing
                 FROM calls c LEFT JOIN clinics k ON k.id=c.clinic WHERE c.id=ANY(%s::uuid[])""", (calls,))}
 
 

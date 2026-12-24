@@ -4,7 +4,7 @@ import {clock, elapsed} from '../lib/time'
 import {personName} from '../lib/auth'
 import {useLive, type Handoff} from './data'
 import {CallBrief, Lang, Person} from './parts'
-import {whyStaff} from './words'
+import {levelOf, whyStaff} from './words'
 
 export function Ticker({since, prefix = ''}: {since?: string, prefix?: string}) {
   const [now, setNow] = useState(Date.now())
@@ -73,7 +73,7 @@ export default function HandoffCard({item, compact, phones = null, record}: {ite
     finally { setSaving(false) }
   }
   const urgent = item.urgency === 'Urgent'
-  const review = item.urgency === 'Needs review'
+  const review = !urgent && levelOf(item) <= 2
   const tone = urgent ? 'urgent' : review ? 'review' : 'routine'
   const busy = connection.joined || joining !== null
   const correction = item.context['Caller correction']
@@ -90,7 +90,7 @@ export default function HandoffCard({item, compact, phones = null, record}: {ite
   const said = (item.lastSaid ?? []).filter(text => !PRIVATE.test(text)).slice(urgent ? -3 : -1)
   return <li id={'request-' + item.call} tabIndex={-1} className={'hcard ' + tone + (item.ended ? ' ended' : '')} data-call={item.call} data-stage={stage}>
     <div className="hcard-band">
-      <span className={'tag ' + (urgent ? 'urgent' : review ? 'wait' : 'ai')}>{(urgent || review) && <Icon name="alert"/>}{item.urgency}</span>
+      <span className={'tag ' + (urgent ? 'urgent' : review ? 'wait' : 'ai')}>{(urgent || review) && <Icon name="alert"/>}{item.levelName ?? item.urgency}</span>
       <Person who={item.patient} fallback="Caller not identified"/><Lang code={language}/>
       {!item.ended && !item.owner && <Ticker since={item.history?.[0]?.at}/>}
     </div>

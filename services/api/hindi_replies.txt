@@ -619,6 +619,10 @@ If you need urgent help, hang up and dial 112 now. | अगर तुरंत �
 If this is an emergency, hang up and dial 112 now. | अगर यह इमरजेंसी है, तो फोन रखकर अभी 112 पर कॉल करें।
 The visit I just booked is for {name}. | अभी जो अपॉइंटमेंट बुक हुआ, वह {name} के लिए है।
 And who is the patient to you? | और मरीज़ आपके कौन हैं?
+Because this is for somebody else, I sent a six digit code to the mobile number on the patient's record. | यह किसी और के लिए है, इसलिए मैंने मरीज़ के दर्ज मोबाइल नंबर पर छह अंकों का कोड भेजा है।
+A parent or guardian has to book a visit for a child, so a member of staff will help with this. | बच्चे का अपॉइंटमेंट माता-पिता या अभिभावक ही बुक कर सकते हैं, इसलिए इसमें स्टाफ आपकी मदद करेगा।
+It tells me whether I can book for them. | इससे पता चलता है कि मैं उनके लिए बुक कर सकती हूँ या नहीं।
+If you would rather not say, the patient can give you a code instead. | न बताना चाहें, तो मरीज़ आपको कोड दे सकते हैं।
 That time cannot be booked for this patient. | इस मरीज़ के लिए वह समय बुक नहीं हो सकता।
 Is this one for the same patient? | क्या यह भी उन्हीं मरीज़ के लिए है?
 If the mobile number is the same as before, just say same number. | अगर मोबाइल नंबर पहले वाला ही है, तो बस कहिए, वही नंबर।

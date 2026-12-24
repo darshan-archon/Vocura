@@ -1,4 +1,5 @@
 import asyncio
+import time
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, PropertyMock, patch
@@ -382,6 +383,42 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.agent.update_transfer(None)
         self.agent.update_transfer(None)
         self.assertEqual([c.args for c in enabled.call_args_list], [(False,), (True,)])
+
+    async def test_somebody_waiting_in_silence_is_told_that_nobody_has_answered(self):
+        self.session.agent_state, self.session.user_state = "listening", "away"
+        self.room.remote_participants.clear()
+        def after(seconds, phase="fallback", urgent=True):
+            self.agent.sound_at -= seconds
+            self.session.say.reset_mock()
+            self.agent.still_waiting({"phase": phase, "urgentRecorded": urgent})
+            return self.session.say.call_args and self.session.say.call_args.args[0]
+        self.assertIsNone(after(20))
+        self.assertIn("cannot send an ambulance", after(6))
+        self.assertIsNone(after(30))                        # not over and over
+        self.assertIn("112", after(16))
+        self.session.user_state = "speaking"
+        self.assertIsNone(after(60))                        # never over the caller
+        self.session.user_state = "listening"
+        self.assertIsNone(after(0, "accepted"))
+        self.assertIsNone(after(100, None))
+        self.agent.sound_at = time.monotonic()
+        self.assertIsNone(after(30, "requested", False))
+        self.assertNotIn("112", after(31, "requested", False))
+        self.agent.hindi = True
+        self.assertIn("एम्बुलेंस नहीं भेज सकती", after(50))
+
+    async def test_a_faint_voice_is_asked_only_while_we_are_listening(self):
+        microphone = SimpleNamespace(muted=False, source=rtc.TrackSource.SOURCE_MICROPHONE)
+        self.room.remote_participants.clear()
+        self.room.remote_participants["p"] = SimpleNamespace(identity="patient-1", track_publications={"m": microphone})
+        with patch.object(self.agent, "audio_check", new=AsyncMock()) as check:
+            for agent, user, muted, asked in (("speaking", "listening", False, 0), ("listening", "speaking", False, 0),
+                                              ("listening", "listening", True, 0), ("listening", "listening", False, 1)):
+                self.session.agent_state, self.session.user_state, microphone.muted = agent, user, muted
+                self.agent.faint_voice()
+                await asyncio.sleep(0)
+                self.assertEqual(check.await_count, asked, (agent, user, muted))
+        check.assert_awaited_with("fading_speech", microphone)
 
     async def test_failed_audio_check_does_not_announce_staff_or_disable_later_checks(self):
         self.session.agent_state = "listening"

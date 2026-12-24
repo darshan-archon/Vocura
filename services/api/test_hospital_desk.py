@@ -998,7 +998,8 @@ class VoiceJourneyTests(ConnectedCase):
                               "Please say the patient's first name.")
         self.assertNotIn("Asha", who)
         self.assertEqual(self.turn("Rohan"), "Thank you. What is the patient's date of birth?")
-        self.assertIn("Which department", self.turn("30 september 2012"))
+        self.assertEqual(self.turn("30 september 2012"), "Thank you. And who is the patient to you?")      # a child
+        self.assertIn("Which department", self.turn("I'm his father"))
         self.assertIn("has an appointment on", self.turn("Dr Iyer"))
         self.assertEqual(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0], rohan)
 

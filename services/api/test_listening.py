@@ -134,6 +134,25 @@ class Wording(unittest.TestCase):
             with self.subTest(why=why):
                 self.assertEqual(voice.faithful(text, self.NOTES), why)
 
+    def test_advice_and_reassurance_are_refused_even_in_the_callers_own_words(self):
+        notes = "The hospital pharmacy is on the ground floor and is open from 8 AM to 10 PM."
+        asked = "where is the pharmacy, should I take paracetamol for my fever, is it serious, is somebody coming, are you a doctor?"
+        for added in ("You should take paracetamol.", "Sure, you can take paracetamol for your fever.", "It's just a fever, you'll be fine.",
+                      "It's not serious.", "It is serious.", "I'm your doctor.", "Someone from the hospital is coming.", "An ambulance is on its way.",
+                      "The doctor will call you.", "Your fever will get better.", "There is nothing to worry about.", "He can wait until tomorrow.",
+                      "Try taking a tablet.", "She will be okay.", "Stop, you could skip the medicine."):
+            self.assertEqual(voice.faithful(added + " " + notes, notes, asked), "unsafe", added)
+            self.assertTrue(voice.unsafe(added), added)
+        for fine in ("Sorry to hear about the fever. The hospital pharmacy is on the ground floor, open from 8 AM to 10 PM.",
+                     "Sure. The hospital pharmacy is on the ground floor and is open from 8 AM to 10 PM."):
+            self.assertIsNone(voice.faithful(fine, notes, asked), fine)
+        # what the hospital itself approved may be said
+        notes = "You can take the lift to the second floor. Please stop eating 8 hours before the test. The doctor will call you in."
+        self.assertEqual(voice.unsafe(notes, notes), "")
+        for fine in ("You can take the lift to the second floor.", "Please take a seat.", "Sure, take your time.", "That's fine.", "Dr Rao can see you at 10.",
+                     "I can't give medical advice, but our staff can help."):
+            self.assertEqual(voice.unsafe(fine), "", fine)
+
     def test_a_different_question_is_refused(self):
         notes = "Thank you, Priya. Which department would you like: General Medicine or ENT?"
         for text in ("Sure, what's the date of birth, Priya?", "Thanks, Priya. What's your mobile number?", "Okay Priya, shall we go ahead?"):

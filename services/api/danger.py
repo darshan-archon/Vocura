@@ -52,10 +52,10 @@ def enabled():
     return os.getenv("VOCURA_SECOND_LOOK", "on") != "off"
 
 
-def look(text):
+def look(text, mark=SURE):
     """"now", "maybe" or "none": how sure the model is that somebody needs help now, against the two marks above."""
     sure = how_sure(text)
-    return "now" if sure >= SURE else "maybe" if sure >= HEALTH_SURE else "none"
+    return "now" if sure >= mark else "maybe" if sure >= HEALTH_SURE else "none"
 
 
 def how_sure(text):

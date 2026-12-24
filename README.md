@@ -73,8 +73,8 @@ Last full run, 24 December 2026 (the load, noise and failure rows are from the 2
 
 | What | Result |
 |---|---|
-| API tests | 1,224 on the current conversation engine, all pass |
-| Voice service tests | 187, all pass |
+| API tests | 1,245 on the current conversation engine, all pass |
+| Voice service tests | 192, all pass |
 | Hospital service tests | 69, all pass |
 | Browser tests of the patient page and the desk | all pass |
 | 50 typed booking conversations at once (scripts, not voices) | 50 booked, no time given twice, half of the replies within 0.26 s |

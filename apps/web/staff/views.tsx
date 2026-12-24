@@ -4,9 +4,9 @@ import {slotDate, slotDay, slotTime, stamp, todayIST} from '../lib/time'
 import {useLive, type Booking, type Handoff} from './data'
 import HandoffCard from './HandoffCard'
 import {CallBrief, Empty, Panel, Person, VISIT_TONE, VisitActions} from './parts'
-import {whyStaff} from './words'
+import {levelOf, whyStaff} from './words'
 
-const rank = (item: Handoff) => (item.owner ? 3 : 0) + (item.urgency === 'Urgent' ? 0 : item.urgency === 'Needs review' ? 1 : 2)
+const rank = (item: Handoff) => (item.owner ? 4 : 0) + levelOf(item)
 const order = (a: Handoff, b: Handoff) => rank(a) - rank(b)
 // Callers still on the line and waiting for staff.
 export const waitingOn = (items: Handoff[] | null) => (items ?? []).filter(item => !item.ended && !item.confirmed)
@@ -79,7 +79,7 @@ function WriteUp({item}: {item: Handoff}) {
     try { await resolve(item.call, how, callBack) } finally { setSaving(false) }
   }
   return <li data-call={item.call}>
-      <p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Urgent</span>}
+      <p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Possible emergency</span>}
         <span className="muted">{whyStaff(item.reason)}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</span></p>
       <CallBrief brief={item.brief} now={false}/>
       {!item.number && known && <p className="muted">Their number is in the hospital record.</p>}

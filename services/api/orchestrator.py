@@ -43,6 +43,7 @@ import routing
 import runtime_trace
 import safety
 import spoken_time
+import voice
 import turn_plan as tp
 import waitlist
 from redact import redact
@@ -1414,7 +1415,7 @@ def converse(db, turn, language, previous, kind=""):
         # They asked for a fact and this reply has none to give: it may ask back or say it cannot tell, never state one.
         script_ok = script_ok and all(p.endswith("?") or CANNOT_SAY.search(p) or len(p.split()) <= 3
                                       for p in re.split(r"(?<=[.!?।])\s+", text) if p)
-    ok = (text and len(text) <= 260 and script_ok and not FACTISH.search(text) and not RISKY.search(text) and not steps.PROMISES.search(text)
+    ok = (text and len(text) <= 260 and script_ok and not FACTISH.search(text) and not RISKY.search(text) and not steps.PROMISES.search(text) and not voice.unsafe(text)
           and not re.search(r"\b(?:i am|i'm) (?:a )?(?:human|person|real)\b", text, re.I))
     return (text, "model") if ok else (fallback, "fixed, model text rejected")
 
@@ -2472,7 +2473,7 @@ def compose(db, turn, draft, plan, language):
     ok = (text and len(text) <= len(draft) * 1.3 + 30
           and set(NUMBERS.findall(text)) == set(NUMBERS.findall(draft))
           and set(NAMES.findall(text)) == set(NAMES.findall(draft))
-          and len(RISKY.findall(text)) <= len(RISKY.findall(draft))
+          and len(RISKY.findall(text)) <= len(RISKY.findall(draft)) and not voice.unsafe(text, draft)
           and draft.rstrip().endswith("?") == text.rstrip().endswith("?"))
     state.record(compose="model" if ok else "exact, model text rejected")
     return text if ok else draft

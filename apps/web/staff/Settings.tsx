@@ -5,7 +5,6 @@ import {Note, Panel, Safe} from './parts'
 import {Closures, Guides} from './admin'
 import {MessageSwitches} from './Messages'
 import {linkWords, type Desk} from './Console'
-import {StepList, secs, type AllTimes} from './StepTimes'
 
 export const hospitalSite = () => location.protocol + '//' + location.hostname + ':8100'
 
@@ -22,8 +21,8 @@ export default function Settings({desk}: {desk: Desk}) {
   return <div className="view settings-view">
     <header className="view-head"><div><h1>Settings</h1><p className="lede">Check that everything is working, and choose what happens by itself.</p></div></header>
     <div className="split">
-      <div className="col"><Working desk={desk}/><Safe><Speed/></Safe><Urgent desk={desk}/></div>
-      <div className="col">{connected ? <MessageSwitches/> : <Guides/>}<Screens connected={connected}/>{!connected && <Closures/>}</div>
+      <div className="col"><Working desk={desk}/><Urgent desk={desk}/></div>
+      <div className="col"><Safe>{connected ? <MessageSwitches/> : <Guides/>}</Safe><Screens connected={connected}/>{!connected && <Closures/>}</div>
     </div>
   </div>
 }
@@ -54,19 +53,6 @@ function Working({desk}: {desk: Desk}) {
       {o?.localLogin && <Row title="Sign-in" state={['wait', 'No passwords']}>This is a demo. Anyone who can open this page can sign in.</Row>}
     </ul>
     <p className="muted hint">Working means the service answers. Make a test call to be sure you can hear and be heard.</p>
-  </Panel>
-}
-
-// How long callers wait, and which step they are waiting for.
-function Speed() {
-  const {data, error} = usePoll<AllTimes>('/api/staff/times', 60000)
-  const total = data?.turns.total, staff = data?.staff
-  return <Panel title="How long callers wait">
-    {error ? <p className="notice warn" role="status"><Icon name="refresh"/>{error}</p> : !data ? <p className="muted" role="status">Loading…</p> : <>
-      {total ? <><p>On average an answer starts <b>{secs(total.average)}</b> after the caller stops speaking. Nine out of ten start within <b>{secs(total.slow)}</b>.</p>
-        <StepList times={data.turns}/></> : <p className="muted">No spoken answers have been timed yet. Make a test call to see this.</p>}
-      {staff?.pickup && <p>When a caller needs a person, staff usually pick up in <b>{secs(staff.pickup.usual * 1000)}</b>{staff.connect && <> and are on the line <b>{secs(staff.connect.usual * 1000)}</b> later</>}.</p>}
-      <p className="muted hint">From the last {data.days} days{total ? ', ' + total.n + (total.n === 1 ? ' answer' : ' answers') : ''}.</p></>}
   </Panel>
 }
 

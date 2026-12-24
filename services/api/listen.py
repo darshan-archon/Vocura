@@ -65,7 +65,7 @@ STEPS = {
     "whose": "A visit was booked on this call, for {value}. They want another one. You asked if it is for the same patient. "
              "NEED: a yes, or that it is for someone else.",
     "relation": "Booking a visit for someone other than the caller. You asked who the patient is to the caller, such as a parent, a "
-                "child or a friend. It only tells staff who is calling, and they do not have to say. NEED: how they are related.",
+                "child or a friend. It decides whether you can book for them. If they would rather not say, the patient gets a code by text instead. NEED: how they are related.",
     "dob": "You asked for the patient's date of birth. It checks that you have the right record, so it must be the full "
            "date: day, month and year. If they do not know it, they can ask the patient now, or reception can help. "
            "NEED: the full date of birth.",

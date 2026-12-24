@@ -33,7 +33,7 @@ SHOWN = {
     "booking.unknown": ("operation",), "booking.not_made": (), "booking.reconciled": ("operation", "ref"),
     # Steps the receptionist took in the hospital system on the call. Counts and references only, never a date of birth.
     "hospital.lookup": ("matches",), "hospital.identified": ("purpose",), "hospital.verification_failed": (),
-    "hospital.registered": ("mrn", "created"), "hospital.code_sent": (), "hospital.rescheduled": ("appointment",),
+    "hospital.registered": ("mrn", "created"), "hospital.code_sent": (), "booking.permission": ("needs",), "hospital.rescheduled": ("appointment",),
     "hospital.cancelled": ("appointment",),
     "waitlist.joined": ("wanted", "period"), "waitlist.moved": ("appointment", "slot", "earlier"), "waitlist.ended": ("wanted", "by"),
     "call.resumed": ("purpose",),

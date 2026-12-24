@@ -63,6 +63,9 @@ def step(event):
             return "The date of birth did not match"
         case "hospital.registered":
             return f"Registered a new patient, MRN {d.get('mrn')}" if d.get("created") else f"Already registered, MRN {d.get('mrn')}"
+        case "booking.permission":
+            return {"code": "Needs the patient's permission to book", "person": "A parent or guardian must book for a child"}.get(
+                d.get("needs"), "Asked who the patient is to them")
         case "hospital.code_sent":
             return "Sent a one-time code by SMS"
         case "hospital.rescheduled":

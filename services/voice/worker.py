@@ -183,6 +183,15 @@ TRANSFER_STATES = {
 }
 
 
+# Said to somebody who waits for staff in silence. Alerting the desk is not contacting an ambulance, so an urgent caller
+# whom nobody has answered is told so plainly, again and again. CLINICAL REVIEW NEEDED: the words and the seconds.
+NOBODY_YET = {True: ("Nobody has joined the call yet. I am still alerting our staff, but I cannot send an ambulance. If it is an emergency, please call 112 now.",
+                     "अभी तक कोई कॉल पर नहीं आया है। मैं स्टाफ को लगातार बुला रही हूँ, पर मैं एम्बुलेंस नहीं भेज सकती। इमरजेंसी हो तो कृपया अभी 112 पर कॉल करें।"),
+              False: ("I'm still here. Our staff have not picked up yet, but they can see your request.",
+                      "मैं अभी भी यहाँ हूँ। स्टाफ ने अभी कॉल नहीं उठाया है, पर उन्हें आपका अनुरोध दिख रहा है।")}
+NOBODY_YET_AFTER = {True: (25, 45), False: (60, 90)}      # quiet seconds before the first time, and before each time after
+
+
 def validated_transfer(data):
     if not isinstance(data, dict) or "phase" not in data or "status" not in data:
         raise ValueError("Incomplete transfer state")
@@ -208,6 +217,9 @@ class Receptionist(Agent):
         self.blank_timer = None
         self.audio_monitor = None
         self.audio_pending = False
+        self.checks = set()
+        self.sound_at = time.monotonic()        # when the caller or we last made a sound
+        self.told_waiting = 0
         self.overlap = None
         self.turn_count = 0
         self.speech_epoch = 0
@@ -334,6 +346,16 @@ class Receptionist(Agent):
         finally:
             self.audio_pending = False
 
+    def faint_voice(self):
+        """Somebody is speaking too softly to stand out from the talk around them (background.py): ask, and if nobody
+        answers, staff are called. It says nothing about urgency."""
+        microphone = next((pub for person in self.room.remote_participants.values() if not person.identity.startswith("staff-")
+                           for pub in person.track_publications.values() if pub.source == rtc.TrackSource.SOURCE_MICROPHONE), None)
+        if microphone and not microphone.muted and self.can_listen() and self.session.user_state != "speaking":
+            task = asyncio.get_running_loop().create_task(self.audio_check("fading_speech", microphone))
+            self.checks.add(task)
+            task.add_done_callback(self.checks.discard)
+
     async def _audio_check(self, cue, publication):
         # The API also checks typed replies, call state, elapsed time and prior actions.
         url = f"http://api:8000/internal/calls/{self.room.name}/audio-check"
@@ -410,6 +432,7 @@ class Receptionist(Agent):
 
     def check_in(self, event, phone=False):
         self.trace.vad(event.new_state == "speaking")
+        self.sound_at = time.monotonic()
         if event.new_state == "speaking":
             self.speech_epoch += 1
             if self.owed_timer:
@@ -538,6 +561,7 @@ class Receptionist(Agent):
                 if state != last and state in messages and not opening and not self.takeover_mic():
                     self.session.say(messages[state][int(self.hindi)])
                 last = state
+                self.still_waiting(data)
                 await asyncio.sleep(2)
 
     def update_transfer(self,phase):
@@ -566,7 +590,21 @@ class Receptionist(Agent):
         self.receipts.add(task)
         task.add_done_callback(self.receipts.discard)
 
+    def still_waiting(self, data):
+        """Staff were asked for and nobody has answered: say so, however quiet the caller is."""
+        if data["phase"] not in ("requested", "fallback") or self.takeover_mic():
+            self.told_waiting = 0
+            return
+        urgent = data.get("urgentRecorded") is True
+        if (time.monotonic() - self.sound_at < NOBODY_YET_AFTER[urgent][bool(self.told_waiting)]
+                or self.session.agent_state != "listening" or self.session.user_state == "speaking"):
+            return
+        self.told_waiting += 1
+        self.sound_at = time.monotonic()
+        self.session.say(NOBODY_YET[urgent][int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
+
     def playback_state(self, event):
+        self.sound_at = time.monotonic()
         if event.new_state == "speaking":
             handle = self.session.current_speech
             if handle in self.repaying:
@@ -761,12 +799,12 @@ class Receptionist(Agent):
         raise StopResponse()
 
 
-def nearest_voice():
+def nearest_voice(on_faint=None):
     """Room options that keep other people's talk out of the call (background.py); VOCURA_NEAREST_VOICE=off leaves it in."""
     if os.environ.get("VOCURA_NEAREST_VOICE", "on") == "off":
         return {}
     from background import NearestVoice
-    return {"audio_input": room_io.AudioInputOptions(noise_cancellation=NearestVoice())}
+    return {"audio_input": room_io.AudioInputOptions(noise_cancellation=NearestVoice(on_faint))}
 
 
 @server.rtc_session()
@@ -871,7 +909,7 @@ async def entry(ctx: agents.JobContext):
                 asyncio.create_task(ctx.room.local_participant.publish_data(
                     b"clear",topic="vocura.phone.playback",reliable=True,destination_identities=[patient.identity]))
     await session.start(room=ctx.room, agent=receptionist,
-                        room_options=room_io.RoomOptions(participant_identity=patient.identity, **nearest_voice()))
+                        room_options=room_io.RoomOptions(participant_identity=patient.identity, **nearest_voice(receptionist.faint_voice)))
     if ctx.proc.userdata.get("classifier") is not None:
         from acoustics import Monitor
         receptionist.audio_monitor = Monitor(ctx.proc.userdata["classifier"], receptionist.can_listen,

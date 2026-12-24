@@ -458,7 +458,7 @@ WHY = {
     "new_dob": ("It goes on the new patient record.", "यह नए रिकॉर्ड में लिखी जाती है।"),
     "name": ("It goes on the new patient record.", "यह नए रिकॉर्ड में लिखा जाता है।"),
     "who": ("More than one patient uses this number.", "इस नंबर पर एक से ज़्यादा मरीज़ हैं।"),
-    "relation": ("Only so that our staff know who is calling. You do not have to say.", "सिर्फ़ इसलिए कि स्टाफ को पता रहे कि कौन कॉल कर रहा है। न बताना चाहें तो कोई बात नहीं।"),
+    "relation": ("It tells me whether I can book for them. If you would rather not say, the patient can give you a code instead.", "इससे पता चलता है कि मैं उनके लिए बुक कर सकती हूँ या नहीं। न बताना चाहें, तो मरीज़ आपको कोड दे सकते हैं।"),
     "code": ("It protects the patient's record.", "इससे मरीज़ का रिकॉर्ड सुरक्षित रहता है।"),
 }
 
@@ -498,7 +498,7 @@ def safe_line(text, value, said):
     """The model's own line may be spoken only if it states nothing the backend did not give it."""
     if not text or len(text) > 260 or re.search(r"[ऀ-ॿ一-鿿]", text):
         return False
-    if UNSAFE.search(NOTHING_YET.sub("", text)) or HAVE.search(text) or PROMISES.search(text):
+    if UNSAFE.search(NOTHING_YET.sub("", text)) or HAVE.search(text) or PROMISES.search(text) or voice.unsafe(text, value):
         return False
     allowed = set(re.findall(r"\d+", value + " " + said))
     if any(n not in allowed for n in re.findall(r"\d+", text)):
@@ -685,13 +685,13 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     if step == "who":
         row = hospital_desk.session(db, call)
         return bool(len(words.split()) <= 5 and hospital_desk.match_name(words, row[3] or [])) or None
-    if step == "relation":              # anything but a question or a goodbye is an answer: nothing depends on it
+    if step == "relation":              # anything but a question or a goodbye is an answer; no answer means a code (permission.py)
         if "?" in text or "abandon" in turn_plan.read_words(text, [], {}).kinds():
             return None
         if on_behalf.answered(text) != "unsaid" or hospital_desk.purpose_of(words) not in (None, "book"):
             return True
         note_preference(db, call, text, answering=True)     # "tomorrow morning please": kept for the times that come next
-        return Heard("not said")        # "I'd rather not say" is fine here, and not a reason to pause the booking
+        return Heard("not said")        # "I'd rather not say" is fine here, the patient is sent a code instead
     if step == "whose":
         return bool(more_visits.same_patient(words, value, more_visits.spoken_of(db, call)) is not None
                     or more_visits.SAME_NUMBER.fullmatch(raw)) or None

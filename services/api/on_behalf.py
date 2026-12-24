@@ -1,15 +1,15 @@
 """Who the caller is to the patient: "it's for my son", "I'm his wife", or a visit for somebody they did not explain.
 
-It is the caller's word and nothing more. It proves no permission, opens no record and is checked against nothing. It does
-two things. What is already on a patient's record (a visit they have, that they are busy at a time) is not told to somebody
-who is booking for them. And staff see who they are talking to, so that a person can decide what a machine cannot.
+It is the caller's word and nothing more. It opens no record, and what may be done on such a word is for
+permission.py to say. What is already on a patient's record (a visit they have, that they are busy at a time) is not told to somebody
+who is booking for them. And staff see who they are talking to, and that nobody has checked it.
 
 The answer is kept on the call for each patient (calls.relations): a relation ("son": the patient is the caller's son),
 "of:wife" (the caller is the patient's wife), or one of
     self     the caller said it is for themselves
-    other    for somebody else, and nobody has said who: asked once, when a visit is booked
+    other    for somebody else ("it's for Priya"), and nobody has said who: asked when a visit is booked
     unsaid   asked, and the answer named no relation
-    named    the patient was called by name ("it's for Priya"), or picked from several on one number"""
+    named    picked from several on one number, and nobody has said whether it is the caller"""
 import re
 
 from psycopg.types.json import Jsonb
@@ -60,7 +60,7 @@ def spoken(text):
 
 
 def answered(text):
-    """The answer to ASK. Whatever it is, the booking goes on: "unsaid" when it names no relation."""
+    """The answer to ASK, "unsaid" when it names no relation."""
     raw = surface(text or "")
     if m := CALLER_IS.search(raw):
         return "of:" + WORDS[m["who"].replace(" in law", "-in-law")]
@@ -94,7 +94,9 @@ def note(db, call, patient, text, shared=False):
     said += [request[0]] if request and request[0] else []
     heard = [spoken(line) for line in said]
     found = next((h for h in heard if h and h != "other"), None) or next((h for h in heard if h), None)
-    if not found and (shared or any(names_a_patient(line) for line in said)):
+    if not found and any(names_a_patient(line) for line in said):
+        found = "other"                 # "it's for Priya": somebody else, and nobody has said who she is to them
+    if not found and shared:
         found = "named"
     if found:
         keep(db, call, patient, found)

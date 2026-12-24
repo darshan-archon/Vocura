@@ -26,7 +26,7 @@ async function communicate(call: string, attempt: string, action: string) {
 }
 const session = {'X-Desk-Session': crypto.randomUUID()}
 export const alertKey = (item: Handoff) => [item.call,item.urgency,item.attempt].join('/')
-export type Handoff = {attempt?: string, confirmed?: boolean, waiting?: boolean, call: string, reason: string, state: string, urgency: string, summary: string, owner: string | null,
+export type Handoff = {attempt?: string, confirmed?: boolean, waiting?: boolean, call: string, reason: string, state: string, urgency: string, level?: number, levelName?: string, summary: string, owner: string | null,
   context: Record<string, string>, canAccept: boolean, canResolve: boolean, history: HandoffEvent[], ended?: boolean,
   patient?: Caller, brief?: Brief | null, number?: string | null, lastSaid?: string[], repeatAfter?: number, phonesAfter?: number}
 export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean, patient?: Caller, brief?: Brief | null}

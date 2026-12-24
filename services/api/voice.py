@@ -69,7 +69,7 @@ EXACT = re.compile(
     r"medical advice|appointment is (?:confirmed|cancelled|moved|not cancelled|booked)|appointment stays|"
     # several visits or patients in one reply: a rewording can give one person's time to another
     r"earlier visit is booked|is this about \w+(?:, \w+)* or \w+|(?!you\b)\w+ will see Dr|you will see [^.]+\.(?: [^.]+\.)*? you will see|"
-    r"six digit code|your reference|patient number is|could not confirm|say speak to staff)\b|"
+    r"six digit code|parent or guardian|your reference|patient number is|could not confirm|say speak to staff)\b|"
     r"^(?:Sure, I can (?:help|look)[^.]*\. |Okay, for [^.]+\. )?I heard [\d, ]+\.|^I got \d digits|\bI have the name as |^Of course\. Take your time", re.I)
 # Commands an older, menu-style desk asked callers to speak. A person never says these.
 PLAIN = [
@@ -205,8 +205,31 @@ def echoes(text, caller):
     return any(len(a & b) >= 0.8 * max(len(a), len(b)) for a in theirs for b in ours)
 
 
+# What a receptionist may never say on their own account, even in words the caller used first: "should I take paracetamol?"
+# must not come back as "you can take paracetamol". Allowed only when the approved notes say the very same thing.
+UNSAFE = re.compile(
+    r"\b(?:you|he|she|they|it|your \w+)(?:'ll| will| would|'d)? (?:should|can|could|may|must|might|need to|needs to|have to|has to|ought to|want to)(?: also| just| still| safely)? "
+    r"(?:take|stop taking|keep taking|stop|skip|continue|drink|eat|apply|swallow|double|increase|reduce|wait until|wait till|wait for)\b(?! (?:the (?:lift|stairs|bus|metro|train|exit)|a (?:token|seat|cab|taxi)|your time|by))[^.?!]*|"
+    r"\b(?:try|just|please) (?:taking|take) (?!(?:a |an |some |your |the )?(?:seat|token|lift|time|stairs|left|right|moment|look|care)\b)(?:a |an |some |your |the )?\w+|"
+    r"\b(?:paracetamol|crocin|dolo|ibuprofen|brufen|combiflam|aspirin|disprin|antibiotics?|antacids?|painkillers?|insulin|ors|cough syrup)\b|"
+    r"\b(?:you|he|she|they|it|this|that|everything|your \w+)(?:'ll| will| should| is going to|'s going to|'re going to) (?:be|get|feel) (?:just |perfectly |absolutely |totally )?(?:fine|okay|ok|all right|alright|better|well)\b|"
+    r"\b(?:it|this|that|he|she|you)(?:'s| is|'re| are| sounds| looks| seems)(?: \w+)? (?:just |only |probably |likely |nothing |not )*(?:(?:a |an )?(?:fever|cold|flu|infection|allergy|virus|migraine|gas|acidity|stress|sprain)|"
+    r"serious|dangerous|harmless|normal|minor|nothing|life[- ]threatening|critical)\b|\bnothing (?:serious|to worry about)\b|\bno need to worry\b|"
+    r"\b(?:i am|i'm|as) (?:a |an |your |the )?(?:doctor|nurse|physician|surgeon|specialist|paramedic)\b|"
+    r"\b(?:someone|somebody|a doctor|the doctor|a nurse|an ambulance|the ambulance|help|staff|a \w+ member)(?: from [\w ]+?)? (?:is|are)(?: already| now)? (?:coming|on (?:the|their|his|her|its) way|arriving)\b|"
+    r"\b(?:the doctor|a doctor|dr\.? \w+(?: \w+)?|a nurse|someone|somebody|staff|they|we|i)(?:'ll| will) (?:\w+ )?(?:call|ring|phone|visit|come to) (?:you|him|her|them)\b", re.I)
+
+
+def unsafe(text, notes=""):
+    """The first thing in `text` that only a clinician may say, or that promises help nobody has sent. "" when there is none."""
+    allowed = " ".join(notes.casefold().split())
+    return next((m[0] for m in UNSAFE.finditer(text) if " ".join(m[0].casefold().split()) not in allowed), "")
+
+
 def faithful(text, notes, caller="", talk=""):
     """None when `text` says what `notes` says, else a short reason for the trace."""
+    if unsafe(text, notes):
+        return "unsafe"
     if not text or len(text) > len(notes) * 1.5 + 70:
         return "length"
     if re.search(r"[ऀ-ॿ一-鿿]", text):

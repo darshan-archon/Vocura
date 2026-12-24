@@ -183,7 +183,7 @@
 .call-sum .is-todo { margin: 0 -8px -6px; padding: 11px 14px; border-radius: 13px; background: var(--marigold-wash); }
 .call-sum .is-todo :is(dt, dd) { color: var(--marigold-ink); }
 .call-sum .is-todo dd { font-weight: 600; }
-:is(.said, .times-fold) > summary { cursor: pointer; width: fit-content; margin-bottom: 14px; color: var(--brand-ink); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.said > summary { cursor: pointer; width: fit-content; margin-bottom: 14px; color: var(--brand-ink); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .transcript-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 16px; }
 .call-notes { margin-bottom: 18px; padding: 14px 18px; border-radius: 16px; background: var(--sunk); }
 .call-notes h3 { font-size: var(--t-sm); font-weight: 650; margin-bottom: 6px; }
@@ -350,20 +350,6 @@
 .settings-list.steps > li > div { position: relative; padding-left: 42px; flex: 1; }
 .settings-list.steps > li > div::before { content: counter(step); position: absolute; left: 0; top: 2px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--sindoor-wash); color: var(--sindoor-ink); font-weight: 700; }
 .settings-list + .hint { margin-top: 12px; }
-.step-times { list-style: none; margin: 12px 0; padding: 0; }
-.step-times li { display: grid; grid-template-columns: minmax(0, 15rem) minmax(60px, 1fr) 6rem; align-items: center; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
-.step-times li:first-child { border-top: 0; }
-.step-times b { display: block; font-weight: 650; }
-.step-times small { display: block; color: var(--ink-3); }
-.step-times .num { text-align: right; }
-.step-bar { height: 10px; border-radius: 4px; background: var(--sunk); }
-.step-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--brand); }
-.call-times .step-times small { display: none; }
-.call-times { display: grid; gap: 14px; margin-bottom: 18px; }
-.call-times table { width: 100%; border-collapse: collapse; }
-.call-times :is(th, td) { padding: 8px 12px 8px 0; border-top: 1px solid var(--line); text-align: left; }
-.call-times th { border-top: 0; color: var(--ink-3); font-weight: 600; }
-@media (max-width: 560px) { .step-times li { grid-template-columns: minmax(0, 1fr) auto; } .step-bar { display: none; } }
 .guide-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; }
 .guide-list { display: grid; align-content: start; gap: 4px; }
 .guide-list button { display: grid; padding: 10px 14px; border: 0; border-radius: 13px; background: none; text-align: left; cursor: pointer; }
