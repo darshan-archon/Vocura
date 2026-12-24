@@ -36,6 +36,10 @@ export function slotFull(value: string, lang: 'en' | 'hi' = 'en') {
 export function todayIST() {
   return new Intl.DateTimeFormat('en-CA', {timeZone: IST, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date())
 }
+// An instant as India wall-clock time, so it sorts and reads beside appointment times.
+export function wallTime(instant: string) {
+  return new Date(instant).toLocaleString('sv-SE', {timeZone: IST}).replace(' ', 'T')
+}
 export function slotDate(value: string) { return value.slice(0, 10) }
 
 export function clock(instant: string) {

@@ -13,10 +13,12 @@ export type FrontDesk = {id: number, at: string, actor: string, action: string, 
 // What each state of a booked slot means at the desk, in the words the front office uses.
 export const VISIT_STATE: Record<string, {label: string, tone: string}> = {
   booked: {label: 'Expected', tone: ''},
-  arrived: {label: 'In waiting room', tone: 'hos'},
+  arrived: {label: 'Waiting', tone: 'hos'},
   completed: {label: 'Seen', tone: 'live'},
-  'no-show': {label: 'Missed', tone: 'wait'},
+  'no-show': {label: 'Missed', tone: 'alert'},
 }
+
+export const VISIT_TYPE: Record<string, string> = {new: 'New patient', 'follow-up': 'Follow-up', referral: 'Referral'}
 
 export const SMS_KIND: Record<string, string> = {
   confirmation: 'Booking confirmed', rescheduled: 'Booking moved', cancelled: 'Booking cancelled', registration: 'Welcome',
@@ -30,8 +32,8 @@ const DEPT_CLASS: Record<string, string> = {general: 'd-general', eye: 'd-eye', 
 export const deptClass = (code?: string) => (code && DEPT_CLASS[code]) || ''
 
 export function counts(book: DayBook | null) {
-  const visits = (book?.doctors ?? []).flatMap(d => d.slots.map(s => s.appointment).filter((v): v is Visit => Boolean(v)))
-  const open = (book?.doctors ?? []).flatMap(d => d.slots).filter(s => s.status === 'open' && s.starts > (book?.now ?? '')).length
+  const visits = (book?.doctors ?? []).flatMap(d => d.slots.map(s => s.appointment).filter((v): v is Visit => Boolean(v && v.status !== 'cancelled')))
+  const open = (book?.doctors ?? []).flatMap(d => d.slots).filter(s => s.status === 'open' && s.starts >= (book?.now ?? '').slice(0, 16)).length
   return {
     visits, open,
     booked: visits.length,
@@ -42,11 +44,3 @@ export function counts(book: DayBook | null) {
   }
 }
 
-// The next appointments in the day, each with its doctor, from `now` on.
-export function upcoming(book: DayBook | null, limit = 6) {
-  if (!book) return []
-  return book.doctors.flatMap(doctor => doctor.slots.filter(s => s.appointment && s.starts >= book.now.slice(0, 16)
-      && s.appointment.status !== 'completed' && s.appointment.status !== 'no-show')
-    .map(slot => ({doctor, slot, visit: slot.appointment!})))
-    .sort((a, b) => a.slot.starts.localeCompare(b.slot.starts)).slice(0, limit)
-}

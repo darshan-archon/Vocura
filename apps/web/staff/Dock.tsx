@@ -10,7 +10,8 @@ export default function Dock({onLive,inactive}: {onLive: boolean, inactive: bool
   const trouble = /failed|Disconnected/i.test(connection.state) || lost
   const resolved = connection.call && calls?.some(c => c.call === connection.call && c.resolved)
   const claim = connection.joined && connection.attempt && handoffs?.find(i => i.call === connection.call && i.attempt === connection.attempt && !i.ended)
-  const name = callerOf(connection.call)?.name ?? 'Unidentified caller'
+  const brief = (calls?.find(c => c.call === connection.call) ?? handoffs?.find(c => c.call === connection.call))?.brief
+  const name = callerOf(connection.call)?.name ?? 'Caller not identified'
   const title = joining ? 'Connecting'
     : connection.mode === 'listen' ? 'Listening' : connection.mode === 'join' ? 'You joined the call' : 'Your call'
   const replaced = connection.joined && connection.attempt && handoffs?.some(item =>
@@ -29,6 +30,7 @@ export default function Dock({onLive,inactive}: {onLive: boolean, inactive: bool
       <div className="dock-what">
         <b>{settled ? status : title + ': ' + name}</b>
         {!settled && <small role="status">{status}</small>}
+        {!settled && brief && <small className="dock-want">{brief.wanted}</small>}
         {claim && !onLive && <a className="return-request" href="#live">See their request</a>}
       </div>
       <div className="dock-acts">

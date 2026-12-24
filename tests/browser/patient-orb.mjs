@@ -57,7 +57,7 @@ try {
   const page = await browser.newPage({viewport: {width: 1440, height: 900}})
   await page.route('**/api/**', api)
   await page.goto(server.resolvedUrls.local[0])
-  await page.getByRole('heading', {level: 1, name: 'Call the hospital and just talk'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'Talk to Nivara Hospital'}).waitFor()
   const languages = page.getByRole('radiogroup', {name: /Call language/})
   assert.deepEqual(await languages.getByRole('radio').evaluateAll(list => list.map(x => x.value)), ['en-IN', 'hi-IN'])
   assert.equal(await page.getByRole('radio', {name: 'English'}).isChecked(), true)
@@ -65,8 +65,8 @@ try {
   assert.equal(await page.getByRole('status').first().textContent(), 'Ready when you are')
   // Before a call: what the line can do with something to say for each, what to keep ready, that the receptionist
   // is automated, and that this line is not for emergencies.
-  assert.ok(await page.getByRole('region', {name: 'Not sure how to start?'}).getByRole('button').count() >= 4)
-  assert.match(await page.getByRole('region', {name: 'Before you call'}).textContent(), /mobile number and date of birth.*register you on the call/)
+  assert.ok(await page.getByRole('region', {name: 'What do you need?'}).getByRole('button').count() >= 4)
+  assert.match(await page.locator('.ready').textContent(), /mobile number and date of birth/)
   assert.match(await page.locator('.pre-notes').textContent(), /automated receptionist.*staff.*may listen/)
   assert.match(await page.locator('.emergency-band').textContent(), /Call 112/)
   assert.equal(await page.locator('.slip').count(), 0, 'no empty visit slip before a call')
@@ -76,7 +76,7 @@ try {
   if (shots) await page.screenshot({path: shots + '/caller-idle-1440.png'})
 
   await page.getByText('हिन्दी', {exact: true}).click()
-  await page.getByRole('heading', {level: 1, name: 'अस्पताल को कॉल करें और बस बात करें'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'निवारा अस्पताल से बात करें'}).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'hi')
   assert.equal(await page.getByRole('button', {name: 'रिसेप्शन को कॉल करें'}).count(), 1)
   assert.equal(await page.getByRole('status').first().textContent(), 'जब चाहें, शुरू करें')
@@ -87,12 +87,12 @@ try {
   assert.ok(startBox && startBox.y + startBox.height <= 568, 'Hindi call action fits on a small phone')
   await page.setViewportSize({width:1440,height:900})
   await page.getByText('English', {exact: true}).click()
-  await page.getByRole('heading', {level: 1, name: 'Call the hospital and just talk'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'Talk to Nivara Hospital'}).waitFor()
   console.log('PASS: idle caller page: what the line can do, AI disclosure, 112 notice, language switch, Hindi copy')
 
   await page.emulateMedia({reducedMotion: 'reduce'})
   await page.reload()
-  await page.getByRole('heading', {level: 1, name: 'Call the hospital and just talk'}).waitFor()
+  await page.getByRole('heading', {level: 1, name: 'Talk to Nivara Hospital'}).waitFor()
   assert.equal(await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length), 0,
     'nothing animates under reduced motion')
   await page.setViewportSize({width: 390, height: 844})
@@ -175,6 +175,19 @@ try {
     await call.evaluate(p => window.show(p), {progress: booked})
     await call.locator('.slip-wait').waitFor()
     assert.match(await call.locator('.slip-wait').textContent(), /Waiting list.*moved automatically/)
+    // Two visits on one call: both are on the slip, each with whose it is and its own reference.
+    const earlier = [{reference: 'APT-117', slot: slots[0], clinic: 'Ophthalmology · Dr Neha Shah', name: 'Asha'}]
+    await call.evaluate(p => window.show(p), {progress: {...booked, waiting: null, booking: null, earlier}})
+    await call.getByText('Already booked on this call').waitFor()
+    await call.locator('.slip-earlier li').filter({hasText: 'Asha'}).filter({hasText: 'Dr Neha Shah'}).waitFor()
+    await call.evaluate(p => window.show(p), {progress: {...booked, waiting: null, booking: {...booked.booking, name: 'Rohan'}, earlier}})
+    await call.getByText('Also booked on this call').waitFor()
+    await call.getByText('APT-117').waitFor()
+    await call.getByText('APT-118').waitFor()
+    await call.getByText('Rohan').waitFor()
+    await call.setViewportSize({width: 390, height: 844})
+    assert.equal(await call.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll with two visits')
+    if (process.env.SHOTS) await call.screenshot({path: process.env.SHOTS + '/two-visits.png', fullPage: true})
     await call.evaluate(p => window.show(p), {progress: {...booked, waiting: {...booked.waiting, status: 'moved', movedTo: '2026-12-19T10:00:00'}}})
     await call.locator('.slip-wait.is-moved').waitFor()
 

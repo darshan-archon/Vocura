@@ -1,11 +1,13 @@
-import {Icon} from '../ui/Icons'
+import {Icon, type IconName} from '../ui/Icons'
 import {useEffect, useRef, useState} from 'react'
+import {createPortal} from 'react-dom'
 import type {Room} from 'livekit-client'
 import type {Progress} from './VisitSlip'
 
 type Props = {
   access: {call: string, secret: string}
   room: Room
+  controls?: HTMLElement | null  // where the call buttons go: beside the End button
   hi: boolean
   queued: boolean
   transfer: string
@@ -21,7 +23,7 @@ type Props = {
 }
 
 // No second conversation: typed and spoken turns are attached to the same admission.
-export default function Assistance({access, room, hi, queued, transfer, attempt, verificationPaused, correction, activity, selection, onLine, onCallback, onUrgent, onMuted}: Props) {
+export default function Assistance({access, room, controls, hi, queued, transfer, attempt, verificationPaused, correction, activity, selection, onLine, onCallback, onUrgent, onMuted}: Props) {
   const [muted, setMuted] = useState(!room.localParticipant.isMicrophoneEnabled)
   const [value, setValue] = useState('')
   const typing = value !== ''
@@ -136,6 +138,17 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
     } catch { setNotice(uncertain) }
     finally { setBusy(false) }
   }
+  const round = (icon: IconName, text: string, press: () => void, more: {className?: string, pressed?: boolean, expanded?: boolean} = {}) =>
+    <button type="button" className={'btn round ' + (more.className ?? '')} aria-pressed={more.pressed} aria-expanded={more.expanded} onClick={press}>
+      <span><Icon name={icon}/></span>{text}</button>
+  const actions = <div className="assist-actions">
+    {queued ? round('phone', label('Call me back instead','मुझे वापस कॉल करें'), () => setCallback(!callback), {expanded: callback}) : <>
+      {round(muted ? 'micoff' : 'mic', muted ? label('Unmute','माइक चालू करें') : label('Mute','म्यूट करें'), () => void mic(muted), {pressed: muted, className: muted ? 'is-muted' : ''})}
+      {!transfer && round('person', label('Get a person','किसी व्यक्ति को बुलाएँ'), () => void help('staff'))}
+      {attempt && round('ear', label('I can’t hear staff','स्टाफ की आवाज़ नहीं आ रही'), () => void help('audio_failed'))}
+    </>}
+    {round('alert', label('It’s urgent','ज़रूरी है'), () => void help('urgent'), {className: 'help-urgent'})}
+  </div>
   return <div className="assistance">
     {verificationPaused && !transfer && !queued && <div className="assist-recovery">
       <p role="status">{label('Verification paused. You can still ask questions or check times.',
@@ -159,16 +172,8 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
             'इससे स्टाफ को जानकारी मिलेगी। अनुरोध खुला रहेगा।')}</p>}
         </>}
     </div>}
-    {quiet && <p role="status">{label('Still there? If speaking is hard, type below or ask for a person.', 'क्या आप लाइन पर हैं? बोलना मुश्किल हो तो नीचे लिखें या किसी को बुलाएँ।')}</p>}
-    <div className="assist-actions">
-      {!queued && <>
-        <button className={"btn" + (muted ? " is-muted" : "")} aria-pressed={muted} onClick={() => void mic(muted)}><Icon name={muted ? "mic" : "micoff"}/>{muted ? label('Unmute','माइक चालू करें') : label('Mute','म्यूट करें')}</button>
-        {!transfer && <button className="btn" onClick={() => void help('staff')}><Icon name="person"/>{label('Get a person','किसी व्यक्ति को बुलाएँ')}</button>}
-        {attempt && <button className="btn" onClick={() => void help('audio_failed')}>{label('I can’t hear staff','स्टाफ की आवाज़ नहीं आ रही')}</button>}
-      </>}
-      {queued && <button className="btn" aria-expanded={callback} onClick={() => setCallback(!callback)}><Icon name="phone"/>{label('Call me back instead','मुझे वापस कॉल करें')}</button>}
-      <button className="btn help-urgent" onClick={() => void help('urgent')}><Icon name="alert"/>{label('It’s urgent','ज़रूरी है')}</button>
-    </div>
+    {quiet && <p role="status">{label('Still there? If speaking is hard, you can type or ask for a person.', 'क्या आप लाइन पर हैं? बोलना मुश्किल हो तो लिखें या किसी को बुलाएँ।')}</p>}
+    {controls ? createPortal(actions, controls) : actions}
     {!queued && !transfer && !verificationPaused && selection && selection.names.length > 0 && <section>
       <p>{selection.kind === 'doctor' ? label('Choose a doctor', 'डॉक्टर चुनें') : label('Choose a department', 'विभाग चुनें')}</p>
       <div className="assist-actions">
@@ -179,7 +184,7 @@ export default function Assistance({access, room, hi, queued, transfer, attempt,
       </div>
     </section>}
     {(!queued || callback) && <form onSubmit={e => {e.preventDefault(); void submit()}}>
-      <label className="field"><span>{queued ? label('Leave the queue and get a call on this number','कतार छोड़कर इस नंबर पर कॉल पाएँ') : label('Easier to type? Write it here','लिखना आसान है? यहाँ लिखें')}</span>
+      <label className="field"><span>{queued ? label('Leave the queue and get a call on this number','कतार छोड़कर इस नंबर पर कॉल पाएँ') : label('Or type here','या यहाँ लिखें')}</span>
         <input autoComplete="off" type={queued ? 'tel' : 'text'} inputMode={queued ? 'tel' : 'text'} maxLength={queued ? 20 : 1000}
           disabled={busy} value={value} onChange={e => setValue(e.target.value)} required/></label>
       <button className="btn primary" disabled={busy || !value.trim()}><Icon name="send"/>{busy ? label('Sending…','भेज रहे हैं…') : queued ? label('Call me','कॉल करें') : label('Send','भेजें')}</button>

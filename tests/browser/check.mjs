@@ -199,8 +199,7 @@ try{
       const endpoint='http://localhost:5173/api/staff/handoffs/'+fallbackCall+'/resolve'
       // Any desk can record what happened; here the desk that did not take the call writes it up.
       const item=staff.locator('li').filter({hasText:'Urgency or distress'}).first()
-      await item.getByLabel('Outcome').fill('Synthetic caller reached by staff after timeout')
-      await item.getByRole('button',{name:'Mark resolved'}).click()
+      await item.getByRole('button',{name:/clear it|No help needed/}).click()
       await staff.waitForFunction(async id=>(await (await fetch('/api/staff/handoffs')).json()).every(h=>h.call!==id),fallbackCall)
       assert.equal((await staff.request.post(endpoint,{data:{note:'again'}})).status(),409)
       console.log('PASS: every desk saw the overdue alert; it was resolved after pickup and cannot be resolved twice.')

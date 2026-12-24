@@ -121,12 +121,8 @@ try {
   await second.getByText('Two-way communication confirmed').waitFor()
   await wall.locator('.wall:not(.red)').waitFor()
   await second.getByRole('link',{name:'View staff request'}).click()
-  const outcome = second.locator('.resolve input').first()
-  await outcome.waitFor()
-  assert.ok(await button(second,'Mark resolved').isDisabled())
-  await outcome.fill('Synthetic contact confirmed')
-  await button(second,'Mark resolved').click()
-  await second.locator('.resolve input').first().waitFor({state:'hidden'})
+  await button(second,'Sorted out on the call').click()
+  await second.locator('.resolve').first().waitFor({state:'hidden'})
   const lateReports = []
   second.on('request', request => {
     if (request.url().endsWith('/communication')) lateReports.push(request.method())

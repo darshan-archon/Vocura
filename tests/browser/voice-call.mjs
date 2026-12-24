@@ -62,9 +62,10 @@ await page.addInitScript(() => {
 })
 const quiet = (after, timeout = 30000) => page.waitForFunction(t => window.heard.first > t && performance.now() - window.heard.loud > 1300, after, {timeout})
 const waits = []
+const over = Number(process.env.VOCURA_TALK_OVER || 0)   // milliseconds after the first line ends
 try {
   await page.goto(base)
-  if (lang === 'hi') await page.locator('.lang input').nth(1).check({force: true})
+  if (lang === 'hi') await page.locator('.lang input[value="hi-IN"]').check({force: true})
   const pressed = await page.evaluate(() => performance.now())
   await page.locator('#start-voice').click()
   await quiet(0)
@@ -72,6 +73,11 @@ try {
   for (const [name, wav] of lines) {
     await page.evaluate(b => window.sayLine(b), wav)
     const end = await page.evaluate(() => window.lineEnd)
+    if (over && name === lines[0][0]) {      // start the next question before the first has been answered
+      await page.waitForFunction(t => performance.now() > t, end + over)
+      console.log(`${name}: talked over after ${over / 1000}s`)
+      continue
+    }
     try { await quiet(end) } catch { console.log(`${name}: no reply in 30s`); if (shots) await page.screenshot({path: join(shots, name + '.png')}); break }
     // the first sound after the line; a short "one moment" counts as an answer to the silence, and shows in the transcript
     const first = await page.evaluate(t => window.heard.starts.find(s => s > t), end)

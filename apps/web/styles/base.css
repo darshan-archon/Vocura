@@ -99,14 +99,14 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* Focus stays visible even on controls with a hover shadow. */
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 :where(button, a, input, select, summary) { scroll-margin-block: 80px; }
-:where(button, a, summary, input, select, textarea) { -webkit-tap-highlight-color: #0b5a6620; }
+:where(button, a, summary, input, select, textarea) { -webkit-tap-highlight-color: #2b50d820; }
 .btn, .icon-btn, .field input, .input, .field textarea, .field select, summary {
   transition: background-color .16s, color .16s, border-color .16s, box-shadow .16s, transform .12s;
 }
 .btn { line-height:1.25; }
 .btn:disabled { opacity:.64; }
 .btn.sm { min-height:34px; }
-.btn.primary:not(:disabled) { box-shadow:0 2px 4px #083f4824; }
+.btn.primary:not(:disabled) { box-shadow:0 2px 4px #1b2f7a24; }
 .field :is(input,select,textarea):hover:not(:disabled), .input:hover:not(:disabled) { border-color:var(--brand); }
 .field :is(input,select,textarea):focus-visible, .input:focus-visible { outline:none; box-shadow:0 0 0 3px var(--brand-wash); }
 :where(input,textarea)::placeholder { color:var(--ink-3); opacity:1; }
@@ -126,3 +126,4 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   :focus-visible { outline:3px solid Highlight !important; }
   [aria-current=page], [aria-pressed=true], .lang label.on { border:2px solid Highlight; }
 }
+.nb { white-space: nowrap; }

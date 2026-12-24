@@ -3,7 +3,8 @@ import {Icon} from '../ui/Icons'
 import {slotDate, slotDay, slotTime, stamp, todayIST} from '../lib/time'
 import {useLive, type Booking, type Handoff} from './data'
 import HandoffCard from './HandoffCard'
-import {Empty, Panel, Person, VISIT_TONE, VisitActions} from './parts'
+import {CallBrief, Empty, Panel, Person, VISIT_TONE, VisitActions} from './parts'
+import {whyStaff} from './words'
 
 const rank = (item: Handoff) => (item.owner ? 3 : 0) + (item.urgency === 'Urgent' ? 0 : item.urgency === 'Needs review' ? 1 : 2)
 const order = (a: Handoff, b: Handoff) => rank(a) - rank(b)
@@ -16,7 +17,7 @@ export const unassigned = (items: Handoff[] | null) => waitingOn(items).filter(i
 // ---------------------------------------------------------------- Handoffs
 // The queue keeps its order while the pointer is over it, so a card never jumps from under a click. The hold lifts
 // on leave or after three seconds; calls that arrive meanwhile are appended.
-export function Handoffs({phones = null}: {phones?: boolean | null}) {
+export function Handoffs({phones = null, record}: {phones?: boolean | null, record?: (patient: number) => void}) {
   const {queueStatus, handoffs} = useLive()
   const items = useMemo(() => [...(handoffs ?? [])].sort(order), [handoffs])
   const [held, setHeld] = useState<string[] | null>(null)
@@ -35,38 +36,59 @@ export function Handoffs({phones = null}: {phones?: boolean | null}) {
     {queueStatus && !rows.length ? null : handoffs === null ? <p className="muted" role="status">Loading the queue…</p>
       : rows.length === 0 ? null
       : <ul className="hlist" data-held={held ? 'true' : undefined} onPointerMove={hold} onPointerLeave={release}>
-        {rows.map(item => <HandoffCard key={item.call + (item.attempt ?? '')} item={item} phones={phones}/>)}</ul>}
+        {rows.map(item => <HandoffCard key={item.call + (item.attempt ?? '')} item={item} phones={phones} record={record}/>)}</ul>}
   </>
 }
 
+// Calls that ended before anyone answered. Yesterday's and older are folded away, so today's stand out.
+const DAY = 24 * 60 * 60 * 1000
+const recently = (item: Handoff) => !item.history[0] || Date.now() - Date.parse(item.history[0].at) < DAY
+// Only calls somebody can still do something about: urgent ones, and callers who can be rung. The rest are on Calls.
+const unfinished = (items: Handoff[] | null) => (items ?? []).filter(item => item.ended && (item.urgency === 'Urgent' || item.brief?.todo !== false))
+export const endedRecently = (items: Handoff[] | null) => unfinished(items).filter(recently)
+
 export function EndedReviews() {
-  const {handoffs} = useLive()
-  const gone = (handoffs ?? []).filter(item => item.ended).sort(order)
+  const {handoffs, resolve} = useLive()
+  const gone = unfinished(handoffs).sort(order)
+  const recent = gone.filter(recently), older = gone.filter(item => !recently(item))
   const [all, setAll] = useState(false)
+  const [busy, setBusy] = useState(false)
   if (!gone.length) return null
+  async function closeOlder() {
+    setBusy(true)
+    try { for (const item of older) await resolve(item.call, 'Cleared, from before today') } finally { setBusy(false) }
+  }
   return <section className="need-group writeups" aria-label="Calls that ended before staff answered">
     <h3>Calls that ended before staff answered</h3>
-    <p className="muted">Check whether they still need help, then note what you did.</p>
-    <ul>{(all ? gone : gone.slice(0, 3)).map(item => <WriteUp key={item.call} item={item}/>)}</ul>
-    {gone.length > 3 && <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all ' + gone.length}</button>}
+    {recent.length > 0 && <>
+      <ul>{(all ? recent : recent.slice(0, 3)).map(item => <WriteUp key={item.call} item={item}/>)}</ul>
+      {recent.length > 3 && <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all ' + recent.length}</button>}</>}
+    {older.length > 0 && <details className="older"><summary>{older.length} from before today</summary>
+      <ul>{older.map(item => <WriteUp key={item.call} item={item}/>)}</ul>
+      <button className="btn sm" disabled={busy} onClick={() => void closeOlder()}>{busy ? 'Clearing…' : 'Clear all ' + older.length}</button></details>}
   </section>
 }
 
-// A caller who hung up before anyone answered: nothing to accept, but someone records what was done about it.
+// A caller who hung up before anyone answered: what they wanted, and one press to ring them or clear it.
 function WriteUp({item}: {item: Handoff}) {
+  const known = item.patient?.id != null
   const {resolve, setTimeline} = useLive()
-  const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  async function save(how: string, callBack?: object) {
+    setSaving(true)
+    try { await resolve(item.call, how, callBack) } finally { setSaving(false) }
+  }
   return <li data-call={item.call}>
-    <div className="writeup-top">
-      <div><p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Urgent</span>}</p>
-        <p className="muted">{item.reason}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</p></div>
-      <button className="btn sm quiet" onClick={() => setTimeline(item.call)}>What happened</button>
-      {!open && <button className="btn sm" onClick={() => setOpen(true)}>Note what you did</button>}
-    </div>
-    {open && <form className="inline-form" onSubmit={e => { e.preventDefault(); void resolve(item.call, new FormData(e.currentTarget).get('note')) }}>
-      <label className="field"><span>What you did</span><input name="note" required maxLength={500} autoFocus placeholder="For example: called back, no answer; SMS sent"/></label>
-      <button className="btn primary sm">Save and close</button><button type="button" className="btn quiet sm" onClick={() => setOpen(false)}>Cancel</button>
-    </form>}
+      <p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Urgent</span>}
+        <span className="muted">{whyStaff(item.reason)}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</span></p>
+      <CallBrief brief={item.brief} now={false}/>
+      {!item.number && known && <p className="muted">Their number is in the hospital record.</p>}
+      <div className="writeup-acts" role="group" aria-label="What did you do?">
+        {item.number && <button className="btn sm" disabled={saving} onClick={() => void save('Calling them back', {})}><Icon name="phone"/>Call back <span className="num">{item.number.slice(0, 2)}•• ••{item.number.slice(-2)}</span></button>}
+        {!item.number && known && <button className="btn sm" disabled={saving} onClick={() => void save('Called them back')}>I called them</button>}
+        <button className="btn sm" disabled={saving} onClick={() => void save(item.number || known ? 'No help needed' : 'They left no number to call')}>{item.number || known ? 'No help needed' : 'No number to call, clear it'}</button>
+        <button className="linkish" onClick={() => setTimeline(item.call)}>Read the call</button>
+      </div>
   </li>
 }
 // ---------------------------------------------------------------- Appointments

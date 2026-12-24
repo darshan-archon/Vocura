@@ -19,7 +19,6 @@ const KIND: Record<Kind, {title: string, when: string}> = {
   'missed-visit': {title: 'Missed visit', when: 'Asks them to call for a new time.'},
 }
 const KINDS = Object.keys(KIND) as Kind[]
-const RESULT: Record<string, [string, string]> = {sent: ['Sent', 'live'], skipped: ['Stopped', ''], expired: ['Not sent: visit changed', 'wait']}
 const when = (at: string) => slotDate(at) === todayIST() ? 'Today, ' + slotTime(at) : slotFull(at)
 
 type Tab = 'due' | 'sent'

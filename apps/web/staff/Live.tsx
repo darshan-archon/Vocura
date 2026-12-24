@@ -1,32 +1,29 @@
 import {useEffect, useState} from 'react'
-import {Icon} from '../ui/Icons'
-import {slotDate, slotDay, slotTime, todayIST} from '../lib/time'
+import {Icon, type IconName} from '../ui/Icons'
+import {clock, shiftDay, slotDate, slotDay, slotTime, todayIST} from '../lib/time'
 import {personName} from '../lib/auth'
 import {useLive} from './data'
 import {usePoll} from './poll'
-import {deptClass, type DayBook, type Doctor, type Slot, type Visit} from './hospital'
+import {counts, type DayBook} from './hospital'
+import Rooms, {clinicsLeft} from './Rooms'
 import {CallList, Empty, Panel, Person, VISIT_TONE} from './parts'
 import Callbacks, {type CallbackRequest} from './Callbacks'
-import type {CallItem} from './Calls'
-import {EndedReviews, Handoffs, unassigned} from './views'
+import {TONE, type CallItem} from './Calls'
+import {EndedReviews, endedRecently, Handoffs, unassigned} from './views'
 import type {Desk} from './Console'
 
-const tomorrow = () => {
-  const [y, m, d] = todayIST().split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
-}
 const some = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many)
 const hello = () => {
   const hour = Number(new Date().toLocaleString('en-GB', {timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23'}))
   return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-// The home page answers three questions in order: does anyone need me, who is on the phone, how is the day going.
+// The home page answers, in order: does anyone need me, who is on the phone, what did callers want, who are the doctors seeing.
 export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: string, urgentCount: number}) {
   const {user, handoffs, calls, callsUnavailable, queueStatus} = useLive()
   const connected = Boolean(desk.link?.connected)
   const today = usePoll<DayBook>(connected ? '/api/staff/desk/day' : null, 20000)
-  const next = usePoll<DayBook>(connected ? '/api/staff/desk/day?day=' + tomorrow() : null, 60000)
+  const next = usePoll<DayBook>(connected ? '/api/staff/desk/day?day=' + shiftDay(todayIST(), 1) : null, 60000)
   const phone = usePoll<History>('/api/staff/calls?day=' + todayIST(), 15000)
   const line = usePoll<{waiting: number, longestSeconds: number}>('/api/staff/line', 5000)
   const back = usePoll<CallbackRequest[]>('/api/staff/callbacks', 10000)
@@ -38,7 +35,7 @@ export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: 
   const other = calls?.filter(item => !requests.has(item.call)) ?? null
   const waiting = unassigned(handoffs).length
   const callbacks = back.data?.length ?? 0
-  const ended = (handoffs ?? []).filter(item => item.ended).length
+  const ended = endedRecently(handoffs).length
   const parts = [waiting && some(waiting, 'caller') + ' waiting for a person', callbacks && some(callbacks, 'patient') + ' to call back',
     ended && some(ended, 'ended call') + ' to check'].filter(Boolean) as string[]
   const known = handoffs !== null && back.data !== null && !queueStatus
@@ -67,112 +64,78 @@ export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: 
       {urgent && (urgent === hiddenUrgent || urgentCount > 1) && <button className="btn danger" onClick={showUrgent}><Icon name="alert"/>{some(urgentCount, 'urgent caller')}: show</button>}
     </header>
 
+    <Glance calls={phone.data?.today ?? null} book={today.data}/>
+
     <div className="live-top">
-      <Panel title="Needs you" className="needs" aside={active.length > waiting ? <span className="queue-count">{active.length - waiting} already taken</span> : null}>
-        <Handoffs phones={desk.phones}/>
-        <Callbacks list={back.data} error={back.error} refresh={back.refresh}/>
-        <EndedReviews/>
-        {known && !active.length && !callbacks && !ended && <Empty icon="check" title="All clear">Callers who ask for a person, or for a call back, appear here by themselves.</Empty>}
-      </Panel>
-      <Panel title="On the phone now" count={callsUnavailable ? null : other?.length || null}>
-        {inLine > 0 && <p className="line-wait" role="status"><Icon name="clock"/>{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</p>}
-        <CallList calls={other}/>
-        <CallsToday data={phone.data} error={phone.error}/>
-      </Panel>
+      <div className="col">
+        <Panel title="Needs you" className="needs" aside={active.length > waiting ? <span className="queue-count">{active.length - waiting} already taken</span> : null}>
+          <Handoffs phones={desk.phones} record={desk.open}/>
+          <Callbacks list={back.data} error={back.error} refresh={back.refresh}/>
+          <EndedReviews/>
+          {known && !active.length && !callbacks && !ended && <Empty icon="check" title="All clear">Callers who ask for a person, or for a call back, appear here by themselves.</Empty>}
+        </Panel>
+      </div>
+      <div className="col">
+        <Panel title="On the phone now" count={callsUnavailable ? null : other?.length || null}>
+          {inLine > 0 && <p className="line-wait" role="status"><Icon name="clock"/>{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</p>}
+          <CallList calls={other} withStaff={active.length}/>
+        </Panel>
+        <Panel title="Latest calls" aside={<a href="#calls">See all calls</a>}>
+          <LatestCalls data={phone.data} error={phone.error} go={desk.go}/>
+        </Panel>
+      </div>
     </div>
 
-    <section className="panel day-panel" aria-labelledby="board-title">
-      {connected ? <DoctorDay today={today.data} tomorrow={next.data} error={today.error} open={desk.open} go={desk.go}/>
-        : <><header className="panel-head"><h2 id="board-title">Next appointments</h2></header><LocalNext/></>}
-    </section>
+    {connected ? <Doctors today={today.data} tomorrow={next.data} error={today.error} desk={desk}/>
+      : <section className="panel" aria-labelledby="board-title"><header className="panel-head"><h2 id="board-title">Next appointments</h2></header><LocalNext/></section>}
   </div>
 }
 
-type Totals = {calls: number, byVocura: number, booked: number, answered: number, toStaff: number, urgent: number, unanswered: number,
-  hindi: number, answerMs: number | null, byHour: {hour: number, calls: number}[]}
+type Totals = {calls: number, byVocura: number, booked: number, toStaff: number}
 type History = {calls: CallItem[], today: Totals | null}
 
-// The day's calls in one line each; the calls themselves are a page away.
-function CallsToday({data, error}: {data: History | null, error: string}) {
-  const t = data?.today
-  return <div className="so-far">
-    <h3>Calls today</h3>
-    {error && !t ? <p className="muted">{error}</p> : !t ? <p className="muted" role="status">Loading calls…</p>
-      : !t.calls ? <p className="muted">No calls yet.</p>
-      : <dl><div><dt>Answered</dt><dd className="num">{t.calls}</dd></div>
-        <div><dt>Handled without staff</dt><dd className="num">{t.byVocura}</dd></div>
-        <div><dt>Passed to a person</dt><dd className="num">{t.toStaff}</dd></div>
-        <div><dt>Appointments booked</dt><dd className="num">{t.booked}</dd></div></dl>}
-    <a href="#calls">Read today’s calls</a>
-  </div>
+// The day in four numbers; each one opens the page behind it.
+function Glance({calls, book}: {calls: Totals | null, book: DayBook | null}) {
+  const day = counts(book)
+  const items: [string, IconName, string, number | null, string, string][] = [
+    ['calls', 'phone', 'blue', calls && calls.calls, calls?.calls === 1 ? 'call today' : 'calls today', calls ? calls.toStaff + ' passed to a person' : ''],
+    ['calls', 'cal', 'green', calls && calls.booked, calls?.booked === 1 ? 'visit booked' : 'visits booked', 'by phone, today'],
+    ...(book ? [['appointments', 'people', 'plum', day.booked, day.booked === 1 ? 'patient today' : 'patients today', day.seen + ' seen, ' + day.arrived + ' waiting'],
+      ['appointments', 'clock', 'amber', day.open, day.open === 1 ? 'free time left' : 'free times left', 'with any doctor, today']] as [string, IconName, string, number, string, string][] : []),
+  ]
+  return <ul className="glance">{items.map(([to, icon, tone, n, label, more]) => <li key={label}><a href={'#' + to} className={'g-' + tone}>
+    <span className="glance-icon" aria-hidden="true"><Icon name={icon}/></span>
+    <span><b className="num">{n ?? '–'}</b><span>{label}</span>{more && <small>{more}</small>}</span></a></li>)}</ul>
 }
 
-// What a block in a doctor's day means. The same words and colours are used in the key, the strip and the visit list.
-type State = 'seen' | 'waiting' | 'expected' | 'late' | 'missed'
-const LABEL: Record<State, string> = {seen: 'Seen', waiting: 'In waiting room', expected: 'Expected', late: 'Not here yet', missed: 'Missed'}
-const minutes = (at: string) => Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16))
-const hourName = (h: number) => (h % 12 || 12) + (h < 12 ? ' am' : ' pm')
-
-// One line per doctor, all on the same clock: what is done, who is waiting, what is still to come, and where the gaps are.
-function DoctorDay({today, tomorrow, error, open, go}: {today: DayBook | null, tomorrow: DayBook | null, error: string,
-  open: (patient: number) => void, go: (view: string, query?: string) => void}) {
-  const head = (title: string, more?: string) => <header className="panel-head"><div><h2 id="board-title">{title}</h2>{more && <p className="muted">{more}</p>}</div>
-    <a className="btn sm" href="#appointments">Open the appointment book</a></header>
-  if (error) return <>{head('Doctors today')}<p className="notice warn" role="status"><Icon name="refresh"/>{error}</p></>
-  if (!today) return <>{head('Doctors today')}<p className="muted" role="status">Loading the day…</p></>
-  const now = today.now.slice(0, 16)
-  const left = today.doctors.some(d => d.slots.some(s => s.appointment?.status === 'arrived' || (s.starts >= now && s.status !== 'blocked')))
-  const later = !left && tomorrow?.doctors.some(d => d.slots.length) ? tomorrow : null
-  const book = later ?? today
-  const live = book === today
-  const doctors = book.doctors.filter(d => d.slots.length)
-  if (!doctors.length) return <>{head('Doctors today')}<Empty icon="cal" title="No clinics today"/></>
-  const slots = doctors.flatMap(d => d.slots)
-  const from = Math.floor(Math.min(...slots.map(s => minutes(s.starts))) / 60)
-  const to = Math.ceil((Math.max(...slots.map(s => minutes(s.starts))) + 15) / 60)
-  const at = (value: number) => (value - from * 60) / ((to - from) * 60) * 100
-  const clockNow = live ? at(minutes(today.now)) : -1
-  const stateOf = (slot: Slot, visit: Visit): State => visit.status === 'completed' ? 'seen' : visit.status === 'arrived' ? 'waiting'
-    : visit.status === 'no-show' ? 'missed' : live && slot.starts < now ? 'late' : 'expected'
-  return <>
-    {head(live ? 'Doctors today' : 'Doctors tomorrow', live ? undefined : 'Today’s clinics have finished.')}
-    <div className="day">
-      <div className="day-hours" aria-hidden="true"><span/><div>{Array.from({length: to - from}, (_, i) => <i key={i} style={{left: at((from + i) * 60) + '%'}}>{hourName(from + i)}</i>)}</div><span/></div>
-      <ul>{doctors.map(doctor => <DoctorLine key={doctor.id} doctor={doctor} live={live} now={now} at={at} clockNow={clockNow} stateOf={stateOf} open={open} go={go}
-        hours={Array.from({length: to - from}, (_, i) => at((from + i) * 60))}/>)}</ul>
-    </div>
-    <ul className="day-key" aria-label="What the colours mean">{(Object.keys(LABEL) as State[]).filter(k => live || k === 'expected').map(k => <li key={k}><i className={'v-' + k} aria-hidden="true"/>{LABEL[k]}</li>)}
-      <li><i className="v-free" aria-hidden="true"/>Free</li></ul>
-  </>
+// What each caller wanted and what came of it, in one line. The conversation is one click away.
+function LatestCalls({data, error, go}: {data: History | null, error: string, go: Desk['go']}) {
+  if (error && !data) return <p className="muted">{error}</p>
+  if (!data) return <p className="muted" role="status">Loading calls…</p>
+  const rows = data.calls.filter(c => !c.live).slice(0, 6)
+  if (!rows.length) return <Empty icon="phone" title="No calls yet today">Each call is summed up here when it ends.</Empty>
+  return <ul className="latest">{rows.map(c => <li key={c.call}><button onClick={() => go('calls', 'call=' + c.call)}>
+    <time className="num">{clock(c.at)}</time>
+    <span className="latest-what"><Person who={c.patient} fallback="Caller not identified"/><span className="latest-line">{c.summary ?? c.asked}</span></span>
+    <span className={'tag ' + (TONE[c.tone] ?? '')}>{c.outcome}</span></button></li>)}</ul>
 }
 
-function DoctorLine({doctor, live, now, at, clockNow, hours, stateOf, open, go}: {doctor: Doctor, live: boolean, now: string, at: (m: number) => number, clockNow: number,
-  hours: number[], stateOf: (slot: Slot, visit: Visit) => State, open: (patient: number) => void, go: (view: string, query?: string) => void}) {
-  const visits = doctor.slots.filter(s => s.appointment && s.appointment.status !== 'cancelled').map(s => ({slot: s, visit: s.appointment!, state: stateOf(s, s.appointment!)}))
-  const waiting = visits.filter(v => v.state === 'waiting')
-  const next = visits.find(v => v.state === 'expected')
-  const count = (state: State) => visits.filter(v => v.state === state).length
-  const width = at(15) - at(0)
-  const free = doctor.slots.filter(s => s.status === 'open' && !s.appointment && (!live || s.starts >= now))
-  const summary = some(visits.length, 'patient') + ': ' + (['seen', 'waiting', 'expected', 'late', 'missed'] as State[]).filter(count).map(k => count(k) + ' ' + LABEL[k].toLowerCase()).join(', ')
-    + '. ' + some(free.length, 'free time')
-  return <li className={deptClass(doctor.department_code)}>
-    <button className="day-who" onClick={() => go('departments', 'doctor=' + doctor.id)} title={'Open ' + doctor.name + '’s day'}>
-      <b>{doctor.name}</b><small>{doctor.department}, room {doctor.room}</small></button>
-    <div className="day-strip" role="img" aria-label={summary}>
-      {hours.map(x => <span key={x} className="day-hour" style={{left: x + '%'}}/>)}
-      {free.map(s => <i key={s.id} className="v-free" title={slotTime(s.starts) + ', free'} style={{left: at(minutes(s.starts)) + '%', width: width + '%'}}/>)}
-      {visits.map(({slot, visit, state}) => <i key={visit.id} className={'v-' + state} title={slotTime(slot.starts) + ', ' + visit.patient.name + ', ' + LABEL[state].toLowerCase()}
-        style={{left: at(minutes(slot.starts)) + '%', width: width + '%'}}/>)}
-      {clockNow >= 0 && clockNow <= 100 && <span className="day-now" style={{left: clockNow + '%'}}/>}
-    </div>
-    <div className="day-next">
-      {waiting.length > 0 ? <p><span>Waiting</span> {waiting.slice(0, 2).map(({visit}, i) => <span key={visit.id}>{i > 0 && ', '}<button className="linkish" onClick={() => open(visit.patient.id)}>{visit.patient.name}</button></span>)}
-        {waiting.length > 2 && ' and ' + (waiting.length - 2) + ' more'}</p>
-        : next ? <p><span>{live ? 'Next' : 'First'} {slotTime(next.slot.starts)}</span> <button className="linkish" onClick={() => open(next.visit.patient.id)}>{next.visit.patient.name}</button></p>
-        : <p className="muted">{free.length ? some(free.length, 'free time') + (live ? ' left' : '') : visits.length ? 'Finished for today' : 'No patients'}</p>}
-    </div>
-  </li>
+// Who is in which room and who they see next. After the last clinic it opens on tomorrow, and says so.
+function Doctors({today, tomorrow, error, desk}: {today: DayBook | null, tomorrow: DayBook | null, error: string, desk: Desk}) {
+  const [chosen, setChosen] = useState<'today' | 'tomorrow' | null>(null)
+  const over = Boolean(today && !clinicsLeft(today))
+  const showing = chosen ?? (over && tomorrow?.doctors.some(d => d.slots.length) ? 'tomorrow' : 'today')
+  const book = showing === 'today' ? today : tomorrow
+  return <section className="doctors-day" aria-labelledby="board-title">
+    <header className="section-head"><div><h2 id="board-title">Doctors {showing}</h2>
+      {over && today && <p className="muted">{today.doctors.some(d => d.slots.length) ? 'Today’s clinics have finished.' : 'There were no clinics today.'}</p>}</div>
+      <div className="toolbar-right"><div className="seg" role="radiogroup" aria-label="Day">{(['today', 'tomorrow'] as const).map(day => <label key={day}>
+        <input type="radio" name="home-day" checked={showing === day} onChange={() => setChosen(day)}/><span>{day === 'today' ? 'Today' : 'Tomorrow'}</span></label>)}</div>
+        <a className="btn" href="#appointments">See every appointment</a></div></header>
+    {error ? <p className="notice warn" role="status"><Icon name="refresh"/>{error}</p>
+      : !book ? <p className="muted" role="status">Loading the day…</p>
+      : <Rooms book={book} next={3} open={desk.open} go={desk.go}/>}
+  </section>
 }
 
 // Before a hospital system is connected, Vocura keeps its own bookings.
