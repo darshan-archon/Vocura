@@ -28,7 +28,7 @@ WARNINGS = ["my sugar is 300", "is a blood sugar of 300 high", "my mother's suga
 
 class Rules(unittest.TestCase):
     def test_a_question_or_complaint_goes_to_staff_without_an_alarm(self):
-        for said, reason in [(s, "Clinical question for staff") for s in MEDICINE] + [(s, "Caller requested staff") for s in UNHELPED]:
+        for said, reason in [(s, "Clinical question for staff") for s in MEDICINE] + [(s, "Caller requested staff") for s in UNHELPED + LOST]:
             with self.subTest(said=said):
                 self.assertEqual(handoff_reason(said), reason)
 
@@ -36,7 +36,6 @@ class Rules(unittest.TestCase):
         for said in WARNINGS:
             with self.subTest(said=said):
                 self.assertIsNone(speech_rules.review_only(said))
-                self.assertFalse(speech_rules.unsure_what_to_do(said))
 
 
 class Calls(EventCase):
@@ -75,57 +74,32 @@ class Calls(EventCase):
                 if handoff_reason(said) is None:
                     self.assertEqual(self.handoff(), URGENT)
 
-    def test_not_knowing_what_to_do_is_answered(self):
+    def test_a_lost_caller_gets_a_person_and_nothing_is_booked(self):
         for said in LOST:
             with self.subTest(said=said):
-                self.begin()
-                reply = self.say(said)
-                self.assertIsNone(self.handoff())
-                self.assertRegex(reply, "unwell|तबीयत")
-        self.begin()
-        self.say("Book an appointment with Dr Rao")
-        self.assertEqual(self.say(LOST[3]), main.UNWELL)
-        self.assertIn("mobile number", self.say("no"))
-        self.assertIsNone(self.handoff())
-        self.say(LOST[3])
-        self.say(LOST[3])
-        self.assertEqual(self.handoff(), "Caller requested staff")
-
-    def test_yes_to_is_anyone_unwell_is_an_alarm_and_never_consent(self):
-        for answer in ("yes", "haan", "haan ji", "हाँ", "yes please"):
-            for heard in (True, False):
-                with self.subTest(answer=answer, heard=heard):
-                    self.offer()
-                    self.assertEqual(self.say(LOST[3]), main.UNWELL)
-                    self.say(answer, interrupted=not heard)
-                    self.assertEqual(self.made(), [])
-                    self.assertEqual(self.handoff(), URGENT)
-        for answer in ("no", "yes confirm to book"):  # both hear the offer again; only a new yes books
-            with self.subTest(answer=answer):
                 self.offer()
-                self.say(LOST[3])
-                self.assertIn("confirm to book", self.say(answer))
-                self.assertEqual(self.made(), [])
-        self.say("yes confirm to book")
-        self.assertEqual(len(self.made()), 1)
-        for wish in ("move", "cancel"):
-            with self.subTest(wish=wish):
-                self.model.return_value = "other"
-                self.say(f"{wish} my appointment")
-                if self.session()[0] == "code":
-                    self.say(self.sent())
-                stage = self.session()[0]
-                self.assertEqual(stage, wish)
-                before = [dict(a) for a in self.hospital.appointments.values()]
-                self.assertEqual(self.say(LOST[3]), main.UNWELL)
-                self.say("no")
-                self.assertEqual(self.session()[0], wish)
-                self.say(LOST[3])
+                self.say(said)
+                self.assertEqual(self.handoff(), "Caller requested staff")
                 self.say("yes")
-                self.assertEqual([dict(a) for a in self.hospital.appointments.values()], before)
-                self.assertEqual(self.handoff(), URGENT)
-                self.db.execute("DELETE FROM handoffs WHERE call_id=%s", (self.call,))
-                self.db.execute("UPDATE calls SET paused=false WHERE id=%s", (self.call,))
+                self.assertEqual(self.made(), [])
+
+    def test_the_model_can_still_make_a_waiting_request_urgent(self):
+        for said in (UNHELPED[1], UNHELPED[-2], LOST[0], LOST[3], MEDICINE[2]):
+            for label, urgent in (("staff", True), ("other", False)):
+                with self.subTest(said=said, label=label), patch.object(main.model_memory, "ask", return_value=label):
+                    self.begin()
+                    self.say("I want to talk to staff")
+                    self.say(said)
+                    triaged = self.one("SELECT triage_at IS NOT NULL FROM handoffs WHERE call_id=%s")[0]
+                    self.assertEqual(triaged, urgent)
+
+    def test_repeating_the_prompt_books(self):
+        for said, booked in (("yes confirm to book", 1), ("yes confirm to book tomorrow instead", 0), ("don't say yes confirm to book", 0)):
+            with self.subTest(said=said):
+                self.offer()
+                before = len(self.made())
+                self.say(said)
+                self.assertEqual(len(self.made()) - before, booked)
 
     def test_refusing_staff_is_not_a_request_for_staff(self):
         self.model.return_value = "other"
@@ -139,7 +113,7 @@ class Calls(EventCase):
                 self.assertIsNone(self.handoff())
         self.model.return_value = "staff"
         for said in ("no staff, only machines", "I don't want to talk to staff, only the manager", "I don't want to talk to staff, just a person",
-                     "I don't want staff, just someone real", "no staff please, just the matron", "I don't want to talk to staff, just tell the manager"):
+                     "I don't want staff, just someone real", "no staff please, just the matron", "no staff, please move me to a real lady", "I don't want to talk to staff, just tell the manager"):
             with self.subTest(said=said):
                 self.begin()
                 self.say(said)

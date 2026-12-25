@@ -72,15 +72,25 @@ Design and changes: `docs/v2s/M6-DESIGN.md` (section 10). Results, reviews and l
 - Full runs use a clean copy in `.runtime/v2s/int` (committed code plus only what is about to be committed), so half-written files cannot affect them. Run its own `tests/v2s/v2s.sh`.
 - `v2s.sh test` refuses while the demo is running.
 
-## Half done (2026-12-25, not committed)
-False urgent alarms, and answers that are not the code, birth date or number asked for. Files: `main.py`, `hospital_desk.py`, `speech_rules.py`, `safety.py`, `routing.py`, `hindi_replies.txt`, `test_hospital_desk.py`, new `test_calm_calls.py`.
-- Written and tested in both engines, then reviewed: 3 blockers ("yes" to "is anyone unwell" booked a visit; "no staff, only the manager" lost the request for a person; the code question could repeat for ever). All three have fixes and tests.
-- The last run of `test_calm_calls` had 4 failures of one cause ("yes confirm to book" after the unwell question). It is fixed since, but **not run**: the lab was stopped at 10:50 IST, not by this work. The other suites were cut off by that and must run again.
-- Left: `test_calm_calls`, related suites, a second review of the fixes, full run, live calls, evidence, commit.
-- A clinician should confirm that a question about a blood sugar of 100 to 300 (adults, no symptom named) is not urgent.
+## Engine decision (owner, 2026-12-25)
+- **The legacy engine stays in operation.** It is the default and gets the fixes first: appointment accuracy, verification, consent, false urgent alarms, recovery in conversation.
+- **The event engine's promotion is paused.** This is not a removal. It stays off by default with its code, structured memory, provider interfaces and tests kept, and shared safety and correctness fixes still go to both engines. No other work on it until the plan for conversational intelligence is settled.
+- **Before any promotion:** a new unseen set by an independent author, live voice tests, and both engines on the same scenarios.
+- **No clinical threshold without a clinician**, if it could hold back an escalation. List it for clinical review instead.
+- **No commit or push of the current work until the owner has read the report and approved it.** This replaces the standing permission for this step.
+
+## For clinical review
+- Is a question about a blood sugar reading ("is 300 high"), with no symptom named, urgent? Today the model decides, and it usually alerts staff as urgent. A rule for 100 to 300 was written and removed again.
+- "Nobody ever helps me" and "I don't understand what to do" (in fixed sentences) go to staff, not urgent.
+- "What medicines should my mother take" and "can my mother take her medicines before the visit" go to staff as a clinical question, not as urgent.
+
+## Calm calls (2026-12-25, approved by the owner)
+False urgent alarms, and answers that are not the detail asked for: finished, tested and approved for commit. Results, review and limits: `evidence/CALM-CALLS.md`. The owner's commit `26ded29` holds an earlier version with a known blocker, so it should not be used for a demo.
+
+On 68 unexpected answers to our own questions legacy passes 13 and the event engine with natural replies 63. On unseen conversations they were equal (30 and 29 of 40). The conversation plan should start from that difference.
 
 ## Next step
-1. M6 is **not better than the old engine on unseen conversations (29 against 30 of 40)** and must stay off. L15 and L39 are fixed (2026-12-25). **Next step: the failures of all engines, above all false urgent alarms (evidence/M6.md)**, then repeat the live calls with the event engine. The locked set is used up: a new unseen set must come from an author who does not work on the engine.
+1. M6 is **not better than the old engine on unseen conversations (29 against 30 of 40)** and must stay off. L15 and L39 are fixed (2026-12-25). **Next step: the failures of all engines, above all false urgent alarms (evidence/M6.md)**, and the conversation improvements the owner is planning. Live calls with the event engine wait for its promotion to resume. The locked set is used up: a new unseen set must come from an author who does not work on the engine.
 2. Live failure checks for the control link, then decide whether to switch it on.
 3. Charan's newer commit `52a375a` (seen 2026-12-24, not taken yet), after M6 because both touch `main.py`: permission before booking for somebody else (`permission.py`), an emergency told over several turns (`pieces.py`), denied or long past events (`not_now.py`), faint voices, four urgency levels (`urgency.py`), and the matching staff pages without step times.
 4. M8.2 with local parts only. Hindi recognition is done: the lab uses `LOCAL_HINDI_MODEL=indic`, and live Hindi calls take 1.2 to 1.7 s for it (6 to 10 s before). A short "haan" is still often misheard, and the caller is asked again. The demo still uses `small`. `OMP_WAIT_POLICY=PASSIVE` also slows speech; test with several calls before changing it. Evidence: `docs/v2s/evidence/M8-2.md`. Then compare the local models, and do M8.3 as a rehearsal on this PC.

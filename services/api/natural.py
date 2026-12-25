@@ -293,6 +293,8 @@ def offer_reply(words):
     for index, pattern in enumerate(ORDINAL):
         if pattern.fullmatch(text.removesuffix(" instead")):
             return OPTION_WORDS[index]
+    if text == "yes confirm to book":  # the words of the prompt itself, "Say yes confirm to book"
+        return "yes confirm"
     if (AFFIRM.fullmatch(text) and AFFIRM_WORD.search(text)) or AFFIRM_HINDI.fullmatch(text):
         return "yes confirm"
     return None

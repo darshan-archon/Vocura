@@ -56,7 +56,7 @@ def wants_a_person(words):
 _NOT_STAFF = re.compile(unicodedata.normalize("NFC",
     r"(?:(?:please )?no staff|(?:i )?(?:don't|do not|dont) (?:want|need) (?:to (?:talk|speak) (?:to|with) )?(?:the |any )?staff|"
     rf"(?:mujhe |मुझे )?(?:staff|स्टाफ) (?:se|से) (?:baat|बात) {_NAHI} (?:karni|करनी)(?: hai| है)?)(?: please)? "
-    r"(?=(?:just |only |please )+(?:tell me|book|cancel|move|check) \S|(?:bas|sirf|बस|सिर्फ|सिर्फ़) (?:\S+ ){1,4}(?:bata|batao|bataiye|बता|बताओ|बताइए)\b)"))
+    r"(?=(?:just |only |please )+(?:tell me|book|cancel|check) \S|(?:bas|sirf|बस|सिर्फ|सिर्फ़) (?:\S+ ){1,4}(?:bata|batao|bataiye|बता|बताओ|बताइए)\b)"))
 _ANY_PERSON = re.compile(unicodedata.normalize("NFC", rf"\b{_PERSON}|(?:^| ){_KISI}|\b(?:matron|doctor|dr|sister)\b|डॉक्टर"))
 
 

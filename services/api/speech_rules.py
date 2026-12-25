@@ -71,7 +71,8 @@ UNCLEAR_DENIAL = re.compile(r"(?:मेरी[ीे]?|मेरे|मुझे
 
 # Questions and complaints that a person should answer, but that are not an emergency on their own. The model screen has
 # one label for both, so without these they page staff as urgent. Whole sentences only: any other word leaves the screen
-# in charge. No measured value is ever judged here: that needs a clinician. "Nobody and neither is "is helping me" (it may be about right now).
+# in charge. No measured value is ever judged here: that needs a clinician.
+# "Nobody is helping me" is not here either: it may be about right now.
 _KIN = r"(?:mother|father|mom|mum|dad|wife|husband|son|daughter|brother|sister|grandmother|grandfather)"
 _DAWA = r"(?:dawa|dawai|dawaai|medicines?|दवा|दवाई|दवाइयाँ|दवाइयां)"
 _VISIT = r"(?:the |her |his |their |my )?(?:visit|appointment|test|blood test|check ?up|food|breakfast)"
@@ -86,6 +87,7 @@ UNHELPED = re.compile(
     r"(?:this is|it's|it is) (?:so |very |really )?frustrating|"
     r"(?:yahan )?koi (?:meri |hamari )?(?:madad|help) nahi?n? karta(?: hai)?|(?:यहाँ |यहां )?कोई (?:मेरी |हमारी )?मदद (?:नहीं|नही) करता(?: है)?"
 )
+# A caller who is lost. Staff help, because asking "is anyone unwell" inside a booking let answers be misread.
 UNSURE = re.compile(
     r"(?:mujhe )?samajh nahi?n? aa rah[ai](?: hai)?(?: ki| ke)?(?: mujhe)? (?:kya karna hai|kya karu(?:n)?)|"
     r"(?:मुझे )?समझ (?:नहीं|नही) आ रह[ाी](?: है)?(?: कि)?(?: मुझे)? क्या (?:करना है|करूँ|करूं)|"
@@ -94,14 +96,15 @@ UNSURE = re.compile(
 )
 
 
-def unsure_what_to_do(text):
-    """A caller who is lost in the conversation, with nothing else said. The reply still asks whether anyone is unwell."""
-    return bool(UNSURE.fullmatch(surface(text)))
+def needs_a_person(text):
+    """The three groups above. A caller already waiting for staff still gets the model screen, which can make it urgent."""
+    words = surface(text)
+    return any(group.fullmatch(words) for group in (CARE_QUESTION, UNHELPED, UNSURE))
 
 
 def review_only(text):
     words = surface(text)
-    if CONTACT.fullmatch(words) or UNHELPED.fullmatch(words):
+    if CONTACT.fullmatch(words) or UNHELPED.fullmatch(words) or UNSURE.fullmatch(words):
         return "Caller requested staff"
     if CARE_QUESTION.fullmatch(words):
         return "Clinical question for staff"

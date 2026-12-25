@@ -261,8 +261,6 @@ I check the patient by date of birth, not by patient number. | मैं मर�
 Yes, I have found a record for this mobile number. | हाँ, इस मोबाइल नंबर का रिकॉर्ड मिल गया है।
 I only need to check it is the right patient. | मुझे बस यह देखना है कि यह सही मरीज़ है।
 I can look up the record by mobile number. | मैं मोबाइल नंबर से रिकॉर्ड देख सकती हूँ।
-No problem, I will help you step by step. | कोई बात नहीं, मैं एक-एक करके आपकी मदद करूँगी।
-Is anyone unwell right now? | क्या अभी किसी की तबीयत ठीक नहीं है?
 Do you want to check or change the time? | आप समय जानना चाहते हैं या बदलना चाहते हैं?
 Say check my appointment or reschedule. | कहें, मेरी बुकिंग बताएं, या मेरा अपॉइंटमेंट बदलना है।
 

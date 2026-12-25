@@ -7,6 +7,7 @@ Paste this into Astra CLI, Claude Code or any other agent:
 ## Rules for every agent
 - One writer per file. Give agents separate files, and let nobody review their own work. Two agents at a time keep within the usage limit.
 - The owner allows commits and pushes to this branch without asking, once a milestone's full run passes and an independent review has no open blocker. Commit messages must not mention any AI tool. Never switch branch, merge, reset, stash or discard edits. Never commit `VOCURA-Team-Roadmap/`.
+- **Since 2026-12-25:** do not commit or push the current work until the owner has approved the final report. The legacy engine is the priority and the event engine's promotion is paused. See "Engine decision" in STATE.md.
 - The owner asked to continue through M9 without stopping. Still ask first for: paid or outside services (the M8.1 trial), spending, live hosting, real mail, real carriers.
 - The website follows the newest redesign on Charan's branch: fetch it and copy, never merge.
 - The demo's containers may be stopped if they block the lab.

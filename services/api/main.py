@@ -79,7 +79,7 @@ from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text, wants_a_person, without_refused_staff
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
 from hindi import UNRESOLVED_MOVE, VALUES as HINDI_NAMES, clean, localize, normalize_turn, unclear_schedule
-from speech_rules import BROKEN_SPEECH, review_only, unsure_what_to_do
+from speech_rules import BROKEN_SPEECH, needs_a_person, review_only
 from active_calls import active_calls
 
 
@@ -1397,10 +1397,6 @@ def switch_language(db, turn, target, offered, previous):
     return prefix + (question or "How can I help you today?")
 
 
-# For a caller who does not know what to do. It may be more than a lost caller, so it asks, and asks nothing else.
-UNWELL = "No problem, I will help you step by step. Is anyone unwell right now?"
-
-
 def free_speech(db, turn, text, ctx, words, raw, intent, previous):
     """The existing dialogue planner, for screened speech that no closed rule recognised."""
     aside = desk_dialogue.is_aside(ctx, words, turn.text)
@@ -1427,7 +1423,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     # These whole-utterance cases cannot on their own justify an urgent page.
     review = review_only(turn.text)
     if review and paused:
-        return ""
+        if not needs_a_person(turn.text):
+            return ""
+        review = None
     screened = DENIAL.sub(" ", words)
     # Preserve contextual screening of an explicit English denial. Even if
     # the model selects staff for that exact denial it remains a review.
@@ -1483,17 +1481,6 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         audit.record(db, turn.call_id, "call.withdrawn")
         return ("मैंने रद्द करने का अनुरोध नहीं भेजा है।" if language == "hi-IN" else
                 "I have not sent a cancellation request.")
-    nobody_unwell = False
-    if not paused and not continuing and previous.endswith(UNWELL):
-        # "Yes" answers this question. It is never consent to the offer or change that was open before it.
-        if unsure_what_to_do(turn.text):
-            return request_handoff(db, turn.call_id, "Caller requested staff")
-        action = re.search(r"\b(?:confirm|book|move|change|shift|reschedule|cancel)\b|पुष्टि|बुक|बदल|रद्द|कैंसल", clean(turn.text))
-        agrees = (words in CONFIRM or hospital_desk.agreed(words)
-                  or any(hospital_desk.change_consent(stage, words) for stage in ("move", "cancel")))
-        if agrees and not action:
-            return request_handoff(db, turn.call_id, "Urgency or distress")
-        nobody_unwell = agrees or hospital_desk.answer_words(words) == "no" or words in {"yes confirm to book", "yes confirm to cancel"} or words in {"nobody", "no one", "no nobody", "no one is"}
     if (not paused and turn.interrupted and not turn.typed
             and (words in CONFIRM or hospital_desk.agreed(words)
                  or any(hospital_desk.readback_yes(stage, words) for stage in ("confirm_phone","confirm_name"))
@@ -1645,17 +1632,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         raw = clean(turn.text)
         if hospital_link.connected():
             ctx = desk_dialogue.context(db, turn.call_id, previous, language, offered)
-            if nobody_unwell:
-                if offered:
-                    return conversation.repeat_selection(db, turn.call_id, offered)
-                if ctx.field in {"move", "cancel"}:
-                    return hospital_desk.turn(db, turn, "repeat", language, request_handoff)
-                return hospital_desk.REASK.get(ctx.field, desk_dialogue.LINES["help"])
             help_line = hospital_desk.identity_help(db, turn.call_id, ctx.field, surface(turn.text), request_handoff)
             if help_line:
                 return help_line
-            if unsure_what_to_do(turn.text):
-                return UNWELL
             if ctx.field != "failed":
                 if not offered and ctx.field not in {"move", "cancel"}:
                     reference = dialogue_tools.reference(db, turn, raw, language, ctx.mode)

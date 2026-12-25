@@ -113,6 +113,8 @@ Each ends with tests, an evidence record in `docs/v2s/evidence/`, an updated `do
 - Update `docs/INTEGRATION.md` and propose the CLAUDE.md edit.
 - *Exit:* new phrasings work in English, Hindi and Hinglish; every spoken fact has a source; injected text cannot grant permission, change routing or fake a receipt.
 
+*Decision 2026-12-25:* the legacy engine stays in operation as the default. **Promotion of the event engine is paused, not cancelled**: code, memory, interfaces and tests stay, and shared safety fixes still go to both. To resume it needs a new unseen set by an independent author, live voice tests, and both engines on the same scenarios. The next conversation work (memory, several wishes in one sentence, grounded model replies, corrections and interruptions, model comparison and speed, languages) gets its own architecture document first.
+
 **M7 · Staff takeover and dashboard**
 - `WS /internal/v2/calls/{call}/control` backed by `control_outbox`, with snapshot, replay and heartbeat. The existing poll stays as fallback.
 - Update the staff store (`data.tsx`), then `Live`, `HandoffCard`, `Dock` and `Timeline`. Separate protected diagnostics page.
