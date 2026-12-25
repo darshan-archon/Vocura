@@ -9,6 +9,7 @@ import httpx
 from livekit import rtc
 from livekit.agents import StopResponse
 from room_roles import room_role
+import worker
 from worker import Receptionist, interrupted_assistant
 
 
@@ -306,6 +307,32 @@ class MediaTests(IsolatedAsyncioTestCase):
         said = await self.reply_after(.10)
         self.assertEqual(said.count("One moment."), 1)
         self.assertEqual(len(said), 4)
+
+    async def test_a_very_slow_reply_is_not_silence_after_the_first_phrase(self):
+        with patch("worker.STILL_AFTER", 0.1):
+            said = await self.reply_after(0.3)
+        self.assertEqual(said, ["One moment.", worker.STILL[0], "Visitor parking is outside the main lobby."])
+
+    async def test_words_that_were_not_delivered_do_not_hold_up_the_next_answer(self):
+        self.agent.unread.append({"call_id": self.call, "turn_id": "old", "text": "something said while the line was down"})
+
+        async def never(*args):
+            await asyncio.sleep(30)
+        started = asyncio.get_running_loop().time()
+        with patch("worker.CATCH_UP_SECONDS", 0.05), patch.object(type(self.agent), "catch_up", never):
+            said = await self.reply_after(0)
+        self.agent.catching_up.cancel()
+        self.assertLess(asyncio.get_running_loop().time() - started, 2)
+        self.assertIn("Visitor parking is outside the main lobby.", said)
+
+    async def test_no_apology_is_spoken_over_a_newer_question(self):
+        async def failed(*args):
+            self.agent.turn_count += 1          # they went on, and that is being answered by itself
+            return worker.FALLBACK[0], None
+        with patch.dict("os.environ", SERVICE_TOKEN="fixture"), patch("worker.deliver_turn", failed):
+            with self.assertRaises(StopResponse):
+                await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="Where can I park?"))
+        self.session.say.assert_not_called()
 
     async def test_a_quick_reply_has_no_hold_phrase(self):
         self.assertEqual(await self.reply_after(0), ["Visitor parking is outside the main lobby."])

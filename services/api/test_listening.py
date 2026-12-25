@@ -51,6 +51,21 @@ class Agreement(unittest.TestCase):
                 self.assertTrue(steps.agrees(text))
 
 
+class Consent(unittest.TestCase):
+    def test_having_heard_it_is_not_agreeing_to_it(self):
+        """The model said "yes" to the first of these, and the visit was booked."""
+        for text in ("okay, go back to the booking", "ok so the booking then", "right, about that appointment", "ठीक है, मम्मी से बात", "okay tell me about the booking",
+                     "good, now the appointment", "yes, go back to the booking"):
+            with self.subTest(text=text):
+                self.assertFalse(steps.consents(text))
+
+    def test_a_yes_in_their_own_words_is_a_yes(self):
+        for text in ("okay", "ok sure", "theek hai kar do", "yes that works for my mother", "okay book it for her", "fine, that suits us", "हाँ जी ठीक है",
+                     "perfect, my mother is free then", "yeah she can make it"):
+            with self.subTest(text=text):
+                self.assertTrue(steps.consents(text))
+
+
 class MedicineQuestions(unittest.TestCase):
     def test_giving_a_detail_is_not_giving_medicine(self):
         import orchestrator

@@ -268,8 +268,7 @@ class CallTests(ConnectedCase):
         self.assertIn("is confirmed", self.say("yes confirm"))
         rohan = self.hospital.register("Rohan Verma", "2016-03-03", self.phone)
         self.say("also book my son with Dr Kavita Iyer")
-        self.assertIn("first name", self.say("same number"))
-        self.say("Rohan")
+        self.assertIn("date of birth", self.say("same number"))
         reply = self.say("3 March 2016")
         self.assertNotIn("who is the patient to you", reply)
         kept = self.db.execute("SELECT relations FROM calls WHERE id=%s", (self.call,)).fetchone()[0]

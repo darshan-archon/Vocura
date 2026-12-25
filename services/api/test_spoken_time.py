@@ -118,6 +118,7 @@ class DeskTimeTests(ConnectedCase):
         phone = "98" + str(uuid4().int)[:8]
         self.say(phone)
         self.say("yes")
+        self.say("new patient")
         self.say("my name is Meera Shah")
         self.say("yes")
         self.assertEqual(self.say("4 April"), "And which year?")

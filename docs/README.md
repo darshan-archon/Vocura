@@ -4,6 +4,14 @@
 
 | Page | What is in it |
 |---|---|
+| [UNIFIED_SUMMARY](UNIFIED_SUMMARY.md) | The unified version on one page: what was built, how to run it, how ready it is |
+| [ARCHITECTURE_OLD_AND_NEW](ARCHITECTURE_OLD_AND_NEW.md) | The version before and the current one, side by side |
+| [UNIFIED_ARCHITECTURE](UNIFIED_ARCHITECTURE.md) | How a call is controlled, and the decisions behind it |
+| [BRANCH_INTEGRATION_AUDIT](BRANCH_INTEGRATION_AUDIT.md) | What was taken from each branch, and why |
+| [MIGRATION_AND_ROLLBACK](MIGRATION_AND_ROLLBACK.md) | Moving to this version, and back |
+| [TEST_AND_BENCHMARK_REPORT](TEST_AND_BENCHMARK_REPORT.md) | Tests, comparison with the version before, and speed |
+| [HARDENING_REPORT](HARDENING_REPORT.md) | The second round: faults found by looking for them, what was fixed, and what was not |
+| [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) | What it cannot do, and where it may fail |
 | [ARCHITECTURE](ARCHITECTURE.md) | The parts and how they fit |
 | [V25_ARCHITECTURE](V25_ARCHITECTURE.md) | How one turn of a call is handled |
 | [PRODUCT_BRIEF](PRODUCT_BRIEF.md) | Who it is for and why |

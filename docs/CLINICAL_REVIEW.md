@@ -66,6 +66,24 @@ Please read each pair together: they must say the same thing, and be as easy to 
 | Could not be understood | I could not hear clearly. I have requested urgent staff help. Please stay on the call. If it is an emergency, call 112. | मुझे साफ़ सुनाई नहीं दिया। मैंने स्टाफ को तुरंत मदद के लिए बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें। |
 | The voice sounds faint or stops | Can you hear me? Please respond. If I don't hear back, I'll ask staff to help. | क्या आप मुझे सुन पा रहे हैं? कृपया जवाब दें। जवाब नहीं मिला तो मैं स्टाफ को बुलाऊँगी। |
 
+## Signs that ring only together (new, 25 December 2026)
+
+These work without the model (`red_flags.py`). Each needs all of its signs, in English, Hindi or Hindi in Latin letters. A denied sign does not count, nor does something from years ago or a question about the hospital's services.
+
+| Rings when somebody says | Please check |
+|---|---|
+| Chest pain, burning or pressure **and** sweating, jaw, left arm or breathlessness | Are other signs missing? |
+| Black or bloody stool **and** giddy, weak, pale or fainting | Black stool alone does not ring |
+| Vomiting **and** blood | |
+| After a birth, bleeding **and** a lot of it or a pad soaked within the hour | Which amount |
+| Pregnant **and** the baby has stopped moving | From which week |
+| Coughing **and** blood, or pink froth | |
+| Snake or scorpion **and** a bite or sting | Dogs are not included |
+| Pesticide, rat poison or fertiliser **and** swallowed | Household cleaners are left to the model |
+| Knife, bullet or rod **and** the trunk or neck; or "stabbed" | |
+
+"No sweating and no jaw pain" rings by an older rule although it is a denial. It was left as it is, because making a rule quieter needs this review.
+
 ## Known gaps
 
 Sentences the model still called a health question rather than an emergency (they reach clinical staff and hear the 112

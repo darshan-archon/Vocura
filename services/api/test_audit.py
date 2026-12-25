@@ -22,7 +22,7 @@ class AuditTests(ReceptionApiCase):
                 audit.record(self.db, self.call, "handoff.requested", **{key: "1234"})
         self.assertEqual(kinds(self.db, self.call), [])
 
-    def test_seq_follows_commit_order_under_concurrent_transactions(self):
+    def test_feed_order_is_commit_order_and_writing_an_event_waits_for_nobody(self):
         first_in, release, second_seq = threading.Event(), threading.Event(), []
 
         def holder():
@@ -41,19 +41,13 @@ class AuditTests(ReceptionApiCase):
         self.assertTrue(first_in.wait(10))
         b = threading.Thread(target=contender)
         b.start()
-        for _ in range(100):  # wait until the second writer is parked on the advisory lock
-            if self.db.execute("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND NOT granted").fetchone():
-                break
-            time.sleep(0.05)
-        else:
-            self.fail("second writer never waited on the audit lock")
-        self.assertEqual(kinds(self.db, self.call), [])  # nothing committed yet
+        b.join(5)
+        self.assertFalse(b.is_alive(), "the second writer waited for the first one's transaction")
+        self.assertEqual([data["who"] for _, data in kinds(self.db, self.call)], ["second"])
         release.set()
         a.join(10)
-        b.join(10)
-        self.assertEqual([data["who"] for _, data in kinds(self.db, self.call)], ["first", "second"])
-        first = self.db.execute("SELECT seq FROM call_events WHERE data->>'who'='first' AND call_id=%s", (self.call,)).fetchone()[0]
-        self.assertLess(first, second_seq[0])
+        rows = dict(self.db.execute("SELECT data->>'who', pos FROM call_events WHERE call_id=%s", (self.call,)).fetchall())
+        self.assertLess(rows["second"], rows["first"])      # a reader that had already seen "second" still finds "first"
 
     def test_urgent_turn_records_requested_then_alerted_for_that_call_only(self):
         other = uuid4()

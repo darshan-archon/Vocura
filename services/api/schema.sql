@@ -130,14 +130,28 @@ CREATE TABLE IF NOT EXISTS booking_updates (
     seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ref text NOT NULL REFERENCES bookings(ref), starts timestamp NOT NULL
 );
-CREATE OR REPLACE FUNCTION publish_booking_change() RETURNS trigger LANGUAGE plpgsql AS $$
+-- The staff feed is read by position, so positions must follow commit order. One lock (870042) gives that, and it is taken
+-- by deferred triggers: only while a transaction commits, never while it waits for the hospital or for the model. Taken
+-- at the insert, as it was before, one slow booking held up every other call, an emergency included.
+-- The names are new on purpose. The version before this one replaces its own triggers (booking_changed, visit_changed) when
+-- it starts, and PostgreSQL refuses to do that to a deferred one: it could not have been put back. When it is put back, its
+-- triggers do the work and these do nothing.
+CREATE OR REPLACE FUNCTION announce_booking() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid=TG_RELID AND tgname='booking_changed') THEN RETURN NULL; END IF;
     PERFORM pg_advisory_xact_lock(870042);
     INSERT INTO booking_updates(ref,starts) VALUES (NEW.ref,NEW.starts);
-    RETURN NEW;
+    RETURN NULL;
 END $$;
-CREATE OR REPLACE TRIGGER booking_changed AFTER INSERT OR UPDATE OF starts ON bookings
-FOR EACH ROW EXECUTE FUNCTION publish_booking_change();
+DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='bookings'::regclass AND tgname='booking_changed') THEN
+    DROP TRIGGER booking_changed ON bookings;
+END IF;
+IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='bookings'::regclass AND tgname='booking_announced') THEN
+    CREATE CONSTRAINT TRIGGER booking_announced AFTER INSERT OR UPDATE OF starts ON bookings
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION announce_booking();
+END IF;
+END $$;
 
 ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS reviewed_by text;
 ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
@@ -262,14 +276,22 @@ CREATE TABLE IF NOT EXISTS demo_notification_receipts (
     delivered_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE OR REPLACE FUNCTION publish_visit_change() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION announce_visit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid=TG_RELID AND tgname='visit_changed') THEN RETURN NULL; END IF;
     PERFORM pg_advisory_xact_lock(870042);
     INSERT INTO booking_updates(ref,starts) SELECT ref,starts FROM bookings WHERE ref=NEW.ref;
-    RETURN NEW;
+    RETURN NULL;
 END $$;
-CREATE OR REPLACE TRIGGER visit_changed AFTER INSERT OR UPDATE OF status,follow_up ON visits
-FOR EACH ROW EXECUTE FUNCTION publish_visit_change();
+DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='visits'::regclass AND tgname='visit_changed') THEN
+    DROP TRIGGER visit_changed ON visits;
+END IF;
+IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='visits'::regclass AND tgname='visit_announced') THEN
+    CREATE CONSTRAINT TRIGGER visit_announced AFTER INSERT OR UPDATE OF status,follow_up ON visits
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION announce_visit();
+END IF;
+END $$;
 
 
 ALTER TABLE staff_accounts DROP CONSTRAINT IF EXISTS staff_accounts_role_check;
@@ -351,6 +373,28 @@ CREATE TABLE IF NOT EXISTS call_events (
     at timestamptz NOT NULL DEFAULT clock_timestamp(), data jsonb NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS call_events_by_call ON call_events(call_id, seq);
+-- `seq` numbers an event as it is written; `pos` is its place in the staff feed, given as its transaction commits.
+DO $$ BEGIN
+IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='call_events'::regclass AND attname='pos' AND NOT attisdropped) THEN
+    ALTER TABLE call_events ADD COLUMN pos bigint;
+    UPDATE call_events SET pos=seq;
+    CREATE SEQUENCE call_event_order;
+    PERFORM setval('call_event_order', (SELECT coalesce(max(seq),0)+1 FROM call_events), false);
+END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS call_events_feed ON call_events(pos);
+CREATE OR REPLACE FUNCTION publish_call_event() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(870042);
+    UPDATE call_events SET pos=nextval('call_event_order') WHERE seq=NEW.seq;
+    RETURN NULL;
+END $$;
+DO $$ BEGIN
+IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='call_events'::regclass AND tgname='call_event_written') THEN
+    CREATE CONSTRAINT TRIGGER call_event_written AFTER INSERT ON call_events
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION publish_call_event();
+END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS call_events_unanswered ON call_events(at) WHERE kind='booking.unknown'; -- booking_check.settle_open
 
 -- Bilingual approved knowledge. Language lives on the row and, by convention, in doc_id (HOSP-GUIDE-<CATEGORY>-<lang>),
@@ -511,6 +555,10 @@ CREATE TABLE IF NOT EXISTS day_requests (
 CREATE UNIQUE INDEX IF NOT EXISTS day_requests_one ON day_requests(his_appointment) WHERE status='waiting';
 -- The caller said "whoever is free": a colleague in the same department will do. Otherwise only the doctor they were told.
 ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS any_doctor boolean NOT NULL DEFAULT false;
+-- The move being made, written down before the hospital is asked: a lost answer is asked for again, never planned anew.
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS from_slot bigint;
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS to_slot bigint;
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS tries int NOT NULL DEFAULT 0;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS wants_day date;
 -- The caller asked about times on this call: their screen shows the free times (public: doctor, department, time).
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS slots_asked boolean NOT NULL DEFAULT false;
@@ -664,3 +712,64 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS browser_seen timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS single_admission ON calls(admission_digest) WHERE admission_digest IS NOT NULL;
 CREATE INDEX IF NOT EXISTS open_call_age ON calls(opened_at) WHERE closed_at IS NULL;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS identity_disputed boolean NOT NULL DEFAULT false;
+
+-- How long a call may last, in one place. A caller talks to the machine for 15 minutes at most (the voice service warns
+-- them a minute before and ends it; the 16th minute is for what was said at the last moment). While staff are wanted or
+-- on the line there is no such limit, and the clock starts again when they hand the caller back. Two hours ends any call.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS clock_from timestamptz;
+CREATE OR REPLACE FUNCTION restart_call_clock() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.clock_from := now();
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER call_clock BEFORE UPDATE OF paused ON calls
+FOR EACH ROW WHEN (OLD.paused AND NOT NEW.paused) EXECUTE FUNCTION restart_call_clock();
+CREATE OR REPLACE FUNCTION call_with_staff(c calls) RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT c.paused OR EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.resolved_at IS NULL AND h.ended_at IS NULL) $$;
+CREATE OR REPLACE FUNCTION call_live(c calls) RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT c.closed_at IS NULL AND (c.opened_at IS NULL OR c.opened_at>now()-interval '2 hours'
+        AND (greatest(c.opened_at,c.clock_from)>now()-interval '16 minutes' OR call_with_staff(c))) $$;
+-- Seconds until the voice service ends the call; NULL while no limit applies.
+CREATE OR REPLACE FUNCTION call_seconds_left(c calls) RETURNS double precision LANGUAGE sql STABLE AS $$
+    SELECT CASE WHEN c.opened_at IS NULL OR call_with_staff(c) THEN NULL
+        ELSE extract(epoch FROM greatest(c.opened_at,c.clock_from)+interval '15 minutes'-now()) END $$;
+
+-- The controller of a call (services/api/control, docs/UNIFIED_ARCHITECTURE.md): its state, every event that led to it, and
+-- where it disagreed. Identifiers, keyed digests and reason codes only, never what anybody said. Only added to, so the
+-- version before this one runs on the same database and ignores all three tables.
+CREATE TABLE IF NOT EXISTS call_control (
+  call_id uuid PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+  mode text NOT NULL CHECK (mode IN ('off','shadow','on')),      -- decided when the call begins, and kept
+  revision integer NOT NULL DEFAULT 0,
+  owner_epoch integer NOT NULL DEFAULT 0,
+  refusals integer NOT NULL DEFAULT 0,                           -- writes refused one after the other
+  state jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS control_events (
+  call_id uuid REFERENCES call_control(call_id) ON DELETE CASCADE,
+  revision integer NOT NULL,
+  event_id uuid UNIQUE NOT NULL,
+  event jsonb NOT NULL,
+  effects jsonb NOT NULL,
+  PRIMARY KEY (call_id, revision)
+);
+CREATE TABLE IF NOT EXISTS control_checks (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+  turn_id uuid,
+  point text NOT NULL,
+  reason text NOT NULL,
+  enforced boolean NOT NULL,
+  at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS control_checks_call ON control_checks(call_id);
+
+-- What a caller's turn is about to change at the hospital, noted on a connection of its own before the request is sent, and
+-- removed by that turn when it commits. A row that stays belongs to a turn that died in between (booking_check.after_a_crash).
+-- No foreign key on purpose: the turn holds the call's row, and a key check from this other connection would wait for it.
+CREATE TABLE IF NOT EXISTS open_writes (
+  call_id uuid NOT NULL, turn_id uuid NOT NULL, operation text NOT NULL CHECK (operation IN ('book','move','cancel')),
+  data jsonb NOT NULL, at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY (call_id, turn_id, operation)
+);
+ALTER TABLE sign_in_failures ADD COLUMN IF NOT EXISTS address text NOT NULL DEFAULT '';

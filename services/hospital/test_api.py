@@ -2,8 +2,10 @@ import json
 import os
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -86,6 +88,28 @@ class AccessTests(HospitalCase):
 
 
 class PatientTests(HospitalCase):
+    def test_a_taken_number_and_a_free_one_answer_alike(self):
+        taken, free = "98" + str(uuid4().int)[:8], "97" + str(uuid4().int)[:8]
+        self.client.post("/api/v1/patients", json={"full_name": "Alike Test", "date_of_birth": "1985-04-02", "phone": taken})
+        heard = {}
+        for phone in (taken, free):
+            answers = [self.client.post("/api/v1/patients/identify", json={"phone": phone, "date_of_birth": f"1990-05-0{day}"})
+                       for day in (1, 2, 3, 4)]
+            heard[phone] = [(a.status_code, a.json()) for a in answers]
+        self.assertEqual(heard[taken], heard[free])
+        self.assertEqual([status for status, _ in heard[free]], [200, 200, 200, 429])
+        # locked: not even the right date is answered now
+        self.assertEqual(self.client.post("/api/v1/patients/identify", json={"phone": taken, "date_of_birth": "1985-04-02"}).status_code, 429)
+        self.assertNotIn(free, str(self.db.execute("SELECT phone FROM phone_failures").fetchall()))
+
+    def test_identify_counts_parallel_guesses_one_by_one(self):
+        from concurrent.futures import ThreadPoolExecutor
+        phone = "97" + str(uuid4().int)[:8]
+        with ThreadPoolExecutor(8) as pool:
+            codes = list(pool.map(lambda day: self.client.post("/api/v1/patients/identify", json={
+                "phone": phone, "date_of_birth": f"1990-05-{day:02}"}).status_code, range(1, 13)))
+        self.assertEqual(sorted(codes), [200] * 3 + [429] * 9)
+
     def test_lookup_shows_first_names_only(self):
         phone = self.db.execute("SELECT phone FROM patients GROUP BY phone HAVING count(*)>1 LIMIT 1").fetchone()[0]
         found = self.client.get("/api/v1/patients/lookup", params={"phone": "+91 " + phone}).json()["patients"]
@@ -101,6 +125,20 @@ class PatientTests(HospitalCase):
             self.assertFalse(self.client.post(url, json={"date_of_birth": "1991-03-12"}).json()["verified"])
         locked = self.client.post(url, json={"date_of_birth": "1990-03-12"})
         self.assertEqual((locked.status_code, locked.json()["error"]), (429, "locked"))
+
+    def test_ten_wrong_dates_in_a_day_lock_until_the_day_passes(self):
+        patient, _ = self.patient()
+        url = f"/api/v1/patients/{patient}/verify"
+        right, wrong = {"date_of_birth": "1990-03-12"}, {"date_of_birth": "1991-03-12"}
+        self.db.execute("""INSERT INTO verification_failures(patient_id, at)
+            SELECT %s, now()-interval '2 hours' FROM generate_series(1, 9)""", (patient,))
+        self.assertTrue(self.client.post(url, json=right).json()["verified"])
+        self.assertEqual(self.client.post(url, json=wrong).json(), {"verified": False, "attempts_left": 0})
+        locked = self.client.post(url, json=right)  # the right answer earlier did not reset the count
+        self.assertEqual((locked.status_code, locked.json()["error"]), (429, "locked"))
+        self.assertIn(locked.json()["retry_after_minutes"], range(1310, 1321))
+        self.db.execute("UPDATE verification_failures SET at=at-interval '23 hours' WHERE patient_id=%s", (patient,))
+        self.assertTrue(self.client.post(url, json=right).json()["verified"])
 
     def test_simultaneous_first_visits_get_one_patient_number(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -125,6 +163,13 @@ class PatientTests(HospitalCase):
         self.assertIn(" ".join(mrn[0]), sms[0][1])
         again, _ = self.patient(phone)
         self.assertEqual(again, patient)
+
+    def test_one_number_registers_only_a_few_patients_a_day_by_voice(self):
+        phone = "97" + str(uuid4().int)[:8]
+        codes = [self.client.post("/api/v1/patients", json={"full_name": f"Person {letter}", "date_of_birth": "1985-04-02", "phone": phone})
+                 for letter in "abcdef"]
+        self.assertEqual([c.status_code for c in codes], [201] * 5 + [429])
+        self.assertEqual(codes[-1].json()["error"], "too_many_registrations")
 
     def test_bad_phone_and_future_birth_date_are_refused(self):
         for body in ({"full_name": "A B", "date_of_birth": "1990-01-01", "phone": "12345"},
@@ -252,6 +297,27 @@ class AppointmentTests(HospitalCase):
         self.assertEqual(sent.status_code, 201)
         self.assertEqual(self.db.execute("SELECT kind FROM messages WHERE patient_id=%s ORDER BY id DESC", (patient,)).fetchone()[0],
                          "verification")
+
+    def test_codes_are_limited_to_five_an_hour_and_twelve_a_day(self):
+        patient, _ = self.patient()
+        def code(kind="verification"):
+            return self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": kind, "body": "Code 1234."})
+        def age(hours):
+            self.db.execute("UPDATE messages SET created_at=created_at-%s*interval '1 hour' WHERE patient_id=%s", (hours, patient))
+        with ThreadPoolExecutor(8) as pool:
+            answers = list(pool.map(lambda _: code().status_code, range(8)))
+        self.assertEqual(sorted(answers), [201] * 5 + [429] * 3)
+        self.assertEqual(code().json(), {"error": "too_many_codes"})
+        self.assertEqual(code("reminder").status_code, 201)
+        age(2)
+        self.assertEqual([code().status_code for _ in range(5)], [201] * 5)
+        age(2)
+        self.assertEqual([code().status_code for _ in range(3)], [201, 201, 429])
+        age(21)
+        self.assertEqual(code().status_code, 201)
+
+    def test_the_server_keeps_no_access_log_of_phone_numbers(self):
+        self.assertIn('"--no-access-log"', (Path(__file__).parent / "Dockerfile").read_text())
 
     def test_an_approved_reminder_is_sent_once_however_often_it_is_retried(self):
         patient, _ = self.patient()

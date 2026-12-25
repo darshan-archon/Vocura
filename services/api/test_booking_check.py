@@ -4,12 +4,16 @@ from unittest import TestCase
 from unittest.mock import patch
 from uuid import uuid4
 
+import httpx
+
+import audit
 import booking_check
 import hindi
 import call_summary
 import hospital_link
 import main
 import model_gate
+import waitlist
 from test_hospital_link import SERVICE, ConnectedCase
 
 ASKING = ("Is it booked?", "hello? is it booked?", "did it go through?", "so am I confirmed?", "is my appointment booked?", "did you book it?",
@@ -157,6 +161,8 @@ class BookingCheckTests(ConnectedCase):
     def test_a_second_yes_goes_out_under_the_first_key(self):
         self.offer()
         first = self.lose(written=True)
+        # Its list of changes can show the time as taken before it knows the booking: it is theirs, not another patient's
+        self.db.execute("UPDATE slots SET his_status='booked' WHERE (clinic,starts)=(SELECT clinic,offered FROM calls WHERE id=%s)", (self.call,))
         with patch.object(hospital_link, "find", return_value=None):        # the hospital has not got to it yet
             self.assertIn("confirmed", self.turn("yes confirm"))
         self.assertEqual(self.visits(), 1)
@@ -173,6 +179,15 @@ class BookingCheckTests(ConnectedCase):
         self.assertIsNotNone(self.db.execute("SELECT triage_at FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0])
         self.assertEqual(self.visits(), 0)
 
+    def test_someone_waiting_for_staff_is_answered_when_the_model_fails(self):
+        self.new_call()
+        self.turn("I want to talk to a person")
+        self.intent.side_effect = httpx.ConnectError("model down")
+        words = "could my cousin maybe drop off some paperwork, number 7"
+        self.assertEqual(self.turn(words), "", "quiet so soon after the last words")
+        self.db.execute("UPDATE turns SET at=at-interval '25 seconds' WHERE call_id=%s", (self.call,))
+        self.assertEqual(self.turn(words), main.STILL_HERE)
+
     def test_an_emergency_comes_before_the_booking(self):
         self.offer()
         self.lose(written=True)
@@ -188,6 +203,22 @@ class BookingCheckTests(ConnectedCase):
         self.assertEqual(self.kinds().count("booking.reconciled"), 1)
         self.assertEqual(self.db.execute("""SELECT count(*) FROM visit_messages m JOIN bookings b USING(ref)
             WHERE b.call_id=%s AND m.kind='Confirmation'""", (self.call,)).fetchone()[0], 1)
+
+    def test_a_booking_that_cannot_be_kept_does_not_stop_the_others_being_asked(self):
+        keys = []
+        for _ in range(2):
+            self.call, key = str(uuid4()), str(uuid4())
+            keys.append(key)
+            self.db.execute("INSERT INTO calls(id) VALUES (%s)", (self.call,))
+            audit.record(self.db, self.call, "booking.unknown", key=key)
+            self.hang_up_a_while_ago()
+            self.addCleanup(audit.record, self.db, self.call, "booking.not_made")  # leave nothing open for the other tests
+        with patch.object(waitlist, "adopt", return_value=None), patch.object(hospital_link, "find", return_value={"id": 1}) as find:
+            booking_check.settle_open()
+        self.assertLessEqual(set(keys), {c.args[0] for c in find.call_args_list})
+        with patch.object(hospital_link, "find", side_effect=hospital_link.Unreachable("ConnectError")) as find:
+            booking_check.settle_open()
+        self.assertEqual(find.call_count, 1)  # no answer at all: the rest wait for the next round
 
     def test_not_made_leaves_staff_a_reason_to_ring_back(self):
         self.offer()

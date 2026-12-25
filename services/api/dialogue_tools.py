@@ -296,7 +296,8 @@ TERMS = {
     "directions": r"auto|cab|taxi|route|drop off|get(?:ting)? (?:there|here)|पता",
     "parking": r"park(?:ing)?|car park|पार्किंग|गाड़ी",
     "pharmacy": r"pharmacy|chemist|दवाखाना|फार्मेसी",
-    "canteen": r"meal|breakfast|lunch|eat|canteen|cafe(?:teria)?|snacks?|food|कैंटीन|खाना",
+    "canteen": r"meal|breakfast|lunch|eat|canteen|cafe(?:teria)?|snacks?|food|कैंटीन|खाना|"
+               r"(?:खाने(?: पीने)?|khan[ae](?: peene)?) (?:की|का|के लिए|ki|ka|ke liye) (?:जगह|चीज़?|कुछ|इंतज़ाम|jagah?|cheez|kuch|intezaam)|नाश्ता|nashta|चाय|chai",
     "lifts": r"lifts?|elevators?|upstairs|stairs|लिफ्ट",
     # Remediation 21 Dec: mobility aids and "the easiest way in" are access questions too.
     "accessibility": r"wheelchairs?|step free|ramps?|व्हीलचेयर|walking (?:frame|stick)|walkers?|crutch(?:es)?|"

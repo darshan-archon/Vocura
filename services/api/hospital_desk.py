@@ -1,9 +1,11 @@
 """Callers identify themselves by voice against the hospital system, in connected mode (hospital_link.py).
 
 The receptionist asks for the mobile number registered with the hospital, reads it back, and asks for the
-patient's date of birth, which the hospital checks. A family sharing a number is asked who the call is about, by
-first name; names on file are never read out. A caller with no record is registered by voice (full name read back,
-date of birth), and hears the new patient number. Bill and report status and cancelling need a six-digit code sent
+patient's date of birth, which the hospital checks. The question is the same whether or not the number is on file, and so
+is what follows a date that matches nobody: until then the caller learns nothing about who is a patient here. Two people
+with one date of birth are told apart by first name; names on file are never read out. A caller with no record is
+registered by voice (full name read back), and hears the new patient number. A visit that cannot be found is looked for
+under another number before a person is asked. Bill and report status and cancelling need a six-digit code sent
 by SMS to the number on file. Three failed dates of birth or codes hand the call to staff.
 
 Once identified, the same call can book (the offer flow in main.py continues), hear its next appointment, move it
@@ -30,6 +32,7 @@ import on_behalf
 import permission
 import resume
 import waitlist
+from control import gate as call_control
 from returning import spoken
 import spoken_time
 from spoken_time import MONTHS, number_word
@@ -54,6 +57,11 @@ DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TY
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
 NEW_HINT = "If the patient is new to the hospital, say new patient. "
+# The same words whether or not the number is on file: until a date of birth matches, nobody may learn who is a patient here.
+NO_MATCH = "I could not match that number and date of birth. "
+NEW_OR_NOT = NO_MATCH + "Is the patient new to the hospital?"
+OTHER_PHONE = NO_MATCH + "It may be under another mobile number, or you can say staff. " + ASK_PHONE_AGAIN
+TRIES = 3           # dates of birth that match nobody, on one call
 NEW_REQUEST = re.compile(
     r"(?:(?:i am|i'm) (?:a )?)?(?:new patient|not registered|unregistered)|register me|"
     r"(?:main |mai )?(?:naya|nayi|new) patient(?: hu| hoon)?|"
@@ -564,7 +572,10 @@ def plain_answer(db, call, words, heard=""):
         return (bool(phone_number(words)) or agreed(words) or bool(answer_words(words))
                 or (stage == "phone" and 3 <= len(phone_piece(words)) <= 9))
     if stage in ("dob", "new_dob"):
-        return date_of_birth(words) is not None or spoken_time.only_a_date(words) or bool(with_year(db, call, words))
+        if date_of_birth(words) is not None or spoken_time.only_a_date(words) or with_year(db, call, words):
+            return True
+        asked_if_new = stage == "dob" and db.execute("SELECT born FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
+        return bool(asked_if_new and (agreed(words) or answer_words(words)))
     if stage == "code":
         return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words))
     if stage == "move" and doctor_choice.plain(doctor_choice.catalogue(db), words):
@@ -627,15 +638,24 @@ def turn(db, call_turn, words, language, handoff):
             return heard + REASK[row[0]]
         try:
             return converse(db, call_turn, words, language, handoff, row)
+        except hospital_link.NotSent:
+            if row[0] in ("move", "cancel"):
+                save(db, call, stage="done", target=None, new_slot=None)
+                call_control.settled(db, call, "rejected")
+                return "I can't reach the hospital's records right now, so nothing was changed. " + handoff(db, call, "Hospital records unavailable")
+            return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
         except hospital_link.Unreachable:
             if row[0] in ("move","cancel"):
                 save(db,call,stage="done",target=None,new_slot=None)
-                audit.record(db, call, "hospital.change_unconfirmed", operation=row[0])
+                audit.record(db, call, "hospital.change_unconfirmed", operation=row[0], appointment=str(row[9]), key=str(call_turn.turn_id))
+                call_control.settled(db, call, "unknown")
                 return "I could not confirm the appointment change. " + handoff(db,call,"Appointment change unconfirmed")
             return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
         except hospital_link.Disabled:
             return handoff(db, call, "Voice booking switched off")
-        except hospital_link.Refused:
+        except hospital_link.Refused as refused:
+            if refused.error == "too_many_codes":
+                return "I cannot send another code today. " + handoff(db, call, "Patient verification needs staff assistance")
             return "I can't reach the patient records right now. " + handoff(db, call, "Hospital records unavailable")
     if not asked:
         return None
@@ -677,7 +697,6 @@ REASK = {
 
 def look_up(db, call, phone, purpose, handoff):
     """The records on a confirmed number, and the next question."""
-    import steps
     found = hospital_link.request("GET", "/patients/lookup", params={"phone": phone})["patients"]
     audit.record(db, call, "hospital.lookup", matches=len(found))
     before = more_visits.booked(db, call)[-1] if purpose == "book" and more_visits.under_way(db, call) else None
@@ -688,33 +707,96 @@ def look_up(db, call, phone, purpose, handoff):
             # The only record there is the one we just booked for: the same person after all, or somebody new to us?
             save(db, call, stage="whose")
             return more_visits.whose(before["name"])
-    if not found:
-        if purpose != "book":
-            # Looking up private records never implies consent to create one.
-            save(db, call, stage="failed")
-            return handoff(db, call, "Patient record not matched")
-        said = steps.named_so_far(db, call)      # "it is for Charan", said before we asked
-        new = ("I can register the patient now. " if before else
-               "I could not find a patient record with that number. I can register the patient now. ")
-        if said and re.search(r"[\u0900-\u097f]", said):
-            save(db, call, stage="name", candidates=[])      # records are kept in English letters: hear it once more
-            return new + f"What is {said}'s full name?"
-        if said and " " in said:
-            save(db, call, stage="confirm_name", candidates=[], name=said)
-            return new + f"I have the name as {said}. Is that right?"
-        save(db, call, stage="name", candidates=[], name=said)
-        return new + (f"What is {said}'s last name?" if said else ASK_NAME)
-    if len(found) == 1:
-        save(db, call, stage="dob", candidates=found, patient=found[0]["id"])
-        return (NEW_HINT if purpose == "book" else "Thank you. ") + ASK_DOB
-    said = steps.named_so_far(db, call)
-    chosen = match_name(natural.fold(said), found) if said else None
-    if chosen:                      # they have already said who it is for; the date of birth still has to match
-        save(db, call, stage="dob", candidates=found, patient=chosen)
-        return "Thank you. " + ASK_DOB
-    save(db, call, stage="who", candidates=found)
-    lead = "Who is the appointment for? " if purpose == "book" else "Who are you calling about? "
-    return "There is more than one patient on this number. " + lead + ASK_WHO
+    # What is known about this number stays between us and the hospital: the question is the same for everybody.
+    save(db, call, stage="dob", candidates=found, patient=None, born=None, failures=0)
+    return (NEW_HINT if purpose == "book" else "Thank you. ") + ASK_DOB
+
+
+def ask_name(db, call, lead=""):
+    """Registering: the name, or the one they said before we asked."""
+    import steps
+    said = steps.named_so_far(db, call)      # "it is for Charan", said before we asked
+    if said and re.search(r"[\u0900-\u097f]", said):
+        save(db, call, stage="name", patient=None, name=None, failures=0)      # records are kept in English letters: hear it once more
+        return lead + f"What is {said}'s full name?"
+    if said and " " in said:
+        save(db, call, stage="confirm_name", patient=None, name=said, failures=0)
+        return lead + f"I have the name as {said}. Is that right?"
+    save(db, call, stage="name", patient=None, name=said, failures=0)
+    return lead + (f"What is {said}'s last name?" if said else ASK_NAME)
+
+
+REGISTERING = "I can register the patient now. "
+
+
+def misses(db, call):
+    """How many dates of birth matched nobody on this call."""
+    return db.execute("SELECT count(*) FROM call_events WHERE call_id=%s AND kind='hospital.verification_failed'", (call,)).fetchone()[0]
+
+
+def no_match(db, call, purpose, said, handoff):
+    """The number and date of birth belong to no patient. Said and done alike for a number on file and one that is not."""
+    audit.record(db, call, "hospital.verification_failed")
+    tries = misses(db, call)
+    if tries >= TRIES:
+        save(db, call, stage="failed", born=None)
+        return "I could not verify the patient. " + handoff(db, call, "Patient verification failed")
+    if purpose == "book":
+        request = db.execute("SELECT request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0] or ""
+        save(db, call, born=said, failures=0)
+        return ask_name(db, call, REGISTERING) if REGISTER.search(request) or NEW_REQUEST.search(request) else NEW_OR_NOT
+    if tries == 1:
+        save(db, call, born=said, failures=0)
+        return NO_MATCH + ASK_DOB_AGAIN
+    save(db, call, stage="phone", phone=None, candidates=[], born=None, failures=0)
+    return OTHER_PHONE
+
+
+def who_is_it(db, call, phone, born, found):
+    """The patients on this number with this date of birth. LOCKED when too many were tried for the number."""
+    import steps
+    try:
+        ids = {p["id"] for p in hospital_link.check("/patients/identify", {"phone": phone, "date_of_birth": born.isoformat()})["patients"]}
+    except hospital_link.Refused as refused:
+        if refused.error != "locked":
+            raise
+        return LOCKED
+    not_them = db.execute("SELECT other_than FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
+    matched = [p for p in found if p["id"] in ids and p["id"] != not_them]
+    named = steps.named_so_far(db, call)
+    meant = match_name(natural.fold(named), found) if named and len(found) > 1 else None
+    return [p for p in matched if meant in (None, p["id"])]     # "for Rohan", and then their own date of birth: not Rohan
+
+
+LOCKED = object()
+
+
+def registered(db, call_turn, language, handoff, purpose, phone, name, born, words):
+    """Make the record, and go on with what they called for."""
+    call = call_turn.call_id
+    try:
+        made = hospital_link.request("POST", "/patients", key=call_turn.turn_id, json={
+            "full_name": name, "date_of_birth": born.isoformat(), "phone": phone, "language": language[:2]})
+    except hospital_link.Refused as refused:
+        if refused.error != "too_many_registrations":
+            raise
+        save(db, call, stage="failed", born=None)
+        return handoff(db, call, "Patient verification needs staff assistance")
+    if not made["created"]:
+        # A matching record already exists. Registration cannot bypass a
+        # failed DOB check, expose a record number or issue a new grant.
+        save(db, call, stage="failed", born=None)
+        return handoff(db, call, "Existing registration needs verification")
+    audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=True)
+    save(db, call, patient=made["id"], candidates=[], born=None)
+    permission.born(db, call, made["id"], born, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+    lead = "The patient is now registered. " + \
+        f"The patient number is {spaced(made['mrn'])}. Please keep this number."
+    reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)
+    if reply is READY:
+        save(db, call, intro=lead)
+        return READY
+    return lead + " " + reply
 
 
 def clarify(db, call, failures, handoff, prompt):
@@ -747,13 +829,12 @@ def converse(db, call_turn, words, language, handoff, row):
     call = call_turn.call_id
     stage, purpose, phone, candidates, patient, name, born, code, failures, target, new_slot = row
     if stage in ("dob", "who") and NEW_REQUEST.fullmatch(words):
-        # After the second family-name miss we explicitly invite a new
-        # registration. A failed date check can never take that path.
-        invited = stage == "who" and failures == 2
-        if purpose != "book" or (failures and not invited):
+        # A new record never opens an old one, so this is safe after a date that did not match, too.
+        if purpose != "book":
             return handoff(db, call, "Patient verification needs staff assistance")
-        save(db, call, stage="name", patient=None, candidates=[], failures=0)
-        return ASK_NAME
+        if stage == "who":
+            save(db, call, candidates=[], born=None)
+        return ask_name(db, call)
     if stage == "relation":                         # the patient is identified; this only says who is calling
         on_behalf.keep(db, call, patient, on_behalf.answered(call_turn.text))
         save(db, call, stage="done", failures=0)
@@ -800,6 +881,9 @@ def converse(db, call_turn, words, language, handoff, row):
             save(db, call, phone=piece)
             return PARTIAL_PHONE[len(piece)]
         if not number:
+            if misses(db, call) and NO.fullmatch(words):        # no other number to try
+                save(db, call, stage="failed", born=None)
+                return handoff(db, call, "Patient record not matched")
             if failures >= 2:
                 return handoff(db, call, "Patient verification failed")
             save(db, call, failures=failures + 1)
@@ -842,30 +926,33 @@ def converse(db, call_turn, words, language, handoff, row):
         if on_call:                     # both were identified earlier on this call
             return identified(db, call_turn, words, language, handoff, purpose, chosen,
                               next(c["first_name"] for c in candidates if c["id"] == chosen))
-        save(db, call, stage="dob", patient=chosen, failures=0)
-        return "Thank you. " + ASK_DOB
+        if not born:                    # never without a date of birth that matched
+            save(db, call, stage="dob", patient=None, failures=0)
+            return "Thank you. " + ASK_DOB
+        return matched_one(db, call_turn, words, language, handoff, purpose, candidates, chosen, born)
     if stage == "dob":
         said, ask = birth_date(db, call, words)
+        if born and not said and purpose == "book":             # "Is the patient new to the hospital?"
+            if agreed(words):
+                return ask_name(db, call, REGISTERING)
+            if answer_words(words) == "no":
+                save(db, call, born=None, failures=0)
+                return "All right. " + ASK_DOB_AGAIN
+            return ask or clarify(db, call, failures, handoff, "Is the patient new to the hospital?")
         if not said:
             return ask or clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
-        try:
-            verified = hospital_link.request("POST", f"/patients/{patient}/verify",
-                                             json={"date_of_birth": said.isoformat()})["verified"]
-        except hospital_link.Refused as refused:
-            if refused.error != "locked":
-                raise
-            verified = False
-            failures = 2
-        if not verified:
-            audit.record(db, call, "hospital.verification_failed")
-            if failures >= 2:
-                save(db, call, stage="failed")
-                return "I could not verify the patient. " + handoff(db, call, "Patient verification failed")
-            save(db, call, failures=failures + 1)
-            return "That date of birth does not match our records. Please say it again."
-        permission.born(db, call, patient, said, datetime.now(ZoneInfo("Asia/Kolkata")).date())
-        first = next((c["first_name"] for c in candidates if c["id"] == patient), "")
-        return identified(db, call_turn, words, language, handoff, purpose, patient, first)
+        if said == born:                # the same date again: the hospital has answered that one
+            return no_match(db, call, purpose, said, handoff)
+        found = who_is_it(db, call, phone, said, candidates or [])
+        if found is LOCKED:
+            save(db, call, stage="failed", born=None)
+            return "I could not verify the patient. " + handoff(db, call, "Patient verification failed")
+        if not found:
+            return no_match(db, call, purpose, said, handoff)
+        if len(found) > 1:              # twins on one number
+            save(db, call, stage="who", candidates=found, born=said, failures=0)
+            return "Thank you. " + ASK_WHO
+        return matched_one(db, call_turn, words, language, handoff, purpose, candidates, found[0]["id"], said)
     if stage == "name":
         if date_of_birth(words):
             return clarify(db, call, failures, handoff, "I need the name first, then the date of birth. " + ASK_NAME)
@@ -887,29 +974,19 @@ def converse(db, call_turn, words, language, handoff, row):
             return f"I have the name as {corrected}. Is that right?"
         if not yes:
             return clarify(db, call, failures, handoff, REASK["confirm_name"])
+        if born:                        # given before, and it matched nobody
+            if match_name(natural.fold(name), candidates or []):
+                # Somebody of this name is on this number with another date of birth. A person sorts out which is right.
+                save(db, call, stage="failed", born=None)
+                return handoff(db, call, "Existing registration needs verification")
+            return registered(db, call_turn, language, handoff, purpose, phone, name, born, words)
         save(db, call, stage="new_dob", failures=0)
         return ASK_DOB
     if stage == "new_dob":
         said, ask = birth_date(db, call, words)
         if not said:
             return ask or clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
-        made = hospital_link.request("POST", "/patients", key=call_turn.turn_id, json={
-            "full_name": name, "date_of_birth": said.isoformat(), "phone": phone, "language": language[:2]})
-        if not made["created"]:
-            # A matching record already exists. Registration cannot bypass a
-            # failed DOB check, expose a record number or issue a new grant.
-            save(db, call, stage="failed")
-            return handoff(db, call, "Existing registration needs verification")
-        audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=True)
-        save(db, call, patient=made["id"])
-        permission.born(db, call, made["id"], said, datetime.now(ZoneInfo("Asia/Kolkata")).date())
-        lead = "The patient is now registered. " + \
-            f"The patient number is {spaced(made['mrn'])}. Please keep this number."
-        reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)
-        if reply is READY:
-            save(db, call, intro=lead)
-            return READY
-        return lead + " " + reply
+        return registered(db, call_turn, language, handoff, purpose, phone, name, said, words)
     if stage == "code":
         said = digits(words)
         valid, request = db.execute("SELECT code_until>clock_timestamp(),request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
@@ -938,6 +1015,14 @@ def converse(db, call_turn, words, language, handoff, row):
     if stage == "cancel":
         return cancelling(db, call_turn, words, patient, target, failures)
     return None
+
+
+def matched_one(db, call_turn, words, language, handoff, purpose, candidates, patient, born):
+    call = call_turn.call_id
+    permission.born(db, call, patient, born, datetime.now(ZoneInfo("Asia/Kolkata")).date())
+    save(db, call, born=None)
+    first = next((c["first_name"] for c in candidates if c["id"] == patient), "")
+    return identified(db, call_turn, words, language, handoff, purpose, patient, first)
 
 
 def identified(db, call_turn, words, language, handoff, purpose, patient, first, greet=True):
@@ -1007,7 +1092,12 @@ def permitted(db, call, language, handoff, thanks=""):
     if may == "code":
         patient = db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0]
         save(db, call, purpose="book", patient=patient)
-        return thanks + send_code(db, call, patient, language, consent=True)
+        try:
+            return thanks + send_code(db, call, patient, language, consent=True)
+        except (hospital_link.Refused, hospital_link.Unreachable, hospital_link.Disabled):
+            pass                        # too many codes today, or no answer: a person checks who may book
+        save(db, call, stage="done", failures=0)
+        return thanks + "I could not send a code to the patient's phone. " + handoff(db, call, "Patient verification needs staff assistance")
     save(db, call, stage="done", failures=0)
     return thanks + permission.CHILD_LINE + handoff(db, call, permission.REASON)
 
@@ -1032,6 +1122,14 @@ def send_code(db, call, patient, language, consent=False):
 
 def upcoming(patient):
     return hospital_link.request("GET", f"/patients/{patient}/appointments")
+
+
+def private_visit(db, purpose, patient):
+    """Is one of the visits we would read out in a department that says something by itself (permission.SENSITIVE)? A
+    relative knows the number and the date of birth, so those need the code from the patient's own phone."""
+    visits = upcoming(patient) if purpose == "check" else [v["appointment"] for v in hospital_link.request("GET", f"/patients/{patient}/queue")]
+    return any(permission.is_sensitive(*(row or ())) for row in (db.execute("SELECT department, department_code FROM clinics WHERE his_doctor=%s",
+                                                                          (v["doctor_id"],)).fetchone() for v in visits))
 
 
 def clinic_of(db, appointment):
@@ -1195,6 +1293,9 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
         return send_code(db, call, patient, language)
     if purpose in ("check", "queue") and not permission.to_be_told(db, call):
         return send_code(db, call, patient, language, consent=True)
+    if purpose in ("check", "queue") and db.execute("SELECT code_digest IS DISTINCT FROM 'verified' FROM hospital_sessions WHERE call_id=%s",
+                                                    (call,)).fetchone()[0] and private_visit(db, purpose, patient):
+        return send_code(db, call, patient, language)
     if purpose in ("check", "reschedule", "cancel"):
         found = upcoming(patient)
         if purpose != "check":  # one that has already started can no longer be moved or cancelled
@@ -1385,12 +1486,36 @@ def repeat_change(db, call, patient, stage, target, new_slot):
     return "That appointment can no longer be changed. Say speak to staff for help."
 
 
+def not_agreed(db, call):
+    import main
+    return main.not_agreed(db, call)
+
+
+def change_outcome(db, call):
+    """What became of the last move or cancellation that got no answer: "confirmed", "rejected", or None while nobody knows."""
+    row = db.execute("""SELECT data FROM call_events WHERE call_id=%s AND kind='hospital.change_unconfirmed' ORDER BY seq DESC LIMIT 1""", (call,)).fetchone()
+    if not row or "appointment" not in row[0]:
+        return None
+    action = "cancel" if row[0]["operation"] == "cancel" else "reschedule"
+    try:
+        hospital_link.request("GET", f"/appointments/{row[0]['appointment']}/receipt/{action}", key=row[0]["key"])
+        return "confirmed"
+    except hospital_link.Refused as refused:       # made, and changed again since, is still made
+        return "confirmed" if refused.error == "appointment_changed" else "rejected"
+    except (hospital_link.Unreachable, hospital_link.Disabled):
+        return None
+
+
 def change_visit(action, appointment, turn_id, **changes):
     """Reconcile a lost response by read-only receipt. Never repeat the write."""
     path = f"/appointments/{appointment['id']}"
+    call_control.require("cancel" if action == "cancel" else "move")
+    hospital_link.noting("cancel" if action == "cancel" else "move", appointment=str(appointment["id"]), key=str(turn_id))
     try:
         result = hospital_link.request("POST", path+"/"+action, key=turn_id,
                                        json={"expected_slot":appointment["slot_id"], **changes})
+    except hospital_link.NotSent:
+        raise
     except hospital_link.Unreachable:
         try:
             result = hospital_link.request("GET", path+"/receipt/"+action, key=turn_id)
@@ -1414,9 +1539,13 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
         # An acknowledgement of the doctor menu cannot select a doctor.
         return repeat_change(db, call, patient, "move", target, None)
     if change_consent("move", words) and new_slot is not None:
+        if call_control.refused(db, call_turn, "move", call_control.digest(call, "move", patient, target, new_slot)):
+            return not_agreed(db, call) or repeat_change(db, call, patient, "move", target, new_slot)
         try:
             moved = change_visit("reschedule", appointment, call_turn.turn_id, slot_id=new_slot)
+            call_control.settled(db, call, "confirmed")
         except hospital_link.Refused as refused:
+            call_control.settled(db, call, "rejected")
             if str(refused) != "slot_taken":
                 save(db,call,stage="done")
                 return "That appointment can no longer be changed. Say speak to staff for help."
@@ -1454,6 +1583,9 @@ def cancelling(db, call_turn, words, patient, target, failures=0):
             and not other & set(natural.spelling(words).split())):
         save(db, call, failures=1)          # neither a yes nor a no: ask once more before leaving the visit as it is
         return repeat_change(db, call, patient, "cancel", target, None)
+    if (appointment and change_consent("cancel", words)
+            and call_control.refused(db, call_turn, "cancel", call_control.digest(call, "cancel", patient, target))):
+        return not_agreed(db, call) or repeat_change(db, call, patient, "cancel", target, None)
     save(db, call, stage="done")
     if not appointment:
         return "That appointment can no longer be changed. Say speak to staff for help."
@@ -1462,7 +1594,9 @@ def cancelling(db, call_turn, words, patient, target, failures=0):
         return "Your appointment is not cancelled."
     try:
         change_visit("cancel", appointment, call_turn.turn_id)
+        call_control.settled(db, call, "confirmed")
     except hospital_link.Refused:
+        call_control.settled(db, call, "rejected")
         return "That appointment can no longer be changed. Say speak to staff for help."
     db.execute("UPDATE slots SET his_status='open' WHERE his_id=%s", (appointment["slot_id"],))
     db.execute("UPDATE bookings SET cancelled_at=now() WHERE his_appointment=%s AND cancelled_at IS NULL", (target,))

@@ -18,20 +18,38 @@ import app as hospital
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
-SECRET = (os.environ.get("DESK_PASSWORD") or secrets.token_hex(16)).encode()
 NO_PASSWORD = os.environ.get("DEV_NO_PASSWORD") == "1"  # local testing only, as in Vocura
 
 
-if NO_PASSWORD and os.getenv("VOCURA_ENV") in ("production","pilot"):
+if NO_PASSWORD and os.environ.get("VOCURA_ENV", "development") != "development":
     raise SystemExit("Password-free hospital sign-in is restricted to development")
 
 
 SESSION_SECONDS = 8 * 60 * 60
+# A demonstration without an SMS service: the person playing the patient reads their code on the Messages page.
+SHOW_CODES = os.environ.get("DEMO_SHOW_CODES") == "1"
+if SHOW_CODES and os.environ.get("VOCURA_ENV", "development") != "development":
+    raise SystemExit("DEMO_SHOW_CODES=1 is not allowed outside development: staff could read patients' codes")
+
+
+WRONG_PASSWORDS = 5  # per login name in 15 minutes
+_key = None
+
+
+def secret():
+    """The cookie key: random, shared by every process through the database, and changed by a new desk password."""
+    global _key
+    if _key is None:
+        with hospital.connect() as db:
+            db.execute("INSERT INTO desk_key(key) VALUES (%s) ON CONFLICT DO NOTHING", (secrets.token_hex(32),))
+            _key = db.execute("SELECT key FROM desk_key").fetchone()[0]
+    password = hashlib.sha256(os.environ.get("DESK_PASSWORD", "").encode()).digest()
+    return hmac.digest(_key.encode(), password, "sha256")
 
 
 def signed(name, expires=None):
     payload = name + "." + str(expires if expires is not None else int(time.time()) + SESSION_SECONDS)
-    return payload + "." + hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()
+    return payload + "." + hmac.new(secret(), payload.encode(), hashlib.sha256).hexdigest()
 
 
 def staff(request):
@@ -61,6 +79,7 @@ def mount(app: FastAPI):
     templates.env.filters["day"] = lambda d: d.strftime("%a %d %b %Y") if d else "Not on record"
     templates.env.filters["age"] = lambda born: hospital.age(born) if born else "?"
     templates.env.filters["ist"] = lambda moment: moment.astimezone(hospital.INDIA)
+    templates.env.filters["shown"] = lambda message: message["body"] if SHOW_CODES else hospital.shown(message["kind"], message["body"])
 
     @app.middleware("http")
     async def sign_in_required(request: Request, call_next):
@@ -73,17 +92,25 @@ def mount(app: FastAPI):
         return await call_next(request)
 
     @app.get("/sign-in", response_class=HTMLResponse)
-    def sign_in_page(request: Request, failed: bool = False):
-        return page(request, "sign_in.html", failed=failed, no_password=NO_PASSWORD,
+    def sign_in_page(request: Request, failed: bool = False, locked: bool = False):
+        return page(request, "sign_in.html", failed=failed, locked=locked, no_password=NO_PASSWORD,
                     configured=bool(os.environ.get("DESK_PASSWORD")))
 
     @app.post("/sign-in")
     def sign_in(username: str = Form(...), password: str = Form("")):
         expected = os.environ.get("DESK_PASSWORD")
-        allowed = NO_PASSWORD or (expected and username == os.environ.get("DESK_LOGIN") and
-                                  hmac.compare_digest(password.encode(), expected.encode()))
-        if not allowed:
-            return RedirectResponse("/sign-in?failed=1", 303)
+        if not NO_PASSWORD:
+            name = username[:64].replace("\0", "")
+            with hospital.connect() as db:
+                # One attempt per name at a time, so parallel requests get no extra guesses.
+                db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (name,))
+                db.execute("DELETE FROM sign_in_failures WHERE at<now()-interval '15 minutes'")
+                if db.execute("SELECT count(*) FROM sign_in_failures WHERE name=%s", (name,)).fetchone()[0] >= WRONG_PASSWORDS:
+                    return RedirectResponse("/sign-in?locked=1", 303)
+                if not (expected and username == os.environ.get("DESK_LOGIN") and
+                        hmac.compare_digest(password.encode(), expected.encode())):
+                    db.execute("INSERT INTO sign_in_failures(name) VALUES (%s)", (name,))
+                    return RedirectResponse("/sign-in?failed=1", 303)
         response = RedirectResponse("/", 303)
         response.set_cookie("desk", signed(username.strip() or "front.desk"), httponly=True, samesite="strict", max_age=SESSION_SECONDS, secure=os.getenv("VOCURA_TLS")=="1")
         return response

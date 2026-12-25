@@ -248,6 +248,7 @@ def routine_booking(words):
 AFTER_DOCTOR = frozenset(spelling(w) for w in """ko se ke ka ki ne hai hain ho hoga honge chahiye chaiye kaun kab kahan kahaan aaj kal hi bhi sahab saab
 sahib ji ya aur mil milega milenge milna dikhana dekhte baithte aate karte who whom that which is are was for in at on of to from with about here there
 please can could will would should today tomorrow now or and but first soon again if because since any either not
+instead rather then actually sorry though too anyway maybe sometime urgently badly nearby myself
 को से के का की ने है हैं हो होगा होंगे चाहिए कौन कब कहाँ कहां आज कल ही भी साहब जी या और मिल मिलेगा मिलेंगे मिलना दिखाना देखते बैठते आते करते""".split())
 
 

@@ -48,9 +48,62 @@ class WrongModel(ConnectedCase):
         self.assertEqual(self.stage()[0], "confirm_phone")
         return phone
 
+    def test_the_doctor_they_ask_for_instead_is_the_one_they_get(self):
+        """While the number is being asked for, the model hears these as talk or as a question."""
+        for text, heard in (("I want to see an eye doctor instead.", "talk"), ("नहीं, मुझे आँखों के डॉक्टर को दिखाना है", "question"),
+                            ("no, I need the eye doctor", "no")):
+            with self.subTest(text=text):
+                self.new_call(patient=False)
+                self.turn("Book an appointment with Dr Rao")
+                self.hears(heard)
+                reply = self.turn(text)
+                self.assertIn(self.db.execute("SELECT clinic FROM calls WHERE id=%s", (self.call,)).fetchone()[0], ("h-shah", "h-mehta"))
+                self.assertIn("Ophthalmology", reply)
+
+    def test_whose_name_is_answered(self):
+        self.number()
+        self.turn("yes")
+        self.turn("new patient")
+        self.assertEqual(self.stage()[0], "name")
+        self.hears("confused")
+        self.assertIn("The patient's own name", self.turn("Do you want my name or my mother's name?"))
+
+    def test_an_answered_question_does_not_also_ask_which_doctor(self):
+        """"Where can I park the car?" was also read as "where is that doctor?"."""
+        import turn_plan as tp
+        self.new_call()
+        read = tp.Plan(goals=[tp.Goal("dept_location", "ref"), tp.Goal("info", "parking")], residue=[])
+        with patch("turn_plan.read_words", return_value=read):
+            reply = self.turn("where can I leave the car")
+        self.assertIn("lobby", reply)
+        self.assertNotIn("Which doctor", reply)
+
+    def test_somewhere_to_eat_in_hindi_is_the_canteen(self):
+        import dialogue_tools
+        for text in ("और खाने की जगह है क्या?", "khane ki jagah kahan hai", "चाय कहाँ मिलेगी"):
+            self.assertTrue(dialogue_tools.WORDS["canteen"].search(text), text)
+        self.assertFalse(dialogue_tools.WORDS["canteen"].search("खाने के बाद दवा लेनी है"))
+
+    def test_refusing_staff_does_not_call_them(self):
+        for text, comes in (("I don't want to talk to staff, just tell me the visiting hours", False),
+                            ("I don't need a person, when is visiting time?", False),
+                            ("I don't want a robot, I want to talk to a person", True),
+                            ("I don't need a doctor, I need to talk to the staff", True),
+                            ("I don't want to talk to staff who don't listen, get me a human", True)):
+            with self.subTest(text=text):
+                self.new_call()
+                self.turn(text)
+                row = self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()
+                self.assertEqual(row and row[0], "Caller requested staff" if comes else None)
+
+    def test_refusing_staff_does_not_hide_an_emergency(self):
+        from routing import handoff_reason
+        self.assertEqual(handoff_reason("I don't want to talk to staff, my father is not breathing"), "Urgency or distress")
+
     def test_a_wrong_yes_never_books(self):
         for text in ("I'm still thinking it over", "yes but let me ask my wife first",
-                     "my wife said no to that", "that is a strange time"):
+                     "my wife said no to that", "that is a strange time",
+                     "okay, go back to the booking"):
             with self.subTest(text=text):
                 self.offer()
                 self.hears("yes")
@@ -174,19 +227,21 @@ class WrongModel(ConnectedCase):
                     self.hospital.register(name, "1985-04-02", phone)
                 self.turn("book an appointment")
                 self.assertNotIn("asks_name", self.reply_data(phone))
-                self.assertTrue(self.reply_data("yes")["asks_name"])
+                self.assertNotIn("asks_name", self.reply_data("yes"))
+                self.assertTrue(self.reply_data("2 April 1985")["asks_name"])     # two people with one date of birth
                 state = self.client.get(f"/internal/calls/{self.call}/transfer", headers=SERVICE).json()
                 self.assertTrue(state["asks_name"])
                 self.assertEqual(self.stage()[0], "who")
                 # what the recogniser now sends for "यह चरण के लिए है" and "It is for Charan"
                 self.assertNotIn("asks_name", self.reply_data("Charan." if language == "hi-IN" else "It is for Charan."))
-                self.assertEqual(self.stage()[0], "dob")
+                self.assertIn(self.stage()[0], ("relation", "done"))      # Charan was found; perhaps asked who is calling
 
     def test_a_hindi_caller_is_registered_under_a_name_staff_can_read(self):
         self.new_call("hi-IN", patient=False)
         self.turn("book an appointment")
         self.turn("98" + str(uuid4().int)[:8])
         self.turn("haan")
+        self.turn("new patient")
         self.assertEqual(self.stage()[0], "name")
         self.turn("Mera naam Charan Reddy hai.")
         self.assertEqual(self.db.execute("SELECT stage, name FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone(),
@@ -298,6 +353,7 @@ class WrongModel(ConnectedCase):
     def test_a_doctor_is_not_the_patient(self):
         self.number()
         self.turn("yes")
+        self.turn("new patient")
         self.assertEqual(self.stage()[0], "name")
         self.hears("talk")
         for text in ("Doctor Anil Rao", "Dr. Anil Rao"):

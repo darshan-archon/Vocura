@@ -3,7 +3,7 @@ import httpx
 import re
 import unittest
 from unittest.mock import patch
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 
 import hindi
@@ -194,10 +194,27 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(self.offered(), slot)
         self.assertIn("confirmed", self.spoken("Yes confirm")["reply"])
 
+    def test_another_department_while_the_number_is_asked_for_replaces_the_doctor(self):
+        """"Eye doctor instead" was read as a doctor called Instead, and the caller would have got the first one."""
+        self.new_call(patient=False)
+        self.turn("Book an appointment with Dr Rao")
+        import natural
+        for said in ("eye doctor instead", "eye doctor rather", "an eye doctor then", "eye doctor actually"):
+            self.assertFalse(natural.unknown_doctor(said, []), said)
+        self.assertTrue(natural.unknown_doctor("doctor smith instead", []))
+        self.turn("I want to see an eye doctor instead.")
+        self.assertIn(self.db.execute("SELECT clinic FROM calls WHERE id=%s", (self.call,)).fetchone()[0], ("h-shah", "h-mehta"))
+
     def test_a_language_word_never_hides_an_emergency_or_staff_request(self):
         import conversation
         for phrase in ("hindi", "english", "a doctor who speaks english", "hindi please yes confirm"):
             self.assertIsNone(conversation.language_request(phrase))
+        for phrase, wanted in (("hindi mein baat kar sakte hain", "hi-IN"), ("क्या आप हिंदी में बात कर सकते हैं", "hi-IN"), ("kya aap english bol sakte hain", "en-IN"),
+                               ("can you talk to me in hindi", "hi-IN"), ("mujhe hindi mein samjhao", "hi-IN")):
+            self.assertEqual(conversation.language_request(phrase), wanted, phrase)
+        for phrase in ("does the doctor speak hindi", "hindi mein baat nahi", "doctor hindi bolte hain kya", "papa hindi bolte hain", "hindi or english can you speak",
+                       "hindi mein bolo saans nahi aa rahi"):
+            self.assertIsNone(conversation.language_request(phrase), phrase)
         for phrase, urgent in (("Hindi please I cannot breathe", True), ("English please speak to staff", False)):
             self.new_call(patient=False)
             data = self.spoken(phrase)
@@ -265,7 +282,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.turn("96" + str(uuid4().int)[:8])
         self.spoken("yes book it")
         self.assertEqual(hospital_desk.session(self.db,self.call)[0], "confirm_phone")
-        self.assertIn("full name",self.turn("yes"))
+        self.assertIn("date of birth",self.turn("yes"))
+        self.assertIn("full name",self.turn("new patient"))
         self.turn("Meera Joshi")
         self.spoken("yes move it")
         row = hospital_desk.session(self.db,self.call)
@@ -280,7 +298,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.turn("book an appointment")
         self.turn("96" + str(uuid4().int)[:8])
-        self.assertIn("full name", self.turn("Yes, that's my mobile number"))
+        self.assertIn("date of birth", self.turn("Yes, that's my mobile number"))
+        self.assertIn("full name", self.turn("new patient"))
         self.turn("My name is Meera Joshi")
         self.assertIn("date of birth",self.turn("That's my name"))
         self.assertEqual(self.db.execute("SELECT name FROM hospital_sessions WHERE call_id=%s",
@@ -297,7 +316,8 @@ class VoiceJourneyTests(ConnectedCase):
         phone = "96" + str(uuid4().int)[:8]
         self.assertIn("right", self.turn(phone))
         self.assertIn("matches", self.turn(phone))
-        self.assertIn("full name",self.turn("yes"))
+        self.assertIn("date of birth",self.turn("yes"))
+        self.assertIn("full name",self.turn("new patient"))
         self.assertIn("right", self.turn("My name is Mira Verma"))
         self.assertIn("right" if UNIFIED else "matches", self.turn("My name is Mira Verma"))
         self.assertIn("date of birth",self.turn("yes"))
@@ -378,6 +398,7 @@ class VoiceJourneyTests(ConnectedCase):
     def test_registration_repairs_and_bounded_retries(self):
         self.new_call(patient=False)
         self.identify("97" + str(uuid4().int)[:8])
+        self.assertIn("full name", self.turn("new patient"))
         self.assertIn("name first", self.turn("my date of birth is 14 April 1985"))
         self.assertIn("first and last", self.turn("yes"))
         self.assertIn("staff", self.turn("yes"))
@@ -646,7 +667,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("मोबाइल", self.turn("फिर से बोलो"))
         self.assertIn("मोबाइल", self.turn("कल सुबह"))
         self.turn("96" + str(uuid4().int)[:8])
-        self.turn("yes")
+        self.assertIn("जन्म तिथि", self.turn("yes"))
+        self.turn("new patient")
         self.assertIn("नाम", self.turn("say that again"))
         self.assertEqual(self.db.execute("SELECT stage,name FROM hospital_sessions WHERE call_id=%s",
                                         (self.call,)).fetchone(), ("name",None))
@@ -982,36 +1004,97 @@ class VoiceJourneyTests(ConnectedCase):
         _, phone = self.known_caller()
         self.new_call(patient=False)
         self.identify(phone)
-        self.assertIn("does not match our records", self.turn("5 may 1990"))
-        self.assertIn("does not match our records", self.turn("6 may 1990"))
+        self.assertEqual(self.turn("5 may 1990"), hospital_desk.NEW_OR_NOT)
+        self.assertEqual(self.turn("6 may 1990"), hospital_desk.NEW_OR_NOT)
         self.assertIn("I could not verify the patient.", self.turn("7 may 1990"))
         self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0],
                          "Patient verification failed")
         self.assertIsNone(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
 
-    def test_a_family_number_asks_who_without_reading_names(self):
+    def test_a_date_of_birth_tells_a_family_on_one_number_apart(self):
         _, phone = self.known_caller()
         rohan = self.hospital.register("Rohan Verma", "2012-09-30", phone)
         self.new_call(patient=False)
-        who = self.identify(phone)
-        self.assertEqual(who, "There is more than one patient on this number. Who is the appointment for? "
-                              "Please say the patient's first name.")
-        self.assertNotIn("Asha", who)
-        self.assertEqual(self.turn("Rohan"), "Thank you. What is the patient's date of birth?")
+        self.assertEqual(self.identify(phone), HINT + hospital_desk.ASK_DOB)     # not even that there is more than one
         self.assertEqual(self.turn("30 september 2012"), "Thank you. And who is the patient to you?")      # a child
         self.assertIn("Which department", self.turn("I'm his father"))
         self.assertIn("has an appointment on", self.turn("Dr Iyer"))
         self.assertEqual(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0], rohan)
 
+    def test_twins_on_one_number_are_told_apart_by_name_after_the_date_matched(self):
+        _, phone = self.known_caller()
+        twin = self.hospital.register("Meera Verma", "1985-04-02", phone)
+        self.new_call(patient=False)
+        self.identify(phone)
+        who = self.turn("2 April 1985")
+        self.assertEqual(who, "Thank you. " + hospital_desk.ASK_WHO)
+        self.assertIsNone(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
+        self.assertIn("Which department", self.turn("Meera"))
+        self.assertEqual(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0], twin)
+
+    def test_a_number_on_file_and_one_that_is_not_sound_the_same(self):
+        """Everything a caller can hear or see before a date of birth matches, for a taken number and a free one."""
+        paths = {"book": ["5 may 1990", "no", "6 may 1990", "no", "7 may 1990"],
+                 "book it new": ["5 may 1990", "yes", "Kabir Sethi", "yes"],
+                 "new patient": ["new patient", "Kabir Sethi", "yes", "5 may 1990"],
+                 "cancel": ["5 may 1990", "5 may 1990", "no"],
+                 "move": ["5 may 1990", "6 may 1990", "OTHER", "yes", "7 may 1990"],
+                 "check": ["new patient"]}
+        for name, answers in paths.items():
+            ask = {"cancel": "cancel my appointment", "move": "reschedule my appointment", "check": "when is my appointment"}.get(
+                name, "I want to book an appointment")
+            heard = []
+            for known in (True, False):
+                self.hospital.failures.clear()
+                phone = "98" + str(uuid4().int)[:8]
+                if known:
+                    self.hospital.register("Asha Verma", "1985-04-02", phone)
+                    self.hospital.register("Rohan Verma", "2012-09-30", phone)
+                self.new_call(patient=False)
+                said = [self.identify(phone, ask=ask)]
+                for answer in answers:
+                    full = self.turn_full("97" + str(uuid4().int)[:8] if answer == "OTHER" else answer)
+                    said.append((sorted(full), full.get("awaiting_digits"), full.get("handoff"),
+                                 re.sub(r"\d", "#", full["reply"])))
+                said.append(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+                heard.append(said)
+            self.assertEqual(heard[0], heard[1], name)
+
+    def test_a_visit_that_is_not_found_is_looked_for_under_another_number(self):
+        """The call of 25 December: a number nobody has, and the caller was sent to staff at once."""
+        patient, phone = self.known_caller()
+        slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["starts"] > datetime.now() + timedelta(days=1))
+        self.hospital.desk_book(slot["id"], patient)
+        self.new_call(patient=False)
+        self.identify("97" + str(uuid4().int)[:8], ask="cancel my appointment")
+        self.assertEqual(self.turn("2 april 1985"), hospital_desk.NO_MATCH + hospital_desk.ASK_DOB_AGAIN)
+        self.assertEqual(self.turn("2 april 1985"), hospital_desk.OTHER_PHONE)
+        self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertIn("Is that right", self.turn(phone))
+        self.turn("yes")
+        self.assertIn("six digit code", self.turn("2 april 1985"))
+        self.assertEqual(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0], patient)
+
+    def test_a_wrong_date_does_not_open_a_record_by_name(self):
+        _, phone = self.known_caller()
+        self.new_call(patient=False)
+        self.identify(phone)
+        self.turn("5 may 1990")
+        self.turn("yes")
+        self.turn("Asha Verma")
+        self.assertIn("staff", self.turn("yes"))
+        self.assertIsNone(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
+        self.assertEqual(len([p for p in self.hospital.patients.values() if p["phone"] == phone]), 1)
+
     def test_a_new_patient_is_registered_by_voice(self):
         self.new_call(patient=False)
         phone = "97" + str(uuid4().int)[:8]
         found = self.identify(phone)
-        self.assertEqual(found, "I could not find a patient record with that number. I can register the patient now. "
-                                "What is the patient's full name?")
+        self.assertEqual(found, HINT + hospital_desk.ASK_DOB)
+        self.assertEqual(self.turn("14 august 1992"), hospital_desk.NEW_OR_NOT)
+        self.assertEqual(self.turn("yes"), "I can register the patient now. What is the patient's full name?")
         self.assertEqual(self.turn("my name is meera joshi"), "I have the name as Meera Joshi. Is that right?")
-        self.assertEqual(self.turn("yes"), "What is the patient's date of birth?")
-        offer = self.turn("14 august 1992")
+        offer = self.turn("yes")
         registered = next(p for p in self.hospital.patients.values() if p["phone"] == phone)
         self.assertEqual((registered["full_name"], registered["registered_via"]), ("Meera Joshi", "voice reception"))
         self.assertTrue(offer.startswith(f"The patient is now registered. The patient number is {' '.join(registered['mrn'])}. "
@@ -1037,7 +1120,10 @@ class VoiceJourneyTests(ConnectedCase):
 
     def test_unmatched_lookup_never_starts_registration(self):
         self.new_call(patient=False)
-        self.assertIn("staff", self.identify("97" + str(uuid4().int)[:8], ask="when is my appointment"))
+        self.identify("97" + str(uuid4().int)[:8], ask="when is my appointment")
+        self.turn("2 april 1985")
+        self.turn("2 april 1985")
+        self.assertIn("staff", self.turn("no"))
         self.assertEqual(self.db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s",
                                         (self.call,)).fetchone()[0], "failed")
 
@@ -1281,7 +1367,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone)
         miss = self.spoken("1 january 1980")
-        self.assertIn("does not match", miss["reply"])
+        self.assertIn("could not match", miss["reply"])
         self.assertTrue(miss["awaiting_digits"])
         self.spoken("april second nineteen eighty five")
         self.assertEqual(self.db.execute("SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
@@ -1541,7 +1627,7 @@ class VoiceJourneyTests(ConnectedCase):
         patient, phone = self.known_caller()
         slot = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
         made = self.hospital.make(slot["id"], patient, "new", "front desk", None)
-        visit = {**self.hospital.view(made), "token": 26, "status": "arrived"}
+        visit = {**self.hospital.view(made), "token": 97, "status": "arrived"}
         self.addCleanup(setattr, self.hospital, "queue", {})
         for ahead, language, expected in ((2, "en-IN", "2 patients are ahead of you for Dr Anil Rao."), (1, "en-IN", "1 patient is ahead of you"),
                                           (0, "en-IN", "You are next to see Dr Anil Rao."), (None, "en-IN", "you have not checked in yet"),
@@ -1556,7 +1642,7 @@ class VoiceJourneyTests(ConnectedCase):
                         self.turn(said)
                 reply = self.turn("2 april 1985")
                 self.assertIn(expected, reply)
-                self.assertEqual("26" in reply, ahead is not None)
+                self.assertEqual("97" in reply, ahead is not None)      # not a number that can be a day of the month
         self.hospital.queue = {}
         self.new_call(patient=False)
         self.identify(phone, ask="how many people are ahead of me")
@@ -1581,9 +1667,9 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         phone = "96" + str(uuid4().int)[:8]
         self.identify(phone, ask="I am a new patient and I want an eye appointment")
+        self.assertIn("full name", self.turn("1 january 1990"))      # they said that they are new: not asked again
         self.turn("Kabir Sethi")
-        self.turn("yes")
-        offer = self.turn("1 january 1990")
+        offer = self.turn("yes")
         self.assertIn("Which doctor would you like in Ophthalmology", offer)
         self.assertIn("Ophthalmology with", self.turn("earliest"))
 

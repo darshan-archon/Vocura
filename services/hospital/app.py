@@ -382,6 +382,17 @@ def name_key(name):
     return " ".join(name.lower().split())
 
 
+RECORDS_PER_PHONE = int(os.environ.get("VOICE_RECORDS_PER_PHONE_PER_DAY", "5"))
+
+
+def new_records_allowed(db, phone):
+    """Nobody has proved that the number is theirs when a call registers a patient, so one number makes only a few a day."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 8119))", (phone,))
+    if db.execute("""SELECT count(*) FROM patients WHERE phone=%s AND registered_via='voice reception'
+            AND created_at>now()-interval '24 hours'""", (phone,)).fetchone()[0] >= RECORDS_PER_PHONE:
+        raise ApiError(429, "too_many_registrations")
+
+
 def register(db, full_name, date_of_birth, phone, sex, language, via):
     """Register a patient, or return the existing record for the same person on the same phone."""
     # Concurrent requests can carry different idempotency keys. Serialize
@@ -445,6 +456,7 @@ ACTIONS = [
     ("GET", r"/slots", "Read open slots"),
     ("GET", r"/patients/lookup", "Looked up a mobile number"),
     ("POST", r"/patients/\d+/verify", "Checked a date of birth"),
+    ("POST", r"/patients/identify", "Checked a date of birth"),
     ("POST", r"/patients", "Registered a patient"),
     ("GET", r"/appointments", "Checked a booking outcome"),
     ("POST", r"/appointments", "Booked an appointment"),
@@ -632,14 +644,51 @@ def verify(patient_id: int, body: Verify):
         born = db.execute("SELECT date_of_birth FROM patients WHERE id=%s FOR UPDATE", (patient_id,)).fetchone()
         if not born:
             raise ApiError(404, "unknown_patient")
-        failures = db.execute("""SELECT count(*) FROM verification_failures WHERE patient_id=%s
-            AND at>now()-interval '15 minutes'""", (patient_id,)).fetchone()[0]
-        if failures >= 3:
-            raise ApiError(429, "locked", retry_after_minutes=15)
+        failures, today = db.execute("""SELECT count(*) FILTER (WHERE at>now()-interval '15 minutes'), count(*)
+            FROM verification_failures WHERE patient_id=%s AND at>now()-interval '24 hours'""", (patient_id,)).fetchone()
+        wait = 15 if failures >= 3 else 0
+        if today >= 10:  # the daily limit lifts when the tenth newest wrong answer is a day old
+            wait = max(wait, db.execute("""SELECT ceil(extract(epoch FROM at+interval '24 hours'-now())/60)::int
+                FROM verification_failures WHERE patient_id=%s ORDER BY at DESC OFFSET 9 LIMIT 1""", (patient_id,)).fetchone()[0])
+        if wait:
+            raise ApiError(429, "locked", retry_after_minutes=wait)
         if born[0] == body.date_of_birth:
             return {"verified": True}
         db.execute("INSERT INTO verification_failures(patient_id) VALUES (%s)", (patient_id,))
-        return {"verified": False, "attempts_left": 2 - failures}
+        return {"verified": False, "attempts_left": min(2 - failures, 9 - today)}
+
+
+class Identify(BaseModel):
+    phone: str
+    date_of_birth: date
+
+
+@api.post("/patients/identify")
+def identify(body: Identify):
+    """Who has this mobile number and this date of birth? The answer, the limits and the work are the same for a number
+    nobody has and for a wrong date on one that is taken, so neither can be told from the other."""
+    phone = phone_digits(body.phone)
+    if len(phone) != 10:
+        raise ApiError(422, "invalid_phone")
+    source = his.active()
+    seen = source.patients_by_phone(phone) if source else ()
+    number = hashlib.sha256(phone.encode()).hexdigest()
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 8120))", (number,))
+        for row in seen:
+            his.keep_patient(db, source, row)
+        recent, today, tenth = db.execute("""SELECT count(*) FILTER (WHERE at>now()-interval '15 minutes'), count(*),
+            (SELECT ceil(extract(epoch FROM at+interval '24 hours'-now())/60)::int FROM phone_failures
+             WHERE phone=%s AND at>now()-interval '24 hours' ORDER BY at DESC OFFSET 9 LIMIT 1)
+            FROM phone_failures WHERE phone=%s AND at>now()-interval '24 hours'""", (number, number)).fetchone()
+        if recent >= 3 or today >= 10:
+            raise ApiError(429, "locked", retry_after_minutes=max(15 if recent >= 3 else 0, tenth or 0))
+        rows = db.execute("""SELECT id, split_part(full_name,' ',1) FROM patients WHERE phone=%s AND date_of_birth=%s
+            ORDER BY id""", (phone, body.date_of_birth)).fetchall()
+        if not rows:
+            db.execute("DELETE FROM phone_failures WHERE at<now()-interval '2 days'")
+            db.execute("INSERT INTO phone_failures(phone) VALUES (%s)", (number,))
+    return {"patients": [{"id": i, "first_name": n} for i, n in rows]}
 
 
 class NewPatient(BaseModel):
@@ -669,6 +718,7 @@ class NewPatient(BaseModel):
 def new_patient(body: NewPatient, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
         def write():
+            new_records_allowed(db, body.phone)
             patient_id, mrn, created = register(db, body.full_name, body.date_of_birth, body.phone, body.sex,
                                                 body.language, "voice reception")
             return (201 if created else 200), {"id": patient_id, "mrn": mrn, "created": created}
@@ -827,8 +877,15 @@ class Message(BaseModel):
 def message(body: Message, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
         def write():
-            if not db.execute("SELECT 1 FROM patients WHERE id=%s", (body.patient_id,)).fetchone():
+            # The row lock makes parallel requests count one another's codes.
+            if not db.execute("SELECT 1 FROM patients WHERE id=%s FOR UPDATE", (body.patient_id,)).fetchone():
                 raise ApiError(404, "unknown_patient")
+            if body.kind == "verification":
+                hour, today = db.execute("""SELECT count(*) FILTER (WHERE created_at>now()-interval '1 hour'), count(*)
+                    FROM messages WHERE patient_id=%s AND kind='verification' AND created_at>now()-interval '24 hours'""",
+                    (body.patient_id,)).fetchone()
+                if hour >= 5 or today >= 12:
+                    raise ApiError(429, "too_many_codes")
             made = send(db, body.patient_id, body.kind, body.body, "voice reception")
             # "sent" is kept for older clients; it means accepted for sending. Delivery is reported by the gateway.
             return 201, {"sent": True, "patient_id": body.patient_id, "message_id": made, "status": "queued"}

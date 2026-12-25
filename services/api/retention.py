@@ -12,6 +12,8 @@ import logging
 
 import psycopg
 
+import leader
+
 REMOVED = "Removed after the retention period."
 
 
@@ -33,6 +35,8 @@ def sweep(db, keep_days=None):
             resolution = CASE WHEN resolution IS NULL THEN NULL ELSE %s END WHERE call_id = ANY(%s)""",
                    (REMOVED, REMOVED, old))
         db.execute("UPDATE calls SET welcome = NULL, resume_request = NULL, intake_alias = '', relations = '{}' WHERE id = ANY(%s)", (old,))
+        db.execute("DELETE FROM call_control WHERE call_id = ANY(%s)", (old,))      # its events go with it
+        db.execute("DELETE FROM control_checks WHERE call_id = ANY(%s)", (old,))
     # Expire short-lived identity material independently of transcript retention.
     # A caller who hung up before staff answered still has to be rung: only their number stays, for a day at most.
     waiting = """EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.ended_at > now()-interval '1 day'
@@ -55,11 +59,15 @@ async def worker():
     while True:
         try:
             await asyncio.to_thread(run)
+            leader.passed(worker)
         except psycopg.Error:
             logging.warning("Retention sweep failed. Retrying in five minutes")
             await asyncio.sleep(300)
             continue
         await asyncio.sleep(6 * 3600)
+
+
+worker.every = 6 * 3600
 
 
 def run():

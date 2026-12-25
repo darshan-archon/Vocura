@@ -9,11 +9,15 @@ connection, PostgreSQL drops the lock and another process takes over within RETR
 Between the leader's database connection dying and the leader noticing (up to CHECK seconds), a new leader may start:
 every job is written to tolerate that (row locks with SKIP LOCKED, idempotency keys at the hospital, one-row-per-event
 guards), so the cost is a little repeated work, not a repeated message.
+
+A job that hangs raises nothing, so it is watched by its passes: it sets `job.every` (seconds between passes) and calls
+passed(job) after each completed one. since() says how long ago that was, for a health page.
 """
 import asyncio
 import logging
 import os
 import socket
+import time
 
 import psycopg
 
@@ -22,6 +26,35 @@ RETRY = float(os.environ.get("LEADER_RETRY_SECONDS", "10"))
 CHECK = float(os.environ.get("LEADER_CHECK_SECONDS", "5"))
 state = {"leading": False, "since": None, "process": f"{socket.gethostname()}:{os.getpid()}"}
 log = logging.getLogger(__name__)
+STALE = 5       # intervals without a completed pass before it is logged
+GRACE = 60      # never sooner than this: one pass of a two-second job may wait on several slow services
+last = {}       # watched job -> when it last completed a pass (or when this process began to lead)
+late = set()    # already logged, until it completes a pass again
+
+
+def name(job):
+    return f"{job.__module__}.{job.__name__}"
+
+
+def passed(job):
+    last[name(job)] = time.monotonic()
+    late.discard(name(job))
+
+
+def since():
+    """{job: seconds since its last completed pass}; empty in a process that does not lead."""
+    now = time.monotonic()
+    return {job: round(now - at) for job, at in last.items()}
+
+
+def watch(jobs, tasks):
+    for job, task in zip(jobs, tasks):
+        key, every = name(job), getattr(job, "every", None)
+        if task.done() and not task.cancelled() and task.exception() is None:
+            last.pop(key, None)     # a disabled job that has ended is not late
+        elif every and key in last and key not in late and time.monotonic() - last[key] > max(STALE * every, GRACE):
+            late.add(key)
+            log.error("Background job %s has not completed a pass for %s seconds", key, round(time.monotonic() - last[key]))
 
 
 async def hold_and_run(jobs, connect=psycopg.AsyncConnection.connect):
@@ -39,6 +72,9 @@ async def hold_and_run(jobs, connect=psycopg.AsyncConnection.connect):
             return False
         state.update(leading=True, since=asyncio.get_running_loop().time())
         log.info("This API process runs the background jobs")
+        for job in jobs:
+            if getattr(job, "every", None):
+                passed(job)
         tasks = [asyncio.create_task(job()) for job in jobs]
         try:
             # Disabled jobs can exit normally. Restart crashed jobs independently.
@@ -50,6 +86,7 @@ async def hold_and_run(jobs, connect=psycopg.AsyncConnection.connect):
                         log.error("Restarting failed background job %s.%s", job.__module__, job.__name__)
                         state["restarts"] = state.get("restarts", 0) + 1
                         tasks[index] = asyncio.create_task(job())
+                watch(jobs, tasks)
                 try:
                     await conn.execute("SELECT 1")
                 except psycopg.Error:
@@ -60,6 +97,8 @@ async def hold_and_run(jobs, connect=psycopg.AsyncConnection.connect):
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             state.update(leading=False, since=None)
+            last.clear()
+            late.clear()
         return True
     finally:
         await conn.close()

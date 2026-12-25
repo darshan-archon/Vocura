@@ -266,7 +266,25 @@ LANGUAGE = re.compile(
     r"(?: please| प्लीज| प्लीज़| प्लीस)?")
 
 
+# The same asked in any order ("Hindi mein baat kar sakte hain?", "क्या आप हिंदी बोल सकते हैं"): one language, a word for
+# speaking, and nothing else at all. A doctor, a name or a symptom in the sentence makes it something other than this request.
+SPEAKING = frozenset("speak talk talking baat bolo boliye bol bolna bolte bataiye batao samjhao jawab बात बोल बोलो बोलिए बोलना बोलते बताइए बताओ समझाओ जवाब".split())
+AROUND_A_LANGUAGE = SPEAKING | frozenset("""can could you we i please in to me with let's let us would like want kya aap tum hum main mujhe mujhse humse mein me kar karo kariye kijiye
+    sakte sakti sakta hain hai ho dijiye do de dein ji zara na chahta chahti hoon hun hu क्या आप तुम हम मैं मुझे मुझसे हमसे में मे कर करो करिए कीजिए करें सकते सकती सकता हैं है हो
+    दीजिए दो दें जी ज़रा जरा ना चाहता चाहती हूँ हूं""".split())
+LANGUAGES = {"hindi": "hi-IN", "हिंदी": "hi-IN", "हिन्दी": "hi-IN", "english": "en-IN", "इंग्लिश": "en-IN", "अंग्रेज़ी": "en-IN", "अंग्रेजी": "en-IN"}
+
+
+def asks_to_speak(text):
+    words = text.split()
+    named = {LANGUAGES[w] for w in words if w in LANGUAGES}
+    return (next(iter(named)) if len(named) == 1 and len(words) <= 12 and SPEAKING & set(words)
+            and all(w in LANGUAGES or w in AROUND_A_LANGUAGE for w in words) else None)
+
+
 def language_request(text):
+    if found := asks_to_speak(text):
+        return found
     match = LANGUAGE.fullmatch(re.sub(r" (mein|me|में) (?:explain|समझा) (?:karo|do|करो|दो)$", r" \1 batao", text))
     if not match or text == match["lang"]:
         return None

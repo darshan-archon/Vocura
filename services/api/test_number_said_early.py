@@ -26,7 +26,7 @@ class NumberSaidEarly(ConnectedCase):
     def test_with_the_request(self):
         reply = self.turn("My number is 9876502201, I need to see an eye doctor")
         self.assertIn("9 8 7 6 5, 0 2 2 0 1", reply)
-        self.assertIn("full name", self.turn("yes"))
+        self.assertIn("date of birth", self.turn("yes"))
 
     def test_as_the_answer_to_an_offer_to_book(self):
         self.assertIn("?", self.turn("Is Dr Neha Shah free tomorrow?"))
@@ -38,7 +38,7 @@ class NumberSaidEarly(ConnectedCase):
         reply = self.turn("my number is 9876502209 and is there parking?")
         self.assertIn("arking", reply)
         self.assertIn("9 8 7 6 5, 0 2 2 0 9", reply)
-        self.assertIn("full name", self.turn("yes"))
+        self.assertIn("date of birth", self.turn("yes"))
 
     def test_nothing_else_said_with_it_is_dropped(self):
         self.assertEqual(hospital_desk.without_number("my number is 9876502213, he took 20 pills and is there parking?"),

@@ -18,6 +18,7 @@ REASONS = {
     "Safety screening unavailable": 2, "Audio check unanswered": 2, "Unclear response to audio check": 2,
     "Repeated unclear speech": 2, "Needs staff assistance": 2,
     "Caller requested staff": 4, "Voice booking switched off": 4, "Another visit wanted after several were booked": 4,
+    "Confirmation needs staff": 4,
     "Booking for someone else needs permission": 4, "Patient verification failed": 4,
     "Patient verification needs staff assistance": 4, "Patient verification requested": 4, "Patient identity correction": 4,
     "Existing patient record lookup requested": 4, "Existing registration needs verification": 4, "Patient record review requested": 4,

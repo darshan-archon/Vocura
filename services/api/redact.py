@@ -8,7 +8,7 @@ patient numbers (MRN) and booking references stay, because staff need them to fi
 """
 import re
 
-from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, MONTHS, NOT_TEN, PARTIAL_PHONE
+from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, MONTHS, NEW_OR_NOT, NOT_TEN, PARTIAL_PHONE
 from hospital_desk import PHONE_WORDS, SPEAK_PHONE, TYPE_PHONE, WAIT_FOR_DIGITS
 from returning import VERIFY
 
@@ -17,7 +17,7 @@ DEVANAGARI = str.maketrans("०१२३४५६७८९", "0123456789")
 DIGIT_WORDS = frozenset("""zero oh o one two three four five six seven eight nine double triple
     शून्य एक दो तीन चार पांच पाँच छह छः सात आठ नौ""".split())
 PHONE_PROMPTS = (ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN)
-DOB_PROMPTS = (ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR)
+DOB_PROMPTS = (ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, NEW_OR_NOT)      # to the last one they may answer with another date
 CODE_PROMPTS = (ASK_CODE, VERIFY)
 
 MONTH = "|".join(sorted((re.escape(m) for m in MONTHS), key=len, reverse=True))

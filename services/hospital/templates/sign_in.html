@@ -7,6 +7,7 @@
     <h1>Staff sign in</h1>
     <label>Staff ID <input name="username" autocomplete="username" required autofocus></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" {% if not no_password %}required{% endif %}></label>
+    {% if locked %}<p class="error" role="alert">Too many wrong passwords for this staff ID. Try again in 15 minutes.</p>{% endif %}
     {% if failed %}<p class="error" role="alert">That staff ID and password do not match.</p>{% endif %}
     {% if no_password %}<p class="note">Local testing: any staff ID signs in without a password.</p>
     {% elif not configured %}<p class="note">Sign-in is not configured. Set the reception login in <code>.env</code>.</p>{% endif %}

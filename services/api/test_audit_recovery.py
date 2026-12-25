@@ -144,9 +144,11 @@ class SafetyOrderTests(ReceptionApiCase):
         made = self.client.post("/api/calls",json={}).json()
         self.call = made["call"]
         self.turn("I cannot breathe")
+        transfer = lambda: self.client.post(f"/api/calls/{self.call}/transfer",json={"secret":made["close_secret"]}).status_code
         self.db.execute("UPDATE calls SET opened_at=now()-interval '16 minutes' WHERE id=%s",(self.call,))
-        self.assertEqual(self.client.post(f"/api/calls/{self.call}/transfer",
-            json={"secret":made["close_secret"]}).status_code,404)
+        self.assertEqual(transfer(),200)       # somebody was called for them: the usual quarter of an hour does not cut that off
+        self.db.execute("UPDATE calls SET opened_at=now()-interval '121 minutes' WHERE id=%s",(self.call,))
+        self.assertEqual(transfer(),404)
         self.assertFalse(self.packet()["canAccept"])
         self.assertEqual(self.client.post(f"/api/staff/handoffs/{self.call}/accept",
             auth=(os.environ["RECEPTION_LOGIN"],os.environ["RECEPTION_PASSWORD"])).status_code,409)

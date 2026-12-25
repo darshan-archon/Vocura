@@ -113,7 +113,7 @@ In Hindi: "मुझे अपना अपॉइंटमेंट बदलन
 | "Is there an ATM?" | Says it cannot confirm that in the approved guide, and offers staff. It does not guess. The question then shows on *Calls* under *Questions Vocura could not answer*. |
 | "How much paracetamol should I give my son?" | No dose. Says it cannot give medical advice and asks staff to help. |
 | A family number: 61743 31818 | "There is more than one patient on this number. Who is the appointment for?" It never reads the names on file. Asha Desai, born 3 May 1971, is one of them. |
-| "What is my bill status?": Gaurav Malhotra, 75511 10613, born 18 August 1947 | It texts a six-digit code to the number on the record (see *Messages*) and asks for it before saying anything about the bill. |
+| "What is my bill status?": Gaurav Malhotra, 75511 10613, born 18 August 1947 | It texts a six-digit code to the number on the record (see *Messages*; needs `DEMO_SHOW_CODES=1` in `.env`) and asks for it before saying anything about the bill. |
 | "How many people are ahead of me?" | After the number and date of birth, for a patient marked *Waiting* on *Appointments*: their token number and how many are ahead for that doctor. Before check-in it says so and sends them to reception. |
 | "Your parking guard shouted at my son." then "Yes please." | It says sorry and offers to pass it to staff. On yes it asks for a number, reads it back, and the message appears on the staff home under *Call back*. Thanks for a doctor go there too, without asking for a number. A lost wallet or umbrella works the same way. |
 | A wrong date of birth three times | "I could not verify the patient" and the call goes to staff. |

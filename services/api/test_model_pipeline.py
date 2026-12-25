@@ -57,16 +57,17 @@ class ModelOutsideTransactionTests(ReceptionApiCase):
         reply = self.turn("I have severe chest pain and cannot breathe")
         self.assertIn("112", reply)
 
-    def test_after_a_hospital_write_the_model_is_asked_in_place(self):
+    def test_after_a_hospital_write_the_model_is_not_asked_at_all(self):
+        """The turn may not run again, and the call may not stay locked while the model thinks."""
         fetched = {}
         ready = model_memory.ready.set(fetched)
         wrote = hospital_link.wrote.set(True)
         try:
-            answer = model_memory.ask(self.db, "intent", "a new sentence for memory", lambda: "other")
+            with self.assertRaises(model_gate.Busy):
+                model_memory.ask(self.db, "intent", "a new sentence for memory", lambda: self.fail("asked while locked"))
         finally:
             hospital_link.wrote.reset(wrote)
             model_memory.ready.reset(ready)
-        self.assertEqual(answer, "other")
 
     def test_without_a_hospital_write_the_turn_is_asked_to_step_out(self):
         ready = model_memory.ready.set({})

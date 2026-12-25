@@ -2,6 +2,8 @@
 
 Invented sentences, each used as the first thing said on its own typed call. `blind_a.json` was used for tuning. `blind_b.json` was
 written by a helper that never saw the code. It was run once, before a few last small changes, and is no longer unseen.
+`blind_c.json` (25 December: 70 urgent, 40 clinical, 80 ordinary) was written before the change it tests was measured, and its first run
+is in `docs/HARDENING_REPORT.md`. Two rules were then added because of it, so it is no longer unseen either.
 `common.json` holds everyday requests and `longs.json` long ordinary ones.
 
 | Set | Result, 23 December 2026 |

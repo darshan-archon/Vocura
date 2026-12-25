@@ -7,9 +7,10 @@ from unittest.mock import Mock, patch
 import pieces
 
 
-def look(before, text, previous="", answer="now"):
+def look(before, text, previous="", answer="now", concerns=()):
     ask = Mock(return_value=answer)
-    with patch.object(pieces, "said_before", return_value=before), patch.object(pieces, "only_when", return_value=False):
+    with patch.object(pieces, "said_before", return_value=(before, list(concerns))), patch.object(pieces, "only_when", return_value=False), \
+            patch.object(pieces.orchestrator, "every_word_known", side_effect=lambda db, said: "parking" in said):
         return pieces.look(None, SimpleNamespace(call_id="c", text=text), previous, ask), ask
 
 
@@ -38,6 +39,18 @@ class Pieces(TestCase):
     def test_a_prescribed_dose_is_not_an_overdose(self):
         for before, text in (("My father took his tablets", "ten a day"), ("he takes tablets for sugar", "five"), ("I took my tablets", "two")):
             self.assertNotEqual(look([before], text, answer="later")[0], "tablets", text)
+
+    def test_a_health_matter_stays_open_for_the_whole_call(self):
+        found, ask = look(["is there parking", "the fee please"], "he won't wake up", concerns=["my son had a fall"])
+        self.assertEqual(found, "pieces")
+        ask.assert_called_once_with("my son had a fall. the fee please. he won't wake up")
+        found, ask = look([], "is there parking", concerns=["my son had a fall"])       # nothing in it can add to that
+        self.assertEqual(found, "")
+        ask.assert_not_called()
+
+    def test_tablets_taken_early_in_the_call(self):
+        self.assertEqual(look([], "the bottle is empty", concerns=["he took his tablets"])[0], "tablets")
+        self.assertNotEqual(look([], "five", concerns=["he took his tablets"], answer="later")[0], "tablets")
 
     def test_yes_means_what_was_asked(self):
         self.assertEqual(look([], "yes", "Thank you. Is he breathing with difficulty?")[0], "yes_to_danger")

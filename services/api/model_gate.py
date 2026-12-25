@@ -157,16 +157,20 @@ class Places:
 class Breaker:
     """Counts failures in a row; open means fail fast until the cool-down ends, then one trial request."""
 
-    def __init__(self):
+    def __init__(self, seconds=None):
+        self.seconds = seconds      # None: the model's own setting
         self.lock = threading.Lock()
         self.failures, self.opened_at, self.trial = 0, None, False
         self.opens = 0
+
+    def cool_down(self):
+        return BREAKER_SECONDS if self.seconds is None else self.seconds
 
     def allow(self):
         with self.lock:
             if self.opened_at is None:
                 return True
-            if time.monotonic() - self.opened_at < BREAKER_SECONDS or self.trial:
+            if time.monotonic() - self.opened_at < self.cool_down() or self.trial:
                 return False
             self.trial = True  # half open: exactly one request tries
             return True
@@ -192,7 +196,7 @@ class Breaker:
         with self.lock:
             if self.opened_at is None:
                 return "closed"
-            return "trial" if self.trial or time.monotonic() - self.opened_at >= BREAKER_SECONDS else "open"
+            return "trial" if self.trial or time.monotonic() - self.opened_at >= self.cool_down() else "open"
 
 
 PLACES = Places(max(1, int(os.environ.get("MODEL_CONCURRENCY", "1"))))

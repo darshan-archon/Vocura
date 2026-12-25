@@ -180,6 +180,7 @@ class BookingOutcomeTests(Outcomes):
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (second,))
         self.db.execute("""UPDATE calls SET offered=a.offered,offer_expires_at=a.offer_expires_at
             FROM calls a WHERE a.id=%s AND calls.id=%s""", (self.call, second))
+        self.assertIn("Say yes confirm to book", self.post("repeat that", uuid4(), second).json()["reply"])     # a time nobody read out cannot be agreed to
         shared = uuid4()
         before = self.messages()
         keys = {self.call: shared, second: shared}

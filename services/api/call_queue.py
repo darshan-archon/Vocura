@@ -55,9 +55,9 @@ def tidy(db):
 
 def busy(db):
     """(lines in use, conversations started in the last minute). Callers still in line hold no line."""
-    return db.execute("""SELECT count(*) FILTER (WHERE c.closed_at IS NULL),
+    return db.execute("""SELECT count(*) FILTER (WHERE call_live(c)),
             count(*) FILTER (WHERE c.opened_at > now() - interval '1 minute') FROM calls c
-        WHERE c.opened_at > now() - interval '15 minutes'
+        WHERE c.opened_at > now() - interval '2 hours'
           AND NOT EXISTS (SELECT 1 FROM call_queue q WHERE q.call_id = c.id AND q.state = 'waiting')""").fetchone()
 
 
@@ -119,8 +119,7 @@ def check(db, call):
     state = db.execute("SELECT state FROM call_queue WHERE call_id=%s", (call,)).fetchone()[0]
     if state == "admitted":
         # The queue row survives hang-up. Recheck the lifetime before reissuing a grant.
-        if not db.execute("""SELECT 1 FROM calls WHERE id=%s AND closed_at IS NULL
-                AND opened_at > now()-interval '15 minutes' FOR UPDATE""", (call,)).fetchone():
+        if not db.execute("""SELECT 1 FROM calls c WHERE id=%s AND call_live(c) FOR UPDATE""", (call,)).fetchone():
             return {"ended": True, "reason": "closed"}
         return {"admitted": True}
     if state == "waiting":

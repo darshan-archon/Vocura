@@ -38,6 +38,7 @@ VERSIONS = {"dialogue": "dialogue-v3", "intent": "intent-v5" if os.getenv("VOCUR
 HEALTH = ("staff", "clinical", "now", "maybe")
 AGREE = 2
 
+closed = contextvars.ContextVar("model_closed", default=False)      # main.run_turn: no more questions in this turn
 decided = contextvars.ContextVar("decided_by", default="rules")
 # Answers already counted in this pass of a turn: one inference is one vote, however many readers ask for it.
 counted = contextvars.ContextVar("model_counted", default=None)
@@ -160,7 +161,10 @@ def recall(db, purpose, digest):
         return None, True
     if agreed < AGREE:
         return None, False
-    db.execute("UPDATE model_memory SET hits=hits+1, used_at=now() WHERE purpose=%s AND key=%s", (purpose, digest))
+    # A turn keeps its rows until it is saved, and everybody who asks for the visiting hours shares this one. The count is
+    # only for the statistics, so whoever finds the row in use leaves it: no caller may wait for another call's turn.
+    db.execute("""UPDATE model_memory SET hits=hits+1, used_at=now() WHERE (purpose, key) IN
+        (SELECT purpose, key FROM model_memory WHERE purpose=%s AND key=%s FOR UPDATE SKIP LOCKED)""", (purpose, digest))
     return answer, False
 
 
@@ -181,8 +185,10 @@ def ask(db, purpose, text, model, evidence=None):
         # A conversational answer belongs to this single turn. No retention,
         # replay across calls, or shared inference based on another caller.
         fetched = ready.get()
-        if fetched is None or deferral_unsafe():
+        if fetched is None:
             return model()
+        if (purpose, digest) not in fetched and (closed.get() or deferral_unsafe()):
+            raise model_gate.Busy("Not asked while the call is locked")
         if (purpose, digest) not in fetched:
             raise NeedModel(purpose, digest, model)
         answer = fetched[purpose, digest]
@@ -205,8 +211,10 @@ def ask(db, purpose, text, model, evidence=None):
         dialogue_state.step(purpose, "memory")
         decided.set("memory")
         return known
-    elif fetched is None or deferral_unsafe():
+    elif fetched is None:
         answer = model()
+    elif closed.get() or deferral_unsafe():
+        raise model_gate.Busy("Not asked while the call is locked")
     else:
         # Stricter than the persistent key: even punctuation differences must not
         # join. Only the stateless intent label can be shared, never a passage,

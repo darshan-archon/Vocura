@@ -269,7 +269,7 @@ class Calls(ConnectedCase):
 
     def test_answering_the_question_itself_after_can_you_hear_me(self):
         # two callers in a noisy room answered with the date of birth and with "Yes please. Book it." and got staff instead
-        for said in ("I want to see Dr Neha Shah", "9876502207", "yes", "Sunita Sharma", "yes"):
+        for said in ("I want to see Dr Neha Shah", "9876502207", "yes", "new patient", "Sunita Sharma", "yes"):
             self.turn(said)
         self.can_you_hear_me()
         self.assertIn("Dr Neha Shah", self.turn("5th of March 1960"))
@@ -300,7 +300,7 @@ class Calls(ConnectedCase):
         self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0], "Urgency or distress")
 
     def test_a_yes_heard_with_noise_keeps_the_name(self):
-        for said in ("I want to see Dr Neha Shah", "9876502203", "yes", "Sunita Sharma"):
+        for said in ("I want to see Dr Neha Shah", "9876502203", "yes", "new patient", "Sunita Sharma"):
             self.turn(said)
         self.assertIn("date of birth", self.turn("Haan. Dermatology."))
         self.assertEqual(hospital_desk.session(self.db, self.call)[5], "Sunita Sharma")

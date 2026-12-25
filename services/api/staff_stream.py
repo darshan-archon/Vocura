@@ -1,10 +1,10 @@
 """Staff dashboard stream: resumable frames over two commit-ordered sequences, and the per-call timeline.
 
 Cursor (SSE `id:`, Last-Event-ID header, or ?after=) is "b<n>.e<m>": n is the last booking_updates.seq and m the last
-call_events.seq already delivered. They are separate sequences, so one number cannot cover both; each frame's id is
-the cursor *after* that frame, so resuming from any frame id replays exactly the frames after it. Both tables take
-advisory lock 870042 on write, so seq order is commit order: every row <= max(seq) is already committed, which is why
-the cursor can safely jump to max(seq) once a batch is drained. A cursor that is malformed, ahead of the head of either
+call_events.pos already delivered. They are separate sequences, so one number cannot cover both; each frame's id is
+the cursor *after* that frame, so resuming from any frame id replays exactly the frames after it. Both numbers are given
+under advisory lock 870042 as a transaction commits, so their order is commit order: every row up to the highest is
+already committed, which is why the cursor can safely jump to the highest once a batch is drained. A cursor that is malformed, ahead of the head of either
 sequence, or more than WINDOW behind it gets one `stream.reset` frame (carrying the current cursor) and the stream ends:
 the client reconnects without a cursor and receives a fresh snapshot."""
 import asyncio
@@ -50,7 +50,7 @@ def visible_detail(kind, data):
 
 
 def visible(row):
-    seq, call, kind, at, data = row
+    seq, call, kind, at, data = row[:5]
     return {"seq": seq, "call": str(call), "kind": kind, "at": at.isoformat(), "detail": visible_detail(kind, data)}
 
 
@@ -82,7 +82,7 @@ def booking_rows(db, refs):
 
 def call_frames(rows, booking, end):
     """Call frames; the last carries `end` (the drained position), earlier ones their own seq."""
-    return [("call", cursor_id(booking, end if i == len(rows) - 1 else row[0]), visible(row))
+    return [("call", cursor_id(booking, end if i == len(rows) - 1 else row[5]), visible(row))
             for i, row in enumerate(rows)]
 
 
@@ -91,13 +91,13 @@ def staff_frames(db, cursor):
 
     A frame with data None is an id-only frame: it moves the browser's Last-Event-ID without dispatching."""
     head = (db.execute("SELECT coalesce(max(seq),0) FROM booking_updates").fetchone()[0],
-            db.execute("SELECT coalesce(max(seq),0) FROM call_events").fetchone()[0])
+            db.execute("SELECT coalesce(max(pos),0) FROM call_events").fetchone()[0])
     kinds = list(SHOWN)
     if cursor is None:
         refs = [ref for (ref,) in db.execute("SELECT ref FROM events ORDER BY seq DESC LIMIT 100").fetchall()]
-        rows = db.execute("""SELECT seq,call_id,kind,at,data FROM call_events WHERE seq<=%s AND kind=ANY(%s)
-            ORDER BY seq DESC LIMIT %s""", (head[1], kinds, BACKLOG)).fetchall()[::-1]
-        start = rows[0][0] - 1 if rows else head[1]
+        rows = db.execute("""SELECT seq,call_id,kind,at,data,pos FROM call_events WHERE pos<=%s AND kind=ANY(%s)
+            ORDER BY pos DESC LIMIT %s""", (head[1], kinds, BACKLOG)).fetchall()[::-1]
+        start = rows[0][5] - 1 if rows else head[1]
         return ([(None, cursor_id(head[0], start), booking_rows(db, refs))] + call_frames(rows, head[0], head[1]),
                 cursor_id(*head))
     have = parse(cursor)
@@ -105,11 +105,11 @@ def staff_frames(db, cursor):
         return [("stream.reset", None, {"cursor": cursor_id(*head)})], None
     changes = db.execute("SELECT seq,ref FROM booking_updates WHERE seq>%s AND seq<=%s ORDER BY seq LIMIT %s",
                          (have[0], head[0], BATCH)).fetchall()
-    rows = db.execute("""SELECT seq,call_id,kind,at,data FROM call_events WHERE seq>%s AND seq<=%s AND kind=ANY(%s)
-        ORDER BY seq LIMIT %s""", (have[1], head[1], kinds, BATCH)).fetchall()
+    rows = db.execute("""SELECT seq,call_id,kind,at,data,pos FROM call_events WHERE pos>%s AND pos<=%s AND kind=ANY(%s)
+        ORDER BY pos LIMIT %s""", (have[1], head[1], kinds, BATCH)).fetchall()
     # A short batch drained its range, so move to the head; a full one resumes after its last row.
     booking = changes[-1][0] if len(changes) == BATCH else head[0]
-    call = rows[-1][0] if len(rows) == BATCH else head[1]
+    call = rows[-1][5] if len(rows) == BATCH else head[1]
     frames = []
     if changes:
         refs = list(dict.fromkeys(ref for _, ref in changes))

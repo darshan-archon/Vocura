@@ -23,6 +23,9 @@ def create(db, username, role, password):
 
 
 def bootstrap(db):
+    # SERVICE_TOKEN lets its holder act as the voice worker and keys every code digest: no guessable one outside development.
+    if os.environ.get("VOCURA_ENV", "development") != "development" and len(os.environ.get("SERVICE_TOKEN", "")) < 16:
+        raise RuntimeError("SERVICE_TOKEN must be at least 16 characters")
     # Two named desk logins from the environment. There is one desk role, so both get the same rights.
     if os.environ["RECEPTION_LOGIN"].strip() == os.environ["SUPERVISOR_LOGIN"].strip():
         raise RuntimeError("Use two distinct named desk logins")
@@ -31,29 +34,33 @@ def bootstrap(db):
 
 
 LOCK_AFTER = 5  # wrong passwords for one account name within LOCK_WINDOW, then it is locked for the rest of it
+LOCK_ALL_AFTER = 50     # and this many from everywhere together, for guesses spread over many addresses
 LOCK_WINDOW = "15 minutes"
 LOCKED = "locked"
 
 
-def authenticate(username, password):
+def authenticate(username, password, address=""):
     """The account, None for a wrong name or password, or LOCKED after too many wrong passwords.
 
-    Counted per account name, known or not, so a locked answer says nothing about which names exist. A correct
-    password clears the count. While locked, even the right password is refused until the window has passed."""
+    Counted per account name, known or not, so a locked answer says nothing about which names exist, and per address, so
+    that somebody elsewhere who knows a name cannot keep its owner out. A correct password clears that address's count. While locked, even the right password is refused until the window has passed."""
     with psycopg.connect() as db:
-        failures = db.execute("""SELECT count(*) FROM sign_in_failures
-            WHERE username=%s AND at > now() - %s::interval""", (username, LOCK_WINDOW)).fetchone()[0]
-        if failures >= LOCK_AFTER:
+        # Parallel guesses must queue here, or they all read the count before any of them adds to it.
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (username,))
+        address = address or ""
+        failures, everywhere = db.execute("""SELECT count(*) FILTER (WHERE address=%s), count(*) FROM sign_in_failures
+            WHERE username=%s AND at > now() - %s::interval""", (address, username, LOCK_WINDOW)).fetchone()
+        if failures >= LOCK_AFTER or everywhere >= LOCK_ALL_AFTER:
             return LOCKED
         row = db.execute("SELECT role,salt,password_hash FROM staff_accounts WHERE username=%s AND active",
                          (username,)).fetchone()
         actual = password_hash(password, row[1] if row else bytes(16))
         if row and hmac.compare_digest(actual, row[2]):
             if failures:
-                db.execute("DELETE FROM sign_in_failures WHERE username=%s", (username,))
+                db.execute("DELETE FROM sign_in_failures WHERE username=%s AND address=%s", (username, address))
             return {"username": username, "role": row[0]}
         db.execute("DELETE FROM sign_in_failures WHERE at < now() - interval '1 day'")
-        db.execute("INSERT INTO sign_in_failures(username) VALUES (%s)", (username[:120],))
+        db.execute("INSERT INTO sign_in_failures(username,address) VALUES (%s,%s)", (username[:120], address))
 
 
 if __name__ == "__main__":

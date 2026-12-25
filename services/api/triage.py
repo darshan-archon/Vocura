@@ -14,6 +14,7 @@ from livekit import api
 from livekit.api.twirp_client import TwirpErrorCode
 
 import audit
+import leader
 
 
 TIMEOUT_SECONDS = max(5, int(os.getenv("STAFF_JOIN_SECONDS", "90")))
@@ -241,6 +242,10 @@ async def monitor():
         while True:
             try:
                 await refresh(livekit)
+                leader.passed(monitor)
             except (psycopg.Error, aiohttp.ClientError, TimeoutError):
                 logging.exception("Unable to refresh triage assignments")
             await asyncio.sleep(1)
+
+
+monitor.every = 1

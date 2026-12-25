@@ -73,10 +73,11 @@ class NextVisitTests(ConnectedCase):
         """Then her son, new to the hospital, on the same number with Dr Anil Rao."""
         self.assertIn("just say same number", self.say("also book my son with Dr Anil Rao"))
         self.assertIn("just booked is for Asha", self.say("same number"))
-        self.assertIn("full name", self.say("no, my son"))
+        self.assertIn("date of birth", self.say("no, my son"))
+        self.assertIn("new to the hospital", self.say("3 March 2016"))
+        self.assertIn("full name", self.say("yes"))
         self.say("Rohan Verma")
-        self.assertIn("date of birth", self.say("yes"))
-        self.assertIn("Dr Anil Rao", self.say("3 March 2016"))
+        self.assertIn("Dr Anil Rao", self.say("yes"))
 
     def both(self):
         self.first()
@@ -106,12 +107,11 @@ class NextVisitTests(ConnectedCase):
     def test_a_son_already_on_the_number_is_still_checked(self):
         rohan = self.hospital.register("Rohan Verma", "2016-03-03", self.phone)
         self.new_call(patient=False)
-        for text in ("Book an appointment with Dr Neha Shah", self.phone, "yes", "Asha", "2 April 1985", "yes confirm"):
+        for text in ("Book an appointment with Dr Neha Shah", self.phone, "yes", "2 April 1985", "yes confirm"):
             said = self.say(text)
         self.assertIn("is confirmed", said)
         self.say("also book my son with Dr Anil Rao")
-        self.assertIn("first name", self.say("same number"))
-        self.assertIn("date of birth", self.say("Rohan"))
+        self.assertIn("date of birth", self.say("same number"))
         self.assertNotIn("Shall I book", self.say("4 April 2015"))      # the wrong date opens nothing
         self.assertIn("Dr Anil Rao", self.say("3 March 2016"))
         self.assertIn("is confirmed", self.say("yes confirm"))
@@ -131,7 +131,7 @@ class NextVisitTests(ConnectedCase):
 
     def test_in_hindi(self):
         self.first("hi-IN")
-        for text in ("मेरे बेटे को भी दिखाना है, डॉ अनिल राव को", "वही नंबर", "नहीं, मेरे बेटे के लिए", "Rohan Verma", "हाँ", "3 मार्च 2016"):
+        for text in ("मेरे बेटे को भी दिखाना है, डॉ अनिल राव को", "वही नंबर", "नहीं, मेरे बेटे के लिए", "3 मार्च 2016", "हाँ", "Rohan Verma", "हाँ"):
             self.say(text)
         self.say("हाँ, बुक कर दीजिए")
         self.assertEqual(self.visits(), [(self.asha, 3), (max(self.hospital.patients), 1)])

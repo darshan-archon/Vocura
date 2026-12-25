@@ -169,7 +169,7 @@ AGREES = re.compile(r"\b(?:yes|yeah|yep|yup|ya|sure|ok|okay|fine|good|great|perf
                     r"हाँ|हां|जी|ठीक|सही|यही|कर दीजिए|कर दो", re.I)
 HEDGES = re.compile(r"\b(?:but|if|unless|other|another|later|earlier|sooner|instead|change|different|wait|think|check|ask|"
                     r"maybe|before|after|first|how|what|which|when|who|where|already|enough|keep|hold|call back|ring back|"
-                    r"expensive|costly|early|late|somebody|someone|else|phir|fir|soch\w*|pooch\w*|puch\w*|baad)\b|"
+                    r"expensive|costly|early|late|back|somebody|someone|else|phir|fir|soch\w*|pooch\w*|puch\w*|baad)\b|"
                     r"\?|लेकिन|अगर|पहले|बाद|दूसर|क्या|कब|फिर|सोच|पूछ|महंग|महँग", re.I)
 FIRST_TIME = re.compile(r"\b(?:new|first|never|not (?:been|come|visited|registered)|haven't|no (?:record|file)|pehli|nay[aei])\b|"
                         r"नया|नई|नए|पहली|कभी नहीं", re.I)
@@ -192,6 +192,19 @@ ELSEWHERE = re.compile(r"\b(?:visit|came|ago|year|month|week|time|appointment|do
 ONLY_YES = frozenset("""yes yeah yep yup sure ok okay fine good great perfect right alright please thanks thank you go ahead and do it that this one
 book take the time slot works for me is absolutely lovely then let's haan han ji theek hai thik kar do dijiye हाँ हां जी ठीक है कर दीजिए दो बुक यही सही बिल्कुल बिलकुल एकदम हाँजी हांजी sahi bilkul
 confirm confirmed कन्फर्म कंफर्म करो करें कीजिए दें पक्का ओके karo karein kijiye pakka chalega rahega चलेगा रहेगा""".split())
+
+
+# "Okay" and "right" also only mean "I heard you". With more words after one ("okay, go back to the booking"), the small
+# model once called it a yes and the visit was booked. Such a sentence is no consent by itself: the offer is read again.
+ACKNOWLEDGES = frozenset("ok okay right alright good great so then well now fine theek thik hai अच्छा ठीक है ओके accha achha".split())
+
+
+def consents(text):
+    """A yes to a hospital write in the caller's own words, whatever the model made of them."""
+    if only_agrees(text):
+        return True
+    rest = " ".join(w for w in WORD.findall(text.lower().replace("’", "'")) if w not in ACKNOWLEDGES)
+    return agrees(text) and agrees(rest)
 
 
 def only_agrees(text):
@@ -890,6 +903,9 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         meaning, line = "talk", ""      # ending or declining something needs words that say so, not just the model
     if step in DETAILS and meaning in {"wait", "talk", "unknown", "stop"} and "?" not in text and any(day_and_time(text)):
         meaning, line = "preference", ""
+    elif (step in DETAILS - {"name", "confirm_name", "who"} and meaning in {"talk", "unknown", "correction", "question", "no"} and "?" not in text
+            and WISHES.search(text) and natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(surface(text)))):
+        meaning, line = "preference", ""    # "I want to see an eye doctor instead" was heard as talk, and the first doctor stayed
     elif step in {"phone", "phone_private"} and meaning in {"wait", "talk", "unknown", "stop"}:
         if only_agrees(text) or turn_plan.BOOK.search(surface(text)) and not HEDGES.search(text) and not TURNS_AWAY.search(text):
             meaning, line = "talk", ""  # "let's go ahead with the booking" is the opposite of waiting
@@ -904,6 +920,10 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         return NOT_SURE[hindi]
     if meaning == "question" or (step == "department" and meaning == "preference"):
         return None
+    if step == "name" and meaning in {"why", "confused", "talk"} and "?" in text and WHOSE.search(text):
+        state.aside("listen", mode="workflow", author="backend")
+        state.record(suspended=False, open_step=step)
+        return OF_THE_PATIENT[hindi]        # "my name or my mother's name?"
     if meaning == "stop" and ctx.active:   # nothing is booked yet, so ending the draft is safe and matches what is said
         import desk_dialogue
         desk_dialogue.stop_draft(db, call, ctx)
@@ -920,6 +940,9 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
     return draft(step, meaning, language)
 
 
+WISHES = re.compile(r"\b(?:want|need|prefer|like|rather|instead|change|chahiye|chahte|dikhana|milna)\b|चाहिए|चाहते|दिखाना|मिलना", re.I)
+WHOSE = re.compile(r"\b(?:my name|mine|whose|mera naam|kiska)\b|मेरा नाम|किसका", re.I)
+OF_THE_PATIENT = ("The patient's own name, please, as it should be on the record.", "मरीज़ का अपना नाम बताइए, जैसा रिकॉर्ड में लिखना है।")
 # what is being asked for while a booking is set up, before any time has been offered
 DETAILS = frozenset({"phone", "phone_private", "dob", "new_dob", "name", "who", "whose", "confirm_phone", "confirm_name"})
 
@@ -954,6 +977,9 @@ def noted(db, turn, step, language):
         WHERE c.id=%s AND c.doctor_choice='named'""", (turn.call_id,)).fetchone()
     if who:         # the doctor they asked for, not only the department
         lead = f"ठीक है, मैं {who[1] or who[0]} के साथ देखती हूँ। " if language == "hi-IN" else f"Okay, I'll look for {who[0]}. "
+    elif language != "hi-IN" and (at := db.execute("""SELECT k.department FROM calls c JOIN clinics k ON k.id=c.clinic
+            WHERE c.id=%s AND c.doctor_choice IN ('doctor','any')""", (turn.call_id,)).fetchone()):
+        lead = f"Okay, I'll look in {at[0]}. "
     if any(day_and_time(turn.text)):        # with what was kept before: "tomorrow", then "in the afternoon"
         lead = conversation.preference_reply(*db.execute("SELECT preferred_date, period FROM calls WHERE id=%s",
                                                          (turn.call_id,)).fetchone()) + " "
@@ -1192,7 +1218,7 @@ def offered_answer(db, turn, meaning, offered, ctx, language):
         meaning = "wait"                # "I need to think about it": nothing was turned down, so the time stays on offer
     if meaning == "yes":
         # booking needs the model AND a plain agreement with nothing attached; anything else hears the offer again
-        if (agrees(text) and not asked_day or takes_the_first(db, call, text, offered)) and not turn.interrupted:
+        if (consents(text) and not asked_day or takes_the_first(db, call, text, offered)) and not turn.interrupted:
             return Heard("yes confirm")
         return conversation.repeat_selection(db, call, offered)
     if meaning == "repeat":

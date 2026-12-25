@@ -75,7 +75,8 @@ try:
         assert client.post("/api/calls",json={"registry_ref":lookup[0],"registry_token":lookup[1]["X-Registry-Token"]}).status_code==409
         print("PASS verified voice booking uses original patient and a session cannot move to another call")
         distinct=start("Sample Onae","second@example.test")
-        assert distinct[2]=="review"
+        assert distinct[2]=="waiting"      # nobody learns of a match before the address is proven
+        assert verify(distinct,mail(distinct)["code"])=={"state":"review"}
         assert decision(distinct,"distinct",candidates=[]).status_code==409
         decision(distinct,"distinct",candidates=[number]).raise_for_status()
         assert verify(distinct,mail(distinct)["code"])["patient"]!=number and count()==2

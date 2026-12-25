@@ -3,6 +3,7 @@ from unittest.mock import patch
 import psycopg
 from uuid import uuid4
 
+import notifications
 from notifications import deliver_due, email_one
 from test_escalation import ReceptionApiCase
 
@@ -87,6 +88,38 @@ class NotificationTests(ReceptionApiCase):
             self.assertNotIn(self.slot.strftime("%d %b %Y at %H:%M"),message.get_content())
         self.assertEqual(self.db.execute("""SELECT mailed_at FROM visit_messages WHERE ref=%s AND
             kind='Reminder' AND slot=%s""",(self.ref,self.slot)).fetchone(),(None,))
+
+    def test_a_reminder_that_cannot_be_written_or_sent_does_not_block_the_next_one(self):
+        first = self.call
+        self.call = uuid4()
+        self.db.execute("INSERT INTO calls(id) VALUES (%s)", (self.call,))
+        self.offer()
+        self.turn("yes confirm")
+        other = self.db.execute("SELECT ref FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0]
+        quiet = "UPDATE visit_messages SET mailed_at=now() WHERE kind='Reminder'"
+        self.db.execute(quiet)
+        self.addCleanup(self.db.execute, quiet)  # nothing left due for the other tests
+        for call, ref, age, email in ((first, self.ref, 2, "first@example.test"), (self.call, other, 1, "other@example.test")):
+            self.db.execute("""INSERT INTO registry_profiles(patient_no,full_name,name_key,birth_date,email,source,recorded_by)
+                SELECT patient_no,'Example','example','1990-01-01',%s,'fixture','fixture' FROM demo_patients
+                WHERE origin_call=%s ON CONFLICT (patient_no) DO UPDATE SET email=excluded.email""", (email, call))
+            self.db.execute("""UPDATE visit_messages SET mailed_at=NULL,due_at=now()-%s*interval '1 minute'
+                WHERE ref=%s AND kind='Reminder' AND current""", (age, ref))
+        real = notifications.visit_details
+        guides = patch("notifications.visit_details", side_effect=lambda db, ref: None if ref == self.ref else real(db, ref))
+        with patch.dict(os.environ, REGISTRY_MAIL_FROM="reception@example.test"), patch("registry_mail.send_message") as send:
+            with guides, self.assertLogs(level="WARNING") as logged, psycopg.connect() as db:
+                self.assertTrue(email_one(db, False))  # set aside
+                self.assertTrue(email_one(db, False))
+            self.assertEqual(send.call_args.args[1], "other@example.test")
+            self.assertNotIn(self.ref, " ".join(logged.output))
+            # One the mail server refused earlier is due again: a reminder never tried still goes before it.
+            self.db.execute("UPDATE visit_messages SET retry_after=now()-interval '1 second' WHERE ref=%s", (self.ref,))
+            self.db.execute("UPDATE visit_messages SET mailed_at=NULL WHERE ref=%s AND kind='Reminder' AND current", (other,))
+            send.reset_mock()
+            with psycopg.connect() as db:
+                self.assertTrue(email_one(db, False))
+            self.assertEqual(send.call_args.args[1], "other@example.test")
 
     def test_only_approved_clinic_guide_enters_due_reminder(self):
         lead = (os.environ["SUPERVISOR_LOGIN"],os.environ["SUPERVISOR_PASSWORD"])

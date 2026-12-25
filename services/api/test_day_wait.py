@@ -136,5 +136,66 @@ class DayWaitTests(ConnectedCase):
         self.assertIsNone(self.db.execute("SELECT 1 FROM day_requests WHERE call_id=%s", (self.call,)).fetchone())
 
 
+class LostAnswerTests(ConnectedCase):
+    """The hospital moves the visit, but its answer never arrives. Its own hospital, so the days are free again."""
+    fill, wanted_day, ask_and_book, request = (getattr(DayWaitTests, name) for name in ("fill", "wanted_day", "ask_and_book", "request"))
+
+    def moves(self):
+        return sum(m == {"patient_id": self.patient, "kind": "waitlist"} for m in self.hospital.messages)
+
+    def test_a_lost_answer_does_not_move_the_patient_twice(self):
+        day = self.wanted_day(1)
+        taken = self.fill(day)
+        number, appointment, _ = self.ask_and_book(day)
+        self.hospital.cancel(taken[0], None)
+        self.hospital.cancel(taken[1], None)            # two times open, so a second pass has somewhere else to go
+        hospital_link.step()
+        self.hospital.timeout_after_write = True
+        with self.assertRaises(hospital_link.Unreachable):
+            day_wait.match(self.db)
+        self.hospital.timeout_after_write = False
+        first = self.hospital.appointments[appointment]["slot_id"]
+        self.assertEqual(self.request(number)[0], "waiting")
+        hospital_link.step()                            # the slot now reads as booked here
+        day_wait.match(self.db)
+        self.assertEqual(self.hospital.appointments[appointment]["slot_id"], first)
+        self.assertEqual(self.moves(), 1)
+        self.assertEqual(self.request(number), ("moved", self.hospital.slots[first]["starts"]))
+        self.assertEqual(self.db.execute("SELECT starts FROM bookings WHERE his_appointment=%s", (appointment,)).fetchone()[0],
+                         self.hospital.slots[first]["starts"])
+
+    def test_one_lost_answer_does_not_undo_an_earlier_move(self):
+        day = self.wanted_day(2)
+        taken = self.fill(day)
+        first, _, _ = self.ask_and_book(day)
+        second, _, _ = self.ask_and_book(day)
+        for appointment in taken[:2]:
+            self.hospital.cancel(appointment, None)
+        hospital_link.step()
+        real, calls = hospital_link.request, []
+
+        def request(method, path, **more):
+            if method == "POST" and len(calls) == 1:
+                raise hospital_link.Unreachable("ReadTimeout")
+            if method == "POST":
+                calls.append(path)
+            return real(method, path, **more)
+        with patch.object(hospital_link, "request", request), self.assertRaises(hospital_link.Unreachable):
+            day_wait.match(self.db)
+        self.assertEqual((self.request(first)[0], self.request(second)[0]), ("moved", "waiting"))
+
+    def test_a_visit_the_patient_has_moved_since_is_left_alone(self):
+        day = self.wanted_day(3)
+        taken = self.fill(day)
+        number, appointment, backup = self.ask_and_book(day)
+        chosen = next(s for s in self.hospital.slots.values() if s["status"] == "open" and s["starts"] > backup)
+        hospital_link.request("POST", f"/appointments/{appointment}/reschedule", key="their-own-choice", json={"slot_id": chosen["id"]})
+        self.hospital.cancel(taken[0], None)
+        hospital_link.step()
+        day_wait.match(self.db)
+        self.assertEqual(self.hospital.appointments[appointment]["slot_id"], chosen["id"])
+        self.assertEqual(self.request(number)[0], "ended")
+
+
 if __name__ == "__main__":
     unittest.main()

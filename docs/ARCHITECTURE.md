@@ -20,7 +20,7 @@ flowchart LR
     console[Staff desk<br/>live calls, urgent alerts, call history,<br/>appointment book, messages]
   end
   subgraph speech [Speech provider]
-    sarvam[Sarvam saaras:v3 recognition<br/>Sarvam bulbul:v3 voices]
+    sarvam[Sarvam saaras:v4 recognition<br/>Sarvam bulbul:v4-flash voice]
   end
   subgraph hospital [Hospital system]
     his[Hospital API<br/>/api/v1, API key]
@@ -41,7 +41,7 @@ flowchart LR
 | Part | Code | Job |
 |---|---|---|
 | Patient page | `apps/web/patient` | Starts a browser call; shows captions. Nothing to fill in: the caller only speaks. |
-| Voice worker | `services/voice/worker.py` | Joins the call, turns speech into text (Sarvam saaras:v4, streaming, `cloud_speech.py`), sends each finished sentence to the API, speaks the reply (Sarvam bulbul:v4-flash, with bulbul:v3 as the fallback). While the caller is still finishing, it sends the words heard so far to `/internal/think`, so the answer is often ready when they stop (`ahead.py`). Waits longer at the end of speech while digits are expected (`awaiting_digits`), so a caller can pause between groups of a phone number. Says the one-line greeting that discloses the virtual receptionist. With spare Sarvam keys (`SARVAM_API_KEY_2`, `SARVAM_API_KEY_3`), a key that runs out of credit mid-call hands over to the next without dropping the call (`sarvam_keys.py`, LiveKit fallback adapters). |
+| Voice worker | `services/voice/worker.py` | Joins the call, turns speech into text (Sarvam saaras:v4, streaming, `cloud_speech.py`), sends each finished sentence to the API, speaks the reply (Sarvam bulbul:v4-flash, with bulbul:v3 as the fallback). While the caller is still finishing, it sends the words heard so far to `/internal/think`, so the answer is often ready when they stop (`services/api/ahead.py`). Waits longer at the end of speech while digits are expected (`awaiting_digits`), so a caller can pause between groups of a phone number. Says the one-line greeting that discloses the virtual receptionist. With spare Sarvam keys (`SARVAM_API_KEY_2`, `SARVAM_API_KEY_3`), a key that runs out of credit mid-call hands over to the next without dropping the call (`sarvam_keys.py`, LiveKit fallback adapters). |
 | Vocura API | `services/api/main.py` | The only part that decides anything. Every reply is a fixed sentence from code, filled in with values from the hospital system, then put into Hindi from a reviewed catalogue (`hindi_replies.txt`) for Hindi calls. |
 | Hospital connector | `services/api/hospital_link.py` | Copies the hospital's departments, doctors and slots into Vocura's working copy (full sync every 5 minutes, change feed every 2 seconds), books through the hospital with an idempotency key, and notices when the hospital switches voice reception off. |
 | Voice reception | `services/api/hospital_desk.py` | Finds the caller in the hospital's records by mobile number and date of birth, registers new patients by voice, sends a six-digit code before sensitive actions, and checks, moves or cancels appointments. Answers questions about departments, doctors, locations and preparation from the hospital's catalogue. |
@@ -137,4 +137,4 @@ sequenceDiagram
 
 ## Running it
 
-`docker compose up -d` starts all of it: `db` (PostgreSQL with the `vocura` and `hospital` databases), `hospital` (:8100), `livekit`, `api` (:8000), `voice` and `web` (:5173). Without `HOSPITAL_API_URL` (for example in the unit tests), Vocura runs stand-alone with its own two clinics, as it did before the hospital system existed.
+`docker compose up -d` starts all of it: `db` (PostgreSQL with the `vocura` and `hospital` databases), `hospital` (:8100), `livekit`, `api` (:8000), `voice`, `web` (:5173) and `backup` (a daily copy of both databases). Without `HOSPITAL_API_URL` (for example in the unit tests), Vocura runs stand-alone with its own two clinics, as it did before the hospital system existed.

@@ -1,6 +1,10 @@
 """The staff desk's hospital views, patient messages and phone alerts, against the in-memory hospital system."""
+import asyncio
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
+from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -203,6 +207,46 @@ class MessageDeliveryTests(DeskCase):
         self.assertEqual(self.sent(), [])
 
 
+    def drafted(self, visits):
+        for _ in range(visits):
+            self.visit(1)
+        self.pause("reminder")
+        self.check()
+        self.pause("reminder", False)
+
+    def free_to_change(self):
+        """Ids of the sent messages nobody holds a lock on, as another desk would find them."""
+        return [i for (i,) in self.db.execute("SELECT id FROM outreach WHERE status='sent' FOR UPDATE NOWAIT")]
+
+    def test_each_message_is_committed_before_the_next_is_sent(self):
+        self.drafted(2)
+        send, seen = hospital_link.send, []
+
+        def watched(method, path, **kwargs):
+            if path == "/messages":
+                seen.append(len(self.free_to_change()))
+            return send(method, path, **kwargs)
+
+        with patch.object(hospital_link, "send", side_effect=watched):
+            outreach.check()
+        self.assertEqual(seen, [0, 1])
+
+    def test_an_outage_while_reading_delivery_keeps_what_was_sent_and_locks_nothing(self):
+        self.drafted(2)
+        read, free = hospital_link.read, []
+
+        def watched(path, **kwargs):
+            if path.startswith("/messages/"):
+                free.append(len(self.free_to_change()))
+                raise hospital_link.Unreachable("ConnectError")
+            return read(path, **kwargs)
+
+        with patch.object(hospital_link, "read", side_effect=watched), self.assertRaises(hospital_link.Unreachable):
+            outreach.check()
+        self.assertEqual(free, [2])
+        self.assertEqual([d["status"] for d in self.drafts("sent")], ["sent", "sent"])
+
+
 class HospitalViewTests(DeskCase):
     def test_every_desk_reads_the_days_book_with_patients_named(self):
         appointment, patient = self.visit(1, name="Meera Joshi")
@@ -372,3 +416,22 @@ class PagerTests(DeskCase):
         with patch.dict(os.environ, PAGER_URL="http://pager.test/topic"), patch("pager.httpx.post") as post:
             self.assertEqual(self.client.post("/api/staff/pager/test", auth=self.other).json(), {"sent": True})
         self.assertEqual(post.call_count, 1)
+
+
+class PagerThreadTests(IsolatedAsyncioTestCase):
+    async def test_a_page_does_not_wait_behind_other_work_in_the_shared_threads(self):
+        loop, release, paged = asyncio.get_running_loop(), threading.Event(), threading.Event()
+        loop.set_default_executor(ThreadPoolExecutor(1))
+        slow = loop.run_in_executor(None, release.wait, 10)  # a hospital lookup that takes its time
+        with patch.dict(os.environ, PAGER_URL="http://pager.test/topic"), patch("pager.check", side_effect=lambda: paged.set()):
+            task = asyncio.create_task(pager.worker())
+            try:
+                for _ in range(100):
+                    if paged.is_set():
+                        break
+                    await asyncio.sleep(0.02)
+                self.assertTrue(paged.is_set())
+            finally:
+                task.cancel()
+                release.set()
+                await asyncio.gather(task, slow, return_exceptions=True)

@@ -5,6 +5,7 @@ import smtplib
 from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
+import leader
 import registry_mail
 
 import psycopg
@@ -44,6 +45,8 @@ def guidance_text(visit):
 
 
 def email_one(db, offers):
+    """Deal with the next due email: True once it is sent or set aside, False when none is due or the mail server
+    did not take it."""
     # Keep the source row locked through SMTP acceptance. A reschedule, cancellation or
     # reassignment must either finish before this selection or wait until delivery ends.
     if offers:
@@ -52,7 +55,7 @@ def email_one(db, offers):
             JOIN schedulable_slots s ON s.clinic=w.clinic AND s.starts=w.starts JOIN clinics c ON c.id=w.clinic
             WHERE w.expires>clock_timestamp() AND w.mailed_at IS NULL
             AND (w.retry_after IS NULL OR w.retry_after<=now())
-            ORDER BY w.expires LIMIT 1 FOR UPDATE OF w SKIP LOCKED""").fetchone()
+            ORDER BY w.retry_after NULLS FIRST,w.expires LIMIT 1 FOR UPDATE OF w SKIP LOCKED""").fetchone()
         if not row:
             return False
         key,address,clinic,slot,expires = row
@@ -68,25 +71,27 @@ def email_one(db, offers):
             WHERE m.current AND m.kind='Reminder' AND m.due_at<=now()
             AND b.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata' AND m.mailed_at IS NULL
             AND (m.retry_after IS NULL OR m.retry_after<=now())
-            ORDER BY m.due_at LIMIT 1 FOR UPDATE OF b,m SKIP LOCKED""").fetchone()
+            ORDER BY m.retry_after NULLS FIRST,m.due_at LIMIT 1 FOR UPDATE OF b,m SKIP LOCKED""").fetchone()
         if not row:
             return False
         key,address,reference = row
         visit = visit_details(db,reference)
         if not visit:
-            raise ValueError("No approved guide for booked visit")
+            db.execute("UPDATE visit_messages SET retry_after=now()+interval '1 hour' WHERE id=%s", (key,))
+            logging.warning("Appointment reminder %s has no approved guide; set aside for an hour", key)
+            return True
         subject = "Vocura appointment reminder"
         body = (f"{visit['clinic']} with {visit['doctor']} on {visit['slot']:%d %b %Y at %H:%M} IST. "
                 + guidance_text(visit))
         table = "visit_messages"
     message = EmailMessage()
     message["From"] = os.environ["REGISTRY_MAIL_FROM"]
-    message["To"] = address
-    message["Subject"] = subject
-    message.set_content(body)
     try:
+        message["To"] = address
+        message["Subject"] = subject
+        message.set_content(body)
         registry_mail.send_message(message,address)
-    except (OSError,smtplib.SMTPException):
+    except (OSError,smtplib.SMTPException,ValueError):  # ValueError: an address that cannot be put on a message
         db.execute(f"UPDATE {table} SET retry_after=now()+interval '30 seconds' WHERE id=%s",(key,))
         logging.warning("Appointment email delayed; delivery will retry")
         return False
@@ -107,10 +112,15 @@ async def reminder_worker():
                 sent_offer = await asyncio.to_thread(dispatch_email,True)
                 sent_reminder = await asyncio.to_thread(dispatch_email,False)
                 if sent_offer or sent_reminder:
+                    leader.passed(reminder_worker)
                     continue
+            leader.passed(reminder_worker)
         except (psycopg.Error,ValueError,KeyError):
             logging.getLogger(__name__).warning("Reminder delivery unavailable. Will retry.")
         await asyncio.sleep(15)
+
+
+reminder_worker.every = 15
 
 
 def reminder_status(db, patient):

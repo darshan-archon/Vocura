@@ -89,8 +89,8 @@ PLAIN = [
     (re.compile(r"Say a name, first doctor, second doctor, or earliest\.|Say a name or say earliest\."),
      "You can also have whoever is free first."),
     (re.compile(r"If the patient is new to the hospital, say new patient\. "), ""),
-    (re.compile(r"I could not find a patient record with that number\. I can register the patient now\. "),
-     "That number is new to us, so I'll register the patient now. "),
+    (re.compile(r"I could not match that number and date of birth\. "), "I couldn't find a match for that number and date of birth. "),
+    (re.compile(r"I can register the patient now\. "), "Sure, I'll register the patient now. "),
     (re.compile(r"The offered time is (.+? [AP]M)\. Shall I book that\?"), r"Shall I book \1?"),
     (re.compile(r"\b0(\d:\d\d)"), r"\1"),
 ]

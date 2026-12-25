@@ -39,7 +39,7 @@ class SecondLook(ConnectedCase):
 
     def test_it_reads_the_callers_own_words(self):
         self.spoken(HIDDEN)
-        self.assertEqual(self.look.call_args.args[0], HIDDEN)
+        self.assertEqual(self.look.call_args_list[0].args[0], HIDDEN)
 
     def test_a_small_doubt_counts_only_beside_a_health_matter(self):
         self.look.return_value = 0.2
@@ -87,8 +87,13 @@ class SecondLook(ConnectedCase):
 
     def test_the_other_half_of_a_health_matter_is_never_left_unread(self):
         self.intent.return_value = "clinical"
-        self.spoken("actually I wanted to ask about insurance, my stool has been coming black like tar and I feel giddy when I stand")
+        self.spoken("actually I wanted to ask about insurance, my stool has been coming very hard and dry for a while now")
         self.assertEqual(self.reason(), "Clinical question for staff")
+
+    def test_two_signs_together_ring_whatever_the_model_says(self):
+        self.intent.return_value = "other"
+        self.spoken("actually I wanted to ask about insurance, my stool has been coming black like tar and I feel giddy when I stand")
+        self.assertEqual(self.reason(), "Urgency or distress")
 
 
 class OneWordAnswer(TestCase):

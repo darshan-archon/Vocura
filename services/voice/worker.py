@@ -18,12 +18,13 @@ from cloud_speech import without_hints
 import sarvam_keys
 from media_trace import MediaTrace
 from room_roles import room_role
-from outcome import FALLBACK, deliver_turn
+from outcome import FALLBACK, deliver_turn, read_late
 from providers import ProviderError, check_startup
 
 # Loading the trust store on the audio loop can stall takeover callbacks.
 # Share only TLS configuration. Each request still has its own client.
 SERVICE_TLS = httpx.create_ssl_context()
+CATCH_UP_SECONDS = 2.0  # how long this turn waits for older words to be read first (Receptionist.catch_up)
 # A 430 ms gap split a natural mid-phrase hesitation into two unrelated
 # transcripts. Keep the 1.1 s final turn boundary and separate digit pause.
 SPEECH_PAUSE = 0.52
@@ -38,6 +39,8 @@ CANNOT_HEAR = ("I can't hear you at the moment. Please type to me on this page, 
 LINE_DROPPED = ("Sorry, the line dropped for a moment. Could you say that again?",
                 "माफ़ कीजिए, लाइन एक पल के लिए कट गई थी। एक बार फिर बोलिए।")
 OPENERS = frozenset("by the way so um uh oh ok okay and well hi hello hey actually then तो और अच्छा नमस्ते हेलो".split())
+STILL_AFTER = 9.0
+STILL = ("I'm still here, this is taking a little longer than usual.", "मैं यहीं हूँ, इसमें थोड़ा ज़्यादा समय लग रहा है।")
 HOLD = (("One moment.", "Just a second, please.", "Bear with me."), ("एक पल।", "बस एक सेकंड।", "ज़रा रुकिए।"))
 
 # LiveKit reserves a share of the available load per idle process while it
@@ -192,6 +195,13 @@ NOBODY_YET = {True: ("Nobody has joined the call yet. I am still alerting our st
 NOBODY_YET_AFTER = {True: (25, 45), False: (60, 90)}      # quiet seconds before the first time, and before each time after
 
 
+WARN_ENDING = 75
+ENDING = ("We can talk for about one more minute on this call. Tell me what you still need, or ask for a member of staff.",
+          "इस कॉल पर हम करीब एक मिनट और बात कर सकते हैं। जो बाकी है वह बताइए, या स्टाफ से बात करने को कहिए।")
+ENDED = ("Our time on this call is over. Please call again if you need anything else. In an emergency, call 112. Goodbye.",
+         "इस कॉल का समय पूरा हो गया है। कुछ और चाहिए तो फिर से कॉल कीजिए। आपातकाल हो तो 112 पर कॉल करें। नमस्ते।")
+
+
 def validated_transfer(data):
     if not isinstance(data, dict) or "phase" not in data or "status" not in data:
         raise ValueError("Incomplete transfer state")
@@ -248,6 +258,11 @@ class Receptionist(Agent):
         self.hints = ()         # the names the recogniser was told to expect
         self.quiet = None
         self.thinking = set()
+        self.unread = []        # turns the API never answered: still to be read for danger
+        self.reading_late = asyncio.Lock()
+        self.told_ending = False
+        self.claimed, self.epoch = False, None      # the API's number for this worker, sent with every turn
+        self.reply_turn, self.playback = None, {}   # the turn last answered, and what became of each answer
 
     def set_language(self, code):
         if self.recognizer is None or code not in ("hi-IN", "en-IN"):
@@ -474,6 +489,8 @@ class Receptionist(Agent):
             turn_id, reply, _ = owed
             self.unheard_question = False
             self.last_reply = self.session.say(reply, allow_interruptions=True)
+            self.reply_turn = turn_id
+            self.playback.pop(turn_id, None)
             self.playouts[self.last_reply] = (turn_id, False)
             self.repaying[self.last_reply] = [owed, None]
             self.last_reply.add_done_callback(self.played)
@@ -521,6 +538,7 @@ class Receptionist(Agent):
         url = f"http://api:8000/internal/calls/{self.room.name}/transfer"
         async with httpx.AsyncClient(timeout=4, verify=SERVICE_TLS) as client:
             while True:
+                await self.claim(client)
                 try:
                     revision = self.language_revision
                     response = await client.get(url, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
@@ -562,7 +580,60 @@ class Receptionist(Agent):
                     self.session.say(messages[state][int(self.hindi)])
                 last = state
                 self.still_waiting(data)
+                if self.unread and not self.delivering:
+                    await self.catch_up(client)
+                await self.time_left(data.get("secondsLeft"))
                 await asyncio.sleep(2)
+
+    async def claim(self, client):
+        """Tell the API that this worker speaks for the call now. A worker it replaced can no longer book or answer."""
+        if self.claimed:
+            return
+        try:
+            response = await client.post(f"http://api:8000/internal/calls/{self.room.name}/owner",
+                                         headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]})
+            if response.status_code != 404:
+                response.raise_for_status()
+                epoch = response.json().get("epoch")
+                self.epoch = epoch if type(epoch) is int else None
+            self.claimed = True
+        except (httpx.HTTPError, ValueError, AttributeError):
+            if self.claimed is False:       # once, not every two seconds
+                logging.info("The call is not claimed yet")
+            self.claimed = None
+
+    async def catch_up_alone(self):
+        """With a connection of its own: it may go on after the turn that started it."""
+        try:
+            async with httpx.AsyncClient(timeout=15, verify=SERVICE_TLS) as client:
+                await self.catch_up(client)
+        except httpx.HTTPError:
+            pass                        # still unread, and tried again (outcome.read_late)
+
+    async def catch_up(self, client):
+        """The API is back. What the caller said while it was away may have been an emergency."""
+        async with self.reading_late:
+            urgent = await read_late(client, self.unread, {"X-Service-Token": os.environ["SERVICE_TOKEN"]})
+        if urgent and not self.human_in_control():
+            self.session.say(urgent, allow_interruptions=True)
+
+    async def time_left(self, seconds):
+        """Fifteen minutes is the limit for talking to a machine. The API says how much is left, and says nothing while
+        staff are wanted or on the line: then the call is not ended. The caller is told before it is."""
+        if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or self.human_in_control():
+            return
+        if seconds > WARN_ENDING:
+            self.told_ending = False
+        elif not self.told_ending and self.session.agent_state != "speaking" and self.session.user_state != "speaking":
+            self.told_ending = True
+            self.session.say(ENDING[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
+        elif seconds <= 0 and self.told_ending and not self.delivering:
+            await self.end_call()
+
+    async def end_call(self):
+        async with asyncio.timeout(10):
+            await self.session.say(ENDED[int(self.hindi)], allow_interruptions=False, add_to_chat_ctx=False)
+        await self.close_room()
 
     def update_transfer(self,phase):
         self.transfer_phase = phase
@@ -616,6 +687,7 @@ class Receptionist(Agent):
 
     def played(self, handle):
         turn_id, started = self.playouts.pop(handle)
+        self.playback[turn_id] = "interrupted" if handle.interrupted else "completed" if started else "suppressed"
         owed, began = self.repaying.pop(handle, (None, None))
         if (owed and handle.interrupted and self.owed is None and not self.human_in_control()
                 and (began is None or time.monotonic() - began < HEARD_AFTER)):
@@ -716,6 +788,11 @@ class Receptionist(Agent):
         if self.delivering or self.unheard_question or (
                 self.last_reply is not None and self.last_reply.interrupted is True):
             body["interrupted"] = True
+        # A yes counts only for an offer that was heard to its end, so that is said together with it (services/api/control).
+        if self.epoch is not None:
+            body["owner_epoch"] = self.epoch
+        if self.reply_turn:
+            body["heard"] = {"turn_id": self.reply_turn, "phase": self.playback.get(self.reply_turn, "started")}
         self.last_reply = None
         self.unheard_question = False
         number = self.turn_count
@@ -733,8 +810,11 @@ class Receptionist(Agent):
 
         conversational = False
 
+        answered = False
+
         def received(data):
-            nonlocal pending_offer, conversational, interruptible, triage
+            nonlocal pending_offer, conversational, interruptible, triage, answered
+            answered = True
             triage = bool(data.get("triage"))
             interruptible = data.get("interruptible") is True and data.get("triage") is not True
             self.field = data.get("field")
@@ -754,13 +834,22 @@ class Receptionist(Agent):
                 words = HOLD[int(self.hindi)]
                 line, self.last_hold, self.holds = words[self.holds % len(words)], number, self.holds + 1
                 self.session.say(line, allow_interruptions=True, add_to_chat_ctx=False)
+            await asyncio.sleep(STILL_AFTER - HOLD_AFTER)      # nobody is left in silence until the 20 seconds are over
+            if (number == self.turn_count and not interrupted() and epoch == self.speech_epoch
+                    and self.session.user_state != "speaking"):
+                self.session.say(STILL[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.
         self.delivering.add(number)
         timer = asyncio.create_task(hold())
         try:
             async with httpx.AsyncClient(timeout=15, verify=SERVICE_TLS) as client:
+                if self.unread:     # said before this, so read before this, unless that takes too long: they are waiting now
+                    self.catching_up = asyncio.create_task(self.catch_up_alone())
+                    await asyncio.wait({self.catching_up}, timeout=CATCH_UP_SECONDS)
                 reply, digits = await deliver_turn(client, body, headers, self.hindi, interrupted, received)
+                if not answered and not interrupted() and body["text"]:
+                    self.unread.append(body)
         finally:
             self.delivering.discard(number)
             timer.cancel()
@@ -771,6 +860,10 @@ class Receptionist(Agent):
             if number == self.turn_count:
                 self.listen_for(digits, conversational)
         carried = None
+        if reply in FALLBACK and number != self.turn_count and reply and not interrupted():
+            # They have said more since, and that is being answered. "I couldn't confirm that" would talk over it.
+            self.receipt(body["turn_id"], "suppressed")
+            reply = ""
         if reply and not interrupted():
             if owed and not triage and owed[2] == self.hindi:
                 together = with_owed(owed[1], reply)
@@ -783,6 +876,7 @@ class Receptionist(Agent):
                 if number == self.turn_count:
                     self.unheard_question = True
                 self.receipt(body["turn_id"], "suppressed")
+                self.reply_turn, self.playback[body["turn_id"]] = body["turn_id"], "suppressed"
                 # Information they asked for is still owed: it goes with the next answer, or on its own if no words
                 # follow. A booking question or an offer is not kept; the backend asks it again.
                 if interruptible and not digits and not pending_offer:
@@ -791,7 +885,8 @@ class Receptionist(Agent):
             else:
                 self.trace.answer(body["turn_id"], reply)
                 self.last_reply = self.session.say(reply, allow_interruptions=True)
-                if digits is not None and reply not in FALLBACK:
+                if reply not in FALLBACK:
+                    self.reply_turn = body["turn_id"]
                     self.playouts[self.last_reply] = (body["turn_id"], False)
                     if carried:
                         self.repaying[self.last_reply] = [carried, None]
@@ -920,9 +1015,12 @@ async def entry(ctx: agents.JobContext):
     ctx.room.on("participant_connected",receptionist.announce_observer)
     ctx.room.on("data_received", lambda packet: receptionist.pressed(packet, patient.identity))
     receptionist.sync_media()
-    async def close_at_limit():
-        await asyncio.sleep(15 * 60)
+    async def close_room():
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
+    receptionist.close_room = close_room
+    async def close_at_limit():     # the ordinary limit is time_left; this ends a call whatever else has failed
+        await asyncio.sleep(2 * 60 * 60)
+        await close_room()
     deadline = asyncio.create_task(close_at_limit())
     async def stop_timer():
         deadline.cancel()

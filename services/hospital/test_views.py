@@ -1,4 +1,11 @@
+import hashlib
+import hmac
+import os
 import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from unittest.mock import patch
 
 from test_api import HospitalCase
@@ -10,6 +17,7 @@ class DeskCase(HospitalCase):
         self.enterContext(patch.dict("os.environ", DESK_LOGIN="front.desk", DESK_PASSWORD="desk-secret"))
         self.enterContext(patch("views.NO_PASSWORD", False))
         self.client.cookies.clear()
+        self.db.execute("TRUNCATE sign_in_failures")
 
     def sign_in(self):
         signed = self.client.post("/sign-in", data={"username": "front.desk", "password": "desk-secret"}, follow_redirects=False)
@@ -31,6 +39,66 @@ class SignInTests(DeskCase):
     def test_a_forged_cookie_is_refused(self):
         self.client.cookies.set("desk", "front.desk.0000")
         self.assertEqual(self.client.get("/queue", follow_redirects=False).status_code, 303)
+
+    def attempt(self, password, name="front.desk"):
+        return self.client.post("/sign-in", data={"username": name, "password": password},
+                                follow_redirects=False).headers["location"]
+
+    def test_five_wrong_passwords_refuse_even_the_right_one_until_the_window_passes(self):
+        self.assertEqual({self.attempt("guess") for _ in range(5)}, {"/sign-in?failed=1"})
+        self.assertEqual(self.attempt("desk-secret"), "/sign-in?locked=1")
+        self.assertIn("Too many wrong passwords", self.client.get("/sign-in?locked=1").text)
+        self.assertNotIn("desk", self.client.cookies)
+        self.db.execute("UPDATE sign_in_failures SET at=at-interval '16 minutes'")
+        self.assertEqual(self.attempt("desk-secret"), "/")
+
+    def test_parallel_guesses_get_no_extra_tries_and_long_names_are_cut(self):
+        with ThreadPoolExecutor(12) as pool:
+            answers = list(pool.map(lambda i: self.attempt(f"guess{i}"), range(12)))
+        self.assertEqual(answers.count("/sign-in?failed=1"), 5)
+        self.attempt("guess", "n" * 5000)
+        self.assertEqual(self.db.execute("SELECT max(length(name)) FROM sign_in_failures").fetchone()[0], 64)
+
+    def test_the_cookie_is_not_signed_with_the_password_and_a_new_password_ends_it(self):
+        import views
+        views._key = None  # an earlier test class's schema may have filled it
+        self.sign_in()
+        payload, signature = self.client.cookies["desk"].strip('"').rsplit(".", 1)
+        self.assertNotEqual(signature, hmac.new(b"desk-secret", payload.encode(), hashlib.sha256).hexdigest())
+        views._key = None  # as another process would: read the key from the database
+        self.assertEqual(self.client.get("/book", follow_redirects=False).status_code, 200)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM desk_key").fetchone()[0], 1)
+        with patch.dict("os.environ", DESK_PASSWORD="changed"):
+            self.assertEqual(self.client.get("/book", follow_redirects=False).status_code, 303)
+
+    def test_password_free_sign_in_is_refused_outside_development(self):
+        def starts(**env):
+            return subprocess.run([sys.executable, "-c", "import app"], cwd=Path(__file__).parent, capture_output=True,
+                                  env={**os.environ, "DEV_NO_PASSWORD": "1", **env}).returncode == 0
+        for name in ("staging", "production", "pilot", "prod", ""):
+            self.assertFalse(starts(VOCURA_ENV=name), name)
+        self.assertTrue(starts(VOCURA_ENV="development"))
+
+    def test_staff_screens_do_not_print_a_one_time_code(self):
+        self.sign_in()
+        patient, _ = self.patient()
+        self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": "verification", "body": "Your code is 482913."})
+        for path in ("/messages", f"/patients/{patient}"):
+            page = self.client.get(path).text
+            self.assertIn("Your code is ••••••.", page, path)
+            self.assertNotIn("482913", page, path)
+
+    def test_codes_are_shown_only_for_a_demonstration_and_never_outside_development(self):
+        import views
+        self.sign_in()
+        patient, _ = self.patient()
+        self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": "verification", "body": "Your code is 482913."})
+        with patch.object(views, "SHOW_CODES", True):
+            self.assertIn("482913", self.client.get("/messages").text)
+        for name, starts in (("production", False), ("", False), ("development", True)):
+            done = subprocess.run([sys.executable, "-c", "import app"], cwd=Path(__file__).parent, capture_output=True,
+                                  env={**os.environ, "DEMO_SHOW_CODES": "1", "VOCURA_ENV": name})
+            self.assertEqual(done.returncode == 0, starts, name)
 
     def test_the_api_does_not_use_the_staff_sign_in(self):
         self.assertEqual(self.client.get("/api/v1/departments").status_code, 200)

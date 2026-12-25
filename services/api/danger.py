@@ -45,6 +45,7 @@ EXAMPLES = (
 SHOTS = [message for said, answer in EXAMPLES for message in (
     {"role": "user", "content": said}, {"role": "assistant", "content": answer})]
 SURE = 0.5           # how sure it must be when the screen heard only an ordinary request
+PART_SURE = 0.9      # for the health part of a sentence read by itself (pieces.health_part): real ones measured 0.99 and more
 HEALTH_SURE = 0.1    # when the screen already heard a health matter, a small doubt is enough: staff are called anyway
 
 

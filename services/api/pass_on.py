@@ -12,6 +12,7 @@ import dialogue_state as state
 import hospital_desk
 import httpx
 import model_gate
+import model_memory
 import runtime_trace
 import steps
 
@@ -47,8 +48,15 @@ SHALL_I = "Shall I pass this on to our staff?"
 MORE = " Is there anything else I can help with?"
 
 
-def sort(text):
+def sort(db, text):
     """The kind of remark, or "" when the model cannot be asked."""
+    try:
+        return model_memory.ask(db, "dialogue", "remark: " + text, lambda: sorted_by_model(text))
+    except (model_gate.Busy, model_gate.Unavailable):
+        return ""
+
+
+def sorted_by_model(text):
     kinds = {"type": "object", "properties": {"kind": {"type": "string", "enum": list(KINDS)}}, "required": ["kind"]}
     import knowledge
     try:

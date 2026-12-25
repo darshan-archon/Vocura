@@ -84,6 +84,7 @@ All under `/api/v1`, header `Authorization: Bearer <key>`. When the integration 
 | `GET /slots?doctor=&from=&to=&status=open` | Open slots |
 | `GET /changes?after=<cursor>` | Appointment and slot changes since the cursor (bookings made at the desk) |
 | `GET /patients/lookup?phone=` | Patients registered on a phone number: ids and first names only, never full records |
+| `POST /patients/identify` `{phone, date_of_birth}` | The patients who match both, or none. Unknown numbers and wrong dates answer alike and take the same work; 3 tries in 15 minutes and 10 a day for one number |
 | `POST /patients/{id}/verify` `{date_of_birth}` | Returns `{verified: true}` or `false`; locks after 3 failures per 15 minutes |
 | `POST /patients` `{full_name, date_of_birth, phone, sex?, language}` | Register; returns `{id, mrn}` |
 | `POST /appointments` `{slot_id, patient_id, visit_type, source: "voice"}` + header `Idempotency-Key` | `201 {id, ...}`, `409 slot_taken`, `409 patient_double_booked` |
@@ -167,9 +168,9 @@ One desk at `/staff`, the same for every member of hospital staff who signs in. 
 This replaces the "Already a patient? Verify online" panel, the staff-issued return codes and Vocura's own `demo_patients` and `registry_profiles` tables. The caller does everything by speaking.
 
 1. "Can I have the mobile number registered with the hospital?" The caller says ten digits. The worker already slows its end-of-speech detection while digits are expected (`awaiting_digits`), and Vocura reads the number back in groups to confirm. On a phone line, caller ID fills this in later.
-2. **Found:** "Thanks. And the patient's date of birth?" If one patient on that number matches, the caller is identified for booking and hearing their own appointment times. If a family shares the number, ask "Who is the appointment for?" and match name and date of birth together. Never read out the names on file.
-3. **Not found:** register by voice. "What is the patient's full name?" Read it back, and offer to spell it, since speech recognition often gets Indian names slightly wrong. Then date of birth. Then `POST /patients`; the new MRN is spoken and sent by SMS.
-4. **Sensitive requests** (bill and lab status, cancelling): send a six-digit code to the phone on file (`POST /messages`) and ask the caller to read it back. In the demo the code shows on the Messages screen.
+2. "And the patient's date of birth?" This is asked whether or not the number is known, in the same words, so that nobody can find out by calling who is a patient. If one patient on that number matches, the caller is identified for booking and hearing their own appointment times. If a family shares the number, ask "Who is the appointment for?" and match name and date of birth together. Never read out the names on file.
+3. **No match:** the same answer for an unknown number and for a wrong date of birth: "Is the patient new to the hospital?" If yes, register by voice. "What is the patient's full name?" Read it back, and offer to spell it, since speech recognition often gets Indian names slightly wrong. Then date of birth. Then `POST /patients`; the new MRN is spoken and sent by SMS.
+4. **Sensitive requests** (bill and lab status, cancelling): send a six-digit code to the phone on file (`POST /messages`) and ask the caller to read it back. The Messages screen hides the code from staff. For a demonstration without an SMS service, `DEMO_SHOW_CODES=1` shows it there (development only).
 5. Three failed dates of birth or codes: stop and hand the call to staff.
 
 ## What judges see (two minutes)

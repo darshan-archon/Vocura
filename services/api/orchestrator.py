@@ -1394,18 +1394,18 @@ def converse(db, turn, language, previous, kind=""):
     if os.getenv("VOCURA_CONVERSE", "model") != "model":
         return fallback, "fixed"
     if hi(language):
-        kind = kind or pass_on.sort(turn.text)
+        kind = kind or pass_on.sort(db, turn.text)
         return (CONVERSE_HI[kind] or fallback, "model") if kind else (fallback, "fixed, model unavailable")
     try:
         with runtime_trace.measure("converse.model"):
-            result = model_gate.chat(verify=_tls(), priority=model_gate.DRAFT, body={
+            result = model_memory.ask(db, "dialogue", "converse: " + turn.text, lambda: model_gate.chat(verify=_tls(), priority=model_gate.DRAFT, body={
                 "model": model_gate.model(), "think": False, "stream": False,
                 "options": {"temperature": 0, "num_predict": 70},
                 "messages": [{"role": "system", "content": CONVERSE_POLICY},
                              *[{"role": role, "content": line} for pair in CONVERSE_SHOTS
                                for role, line in zip(("user", "assistant"), pair)],
                              *([{"role": "assistant", "content": previous[-300:]}] if previous else []),
-                             {"role": "user", "content": turn.text[:400]}]})
+                             {"role": "user", "content": turn.text[:400]}]}))
         result.raise_for_status()
         text = " ".join(result.json()["message"]["content"].strip().strip('"').split())
     except (httpx.HTTPError, KeyError, ValueError, model_gate.Busy, model_gate.Unavailable):
@@ -1758,7 +1758,7 @@ def about_us(db, turn, ctx, offered, open_step, screen, language, previous):
             or tp.BOOK.search(raw) or tp.CHANGE.search(raw) or medical_words(turn.text)
             or os.getenv("VOCURA_CONVERSE", "model") != "model"):
         return None
-    kind = pass_on.sort(turn.text)
+    kind = pass_on.sort(db, turn.text)
     if kind not in pass_on.FOR_STAFF:
         return None
     reply, how = converse(db, turn, language, previous, kind)
@@ -2382,6 +2382,12 @@ def answer_turn(db, turn, words, language, previous, offered, screen):
             and kinds <= {"availability", "remember", "correct"}):
         suffix.append(say("offer_slot_one" if memo.get("slot_single") else "offer_slot", language))
         state.record(expects="public_booking")
+    # "Where can I park?" was once also read as "where is which doctor?": a place nobody named is not asked about when the
+    # same sentence had an answer.
+    stray = [g for g in plan.goals if g.kind == "dept_location" and g.outcome == "clarify"]
+    if stray and say("which_listed", language) in lines and any(g.outcome in {"answered", "partial"} for g in plan.goals):
+        lines.remove(say("which_listed", language))
+        plan.goals = [g for g in plan.goals if g not in stray]
     with runtime_trace.measure("coverage"):
         problems = tp.coverage(plan)
         for goal in plan.goals:
@@ -2457,14 +2463,14 @@ def compose(db, turn, draft, plan, language):
     if os.getenv("VOCURA_COMPOSE", "exact") != "model" or hi(language) or len(draft) < 40:
         return draft
     try:
-        result = model_gate.chat(verify=_tls(), priority=model_gate.DRAFT, body={
+        result = model_memory.ask(db, "dialogue", "compose: " + draft, lambda: model_gate.chat(verify=_tls(), priority=model_gate.DRAFT, body={
             "model": model_gate.model(), "think": False, "stream": False,
             "options": {"temperature": 0.3, "num_predict": 160},
             "messages": [{"role": "system", "content": (
                 "You are a warm, concise hospital receptionist on a phone call. Rewrite the draft reply so it sounds "
                 "natural when spoken. Keep every fact, number, time and name exactly. Add no new facts, no medical "
                 "advice and no promises. Keep any question at the end. Reply with the rewritten text only.")},
-                {"role": "user", "content": draft}]})
+                {"role": "user", "content": draft}]}))
         result.raise_for_status()
         text = " ".join(result.json()["message"]["content"].split())
     except (httpx.HTTPError, KeyError, ValueError, model_gate.Busy, model_gate.Unavailable):

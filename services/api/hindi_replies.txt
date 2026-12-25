@@ -183,7 +183,12 @@ What is the patient's full name? | मरीज का पूरा नाम �
 Please say the patient's first name. | कृपया मरीज का पहला नाम बताइए।
 I heard {digits}. | मैंने {digits} सुना।
 Is that right? | क्या यह सही है?
-I could not find a patient record with that number. | इस नंबर पर कोई मरीज रिकॉर्ड नहीं मिला।
+I could not match that number and date of birth. | यह नंबर और जन्म तिथि आपस में नहीं मिले।
+I can't reach the hospital's booking system right now, so nothing is booked. | अभी अस्पताल के बुकिंग सिस्टम से संपर्क नहीं हो पा रहा है, इसलिए कुछ भी बुक नहीं हुआ है।
+I can't reach the hospital's records right now, so nothing was changed. | अभी अस्पताल के रिकॉर्ड से संपर्क नहीं हो पा रहा है, इसलिए कुछ भी बदला नहीं गया है।
+Is the patient new to the hospital? | क्या मरीज इस अस्पताल में नए हैं?
+It may be under another mobile number, or you can say staff. | हो सकता है यह किसी दूसरे मोबाइल नंबर पर हो, या आप स्टाफ कह सकते हैं।
+All right. | ठीक है।
 I can register the patient now. | मैं अभी मरीज का पंजीकरण कर सकती हूँ।
 Thank you. | धन्यवाद।
 There is more than one patient on this number. | इस नंबर पर एक से ज़्यादा मरीज दर्ज हैं।

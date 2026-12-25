@@ -8,8 +8,11 @@ import httpx
 # Outcomes have their own short deadline even if the POST budget is spent.
 TURN_SECONDS = 20
 LOOKUP_SECONDS = 6
-FALLBACK = ("I couldn't confirm that request. Please contact hospital staff directly for help.",
-            "आपके अनुरोध की पुष्टि नहीं हो सकी। कृपया मदद के लिए सीधे अस्पताल के स्टाफ से संपर्क करें।")
+# Nobody has read what the caller said, and no member of staff can be called either: 112 is the only help to point to.
+FALLBACK = ("I couldn't confirm that request. If someone needs help right now, hang up and call 112. "
+            "Otherwise please say it again in a moment, or contact hospital staff directly.",
+            "आपके अनुरोध की पुष्टि नहीं हो सकी। अगर किसी को अभी मदद चाहिए, तो फ़ोन रखकर 112 पर कॉल करें। "
+            "नहीं तो थोड़ी देर में फिर से बोलिए, या सीधे अस्पताल के स्टाफ से संपर्क करें।")
 
 
 def reply_data(response):
@@ -17,6 +20,28 @@ def reply_data(response):
     if not isinstance(data, dict) or not isinstance(data.get("reply"), str):
         raise ValueError("Invalid turn reply")
     return data
+
+
+async def read_late(client, unread, headers):
+    """Hand over what could not be delivered when it was said, oldest first, to be read for danger and nothing else.
+    Returns the answer of the first one that needs somebody urgently, or None. Stops at the first failure."""
+    urgent = None
+    while unread:
+        try:
+            response = await client.post("http://api:8000/internal/turn", json={**unread[0], "late": True}, headers=headers)
+        except httpx.HTTPError:
+            break
+        if response.status_code >= 500 or response.status_code in (408, 429):
+            break
+        said = unread.pop(0)
+        try:
+            data = reply_data(response) if response.status_code == 200 else {}
+        except ValueError:
+            data = {}
+        logging.info("Late words read (HTTP %d, %s)", response.status_code, said["turn_id"])
+        if data.get("triage") and data["reply"] and urgent is None:
+            urgent = data["reply"]
+    return urgent
 
 
 async def _recover(client, call_id, turn_id, headers, hindi, voice):

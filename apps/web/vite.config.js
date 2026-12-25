@@ -28,7 +28,8 @@ export default defineConfig({
     } : undefined,
     // API_TARGET / MEDIA_TARGET let a local `npm start` reach a stack whose ports are published on the host.
     proxy: {
-      '/api': process.env.API_TARGET || 'http://api:8000',
+      // xfwd appends the browser's address to X-Forwarded-For for the API's per-caller limits.
+      '/api': {target: process.env.API_TARGET || 'http://api:8000', changeOrigin: true, xfwd: true},
       '/media': {
         target: process.env.MEDIA_TARGET || 'ws://livekit:7880',
         ws: true,

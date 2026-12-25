@@ -8,6 +8,8 @@ from email.message import EmailMessage
 
 import psycopg
 
+import leader
+
 
 def channel():
     return "email" if os.getenv("REGISTRY_SMTP_HOST") else "demo"
@@ -31,7 +33,7 @@ def dispatch():
         row=db.execute("""SELECT m.request_id,m.recipient,m.code FROM registry_demo_mail m
             JOIN registry_requests r ON r.id=m.request_id
             WHERE m.channel='email' AND m.retry_after<=now() AND r.code_until>now()
-            AND r.state='code' ORDER BY m.sent_at LIMIT 1 FOR UPDATE OF m SKIP LOCKED""").fetchone()
+            AND r.state='code' ORDER BY m.retry_after LIMIT 1 FOR UPDATE OF m SKIP LOCKED""").fetchone()
         if not row:
             return False
         ref,address,code=row
@@ -57,4 +59,9 @@ async def delivery_worker():
         except (psycopg.Error,ValueError,KeyError):
             logging.error("Registry mail delivery configuration or database unavailable")
             more=False
+        else:
+            leader.passed(delivery_worker)
         await asyncio.sleep(0 if more else 5)
+
+
+delivery_worker.every = 5

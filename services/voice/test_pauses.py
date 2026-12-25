@@ -30,6 +30,19 @@ class QuietAfterTests(unittest.TestCase):
     def test_a_short_start_gets_a_moment(self):
         self.check(SHORT, ("No", None), ("Doctor Shah", None))
 
+    def test_a_finished_question_is_quick_even_after_an_unfinished_ending(self):
+        self.check(QUICK, ("Which doctor is that for?", None), ("Which doctor is that for?", "dob"),
+                   ("आप किस डॉक्टर के लिए आए हैं?", None))
+
+    def test_a_two_word_question_still_waits(self):
+        self.check(LONG, ("And the?", None))
+
+    def test_a_full_stop_after_an_unfinished_ending_still_waits(self):
+        self.check(LONG, ("Which doctor is that for.", None), ("I'd like to see a doctor because.", None))
+
+    def test_a_number_dictated_with_a_question_mark_keeps_the_long_pause(self):
+        self.check(DIGITS, ("My number is 98765?", None), ("My number is 98765?", "phone"))
+
 
 if __name__ == "__main__":
     unittest.main()

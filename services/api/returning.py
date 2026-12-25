@@ -33,7 +33,16 @@ def offer_cancellation(db, call_id, patient, actor, scope):
         target_ref=NULL,new_slot=NULL WHERE call_id=%s""", (reference,starts,call_id))
     if not row:
         return "There is no upcoming visit to cancel."
-    return f"Cancel your visit on {spoken(starts)}? Say yes confirm to cancel."
+    return CANCEL_QUESTION.format(spoken(starts))
+
+
+CANCEL_QUESTION = "Cancel your visit on {}? Say yes confirm to cancel."
+
+
+def pending_question(db, call_id):
+    """The cancellation this caller was asked about, to be asked again, or None."""
+    row = db.execute("SELECT old_slot FROM return_sessions WHERE call_id=%s AND pending_cancel IS NOT NULL", (call_id,)).fetchone()
+    return row and row[0] and CANCEL_QUESTION.format(spoken(row[0]))
 
 
 def return_turn(db, turn, words):
@@ -151,12 +160,16 @@ def return_turn(db, turn, words):
                 return "Say yes confirm to cancel."
             db.execute("UPDATE return_sessions SET pending_cancel=NULL,old_slot=NULL WHERE call_id=%s",(turn.call_id,))
             if words in CONFIRM | {"yes confirm to cancel", "confirm to cancel"} and scope=="visit" and actor=="patient":
+                from control import gate
+                if gate.refused(db, turn, "cancel", gate.digest(turn.call_id, "cancel", "local", pending, old)):
+                    return offer_cancellation(db, turn.call_id, patient, actor, scope)
                 waitlist.refresh(db)
                 saved = db.execute("""UPDATE bookings b SET cancelled_at=now(),starts=NULL FROM demo_patients p
                     WHERE b.ref=%s AND b.call_id=p.origin_call AND p.patient_no=%s AND b.starts=%s AND b.starts>now() AT TIME ZONE 'Asia/Kolkata' AND NOT EXISTS(SELECT 1 FROM visits WHERE ref=b.ref)
                     RETURNING b.ref""",(pending,patient,old)).fetchone()
                 if saved:
                     db.execute("UPDATE visit_messages SET current=false WHERE ref=%s",(pending,))
+                gate.settled(db, turn.call_id, "confirmed" if saved else "rejected")
                 return "Your appointment has been cancelled." if saved else "That visit is no longer available at the time you heard. Please check your appointment again."
             if words in {"no","no thanks","cancel","never mind"}:
                 return "Your visit is unchanged."
@@ -213,6 +226,9 @@ def return_turn(db, turn, words):
         if scope=="view" and (re.search(r"\b(reschedule|re schedule|move|change)\b",words) or words in CONFIRM):
             return "Your access allows appointment viewing only. Say speak to staff to request a change."
         if ref and words in CONFIRM:
+            from control import gate
+            if gate.refused(db, turn, "move", gate.digest(turn.call_id, "move", "local", ref, old, new)):
+                return f"I offered {spoken(new)}. Say yes confirm to reschedule."
             waitlist.refresh(db)
             db.execute("SELECT ref FROM bookings WHERE ref=%s FOR UPDATE", (ref,))
             if db.execute("SELECT 1 FROM visits WHERE ref=%s", (ref,)).fetchone():
@@ -233,6 +249,7 @@ def return_turn(db, turn, words):
                     return None
                 return row and row[0]
             updated = waitlist.attempt(db, turn.turn_id, turn.call_id, "reschedule", new, write, "offer unavailable")
+            gate.settled(db, turn.call_id, "confirmed" if updated else "rejected")
             db.execute("UPDATE return_sessions SET target_ref=NULL,old_slot=NULL,new_slot=NULL WHERE call_id=%s", (turn.call_id,))
             if not updated:
                 return "That offer is no longer available. I did not change your appointment. Say reschedule to check again."

@@ -605,6 +605,10 @@ def reason(ctx):
 
 def response(db, turn, ctx, move, previous, handoff):
     call = turn.call_id
+    if move == "decline" and ctx.active and ctx.field == "phone" and hospital_desk.misses(db, call):
+        # "No" to "it may be under another number" is not a wish for privacy. They still need their visit found.
+        hospital_desk.save(db, call, stage="failed", born=None)
+        return handoff(db, call, "Patient record not matched")
     if move in {"stop", "restart", "decline"}:
         state.aside(move, mode="reset")
         state.record(suspended=False)

@@ -331,7 +331,7 @@ def edit_draft(db, turn, ctx):
     if ctx.field != "confirm_phone" or ctx.suspended or ctx.declined:
         return
     text = surface(turn.text)
-    prior = state.recent(db, turn.call_id)[0]
+    prior = (state.recent(db, turn.call_id) or [{}])[0]
     memory = snapshot(prior)
     facts = memory.get("facts", {})
     if "draft.review" in facts and hospital_desk.confirms_identity(ctx.field, text):

@@ -118,6 +118,15 @@ class Hospital:
             digits = "".join(c for c in query["phone"] if c.isdigit())[-10:]
             return self.reply(200, {"patients": [{"id": p["id"], "first_name": p["full_name"].split()[0]}
                                                  for p in self.patients.values() if p["phone"] == digits]})
+        if path == "/patients/identify":
+            tried = "phone:" + body["phone"]
+            if self.failures.get(tried, 0) >= 3:
+                return self.reply(429, {"error": "locked", "retry_after_minutes": 15})
+            found = [{"id": p["id"], "first_name": p["full_name"].split()[0]} for p in self.patients.values()
+                     if p["phone"] == body["phone"] and p["date_of_birth"] == date.fromisoformat(body["date_of_birth"])]
+            if not found:
+                self.failures[tried] = self.failures.get(tried, 0) + 1
+            return self.reply(200, {"patients": found})
         if parts[0] == "patients" and len(parts) == 3 and parts[2] == "verify":
             patient = int(parts[1])
             if patient not in self.patients:
@@ -155,7 +164,7 @@ class Hospital:
                 return self.reply(200,saved)
             return self.reply(404,{"error":"change_unconfirmed"})
         if parts[0] == "appointments" and parts[-1] == "reschedule":
-            return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now, body.get("reason", "patient")))
+            return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now, body.get("reason", "patient"), body.get("expected_slot")))
         if parts[0] == "appointments" and parts[-1] == "cancel":
             return self.once(key, lambda: self.cancel(int(parts[1]), now))
         if parts[0] == "appointments" and parts[-1] == "status":
@@ -303,8 +312,10 @@ class Hospital:
             return 409, {"error": "slot_taken"}
         return 201, self.view(self.make(slot["id"], body["patient_id"], body.get("visit_type", "new"), "voice reception", key))
 
-    def move(self, appointment, slot, now, reason="patient"):
+    def move(self, appointment, slot, now, reason="patient", expected=None):
         a = self.appointments[appointment]
+        if expected is not None and a["slot_id"] != expected:
+            return 409, {"error": "appointment_changed"}
         if a["status"] != "booked":
             return 409, {"error": "not_changeable"}
         if self.slots[slot]["status"] != "open":

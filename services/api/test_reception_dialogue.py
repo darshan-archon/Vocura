@@ -59,6 +59,7 @@ class ConversationTests(ConnectedCase):
     def test_readback_refusal_is_never_a_new_name(self):
         self.spoken("9988776655")
         self.spoken("yes")
+        self.spoken("new patient")
         self.assertEqual(self.state()[0], "name")
         self.enterContext(patch("desk_dialogue.plan", return_value=["unknown", "Are you asking about registration?"]))
         self.assertEqual(self.spoken("could you explain more")["reply"], "Are you asking about registration?")

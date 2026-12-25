@@ -49,6 +49,8 @@ def quiet_after(text, field=None):
         return DIGITS                      # in the middle of a number
     if WHOLE.fullmatch(said):
         return QUICK
+    if text.endswith("?") and len(said.split()) >= 3:
+        return QUICK                       # a finished question; the recogniser only writes "?" once the sentence is complete
     if UNFINISHED.search(said):
         return LONG
     if text.endswith("?"):

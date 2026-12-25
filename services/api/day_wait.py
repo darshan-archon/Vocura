@@ -14,6 +14,7 @@ import psycopg
 
 import audit
 import hospital_link
+import leader
 
 INDIA = ZoneInfo("Asia/Kolkata")
 SOON = timedelta(hours=1)  # never move someone to a time they could not reach
@@ -45,7 +46,12 @@ def end_for(db, appointment, why):
 
 
 def take_off(db, request, by):
-    """Staff took a caller off the waiting list (the patient changed their mind). The backup appointment stays."""
+    """Staff took a caller off the waiting list (the patient changed their mind). The backup appointment stays.
+    A move that was sent and got no answer is looked up first: if the hospital made it, the visit is at the new time, and
+    saying that it is not would be wrong. Without an answer from the hospital this raises Unreachable."""
+    open_move = db.execute("SELECT 1 FROM day_requests WHERE id=%s AND status='waiting' AND to_slot IS NOT NULL", (request,)).fetchone()
+    if open_move and move(db, request, only_look=True):
+        return False
     row = db.execute("""UPDATE day_requests SET status='ended', note=%s, decided_at=now()
         WHERE id=%s AND status='waiting' RETURNING call_id, wanted""", (f"taken off by {by}", request)).fetchone()
     if row:
@@ -65,43 +71,101 @@ def free_time(db, request):
                       (clinic, anyone, wanted, now() + SOON, period, period)).fetchone()
 
 
-def match(db):
-    """One pass: expire past days, then move each waiting patient whose day now has a free time, oldest first."""
-    db.execute("""UPDATE day_requests SET status='expired', decided_at=now()
-        WHERE status='waiting' AND wanted<%s""", (now().date(),))
-    moved = 0
-    for request in db.execute("""SELECT id, call_id, his_appointment, clinic, wanted, period, backup, any_doctor FROM day_requests
-            WHERE status='waiting' ORDER BY id""").fetchall():
-        found = free_time(db, request)
-        if not found:
-            continue
-        number, call, appointment = request[0], request[1], request[2]
-        clinic, starts, slot = found
+def end(db, number, why):
+    db.execute("UPDATE day_requests SET status='ended', note=%s, decided_at=now() WHERE id=%s AND status='waiting'", (why, number))
+
+
+def plan(db, request):
+    """Choose a time and write the move down before the hospital hears of it. False when there is nothing to do."""
+    number, appointment, backup = request[0], request[2], request[6]
+    found = free_time(db, request)
+    if not found:
+        return False
+    try:
+        visit = hospital_link.request("GET", f"/appointments/{appointment}/status")["appointment"]
+    except hospital_link.Refused as refused:
+        end(db, number, refused.error)
+        return False
+    if visit["status"] != "booked" or datetime.fromisoformat(visit["starts"]) != backup:
+        end(db, number, "appointment_changed")          # the patient has chosen another time since
+        return False
+    return bool(db.execute("""UPDATE day_requests SET from_slot=%s, to_slot=%s, tries=tries+1
+        WHERE id=%s AND status='waiting' AND to_slot IS NULL""", (visit["slot_id"], found[2], number)).rowcount)
+
+
+def was_made(appointment, key):
+    """What the hospital made of a move that got no answer, or None when it never made it."""
+    try:
+        return hospital_link.request("GET", f"/appointments/{appointment}/receipt/reschedule", key=key)
+    except hospital_link.Refused as refused:
+        if refused.error == "change_unconfirmed":
+            return None
+        raise
+
+
+def move(db, number, only_look=False):
+    """Make the move that was written down. Asking twice is safe: same key, and only from the slot the visit was in.
+
+    The request stays locked meanwhile, so a caller changing this same visit, or staff taking it off the list, comes
+    before or after the move and never in the middle. No other call waits on that lock."""
+    with db.transaction():
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (hospital_link.WAITLIST_LOCK,))
+        row = db.execute("""SELECT r.call_id, r.his_appointment, r.clinic, r.backup, r.from_slot, r.to_slot, r.tries, s.clinic, s.starts
+            FROM day_requests r JOIN slots s ON s.his_id=r.to_slot WHERE r.id=%s AND r.status='waiting' FOR UPDATE OF r""", (number,)).fetchone()
+        if not row:
+            return False
+        call, appointment, before, backup, old, slot, tries, clinic, starts = row
+        key = f"daywait-{number}-{tries}"
         try:
-            done = hospital_link.request("POST", f"/appointments/{appointment}/reschedule", key=f"daywait-{number}-{slot}",
-                                         json={"slot_id": slot, "reason": "waitlist"})
+            # Planned earlier and still open: by now the time may be too near to send anybody there.
+            done = was_made(appointment, key) if only_look or starts <= now() + SOON else hospital_link.request(
+                "POST", f"/appointments/{appointment}/reschedule", key=key,
+                json={"slot_id": slot, "expected_slot": old, "reason": "waitlist"})
         except hospital_link.Refused as refused:
             if refused.error == "slot_taken":
                 db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (slot,))
-            else:  # cancelled, already seen, or no longer known: nothing left to move
-                db.execute("UPDATE day_requests SET status='ended', note=%s, decided_at=now() WHERE id=%s",
-                           (refused.error, number))
-            continue
+                db.execute("UPDATE day_requests SET from_slot=NULL, to_slot=NULL WHERE id=%s", (number,))
+            else:  # cancelled, changed since, already seen, or no longer known: nothing left to move
+                end(db, number, refused.error)
+            return False
+        if done is None:
+            db.execute("UPDATE day_requests SET from_slot=NULL, to_slot=NULL WHERE id=%s", (number,))
+            return False
         db.execute("""UPDATE slots SET his_status=CASE his_id WHEN %s THEN 'booked' ELSE 'open' END
-            WHERE his_id=%s OR (clinic=%s AND starts=%s)""", (slot, slot, request[3], request[6]))
+            WHERE his_id=%s OR (clinic=%s AND starts=%s)""", (slot, slot, before, backup))
         db.execute("UPDATE bookings SET clinic=%s, starts=%s WHERE his_appointment=%s", (clinic, starts, appointment))
         db.execute("""UPDATE day_requests SET status='moved', moved_to=%s, moved_clinic=%s, decided_at=now()
             WHERE id=%s""", (starts, clinic, number))
         audit.record(db, str(call), "waitlist.moved", appointment=done["reference"], slot=starts.isoformat(),
-                     earlier=request[6].isoformat())
-        moved += 1
+                     earlier=backup.isoformat())
+        return True
+
+
+def match(db):
+    """One pass: expire past days, then move each waiting patient whose day now has a free time, oldest first.
+
+    `db` must be in autocommit: each move stands on its own, so a failure cannot undo the one before it. A request the
+    hospital has no answer for does not hold up the ones behind it, and one with a move that is still open does not expire."""
+    db.execute("""UPDATE day_requests SET status='expired', decided_at=now()
+        WHERE status='waiting' AND to_slot IS NULL AND wanted<%s""", (now().date(),))
+    moved, failed = 0, None
+    for *request, planned in db.execute("""SELECT id, call_id, his_appointment, clinic, wanted, period, backup, any_doctor, to_slot
+            FROM day_requests WHERE status='waiting' ORDER BY id""").fetchall():
+        try:
+            if planned or plan(db, request):
+                moved += move(db, request[0])
+        except hospital_link.NotSent:
+            raise                       # the hospital is not answering anybody
+        except hospital_link.Unreachable as exc:
+            failed = exc
+    if failed:                          # said once everybody has had their turn, so that the pass counts as failed
+        raise failed
     return moved
 
 
 def step():
     hospital_link.source.set("messages")
-    with psycopg.connect() as db:
-        db.execute("SELECT pg_advisory_xact_lock(%s)", (hospital_link.WAITLIST_LOCK,))
+    with psycopg.connect(autocommit=True) as db:
         return match(db)
 
 
@@ -109,9 +173,13 @@ async def worker():
     while True:
         try:
             await asyncio.to_thread(step)
+            leader.passed(worker)
         except (psycopg.Error, hospital_link.Unreachable, hospital_link.Disabled, KeyError):
             logging.exception("Waiting-list pass failed")
         await asyncio.sleep(3)
+
+
+worker.every = 3
 
 
 def waiting(db):

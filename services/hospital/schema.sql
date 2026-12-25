@@ -77,6 +77,12 @@ CREATE TABLE IF NOT EXISTS idempotent_writes (
 CREATE TABLE IF NOT EXISTS verification_failures (
     patient_id bigint NOT NULL REFERENCES patients, at timestamptz NOT NULL DEFAULT now()
 );
+-- Dates of birth that matched nobody, by mobile number (its SHA-256), whether or not anybody has that number.
+CREATE TABLE IF NOT EXISTS phone_failures (phone text NOT NULL, at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS phone_failures_recent ON phone_failures(phone, at);
+-- Front-office sign-in (views.py): wrong passwords of the last 15 minutes, and the one random key that signs cookies.
+CREATE TABLE IF NOT EXISTS sign_in_failures (name text NOT NULL, at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS desk_key (one boolean PRIMARY KEY DEFAULT true CHECK (one), key text NOT NULL);
 CREATE TABLE IF NOT EXISTS desk_activity (
     id bigserial PRIMARY KEY, actor text NOT NULL, action text NOT NULL, detail text NOT NULL,
     at timestamptz NOT NULL DEFAULT now()
@@ -98,6 +104,7 @@ CREATE INDEX IF NOT EXISTS patients_name_trgm ON patients USING gin (full_name p
 CREATE INDEX IF NOT EXISTS patients_phone_trgm ON patients USING gin (phone public.gin_trgm_ops);
 -- The date-of-birth lockout counts recent failures per patient; bill and report status read orders per visit.
 CREATE INDEX IF NOT EXISTS verification_failures_recent ON verification_failures(patient_id, at);
+CREATE INDEX IF NOT EXISTS messages_by_patient ON messages(patient_id, created_at);
 CREATE INDEX IF NOT EXISTS lab_orders_by_appointment ON lab_orders(appointment_id);
 
 -- Dec 2026: an SMS is "queued" when written here; only the SMS gateway can say "delivered" or "failed"

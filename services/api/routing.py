@@ -123,6 +123,17 @@ def wants_to_be_seen(text):
     return bool(SEEN.search(text)) and not WORRY.search(text) and len(text.split()) <= 30
 
 
+# "I don't want to talk to staff, just tell me the visiting hours." Only the refusal itself is taken out, so a request
+# in the same sentence ("I don't want a robot, I want to talk to a person") is still a request.
+REFUSES_STAFF = re.compile(r"\b(?:(?:do not|don't|dont) (?:want|need|wish)|no need) (?:to (?:talk|speak) (?:to|with) )?"
+                           r"(?:(?:a|an|any|the|your|some) )?(?:member of )?(?:staff|human|person|someone|somebody|anyone|anybody|operator|agent)"
+                           r"(?: member| person)?\b(?! (?:who|that|to|else|like)\b)", re.I)
+
+
+def without_refusals(text):
+    return REFUSES_STAFF.sub(" ", " ".join(unicodedata.normalize("NFKC", text).replace("’", "'").split()))
+
+
 def handoff_reason(text):
     text = " ".join(unicodedata.normalize("NFKC", text).casefold().replace("’", "'").split())
     if review := review_only(text):
@@ -132,7 +143,7 @@ def handoff_reason(text):
     matches = list(URGENT.finditer(text))
     if any(not NEGATION.search(text[:m.start()]) for m in matches):
         return "Urgency or distress"
-    if STAFF.search(text):
+    if STAFF.search(without_refusals(text)):
         return "Caller requested staff"
     if matches or CLINICAL.search(text) or INJURY.search(text) or CLINICAL_QUESTION.search(text):
         return "Clinical question for staff"

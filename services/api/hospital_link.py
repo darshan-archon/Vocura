@@ -8,14 +8,18 @@ offered within a few seconds. Without the URL nothing here runs and Vocura uses 
 """
 import asyncio
 import contextvars
+import copy
 import logging
 import os
 import time
 
 import httpx
 import psycopg
+from psycopg.types.json import Jsonb
 
 import hindi
+import leader
+import model_gate
 import permission
 import runtime_trace
 
@@ -40,6 +44,13 @@ class Unreachable(Exception):
     """No answer or an error: a write may or may not have happened."""
 
 
+class NotSent(Unreachable):
+    """The hospital stopped answering a moment ago, so this request was not even sent. Nothing can have happened."""
+
+
+NOT_SENT = "hospital not answering"
+
+
 transport = None  # tests put an httpx.MockTransport here
 
 
@@ -57,7 +68,36 @@ wrote = contextvars.ContextVar("hospital_wrote", default=False)
 
 
 def request(method, path, key=None, **kwargs):
+    if method == "GET":
+        return outside(("GET", path, str(key or ""), repr(sorted((kwargs.get("params") or {}).items()))),
+                       lambda: send(method, path, key, **kwargs))
     return send(method, path, key, **kwargs)
+
+
+answered = contextvars.ContextVar("hospital_answered", default=None)     # what the hospital said in this turn (main.run_turn)
+
+
+def outside(asked, fetch):
+    """A question to the hospital that changes nothing, asked with no lock held. In a caller's turn it works as for the
+    model: the turn is rolled back, which frees the call's row and the database connection, the hospital is asked, and
+    the turn runs again with the answer. So it is also asked once, however often the turn runs, and one date of birth is
+    never counted twice. After a change was sent the turn may not run again, and it is asked in place."""
+    known = answered.get()
+    if known is None:
+        return fetch()
+    if asked not in known:
+        if wrote.get() or rehearsing.get():
+            return fetch()
+        import model_memory
+        raise model_memory.NeedModel("hospital", asked, fetch)
+    if isinstance(known[asked], Exception):
+        raise known[asked]
+    return copy.deepcopy(known[asked])
+
+
+def check(path, body):
+    """A question that is sent as a POST because it holds private details, and changes nothing the turn depends on."""
+    return outside(("POST", path, "", repr(sorted(body.items()))), lambda: send("POST", path, json=body, changes=False))
 
 
 def read(path, origin="desk", **params):
@@ -114,11 +154,38 @@ rehearsing = contextvars.ContextVar("hospital_rehearsing", default=False)
 PUBLIC_PATHS = ("/departments", "/doctors", "/slots", "/changes")
 
 
-def send(method, path, key=None, origin=None, **kwargs):
+# A hospital that stops answering costs every caller who needs it the full timeout, and the turns they hold delay everybody
+# else. After three requests in a row without any answer the next ones fail at once, and one at a time asks again. An error
+# the hospital does answer with is quick and says nothing about the others, so it does not count.
+BREAKER = model_gate.Breaker(float(os.environ.get("HOSPITAL_BREAKER_SECONDS", "5")))
+
+
+def ask(client, *request, **kwargs):
+    if not BREAKER.allow():
+        raise NotSent("no answer to the last requests")
+    try:
+        response = client.request(*request, **kwargs)
+    except httpx.HTTPError:
+        BREAKER.failed()
+        raise
+    except BaseException:
+        BREAKER.cancel_trial()
+        raise
+    BREAKER.succeeded()
+    return response
+
+
+about_to_wait = contextvars.ContextVar("hospital_about_to_wait", default=None)     # called before a change is sent (main.Place)
+
+
+def send(method, path, key=None, origin=None, changes=True, **kwargs):
     if rehearsing.get() and (method != "GET" or not path.startswith(PUBLIC_PATHS)):
         raise Rehearsal(method)
-    if method != "GET":
+    before = wrote.get()
+    if method != "GET" and changes:
         wrote.set(True)
+        if about_to_wait.get():
+            about_to_wait.get()()
     headers = {"Authorization": "Bearer " + os.environ.get("HOSPITAL_API_KEY", ""), "X-Vocura-Source": origin or source.get()}
     if key:
         headers["Idempotency-Key"] = str(key)
@@ -127,10 +194,13 @@ def send(method, path, key=None, origin=None, **kwargs):
         timeout = float(os.environ.get("HOSPITAL_TIMEOUT","5"))
         with runtime_trace.waiting("hospital"):
             if transport is None:
-                response = hospital_client(url,timeout).request(method,path,headers=headers,**kwargs)
+                response = ask(hospital_client(url,timeout),method,path,headers=headers,**kwargs)
             else:
                 with httpx.Client(base_url=url,transport=transport,timeout=timeout) as client:
                     response = client.request(method,path,headers=headers,**kwargs)
+    except NotSent:
+        wrote.set(before)
+        raise
     except httpx.HTTPError as exc:
         raise Unreachable(type(exc).__name__) from exc
     try:
@@ -284,10 +354,17 @@ async def follow():
             logging.exception("Hospital sync failed")
         try:
             import booking_check
+            await asyncio.to_thread(booking_check.after_a_crash)
             await asyncio.to_thread(booking_check.settle_open)
+        except (Unreachable, Refused, Disabled):
+            pass                        # asked again in the next round
         except (psycopg.Error, KeyError, ValueError):
             logging.exception("Unanswered bookings could not be checked")
+        leader.passed(follow)
         await asyncio.sleep(2)
+
+
+follow.every = 2
 
 
 def switched_off(db):
@@ -301,6 +378,25 @@ def mark_off(db):
 
 # ------------------------------------------------------------------ writes
 
+in_turn = contextvars.ContextVar("hospital_in_turn", default=None)      # (call id, turn id) while a caller's turn runs
+
+
+def noting(operation, **data):
+    """Note on a connection of its own what is about to be sent. If this process dies between the hospital's yes and our
+    commit, the note is what is left, and booking_check asks the hospital what became of it."""
+    if in_turn.get():
+        with psycopg.connect(autocommit=True) as db:
+            db.execute("""INSERT INTO open_writes(call_id,turn_id,operation,data) VALUES (%s,%s,%s,%s)
+                ON CONFLICT (call_id,turn_id,operation) DO UPDATE SET data=excluded.data, at=clock_timestamp()""",
+                       (*in_turn.get(), operation, Jsonb(data)))
+
+
+def noted(db):
+    """This turn is about to commit with the outcome in it: the note has done its work."""
+    if in_turn.get():
+        db.execute("DELETE FROM open_writes WHERE call_id=%s AND turn_id=%s", in_turn.get())
+
+
 def book(db, ref, op, call):
     """Write booking `ref` (inserted, not yet committed) to the hospital system as the identified caller's
     appointment. Raises Refused or Disabled (nothing written there) or Unreachable (unknown)."""
@@ -311,6 +407,10 @@ def book(db, ref, op, call):
         raise Refused("patient_not_identified")
     if permission.to_book(db, call) != "yes":       # the last word, whatever was said on the way here
         raise Refused("permission_needed")
+    from control import gate
+    gate.require("book")
+    clinic, starts = db.execute("SELECT clinic, starts FROM bookings WHERE ref=%s", (ref,)).fetchone()
+    noting("book", key=str(op), clinic=clinic, slot=str(starts))
     made = request("POST", "/appointments", key=op,
                    json={"slot_id": slot, "patient_id": patient, "visit_type": VISIT_TYPES.get(visit, "new")})
     db.execute("UPDATE bookings SET his_appointment=%s WHERE ref=%s", (made["id"], ref))

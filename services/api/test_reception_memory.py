@@ -61,6 +61,7 @@ class Conversation(ConnectedCase):
         self.spoken("Book an appointment")
         self.spoken("97"+str(uuid4().int)[:8])
         self.spoken("yes")
+        self.spoken("new patient")
         self.assertEqual(self.draft()[0], "name")
         for turn in ("Doctor Anil Rao", "Dr. Anil Rao"):
             reply = self.spoken(turn)["reply"]

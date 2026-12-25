@@ -3,10 +3,12 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
+import httpx
 import psycopg
 from fastapi.testclient import TestClient
 
 import hospital_link
+import model_gate
 from hospital_fake import Hospital
 import orchestrator
 from main import app
@@ -60,6 +62,58 @@ class ConnectedCase(unittest.TestCase):
     def offered(self):
         return self.db.execute("""SELECT c.clinic, c.offered, s.his_id FROM calls c
             JOIN slots s ON s.clinic=c.clinic AND s.starts=c.offered WHERE c.id=%s""", (self.call,)).fetchone()
+
+
+class BreakerTests(unittest.TestCase):
+    """A hospital that has stopped answering must not cost every caller the full timeout."""
+
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, HOSPITAL_API_URL="http://hospital.test", HOSPITAL_API_KEY="test-hospital-key"))
+        self.enterContext(patch.object(hospital_link, "transport", None))
+        self.enterContext(patch.object(hospital_link, "BREAKER", model_gate.Breaker(60)))
+        self.asked, self.answer = 0, httpx.ReadTimeout("no answer")
+        self.enterContext(patch.object(hospital_link, "hospital_client", return_value=self))
+
+    def request(self, *_, **__):
+        self.asked += 1
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+    def ask(self):
+        try:
+            return hospital_link.request("GET", "/departments")
+        except hospital_link.Unreachable:
+            return None
+
+    def test_it_stops_asking_and_one_question_finds_it_back(self):
+        for _ in range(8):
+            self.assertIsNone(self.ask())
+        self.assertEqual(self.asked, 3)
+        hospital_link.BREAKER.seconds, self.answer = 0, httpx.Response(200, json=[])
+        self.assertEqual(self.ask(), [])
+        self.assertEqual(self.ask(), [])
+        self.assertEqual(self.asked, 5)
+
+    def test_an_error_it_answers_with_does_not_shut_out_the_others(self):
+        self.answer = httpx.Response(500, json={})
+        for _ in range(5):
+            self.assertIsNone(self.ask())
+        self.assertEqual(self.asked, 5)
+
+
+class CodeTests(ConnectedCase):
+    def test_a_code_that_cannot_be_sent_brings_a_person_instead_of_an_error(self):
+        import hospital_desk
+        import main
+        for failure in (hospital_link.Refused("too_many_codes"), hospital_link.Unreachable("ReadTimeout")):
+            self.new_call()
+            self.db.execute("INSERT INTO hospital_sessions(call_id,stage,purpose) VALUES (%s,'done','book')", (self.call,))
+            with patch("permission.to_book", return_value="code"), patch.object(hospital_desk, "send_code", side_effect=failure):
+                reply = hospital_desk.permitted(self.db, self.call, "en-IN", main.request_handoff)
+            self.assertIn("could not send a code", reply)
+            self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()[0],
+                             "Patient verification needs staff assistance")
 
 
 class CatalogueTests(ConnectedCase):

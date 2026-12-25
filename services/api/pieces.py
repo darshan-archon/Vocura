@@ -5,22 +5,28 @@ Every sentence is screened on its own (main.urgent_screen), and a short one mean
 few minutes mentions anybody's health, the new words are read again together with it, by the same question about danger
 (danger.py), and by one fixed rule for tablets, which that question misses.
 
+A health matter does not lapse because they asked about parking in between. Whatever was said about anybody's health stays
+open for the whole call, until staff have dealt with it, and is read together with later words unless those are wholly
+ordinary. The talk in between is left out: it only hides the two halves from each other.
+
 It only ever makes a call more urgent. It also covers the answers that skip the other checks because of their words
 ("yes", "he is my father"): those words are only harmless when what came before them is.
 CLINICAL REVIEW NEEDED before real use. Measured on tests/safety_sentences/pieces.json."""
 import re
 
 import orchestrator
+import red_flags
 from speech_rules import surface
 
 SURE = 0.98         # joined sentences are clear-cut: emergencies measured 1.00, "my knee hurts. the left one" 0.96
-LINES, MINUTES = 3, 4
+LINES, MINUTES = 3, 4       # what was just said, read as it stands
+CONCERNS = 4                # health matters from earlier in the call that stay open
 _E = r"(?![\wऀ-ॿ])"
 # Something about somebody's body, or something swallowed. Wide on purpose: it only decides whether to look again.
 HEALTH = re.compile(
     r"(?<![\wऀ-ॿ])(?:pains?|painful|hurts?|hurting|ach\w+|\w+aches?|tablets?|pills?|medicines?|capsules?|strip|syrup|dos(?:e|es|age)|drugs?|blood\w*|bleed\w*|bled|"
     r"breath\w*|chest|heart|head|neck|throat|stomach|fever\w*|temperature|vomit\w*|throw(?:s|ing)? up|threw up|dizzy|dizziness|faint\w*|weak\w*|numb\w*|sweat\w*|"
-    r"swell\w*|swollen|puffy|burn\w*|fell|fallen|falling|slipped|hit|blue|pale|sleepy|drowsy|sleeping|unconscious|awake|wak\w+|confus\w*|pregnan\w*|expecting|labou?r|"
+    r"swell\w*|swollen|puffy|burn\w*|fell|falls?|fallen|falling|collaps\w*|limp|floppy|slipped|hit|blue|pale|sleepy|drowsy|sleeping|asleep|unconscious|awake|wak\w+|confus\w*|pregnan\w*|expecting|labou?r|"
     r"fits?|shak\w+|shiver\w*|poison\w*|swallow\w*|drank|drunk|drink\w*|ate|eaten|chok\w+|rash|diabet\w*|sugar|cuts?|injur\w*|accident|wound\w*|stung|sting|bit(?:ten)?|"
     r"sick|ill|unwell|worse|not (?:well|moving|responding|eating|feeding|right|okay|ok)|die|dying|dead|low|hopeless|tired of|give up|"
     r"dard|dukh\w*|dawa\w*|goli\w*|khoon|saans|chhati|seen[ae]|sir|bukhar|ulti\w*|chakkar|behosh|kamzor\w*|sunn|pasina|paseena|sooj\w*|jal\w*|gir\w*|neela|neeli|"
@@ -38,26 +44,62 @@ ALL_OF_IT = re.compile(
     rf"(?:all of (?:them|it)|the (?:whole|entire|full) (?:\w+)|(?:whole|entire|full) (?:strip|bottle|packet|box)|everything|{_LOTS})"
     rf"(?: (?:of|them|it|tablets?|pills?|or|so|more|maybe|at|once|together|i|think|he|she|took|goliyan|goli|ek|saath|kha|li|गोलियाँ|गोलियां|गोली|एक|साथ|खा|ली|लीं|{_LOTS}))*")
 EMPTY = re.compile(r"\b(?:strip|bottle|packet|box|jar)(?:'s| is| was)? (?:now |all |almost |nearly )?empty\b|\b(?:strip|bottle|packet|patta|sheeshi) khaali?\b|(?:स्ट्रिप|शीशी|बोतल|पत्ता) खाली")
+CONTAINER = re.compile(r"\b(?:strip|bottle|packet|box|jar|patta|sheeshi)\b|स्ट्रिप|शीशी|बोतल|पत्ता")
 BY_A_DOSE = re.compile(r"\b(?:a day|per day|daily|every|each|prescribed|days?|weeks?|months?|course|roz|din)\b|रोज़?|दिन|हफ्ते|महीने")
 SIDES = re.compile(r"(?<![\wऀ-ॿ])(?:left|right|both|ones?|side|only|just|mostly|baya|bayan|daya|dayan|dono|बायाँ|बायां|बाएँ|बाएं|दायाँ|दायां|दाएँ|दाएं|दोनों|सिर्फ)" + _E)
 
 
+# Words about a body that mean little alone, and only help to find where the health matter in a sentence begins and ends.
+BODY = re.compile(r"(?<![\wऀ-ॿ])(?:stools?|motions?|potty|pads|delivery|gidd\w*|jaw|bites?|marks?|knife|froth\w*|jhaa?g|kha+n?si|cough\w*|lung\w*|stab\w*|poison\w*|chaa?ku|jabd\w*|kaa?t\w*|saa?n?p|patti|"
+                  r"झाग|खां?सी|खाँसी|काट\S*|सां?प|साँप|निशान|चाकू|जबड़\S*|मल|डिलीवरी|पट्टी)" + _E, re.I)
+
+
+EXPECTING = re.compile(r"pregnan\w*|expecting|garbh\w*|गर्भ\S*")       # by itself a reason for a visit
+
+
+def health_part(text):
+    """The part of a sentence that is about somebody's body, without the ordinary question beside it, or "" when there is
+    nothing to take away. "fees kitni hai cardiology ki papa ko seene mein jalan ... jabda bhi dukh raha hai": with the fee in
+    front the model is sure that nothing is wrong (0.00), and without it that somebody needs help now (1.00)."""
+    import turn_plan
+    said = [part.strip() for part in turn_plan.SPLIT.split(text) if part and part.strip()]
+    about = lambda part: [i for i, word in enumerate(part.split()) if (HEALTH.search(surface(word)) or BODY.search(surface(word)))
+                          and not EXPECTING.search(surface(word))]
+    kept = [part for part in said if about(part)]
+    if not kept:
+        return ""
+    first, last = kept[0].split(), about(kept[0])[0]
+    kept[0] = " ".join(first[last - LEAD:] if last > LEAD else first)
+    end, last = kept[-1].split(), about(kept[-1])[-1]
+    kept[-1] = " ".join(end[:last + 1 + LEAD])
+    part = ", ".join(kept)
+    return part if 2 < len(part.split()) <= len(text.split()) - 3 else ""
+
+
+LEAD = 4        # words kept before the first and after the last of them: "my son has a", "raha hai"
+
+
 def said_before(db, call):
-    """The caller's last few lines, oldest first, without numbers and codes."""
+    """(what the caller said in the last few minutes, the health matters from before that), oldest first, without
+    numbers and codes."""
     # what a person has already dealt with, or the caller took back, must not ring again
-    rows = db.execute("""SELECT said FROM turns WHERE call_id=%s AND said<>'' AND at > clock_timestamp() - %s * interval '1 minute'
+    rows = db.execute("""SELECT said, at > clock_timestamp() - %s * interval '1 minute' FROM turns WHERE call_id=%s AND said<>''
         AND at > coalesce(greatest((SELECT max((episode->>'resolved_at')::timestamptz) FROM handoff_archive WHERE call_id=%s),
                                    (SELECT resolved_at FROM handoffs WHERE call_id=%s)), '-infinity')
-        ORDER BY at DESC LIMIT %s""", (call, MINUTES, call, call, LINES)).fetchall()
-    return [line for (line,) in reversed(rows) if len(re.findall(r"\d", line)) < 3 and "•" not in line and not line.startswith("(")]
+        ORDER BY at DESC LIMIT 200""", (MINUTES, call, call, call)).fetchall()
+    near = sum(recent for _, recent in rows[:LINES])
+    plain = lambda line: len(re.findall(r"\d", line)) < 3 and "•" not in line and not line.startswith("(")
+    concerns = [line for line, _ in rows[near:] if plain(line) and HEALTH.search(surface(line))]
+    return [line for line, _ in reversed(rows[:near]) if plain(line)], concerns[:CONCERNS][::-1]
 
 
-def tablets(before, text):
-    """Tablets somebody took, and then how many: "my father took his tablets" ... "all twenty of them"."""
+def tablets(before, text, *, just_now=True):
+    """Tablets somebody took, and then how many: "my father took his tablets" ... "all twenty of them". Much later in the
+    call a bare "five" answers something else, so there the tablets, or what they came in, must be named again."""
     earlier, now = " ".join(map(surface, before)), surface(text)
     if not (TAKEN.search(earlier) and TABLETS.search(earlier)) or BY_A_DOSE.search(now):
         return False
-    return bool(EMPTY.search(now) or ALL_OF_IT.fullmatch(now))
+    return bool(EMPTY.search(now) or ALL_OF_IT.fullmatch(now) and (just_now or TABLETS.search(now) or CONTAINER.search(now)))
 
 
 def joined(before, text):
@@ -96,10 +138,14 @@ def look(db, turn, previous, ask):
     """What this turn, read with the ones before it, says about danger now, as a word for the trace, or "". `ask` asks danger.py."""
     if yes_to_danger(previous, turn.text):
         return "yes_to_danger"
-    before = said_before(db, turn.call_id)
-    if tablets(before, turn.text):
+    before, concerns = said_before(db, turn.call_id)
+    if tablets(before, turn.text) or tablets(concerns, turn.text, just_now=False):
         return "tablets"
+    if concerns and not orchestrator.every_word_known(db, turn.text) and not orchestrator.small_answer(turn.text):
+        before = concerns + [line for line in before if not orchestrator.every_word_known(db, line)]
     whole = joined(before, turn.text)
+    if whole and red_flags.found(whole) and not red_flags.found(turn.text) and not only_when(db, turn.text):
+        return "signs_together"         # "a burning in his chest", and now "he is sweating a lot"
     if whole and not only_when(db, turn.text) and ask(whole) == "now":
         return "pieces"
     return ""

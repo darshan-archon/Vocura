@@ -31,7 +31,7 @@
 </section>
 <section class="panel">
   <h2>Recent messages</h2>
-  {% if messages %}<ul class="sms">{% for m in messages %}<li><span class="kind">{{ m.kind }}</span>{{ m.body }}</li>{% endfor %}</ul>
+  {% if messages %}<ul class="sms">{% for m in messages %}<li><span class="kind">{{ m.kind }}</span>{{ m | shown }}</li>{% endfor %}</ul>
   {% else %}<p class="empty">No messages sent.</p>{% endif %}
 </section>
 {% endif %}

@@ -61,12 +61,13 @@ services:
       - "${VOCURA_MEDIA_IP}:7882:7882/udp"
   api:
     build: ./services/api
+    security_opt: [no-new-privileges:true]
     environment: &api-environment
       PGDATABASE: vocura
       PGUSER: vocura_app
       PGHOST: db
       PGPASSWORD: ${VOCURA_DB_PASSWORD}
-      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Run Configure.ps1}
       VOCURA_ENV: ${VOCURA_ENV:-development}
       RESUME_KEY: ${RESUME_KEY:-}
       STAFF_JOIN_SECONDS: ${STAFF_JOIN_SECONDS:-90}
@@ -100,6 +101,11 @@ services:
       # two clinics instead. The address reaches the server process only, so `docker compose exec api python -m
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
       MAX_ACTIVE_CALLS: ${MAX_ACTIVE_CALLS:-12}
+      # The web container's proxy, believed about the caller's address (services/api/limits.py).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-web}
+      CALLS_PER_PRIVATE_ADDRESS_PER_MINUTE: ${CALLS_PER_PRIVATE_ADDRESS_PER_MINUTE:-20}
+      CALLS_WITHOUT_DEVICE_PER_MINUTE: ${CALLS_WITHOUT_DEVICE_PER_MINUTE:-6}
+      REGISTRY_STARTS_PER_ADDRESS: ${REGISTRY_STARTS_PER_ADDRESS:-30}
       VOCURA_CONVERSATION_ENGINE: ${VOCURA_CONVERSATION_ENGINE:-unified}
       VOCURA_LISTEN: ${VOCURA_LISTEN:-model}
       VOCURA_SPEAK: ${VOCURA_SPEAK:-model}
@@ -108,19 +114,28 @@ services:
       VOCURA_MODEL: ${VOCURA_MODEL:-qwen2.5:3b}
       # Who may book for whom (services/api/permission.py). "code" asks close family for the patient's code as well.
       VOCURA_FAMILY_BOOKING: ${VOCURA_FAMILY_BOOKING:-yes}
+      VOCURA_CONTROL: ${VOCURA_CONTROL:-on}
       VOCURA_SENSITIVE_DEPARTMENTS: ${VOCURA_SENSITIVE_DEPARTMENTS:-}
       MODEL_QUEUE_LIMIT: ${MODEL_QUEUE_LIMIT:-16}
       VOCURA_DIALOGUE_MODEL: ${VOCURA_DIALOGUE_MODEL:-}
       MODEL_CONCURRENCY: ${MODEL_CONCURRENCY:-2}
       VOCURA_THINK_AHEAD: ${VOCURA_THINK_AHEAD:-on}
       MODEL_WAIT_SECONDS: ${MODEL_WAIT_SECONDS:-6}
+      VOCURA_SECOND_LOOK: ${VOCURA_SECOND_LOOK:-on}
+      MODEL_BREAKER_FAILURES: ${MODEL_BREAKER_FAILURES:-3}
+      MODEL_BREAKER_SECONDS: ${MODEL_BREAKER_SECONDS:-15}
+      HOSPITAL_TIMEOUT: ${HOSPITAL_TIMEOUT:-5}
+      HOSPITAL_BREAKER_SECONDS: ${HOSPITAL_BREAKER_SECONDS:-5}
+      TURNS_PER_MINUTE: ${TURNS_PER_MINUTE:-20}
+      MODEL_CALLS_PER_CALL: ${MODEL_CALLS_PER_CALL:-40}
+      PGCONNECT_TIMEOUT: ${PGCONNECT_TIMEOUT:-5}
       MODEL_TURN_SECONDS: ${MODEL_TURN_SECONDS:-14}
       MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-8}
       HOSPITAL_SYSTEM_URL: ${HOSPITAL_API_URL-http://hospital:8100}
-      HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+      HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN:?Run Configure.ps1}}
       # Optional: an ntfy topic address (https://ntfy.sh/<private-topic>) to push urgent-caller alerts to phones.
       PAGER_URL: ${PAGER_URL:-}
-    command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000"]
+    command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000 --no-access-log"]
     restart: unless-stopped
     healthcheck:
       test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
@@ -136,6 +151,7 @@ services:
   # The hospital's own system (records, front-office screens, API). Vocura connects to it like any hospital software.
   hospital:
     build: ./services/hospital
+    security_opt: [no-new-privileges:true]
     ports: ["127.0.0.1:8100:8100"]
     environment:
       PGHOST: db
@@ -145,12 +161,14 @@ services:
       # Empty: the demo hospital. Set both to use the hospital's own database (docs/CONNECT_YOUR_HOSPITAL.md).
       HOSPITAL_SOURCE: ${HOSPITAL_SOURCE:-}
       HOSPITAL_SOURCE_URL: ${HOSPITAL_SOURCE_URL:-}
-      INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+      INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN:?Run Configure.ps1}}
+      VOICE_RECORDS_PER_PHONE_PER_DAY: ${VOICE_RECORDS_PER_PHONE_PER_DAY:-5}
       # Empty: texts stay on the Messages screen. Set to the hospital's SMS company to really send them (docs/OPERATIONS.md).
       SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
       SMS_GATEWAY_TOKEN: ${SMS_GATEWAY_TOKEN:-}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
+      DEMO_SHOW_CODES: ${DEMO_SHOW_CODES:-0}
       VOCURA_ENV: ${VOCURA_ENV:-development}
       VOCURA_TLS: ${VOCURA_TLS:-0}
       DESK_LOGIN: ${RECEPTION_LOGIN}
@@ -167,6 +185,7 @@ services:
       start_period: 30s
   voice:
     build: ./services/voice
+    security_opt: [no-new-privileges:true]
     network_mode: service:livekit
     environment:
       LIVEKIT_URL: ws://127.0.0.1:7880
@@ -196,7 +215,7 @@ services:
       VOCURA_LOCAL_HINGLISH: ${VOCURA_LOCAL_HINGLISH:-0}
       LOCAL_HINDI_MODEL: ${LOCAL_HINDI_MODEL:-small}
       VOCURA_AUDIO_CHECKS: ${VOCURA_AUDIO_CHECKS:-0}
-      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Run Configure.ps1}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
     volumes:
@@ -216,6 +235,7 @@ services:
       retries: 12
   web:
     build: ./apps/web
+    security_opt: [no-new-privileges:true]
     ports: ["127.0.0.1:5173:5173"]
     restart: unless-stopped
     healthcheck:

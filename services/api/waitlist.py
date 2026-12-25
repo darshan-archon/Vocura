@@ -47,9 +47,7 @@ def ensure_slots(db):
 def refresh(db):
     if hospital_link.connected() and not db.execute("SELECT 1 FROM appointment_waitlist LIMIT 1").fetchone():
         return      # this list belongs to the built-in demo schedule; a hospital's waiting list is day_wait
-    # Serialize allocation with every booking or rescheduling claim in this small demo. The event lock (audit.record)
-    # comes first: a turn that has written an event and one that is here would otherwise wait for each other.
-    db.execute("SELECT pg_advisory_xact_lock(870042)")
+    # Serialize allocation with every booking or rescheduling claim in this small demo.
     db.execute("LOCK TABLE appointment_waitlist IN SHARE ROW EXCLUSIVE MODE")
     db.execute("""DELETE FROM appointment_waitlist w WHERE
         EXISTS(SELECT 1 FROM demo_patients p JOIN bookings b ON b.call_id=p.origin_call
@@ -229,10 +227,11 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
     reference, why = "V-" + uuid4().hex[:10].upper(), []
 
     def insert():
-        row = db.execute("""INSERT INTO bookings(ref,call_id,his_patient,his_name,clinic,starts,visit_type)
+        # Asked for again after no answer, the time may look taken because the first request did go through: the hospital says.
+        row = db.execute(f"""INSERT INTO bookings(ref,call_id,his_patient,his_name,clinic,starts,visit_type)
             SELECT %s,%s,(SELECT his_patient FROM calls WHERE id=%s),(SELECT split_part(name,' ',1) FROM hospital_sessions WHERE call_id=%s),
             s.clinic,s.starts,coalesce((SELECT visit_type FROM appointment_waitlist WHERE id=%s),%s)
-            FROM schedulable_slots s WHERE s.starts=%s
+            FROM {"slots" if key != str(op) else "schedulable_slots"} s WHERE s.starts=%s
             AND s.clinic=coalesce(%s,(SELECT clinic FROM appointment_waitlist WHERE id=%s))
             AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'
             AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE clinic=s.clinic AND starts=s.starts) AND %s::bigint IS NULL
@@ -256,6 +255,8 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
             why.append(refused.error)
         except hospital_link.Disabled:
             hospital_link.mark_off(db)
+        except hospital_link.NotSent:           # it never left here, so nothing is unknown: it was not booked
+            why.append(hospital_link.NOT_SENT)
         return None
 
     op = op or uuid4()
@@ -264,6 +265,10 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
     key = before["key"] if before and (before["clinic"], before["slot"]) == (clinic, str(slot)) else str(op)
     try:
         saved = attempt(db, op, call or owner, kind, slot, write)
+        if saved:
+            db.execute("INSERT INTO events(ref) VALUES (%s)", (reference,))
+            db.execute("UPDATE calls SET next_visit=NULL WHERE id=%s", (call or owner,))
+            notify(db, op, call or owner, kind, reference, slot, "Confirmation")
     except BookingUnknown as lost:
         if kind == "book" and clinic:
             lost.key, lost.clinic, lost.slot = key, clinic, str(slot)
@@ -271,9 +276,6 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
     if why:
         db.execute("UPDATE booking_attempts SET error=%s WHERE call_id=%s AND coalesce(turn_id,op_id)=%s", (why[0], call or owner, op))
     if saved:
-        db.execute("INSERT INTO events(ref) VALUES (%s)", (reference,))
-        db.execute("UPDATE calls SET next_visit=NULL WHERE id=%s", (call or owner,))
-        notify(db, op, call or owner, kind, reference, slot, "Confirmation")
         db.execute("""DELETE FROM appointment_waitlist w USING demo_patients p
             WHERE w.patient=p.patient_no AND p.origin_call=%s""", (owner,))
         return reference
