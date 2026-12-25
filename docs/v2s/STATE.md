@@ -72,6 +72,13 @@ Design and changes: `docs/v2s/M6-DESIGN.md` (section 10). Results, reviews and l
 - Full runs use a clean copy in `.runtime/v2s/int` (committed code plus only what is about to be committed), so half-written files cannot affect them. Run its own `tests/v2s/v2s.sh`.
 - `v2s.sh test` refuses while the demo is running.
 
+## Half done (2026-12-25, not committed)
+False urgent alarms, and answers that are not the code, birth date or number asked for. Files: `main.py`, `hospital_desk.py`, `speech_rules.py`, `safety.py`, `routing.py`, `hindi_replies.txt`, `test_hospital_desk.py`, new `test_calm_calls.py`.
+- Written and tested in both engines, then reviewed: 3 blockers ("yes" to "is anyone unwell" booked a visit; "no staff, only the manager" lost the request for a person; the code question could repeat for ever). All three have fixes and tests.
+- The last run of `test_calm_calls` had 4 failures of one cause ("yes confirm to book" after the unwell question). It is fixed since, but **not run**: the lab was stopped at 10:50 IST, not by this work. The other suites were cut off by that and must run again.
+- Left: `test_calm_calls`, related suites, a second review of the fixes, full run, live calls, evidence, commit.
+- A clinician should confirm that a question about a blood sugar of 100 to 300 (adults, no symptom named) is not urgent.
+
 ## Next step
 1. M6 is **not better than the old engine on unseen conversations (29 against 30 of 40)** and must stay off. L15 and L39 are fixed (2026-12-25). **Next step: the failures of all engines, above all false urgent alarms (evidence/M6.md)**, then repeat the live calls with the event engine. The locked set is used up: a new unseen set must come from an author who does not work on the engine.
 2. Live failure checks for the control link, then decide whether to switch it on.

@@ -251,7 +251,18 @@ If that day is full, I will book the nearest free time and keep you on the waiti
 No problem. | कोई बात नहीं।
 
 Please keep this number. | कृपया यह नंबर संभालकर रखें।
-For your security, I requested a six digit code for the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर छह अंकों का कोड भेजने का अनुरोध किया है।
+For your security, I asked for a text message with a six digit code to the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर मैसेज से छह अंकों का कोड भेजने का अनुरोध किया है।
+The code comes by text message to the number on the patient's record. | कोड मरीज़ के रिकॉर्ड वाले नंबर पर मैसेज से आता है।
+If it has not come, reception can help. | अगर नहीं आया, तो रिसेप्शन मदद कर सकता है।
+Say staff and I will ask reception to take over. | स्टाफ कहिए, तो मैं रिसेप्शन से मदद माँगूँगी।
+It has six digits and is not the patient number. | उसमें छह अंक होते हैं और वह मरीज़ नंबर नहीं है।
+I find the record by mobile number, not by patient number. | मैं रिकॉर्ड मोबाइल नंबर से ढूँढती हूँ, मरीज़ नंबर से नहीं।
+I check the patient by date of birth, not by patient number. | मैं मरीज़ की जाँच जन्म तिथि से करती हूँ, मरीज़ नंबर से नहीं।
+Yes, I have found a record for this mobile number. | हाँ, इस मोबाइल नंबर का रिकॉर्ड मिल गया है।
+I only need to check it is the right patient. | मुझे बस यह देखना है कि यह सही मरीज़ है।
+I can look up the record by mobile number. | मैं मोबाइल नंबर से रिकॉर्ड देख सकती हूँ।
+No problem, I will help you step by step. | कोई बात नहीं, मैं एक-एक करके आपकी मदद करूँगी।
+Is anyone unwell right now? | क्या अभी किसी की तबीयत ठीक नहीं है?
 Do you want to check or change the time? | आप समय जानना चाहते हैं या बदलना चाहते हैं?
 Say check my appointment or reschedule. | कहें, मेरी बुकिंग बताएं, या मेरा अपॉइंटमेंट बदलना है।
 

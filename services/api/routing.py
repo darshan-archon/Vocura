@@ -29,7 +29,7 @@ URGENT = re.compile(
     r"achanak (?:se )?(?:dikhai|dikh) nahi(?:n)? (?:de raha|raha))\b"
     r"|अचानक (?:से )?(?:(?:दिखाई|दिख) नहीं (?:दे रहा|रहा)|(?:आंख|आँख) में तेज़? दर्द)"
     # Self-harm, seizures, stroke signs, collapse and bleeding that will not stop: never wait for the model.
-    r"|\b(?:kill(?:ing)? (?:myself|himself|herself)|suicid\w*|end (?:my|his|her) life|want to die|self[- ]harm|"
+    r"|\b(?:kill(?:ing)? (?:myself|himself|herself)|suicid\w*|end (?:my|his|her) life|want to die|let me die|self[- ]harm|"
     r"seizures?|convulsions?|having (?:a )?fits?|stroke(?! of luck)|face (?:is )?drooping|slurred speech|collapsed|"
     r"(?:not|isn't|is not|won't|will not) waking up|(?:not|isn't|is not) breathing|"
     r"(?:a lot of|lots of|so much) (?:bleeding|blood)|(?:won't|will not|doesn't|does not|not) stop(?:ping)? bleeding|"

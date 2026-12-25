@@ -42,11 +42,14 @@ NOT_TEN = "That is not a ten digit mobile number. " + ASK_FIRST_HALF
 ASK_DOB = "What is the patient's date of birth?"
 ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for example, 12 March 1985."
 ASK_CODE = "Please say the code, one digit at a time."
+CODE_HELP = ("The code comes by text message to the number on the patient's record. If it has not come, reception can help. "
+             "Say staff and I will ask reception to take over. " + ASK_CODE)
 PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 7)}
 WAIT_FOR_DIGITS = "Of course. Take your time."
 DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_CODE, *PARTIAL_PHONE.values())
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
+CODE_LENGTH = "It has six digits and is not the patient number. "
 NEW_HINT = "If the patient is new to the hospital, say new patient. "
 NEW_REQUEST = re.compile(
     r"(?:(?:i am|i'm) (?:a )?)?(?:new patient|not registered|unregistered)|register me|"
@@ -674,7 +677,7 @@ def plain_answer(db, call, words, heard=""):
     if stage in ("dob", "new_dob"):
         return date_of_birth(words) is not None
     if stage == "code":
-        return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words))
+        return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words)) or bool(phone_piece(words))
     if stage == "move" and doctor_choice.plain(doctor_choice.catalogue(db), words):
         return True
     if stage in ("confirm_name", "move", "cancel"):
@@ -756,6 +759,48 @@ REASK = {
     "confirm_name": "Was the name correct? Say yes or no.",
     "confirm_phone": "Was the number correct? Say yes or no.",
 }
+
+
+# Whole answers that are not the detail just asked for. Any other word leaves them to the usual screening.
+_NAHIN = r"(?:nahi|nahin|nhi|नहीं|नही)"
+_CODE = r"(?:code|otp|message|sms|text message|कोड|ओटीपी|मैसेज)"
+NO_CODE = re.compile(
+    rf"(?:sorry )?(?:but )?i (?:don't|do not|didn't|did not|haven't|have not|never) (?:know|have|get|got|receive|received|see|remember)(?: the| any| a| that| my)? {_CODE}(?: yet)?|"
+    rf"(?:no|what|which) {_CODE}(?: yet)?|(?:the )?{_CODE} (?:has not|hasn't|did not|didn't) (?:come|came|arrive|arrived)(?: yet)?|"
+    r"where (?:is|do i (?:get|find)) (?:the|my) code|where did you send (?:it|the code)|"
+    rf"(?:(?:mujhe|मुझे) )?(?:(?:abhi|अभी)(?: (?:tak|तक))? )?{_CODE} {_NAHIN} (?:pata|mila|aaya|aya|malum|maloom|पता|मिला|आया|मालूम)(?: hai| है)?")
+PATIENT_NUMBER = re.compile(
+    r"(?:(?:but )?i (?:know|have|remember) |(?:can|could|may) i (?:give|tell|say) (?:you )?)?(?:(?:my|the|his|her|mera|meri|मेरा) )?"
+    r"(?:patient|hospital|पेशेंट|मरीज़|मरीज) (?:number|id|नंबर|आईडी)(?: is| hai| है)?(?: (?:\d+|zero|oh|one|two|three|four|five|six|seven|eight|nine|double))*|"
+    r"(?:(?:mujhe|मुझे) )(?:patient|पेशेंट|मरीज़|मरीज) (?:number|id|नंबर) (?:pata|yaad|पता|याद) (?:hai|है)")
+REGISTERED = re.compile(
+    r"(?:(?:but )?(?:i am|i'm|we are|he is|she is|the patient is|i have|i've) )?already (?:been )?(?:a patient|registered)(?: here| there| with you)?|"
+    r"(?:(?:main|mai|hum|मैं|हम) )?(?:pehle se|already|पहले से) (?:registered|register|रजिस्टर्ड|रजिस्टर|पंजीकृत) (?:hu|hoon|hun|hai|hain|हूँ|हूं|है|हैं)")
+
+
+def code_help(db, call, handoff):
+    """Say where the code is, three times for one code. Then a person helps, as also when the code has expired."""
+    valid, told = db.execute("""SELECT s.code_until>clock_timestamp(), (SELECT count(*) FROM turns t WHERE t.call_id=s.call_id
+        AND t.at>s.code_until-interval '5 minutes' AND strpos(t.reply,%s)>0) FROM hospital_sessions s WHERE s.call_id=%s""",
+        (CODE_HELP.split(".")[0], call)).fetchone()
+    if valid and told < 3:
+        return CODE_HELP
+    save(db, call, stage="failed", code_digest=None)
+    return handoff(db, call, "Patient verification needs staff assistance")
+
+
+def identity_help(db, call, stage, words, handoff):
+    """What to say when the answer is another detail than the one asked for. It is no failed attempt."""
+    if stage == "code" and (NO_CODE.fullmatch(words) or PATIENT_NUMBER.fullmatch(words)):
+        return code_help(db, call, handoff)
+    if stage in ("phone", "dob") and PATIENT_NUMBER.fullmatch(words):
+        return ("I find the record by mobile number, not by patient number. " + ASK_PHONE_AGAIN if stage == "phone" else
+                "I check the patient by date of birth, not by patient number. " + ASK_DOB_AGAIN)
+    if stage == "dob" and REGISTERED.fullmatch(words):
+        return "Yes, I have found a record for this mobile number. I only need to check it is the right patient. " + ASK_DOB
+    if stage == "phone" and REGISTERED.fullmatch(words):
+        return "I can look up the record by mobile number. " + ASK_PHONE_AGAIN
+    return None
 
 
 def clarify(db, call, failures, handoff, prompt):
@@ -918,17 +963,20 @@ def converse(db, call_turn, words, language, handoff, row):
             return READY
         return lead + " " + reply
     if stage == "code":
-        said = digits(words)
+        said = phone_piece(words) or digits(words)
         valid, request = db.execute("SELECT code_until>clock_timestamp(),request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
         if not valid:
             save(db,call,stage="failed",code_digest=None)
             return handoff(db,call,"Patient verification failed")
+        if len(said) != 6 and not plain_answer(db, call, words):
+            # Not a code ("I want to reschedule"). It cannot match, so it uses up no attempt.
+            return code_help(db, call, handoff)
         if not hmac.compare_digest(code_hash(call,patient,purpose,said), code or ""):
             if failures >= 2:
                 save(db, call, stage="failed")
                 return "I could not verify the code. " + handoff(db, call, "Patient verification failed")
             save(db, call, failures=failures + 1)
-            return "That code does not match. " + ASK_CODE
+            return "That code does not match. " + ("" if len(said) <= 6 else CODE_LENGTH) + ASK_CODE
         save(db, call, stage="done", failures=0, code_digest="verified")
         return act(db, call_turn, request or words, language, handoff, purpose, patient)
     if stage in ("move", "cancel") and words == "repeat":
@@ -983,7 +1031,7 @@ def send_code(db, call, patient, language):
         WHERE call_id=%s RETURNING purpose""",(call,)).fetchone()[0]
     save(db, call, stage="code", code_digest=code_hash(call,patient,purpose,code), failures=0)
     audit.record(db, call, "hospital.code_sent")
-    return ("For your security, I requested a six digit code for the mobile number on the patient's record. " + ASK_CODE)
+    return ("For your security, I asked for a text message with a six digit code to the mobile number on the patient's record. " + ASK_CODE)
 
 
 def upcoming(patient):

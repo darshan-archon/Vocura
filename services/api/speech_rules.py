@@ -69,10 +69,42 @@ KEEP_VISIT = re.compile(
 UNCLEAR_DENIAL = re.compile(r"(?:मेरी[ीे]?|मेरे|मुझे) (?:चेस्टू?|चेस्म|जस्ू|जशम)(?: में)? पे? नहीं है")
 
 
+# Questions and complaints that a person should answer, but that are not an emergency on their own. The model screen has
+# one label for both, so without these they page staff as urgent. Whole sentences only: any other word leaves the screen
+# in charge. No measured value is ever judged here: that needs a clinician. "Nobody and neither is "is helping me" (it may be about right now).
+_KIN = r"(?:mother|father|mom|mum|dad|wife|husband|son|daughter|brother|sister|grandmother|grandfather)"
+_DAWA = r"(?:dawa|dawai|dawaai|medicines?|दवा|दवाई|दवाइयाँ|दवाइयां)"
+_VISIT = r"(?:the |her |his |their |my )?(?:visit|appointment|test|blood test|check ?up|food|breakfast)"
+CARE_QUESTION = re.compile(
+    rf"(?:what|which) (?:medicines?|tablets?) (?:should|can) (?:my {_KIN}|he|she) take(?: (?:before|after) {_VISIT})?|"
+    rf"(?:can|should) (?:i|he|she|my {_KIN}) take (?:my |his |her |their |the )?(?:medicines?|tablets?) (?:before|after) {_VISIT}|"
+    rf"kya (?:main|mummy|papa|maa) {_DAWA} (?:le|kha) (?:sakt[aei]|sakt[ei]) (?:hu|hoon|hai|hain) (?:visit|test|appointment|jaanch) (?:se|ke) (?:pehle|baad)|"
+    rf"क्या (?:मैं|माँ|मां|मम्मी|पापा) (?:(?:जाँच|जांच|अपॉइंटमेंट|टेस्ट) (?:से|के) (?:पहले|बाद) )?{_DAWA} (?:ले|खा) सकत[ाेी] (?:हूँ|हूं|है|हैं)"
+)
+UNHELPED = re.compile(
+    r"(?:nobody|no one) (?:ever )?(?:helps|listens to) (?:me|us)(?: here)?|you people never (?:help|listen)(?: to)?(?: me| us)?|"
+    r"(?:this is|it's|it is) (?:so |very |really )?frustrating|"
+    r"(?:yahan )?koi (?:meri |hamari )?(?:madad|help) nahi?n? karta(?: hai)?|(?:यहाँ |यहां )?कोई (?:मेरी |हमारी )?मदद (?:नहीं|नही) करता(?: है)?"
+)
+UNSURE = re.compile(
+    r"(?:mujhe )?samajh nahi?n? aa rah[ai](?: hai)?(?: ki| ke)?(?: mujhe)? (?:kya karna hai|kya karu(?:n)?)|"
+    r"(?:मुझे )?समझ (?:नहीं|नही) आ रह[ाी](?: है)?(?: कि)?(?: मुझे)? क्या (?:करना है|करूँ|करूं)|"
+    r"i (?:don't|do not) understand what (?:to do|i should do|i have to do)(?: next)?|"
+    r"(?:i am|i'm) confused what (?:should i do|do i do|to do) next"
+)
+
+
+def unsure_what_to_do(text):
+    """A caller who is lost in the conversation, with nothing else said. The reply still asks whether anyone is unwell."""
+    return bool(UNSURE.fullmatch(surface(text)))
+
+
 def review_only(text):
     words = surface(text)
-    if CONTACT.fullmatch(words):
+    if CONTACT.fullmatch(words) or UNHELPED.fullmatch(words):
         return "Caller requested staff"
+    if CARE_QUESTION.fullmatch(words):
+        return "Clinical question for staff"
     if COUGH_ONLY.fullmatch(words) or DENIED_ONLY.fullmatch(words) or UNCLEAR_DENIAL.fullmatch(words):
         return "Clinical question for staff"
     return None

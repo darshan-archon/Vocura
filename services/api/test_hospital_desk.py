@@ -1373,7 +1373,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.identify(phone, ask="cancel my appointment")
         sent = self.turn_full("2 april 1985")
-        self.assertIn("I requested a six digit code", sent["reply"])
+        self.assertIn("I asked for a text message with a six digit code", sent["reply"])
         self.assertTrue(sent["awaiting_digits"])
         code = re.search(r"\d{6}", self.hospital.code_message()["body"])[0]
         self.assertIn("That code does not match.", self.turn("one two three"))

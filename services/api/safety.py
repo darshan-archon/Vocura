@@ -51,6 +51,23 @@ def wants_a_person(words):
                for m in SPEAK_TO_PERSON.finditer(words))
 
 
+# "I don't want to talk to staff, just tell me ...": the word "staff" is refused here, not asked for. Only this closed
+# opening is taken off, and only before a new request. The rest gets every check a sentence of its own would get.
+_NOT_STAFF = re.compile(unicodedata.normalize("NFC",
+    r"(?:(?:please )?no staff|(?:i )?(?:don't|do not|dont) (?:want|need) (?:to (?:talk|speak) (?:to|with) )?(?:the |any )?staff|"
+    rf"(?:mujhe |मुझे )?(?:staff|स्टाफ) (?:se|से) (?:baat|बात) {_NAHI} (?:karni|करनी)(?: hai| है)?)(?: please)? "
+    r"(?=(?:just |only |please )+(?:tell me|book|cancel|move|check) \S|(?:bas|sirf|बस|सिर्फ|सिर्फ़) (?:\S+ ){1,4}(?:bata|batao|bataiye|बता|बताओ|बताइए)\b)"))
+_ANY_PERSON = re.compile(unicodedata.normalize("NFC", rf"\b{_PERSON}|(?:^| ){_KISI}|\b(?:matron|doctor|dr|sister)\b|डॉक्टर"))
+
+
+def without_refused_staff(words):
+    """What is left after "I don't want to talk to staff", or None. `words` is speech_rules.surface()."""
+    match = _NOT_STAFF.match(words)
+    rest = match and words[match.end():]
+    # "..., just tell the manager": a person is still asked for, so the whole sentence keeps its usual meaning
+    return rest if rest and not _ANY_PERSON.search(rest) else None
+
+
 # A request for a person with nothing else in it. Any other word may be a symptom that no screen has read,
 # and only a plain request may be taken back by the caller (handoff_recovery.py). "2" is "दो" after normalize_turn.
 PLAIN_REQUEST = frozenset(unicodedata.normalize("NFC", """hello hi hey ok okay yes sorry please kindly just can could may would will you i i'd i'll
