@@ -1,0 +1,27 @@
+{
+	"nodes":[
+		{"id":"0000000000000002","type":"file","file":"Topics/Voice worker.md","x":600,"y":0,"width":395,"height":215,"color":"5"},
+		{"id":"0000000000000001","type":"file","file":"Topics/Patient call.md","x":-280,"y":0,"width":395,"height":215,"color":"5"},
+		{"id":"0000000000000005","type":"file","file":"Topics/Hospital system.md","x":2960,"y":0,"width":395,"height":215,"color":"4"},
+		{"id":"0000000000000003","type":"file","file":"Topics/Reception API.md","x":1405,"y":0,"width":395,"height":215,"color":"5"},
+		{"id":"0000000000000004","type":"file","file":"Topics/Doctor choice and booking.md","x":2195,"y":0,"width":395,"height":215,"color":"4"},
+		{"id":"000000000000000a","type":"file","file":"Topics/Staff desk.md","x":2195,"y":585,"width":395,"height":215,"color":"2"},
+		{"id":"000000000000000b","type":"file","file":"Topics/Approved hospital guides.md","x":600,"y":585,"width":395,"height":215,"color":"3"},
+		{"id":"0000000000000009","type":"file","file":"Topics/Staff handoff.md","x":1405,"y":585,"width":395,"height":215,"color":"2"},
+		{"id":"0000000000000006","type":"file","file":"Topics/Speech providers.md","x":600,"y":-585,"width":395,"height":215,"color":"6"},
+		{"id":"0000000000000007","type":"file","file":"Topics/Event engine.md","x":1405,"y":-585,"width":395,"height":215,"color":"6"},
+		{"id":"0000000000000008","type":"file","file":"Topics/Caller verification.md","x":2195,"y":-585,"width":395,"height":215,"color":"6"}
+	],
+	"edges":[
+		{"id":"0000000000000064","fromNode":"0000000000000001","fromSide":"right","toNode":"0000000000000002","toSide":"left","label":"room audio"},
+		{"id":"0000000000000065","fromNode":"0000000000000002","fromSide":"right","toNode":"0000000000000003","toSide":"left","label":"completed turn"},
+		{"id":"0000000000000066","fromNode":"0000000000000003","fromSide":"right","toNode":"0000000000000004","toSide":"left","label":"booking request"},
+		{"id":"0000000000000067","fromNode":"0000000000000004","fromSide":"right","toNode":"0000000000000005","toSide":"left","label":"confirmed write"},
+		{"id":"0000000000000068","fromNode":"0000000000000002","fromSide":"top","toNode":"0000000000000006","toSide":"bottom","label":"STT and TTS"},
+		{"id":"0000000000000069","fromNode":"0000000000000003","fromSide":"top","toNode":"0000000000000007","toSide":"bottom","label":"pinned engine"},
+		{"id":"000000000000006a","fromNode":"0000000000000004","fromSide":"top","toNode":"0000000000000008","toSide":"bottom","label":"verifies caller"},
+		{"id":"000000000000006b","fromNode":"0000000000000003","fromSide":"bottom","toNode":"0000000000000009","toSide":"top","label":"requests staff"},
+		{"id":"000000000000006c","fromNode":"0000000000000009","fromSide":"right","toNode":"000000000000000a","toSide":"left","label":"alerts desk"},
+		{"id":"000000000000006d","fromNode":"0000000000000003","fromSide":"bottom","toNode":"000000000000000b","toSide":"top","label":"guide lookup"}
+	]
+}
