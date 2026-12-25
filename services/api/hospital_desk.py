@@ -583,6 +583,7 @@ def prefer(db, call, preferences):
     rows = doctor_choice.catalogue(db)
     chosen = next((row for row in rows if row[0] == wanted.get("doctor")), None)
     group = [row[0] for row in rows if wanted.get("department") in (row[1].lower(), row[3])]
+    group = [clinic for clinic in group if clinic not in wanted.get("not_doctor", [])] or group
     clinic, state = db.execute("SELECT clinic,doctor_choice FROM calls WHERE id=%s", (call,)).fetchone()
     if chosen:
         clinic, state = chosen[0], "named"

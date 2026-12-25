@@ -51,7 +51,7 @@ def _preferences(db, task):
     found, clinics = {}, None
     for key, one in (task["preferences"] if task else {}).items():
         check, value = memory_manager.PREFERENCES.get(key), one.get("value")
-        if not check or not check(value):
+        if not check or not check(value) or key == "not_doctor":  # only for the search: the model chooses no doctor
             continue
         if key in ("department", "doctor"):
             clinics = doctor_choice.catalogue(db) if clinics is None else clinics

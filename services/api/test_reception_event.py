@@ -502,9 +502,141 @@ class IdentityTests(EventCase):
                 self.assertIn("Say yes confirm to book", reply)
                 self.assertNotIn("Dr Anil Rao", reply)
 
+    def test_a_restated_doctor_is_the_one_offered(self):
+        for said in ("no, I said Dr Shah, not Dr Rao", "I told you Dr Shah", "maine Dr Shah kaha tha, Dr Rao nahi"):
+            with self.subTest(said):
+                self.offer()
+                self.assertIn("with Dr Neha Shah has an appointment", self.say(said))
+                self.assertEqual(self.proposal()["facts"]["doctor"], "h-shah")
+
+    def test_a_doctor_restated_before_the_identity_check_is_the_one_booked(self):
+        self.begin()
+        self.say("I want to see Dr Rao")
+        self.assertIn("mobile number", self.say("no, I said Dr Shah, not Dr Rao"))
+        self.assertIn("with Dr Neha Shah has an appointment", self.identify())
+        self.assertIn("is confirmed", self.say("yes confirm"))
+        self.assertEqual([slot["doctor_id"] for slot in self.made()], [3])
+
+    def test_a_refused_doctor_is_not_offered_in_a_later_turn(self):
+        self.begin()
+        self.say("I want to see Dr Rao")
+        self.say("not Dr Rao")
+        reply = self.identify()
+        self.assertIn("General Medicine with", reply)
+        self.assertNotIn("Dr Anil Rao", reply)
+        self.assertNotIn("Dr Anil Rao", self.say("tomorrow please"))
+        self.assertIn("Dr Anil Rao", self.say("okay, Dr Rao then"))
+
+    def test_another_doctor_stays_another_doctor(self):
+        self.offer()
+        self.assertNotIn("Dr Anil Rao", self.say("another doctor please"))
+        self.assertNotIn("Dr Anil Rao", self.say("tomorrow please"))
+
+    def test_a_refused_time_does_not_refuse_the_doctor(self):
+        self.offer("Book an appointment for general medicine in the morning")
+        doctor = self.proposal()["facts"]["doctor"]
+        self.say("not in the morning")
+        self.assertNotIn("not_doctor", json.dumps(self.memory()[1]))
+        self.assertEqual(self.proposal()["facts"]["doctor"], doctor)
+
+    def test_a_half_heard_doctor_is_found_by_the_department(self):
+        for name, doctor in (("Sha", "h-shah"), ("Meta", "h-mehta")):
+            with self.subTest(name):
+                self.begin()
+                self.say(f"Book an appointment with Dr {name}")
+                self.say("the eye doctor")
+                self.identify()
+                self.assertEqual(self.proposal()["facts"]["doctor"], doctor)
+
+    def test_a_half_heard_name_never_brings_back_a_refused_doctor(self):
+        for turns in (["Book an appointment with the eye doctor, not Dr Sha"],
+                      ["Book an appointment, I don't want Dr Sha", "the eye doctor"],
+                      ["Book an appointment with Dr Sha", "the eye doctor", "another doctor please", "the eye doctor please, tomorrow"],
+                      ["Book an appointment with Dr Sha", "for my mother, the eye doctor"],
+                      ["Book an appointment with Dr Sahu", "the eye doctor"], ["Book an appointment with an eye doctor, avoid Dr Sha"],
+                      *(["Book an appointment", said, "the eye doctor"] for said in (
+                          "anyone other than Dr Sha", "avoid Dr Sha", "skip Dr Sha", "rather than Dr Sha", "I want to cancel Dr Sha",
+                          "Dr Sha was rude to me", "Dr Sha ke alawa koi bhi", "Dr Sha mat dena", "Dr Sha ko chhodkar",
+                          "डॉ शा के अलावा कोई भी", "डॉ शा मत देना"))):
+            with self.subTest(turns=turns):
+                self.begin()
+                for text in turns:
+                    self.say(text)
+                self.assertNotIn('"doctor"', json.dumps(self.memory()[1]))
+
+    def test_when_every_doctor_is_refused_nobody_is_offered(self):
+        self.offer()
+        self.assertIn("Dr Kavita Iyer", self.say("not Dr Rao"))
+        self.assertIn("There is no other doctor in General Medicine", self.say("another doctor please"))
+        self.assertIsNone(self.proposal())
+        self.say("yes confirm")
+        self.assertEqual(self.made(), [])
+        self.assertIn("Say yes confirm to book", self.say("any doctor is fine"))
+
+    def test_asking_for_somebody_else_does_not_choose_the_doctor(self):
+        for said in ("Don't you have any other doctor than Dr Rao?", "isn't there any doctor other than Dr Rao",
+                     "is there no other doctor than Dr Rao?", "is there no one except Dr Rao", "I don't mind anyone but Dr Rao",
+                     "Dr Rao ke alawa koi doctor nahi hai kya", "kya Dr Rao ke alawa koi nahi hai",
+                     "डॉक्टर राव के अलावा कोई और डॉक्टर नहीं है क्या", "Dr Rao ke alawa koi bhi ho dikkat nahi",
+                     "Dr Rao ke alawa koi bhi chalega kal nahi"):
+            with self.subTest(said):
+                self.begin()
+                self.say("Book an appointment with Dr Rao")
+                self.say(said)
+                self.assertNotIn('"doctor": {', json.dumps(self.memory()[1]))
+
+    def test_any_day_does_not_lift_the_refusal(self):
+        self.begin()
+        self.say("Book an appointment with Dr Rao")
+        self.say("not Dr Rao")
+        for said in ("koi bhi din chalega", "koi bhi time chalega", "कोई भी दिन चलेगा", "any one of those days", "can anyone come with me"):
+            with self.subTest(said):
+                self.say(said)
+                self.assertIn('"not_doctor": {"value": ["h-rao"]', json.dumps(self.memory()[1]))
+
+    def test_a_refusal_with_another_wish_drops_the_doctor(self):
+        for said in ("I don't want Dr Rao but tomorrow is fine", "not tomorrow, anyone but Dr Rao"):
+            with self.subTest(said):
+                self.begin()
+                self.say("Book an appointment with Dr Rao")
+                self.say(said)
+                self.assertNotIn('"doctor": {', json.dumps(self.memory()[1]))
+                self.assertIn('["h-rao"]', json.dumps(self.memory()[1]))
+
+    def test_a_refused_doctor_is_not_offered_when_the_others_are_full(self):
+        self.offer()
+        self.say("not Dr Rao")
+        for slot in self.hospital.slots.values():
+            if slot["doctor_id"] == 2:
+                slot["status"] = "booked"
+        hospital_link.step(full=True)
+        reply = self.say("tomorrow please")
+        self.assertIn("cannot find a free time with the other doctors", reply)
+        self.assertIsNone(self.one("SELECT offered FROM calls WHERE id=%s")[0])
+
+    def test_any_doctor_lifts_the_refusal(self):
+        for said in ("any doctor is fine", "koi bhi doctor chalega"):
+            with self.subTest(said):
+                self.offer()
+                self.say("another doctor please")
+                self.assertIn("not_doctor", json.dumps(self.memory()[1]))
+                self.say(said)
+                self.assertNotIn("not_doctor", json.dumps(self.memory()[1]))
+
+    def test_a_half_heard_name_is_not_forced_on_the_caller(self):
+        for first, then in (("Book an appointment with Dr Sha", "any eye doctor"), ("Book an appointment with Dr Sha", "the skin doctor"),
+                            ("Book an appointment with Dr Gupta", "the eye doctor"), ("I saw Dr Sha, book me with Dr Rao", "the eye doctor")):
+            with self.subTest(first=first, then=then):
+                self.begin()
+                self.say(first)
+                self.say(then)
+                self.assertNotIn('"doctor"', json.dumps(self.memory()[1]))
+
     def test_a_refused_change_of_doctor_forgets_nothing(self):
         for said in ("Not another doctor, this one is fine", "I don't want another doctor", "दूसरे डॉक्टर नहीं यही चाहिए",
-                     "kisi aur doctor ko nahi dikhana"):
+                     "kisi aur doctor ko nahi dikhana", "किसी और डॉक्टर की ज़रूरत नहीं है", "कोई और डॉक्टर की ज़रूरत नहीं",
+                     "किसी और डॉक्टर के पास नहीं जाना", "किसी और डॉक्टर से मुझे नहीं मिलना", "कोई और डॉक्टर मुझे नहीं चाहिए",
+                     "kisi aur doctor ki zaroorat nahi hai", "kisi aur doctor ke paas nahi jana"):
             with self.subTest(said):
                 self.offer()
                 first = self.proposal()

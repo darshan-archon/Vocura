@@ -140,7 +140,7 @@ CASES = [
     ("general medicine", [GENERAL]),
     ("Dr Shah", [EYE, prefer("doctor", "h-shah")]),
     ("डॉ अनिल राव", [GENERAL, prefer("doctor", "h-rao")]),
-    ("not Dr Shah", [forget("doctor")]),
+    ("not Dr Shah", [forget("doctor"), prefer("not_doctor", ["h-shah"])]),
     ("another doctor please", [forget("doctor")]),
     ("tomorrow morning", [TOMORROW, MORNING]),
     ("कल सुबह", [TOMORROW, MORNING]),
@@ -316,7 +316,7 @@ PHRASES = [
         guruvar mere liye theek hai | Thursday mere liye theek hai | beta Thursday kar do | बेटा गुरुवार कर दो |
         please change the day to Thursday | Thursday would be great | मेरी अपॉइंटमेंट गुरुवार को कर दीजिए |
         maybe Thursday"""),
-    ([forget("doctor")], """
+    ([forget("doctor"), prefer("not_doctor", ["h-shah"])], """
         I don't want Dr Shah | I don't like Dr Shah | anyone but Dr Shah | other than Dr Shah |
         Dr Shah ko nahi dikhana | Dr Shah ke alawa koi bhi | डॉक्टर शाह को नहीं | डॉक्टर शाह के अलावा कोई भी |
         Dr Shah ke alawa koi aur"""),
@@ -359,6 +359,33 @@ PHRASES = [
         गुरुवार कर दो और पार्किंग कहाँ है"""),
     ([who("grandmother"), start()], "my grandmother wants to see a doctor | dadi ko dikhana hai | दादी को दिखाना है"),
     ([EYE, SHAH], "not Dr Rao, Dr Shah please | Dr Rao nahi, Dr Shah | डॉक्टर राव नहीं, डॉक्टर शाह"),
+    ([EYE, SHAH], """
+        no, I said Dr Shah, not Dr Rao | no I said Dr Shah not Dr Rao | I said Dr Shah | I told you Dr Shah |
+        I asked for Dr Shah, not Dr Rao | we asked you for Dr Shah | I had said Dr Shah please | no, I said with Dr Shah |
+        maine Dr Shah kaha tha, Dr Rao nahi | maine Dr Shah bola | nahi, maine Dr Shah bola tha |
+        मैंने डॉक्टर शाह कहा था, डॉक्टर राव नहीं | मैंने डॉक्टर शाह बोला था"""),
+    ([THU], "I said Thursday, not Monday | no, I said Thursday | maine guruvar kaha tha"),
+    ([FRI], "no I said Friday"),
+    ([GENERAL, RAO], "no, I said Dr Rao"),
+    ([forget("doctor"), prefer("not_doctor", ["h-rao"])], "I said not Dr Rao"),
+    ([forget("doctor"), prefer("not_doctor", ["h-rao", "h-shah"])], "not Dr Rao or Dr Shah"),
+    ([GENERAL, RAO], """
+        no doctor except Dr Rao | I don't want anyone but Dr Rao | nobody but Dr Rao | no one except Dr Rao |
+        no other doctor than Dr Rao | I won't see anyone but Dr Rao | I can't see anyone but Dr Rao |
+        Dr Rao ke alawa koi nahi | Dr Rao ke alawa kisi ko nahi dikhana | Dr Rao ke siva koi aur nahi chahiye |
+        डॉक्टर राव के अलावा कोई नहीं | डॉक्टर राव के अलावा किसी को नहीं दिखाना | डॉक्टर राव के सिवा कोई और डॉक्टर नहीं चाहिए"""),
+    ([start(), GENERAL, RAO], """
+        I don't want to see anyone except Dr Rao | I don't want to see any doctor other than Dr Rao"""),
+    ([forget("doctor")], "कोई और डॉक्टर | koi aur doctor chahiye"),
+    ([forget("doctor")], "कोई और डॉक्टर दीजिए"),
+    ([start(), forget("doctor")], "kisi aur doctor ko dikhana hai | किसी और डॉक्टर को दिखाना है"),
+    ([forget("doctor"), prefer("not_doctor", ["h-rao"])], """
+        No, anyone but Dr Rao | no, anyone except Dr Rao | no no, any doctor other than Dr Rao"""),
+    ([UNSETTLE], """
+        maine kal kaha tha | मैंने कल कहा था | maine kal bola tha | maine subah bola tha"""),
+    ([UNSETTLE], """
+        he said Dr Shah | the nurse said Dr Shah | I told Dr Shah | I said yes to Dr Shah | they told me Dr Shah |
+        I said Dr Shah was rude"""),
     ([after("17:45")], "after quarter to six | paune chhe baje ke baad | पौने छह बजे के बाद"),
     ([MORNING], "evening is not possible, morning please | shaam theek nahi, subah | शाम ठीक नहीं है, सुबह चाहिए"),
     ([ref("him"), start()], """
@@ -427,8 +454,8 @@ PHRASES = [
         Friday would be a problem | I'm busy on Friday | I have work on Friday | Friday I have an exam |
         Friday is full for me | tomorrow is my daughter's wedding | nobody is free on Friday |
         I am out of station Friday | is Dr Rao any good | Dr Rao's assistant | Dr Rao is my neighbour |
-        I'd prefer a lady doctor | Dr Shah again please | the same doctor as last time | no, I said Dr Rao |
-        no I said Friday | I never said Friday | who said Friday | yes, only if it's Dr Rao |
+        I'd prefer a lady doctor | Dr Shah again please | the same doctor as last time |
+        I never said Friday | who said Friday | yes, only if it's Dr Rao |
         my son needs his eyes checked | my mother and I will come tomorrow |
         my mother wants me to see the eye doctor | my wife wants my son to see a skin doctor |
         my father wants an appointment for my mother | my mother needs me to book an appointment |
@@ -469,10 +496,11 @@ PHRASES = [
         हाँ लेकिन कल नहीं | Thursday? no | Thursday... no no | Thursday? nahi | गुरुवार? नहीं | Thursday is too soon |
         Thursday bahut late hai | गुरुवार बहुत देर है | Saturday? no way | Saturday, umm, no thanks | kal? nahi nahi |
         Saturday is way too far | Saturday won't be possible"""),
-    ([forget("doctor")], """
-        not Dr Shah's clinic | my mother cannot see Dr Shah | leave the date, change the doctor |
-        change the doctor, keep the date | Dr Rao se nahi milna | Dr Rao nahi chahiye | डॉक्टर राव नहीं चाहिए |
-        डॉक्टर राव को नहीं दिखाना | Dr Shah se nahi milna hai | डॉक्टर शाह से नहीं मिलना है |
+    ([forget("doctor")], "leave the date, change the doctor | change the doctor, keep the date"),
+    ([forget("doctor"), prefer("not_doctor", ["h-shah"])], """
+        not Dr Shah's clinic | my mother cannot see Dr Shah | Dr Shah se nahi milna hai | डॉक्टर शाह से नहीं मिलना है"""),
+    ([forget("doctor"), prefer("not_doctor", ["h-rao"])], """
+        Dr Rao se nahi milna | Dr Rao nahi chahiye | डॉक्टर राव नहीं चाहिए | डॉक्टर राव को नहीं दिखाना |
         I do not wish to see Dr Rao | Dr Rao? no | Dr Rao ke paas nahi jana | डॉक्टर राव के पास नहीं जाना |
         please don't give me Dr Rao"""),
     ([FRI], """

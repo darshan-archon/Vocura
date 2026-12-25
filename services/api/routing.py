@@ -42,7 +42,7 @@ URGENT = re.compile(
     r"|(?:सांस|साँस) (?:फूल|रुक|अटक)|दम घुट"
     r"|\b(?:saans|sans) lene mein (?:bahut |badi )?(?:takleef|taklif|dikkat|pareshani)\b(?! nahi)"
     r"|\b(?:trouble breathing|short(?:ness)? of breath|gasping|can(?:not|'t) catch (?:my|his|her|their) breath)\b"
-    r"|आत्महत्या|जान दे|मरना चाहत|दौरा पड़|दौरे पड़|झटके आ|लकवा|खून (?:बहुत|रुक नहीं|बंद नहीं)|बहुत खून"
+    r"|आत्महत्या|जान दे|मरना चाहत|दौरा पड़|दौरे पड़|झटके आ|लकवा|खून (?:बहुत|र[ुू]क नहीं|बंद नहीं)|बहुत खून"
 )
 
 
@@ -58,7 +58,7 @@ _WHO = (r"(?:he|she|patient|child|baby|kid|son|daughter|mom|mum|mother|mummy|dad
 _CANT = r"(?:can(?:not|'t| not|t| t)|couldn't|unable to|not able to)"
 _ILL = r"(?:numb(?:ness)?|weak(?:ness)?|paraly[sz]ed)"
 _WORD = rf"(?: (?!{NO})\S+)"                       # any word but a Hindi "no"
-_SIDE = r"(?:एक|1|ek|बाईं|बायीं|दाईं|दायीं|baayi|daayi) (?:तरफ|taraf)"   # normalize_turn writes "एक" as 1
+_SIDE = r"(?:एक|1|ek|बाईं|बायीं|दाईं|दायीं|baayi|daayi) (?:तरफ़?|taraf)"   # normalize_turn writes "एक" as 1
 _SUDDEN = r"(?:अचानक|achanak)"
 WARNING_SIGNS = _compiled(
     # Stroke signs
@@ -72,6 +72,11 @@ WARNING_SIGNS = _compiled(
     rf"{_SIDE}{_WORD}{{0,4}} (?:सुन्न|sunn\b)|(?:आधा शरीर|aadha sharir){_WORD}{{0,2}} (?:सुन्न|sunn\b)|{_SUDDEN}{_WORD}{{0,4}} (?:सुन्न|sunn\b)",
     rf"(?:हाथ|पैर|\b(?:haa?th|pair))(?: {_SUDDEN}| बिल्कुल| भी| bilkul| bhi)* (?:काम|kaam) (?:(?:करना|karna) (?:बंद|band)|{NO} (?:कर रह|kar rah))",
     rf"(?:ज़ुबान|जुबान|ज़बान|जबान|\bzuba+n|\bzaba+n){_WORD}? (?:लड़खड़ा|la[dr]kha[dr]a)|{_SUDDEN}(?: \S+){{0,3}} (?:बोल|bol) {NO} (?:पा|pa)",
+    # Not regaining consciousness
+    rf"(?<!\S)(?:होश|hosh) (?:{NO} (?:आ|आया|आयी|आई|है|हैं|aa|aa?ya|aa?yi|hai|hain)|(?:में|mein|me) {NO})(?!\S)(?! (?:कि|ki)(?!\S))",
+    r"\b(?:not|n't|never) (?:\w+ )?regain(?:ing|ed)? consciousness\b",
+    # "Emergency" as the Hindi recogniser wrote it through noise. Only as the whole report, never in "emergency contact".
+    r"^(?:(?:यह|ये) )?इमजसी है(?: है)?$",
     # Sudden sight loss
     rf"\bsuddenly (?:\w+ )?blind\b|\bcan(?:not|'t| not|t) see (?:(?:anything|properly|clearly) )?(?:suddenly|all of a sudden)\b",
     r"\bsudden(?:ly)? (?:(?:my|his|her|the) )?(?:vision|eyesight|sight) (?:loss|(?:(?:has|is|just) )?(?:gone|went|lost|disappeared))\b",
@@ -107,7 +112,8 @@ WARNING_SIGNS = _compiled(
 _FELL = r"\b(?:fell|fallen|had a fall|slipped)\b(?! (?:in love|asleep|ill|sick|behind|dis[ck]|(?:my|his|her) mind)\b)"
 WARNING_EVENTS = _compiled(
     r"\b(?:had|suffered) (?:a )?(?:mild |massive |major )?(?:heart attack|fit)\b|\bparaly(?:sis|tic) (?:attack|stroke)\b|\b(?:lakwa|paralysis) (?:ma+ra?|pada?|ho|aa)(?: ga[iy]| hai|$)",
-    r"(?:\bheart attack|\bdil ka daura|हार्ट ?अटैक)(?: \S+)? (?:aa|aa?ya|hua|pada|आ|आया|हुआ|पड़ा)(?= |$)",
+    r"(?:\bheart attack|\bdil ka daura|हार्ट ?अटैक|हर् ट टक|हरत अटक)(?: \S+)? (?:aa|aa?ya|hua|pada|आ|आया|हुआ|पड़ा)(?= |$)",
+    r"(?<!never )\blost consciousness\b",
     r"\b(?:badly burn(?:t|ed)|severe(?:ly)? burn(?:s|t|ed)?)\b",
     r"\b(?:lost|losing) (?:(?:all|my|his|her|their) )?(?:vision|sight|eyesight)\b(?! of\b)|\bwent blind\b",
     r"(?:आंखों?|आँखों?|\ba+nkho?n?)(?: \S+){0,2} (?:रोशनी|नज़र|नजर|roshni|na[zj]ar) (?:चली ग|chali ga)",

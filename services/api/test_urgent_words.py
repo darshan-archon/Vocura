@@ -58,6 +58,13 @@ WARNINGS = {
         "बच्चे के होंठ नीले पड़ गए हैं", "she is bleeding a lot", "he is bleeding badly", "bahut khoon beh raha hai",
         "खून बह रहा है", "he is badly burnt", "she has severe burns", "she is convulsing", "my son had a fit",
         "papa behosh ho rahe hain", "my chest hurts", "I can not breath", "cant breath", "struggling to breath"],
+    "not regaining consciousness": [
+        "माँ को होश नहीं आ रहा", "पापा होश में नहीं हैं", "उसे होश नहीं है", "maa ko hosh nahi aa raha", "papa hosh mein nahi hain",
+        "उन्हें अभी तक होश नहीं आया", "unhe hosh nahi aaya", "he is not regaining consciousness", "she has not regained consciousness",
+        "he lost consciousness"],
+    "as the Hindi recogniser writes them": [
+        "मुझे लगता है हर् ट टक आया है", "मुझे लगता है हरत अटक आया है", "उनका चेहरा एक तरफ़ लटक गया है",
+        "खून रूक नहीं रहा है", "इमजसी है है", "यह इमजसी है"],
 }
 # Ordinary things a hospital is asked. The model still screens every one of them.
 ORDINARY = [
@@ -79,6 +86,10 @@ ORDINARY = [
     "Is food poisoning seen in general medicine?", "Can I take a full day off after the test?",
     "मेरा हाथ का एक्सरे कहाँ होगा", "Which side is the entrance, left or right?", "Do you have blue lipstick in the shop?",
     "The payment machine is not responding",
+    "मुझे होश नहीं है कि मैंने कब बुक किया", "mujhe hosh nahi hai ki maine kab book kiya",
+    "he never lost consciousness", "my father lost consciousness last year",
+    "होश में आने के बाद क्या खाना है?", "मरीज़ को होश आ गया है, मिलने का समय क्या है?", "बेसमेंट की तरफ़ लिफ्ट कहाँ है?",
+    "मेरी रिपोर्ट अटक गई है", "मेरा इमजसी कॉन्टैक्ट बदलना है", "पेमेंट अटक गया है",
 ]
 
 

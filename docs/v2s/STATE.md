@@ -73,12 +73,13 @@ Design and changes: `docs/v2s/M6-DESIGN.md` (section 10). Results, reviews and l
 - `v2s.sh test` refuses while the demo is running.
 
 ## Next step
-1. M6 is **not better than the old engine on unseen conversations (29 against 30 of 40)** and must stay off. Fix first: after "no, I said Dr Shah, not Dr Rao" it books the wrong doctor (L15), and "the eye doctor" after "Dr Sha" is lost (L39). Then the failures of all engines, above all false urgent alarms (evidence/M6.md). The locked set is used up: a new unseen set must come from an author who does not work on the engine.
+1. M6 is **not better than the old engine on unseen conversations (29 against 30 of 40)** and must stay off. L15 and L39 are fixed (2026-12-25). **Next step: the failures of all engines, above all false urgent alarms (evidence/M6.md)**, then repeat the live calls with the event engine. The locked set is used up: a new unseen set must come from an author who does not work on the engine.
 2. Live failure checks for the control link, then decide whether to switch it on.
 3. Charan's newer commit `52a375a` (seen 2026-12-24, not taken yet), after M6 because both touch `main.py`: permission before booking for somebody else (`permission.py`), an emergency told over several turns (`pieces.py`), denied or long past events (`not_now.py`), faint voices, four urgency levels (`urgency.py`), and the matching staff pages without step times.
-4. M8.2 with local parts only. First: Hindi recognition takes 4 to 10 s per turn. The lab uses `LOCAL_HINDI_MODEL=small`, a single slow Whisper pass. The installed `indic` model took 0.3 to 1.3 s on 11 made-up phrases, but writes some words differently. **Next step: run urgent, denial, yes/no and digit phrases through `indic` and the real safety rules (`check_hindi_routes.py`).** Switch the lab only if none gets worse, then measure real calls. `OMP_WAIT_POLICY=PASSIVE` also slows it; test with several calls before changing it. Evidence: `docs/v2s/evidence/M8-2.md`. Then compare the local models, and do M8.3 as a rehearsal on this PC.
+4. M8.2 with local parts only. Hindi recognition is done: the lab uses `LOCAL_HINDI_MODEL=indic`, and live Hindi calls take 1.2 to 1.7 s for it (6 to 10 s before). A short "haan" is still often misheard, and the caller is asked again. The demo still uses `small`. `OMP_WAIT_POLICY=PASSIVE` also slows speech; test with several calls before changing it. Evidence: `docs/v2s/evidence/M8-2.md`. Then compare the local models, and do M8.3 as a rehearsal on this PC.
 
 ## Known limits
+- Seen once, cause unknown: the shadow comparison reported a different reply in D27 during a full run (evidence/M6.md). Look into it if it returns.
 - Windows stops WSL when nothing uses it, which kills the lab and any build. Keep `wsl -d VocuraLocal -u root -- sleep infinity` open in another window. `Start-V2S.cmd` does this.
 - If WSL stops during a build, Docker can cache empty files ("app not found in module main"). Rebuild with `v2s.sh build --no-cache <service>`.
 - `qwen2.5:3b` is not installed, so the two-model comparison cannot run.

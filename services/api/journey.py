@@ -79,6 +79,8 @@ def notes(db, call):
 
 
 def _shown(key, value, names):
+    if key == "not_doctor":  # the page has no label for it
+        return None
     if key in names:
         return names[key].get(value)
     if key == "day":

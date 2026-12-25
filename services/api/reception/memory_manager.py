@@ -51,6 +51,8 @@ def _day(value):
 PREFERENCES = {
     "department": lambda value: _matches(r"[a-z]+(?:(?: & |, |[ /'-])(?:[a-z]+|\([a-z]+\))){0,5}")(value) and 2 <= len(value) <= 40,
     "doctor": _matches(r"[a-z][a-z0-9_-]{0,63}"),  # clinics.id, such as h-<code>: text, not a number
+    "not_doctor": lambda value: isinstance(value, list) and 0 < len(value) <= 20 and all(
+        _matches(r"[a-z][a-z0-9_-]{0,63}")(one) for one in value),  # doctors refused so far, until one is named
     "day": _day,
     "period": _one_of("morning", "afternoon", "any"),
     "after_local": _matches(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"),
@@ -264,8 +266,12 @@ class _Work:
         if task is None:
             return
         self.activate(task)
+        if key == "not_doctor":
+            old = wanted(task).get(key, [])
+            value = (old + [one for one in value if one not in old])[-20:]
         if key == "doctor":
             self.doctors.add(task["id"])
+            task["preferences"].pop("not_doctor", None)
         if wanted(task).get(key) != value:
             task["preferences"][key] = {"value": value, "source_turn": self.turn}
             self.changed(task, key)

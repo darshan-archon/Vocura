@@ -156,11 +156,32 @@ class EventTurn:
         self.desk.prefer(self.db, self.call, self.preferences(task))
         _, _, day, period, *_ = self.desk.booking_state(self.db, self.call)
         after = wanted.get("after_local") or "any"
+        if self.nobody_left(wanted):
+            clinic = self.desk.department(self.db, wanted)
+            return lead + self.pick(f"There is no other doctor in {clinic[1]}. You can name a doctor or another department.",
+                                    f"{self.desk.hindi(clinic[1])} में कोई और डॉक्टर नहीं है। आप किसी डॉक्टर या दूसरे विभाग का नाम बता सकते हैं।")
         exact = True
         slots = self.free(wanted, day, period, after)
         if not slots and after != "any":
             exact, slots = False, self.free(wanted, day, period, "any")
+        if not slots and self.refused_here(wanted):  # the waiting list of the older path could be for the refused doctor
+            exact, slots = False, self.free(wanted, None, "any", "any")
+            if not slots:  # the older path would offer the refused doctor again
+                return lead + self.pick("I cannot find a free time with the other doctors. You can name a doctor or another department.",
+                                        "बाकी डॉक्टरों के पास मुझे कोई खाली समय नहीं मिला। आप किसी डॉक्टर या दूसरे विभाग का नाम बता सकते हैं।")
         return self.offer_first(slots, lead, exact)
+
+    def nobody_left(self, wanted):
+        """Did the caller refuse every doctor of the department?"""
+        clinic = self.desk.department(self.db, wanted)
+        return bool(self.refused_here(wanted)) and all(
+            row[0] in wanted["not_doctor"] for row in self.desk.catalogue(self.db) if row[3] == clinic[3])
+
+    def refused_here(self, wanted):
+        """The doctors of the wanted department whom the caller refused, unless a doctor was named since."""
+        clinic = self.desk.department(self.db, wanted)
+        return [] if wanted.get("doctor") or not clinic else [
+            row[0] for row in self.desk.catalogue(self.db) if row[3] == clinic[3] and row[0] in wanted.get("not_doctor", [])]
 
     def offer_first(self, slots, lead="", exact=True):
         for slot in slots:
@@ -190,7 +211,9 @@ class EventTurn:
         found = []
         if self.verified is not None and self.verified == self.memory["active"]:
             if meaning == "other_doctor":
-                found = [slot for slot in self.free({"department": code}, None, "any", "any", refused=doctor)]
+                task = self.booking()
+                not_these = memory_manager.wanted(task).get("not_doctor", []) if task else []
+                found = [slot for slot in self.free({"department": code, "not_doctor": not_these}, None, "any", "any", refused=doctor)]
             elif meaning == "later":
                 found = self.free({"doctor": doctor}, day, "any", (offered + timedelta(minutes=1)).strftime("%H:%M"))
             elif meaning == "earlier":
@@ -205,12 +228,11 @@ class EventTurn:
         if clinic is None:
             return []
         department = clinic[3]
-        if "forget" in self.said and not wanted.get("doctor"):  # "any other doctor?"
-            refused = self.desk.booking_state(self.db, self.call)[4]
+        refused = {*wanted.get("not_doctor", []), *([refused] if refused else [])}
         doctors = [wanted.get("doctor") or "any"]
-        if refused:
+        if refused and doctors == ["any"]:
             listed = tool_gateway.call(self.db, self.scope(), "list_doctors", {"department": department})
-            doctors = [d["doctor"] for d in listed["facts"].get("doctors", []) if d["doctor"] != refused] or doctors
+            doctors = [d["doctor"] for d in listed["facts"].get("doctors", []) if d["doctor"] not in refused]
         found = []
         for doctor in doctors:
             answer = tool_gateway.call(self.db, self.scope(), "find_slots", {
@@ -382,6 +404,30 @@ class EventTurn:
 PURPOSE = {"book": "book", "register": "book", "move": "reschedule", "cancel": "cancel", "check": "check"}
 
 
+def _with_doctor(db, turn, desk, before, proposals, today):
+    """The doctor these proposals mean without a full name: the one just refused, or one half heard earlier."""
+    from reception import extract  # it reads through legacy modules, which import this package
+    named = {p["key"]: p.get("value") for p in proposals if p["kind"] in ("prefer", "forget")}
+    if "doctor" in named and named["doctor"] is None and "not_doctor" not in named:  # "another doctor"
+        _, offered, _, _, clinic, _ = desk.booking_state(db, turn.call_id)
+        task = memory_manager.active_task(before)[1]
+        refused = clinic if offered else task and memory_manager.wanted(task).get("doctor")
+        return [*proposals, {"kind": "prefer", "key": "not_doctor", "value": [refused]}] if refused else proposals
+    task = memory_manager.active_task(before)[1]
+    refused = memory_manager.wanted(task).get("not_doctor", []) if task else []
+    if refused and "doctor" not in named and extract.lifts_refusal(turn.text):
+        return [*proposals, {"kind": "forget", "key": "not_doctor"}]
+    if named.get("department") and "doctor" not in named and not extract.any_doctor(turn.text):
+        earlier = db.execute("""SELECT said FROM turns WHERE call_id=%s AND turn_id<>%s AND said IS NOT NULL
+            ORDER BY at DESC LIMIT 1""", (turn.call_id, turn.turn_id)).fetchall()
+        if any(p["kind"] in ("subject", "reference") for p in proposals):
+            earlier = []  # the name was heard for someone else
+        doctor = extract.half_heard(db, named["department"], [turn.text, *(row[0] for row in earlier)], today)
+        if doctor and doctor not in refused:
+            return [*proposals, {"kind": "prefer", "key": "doctor", "value": doctor}]
+    return proposals
+
+
 def listen(db, turn, language, at, desk, own_answer):
     """Hook A: read the turn's words into memory before anything answers them. None if this is not an event call.
 
@@ -403,6 +449,7 @@ def listen(db, turn, language, at, desk, own_answer):
         owners = [relation for relation in named if relation != "self"] or ["relative"]
     if len(owners) == 1:  # "my mother's report": her details are needed first, and are kept as hers
         proposals = [{"kind": "subject", "relation": owners[0]}, *(p for p in proposals if p["kind"] not in ("subject", "reference"))]
+    proposals = _with_doctor(db, turn, desk, before, proposals, at.astimezone(orchestrator.ZoneInfo("Asia/Kolkata")).date())
     memory, effects = memory_manager.merge(before, order, proposals)
     if len(owners) > 1:
         effects = [*effects, {"kind": "clarify", "options": owners}]

@@ -9,6 +9,7 @@ Pronouns are passed on as references: resolving one, and never guessing a gender
 import re
 from collections import namedtuple
 from datetime import date
+from difflib import SequenceMatcher
 from functools import lru_cache
 
 import desk_dialogue
@@ -43,7 +44,7 @@ DOTS = ((re.compile(r"\b([ap])\. ?m\b\.?"), r"\1m"), (re.compile(r"\b(dr|doctor|
         (re.compile(r"\b([a-z])\.(?=[a-z]\b)"), r"\1 "), (re.compile(r"\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b"), " somedate "))
 STOPS = re.compile(r"[,;!?।\n…]+|\.(?!\d)|\s[-–—]+\s|—")
 JOIN = _words(r"and|but|because|then|so|aur|lekin|magar|kyunki|kyonki|और|लेकिन|मगर|क्योंकि")
-KEEPS_JOIN = _ends(r"(?:any|every|no|all|some)\w*(?: \w+)?|ear nose|kaan|gala|naak|me|mere|मेरे")
+KEEPS_JOIN = _ends(r"(?:any|every|no|all|some)\w*(?: \w+)?|ear nose|kaan|gala|naak|koi|kisi|कोई|किसी|me|mere|मेरे")
 BOTH_OF_US = re.compile(r"(?:i|me|main|मैं)(?: |$)")
 SPEAKER = re.compile(r"(?<=\S) (?=(?:i|we) (?:want|need|would)\b|i'd\b|(?:i|we|my) (?:\w+ ){0,3}(?:fever|pain|cough|hurts?)\b)")
 INVERTED = _ends(r"that|what|when|if|because|how|where|which|who|as|before|after|until|time|day|all|and|do|did|can|could|should|may|must|will|would")
@@ -155,6 +156,22 @@ KYA = _words(r"kya|क्या")
 KYA_REQUEST = _words(r"sakt\w+|mil\w*|chahiye|सकत\S+|मिल\S*|चाहिए")
 ASKING = _begins(r"is|are|do|does|will|kya|क्या")
 REPORTED = re.compile(r"^(?:my |her |his |the )?[^\s]+ (?:said|says|thinks|feels) (?:that )?(?=.*\b(?:fine|better|ok|okay|good|best|works|suits)\b)")
+# "I said Dr Shah": the wish again, not a story about it. Only the caller's own words count.
+RESTATED = re.compile(natural.spelling(
+    r"^(?:(?:no|but) )*(?:i|we) (?:(?:had|just|already|clearly) )?(?:said|told you|asked (?:you )?for)(?= )|"
+    r"^(?:(?:no|nahi|nahin|नहीं) )*(?:maine|main ne|humne|hamne|मैंने|मैंनें|हमने)(?= .+ (?:kaha|bola|कहा|बोला)(?: tha| था)?(?: |$))"))
+RESTATED_END = re.compile(natural.spelling(r" (?:kaha|bola|कहा|बोला)(?: tha| था)?(?= |$)"))
+# "maine kal kaha tha" can also mean "I said it yesterday".
+WHEN_SAID = _words(r"kal|parso|parson|aaj|कल|परसों|आज")
+# "Nobody but Dr Rao" wants Dr Rao. Only these whole clauses: "is there nobody but Dr Rao?" wants somebody else.
+NOBODY_BUT = re.compile(natural.spelling(
+    r"(?:(?:no|so|please) )*(?:(?:nobody|no one|none|no (?:other )?dr)(?: else)?|(?:i|we) (?:do not|will not|can not|cannot|cant|dont|"
+    r"wont|don't|won't|can't)(?: (?:want|wish|like|need|to|see|meet|visit|book|with))* any(?:one|body| one|(?: other)? dr)(?: else)?)"
+    r" (?:but|except|other than|apart from|besides|than) dr \S+(?: \S+)?(?: please)?|"
+    r"(?:(?:mujhe|मुझे) )?(?:dr|डॉक्टर|डॉ) \S+(?: \S+)? (?:ke|के) (?:alawa|alava|siva|sivay|अलावा|सिवा|सिवाय) (?:koi|kisi|कोई|किसी)"
+    r"(?: (?:aur|और))?(?: (?:dr|डॉक्टर|डॉ))?(?: (?:ko|se|को|से))? (?:nahi|nahin|nhi|नहीं|नही)"
+    r"(?: (?:chahiye|dikhana|milna|jana|चाहिए|दिखाना|मिलना|जाना)(?: (?:hai|है))?)?"))
+RESTATED_REST = _words(r"with|for|on|at|the|please|not|nahi|nahin|नहीं|ko|ka|ke|को|का|के|ji|जी")
 POLICY = _words(r"policy|पॉलिसी|niyam|नियम|how (?:do|can) (?:i|we) (?:book|cancel|reschedule|register)")
 ASKS_PLACE = _words(r"where|which floor|how (?:do|can) (?:i|we) (?:reach|find|get to)|which days|when does|"
                     r"kahan|kahaan|kidhar|kab baith\w*|कहाँ|कहां|किधर|कब बैठ\S*")
@@ -318,6 +335,18 @@ def _catalogue(rows):
 ANY_DATE = date(2000, 1, 3)  # for asking only whether a word names a day
 SPAN = re.compile(r"day after tomorrow|next (?:" + "|".join(natural.WEEKDAYS) + r")|\S+")
 DOCTOR = re.compile(r"\bdr ([^\s']+)")
+SOMEBODY_ELSE = re.compile(natural.spelling(r"(?<!\S)(?:कोई|किसी) और (?:dr|डॉक्टर|डॉ)(?!\S)"))
+ANY_AT_ALL = _words(r"any|koi|कोई|another|other|different")
+ANY_DOCTOR = re.compile(natural.spelling(
+    r"(?:(?:ok|okay|yes|haan|ji|हां|जी) )*(?:any (?:dr|one)|anyone|whoever|(?:koi|jo) bhi(?: dr)?|कोई भी(?: (?:डॉक्टर|डॉ|dr))?)"
+    r"(?: (?:is|will|would|be|fine|ok|okay|good|do|works|chalega|chalegi|theek|thik|hai|चलेगा|चलेगी|ठीक|है|please))*"))
+# All that a request for a half-heard doctor may consist of. Any other word could be a refusal or a story.
+REQUEST = frozenset(natural.spelling(w) for w in """
+i i'd i'm we want need would like to see meet visit book make get give an a the appointment booking with for please can could you me my
+of at from dr hello hi yes ok okay it's is it who mujhe mera meri ko se ke ki ka saath paas milna dikhana hai chahiye karna karni karwana
+appointment lena leni book kar do dijiye ji haan namaste मुझे मेरा मेरी को से के की का साथ पास मिलना दिखाना है चाहिए करना करनी लेना लेनी
+अपॉइंटमेंट बुक कर दो दीजिए जी हां नमस्ते डॉक्टर डॉ wala wale वाला वाले specialist clinic""".split())
+TITLED = re.compile(r"(?:^|(?<= ))(?:dr|डॉ|डॉक्टर) ([^\s']+)")
 DEMO_NAMES = frozenset(natural.spelling(w) for w in "shah rao शाह राव".split())
 GENERAL_NEXT = _begins(r"medicine|physician|dr|checkup|clinic|department|opd|विभाग|डॉक्टर|डॉ")
 
@@ -528,9 +557,45 @@ NEXT_WISH = re.compile(r"\b(?:(?:him|her|this|that|it|one) (?=(?:give|show|get|f
 
 def _other_doctor(text):
     """Does this clause ask for another doctor, and not refuse one?"""
-    other = doctor_choice.SWITCH.search(text)
+    other = doctor_choice.SWITCH.search(text) or SOMEBODY_ELSE.search(text)
     return bool(other) and not (DENIED_BEFORE.search(NEXT_WISH.split(text[:other.end()])[-1][:-len(other[0])])
-                                or re.match(r"\S*" + NO_WORD, text[other.end():]))
+                                or re.search(NO_WORD, text[other.end():]))
+
+
+def any_doctor(text):
+    said = " ".join(_clauses(text))
+    return bool(doctor_choice.ANY.search(said) or ANY_AT_ALL.search(said))
+
+
+def lifts_refusal(text):
+    """ "Any doctor is fine": whoever was refused before may be offered again."""
+    said = " ".join(_clauses(text))
+    return bool(ANY_DOCTOR.fullmatch(said))
+
+
+def half_heard(db, department, texts, today):
+    """The one doctor of a department who sounds like the newest doctor named in `texts` (newest first), or None.
+
+    For "Dr Sha ... the eye doctor". A name of the catalogue needs no guess, so it ends the search."""
+    rows = doctor_choice.catalogue(db)
+    catalogue = _catalogue(tuple(tuple(row) for row in rows))
+    known = catalogue[0]
+    for text in texts:
+        said = " ".join(_clauses(text))
+        if any(m["title"] for m in known.finditer(said)):
+            return None
+        heard = [m[1] for m in TITLED.finditer(said) if m[1] not in VOCABULARY]
+        found, _ = _mentions(said, catalogue, today)
+        rest = TITLED.sub(" ", _without(said, [(m.start, m.end) for m in found]))
+        if doctor_choice.SWITCH.search(said) or not set(rest.split()) <= REQUEST:
+            return None
+        if not heard:
+            continue
+        scores = sorted(((max(SequenceMatcher(None, heard[-1], word).ratio() for name in doctor_choice.names(row) for word in name.split()),
+                          row[0]) for row in rows if row[1].lower() == department), reverse=True)
+        close = scores and scores[0][0] > 0.75 and (len(scores) == 1 or scores[1][0] < scores[0][0] - 0.15)
+        return scores[0][1] if close else None
+    return None
 
 
 def _without(text, spans):
@@ -626,6 +691,14 @@ def proposals(db, text, language, today, memory):
         if reported:
             one = one[reported.end():]
             found, unclear = _mentions(one, catalogue, today)
+        elif frame := RESTATED.match(one):
+            bare = RESTATED_END.sub("", one[frame.end():], count=1).strip()
+            again, vague = _mentions(bare, catalogue, today)
+            hindi = bare != one[frame.end():].strip()
+            if hindi and all(m.key == "period" or m.key == "day" and WHEN_SAID.search(bare[m.start:m.end]) for m in again):
+                again = []
+            if again and not RESTATED_REST.sub(" ", _without(bare, [(m.start, m.end) for m in again])).strip():
+                one, found, unclear = bare, again, vague
         states = _states(one, found)
         people = [] if reported else _people(one, [(m.start, m.end) for m in found if m.key == "department"])
         strangers = [person for person in people if not _addressed(one, person)]
@@ -751,6 +824,9 @@ def proposals(db, text, language, today, memory):
             or (len(set(wanted)) > 1 and not CORRECTED.search(said))):
         return [UNSETTLE]
     values = {key: _resolve(clauses, key) for key in ("department", "doctor", "day", "period", "after_local")}
+    only = {m.value for clause in clauses if NOBODY_BUT.fullmatch(clause.text) for m, _ in clause.found if m.key == "doctor"}
+    if values["doctor"] is FORGET and len(only) == 1:
+        values["doctor"] = only.pop()
     row = values["doctor"]
     if row not in (None, FORGET, CONFLICT):
         if values["department"] in (None, FORGET, row[1].lower()):
@@ -764,6 +840,9 @@ def proposals(db, text, language, today, memory):
     chosen = {key for key, value in values.items() if value not in (None, FORGET, CONFLICT)}
     preferences = [{"kind": "forget", "key": key} if value is FORGET else {"kind": "prefer", "key": key, "value": value}
                    for key, value in values.items() if value not in (None, CONFLICT)]
+    refused_doctors = [m.value[0] for clause in clauses for m, state in clause.found if m.key == "doctor" and state == DENY]
+    if values["doctor"] is FORGET and refused_doctors:
+        preferences.append({"kind": "prefer", "key": "not_doctor", "value": list(dict.fromkeys(refused_doctors))})
 
     who = []
     relation = wanted[-1] if wanted else "self" if myself or (me and not_them) else None

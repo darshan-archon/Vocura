@@ -192,6 +192,15 @@ class CorrectionTests(Talk):
             self.assertEqual(self.say(forget(key)), [self.invalid("preference_changed")])
             self.assertEqual(wanted(self.memory), left)
 
+    def test_a_refused_doctor_stays_refused_until_a_doctor_is_named(self):
+        self.say(start(), prefer("doctor", "h-one"))
+        self.say(forget("doctor"), prefer("not_doctor", ["h-one"]))
+        self.say(prefer("not_doctor", ["h-two"]))
+        self.say(prefer("day", DAYS[0]))
+        self.assertEqual(wanted(self.memory), {"not_doctor": ["h-one", "h-two"], "day": DAYS[0]})
+        self.say(prefer("doctor", "h-one"))
+        self.assertEqual(wanted(self.memory), {"doctor": "h-one", "day": DAYS[0]})
+
     def test_a_missed_turn_ends_the_offer(self):
         self.say(start(), prefer("day", DAYS[0]))
         self.offered()
@@ -481,6 +490,7 @@ class FactTests(Talk):
 
 class RandomTests(Talk):
     CHOICES = {"department": ("eye", "general medicine"), "doctor": ("h-one", "h-two", "h-three"), "day": DAYS,
+               "not_doctor": (["h-one"], ["h-two"]),
                "period": ("morning", "afternoon", "any"), "after_local": ("09:00", "17:00"),
                "visit_type": ("New visit", "referral")}
 
