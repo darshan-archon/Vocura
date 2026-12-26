@@ -333,3 +333,20 @@
   .said { max-width: 90%; }
 }
 @media print { .pt-top, .emergency-band, .hero-text, .scene, .choose, .meet, .toknow, .call, .talkbox { display: none; } }
+
+/* Keep the current decision beside the microphone, before the visit slip. */
+.call:has(.choice-strip, .times) { gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.call-picker:empty { display: none; }
+.call-picker, .call .times { width: 100%; min-width: 0; }
+.call .times, .choice-strip { padding: 12px; border: 1px solid var(--brand-wash); border-radius: 16px; background: var(--surface); box-shadow: none; text-align: left; }
+.call .times, .call .times-days { gap: 8px; }
+.call .times-head h2 { font-size: var(--t-md); }
+.call .times-head p, .call .times-hint, .call .times-day h3 { font-size: var(--t-sm); }
+.call .times-day ul { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.call .times-day button { padding: 4px; font-size: var(--t-sm); min-height: 46px; }
+.call .more-times { justify-self: start; color: var(--brand-ink); }
+.choice-strip p { font-weight: 650; margin-bottom: 8px; }
+.choice-strip .assist-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice-strip button { white-space: normal; overflow-wrap: anywhere; }
+
+.call:has(.choice-strip, .times) .orb { width: clamp(76px, 12vh, 110px); margin: 0; }

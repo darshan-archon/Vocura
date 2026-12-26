@@ -141,7 +141,7 @@ def return_turn(db, turn, words):
                 AND old.actor=fresh.actor AND old.identity_record=fresh.identity_record
                 AND old.consent_id IS NOT DISTINCT FROM fresh.consent_id AND NOT old.revoked
                 AND r.offer_valid_until>now() AND r.new_slot>now() AT TIME ZONE 'Asia/Kolkata'
-                AND NOT EXISTS(SELECT 1 FROM bookings taken WHERE taken.clinic=b.clinic AND taken.starts=r.new_slot)
+                AND NOT EXISTS(SELECT 1 FROM bookings taken WHERE taken.clinic=b.clinic AND taken.starts=r.new_slot AND taken.cancelled_at IS NULL)
                 ORDER BY r.offer_valid_until DESC LIMIT 1 FOR UPDATE OF r""",
                 (access_id,turn.call_id,patient)).fetchone()
             if saved:
@@ -290,7 +290,7 @@ def return_turn(db, turn, words):
     slot = db.execute("""SELECT starts FROM schedulable_slots s WHERE clinic=%s AND starts > now() AT TIME ZONE 'Asia/Kolkata'
         AND extract(isodow from starts)<6
         AND NOT EXISTS (SELECT 1 FROM appointment_waitlist w WHERE w.clinic=s.clinic AND w.starts=s.starts)
-        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts)
+        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts AND b.cancelled_at IS NULL)
         ORDER BY (starts > %s) DESC, starts LIMIT 1""", (clinic,old)).fetchone()
     if not slot:
         return prefix + "There is no other available slot. Your original appointment is unchanged."

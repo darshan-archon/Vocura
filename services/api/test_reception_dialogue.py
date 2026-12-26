@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import desk_dialogue
+import orchestrator
 import test_hospital_desk as journey
 from test_hospital_link import ConnectedCase
 
@@ -56,6 +57,18 @@ class ConversationTests(ConnectedCase):
         self.spoken("I prefer not to share that")
         self.assertIsNone(self.state()[2])
 
+    def test_correct_devanagari_spelling_needs_another_readback(self):
+        self.spoken("9988776655")
+        self.spoken("yes")
+        self.spoken("new patient")
+        self.spoken("मेरा नाम प्रिय गुप्ता है")
+        self.assertEqual(self.state()[4],"प्रिय गुप्ता")
+        result=self.spoken("प्रिया गुप्ता")
+        self.assertIn("प्रिया गुप्ता",result["reply"])
+        self.assertEqual(self.state()[4],"प्रिया गुप्ता")
+        self.assertEqual(self.state()[0],"confirm_name")
+        self.assertIsNone(self.state()[3])
+
     def test_readback_refusal_is_never_a_new_name(self):
         self.spoken("9988776655")
         self.spoken("yes")
@@ -98,6 +111,23 @@ class ConversationTests(ConnectedCase):
         self.assertIn("रिकॉर्ड", self.spoken("आपको मेरा नंबर क्यों चाहिए")["reply"])
         self.assertRegex(self.spoken("मैं अपना नंबर नहीं देना चाहता")["reply"], r"दोबारा|नहीं माँगूँगी")
         self.assertFalse(self.spoken("what can you do")["awaiting_digits"])
+
+    def test_hindi_capabilities_after_refusal(self):
+        self.spoken("मैं अपना नंबर नहीं देना चाहता")
+        self.intent.reset_mock()
+        result=self.spoken("आप क्या कर सकते हो")
+        self.assertRegex(result["reply"],"जानकारी|appointment|अपॉइंटमेंट")
+        self.assertNotIn("मोबाइल",result["reply"])
+        if orchestrator.enabled():  # legacy always runs its model screen
+            self.assertNotIn("समझ नहीं",result["reply"])
+            self.intent.assert_not_called()
+        self.assertTrue(self.spoken("आप क्या कर सकते हो I can't breathe")["triage"])
+
+    def test_policy_question_does_not_ask_for_the_number(self):
+        reply = self.spoken("Why would you need a phone number?")["reply"]
+        self.assertIn("record", reply)
+        self.assertNotIn("ten digit", reply)
+        self.assertIsNone(self.state()[2])
 
     def test_warning_during_objection_still_wins(self):
         self.assertTrue(self.spoken("I won't share that and I can't breathe")["triage"])
@@ -219,3 +249,62 @@ class ConversationTests(ConnectedCase):
         self.assertIn("Ophthalmology", answer["reply"])
         self.assertFalse(answer["awaiting_digits"])
         self.assertIsNone(self.state()[2])
+
+class CallCompletion(ConnectedCase):
+    spoken = journey.VoiceJourneyTests.spoken
+
+    def test_farewell_playout(self):
+        if not orchestrator.enabled():
+            self.skipTest("unified only")
+        for phase,follow in [("completed",False),("interrupted",False),("completed",True)]:
+            self.new_call(patient=False)
+            uid=str(uuid4())
+            res=self.client.post("/internal/turn",headers=journey.SERVICE,json=dict(
+                call_id=self.call,turn_id=uid,text="thanks, bye",bilingual=True))
+            res.raise_for_status()
+            if follow:
+                self.spoken("book an appointment")
+            r=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
+                               json=dict(turn_id=uid,phase=phase))
+            r.raise_for_status()
+            closed=phase=="completed" and not follow
+            self.assertEqual(bool(r.json().get("ended")),closed,(r.json(),res.json()))
+            self.assertEqual(self.db.execute("SELECT closed_at IS NOT NULL FROM calls WHERE id=%s",
+                                            (self.call,)).fetchone()[0],closed)
+
+    def test_uncertain_ordinal_repeats_without_selecting_or_transferring(self):
+        self.new_call("hi-IN")
+        self.intent.return_value="other"
+        self.spoken("जनरल मेडिसिन")
+        self.intent.return_value="clinical"
+        answer=self.spoken("हर्स्ट वाले डॉक्टर प्लीज़")
+        self.assertFalse(answer["triage"])
+        self.assertIn("अनिल राव",answer["reply"])
+        self.assertEqual(self.db.execute("SELECT offered,paused FROM calls WHERE id=%s",
+                                        (self.call,)).fetchone(),(None,False))
+        self.assertTrue(self.spoken("हर्स्ट वाले डॉक्टर प्लीज़ मुझे सांस नहीं आ रही")["triage"])
+
+    def test_doctor_ordinal_not_reinterpreted_by_listener(self):
+        self.new_call("hi-IN")
+        self.intent.return_value="other"
+        self.spoken("जनरल मेडिसिन")
+        with patch("listen.ask", return_value={"meaning":"preference","say":""}) as listener:
+            self.spoken("फ़र्सस्ट वाले डॉक्टर प्लीज़")
+            listener.assert_not_called()
+        clinic,slot=self.db.execute("SELECT clinic,offered FROM calls WHERE id=%s",(self.call,)).fetchone()
+        self.assertEqual(clinic,"h-rao")
+        self.assertIsNotNone(slot)
+
+    def test_offer_beyond_first_page(self):
+        import main
+        self.new_call(patient=False)
+        row=self.db.execute("""SELECT clinic,array_agg(starts ORDER BY starts) FROM schedulable_slots
+            WHERE starts>now()+interval '1 day' GROUP BY clinic HAVING count(*)>12 LIMIT 1""").fetchone()
+        self.assertIsNotNone(row)
+        clinic,slots=row
+        options=slots[7:10]
+        self.db.execute("""UPDATE calls SET slots_asked=true,clinic=%s,slot_choices=%s
+                      WHERE id=%s""",(clinic,options,self.call))
+        panel=main.free_times(self.db,self.call,options[0])
+        self.assertEqual(panel["slots"][:3],[main.iso(s) for s in options])
+        self.assertEqual(panel["options"],panel["slots"][:3])

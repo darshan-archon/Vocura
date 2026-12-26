@@ -30,6 +30,11 @@ FULL_DATE = re.compile(rf"(?=.*{MONTH})(?=.*(?:^|\D)[0-3]?\d(?:st|nd|rd|th)?(?:\
 CLOCK = re.compile(r"\b[0-2]?\d[:.][0-5]\d\b|\b[01]?\d\s*(?:a\.?m\.?|p\.?m\.?|o'?clock|baje|बजे)(?!\w)", re.I)
 
 
+SPOKEN_DIGIT = re.compile(
+    r"zero|oh|one|two|three|four|five|six|seven|eight|nine|शून्य|एक|दो|तीन|चार|पांच|पाँच|छह|छः|सात|आठ|नौ|[0-9०-९]",
+    re.I)
+
+
 def digits(text):
     text = CLOCK.sub(" ", text)
     return re.sub(r"\D", "", text.translate(str.maketrans("०१२३४५६७८९", "0123456789")))
@@ -41,6 +46,10 @@ def quiet_after(text, field=None):
     said = re.sub(r"[.,!?;:।…]+", " ", text).strip()
     said = " ".join(said.split())
     count = digits(text)
+    parts = said.split()
+    if field in (None, "phone", "code") and len(parts)>=3 and all(SPOKEN_DIGIT.fullmatch(w) for w in parts):
+        # Only adjust endpointing. Keep every word for server verification.
+        return QUICK if len(parts) in ((6,) if field=="code" else (10,12)) else DIGITS
     if field in ("dob", "new_dob") and FULL_DATE.search(text):
         return QUICK
     if field == "code" and len(count) == 6 or field in (None, "phone") and len(count) in (10, 12):
@@ -49,6 +58,9 @@ def quiet_after(text, field=None):
         return DIGITS                      # in the middle of a number
     if WHOLE.fullmatch(said):
         return QUICK
+    # ASR can punctuate a partial possessive as a finished question.
+    if re.search(r"(?:^|\s)(?:my|your|our|mera|meri|mere|मेरा|मेरी|मेरे)$",said,re.I):
+        return LONG
     if text.endswith("?") and len(said.split()) >= 3:
         return QUICK                       # a finished question; the recogniser only writes "?" once the sentence is complete
     if UNFINISHED.search(said):

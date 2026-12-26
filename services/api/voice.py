@@ -284,7 +284,13 @@ def body(talk, caller, notes, temperature=0.4):
 def speak(talk, caller, draft, seconds=BUDGET):
     """(words for the caller, how they were made). Never raises."""
     notes = plain(draft, talk)
-    if EXACT.search(draft):
+    # Offer readbacks already contain the checked provider, time and any
+    # automatic-move disclosure. Preserve the deterministic spoken rendering
+    # during both rehearsal and final delivery. Never pay for a paraphrase.
+    import hospital_desk
+    if draft == hospital_desk.ASK_PHONE:
+        return notes, "exact"
+    if EXACT.search(draft) or "The offered time is " in draft:
         return notes, "exact"
     if os.getenv("VOCURA_SPEAK", "model") != "model":
         return notes, "draft"

@@ -63,7 +63,11 @@ class CallbackTests(ReceptionApiCase):
         self.db.execute("UPDATE calls SET opened_at=now()-interval '4 hours', closed_at=now()-interval '3 hours' WHERE id=%s", (self.call,))
         self.db.execute("""INSERT INTO hospital_sessions(call_id, stage, purpose, phone, name, born)
             VALUES (%s,'done','book','9876500021','Asha Rao','1990-02-03')""", (self.call,))
+        self.db.execute("UPDATE hospital_sessions SET last_phone='9876500033',born_part='4 April' WHERE call_id=%s",
+                        (self.call,))
         retention.sweep(self.db)
+        self.assertEqual(self.db.execute("SELECT last_phone,born_part FROM hospital_sessions WHERE call_id=%s",
+                                         (self.call,)).fetchone(), (None, None))
         kept = lambda: self.db.execute("SELECT phone, name, born FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone()
         self.assertEqual(kept(), ("9876500021", None, None))
         self.db.execute("UPDATE handoffs SET resolved_at=now() WHERE call_id=%s", (self.call,))

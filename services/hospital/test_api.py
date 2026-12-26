@@ -178,6 +178,23 @@ class PatientTests(HospitalCase):
 
 
 class AppointmentTests(HospitalCase):
+    def test_future_slot_id_cannot_bypass_window(self):
+        patient, _ = self.patient()
+        before = self.open_slot()["id"]
+        appointment = self.book(before,patient).json()["id"]
+        far = self.open_slot()["id"]
+        self.db.execute("UPDATE slots SET starts=starts+interval '1 year' WHERE id=%s", (far,))
+        try:
+            rejected = self.book(far,patient)
+            moved = self.client.post(f"/api/v1/appointments/{appointment}/reschedule",
+                headers={"Idempotency-Key":str(uuid4())}, json={"slot_id":far,"expected_slot":before})
+            for result in (rejected,moved):
+                self.assertEqual(result.status_code,409)
+                self.assertIn("outside_booking_window",result.text)
+            self.assertEqual(self.db.execute("SELECT slot_id FROM appointments WHERE id=%s",(appointment,)).fetchone()[0],before)
+        finally:
+            self.db.execute("UPDATE slots SET starts=starts-interval '1 year' WHERE id=%s", (far,))
+
     def test_booking_takes_the_slot_records_a_change_and_texts_the_patient(self):
         patient, _ = self.patient()
         slot = self.open_slot()

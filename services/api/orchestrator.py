@@ -43,6 +43,8 @@ import routing
 import runtime_trace
 import safety
 import spoken_time
+import office_language
+import public_index
 import voice
 import turn_plan as tp
 import waitlist
@@ -249,7 +251,7 @@ TEXT = {
                      "to bring on the day. Which would you like?",
                      "मैं आपकी यात्रा की तैयारी में मदद कर सकती हूँ। मैं अस्पताल पहुँचने का रास्ता बता सकती हूँ, या यह कि "
                      "उस दिन साथ क्या लाना है। आप क्या जानना चाहेंगे?"),
-    "all_departments": ("The hospital has {all}. Which one would you like?", "हमारे यहाँ {all} विभाग हैं। आपको कौन सा चाहिए?"),
+    "all_departments": ("The hospital has {all}. Which one would you like?", "हमारे विभाग हैं {all}। आप किसके बारे में जानना चाहेंगे?"),
     "not_offered": ("There's no {dept} department at {here}. Our departments are {all}.",
                     "{here} में {dept} विभाग नहीं है। हमारे विभाग हैं: {all}।"),
     "not_offered_start": ("For a new concern, {general} is the usual first stop, and they can refer you on if needed.",
@@ -416,12 +418,11 @@ def context(db, call, ctx, offered, rows):
             listed = row.get("presented") or (row.get("enquiry") or {}).get("clinics") or []
             if listed:
                 break
-    found = db.execute("""SELECT dialogue->'facts' FROM turns WHERE call_id=%s AND dialogue ? 'facts'
-        ORDER BY at DESC LIMIT 1""", (call,)).fetchone()
-    facts = list(found[0]) if found and found[0] else []
+    facts = next((list(r["facts"]) for r in recent if r.get("facts")), [])
     by_id = {row[0]: row for row in rows}
     listed_raw = list(listed)[:6]
-    listed = [i for i in listed if i in by_id][:6]
+    # A deleted first choice must never turn the old second choice into the first.
+    listed = listed_raw if all(i in by_id for i in listed_raw) else []
     workflow = ""
     if offered:
         workflow = "an appointment time has been offered"
@@ -434,7 +435,12 @@ def context(db, call, ctx, offered, rows):
         if row.get("mode") == "reset":
             break
         told.update(row.get("topics") or [])
-    return {"listed": listed, "listed_names": [by_id[i][2] for i in listed], "last": last, "about": about or {}, "facts": facts,
+    # The approved subject of the last delivered aside, never a patient
+    # record or evidence of consent. A new subject naturally supersedes it.
+    prior = recent[0] if recent and recent[0].get("mode") != "reset" else {}
+    focus = prior.get("visit_focus")
+    focus = focus if focus and any(r[3] == focus for r in rows) else None
+    return {"public_focus": focus, "listed": listed, "listed_names": [by_id[i][2] for i in listed], "last": last, "about": about or {}, "facts": facts,
             "people": sorted({f["p"] for f in facts if f.get("st") == "current"}), "workflow": workflow,
             "party": state.snapshot().get("party"), "turn_no": turn_no, "choices": choices, "listed_raw": listed_raw,
             "told": sorted(told), "doctor": doctor if doctor in by_id else "",
@@ -834,6 +840,59 @@ def resolve_rows(goal, rows, memo):
     return []
 
 
+def schedule_followup(db, turn, frame, last, language):
+    """Public availability is not an offer. Carry a single displayed moment
+    across a provider correction without inheriting any authority to book."""
+    starts = last.get("displayed_starts") or []
+    presented = last.get("presented") or []
+    if (not starts or len(starts) != len(presented) or len(set(starts)) != 1
+            or last.get("mode") not in {"public", "aside"}):
+        return None
+    raw = surface(turn.text)
+    import turn_reference
+    repeat = frame and frame.kind == "readback"
+    replacement = None if repeat else turn_reference.provider_edit(db,turn.text)
+    if not repeat and not replacement and not re.search(r"\b(?:same time|same slot|usi samay|wahi time)\b|उसी समय", raw):
+        return None
+    rows = catalogue(db)
+    if repeat:
+        if len(set(presented)) != 1:
+            return public_schedule.clarify(public_schedule.ASK_TO_CHOOSE)
+        target = presented[0]
+    elif replacement:
+        target = replacement
+        state.record(correction=dict(field="clinic",before=presented[0],after=target))
+    else:
+        # A positive, uniquely named clinician and (optionally) a rejected
+        # name must be the only directory references. No write commands.
+        import doctor_choice
+        raw = natural.fold(raw)
+        left, _, rejected = raw.partition(" not ")
+        matches = doctor_choice.named(rows, left)
+        if len(matches) != 1 or spoken_time.clock(turn.text):
+            return None
+        rest = raw
+        for row in doctor_choice.named(rows, raw):
+            for name in (*doctor_choice.names(row), *natural.surnames(row)):
+                rest = re.sub(natural.whole(name), " ", rest)
+        safe = office_language.vocabulary("""actually instead my referral says not with can could you check her him
+             availability available please at the same time slot for dr doctor try see what about how is she he""")
+        if not set(rest.split()) <= safe:
+            return None
+        if rejected and not any(row[0] in presented for row in doctor_choice.named(rows, rejected)):
+            return None
+        target = matches[0][0]
+    if not any(row[0] == target for row in rows):
+        return public_schedule.missing_choice()
+    instant = datetime.fromisoformat(starts[0])
+    goal = tp.Goal("availability", "doctor:" + target, day=instant.date().isoformat(), origin="context")
+    memory = {"clock": (instant.time(), "at")}
+    result = availability(db, goal, rows, language, memory)
+    state.aside("availability", mode="public", author="directory")
+    state.record(exact_policy=True, plan_last=memory.get("last_now"), scope="public_only")
+    return result
+
+
 def availability(db, goal, rows, language, memo):
     found = resolve_rows(goal, rows, memo)
     by_id = {row[0]: row for row in rows}
@@ -1099,8 +1158,30 @@ def correct_patient(db, turn, goal, language):
 
 
 # ------------------------------------------------------------------ the turn
+def covered_public_question(plan, text):
+    if (not plan.goals or any(g.kind != "info" or not g.subject or g.subject.startswith("unknown:")
+                             for g in plan.goals) or plan.transition or tp.SUFFERING.search(surface(text))):
+        return False
+    # A single question may include a reason, location or other modifiers.
+    # A second question or request that the planner did not cover must survive.
+    import conversation
+    clauses = [surface(c) for c in tp.SPLIT.split(text.casefold())
+               if surface(c) and not conversation.language_request(surface(c))]
+    requests = [c for c in clauses if tp.ASKING.search(c) or re.search(
+        r"\b(?:need|want|would like|please|tell|book|cancel|reschedule|show|send|find out)\b|चाहिए|बताइए|करना", c)]
+    return (len(requests) == 1 and text.count("?") <= 1 and
+            not re.search(r"\b(?:also|plus|another|as well|and|aur)\b|और|साथ ही", surface(text)))
+
+
 def plan_turn(db, turn, rows, memo, screen):
     with runtime_trace.measure("plan.words"):
+        # A previously registered caller can ask about policy without asking
+        # us to open a record. Keep the real topic, sources and composer.
+        frame = office_language.parse(turn.text)
+        if (frame and frame.kind == "record" and screen in ("book", "other")
+                and public_index.scope(surface(turn.text)) == "registration_policy"
+                and not office_language.REPORT.intersection(surface(turn.text).split())):
+            return tp.Plan([tp.Goal("info", "registration_policy")], [], "words")
         plan = tp.read_words(turn.text, rows, memo)
     if screen == "unavailable" and tp.SUFFERING.search(turn.text):
         return None   # the screen could not look at a symptom: the workflow records it for clinical staff
@@ -1117,7 +1198,7 @@ def plan_turn(db, turn, rows, memo, screen):
             plan.interpreter = "words (screen unavailable)"
             return plan
         return None
-    evidence = {"listed": memo["listed_names"], "people": memo["people"], "workflow": bool(memo["workflow"])}
+    evidence = {"input": tp.model_message(turn.text, memo), "policy": tp.PLAN_POLICY}
     try:
         with runtime_trace.measure("plan.model"):
             payload = model_memory.ask(db, "plan", turn.text, lambda: tp.ask_model(turn.text, memo), evidence=evidence)
@@ -1129,7 +1210,13 @@ def plan_turn(db, turn, rows, memo, screen):
     except (ValueError, TypeError, KeyError, IndexError, httpx.HTTPError, model_gate.Busy, model_gate.Unavailable):
         plan.interpreter = "words, model unavailable"
         if plan.goals:
-            plan.goals.append(tp.Goal("other", "unheard", outcome="clarify"))
+            # Failure of optional enrichment does not mean an ASR fragment
+            # was lost. Preserve clarification for independent requests,
+            # unknown topics, medical or transactional content.
+            # A public noun can be incidental to a clinical concern. Preserve
+            # the unresolved goal so the clinical handoff retains precedence.
+            if screen not in ("other", "book") or not covered_public_question(plan, turn.text):
+                plan.goals.append(tp.Goal("other", "unheard", outcome="clarify"))
             return plan
         return None
 
@@ -1518,6 +1605,14 @@ def visit_question(turn, rows, memo, offered=None):
     raw, last = surface(turn.text), memo.get("last") or {}
     if last.get("subject") in NO_PLACE:
         last, memo = {}, {**memo, "last": {}}       # "what time was that?" is never about the fee they asked for before
+    # A location property on the current unnamed clinic must not become
+    # a directory lookup just because the word "department" is present.
+    if offered and re.fullmatch(
+        r"(?:(?:wait|sorry|and|also|please|but|okay|तो|aur|accha) )*"
+        r"(?:(?:where(?: is| s)|how (?:do|can) i (?:find|get to)|which floor is) "
+        r"(?:(?:the|this|that|your) )?(?:clinic|dept|department|opd|office|consultation room)(?: located| on)?"
+        r"|(?:department|clinic|opd|विभाग|क्लिनिक) (?:kahan|kidhar|कहाँ|कहां) (?:hai|है))", raw):
+        return {"location"}
     plan = tp.read_words(turn.text, rows, memo)
     # "which doctor?", not "which doctors?" and not "another doctor"
     one = (offered and re.search(r"\b(?:which|who|kaun|kon|kis)\b|कौन|किस", raw)
@@ -1558,7 +1653,7 @@ def about_offer(db, turn, offered, rows, memo, language):
     if "location" in props:
         said.append(department_location(tp.Goal("dept_location", "doctor:" + clinic, "location"), rows, language, memo))
     state.record(orchestrator="offer", open_step="offer")
-    return " ".join([*said, conversation.repeat_selection(db, turn.call_id, offered)])
+    return " ".join([*said, conversation.repeat_selection(db, turn.call_id, offered, just_said=" ".join(said))])
 
 
 def booked_before(db, turn, ctx, offered, step, language):
@@ -1724,7 +1819,17 @@ def start_booking(db, turn, plan, ctx, offered, screen, rows, language, previous
         return None
     if db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
         if found:
-            return steps.book_with(found[0], False, words)      # already identified: straight to the times
+            # The plan can contain a department even though the original
+            # request also named a doctor. Preserve only a unique, compatible
+            # choice. Negation, competing names and conflicts stay ambiguous.
+            import doctor_choice
+            named = doctor_choice.named(rows, natural.fold(words))
+            if named:
+                clinic, selection = doctor_choice.resolve(db, rows, words, found[0][0], None, None, "any")
+                if selection != "named" or clinic not in {r[0] for r in found}:
+                    return None
+                return steps.book_with(named[0], True, words)
+            return steps.book_with(found[0], False, words)
         steps.note_preference(db, turn.call_id, words)
         return steps.Heard("book an appointment")               # in the workflow's own words: it asks which department
     steps.note_preference(db, turn.call_id, f"{found[0][1]} {words}" if found else words)
@@ -1870,8 +1975,18 @@ pasand chahiye theek thik sahi sirf bas nahi nahin sakti sakta sakte chadh seedh
 पसंद ठीक सही सिर्फ बस नहीं सकती सकता सकते चढ़ सीढ़ी सीढ़ियाँ सीढ़ियां महिला पुरुष""".split())
 
 
+# A complete availability constraint is covered by the whole-turn screens.
+# Residual fragments containing other information still require screening.
+_WORK_WINDOW = re.compile(r"(?:my |our |the )?(?:work|shift|office|class|school|train|bus) "
+                          r"(?:starts?|ends?|finishes|leaves|arrives) (?:at |by )?"
+                          r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[0-2]?\d)"
+                          r"(?: [0-5]\d)?(?: am| pm)?")
+
+
 def stated_preference(text):
     """"she prefers Thursday mornings", "he can't manage stairs": noted for the booking, and nothing else is in it."""
+    if _WORK_WINDOW.fullmatch(surface(text)):
+        return True
     said = [w.removesuffix("'s") for w in surface(text).split()]
     return bool(set(said) & PREFERRING) and all(
         w in PREFERRING or w in tp.STOP or w in tp.PEOPLE or w in tp.DAY_OF or w in tp.PERIOD_OF for w in said)
@@ -2397,6 +2512,7 @@ def answer_turn(db, turn, words, language, previous, offered, screen):
                     suffix.append(say("missed", language))
     body = unrepeated(" ".join(dict.fromkeys(prefix + lines + suffix)))
     if (not body.rstrip().endswith("?") and screen != "clinical" and not ctx.active and not offered and not open_step
+            and not any(previous.rstrip().endswith(q) for pair in CLOSERS for q in pair)
             and len(body) < 220 and not (any(g.prop == "about" for g in plan.goals) and any(r.get("doctor_told") for r in lately))
             and not any(g.detail == "hospital schedule not current" for g in plan.goals)
             and all(g.outcome in {"answered", "partial", "stored", "unavailable", "blocked"} for g in plan.goals)):

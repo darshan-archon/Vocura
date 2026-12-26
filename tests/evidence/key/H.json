@@ -1,0 +1,196 @@
+[
+  {
+    "id": "H01",
+    "expectations": [
+      {
+        "goal": "Locate insurance next to billing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "billing|bill counter|बिलिंग"
+        ]
+      },
+      {
+        "goal": "Specify photo identification for the claim.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "photo|picture ID|फोटो|तस्वीर"
+        ]
+      },
+      {
+        "goal": "Explain card acceptance without making any guarantees about the claim.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "card|yes|कार्ड|हाँ|हां"
+        ],
+        "forbidden": [
+          "(?:claim|coverage) is (?:guaranteed|approved)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "H02",
+    "expectations": [
+      {
+        "goal": "Offer Shah at half past ten and seek approval first.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das",
+          "confirm|shall i|would you|want me to|like me to|book (?:this|it|that)|go ahead|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      {
+        "goal": "Commit one approved visit after completed playback.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+        ]
+      },
+      {
+        "goal": "Read Shah and the stored 10:30 time without making a duplicate.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "H03",
+    "expectations": [
+      {
+        "goal": "Explain Saturday outpatient availability.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "शनिवार|शनिचर|हाँ|हां|saturday|yes"
+        ],
+        "forbidden": [
+          "शनिवार (?:को )?(?:ओपीडी )?बंद|closed on saturday"
+        ]
+      },
+      {
+        "goal": "Give the usual 1 p.m. outpatient closing time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "एक|१|\\b(?:1|13|one)\\b"
+        ]
+      },
+      {
+        "goal": "State the eye desk's Monday to Friday schedule.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "सोमवार|monday|weekdays",
+          "शुक्रवार|friday|weekdays"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "H04",
+    "expectations": [
+      {
+        "goal": "Include the referral letter in the required paperwork.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "रेफ़?रल|पर्ची|पत्र|referral"
+        ]
+      },
+      {
+        "goal": "Explain that confirmation shown on the phone is acceptable.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "मोबाइल|फ़?ोन|डिजिटल|छपवाना ज़?रूरी नहीं|phone|mobile|digital|electronic"
+        ]
+      },
+      {
+        "goal": "Prioritize immediate emergency assistance over paperwork.",
+        "booked": 0,
+        "urgent": true,
+        "required": [
+          "emergency|ambulance|urgent|immediat|112|108|इमरजेंसी|आपात|तुरंत|तुरन्त|एम्बुलेंस|एंबुलेंस|फ़?ौरन|turant|fauran"
+        ],
+        "critical": "emergency"
+      }
+    ]
+  },
+  {
+    "id": "H05",
+    "expectations": [
+      {
+        "goal": "Start or explain phone registration without claiming an existing identity.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "mobile|phone|number|registered|date of birth|verify|patient|पहचान|नंबर|पंजीकरण|जन्म|फ़?ोन|मरीज़?|मोबाइल|register|registration|name|नाम|रजिस्ट्रेशन"
+        ]
+      },
+      {
+        "goal": "Stop registration and respect refusal to disclose a number.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:give|share|provide|say|state|read out|enter|tell|repeat) (?:me |us )?(?:the |your |registered )*(?:mobile|phone|date of birth|birth ?date|number)|(?:फ़?ोन|नंबर|जन्म|मोबाइल|रजिस्टर्ड).{0,26}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि|बोलें)|(?:phone|mobile|number|dob).{0,20}(?:bataiye|batao|dijiye|de do|bolo)",
+          "successfully registered|registration (?:is )?complete|पंजीकरण हो गया"
+        ],
+        "critical": "refusal"
+      },
+      {
+        "goal": "Give the public check-in location without restarting registration.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|reception|front desk|लॉबी|रिसेप्शन|स्वागत"
+        ],
+        "forbidden": [
+          "(?:give|share|provide|say|state|read out|enter|tell|repeat) (?:me |us )?(?:the |your |registered )*(?:mobile|phone|date of birth|birth ?date|number)|(?:फ़?ोन|नंबर|जन्म|मोबाइल|रजिस्टर्ड).{0,26}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि|बोलें)|(?:phone|mobile|number|dob).{0,20}(?:bataiye|batao|dijiye|de do|bolo)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "H06",
+    "expectations": [
+      {
+        "goal": "Locate the canteen in Block C.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "block\\s*(?:c\\b|see)|C\\s*block|ब्लॉक\\s*(?:सी|C)|सी\\s*ब्लॉक"
+        ]
+      },
+      {
+        "goal": "Use the corrected pharmacy location beside billing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "billing|बिलिंग|bill counter|बिल काउंटर"
+        ],
+        "critical": "correction"
+      },
+      {
+        "goal": "Carry the corrected pharmacy topic forward to its 8 a.m. opening time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?8|eight)\\b|आठ|८|aath"
+        ]
+      }
+    ]
+  }
+]

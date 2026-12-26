@@ -67,12 +67,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("username")
     parser.add_argument("action", choices=["create", "disable"])
+    parser.add_argument("--role", choices=["receptionist","supervisor"], default="receptionist",
+                        help="For creation only. A supervisor can pause external public wording.")
     args = parser.parse_args()
     with psycopg.connect() as db:
         if args.action == "disable":
             result = db.execute("UPDATE staff_accounts SET active=false,on_duty=false WHERE username=%s RETURNING username",
                                 (args.username,)).fetchone()
         else:
-            result = create(db, args.username, "receptionist", getpass.getpass("New staff password: "))
+            result = create(db, args.username, args.role, getpass.getpass("New staff password: "))
         if not result:
             raise SystemExit("No account changed. Check the username.")

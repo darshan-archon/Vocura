@@ -97,10 +97,10 @@ def speech(language, names=(), keys=None):
         elif not event.available:
             logging.warning("The newer voice is not available on one key")
 
-    recogniser = listeners[0]
-    if len(listeners) > 1:
-        recogniser = stt.FallbackAdapter(listeners)
-        recogniser.on("stt_availability_changed", lambda event: noted(event, event.stt))
+    # Even with one listener, publish availability transitions. A raw STT
+    # instance doesn't emit the fallback adapter's exhaustion signal.
+    recogniser = stt.FallbackAdapter(listeners)
+    recogniser.on("stt_availability_changed", lambda event: noted(event, event.stt))
     # No second try with the same key: the next one is tried at once. The last voice is a recording that needs no network.
     spare = spare_voice.SpareVoice(language)
     voice = tts.FallbackAdapter([*newer, *earlier, spare], max_retry_per_tts=0)

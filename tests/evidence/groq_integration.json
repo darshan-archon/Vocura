@@ -1,0 +1,112 @@
+{
+  "source_sha256": "e539a7f62c8b95b667acbb2239a931301d613b603ba3fe126c2198da18bf2a24",
+  "external_requests": 0,
+  "live_status": "NOT RUN",
+  "provider": "HTTPX MockTransport",
+  "screens": "fixture intent, offline",
+  "model": "openai/gpt-oss-20b",
+  "input": "synthetic transcript",
+  "audio": "Piper to real LiveKit subscriber, controlled callbacks",
+  "rtc": [
+    {
+      "worker": "0",
+      "language": "en-IN",
+      "turn": "919d50a1-bf07-4956-b0eb-13ab627ddb6f",
+      "phase": "completed",
+      "api_worker_ms": 521,
+      "tts_buffer_ms": 959,
+      "first_remote_ms": 1596,
+      "transport_ms": 116,
+      "samples": 186131
+    },
+    {
+      "worker": "0",
+      "language": "hi-IN",
+      "turn": "f2ececfe-f5f3-4c5d-9787-ba49bf7a82c1",
+      "phase": "completed",
+      "api_worker_ms": 451,
+      "tts_buffer_ms": 848,
+      "first_remote_ms": 1426,
+      "transport_ms": 127,
+      "samples": 227927
+    },
+    {
+      "worker": "1",
+      "language": "en-IN",
+      "turn": "dc60bbb8-2181-4fea-97a5-c4adaaee7b53",
+      "phase": "completed",
+      "api_worker_ms": 380,
+      "tts_buffer_ms": 643,
+      "first_remote_ms": 1151,
+      "transport_ms": 127,
+      "samples": 125945
+    },
+    {
+      "worker": "1",
+      "language": "hi-IN",
+      "turn": "bf3b4d7c-3e2b-4a4b-8076-97ae58cdeea8",
+      "phase": "completed",
+      "api_worker_ms": 442,
+      "tts_buffer_ms": 594,
+      "first_remote_ms": 1157,
+      "transport_ms": 120,
+      "samples": 136533
+    },
+    {
+      "attempts": [
+        [
+          "answer"
+        ],
+        [
+          "answer"
+        ],
+        [
+          "answer"
+        ],
+        [
+          "answer"
+        ]
+      ],
+      "playback": [
+        [
+          "completed"
+        ],
+        [
+          "completed"
+        ],
+        [
+          "completed"
+        ],
+        [
+          "completed"
+        ]
+      ]
+    },
+    {
+      "outcome": "answer",
+      "model": "openai/gpt-oss-20b",
+      "tokens": 125
+    },
+    {
+      "outcome": "answer",
+      "model": "openai/gpt-oss-20b",
+      "tokens": 125
+    },
+    {
+      "outcome": "answer",
+      "model": "openai/gpt-oss-20b",
+      "tokens": 125
+    },
+    {
+      "outcome": "answer",
+      "model": "openai/gpt-oss-20b",
+      "tokens": 125
+    }
+  ],
+  "first_remote": {
+    "n": 4,
+    "median": 1291.5,
+    "p95": 1596,
+    "max": 1596
+  }
+}

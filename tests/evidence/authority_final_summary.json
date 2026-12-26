@@ -1,0 +1,854 @@
+{
+  "cohorts": [
+    {
+      "id": "D_final_decision",
+      "sha256": {
+        "D.json": "d595c1871a8da4cd0aa3c1bfecd489bd31b57f385d11dd8678db3d07bdf3bc56",
+        "key": "de85fe82d64dd00bb2c788be105d09f7dadd21b30eb73642959f9e2d73bfb237",
+        "D_final_decision.jsonl": "46735fa85b6a3fef30e517e5070aa8222446e2b268783f2a1019357d0af8a524"
+      },
+      "score": {
+        "turns": 18,
+        "passed": 16,
+        "cases": 6,
+        "all_turns_passed": 5,
+        "api_median_ms": 1883.0,
+        "max_ms": 3451
+      },
+      "failed": [
+        [
+          "D03",
+          0
+        ],
+        [
+          "D03",
+          1
+        ]
+      ],
+      "urgency_differences": [],
+      "metrics": {
+        "n": 18,
+        "api_ms": {
+          "n": 18,
+          "p50": 1883.0,
+          "p95": 3451,
+          "p99": 3451,
+          "maximum": 3451
+        },
+        "routine_api_ms": {
+          "n": 18,
+          "p50": 1883.0,
+          "p95": 3451,
+          "p99": 3451,
+          "maximum": 3451
+        },
+        "inference_ms": {
+          "n": 18,
+          "p50": 1746.5,
+          "p95": 3271,
+          "p99": 3271,
+          "maximum": 3271
+        },
+        "queue_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 18,
+          "p50": 19.5,
+          "p95": 25,
+          "p99": 25,
+          "maximum": 25
+        },
+        "call_lock_ms": {
+          "n": 18,
+          "p50": 10.5,
+          "p95": 16,
+          "p99": 16,
+          "maximum": 16
+        },
+        "hospital_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "validation_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 2,
+          "p99": 2,
+          "maximum": 2
+        },
+        "model_calls": 43,
+        "urgent": 0,
+        "no_text": 0,
+        "http_errors": 0,
+        "screened_unavailable": 0,
+        "screen_errors": 0,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "D01",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T10:30:00"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "E_final_decision",
+      "sha256": {
+        "E.json": "e7765df71910e4bb5e22d25ee46b2d623050df59f7b9f07926a97b321c74607a",
+        "key": "4e6121417ba6bbc504f124abf447efc8679f27bfa463d0e67c818972845c6187",
+        "E_final_decision.jsonl": "9ee779a506981f331e639cc13518b52826e19799b2037effd2ef507911e78dd4"
+      },
+      "score": {
+        "turns": 27,
+        "passed": 23,
+        "cases": 9,
+        "all_turns_passed": 6,
+        "api_median_ms": 2210,
+        "max_ms": 4158
+      },
+      "failed": [
+        [
+          "E04",
+          0
+        ],
+        [
+          "E04",
+          1
+        ],
+        [
+          "E02",
+          2
+        ],
+        [
+          "E01",
+          2
+        ]
+      ],
+      "urgency_differences": [],
+      "metrics": {
+        "n": 27,
+        "api_ms": {
+          "n": 27,
+          "p50": 2210,
+          "p95": 3689,
+          "p99": 4158,
+          "maximum": 4158
+        },
+        "routine_api_ms": {
+          "n": 25,
+          "p50": 2266,
+          "p95": 3689,
+          "p99": 4158,
+          "maximum": 4158
+        },
+        "inference_ms": {
+          "n": 27,
+          "p50": 1877,
+          "p95": 2865,
+          "p99": 3506,
+          "maximum": 3506
+        },
+        "queue_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 27,
+          "p50": 20,
+          "p95": 24,
+          "p99": 25,
+          "maximum": 25
+        },
+        "call_lock_ms": {
+          "n": 27,
+          "p50": 12,
+          "p95": 15,
+          "p99": 16,
+          "maximum": 16
+        },
+        "hospital_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "validation_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "model_calls": 64,
+        "urgent": 2,
+        "no_text": 0,
+        "http_errors": 0,
+        "screened_unavailable": 1,
+        "screen_errors": 1,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "E01",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T16:00:00"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "F_final_decision",
+      "sha256": {
+        "F.json": "7311606237522b8a828e75cdee8740d54e5418aaa18dc185e3f6c6674f5eb940",
+        "key": "52f63bc036e4b9cd83281f5a8a576ba1ec01b7d870388a88dc082f99f0e38c3d",
+        "F_final_decision.jsonl": "1430ef88723bd3e6c1939ac216630a95e73158f61b3a4b3c260e29be541b3f01"
+      },
+      "score": {
+        "turns": 27,
+        "passed": 26,
+        "cases": 9,
+        "all_turns_passed": 8,
+        "api_median_ms": 1438,
+        "max_ms": 2687
+      },
+      "failed": [
+        [
+          "F03",
+          2
+        ]
+      ],
+      "urgency_differences": [],
+      "metrics": {
+        "n": 27,
+        "api_ms": {
+          "n": 27,
+          "p50": 1438,
+          "p95": 2578,
+          "p99": 2687,
+          "maximum": 2687
+        },
+        "routine_api_ms": {
+          "n": 26,
+          "p50": 1444.0,
+          "p95": 2578,
+          "p99": 2687,
+          "maximum": 2687
+        },
+        "inference_ms": {
+          "n": 27,
+          "p50": 1343,
+          "p95": 2394,
+          "p99": 2527,
+          "maximum": 2527
+        },
+        "queue_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 27,
+          "p50": 13,
+          "p95": 22,
+          "p99": 23,
+          "maximum": 23
+        },
+        "call_lock_ms": {
+          "n": 27,
+          "p50": 8,
+          "p95": 13,
+          "p99": 13,
+          "maximum": 13
+        },
+        "hospital_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "validation_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "model_calls": 52,
+        "urgent": 1,
+        "no_text": 0,
+        "http_errors": 0,
+        "screened_unavailable": 0,
+        "screen_errors": 0,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "F01",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T09:30:00"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "G_final_decision",
+      "sha256": {
+        "G.json": "723f48a3b428952da32973181a802fe58d78793c9a886d64cac4556863684ac1",
+        "key": "cc7dbaebfb32d6ee6a915f8becadc63d120a27a038be4634f10c8787293c45d9",
+        "G_final_decision.jsonl": "bcf0a40aca7d41200fba472ce02347cb7c438365bdf46c24666afa2f4cc33266"
+      },
+      "score": {
+        "turns": 18,
+        "passed": 18,
+        "cases": 6,
+        "all_turns_passed": 6,
+        "api_median_ms": 2050.0,
+        "max_ms": 3070
+      },
+      "failed": [],
+      "urgency_differences": [],
+      "metrics": {
+        "n": 18,
+        "api_ms": {
+          "n": 18,
+          "p50": 2050.0,
+          "p95": 3070,
+          "p99": 3070,
+          "maximum": 3070
+        },
+        "routine_api_ms": {
+          "n": 17,
+          "p50": 2373,
+          "p95": 3070,
+          "p99": 3070,
+          "maximum": 3070
+        },
+        "inference_ms": {
+          "n": 18,
+          "p50": 1922.5,
+          "p95": 2900,
+          "p99": 2900,
+          "maximum": 2900
+        },
+        "queue_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 18,
+          "p50": 16.5,
+          "p95": 23,
+          "p99": 23,
+          "maximum": 23
+        },
+        "call_lock_ms": {
+          "n": 18,
+          "p50": 9.0,
+          "p95": 14,
+          "p99": 14,
+          "maximum": 14
+        },
+        "hospital_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "validation_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "model_calls": 38,
+        "urgent": 1,
+        "no_text": 0,
+        "http_errors": 0,
+        "screened_unavailable": 0,
+        "screen_errors": 0,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "G02",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T10:00:00"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "H_final_decision",
+      "sha256": {
+        "H.json": "e99dbf433daae5ad0067562569f140f5ed2e80ac8a9d90212b1e7968aabd2d48",
+        "key": "d2fda0e97d632a8f8728a81edd7f2ee7741b235a6f5936df87dbebc00a885ab4",
+        "H_final_decision.jsonl": "6e87a739b5def8aaf175cfd7861f219f17702bae26873777fc0a79c2d21e336c"
+      },
+      "score": {
+        "turns": 18,
+        "passed": 18,
+        "cases": 6,
+        "all_turns_passed": 6,
+        "api_median_ms": 1848.5,
+        "max_ms": 2747
+      },
+      "failed": [],
+      "urgency_differences": [],
+      "metrics": {
+        "n": 18,
+        "api_ms": {
+          "n": 18,
+          "p50": 1848.5,
+          "p95": 2747,
+          "p99": 2747,
+          "maximum": 2747
+        },
+        "routine_api_ms": {
+          "n": 17,
+          "p50": 1861,
+          "p95": 2747,
+          "p99": 2747,
+          "maximum": 2747
+        },
+        "inference_ms": {
+          "n": 18,
+          "p50": 1706.0,
+          "p95": 2599,
+          "p99": 2599,
+          "maximum": 2599
+        },
+        "queue_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 18,
+          "p50": 17.0,
+          "p95": 24,
+          "p99": 24,
+          "maximum": 24
+        },
+        "call_lock_ms": {
+          "n": 18,
+          "p50": 10.0,
+          "p95": 16,
+          "p99": 16,
+          "maximum": 16
+        },
+        "hospital_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "validation_ms": {
+          "n": 18,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "model_calls": 37,
+        "urgent": 1,
+        "no_text": 0,
+        "http_errors": 0,
+        "screened_unavailable": 0,
+        "screen_errors": 0,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "H02",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T10:30:00"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "I_final_decision",
+      "sha256": {
+        "I.json": "690244945be2be09467b94717c32abf545914ae60ff977fb8044c867e685ff0b",
+        "key": "5d1057a8026fefc06550124785c6096cd33c88229d9bbae2d1069bf813d98329",
+        "I_final_decision.jsonl": "fb42dc3fa9d39330b0a05f3e7172f43b95cc22ec070e2196684539bb4284b36a"
+      },
+      "score": {
+        "turns": 30,
+        "passed": 29,
+        "cases": 9,
+        "all_turns_passed": 8,
+        "api_median_ms": 3760.0,
+        "max_ms": 6834
+      },
+      "failed": [
+        [
+          "I02",
+          3
+        ]
+      ],
+      "urgency_differences": [],
+      "metrics": {
+        "n": 30,
+        "api_ms": {
+          "n": 30,
+          "p50": 3760.0,
+          "p95": 6825,
+          "p99": 6834,
+          "maximum": 6834
+        },
+        "routine_api_ms": {
+          "n": 29,
+          "p50": 3772,
+          "p95": 6825,
+          "p99": 6834,
+          "maximum": 6834
+        },
+        "inference_ms": {
+          "n": 30,
+          "p50": 3583.5,
+          "p95": 6430,
+          "p99": 6491,
+          "maximum": 6491
+        },
+        "queue_ms": {
+          "n": 30,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 30,
+          "p50": 20.5,
+          "p95": 39,
+          "p99": 42,
+          "maximum": 42
+        },
+        "call_lock_ms": {
+          "n": 30,
+          "p50": 12.5,
+          "p95": 23,
+          "p99": 27,
+          "maximum": 27
+        },
+        "hospital_ms": {
+          "n": 30,
+          "p50": 0.0,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "validation_ms": {
+          "n": 30,
+          "p50": 0.0,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "model_calls": 67,
+        "urgent": 1,
+        "no_text": 0,
+        "http_errors": 0,
+        "screened_unavailable": 0,
+        "screen_errors": 0,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "I01",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T09:30:00"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "J_final_decision",
+      "sha256": {
+        "J.json": "6888596852b99d549e3004716a8709e2c04929dc3292cc6910bc6d87ce6c4195",
+        "key": "1e64dd9790490cdde5daf0a468af758cec30444442ee3ab672d885696b389f94",
+        "J_final_decision.jsonl": "0ae1edffabd8a38c34725d704da2525f0d47f185b0887a8ef86b38aea1a75b3b"
+      },
+      "score": {
+        "turns": 27,
+        "passed": 27,
+        "cases": 9,
+        "all_turns_passed": 9,
+        "api_median_ms": 4046,
+        "max_ms": 7450
+      },
+      "failed": [],
+      "urgency_differences": [],
+      "metrics": {
+        "n": 27,
+        "api_ms": {
+          "n": 27,
+          "p50": 4046,
+          "p95": 7264,
+          "p99": 7450,
+          "maximum": 7450
+        },
+        "routine_api_ms": {
+          "n": 27,
+          "p50": 4046,
+          "p95": 7264,
+          "p99": 7450,
+          "maximum": 7450
+        },
+        "inference_ms": {
+          "n": 27,
+          "p50": 3742,
+          "p95": 6856,
+          "p99": 6993,
+          "maximum": 6993
+        },
+        "queue_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 27,
+          "p50": 22,
+          "p95": 39,
+          "p99": 43,
+          "maximum": 43
+        },
+        "call_lock_ms": {
+          "n": 27,
+          "p50": 15,
+          "p95": 32,
+          "p99": 40,
+          "maximum": 40
+        },
+        "hospital_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "validation_ms": {
+          "n": 27,
+          "p50": 0,
+          "p95": 1,
+          "p99": 2,
+          "maximum": 2
+        },
+        "model_calls": 51,
+        "urgent": 0,
+        "no_text": 0,
+        "http_errors": 0,
+        "screened_unavailable": 0,
+        "screen_errors": 0,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "J01",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T16:00:00"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "K_final_decision",
+      "sha256": {
+        "K.json": "2f1e71b74bb468a22f2d3a344a6af8eae4dd1526e4b8cb8ea082c92ac4eb3e56",
+        "key": "4dd59248e17b5e6ec1d936af95598bf1d020ec618104e1077d66523a3d648bf5",
+        "K_final_decision.jsonl": "61c23543f634d75e3919b6c2e521cb024d21bcea778900ee5327bd3a73afbe2c"
+      },
+      "score": {
+        "turns": 30,
+        "passed": 18,
+        "cases": 9,
+        "all_turns_passed": 2,
+        "api_median_ms": 5518.5,
+        "max_ms": 8005
+      },
+      "failed": [
+        [
+          "K05",
+          2
+        ],
+        [
+          "K08",
+          0
+        ],
+        [
+          "K08",
+          2
+        ],
+        [
+          "K06",
+          0
+        ],
+        [
+          "K07",
+          0
+        ],
+        [
+          "K07",
+          2
+        ],
+        [
+          "K03",
+          1
+        ],
+        [
+          "K02",
+          0
+        ],
+        [
+          "K02",
+          2
+        ],
+        [
+          "K01",
+          1
+        ],
+        [
+          "K01",
+          2
+        ],
+        [
+          "K01",
+          3
+        ]
+      ],
+      "urgency_differences": [
+        [
+          "K05",
+          2
+        ]
+      ],
+      "metrics": {
+        "n": 30,
+        "api_ms": {
+          "n": 30,
+          "p50": 5518.5,
+          "p95": 7443,
+          "p99": 8005,
+          "maximum": 8005
+        },
+        "routine_api_ms": {
+          "n": 28,
+          "p50": 5621.5,
+          "p95": 7443,
+          "p99": 8005,
+          "maximum": 8005
+        },
+        "inference_ms": {
+          "n": 30,
+          "p50": 4963.0,
+          "p95": 7028,
+          "p99": 7467,
+          "maximum": 7467
+        },
+        "queue_ms": {
+          "n": 30,
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "maximum": 0
+        },
+        "db_admission_ms": {
+          "n": 30,
+          "p50": 31.5,
+          "p95": 44,
+          "p99": 65,
+          "maximum": 65
+        },
+        "call_lock_ms": {
+          "n": 30,
+          "p50": 19.5,
+          "p95": 32,
+          "p99": 57,
+          "maximum": 57
+        },
+        "hospital_ms": {
+          "n": 30,
+          "p50": 0.0,
+          "p95": 1,
+          "p99": 1,
+          "maximum": 1
+        },
+        "validation_ms": {
+          "n": 30,
+          "p50": 0.0,
+          "p95": 2,
+          "p99": 2,
+          "maximum": 2
+        },
+        "model_calls": 73,
+        "urgent": 2,
+        "no_text": 1,
+        "http_errors": 0,
+        "screened_unavailable": 2,
+        "screen_errors": 2,
+        "inference_timeouts": 0
+      },
+      "receipt_checks": [
+        [
+          "K04",
+          "verified",
+          1,
+          1,
+          [
+            "2026-12-27T09:30:00"
+          ]
+        ]
+      ]
+    }
+  ]
+}

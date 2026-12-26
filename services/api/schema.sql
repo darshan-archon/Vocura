@@ -258,7 +258,9 @@ ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS other_than bigint; -- the
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS born_part text; -- "4 April", until the year is said
 -- A hospital slot is offered while the hospital has it open; Vocura's own clinics keep their weekday hours.
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
-    WHERE c.active AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'
+    WHERE c.active
+      AND s.starts < (now() AT TIME ZONE 'Asia/Kolkata')::date + 22
+      AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'
         ELSE extract(isodow from starts)<6 AND starts::time=ANY(c.hours) END
     AND NOT EXISTS(SELECT 1 FROM clinic_closures x WHERE x.clinic=s.clinic AND x.day=starts::date);
 
@@ -326,6 +328,15 @@ ALTER TABLE appointment_waitlist ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
 ALTER TABLE appointment_waitlist ADD COLUMN IF NOT EXISTS retry_after timestamptz;
 ALTER TABLE visit_messages ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
 ALTER TABLE visit_messages ADD COLUMN IF NOT EXISTS retry_after timestamptz;
+
+-- This journal is committed independently BEFORE the external side effect.
+-- No contact details, content or credentials. Uncertain attempts require review.
+CREATE TABLE IF NOT EXISTS appointment_mail_guard (
+    source text NOT NULL CHECK (source IN ('appointment_waitlist','visit_messages')),
+    message_id bigint NOT NULL,
+    reserved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(source, message_id)
+);
 CREATE TABLE IF NOT EXISTS reminder_guides (
     clinic text REFERENCES clinics, visit_type text NOT NULL, documents text NOT NULL,
     preparation text NOT NULL, location text NOT NULL, approved_by text NOT NULL,
@@ -485,6 +496,27 @@ IF (SELECT array_length(conkey,1) FROM pg_constraint WHERE conname='slots_pkey' 
     ALTER TABLE calls ADD CONSTRAINT calls_offer_fkey FOREIGN KEY (clinic, offered) REFERENCES slots;
 END IF;
 END $$;
+-- Cancelled HIS visits retain their time for history. Only current commitments
+-- occupy a slot. Build the replacement before retiring the old constraint.
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_active_slot
+    ON bookings(clinic, starts) WHERE cancelled_at IS NULL;
+-- IF NOT EXISTS alone says nothing about an existing index's validity
+-- (e.g. after an interrupted concurrent prebuild). Reject a name collision.
+DO $check$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_index i
+        WHERE i.indexrelid='bookings_active_slot'::regclass AND i.indrelid='bookings'::regclass
+          AND i.indisvalid AND i.indisready AND i.indisunique AND i.indimmediate
+          AND i.indnkeyatts=2 AND i.indexprs IS NULL
+          AND pg_get_indexdef(i.indexrelid,1,true)='clinic'
+          AND pg_get_indexdef(i.indexrelid,2,true)='starts'
+          AND pg_get_expr(i.indpred,i.indrelid,true)='cancelled_at IS NULL'
+    ) THEN
+        RAISE EXCEPTION 'Invalid bookings_active_slot. Pause migration and verify active allocations.';
+    END IF;
+END $check$;
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_slot_key;
 -- Older scripts and fixtures insert a booking by time only; that still works while the time belongs to one clinic.
 CREATE OR REPLACE FUNCTION fill_booking_clinic() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -773,3 +805,29 @@ CREATE TABLE IF NOT EXISTS open_writes (
   data jsonb NOT NULL, at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY (call_id, turn_id, operation)
 );
 ALTER TABLE sign_in_failures ADD COLUMN IF NOT EXISTS address text NOT NULL DEFAULT '';
+
+-- One optional public-provider attempt per call, including across API restarts.
+-- No text, answer, account key or patient data belongs in this table.
+CREATE TABLE IF NOT EXISTS public_dispatches (
+    call_id uuid PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+    turn_id uuid NOT NULL
+);
+
+-- Deliberately no call, patient, transcript, credential or raw provider response.
+CREATE TABLE IF NOT EXISTS groq_control (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    policy bigint[] NOT NULL, blocked_until timestamptz, failures integer NOT NULL DEFAULT 0,
+    disabled boolean NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS groq_attempts (
+    ticket uuid PRIMARY KEY, model text NOT NULL, charge bigint NOT NULL CHECK(charge>0),
+    started timestamptz NOT NULL DEFAULT clock_timestamp(),
+    expires timestamptz NOT NULL DEFAULT (clock_timestamp()+interval '10 seconds'),
+    probe boolean NOT NULL, finished timestamptz, outcome text, tokens int,
+    completion int, estimated_nano_usd bigint, duration_ms int, simulated boolean
+);
+ALTER TABLE groq_control ADD COLUMN IF NOT EXISTS disabled boolean NOT NULL DEFAULT false;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS completion int;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS estimated_nano_usd bigint;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS duration_ms int;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS simulated boolean;

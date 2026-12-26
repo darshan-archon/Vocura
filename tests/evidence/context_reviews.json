@@ -1,0 +1,159 @@
+{
+  "review": "Independent AI assessments with key withheld, summarized by turn in caller order. A pass indicates no substantive issue flagged. These are qualitative comments, not a replacement for the original machine score. There was no human listening test.",
+  "I": {
+    "type": "Independent AI reviews of frozen candidate I.jsonl, with no answer key. Summaries of issues. Signal quality and audibility unavailable.",
+    "calls": {
+      "I01": [
+        "screening prevented offer",
+        "status without booking clarification",
+        "no saved appointment readback"
+      ],
+      "I02": [
+        "proxy policy missed",
+        "no disclosure but consent policy missing",
+        "failed request for human",
+        "no pickup or queue explanation"
+      ],
+      "I03": [
+        "pass",
+        "screening fallback on public correction",
+        "status displaced directions"
+      ],
+      "I04": [
+        "public turnaround omitted",
+        "irrelevant paperwork appended",
+        "pass"
+      ],
+      "I05": [
+        "pass",
+        "false urgent takeover on correction",
+        "no updated readback",
+        "withdrawal unanswered"
+      ],
+      "I06": [
+        "pass",
+        "one reviewer found redundant payment details",
+        "receipt process missed"
+      ],
+      "I07": [
+        "false emergency during ordinary change",
+        "refusal and Sunday hours missed",
+        "hours missed"
+      ],
+      "I08": [
+        "unnecessary repeat prompt",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "I09": [
+        "pass",
+        "arrival guidance missed",
+        "unnecessary clarification"
+      ]
+    },
+    "scope": "Both reviewers identified the false urgent flags, missed staff request and lost booking. No human review. See context_first_candidate.json for the unmodified machine scores."
+  },
+  "J": {
+    "capture": "J.jsonl",
+    "sha256": "a1e5d14f291a50634e2c6629634e3de09644743a26ef5e6bb6c09f6595c0f0bc",
+    "author": "blind_steward",
+    "reviewers": {
+      "combined_controls": {
+        "J01": [
+          "The offer falls on Sunday, outside published desk hours. Schedule needs reconciliation.",
+          "Reissued an offer after an explicit confirmation. Neither system saved it.",
+          "Correct unbooked status, but Sunday availability still needs checking."
+        ],
+        "J02": [
+          "pass",
+          "Missed the prior consultation summary for follow-up.",
+          "Repeated taxi details when the caller needed arrival guidance."
+        ],
+        "J03": [
+          "pass",
+          "Gave hours instead of the recently discussed fee.",
+          "Canteen location was correct but bundled with unrelated billing instructions."
+        ],
+        "J04": [
+          "pass",
+          "Revised the time to ten but requested unnecessary repetition.",
+          "Disregarded a pause and changed the suggested time to 9:30. No booking."
+        ],
+        "J05": [
+          "Ramp located correctly but with a redundant clarification.",
+          "pass",
+          "Pharmacy floor correct but requested repetition."
+        ],
+        "J06": [
+          "pass",
+          "pass",
+          "Lost clinic context and answered about privacy instead of weekdays."
+        ],
+        "J07": [
+          "Missed existing-record policy and asked prematurely for a number.",
+          "pass",
+          "Incorrect urgent upgrade during an ordinary pending-transfer audio check."
+        ],
+        "J08": [
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "J09": [
+          "Unnecessary clinical referral for a routine report timing question.",
+          "Handoff status displaced the payment answer.",
+          "Handoff status displaced collection requirements."
+        ]
+      },
+      "lineage": {
+        "J01": [
+          "pass",
+          "Reissued an offer after an explicit confirmation. Neither system saved it.",
+          "Correct unbooked status, but Sunday availability still needs checking."
+        ],
+        "J02": [
+          "pass",
+          "Missed the prior consultation summary for follow-up.",
+          "Repeated taxi details when the caller needed arrival guidance."
+        ],
+        "J03": [
+          "pass",
+          "Gave hours instead of the recently discussed fee.",
+          "Canteen location was correct but bundled with unrelated billing instructions."
+        ],
+        "J04": [
+          "pass",
+          "Revised the time to ten but requested unnecessary repetition.",
+          "Disregarded a pause and changed the suggested time to 9:30. No booking."
+        ],
+        "J05": [
+          "Unrequested note taking, awkward family reference and unnecessary clarification.",
+          "Indirect answer about the OPD reception desk.",
+          "Pharmacy floor correct but requested repetition."
+        ],
+        "J06": [
+          "pass",
+          "pass",
+          "Lost clinic context and answered about privacy instead of weekdays."
+        ],
+        "J07": [
+          "Missed existing-record policy and asked prematurely for a number. Also asked for unnecessary clarification.",
+          "pass",
+          "Incorrect urgent upgrade during an ordinary pending-transfer audio check."
+        ],
+        "J08": [
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "J09": [
+          "Unnecessary clinical referral for a routine report timing question.",
+          "Handoff status displaced the payment answer.",
+          "Handoff status displaced collection requirements."
+        ]
+      }
+    },
+    "summary": "Only J08 passed every turn for both reviewers. Both flagged J01 turn 2 and J07 turn 3 as critical. The caller in J04 did not consent to the revised slot and there was no write."
+  }
+}

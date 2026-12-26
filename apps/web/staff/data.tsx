@@ -37,7 +37,8 @@ export type Connection = {playback?: boolean, attempt?: string, call: string | n
 export const STAGES: Record<string, string> = {requested: 'Queued', alerted: 'Queued', accepted: 'Accepted', joined: 'Joined',
   connection_lost: 'Connection lost', fallback: 'Failed or timed out', failed: 'Failed or timed out'}
 export function takeoverStage(item: Handoff, joining: string | null, failed: string | undefined) {
-  if (item.ended) return item.history.some(event => event.kind === 'joined') ? 'Joined' : 'Failed or timed out'
+  if (item.ended) return item.confirmed ? 'Contact confirmed'
+    : item.history.some(event => event.kind === 'joined') ? 'Audio unconfirmed' : 'Failed or timed out'
   if (failed && !item.owner && joining !== item.call) return 'Failed or timed out'
   const last = [...item.history].reverse().find(event => event.kind in STAGES)
   const stage = last ? STAGES[last.kind] : 'Queued'

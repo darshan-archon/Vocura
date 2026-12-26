@@ -156,6 +156,22 @@ class CallerControlTests(ConnectedCase):
         self.assertTrue(self.state()["urgentRecorded"])
         self.assertEqual(self.state()["correctionMode"], "review")
 
+    def test_compound_correction_keeps_urgent_review(self):
+        self.assist("urgent")
+        reply=self.spoken("No, that was a mistake. I'm fine. Please go back to reception.")
+        self.assertIn("noted",reply["reply"])
+        self.assertTrue(self.state()["urgentRecorded"])
+        self.assertEqual(self.state()["correctionMode"],"noted")
+
+    def test_correction_cannot_consume_unknown_words(self):
+        import handoff_recovery as rec
+        from speech_rules import surface
+        for text in ("I'm fine", "I'm fine but I have chest pain", "back to reception I'm not okay",
+                     "it was a mistake I feel faint", "I'm fine go back to reception she fell"):
+            self.assertFalse(rec.correction_request(surface(text)))
+        self.assist("staff")
+        self.assertIn("back with reception",self.spoken("That was a misunderstanding.")["reply"])
+
     def test_voice_can_explain_a_misunderstanding(self):
         self.assist("staff")
         self.assertIn("back with reception", self.spoken("back to reception")["reply"])

@@ -63,6 +63,12 @@ class SpeechFailoverTests(unittest.TestCase):
         sarvam_keys.NOTES = self.original
         self.folder.cleanup()
 
+    def test_bilingual_one_listener_has_exhaustion_events(self):
+        import cloud_speech
+        recognizer, _, _, _ = cloud_speech.speech("en-IN", keys=["synthetic-only"])
+        self.assertIsInstance(recognizer, worker.stt.FallbackAdapter)
+        self.assertEqual(len(recognizer._stt_instances),1)
+
     def test_one_key_uses_sarvam_directly(self):
         recognizer, speech = worker.sarvam_speech("en-IN", ["only"])
         self.assertEqual((recognizer._api_key, speech._opts.api_key), ("only", "only"))

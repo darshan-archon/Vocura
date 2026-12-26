@@ -300,6 +300,8 @@ def book(db, slot_id, patient_id, visit_type, source, key=None):
     slot = db.execute("SELECT status, starts FROM slots WHERE id=%s FOR UPDATE", (slot_id,)).fetchone()
     if not slot:
         raise ApiError(404, "unknown_slot")
+    if slot[1].date() > now().date() + timedelta(days=21):
+        raise ApiError(409, "outside_booking_window")
     if slot[0] != "open" or slot[1] <= now():
         raise ApiError(409, "slot_taken")
     if not db.execute("SELECT 1 FROM patients WHERE id=%s FOR UPDATE", (patient_id,)).fetchone():
@@ -333,6 +335,8 @@ def move(db, appointment_id, slot_id, source, reason="patient"):
     target = db.execute("SELECT status, starts FROM slots WHERE id=%s FOR UPDATE", (slot_id,)).fetchone()
     if not target:
         raise ApiError(404, "unknown_slot")
+    if target[1].date() > now().date() + timedelta(days=21):
+        raise ApiError(409, "outside_booking_window")
     if target[0] != "open" or target[1] <= now():
         raise ApiError(409, "slot_taken")
     db.execute("SELECT id FROM patients WHERE id=%s FOR UPDATE", (row[3],))

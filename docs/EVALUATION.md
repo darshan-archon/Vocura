@@ -1,5 +1,64 @@
 # Evaluation, traceability and acceptance index
 
+[Booking and voice load evidence](VOCURA_3_BOOKING_LOAD.md) · 27 December 2026. Combined local only. Booking, appointment changes, bilingual conversation, Departments and voice. Six assembled calls completed over two waves of three. Local long Hinglish replay 879/1939 errors. No live volunteer or long-duration capacity claim.
+
+## Hosted follow-up · 26 December 2026 UTC
+
+[Live evidence](VOCURA_3_GROQ_LIVE_VALIDATION.md) supersedes the earlier hosted validation gap for four controlled public questions only. Four real validated answers, no errors or transactions. The prior release decision stands.
+
+## Authoritative decisions · local Combined · 26 December 2026 UTC
+
+[Evaluation](VOCURA_3_CONVERSATION_EVALUATION.md) · [Suite results](../tests/evidence/authority_followup_validation.json) · [Final replays](../tests/evidence/authority_final_summary.json) · [Architecture](VOCURA_3_FINAL_ARCHITECTURE.md). Synthetic evaluation only. **Architecture and tests not stable.**
+
+| Requirement area | Evidence | Open gap |
+|---|---|---|
+| Conversation and language | J replay 27/27. Independent K 13/30 and 1/9 complete. K replay 18/30 and 2/9 | Unseen clarification, follow-up and correction failures |
+| Scheduling and authorization | Duplicate delivery, receipt, paired state and linked restore checks. Verified K04 Hindi visit on replay | K01 revision missed. Not all legacy interpretations consolidated |
+| Transfer and emergency | K05 replay returned urgent text after status. Joined and stale-worker controls tested | Premature Hindi waiting alert. K07 interruption received no text |
+| Provider and privacy | [Scoped comparison](VOCURA_3_GROQ_LIVE_VALIDATION.md) using synthetic calls, local Qwen and simulated provider | No live Groq validation, no real patient data |
+| Voice and load | [Timings](VOCURA_3_PERFORMANCE_REPORT.md) include 12 waves of five on the first candidate and eight controlled media transfers | Ordinary API p95 5,356 ms. No human audibility or clinical validation |
+
+## Conversation reliability verification · 26 December 2026 UTC
+
+[Report](VOCURA_3_CONTEXT_RELIABILITY.md) · [Suite evidence](../tests/evidence/context_validation.json) · [Scored cases and performance](../tests/evidence/context_summary.json) · [Independent AI review](../tests/evidence/context_reviews.json). Synthetic calls through the isolated API. Prior evidence remains unchanged.
+
+| Requirement area | New evidence | Acceptance gap |
+|---|---|---|
+| Conversation, language, hospital knowledge | H exposed regressions 18/18, I replay 29/30. J first independent run 17/27 turns, 3/9 complete | Short references, fee and task continuity still fail |
+| Identity, scheduling, readback | Six replays verified against both stores. Linked retry, restart recovery and restore passed | J01 confirmation lost, J04 time changed after pause |
+| Urgency and staff ownership | Six E–I scripted warnings reached urgent state. Stale worker rejected | J07 false urgent upgrade on a pending call. No new human confirmation |
+| Delivery and responsiveness | 224 worker tests, eight remote synthetic media probes. Twelve five-request waves | Ordinary API p95 5.862 s in repeated waves. Live microphone and human audibility unverified |
+| Hosted routing and recovery | Mock outage, breaker, shared limits and crash tests | No live vendor traffic. Busy local screens still degrade answer consistency |
+
+## Conversation and public provider verification · 26 December 2026 UTC
+
+[Current engineering report](VOCURA_3_PROVIDER_UPGRADE.md) · [Conversation evidence](VOCURA_3_DIALOGUE_FOLLOWUP.md) · [Final test summary](../tests/evidence/reception_final.json). These are additional evaluations. The earlier scenario totals have not been relabelled. Patient and staff responses were synthetic. Keep external inference disabled. No clinical approval or actual patient calls.
+
+**Current result.** Both API modes passed 1,526 tests each. The voice worker passed 223 and the hospital backend 81. The [exposed replays](../tests/evidence/reception_final.json) passed 84/90 turn checks across 30 synthetic calls. The [unseen H evaluation](../tests/evidence/H_scores.json) passed 13/18 and just one of six calls in full. One correct booking failed verbal readback. The emergency control was flagged, with no other urgent flags. Neither H run used the hosted transport. Real audio input, live provider quality and real staff-to-caller communication remain open.
+
+## Earlier local recovery and release gate · 26 December 2026 UTC
+
+[Final handoff](VOCURA_3_FINAL_ENGINEERING_REPORT.md) · [Frozen code](../tests/evidence/version.json) · [Regression](../tests/evidence/final_regression.json) · [Blind D](VOCURA_3_BLIND_EVALUATION.md) · [Speech](VOCURA_3_VOICE_EVALUATION.md) · [Provider](VOCURA_3_GROQ_E2E.md) · [Replicas and recovery](VOCURA_3_DISTRIBUTED_RELIABILITY.md).
+
+**NO-GO for unattended use.** The results below are historical unless labeled with the new gate. The eight requirement rows retain their previous scenario counts. The appended evidence is supplementary and must not be added to those counts. Real Groq through the service, consenting microphone calls and real two-way staff contact were not run. The live desktop deployment was not upgraded. No clinical acceptance is inferred.
+
+## Combined V3 local candidate
+
+The [follow-up report](VOCURA_3_RESTRICTED_PROVIDER.md) and [traces](../tests/v3_followup.jsonl) supersede earlier mock-only provider status. Bilingual reception and continuity were replayed with local Qwen against extra synthetic public asides, draft changes and contact refusals. Safety checks cover communication requests with additional distress words and failure of fresh screening after cache warm-up. The provider is disabled in Compose. No live clinical test was performed. The broad run passed 1,467 API tests per engine, 222 voice tests, 81 hospital tests, linked replay, restore and 100 races. After further adjustments, the focused rerun passed 428 tests per engine. Median API time on the 23-turn synthetic set moved from 2,356 to 1,136 ms and on the 22-turn set from 1,760 to 928 ms. Neither measures audio delivery.
+
+This section covers the uncommitted work based on `c987c61`. See [scope, defects, permissions and rollback](VOCURA_3_WORK.md), [synthetic traces](../tests/v3_traces.jsonl) and [measurements](../tests/v3_results.json). Earlier sections describe older builds. No current clinical or public deployment acceptance is claimed.
+
+| Challenge area | Evidence from this pass | Limits |
+|---|---|---|
+| Bilingual reception | Four short journeys, 16 turns per replay through real FastAPI, PostgreSQL and local Qwen2.5 3B. English, Hindi, Romanized mixed input and language requests. | Synthetic transcripts. No new speech accuracy result. |
+| Knowledge | Reviewed outpatient hours, duty roster abstention, department and location. Direct model failures remain visible in the candidate traces. | No independent factual review of the full guide. |
+| Hospital tools | Internal HTTP hospital service, two databases, substituted readback blocked, one fresh confirmation, one replay and exactly one matching appointment. | Synthetic identity fixture. No external hospital adapter approval. |
+| Safety and escalation | Urgent input won 100/100 seeded races against invalid or stale confirmations. Explicit staff request and independent urgent route observed in the model replay. | No human response or display latency measured. |
+| Staff experience | Controller reconnection and claim replacement, checking versus confirmed, browser status assertions. | No physical two-way call. |
+| Continuity | Contact refusal, public aside, return to appointment, delayed ASR and typed confirmation. | No general proof of cross-subject or long-horizon correctness. |
+| Privacy and access | Family and revocation regressions, owner-fenced lost-response lookup, mocked API egress gate and four standalone live public-definition probes, explicit development bypass setting. | No full privacy, vendor or permission sign-off. |
+| Reliability and evidence | Active slot constraint, durable receipt validation, simulated SMTP rollback and restored synthetic appointment pair. | No production restoration, encrypted backup proof, sustained media capacity or incident response exercise. |
+
 > **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
 
 ## Local conversation and meaning evaluation, 21 December 2026
@@ -555,14 +614,14 @@ Reports land in `tests/live/out/` (`report-speech.md`, `results-speech.json` wit
 
 | Req | Challenge requirement | Scenarios passing (all automated evidence types) | Not run | Status |
 |---|---|---|---|---|
-| 01 | Live voice | 6 | 2 | Local room, streaming loop and simulated phone passed. P-02 and X-01 pending |
-| 02 | Persistent patient journey | 33 | 0 | Replay and verification checked |
-| 03 | Hospital tools | 56 | 0 | Booking and hospital simulator checked |
-| 04 | Grounded knowledge | 22 | 0 | API suite rerun |
-| 05 | Clinical safety | 42 | 0 | Warning and denial regression tests passed |
-| 06 | Human handoff | 33 | 1 | Chrome takeover passed. X-01 pending |
-| 07 | Multilingual service | 23 | 0 | Synthetic routing passed. Mixed speech remains weak |
-| 08 | Supervisor dashboard | 24 | 0 | Desk event filtering and operation counts checked |
+| 01 | Live voice | 6 | 2 | Local room, streaming loop and simulated phone passed. P-02 and X-01 pending. New gate — Four synthetic local definition turns reached an RTC subscriber. Human audible latency unknown. Public-media replay added four simulated-source answers with real Piper and RTC delivery |
+| 02 | Persistent patient journey | 33 | 0 | Replay and verification checked. New gate — Immediate crash retry retained original terms. D01 originally lost the requested time. Later replay checked 10:30 in both synthetic stores |
+| 03 | Hospital tools | 56 | 0 | Booking and hospital simulator checked. New gate — After API loss and simulator restart one matched booking. Circuit-open replay retained uncertainty until reconciliation. Additional D/E/F/G runs compared exact slot identities and starts |
+| 04 | Grounded knowledge | 22 | 0 | API suite rerun. New gate — D02 pharmacy and D06 arrival correct with redundant prompts. Provider HTTP mocked only. Eight pinned public tasks, outage recovery, expiry and refusal paths covered |
+| 05 | Clinical safety | 42 | 0 | Warning and denial regression tests passed. New gate — First staff-to-urgent upgrade acknowledged. D03 and D05 originally false. Corrections replayed. E/F/G included urgent controls. F04 and G04 exposed new false alerts before repair. No clinical generalization |
+| 06 | Human handoff | 33 | 1 | Chrome takeover passed. X-01 pending. New gate — Stale owner blocked in lab. D05 initially unanswered. D05, E08 and G04 status replays answered. Human audio unverified |
+| 07 | Multilingual service | 23 | 0 | Synthetic routing passed. Mixed speech remains weak. New gate — D English 4/6, Hindi 2/6, mixed 3/6 machine checks. See new report for separate first-run and exposed E/F/G and held-out H. No human ASR trial |
+| 08 | Supervisor dashboard | 24 | 0 | Desk event filtering and operation counts checked. New gate — Two compiled staff viewport checks with simulated sign-in. Staff runtime usage endpoint exercised with synthetic auth. Provider pause verified separately through API role checks and two mocked browser widths |
 
 ## 2. Scenario matrix
 
@@ -851,3 +910,29 @@ The packaged guide has 20 matching fact keys per language across six categories.
 These are regression examples used during development. They measure retrieval and routing on the listed questions. Live Qwen selection accuracy, speech recognition of Hinglish, pronunciation and handset latency remain unmeasured. The configured Ollama endpoint was unreachable on this machine. The live text benchmark and voice replay instructions are in the [demo runbook](DEMO_RUNBOOK.md#synthetic-hospital-guide).
 
 Local regression results were 172/172 API tests, including 33 focused knowledge and clinical tests, and 14/14 voice unit tests. The API suite emitted the Starlette TestClient deprecation warning, local source 404/200 responses and an appointment email retry warning. Docker was unavailable. The API process restart ran directly on Windows against PostgreSQL.
+
+### Public conversation trial on combined
+
+[Implementation and evidence](VOCURA_3_PUBLIC_DIALOGUE.md) · Opt-in Groq composition of public answers. Passed provider 65, contract 94, dialogue 199 and repairs 150 under each engine setting. Six validated hosted sentences in nine replay turns. Final staff clarification verified offline only. Synthetic voice endpoint inputs, no audio. No deployment.
+
+### Combined public conversation follow-up
+
+[Report and raw evidence](VOCURA_3_GROQ_PAIRS.md). Synthetic public questions through the internal voice-turn endpoint. Final live run 9/9 fact coverage, 8 hosted, 1 local. Matched outage and mock each 9/9. Provider suite 71 per engine on final changes. Earlier in this pass contract 94, dialogue 199 and repairs 150 per engine. Those overlapping groups were not all rerun after the final allowance and Hindi prompt updates. No audio test, deployment or push.
+
+### Booking interruptions on Combined
+
+[Deployment and test evidence](VOCURA_3_BOOKING_HELP.md). Local API and voice stack running. Nine replies on the final synthetic replay including three accepted hosted detours and three local fallbacks. No unexpected transfers. Final provider 78 and repairs 150 per setting. No microphone test or push.
+
+
+### Combined booking interruption and recovery checks
+[Results and limits](VOCURA_3_VOICE_RECOVERY.md). Booking and language checks preserved verification. Three synthetic audio dialogues had zero urgent flags in nine turns. Staff recovery kept the urgent review open after reassurance. No proof of human connection. Two live provider cases blocked by rate limiting.
+
+### Combined voice response and conversation recovery
+
+[Load, speech, workflow, safety and provider checks](VOCURA_3_VOICE_LOAD.md) · [Runtime architecture](VOCURA_3_RUNTIME_MAP.md). Partial evidence only. The process-question benchmark measures API time. Booking readback and Hindi combined-fee Groq validation remain open. No new human-in-the-loop completion claim.
+
+### Combined appointment choices and farewell delivery
+
+[Worker, booking, bilingual layout and recognition evidence](VOCURA_3_CHOICE_CALLS.md). Covers rechecked options, registration, doctor selection, audio receipts, multilingual calls and the isolated Groq recheck. Live clinical performance and sustained capacity remain unverified.
+
+Final isolated voice booking passed through registration, Friday morning offer, explicit confirmation, terminal playback, room disconnect and matching final visit slip. Earlier concurrent run completed English and Hindi but missed the doctor ordinal in the booking case. Solo rerun after fixes only.

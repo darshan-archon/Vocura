@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import nullcontext
 import logging
 import os
 import re
@@ -67,6 +68,7 @@ def prewarm(proc):
             logging.exception("Audio checks unavailable. Verify the pinned model. Continuing with speech.")
     if check_startup() in ("local", "hybrid"):
         import free_speech  # warm the provider imports before joining the room
+        import decode_ahead  # avoid blocking the audio event loop during job dispatch
         from local_speech import load_models
         # LiveKit replenishes idle processes even while active rooms are decoding.
         # Keep both languages ready, with fewer CPU threads per concurrent caller.
@@ -234,16 +236,23 @@ class Receptionist(Agent):
         self.turn_count = 0
         self.speech_epoch = 0
         self.recognizers, self.unheard, self.deaf = 0, set(), False
+        self.hearing_revision = 0
         self.holds = 0
+        self.waiting_line = None
         self.last_hold = -1
         self.last_reply = None
         self.unheard_question = False
         self.delivering = set()
         self.playouts = {}
+        self.render_baselines = {}
+        self.overlapped_playout = False
+        self.onset_turn = self.onset_at = self.ended_at = None
+        self.phone_call = False
         self.owed = None        # (turn id, answer, hindi): public information nobody has heard yet
         self.owed_timer = None
         self.repaying = {}      # speech handle -> [the owed answer it carries, when it started]
         self.receipts = set()
+        self.review_task = None
         self.trace = MediaTrace()
         self.recognizer = self.speaker = None
         self.language_revision = 0
@@ -258,6 +267,7 @@ class Receptionist(Agent):
         self.hints = ()         # the names the recogniser was told to expect
         self.quiet = None
         self.thinking = set()
+        self.turn_http = None
         self.unread = []        # turns the API never answered: still to be read for danger
         self.reading_late = asyncio.Lock()
         self.told_ending = False
@@ -310,7 +320,12 @@ class Receptionist(Agent):
             return
         self.heard.append(event.transcript.strip())
         text = " ".join(self.heard)
-        self.wait_quietly(pauses.quiet_after(text, self.field if self.awaiting_digits and not self.conversational else None))
+        delay = pauses.quiet_after(text, self.field if self.awaiting_digits and not self.conversational else None)
+        self.wait_quietly(delay)
+        # These partials are still delivered in full through /internal/turn.
+        # Avoid competing with live calls for an immediately stale rehearsal.
+        if delay in (pauses.LONG, pauses.DIGITS) or (self.awaiting_digits and not self.conversational):
+            return
         if (self.transfer_phase is None and self.transfer_known and not self.audio_pending
                 and len(pauses.digits(text)) < 3 and len(text.split()) > 1):
             task = asyncio.create_task(self.think(text))
@@ -322,10 +337,16 @@ class Receptionist(Agent):
             self.quiet = seconds
             self.session.update_options(endpointing_opts={"min_delay": seconds, "max_delay": max(3.0, seconds)})
 
+    def turn_transport(self):
+        # One pool per LiveKit job. Standalone agents have no job lifetime.
+        if self.turn_http is not None:
+            return nullcontext(self.turn_http)
+        return httpx.AsyncClient(timeout=15, verify=SERVICE_TLS)
+
     async def think(self, text):
         try:
-            async with httpx.AsyncClient(timeout=1.5, verify=SERVICE_TLS) as client:
-                await client.post("http://api:8000/internal/think", headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
+            async with self.turn_transport() as client:
+                await client.post("http://api:8000/internal/think", timeout=1.5, headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
                                   json={"call_id": self.room.name, "turn_id": str(uuid4()), "text": text, "bilingual": True})
         except httpx.HTTPError:
             pass    # only a head start; the turn itself does not depend on it
@@ -335,8 +356,8 @@ class Receptionist(Agent):
         if not self.cloud_allowed():
             return False
         try:
-            async with httpx.AsyncClient(timeout=0.8, verify=SERVICE_TLS) as client:
-                response = await client.get(f"http://api:8000/internal/calls/{self.room.name}/transfer",
+            async with self.turn_transport() as client:
+                response = await client.get(f"http://api:8000/internal/calls/{self.room.name}/transfer",timeout=0.8,
                                             headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]})
                 response.raise_for_status()
                 data = response.json()
@@ -445,10 +466,27 @@ class Receptionist(Agent):
 
         return schedule
 
+    def stop_waiting_line(self, number=None):
+        """Release only this turn's filler. Never interrupt the session, an
+        identity prompt, an urgent response, or staff audio to clear the queue."""
+        line = self.waiting_line
+        if line is None or number is not None and line[0] != number:
+            return
+        self.waiting_line = None
+        try:
+            line[1].interrupt()  # LiveKit is idempotent for completed handles.
+        except RuntimeError:
+            logging.warning("Wait announcement no longer interruptible")
+
     def check_in(self, event, phone=False):
         self.trace.vad(event.new_state == "speaking")
         self.sound_at = time.monotonic()
         if event.new_state == "speaking":
+            self.stop_waiting_line()
+            # Remember the start, even if a short yes finalizes after the last syllable.
+            self.overlapped_playout |= bool(self.playouts or self.delivering)
+            self.onset_turn = self.reply_turn
+            self.onset_at = self.sound_at
             self.speech_epoch += 1
             if self.owed_timer:
                 self.owed_timer.cancel()
@@ -463,7 +501,7 @@ class Receptionist(Agent):
             return
         self.checked_in = True
         if self.deaf:
-            words = CANNOT_HEAR[int(self.hindi)]
+            words = self.hearing_notice()
         elif self.hindi:
             words = "मैं लाइन पर हूँ। स्टाफ से बात करने के लिए स्टाफ कहें।"
             if not phone:
@@ -488,10 +526,9 @@ class Receptionist(Agent):
             owed, self.owed = self.owed, None
             turn_id, reply, _ = owed
             self.unheard_question = False
-            self.last_reply = self.session.say(reply, allow_interruptions=True)
+            self.say_tracked(reply, turn_id)
             self.reply_turn = turn_id
             self.playback.pop(turn_id, None)
-            self.playouts[self.last_reply] = (turn_id, False)
             self.repaying[self.last_reply] = [owed, None]
             self.last_reply.add_done_callback(self.played)
         self.owed_timer = asyncio.get_running_loop().call_later(OWED_AFTER, pay)
@@ -648,13 +685,16 @@ class Receptionist(Agent):
     def receipt(self, turn_id, phase):
         # Never hold audio or the next patient turn waiting for telemetry.
         media = self.trace.receipt(turn_id, phase)
+        owner = self.epoch
         async def send():
             try:
-                async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
-                    reply = await client.post(f"http://api:8000/internal/calls/{self.room.name}/playback",
+                async with self.turn_transport() as client:
+                    reply = await client.post(f"http://api:8000/internal/calls/{self.room.name}/playback",timeout=2,
                         headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
-                        json={"turn_id": turn_id, "phase": phase, **({"media": media} if media else {})})
+                        json={"turn_id": turn_id, "phase": phase, **({"owner_epoch": owner} if owner is not None else {}), **({"media": media} if media else {})})
                     reply.raise_for_status()
+                    if phase=="completed" and reply.json().get("ended") is True:
+                        await self.close_room()
             except httpx.HTTPError:
                 logging.warning("Playback receipt unavailable")
         task = asyncio.create_task(send())
@@ -685,18 +725,32 @@ class Receptionist(Agent):
                 self.playouts[handle] = (turn_id, True)
                 self.receipt(turn_id, "started")
 
+    def substitutions(self):
+        # Any substitution during the handle, even just one sentence, invalidates it.
+        return getattr(getattr(self.speaker, "spare", None), "substitutions", 0)
+
+    def say_tracked(self, reply, turn_id):
+        baseline = self.substitutions()
+        self.last_reply = self.session.say(reply, allow_interruptions=True)
+        self.playouts[self.last_reply] = (turn_id, False)
+        self.render_baselines[self.last_reply] = baseline
+
     def played(self, handle):
+        if handle not in self.playouts:
+            return  # repeated completion callback
         turn_id, started = self.playouts.pop(handle)
-        self.playback[turn_id] = "interrupted" if handle.interrupted else "completed" if started else "suppressed"
+        if turn_id == self.reply_turn:
+            self.ended_at = time.monotonic()
+        substituted = self.render_baselines.pop(handle, 0) != self.substitutions()
+        self.playback[turn_id] = ("interrupted" if handle.interrupted else "substituted" if substituted
+                                  else "completed" if started else "suppressed")
         owed, began = self.repaying.pop(handle, (None, None))
         if (owed and handle.interrupted and self.owed is None and not self.human_in_control()
                 and (began is None or time.monotonic() - began < HEARD_AFTER)):
             self.owed = owed        # cut off as it began ("okay ... and where is the pharmacy?"): still not heard
             self.pay_owed_soon()
-        if handle.interrupted:
-            self.receipt(turn_id, "interrupted")
-        elif started:
-            self.receipt(turn_id, "completed")
+        if handle.interrupted or substituted or started:
+            self.receipt(turn_id, self.playback[turn_id])
 
     async def report_overlap(self, turn_id, tracks):
         url = f"http://api:8000/internal/calls/{self.room.name}/overlap-check"
@@ -705,6 +759,33 @@ class Receptionist(Agent):
                                        json={"turn_id":turn_id, "tracks":tracks})
             result.raise_for_status()
 
+    def hearing_notice(self):
+        if self.phone_call:
+            return ("मैं अभी आपको सुन नहीं पा रही हूँ।" if self.hindi else "I can't hear you at the moment.")
+        return CANNOT_HEAR[int(self.hindi)]
+
+    async def phone_review(self, revision):
+        # One task per outage. Ownership may arrive after the first warning.
+        # The server fences each attempt and admits at most one handoff.
+        delay = 2
+        while True:
+            await asyncio.sleep(delay)
+            delay = min(15, delay * 2)
+            if (not self.deaf or self.hearing_revision != revision
+                    or self.transfer_phase is not None or self.human_in_control()):
+                return
+            if not self.epoch:
+                continue
+            try:
+                async with httpx.AsyncClient(timeout=2, verify=SERVICE_TLS) as client:
+                    response = await client.post(f"http://api:8000/internal/calls/{self.room.name}/speech-loss",
+                        headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},json={"owner_epoch":self.epoch})
+                    response.raise_for_status()
+                    if response.json().get("requested"):
+                        return
+            except (httpx.HTTPError, ValueError, AttributeError):
+                logging.warning("Phone speech loss could not be reported")
+
     def hearing(self, event):
         """Is any recogniser left? The caller's page shows it, so that nobody talks to a line that cannot hear them."""
         (self.unheard.discard if event.available else self.unheard.add)(id(event.stt))
@@ -712,12 +793,20 @@ class Receptionist(Agent):
         if deaf == self.deaf:
             return
         self.deaf = deaf
+        self.hearing_revision += 1
+        if self.review_task:
+            self.review_task.cancel()
+            self.review_task = None
         logging.log(logging.ERROR if deaf else logging.INFO, "No recogniser can be used" if deaf else "Hearing again")
         task = asyncio.create_task(self.room.local_participant.set_attributes({"vocura.hearing": "lost" if deaf else "ok"}))
         self.thinking.add(task)
         task.add_done_callback(self.thinking.discard)
         if deaf and self.transfer_phase is None and not self.human_in_control():
-            self.session.say(CANNOT_HEAR[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
+            if self.phone_call:
+                self.review_task = review = asyncio.create_task(self.phone_review(self.hearing_revision))
+                self.receipts.add(review)
+                review.add_done_callback(self.receipts.discard)
+            self.session.say(self.hearing_notice(), allow_interruptions=True, add_to_chat_ctx=False)
 
     def hearing_lost(self, event):
         """The connection to the recogniser dropped and the next one is taking over. Whatever was said meanwhile is gone,
@@ -739,6 +828,8 @@ class Receptionist(Agent):
             await self.overlap.close()
         if self.audio_monitor:
             await self.audio_monitor.close()
+        if self.review_task:
+            self.review_task.cancel()
         if self.receipts:
             await asyncio.wait(tuple(self.receipts), timeout=0.4)
         if self.monitor_task:
@@ -767,6 +858,7 @@ class Receptionist(Agent):
 
     async def on_user_turn_completed(self, turn_ctx, new_message):
         self.heard.clear()
+        self.stop_waiting_line()
         if self.human_in_control():
             raise StopResponse()
         # Local ASR may caption the very sound that started this check. It
@@ -785,7 +877,12 @@ class Receptionist(Agent):
         self.trace.begin(body["turn_id"], body["text"] or "", getattr(new_message, "metrics", None))
         if self.recognizer is not None:
             body["bilingual"] = True
-        if self.delivering or self.unheard_question or (
+            flag=getattr(self.recognizer,"language_repair_text",None)
+            if isinstance(flag,str):
+                self.recognizer.language_repair_text=None
+                if flag==text:
+                    body["language_uncertain"]=True
+        if self.overlapped_playout or self.delivering or self.unheard_question or (
                 self.last_reply is not None and self.last_reply.interrupted is True):
             body["interrupted"] = True
         # A yes counts only for an offer that was heard to its end, so that is said together with it (services/api/control).
@@ -793,6 +890,12 @@ class Receptionist(Agent):
             body["owner_epoch"] = self.epoch
         if self.reply_turn:
             body["heard"] = {"turn_id": self.reply_turn, "phase": self.playback.get(self.reply_turn, "started")}
+            if self.epoch is not None:
+                body["heard"]["after_playout"] = (self.onset_turn == self.reply_turn
+                    and self.onset_at is not None and self.ended_at is not None and self.onset_at > self.ended_at
+                    and not body.get("interrupted") and body["heard"]["phase"] == "completed")
+        self.overlapped_playout = False
+        self.onset_turn = self.onset_at = self.ended_at = None
         self.last_reply = None
         self.unheard_question = False
         number = self.turn_count
@@ -805,7 +908,7 @@ class Receptionist(Agent):
             return self.takeovers != before or self.human_in_control()
 
         pending_offer = False
-        interruptible = triage = False
+        discard = interruptible = triage = False
         owed, self.owed = self.owed, None
 
         conversational = False
@@ -813,7 +916,8 @@ class Receptionist(Agent):
         answered = False
 
         def received(data):
-            nonlocal pending_offer, conversational, interruptible, triage, answered
+            nonlocal pending_offer, conversational, interruptible, triage, answered, discard
+            discard = data.get("discard_on_interrupt") is True
             answered = True
             triage = bool(data.get("triage"))
             interruptible = data.get("interruptible") is True and data.get("triage") is not True
@@ -826,24 +930,30 @@ class Receptionist(Agent):
                 self.set_language(data.get("language"))
                 self.expect_name(data)
 
+        def announce_wait(line):
+            self.stop_waiting_line(number)
+            handle = self.session.say(line, allow_interruptions=True, add_to_chat_ctx=False)
+            if handle is not None:
+                self.waiting_line = (number, handle)
+
         async def hold():
             await asyncio.sleep(HOLD_AFTER)
-            if (number > self.last_hold + 1 and number == self.turn_count
+            if (not answered and number > self.last_hold + 1 and number == self.turn_count
                     and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
                 words = HOLD[int(self.hindi)]
                 line, self.last_hold, self.holds = words[self.holds % len(words)], number, self.holds + 1
-                self.session.say(line, allow_interruptions=True, add_to_chat_ctx=False)
+                announce_wait(line)
             await asyncio.sleep(STILL_AFTER - HOLD_AFTER)      # nobody is left in silence until the 20 seconds are over
-            if (number == self.turn_count and not interrupted() and epoch == self.speech_epoch
+            if (not answered and number == self.turn_count and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
-                self.session.say(STILL[int(self.hindi)], allow_interruptions=True, add_to_chat_ctx=False)
+                announce_wait(STILL[int(self.hindi)])
 
         # Keep delivery in the caller task so cancellation cannot orphan a retry.
         self.delivering.add(number)
         timer = asyncio.create_task(hold())
         try:
-            async with httpx.AsyncClient(timeout=15, verify=SERVICE_TLS) as client:
+            async with self.turn_transport() as client:
                 if self.unread:     # said before this, so read before this, unless that takes too long: they are waiting now
                     self.catching_up = asyncio.create_task(self.catch_up_alone())
                     await asyncio.wait({self.catching_up}, timeout=CATCH_UP_SECONDS)
@@ -853,6 +963,7 @@ class Receptionist(Agent):
         finally:
             self.delivering.discard(number)
             timer.cancel()
+            self.stop_waiting_line(number)
             await asyncio.gather(timer, return_exceptions=True)
         if digits is not None and not interrupted():
             if self.overlap:
@@ -865,7 +976,9 @@ class Receptionist(Agent):
             self.receipt(body["turn_id"], "suppressed")
             reply = ""
         if reply and not interrupted():
-            if owed and not triage and owed[2] == self.hindi:
+            # The API marks replacement facts as discardable. An older
+            # interrupted subject must not be prepended to its correction.
+            if owed and not (triage or discard or pending_offer or digits) and owed[2] == self.hindi:
                 together = with_owed(owed[1], reply)
                 carried, reply = owed if together != reply else None, together
             # The caller can start answering while the server is still
@@ -876,18 +989,24 @@ class Receptionist(Agent):
                 if number == self.turn_count:
                     self.unheard_question = True
                 self.receipt(body["turn_id"], "suppressed")
-                self.reply_turn, self.playback[body["turn_id"]] = body["turn_id"], "suppressed"
+                self.playback[body["turn_id"]] = "suppressed"
+                if number != self.turn_count:
+                    # A slower request cannot replace the newer receipt or
+                    # install an owed timer after the next turn completed.
+                    raise StopResponse()
+                self.reply_turn = body["turn_id"]
                 # Information they asked for is still owed: it goes with the next answer, or on its own if no words
                 # follow. A booking question or an offer is not kept; the backend asks it again.
-                if interruptible and not digits and not pending_offer:
+                if interruptible and not discard and not digits and not pending_offer:
                     self.owed = (body["turn_id"], reply, self.hindi)
                     self.pay_owed_soon()
             else:
                 self.trace.answer(body["turn_id"], reply)
-                self.last_reply = self.session.say(reply, allow_interruptions=True)
-                if reply not in FALLBACK:
+                if reply in FALLBACK:
+                    self.last_reply = self.session.say(reply, allow_interruptions=True)
+                else:
+                    self.say_tracked(reply, body["turn_id"])
                     self.reply_turn = body["turn_id"]
-                    self.playouts[self.last_reply] = (body["turn_id"], False)
                     if carried:
                         self.repaying[self.last_reply] = [carried, None]
                     self.last_reply.add_done_callback(self.played)
@@ -900,6 +1019,11 @@ def nearest_voice(on_faint=None):
         return {}
     from background import NearestVoice
     return {"audio_input": room_io.AudioInputOptions(noise_cancellation=NearestVoice(on_faint))}
+
+
+def streaming_controls(provider, speech):
+    # LocalSpeech.voices is a Piper dictionary, not the cloud controls.
+    return provider=="sarvam" and hasattr(speech,"ears") and hasattr(speech,"voices")
 
 
 @server.rtc_session()
@@ -937,7 +1061,8 @@ async def entry(ctx: agents.JobContext):
         conn_options=SessionConnectOptions(tts_conn_options=APIConnectOptions(max_retry=1, timeout=4.0)),
     )
     receptionist = Receptionist(ctx.room, language, vad)
-    if hasattr(speech, "voices"):
+    receptionist.phone_call = phone
+    if streaming_controls(provider,speech):
         receptionist.recognizer, receptionist.speaker, receptionist.live_words = speech.ears, speech.voices, True
         receptionist.quiet, receptionist.hints = 1.1, names
         session.on("user_input_transcribed", receptionist.words_heard)
@@ -995,6 +1120,9 @@ async def entry(ctx: agents.JobContext):
                                       and (receptionist.overlap.task is None
                                            or receptionist.overlap.task.done()))
     ctx.add_shutdown_callback(receptionist.shutdown)
+    receptionist.turn_http = httpx.AsyncClient(timeout=15, verify=SERVICE_TLS,
+        limits=httpx.Limits(max_connections=8, max_keepalive_connections=3, keepalive_expiry=4))
+    ctx.add_shutdown_callback(receptionist.turn_http.aclose)
     session.on("agent_state_changed", receptionist.playback_state)
     session.on("user_state_changed",lambda event: receptionist.check_in(event,phone))
     if phone:

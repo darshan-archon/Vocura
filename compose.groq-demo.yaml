@@ -1,0 +1,17 @@
+# Explicit local demo override. Load only the API key via the invoking shell.
+services:
+  api:
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set the local demo credential in the process environment}
+      GROQ_MODEL: openai/gpt-oss-20b
+      VOCURA_GROQ_ENABLED: "true"
+      VOCURA_GROQ_POLICY: selective
+      VOCURA_GROQ_DIALOGUE: "1"
+      VOCURA_GROQ_WORKFLOW: "1"
+      VOCURA_ROTATED_TEST_KEY: "1"
+      VOCURA_GROQ_EGRESS_APPROVED: "1"
+      VOCURA_GROQ_MAX_MICRO_USD: "16000"
+      VOCURA_GROQ_RESERVE_MICRO_USD: "500"
+      VOCURA_GROQ_REQUEST_LIMIT: "32"
+      VOCURA_GROQ_RPM: "8"
+      VOCURA_GROQ_CONCURRENCY: "2"

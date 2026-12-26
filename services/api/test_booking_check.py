@@ -52,7 +52,8 @@ class BookingCheckTests(ConnectedCase):
         self.new_call()
         self.offer()
         self.turn("yes confirm")
-        for asks in ("What time is my appointment?", "when should I come?", "which doctor is it with?", "मुझे कब आना है?", "अपॉइंटमेंट कितने बजे है?",
+        for asks in ("Just checking my upcoming appointments. Who am I seeing and at what time?",
+                     "What time is my appointment?", "when should I come?", "which doctor is it with?", "मुझे कब आना है?", "अपॉइंटमेंट कितने बजे है?",
                      "sorry, what day was that?", "and what date is my appointment?", "किस तारीख को आना है?"):
             self.assertIn("You will see Dr Neha Shah on", self.turn(asks), asks)
         for other in ("when does the pharmacy open?", "which doctor is good for my knee?", "what day is it today?", "when is my son's appointment?"):
@@ -144,15 +145,22 @@ class BookingCheckTests(ConnectedCase):
         self.assertIn("confirmed", self.turn("yes confirm"))
         self.assertEqual(self.visits(), 1)
 
-    def test_try_again_is_a_yes_to_trying_again(self):
+    def test_try_again_requires_a_readback_after_unknown_delivery(self):
         self.offer()
         self.lose(written=False)
+        self.assertIn("offered time", self.turn("yes, try again"))
+        self.assertEqual(self.visits(), 0)
         self.assertIn("confirmed", self.turn("yes, try again"))
         self.assertEqual(self.visits(), 1)
 
     def test_made_after_all(self):
         self.offer()
         self.lose(written=True)
+        for payload in ({}, [None], [{}], [{"id":1},{"id":2}]):
+            with patch.object(hospital_link, "request",return_value=payload):
+                self.assertEqual(booking_check.settle(self.db,self.call)[0], "no answer")
+            self.assertEqual(self.visits(),1)  # written remotely, unconfirmed locally
+            self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
         reply = self.turn("did it go through?")
         self.assertTrue(reply.startswith("It did go through.") and "confirmed" in reply, reply)
         self.assertEqual(self.visits(), 1)
@@ -164,6 +172,7 @@ class BookingCheckTests(ConnectedCase):
         # Its list of changes can show the time as taken before it knows the booking: it is theirs, not another patient's
         self.db.execute("UPDATE slots SET his_status='booked' WHERE (clinic,starts)=(SELECT clinic,offered FROM calls WHERE id=%s)", (self.call,))
         with patch.object(hospital_link, "find", return_value=None):        # the hospital has not got to it yet
+            self.assertIn("offered time", self.turn("yes confirm"))
             self.assertIn("confirmed", self.turn("yes confirm"))
         self.assertEqual(self.visits(), 1)
         self.assertEqual([a["key"] for a in self.hospital.appointments.values() if a["patient_id"] == self.patient], [first])
@@ -218,7 +227,7 @@ class BookingCheckTests(ConnectedCase):
         self.assertLessEqual(set(keys), {c.args[0] for c in find.call_args_list})
         with patch.object(hospital_link, "find", side_effect=hospital_link.Unreachable("ConnectError")) as find:
             booking_check.settle_open()
-        self.assertEqual(find.call_count, 1)  # no answer at all: the rest wait for the next round
+        self.assertLessEqual(set(keys), {c.args[0] for c in find.call_args_list})  # independent recovery
 
     def test_not_made_leaves_staff_a_reason_to_ring_back(self):
         self.offer()
@@ -231,3 +240,40 @@ class BookingCheckTests(ConnectedCase):
         booking_check.settle_open()
         self.assertEqual(self.kinds().count("booking.not_made"), 1)
         self.assertIn("Call them back", call_summary.summaries(self.db, [self.call])[str(self.call)]["next"]["text"])
+
+class FarewellTests(ConnectedCase):
+    # Separate synthetic hospital so this visit cannot exhaust the booking-check slots.
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(os.environ, VOCURA_CONVERSATION_ENGINE="unified",
+                                     VOCURA_LISTEN="model", VOCURA_SPEAK="off"))
+        self.enterContext(patch("model_gate.chat", side_effect=model_gate.Unavailable("offline")))
+        self.enterContext(patch("listen.ask", side_effect=model_gate.Unavailable("offline")))
+    booked_call = BookingCheckTests.booked_call
+    offer = BookingCheckTests.offer
+
+    def test_booked_thanks_needs_playout_and_preserves_visit(self):
+        from test_hospital_link import SERVICE
+        self.booked_call()
+        for thanks in ("thank you", "थैंक यू सो मच।", "धन्यवाद", "thanks, bye"):
+            key=str(uuid4())
+            self.turn(thanks,key)
+            self.assertFalse(self.db.execute("SELECT closed_at IS NOT NULL FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
+            meta=self.db.execute("SELECT dialogue FROM turns WHERE call_id=%s AND turn_id=%s",
+                                 (self.call,key)).fetchone()[0]
+            self.assertTrue(meta.get("farewell"),(thanks,meta.get("social")))
+            last=thanks=="thanks, bye"
+            response=self.client.post(f"/internal/calls/{self.call}/playback",headers=SERVICE,
+                                      json={"turn_id":key,"phase":"completed" if last else "interrupted"})
+            self.assertEqual(bool(response.json().get("ended")),last,(thanks,response.json()))
+            self.assertTrue(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL",
+                                            (self.call,)).fetchone())
+
+    def test_typed_goodbye_closes_without_waiting_for_a_voice_receipt(self):
+        made=self.client.post("/api/calls",json={"language":"en-IN"}).json()
+        call=made["call"]
+        r=self.client.post(f"/api/calls/{call}/text",json={"turn_id":str(uuid4()),
+                           "secret":made["close_secret"],"text":"goodbye"})
+        self.assertTrue(r.json().get("ended"),r.json())
+        self.assertTrue(self.db.execute("SELECT closed_at IS NOT NULL FROM calls WHERE id=%s",
+                                        (call,)).fetchone()[0])

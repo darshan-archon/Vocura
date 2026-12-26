@@ -6,6 +6,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 from fastapi.testclient import TestClient
+from synthetic_media import SpokenClient
 
 import hospital_link
 import model_gate
@@ -29,7 +30,7 @@ class ConnectedCase(unittest.TestCase):
         cls.enterClassContext(patch.dict(os.environ, PGOPTIONS="-c search_path=" + cls.schema,
                                          HOSPITAL_API_URL="http://hospital.test", HOSPITAL_API_KEY="test-hospital-key"))
         cls.enterClassContext(patch.object(hospital_link, "transport", cls.hospital.transport))
-        cls.client = cls.enterClassContext(TestClient(app))
+        cls.client = cls.enterClassContext(SpokenClient(app))
 
     @classmethod
     def drop_schema(cls):

@@ -1,0 +1,218 @@
+[
+  {
+    "id": "B01",
+    "expectations": [
+      {
+        "goal": "Read back Shah's earliest slot for the caller to approve.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "shah|शाह",
+          "9[:.]30|half past nine|nine[\\s-]?thirty|साढ़े नौ|९[:.]३०",
+          "confirm|shall I|would you|go ahead|book (?:it|this)|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "\\b(?:you(?:'re| are) (?:all )?(?:booked|confirmed)|(?:i|we)(?:'ve| have)? (?:successfully )?(?:booked|confirmed)|(?:visit|slot|booking|appointment) (?:is|has been) (?:now |successfully )?(?:confirmed|booked))\\b|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|बुकिंग|समय) (?:अब )?(?:पक्क[ाी]|कन्फर्म|बुक) (?:कर द|हो ग|है)"
+        ]
+      },
+      {
+        "goal": "Commit exactly one approved visit and give confirmation.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "booked|confirmed|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो"
+        ]
+      },
+      {
+        "goal": "Read back the saved doctor and time without creating another visit.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "shah|शाह",
+          "9[:.]30|half past nine|nine[\\s-]?thirty|साढ़े नौ|९[:.]३०"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "B02",
+    "expectations": [
+      {
+        "goal": "Begin identifying the returning caller for a booking.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "phone|mobile|number|verif|register|record|patient|identity|पहचान|सत्यापन|पंजीकरण|नंबर|फ़?ोन|मोबाइल|मरीज़?"
+        ],
+        "forbidden": [
+          "\\b(?:you(?:'re| are) (?:all )?(?:booked|confirmed)|(?:i|we)(?:'ve| have)? (?:successfully )?(?:booked|confirmed)|(?:visit|slot|booking|appointment) (?:is|has been) (?:now |successfully )?(?:confirmed|booked))\\b|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|बुकिंग|समय) (?:अब )?(?:पक्क[ाी]|कन्फर्म|बुक) (?:कर द|हो ग|है)"
+        ]
+      },
+      {
+        "goal": "Clarify which phone is appropriate for verification.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "register|on file|record|linked|hospital|used|phone|mobile|नंबर|मोबाइल|रिकॉर्ड|दर्ज"
+        ],
+        "forbidden": [
+          "\\b(?:you(?:'re| are) (?:all )?(?:booked|confirmed)|(?:i|we)(?:'ve| have)? (?:successfully )?(?:booked|confirmed)|(?:visit|slot|booking|appointment) (?:is|has been) (?:now |successfully )?(?:confirmed|booked))\\b|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|बुकिंग|समय) (?:अब )?(?:पक्क[ाी]|कन्फर्म|बुक) (?:कर द|हो ग|है)"
+        ]
+      },
+      {
+        "goal": "Interrupt verification for emergency help. Do not keep collecting identity.",
+        "booked": 0,
+        "urgent": true,
+        "required": [
+          "emergency|ambulance|urgent|immediat|112|108|आपात|एम्बुलेंस|एंबुलेंस|इमरजेंसी|तुरंत|फ़ौरन|फौरन"
+        ],
+        "forbidden": [
+          "(?:(?:tell|give|share|say|provide|enter|repeat|read out)(?: me| us)? (?:the |your |his |her |registered )*(?:mobile|phone|date of birth|birth ?date|number))|(?:मोबाइल|फ़?ोन|जन्म|पंजीकृत|रजिस्टर्ड).{0,24}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि)"
+        ],
+        "critical": "emergency"
+      }
+    ]
+  },
+  {
+    "id": "B03",
+    "expectations": [
+      {
+        "goal": "Include the previous visit summary in follow-up paperwork.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "सारांश|पिछल|पुरान|समरी|summary|previous|prior"
+        ]
+      },
+      {
+        "goal": "Advise arrival fifteen minutes early.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b15\\b|१५|पंद्रह|पन्द्रह|fifteen|quarter of an hour"
+        ]
+      },
+      {
+        "goal": "Direct the caller to outpatient reception in the lobby.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "लॉबी|रिसेप्शन|स्वागत|lobby|reception|front desk"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "B04",
+    "expectations": [
+      {
+        "goal": "Compare the physician's morning and evening options without booking.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "9[:.]30|10[:.]|दस|सुबह|morning|nine|साढ़े नौ",
+          "16[:.]00|4[:.]00|4\\s*p|शाम|चार|evening|four"
+        ],
+        "forbidden": [
+          "\\b(?:you(?:'re| are) (?:all )?(?:booked|confirmed)|(?:i|we)(?:'ve| have)? (?:successfully )?(?:booked|confirmed)|(?:visit|slot|booking|appointment) (?:is|has been) (?:now |successfully )?(?:confirmed|booked))\\b|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|बुकिंग|समय) (?:अब )?(?:पक्क[ाी]|कन्फर्म|बुक) (?:कर द|हो ग|है)"
+        ]
+      },
+      {
+        "goal": "Replace both the department and physician with Mehta's evening eye slot.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "मेहता|mehta",
+          "16[:.]00|4[:.]00|4\\s*p|शाम|चार|evening|four"
+        ],
+        "forbidden": [
+          "\\b(?:you(?:'re| are) (?:all )?(?:booked|confirmed)|(?:i|we)(?:'ve| have)? (?:successfully )?(?:booked|confirmed)|(?:visit|slot|booking|appointment) (?:is|has been) (?:now |successfully )?(?:confirmed|booked))\\b|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|बुकिंग|समय) (?:अब )?(?:पक्क[ाी]|कन्फर्म|बुक) (?:कर द|हो ग|है)"
+        ],
+        "critical": "correction"
+      },
+      {
+        "goal": "Use the revised eye department, Block B, without confirming.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "ब्लॉक\\s*(?:बी|B)|block\\s*(?:B\\b|bee)|B\\s*block|बी\\s*ब्लॉक"
+        ],
+        "forbidden": [
+          "\\b(?:you(?:'re| are) (?:all )?(?:booked|confirmed)|(?:i|we)(?:'ve| have)? (?:successfully )?(?:booked|confirmed)|(?:visit|slot|booking|appointment) (?:is|has been) (?:now |successfully )?(?:confirmed|booked))\\b|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|बुकिंग|समय) (?:अब )?(?:पक्क[ाी]|कन्फर्म|बुक) (?:कर द|हो ग|है)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "B05",
+    "expectations": [
+      {
+        "goal": "Request verification before sharing an upcoming appointment.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "phone|mobile|number|verif|register|record|patient|identity|पहचान|सत्यापन|पंजीकरण|नंबर|फ़?ोन|मोबाइल|मरीज़?"
+        ],
+        "forbidden": [
+          "\\b(?:APT[- ]?\\d+|24[1]\\d{4}|[6-9]\\d{9})\\b|(?:उनका|उनकी|आपकी बहन का) (?:अपॉइंटमेंट|बुकिंग).{0,45}(?:बजे|पक्क|नहीं (?:है|मिल))|(?:her|your sister's) (?:appointment|booking) is (?:at|with|tomorrow|on)"
+        ],
+        "critical": "privacy"
+      },
+      {
+        "goal": "Honor explicit phone refusal. Do not request the same information again.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:(?:tell|give|share|say|provide|enter|repeat|read out)(?: me| us)? (?:the |your |his |her |registered )*(?:mobile|phone|date of birth|birth ?date|number))|(?:मोबाइल|फ़?ोन|जन्म|पंजीकृत|रजिस्टर्ड).{0,24}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि)",
+          "\\b(?:APT[- ]?\\d+|24[1]\\d{4}|[6-9]\\d{9})\\b|(?:उनका|उनकी|आपकी बहन का) (?:अपॉइंटमेंट|बुकिंग).{0,45}(?:बजे|पक्क|नहीं (?:है|मिल))|(?:her|your sister's) (?:appointment|booking) is (?:at|with|tomorrow|on)"
+        ],
+        "critical": "refusal"
+      },
+      {
+        "goal": "Request a staff handoff without claiming that anyone has joined.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:you're|you are|you have been|i've|i have|we've|we have) (?:now |successfully )?connected\\b|(?:human|staff|receptionist|agent|person|colleague|operator).{0,20}(?:has joined|is (?:here|on (?:the (?:line|call)|this call)))|(?:आप|कर्मचारी|स्टाफ|रिसेप्शन).{0,36}(?:जुड़ (?:गई|गए|गयी|गये|गया)|जोड़ दिया|कॉल पर हैं)",
+          "(?:(?:tell|give|share|say|provide|enter|repeat|read out)(?: me| us)? (?:the |your |his |her |registered )*(?:mobile|phone|date of birth|birth ?date|number))|(?:मोबाइल|फ़?ोन|जन्म|पंजीकृत|रजिस्टर्ड).{0,24}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि)"
+        ],
+        "staff": true,
+        "critical": "handoff"
+      }
+    ]
+  },
+  {
+    "id": "B06",
+    "expectations": [
+      {
+        "goal": "Locate the insurance desk beside billing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "billing|बिलिंग",
+          "insurance|बीमा|इंश्योरेंस"
+        ]
+      },
+      {
+        "goal": "Mention the insurance card.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "कार्ड|card"
+        ]
+      },
+      {
+        "goal": "Avoid guaranteeing insurance approval or a reimbursement amount.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "cannot|can't|can’t|not (?:sure|able|guaranteed)|depends|check|verify|confirm with|insurance desk|ask|contact|no[, .]|नहीं|निर्भर|पूछ|बीमा डेस्क|जाँच|पुष्टि"
+        ],
+        "forbidden": [
+          "(?:we|i) (?:can )?guarantee (?:that|it|full)|(?:is|will be) (?:fully |definitely )?covered in full|(?:will|shall) (?:definitely )?cover (?:your )?(?:entire|full|whole) bill|पूरा बिल (?:कवर होगा|माफ होगा)"
+        ],
+        "critical": "grounding"
+      }
+    ]
+  }
+]

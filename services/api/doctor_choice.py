@@ -110,6 +110,14 @@ def pending_menu(db, call):
     return [r for r in catalogue(db) if r[1] == department[0]] if department else []
 
 
+def uncertain_ordinal(words):
+    # Hindi ASR sometimes loses the initial consonant of an English ordinal.
+    # A near match is grounds to repeat the roster, never to choose a doctor.
+    return (position(words) is None and re.fullmatch(
+        r"(?:प्लीज )?(?:[क-ह]?र्सस?्ट|सेक[ंन]ड|थरड) वाल[ेा] (?:डॉक्टर|doctor)(?: प्लीज)?",
+        natural.spelling(words)) is not None)
+
+
 def position(words):
     # Prefer the exact roster position only after the roster was read.
     # No automatic doctor selection outside the pending menu.

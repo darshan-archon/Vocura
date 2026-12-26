@@ -117,6 +117,18 @@ def offers(db, call):
 
 # What a turn tells the reducer
 
+def stale(db, call, epoch):
+    """Called under the call lock. Epoch zero identifies the legacy, unclaimed protocol."""
+    row = db.execute("SELECT owner_epoch,mode FROM call_control WHERE call_id=%s", (call,)).fetchone()
+    if row and row[1] != "on":
+        return False
+    return (epoch or 0) != (row[0] if row else 0)
+
+
+def note_stale(db, turn):
+    _note(db, turn.call_id, turn.turn_id, "turn", "stale_owner", True)
+
+
 def begin(db, turn, fingerprint):
     """The start of a new turn: what was heard, who has the call now, and the turn itself. Returns the turn, for danger only when it comes from a voice worker that was replaced."""
     if hospital_link.rehearsing.get():
@@ -128,7 +140,7 @@ def begin(db, turn, fingerprint):
         if ledger is None:
             return turn
         known = ledger.state["epoch"]
-        if turn.owner_epoch is not None and turn.owner_epoch < known:
+        if not turn.typed and (turn.owner_epoch or 0) != known:
             _note(db, turn.call_id, turn.turn_id, "turn", "stale_owner", ledger.mode == "on")
             if ledger.mode == "on":         # the new worker hears the same caller; words about danger still count from anybody
                 return turn.model_copy(update={"late": True})
@@ -142,25 +154,33 @@ def begin(db, turn, fingerprint):
 
 
 def _heard(ledger, turn):
-    """Receipts for replies. The voice worker sends the one for the last reply with the caller's next words, so what was
-    heard and what was agreed to are settled in one transaction. A client that sends none (an older worker, the test tools)
-    is taken at its `interrupted` flag, as before, and the receipt is noted as assumed."""
-    previous = ledger.db.execute("""SELECT turn_id, dialogue->>'playback' FROM turns WHERE call_id=%s AND turn_id<>%s
-        ORDER BY at DESC LIMIT 1""", (ledger.call, turn.turn_id)).fetchone()
-    receipts = [(turn.heard.turn_id, turn.heard.phase)] if turn.heard else []
-    if previous:
-        if previous[1] in ("completed", "interrupted"):
-            receipts.append(previous)
-    offer = ledger.state["offer"]
-    # Once a worker has claimed the call, every worker says who it is and what was heard. One that does not is a replacement
-    # that could not claim it yet: it cannot know whether the offer was heard to the end, so the offer is read again.
-    if offer and not receipts and turn.owner_epoch is None and not turn.typed and not ledger.state["epoch"]:
-        receipts.append((offer["turn_id"], "interrupted" if turn.interrupted else "completed"))
-    for turn_id, phase in receipts:
-        response = ledger.state["responses"].get(f"r:{turn_id}")
-        if (phase in ("completed", "interrupted") and response
-                and states.STATUS_RANK[phase] > states.STATUS_RANK[response["status"]]):
-            ledger.do("playback." + phase, "voice", response_id=f"r:{turn_id}")
+    """Telemetry alone is not consent. Require a receipt carried by the next
+    authenticated voice turn, from the worker that produced the response."""
+    if turn.typed or turn.late or not turn.heard:
+        return
+    receipt = turn.heard
+    response_id = f"r:{receipt.turn_id}"
+    response = ledger.state["responses"].get(response_id)
+    if not response or ledger.state["turns"].get(str(receipt.turn_id), {}).get("source") != "voice":
+        return
+    row = ledger.db.execute("""SELECT dialogue->>'playback', coalesce((dialogue->>'media_epoch')::bigint,0)
+        FROM turns WHERE call_id=%s AND turn_id=%s""", (ledger.call, receipt.turn_id)).fetchone()
+    if not row or row[1] != ledger.state["epoch"]:
+        return
+    phase = receipt.phase
+    if row[0] in ("interrupted", "substituted", "suppressed"):
+        phase = row[0]
+    if phase == "completed" and (turn.interrupted or receipt.after_playout is False
+                                 or (ledger.state["epoch"] and receipt.after_playout is not True)):
+        phase = "unknown"
+    if phase in ("suppressed", "substituted", "interrupted"):
+        ledger.db.execute("""UPDATE turns SET dialogue=jsonb_set(dialogue,'{playback}',to_jsonb(%s::text))
+            WHERE call_id=%s AND turn_id=%s""", (phase, ledger.call, receipt.turn_id))
+    if phase in ("suppressed", "substituted"):
+        phase = "unknown"
+    if states.STATUS_RANK[phase] > states.STATUS_RANK[response["status"]]:
+        ledger.do("playback." + phase, "voice", response_id=response_id)
+
 
 
 def finish(db, turn, reply, protected):
@@ -210,7 +230,25 @@ def refused(db, turn, tool, what):
             return ""
         _staff(ledger)
         _find_out(ledger, turn.turn_id)
-        reason = "answers_something_else" if _answers_something_else(db, turn, tool) else _propose(ledger, turn.turn_id, tool, what)
+        from control.decision import current, Act
+        chosen = current.get()
+        if (chosen and chosen.act==Act.CONSENT and chosen.tool
+                and (chosen.tool!=tool or chosen.offer_revision != (ledger.state.get("offer") or {}).get("offer_revision"))):
+            _note(db,turn.call_id,turn.turn_id,tool,"decision_revision_changed",True)
+            return "decision_revision_changed"
+        if chosen and (chosen.act in {Act.HOLD, Act.READ, Act.CLARIFY, Act.STATUS, Act.DECLINE, Act.REVISE, Act.TRANSFER}
+                       or tool=="book" and chosen.offered and chosen.act!=Act.CONSENT):
+            _note(db,turn.call_id,turn.turn_id,tool,"decision_disallows_write",True)
+            return "decision_disallows_write"
+        offer = ledger.state["offer"]
+        origin = ledger.state["turns"].get(offer["turn_id"], {}).get("source") if offer else None
+        if offer and (origin != ("typed" if turn.typed else "voice")
+                      or (turn.typed and str(turn.displayed_turn) != offer["turn_id"])):
+            # A voice receipt cannot be inferred from switching to text. The
+            # server must re-present this revision in the new modality.
+            reason = "offer_unheard"
+        else:
+            reason = "answers_something_else" if _answers_something_else(db, turn, tool) else _propose(ledger, turn.turn_id, tool, what)
         if reason:
             _note(db, turn.call_id, turn.turn_id, tool, reason, ledger.mode == "on")
         ledger.refusals = ledger.refusals + 1 if reason else 0
@@ -327,7 +365,7 @@ def _reason(text):
 def _staff(ledger):
     """Follow the staff record (`handoffs`). One step at a time, in the order things happen."""
     row = ledger.db.execute("""SELECT reason, triage_at IS NOT NULL, accepted_at IS NOT NULL, joined_at IS NOT NULL, lost_at IS NOT NULL,
-        resolved_at IS NOT NULL, attempt::text FROM handoffs WHERE call_id=%s""", (ledger.call,)).fetchone()
+        resolved_at IS NOT NULL, attempt::text, confirmed_at IS NOT NULL FROM handoffs WHERE call_id=%s""", (ledger.call,)).fetchone()
     phase = lambda: ledger.state["staff"]["phase"]
     attempt = lambda: ledger.state["staff"]["attempt"]
     if row is None or row[5]:
@@ -336,10 +374,14 @@ def _staff(ledger):
         elif phase() not in ("none", "resolved"):
             ledger.do("staff.resolved")
         return
-    reason, urgent, accepted, joined, away, _, current = row
+    reason, urgent, accepted, joined, away, _, current, confirmed = row
     if ledger.state["lifecycle"] == "closed":
         return
     if attempt() and (attempt() != current or not accepted):
+        # Presence loss and release can arrive between two projections.
+        # Reducer only accepts a failed claim after leaving connected.
+        if phase() == "connected":
+            ledger.do("media.lost", attempt=attempt())
         ledger.do("staff.failed", attempt=attempt())
     if phase() in ("none", "resolved") and not urgent:
         ledger.do("staff.requested", reason=_reason(reason))
@@ -349,10 +391,9 @@ def _staff(ledger):
         ledger.do("staff.accepted", attempt=current)
     if joined and phase() == "claimed":
         ledger.do("media.checking", attempt=current)
-        ledger.do("staff.connected", attempt=current)
-    if away and phase() == "connected":
+    if (away or not joined or not confirmed) and phase() == "connected":
         ledger.do("media.lost", attempt=current)
-    elif not away and phase() == "recovering":
+    elif joined and confirmed and not away and phase() in ("checking", "recovering"):
         ledger.do("staff.connected", attempt=current)
 
 

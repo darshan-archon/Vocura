@@ -210,6 +210,8 @@ def send(method, path, key=None, origin=None, changes=True, **kwargs):
     error = body.get("error") if isinstance(body, dict) else None
     if response.status_code == 403 and error == "integration_disabled":
         raise Disabled()
+    if response.status_code == 429 and method == "GET":
+        raise Unreachable("Hospital read throttled")
     if response.status_code in (404, 409, 422, 429) and error:
         raise Refused(error)
     if response.status_code >= 300 or body is None:
@@ -410,9 +412,14 @@ def book(db, ref, op, call):
     from control import gate
     gate.require("book")
     clinic, starts = db.execute("SELECT clinic, starts FROM bookings WHERE ref=%s", (ref,)).fetchone()
-    noting("book", key=str(op), clinic=clinic, slot=str(starts))
+    terms = gate.digest(call, "his-book", patient, op, clinic, starts, slot, VISIT_TYPES.get(visit, "new"))
+    noting("book", key=str(op), clinic=clinic, slot=str(starts), terms=terms)
     made = request("POST", "/appointments", key=op,
                    json={"slot_id": slot, "patient_id": patient, "visit_type": VISIT_TYPES.get(visit, "new")})
+    from waitlist import matches_receipt
+    intent = dict(key=str(op), clinic=clinic, slot=str(starts), terms=terms)
+    if not matches_receipt(db, call, op, made, intent=intent):
+        raise Unreachable("Hospital booking receipt does not establish the agreed terms")
     db.execute("UPDATE bookings SET his_appointment=%s WHERE ref=%s", (made["id"], ref))
     db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (slot,))
     return made
@@ -426,4 +433,7 @@ def refused(db, clinic, starts, error):
 def find(op):
     """The hospital's appointment made under idempotency key `op`, if any (for a turn whose answer was lost)."""
     found = request("GET", "/appointments", params={"idempotency_key": str(op)})
+    if (not isinstance(found,list) or len(found)>1
+            or (found and (not isinstance(found[0],dict) or not found[0].get("id")))):
+        raise Unreachable("Unverifiable hospital operation receipt")
     return found[0] if found else None

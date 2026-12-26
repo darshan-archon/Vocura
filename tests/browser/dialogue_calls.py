@@ -60,7 +60,7 @@ async def run(hindi, continuity=False, *, schedule=False, short_payment=False, s
         ("I want to book an appointment.", "mobile"),
         ("Why do you need my number?", "record"),
         ("I don't want to share my number.", "stop asking|personal details"),
-        ("Can I just ask you a question?", "mind"),
+        ("Can I just ask you a question?", "on your mind|go ahead with your question"),
         ("What departments do you have?", "Ophthalmology|General Medicine"),
         ("Let's go back to the booking.", "comfortable"),
     ]
@@ -93,7 +93,7 @@ async def run(hindi, continuity=False, *, schedule=False, short_payment=False, s
         caller = Caller(client, "hi-IN" if hindi else "en-IN")
         try:
             await caller.connect()
-            await caller.hear("कैसे मदद" if hindi else "help you today", timeout=85)
+            await caller.hear("(?:कैसे|क्या) मदद" if hindi else "help you today|How can I help", timeout=85)
             if recover:
                 return await recovery(client, caller, voice)
             for index, (text, expected) in enumerate(turns):

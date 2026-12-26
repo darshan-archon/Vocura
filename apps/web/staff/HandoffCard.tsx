@@ -77,6 +77,7 @@ export default function HandoffCard({item, compact, phones = null, record}: {ite
   const tone = urgent ? 'urgent' : review ? 'review' : 'routine'
   const busy = connection.joined || joining !== null
   const correction = item.context['Caller correction']
+  const callerUpdate = item.context['Caller update']
   const context = Object.entries(item.context).filter(([key]) => FACTS.includes(key))
   const acceptable = item.canAccept && !item.ended && !item.owner && !item.confirmed
   const mine = connection.joined && connection.call === item.call && !!connection.attempt && connection.attempt === item.attempt
@@ -97,6 +98,7 @@ export default function HandoffCard({item, compact, phones = null, record}: {ite
     <div className="hcard-body">
       <div className="request-label"><p className="hcard-reason">{whyStaff(item.reason)}</p>
         <span className="state-text">{state}</span></div>
+      {callerUpdate && <p role="status" className="hcard-summary"><strong>Caller update</strong> · {callerUpdate}</p>}
       {correction && <p role="status" className="hcard-summary"><strong>The caller corrected this:</strong> {correction}</p>}
       {item.summary && item.summary !== item.reason && !ROUTINE.test(item.summary) && <p className="hcard-summary">{item.summary}</p>}
       <div className="hcard-known"><CallBrief brief={item.brief} now={false}/>

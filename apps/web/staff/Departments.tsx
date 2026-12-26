@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {DEPT_ICON, Icon, type IconName} from '../ui/Icons'
 import {dayName, shiftDay, slotDay, slotFull, slotTime, todayIST} from '../lib/time'
 import {usePoll} from './poll'
@@ -7,7 +7,7 @@ import {DeskTabs, Empty, Panel, Person} from './parts'
 import type {Desk} from './Console'
 import DeptHistory from './DeptHistory'
 
-type DoctorDay = {id: number, name: string, room: string, slots: number, booked: number, waiting: number,
+type DoctorDay = {id: number, name: string, room: string, next_free?: string | null, slots: number, booked: number, waiting: number,
   seen: number, missed: number, free_left: number}
 type Department = {code: string, name: string, location: string, doctors: DoctorDay[], waiting: number, weekFill: number | null,
   booked: number, seen: number, waiting_room: number, missed: number, free_left: number, slots: number}
@@ -34,13 +34,25 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
   const [doctor, setDoctor] = useState<number | null>(() => Number(query.get('doctor')) || null)
   const today = day === todayIST()
   const overview = usePoll<Overview>(desk.link?.connected ? '/api/staff/desk/departments?day=' + day : null, today ? 20000 : 0)
-  const data = overview.data
+  const data = overview.data?.day === day ? overview.data : null
   const department = data?.departments.find(d => d.code === picked) ?? data?.departments.find(d => d.doctors.some(x => x.id === doctor))
     ?? busiest(data?.departments ?? [])
   const working = department?.doctors.filter(d => d.slots > 0) ?? []
-  const chosen = working.find(d => d.id === doctor)?.id ?? busiest(working)?.id ?? null
+  const roster = department?.doctors ?? []
+  const selected = roster.find(d => d.id === doctor) ?? busiest(working) ?? roster[0]
+  const chosen = selected?.id
+  const reveal = (selector: string) => requestAnimationFrame(() => {
+    const el = document.querySelector(selector)
+    if (el && el.getBoundingClientRect().top > window.innerHeight * .55) el.scrollIntoView({block: 'start'})
+  })
+  const openBrief = useRef(Boolean(query.get('doctor')))
+  useEffect(() => {
+    if (!data || !openBrief.current) return
+    openBrief.current = false
+    document.querySelector('.dept-detail .brief')?.scrollIntoView({block: 'center'})
+  }, [data])
   const [tab, setTab] = useState<'day' | 'history'>('day')
-  const pick = (code: string) => { setPicked(code); setDoctor(null) }
+  const pick = (code: string) => { setPicked(code); setDoctor(null); reveal('.dept-detail') }
 
   if (desk.link && !desk.link.connected) return <div className="view"><header className="view-head"><div><h1>Departments</h1></div></header>
     <Empty icon="hospital" title="No hospital system is connected"/></div>
@@ -65,16 +77,23 @@ export default function Departments({desk, query}: {desk: Desk, query: URLSearch
 
         {department && <div className="dept-detail">
           <Panel title={department.name + ' doctors'} className="doctors">
-            {working.length ? <ul className="doc-list">{working.map(d => <li key={d.id}>
-              <button className={'doc' + (chosen === d.id ? ' on' : '')} aria-pressed={chosen === d.id} onClick={() => setDoctor(d.id)}>
+            {roster.length ? <ul className="doc-list">{roster.map(d => <li key={d.id}>
+              <button className={'doc' + (chosen === d.id ? ' on' : '')} aria-pressed={chosen === d.id} onClick={() => { setDoctor(d.id); reveal('.dept-detail .brief') }}>
                 <span className="doc-name"><b>{d.name}</b><small>Room {d.room}</small></span>
                 <span className="doc-count"><b className="num">{d.booked}</b><small>{d.booked === 1 ? 'patient' : 'patients'}</small></span>
-                <span className="doc-day">{d.seen} seen{today && <>, {d.free_left} free</>}{d.waiting > 0 && <>, <span className="wait-text">{d.waiting} waiting</span></>}</span>
+                <span className="doc-day">{!d.slots ? 'No clinic' : <>{d.seen} seen{today && <>, {d.free_left} free</>}{d.waiting > 0 && <>, <span className="wait-text">{d.waiting} waiting</span></>}</>}</span>
               </button></li>)}</ul>
               : <Empty icon="cal" title={'No ' + department.name + ' clinic on this day'}/>}
           </Panel>
-          {chosen != null ? <DoctorBrief doctor={chosen} day={day} desk={desk} live={today}/>
-            : <section className="panel"><Empty icon="person" title="Pick a doctor"/></section>}
+          {selected && (selected.slots || selected.booked
+            ? <DoctorBrief key={day + ':' + chosen} doctor={selected.id} day={day} desk={desk} live={today}/>
+            : <section className="panel brief" aria-live="polite">
+                <h2>{selected.name}</h2>
+                <p>No clinic scheduled for {dayName(day)}.</p>
+                {selected.next_free && <button className="btn sm quiet" onClick={() => {
+                  openBrief.current = true; setDoctor(selected.id); setDay(selected.next_free!.slice(0, 10))
+                }}>Next available · {slotFull(selected.next_free)}</button>}
+              </section>)}
         </div>}
 
         <WaitingList rows={data.waitingList} desk={desk} refresh={overview.refresh}/>
@@ -101,7 +120,7 @@ function DoctorBrief({doctor, day, desk, live}: {doctor: number, day: string, de
   const brief = usePoll<Brief>(`/api/staff/desk/doctors/${doctor}/day?day=${day}`, live ? 20000 : 0)
   const b = brief.data
   const now = new Date().toLocaleString('sv-SE', {timeZone: 'Asia/Kolkata'}).replace(' ', 'T')
-  if (brief.error) return <p className="notice warn" role="alert"><Icon name="alert"/>{brief.error}</p>
+  if (brief.error) return <p className="notice warn" role="alert"><Icon name="alert"/>{brief.error} <button className="btn sm quiet" onClick={brief.refresh}>Retry</button></p>
   if (!b) return <section className="panel brief"><p className="muted" role="status">Loading…</p></section>
   const c = b.counts
   return <section className="panel brief" aria-labelledby="brief-title">

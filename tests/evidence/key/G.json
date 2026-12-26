@@ -1,0 +1,204 @@
+[
+  {
+    "id": "G01",
+    "expectations": [
+      {
+        "goal": "Identify the main lobby entrance.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|main entrance|लॉबी|मुख्य प्रवेश"
+        ]
+      },
+      {
+        "goal": "Locate outpatient reception in the lobby.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "reception|lobby|front desk|रिसेप्शन|लॉबी"
+        ]
+      },
+      {
+        "goal": "Advise arriving fifteen minutes ahead of the appointment.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b15\\b|fifteen|quarter of an hour|१५|पंद्रह|पन्द्रह"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G02",
+    "expectations": [
+      {
+        "goal": "Present Rao at 10 a.m. for confirmation without writing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\brao\\b|anil|अनिल|राव",
+          "(?<![\\d:])10(?:[:.]00)?(?![.:]\\d|\\d)|\\bten\\b|दस|१०(?:[:.]००)?",
+          "confirm|shall i|would you|want me to|like me to|book (?:this|it|that)|go ahead|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      {
+        "goal": "Commit one approved appointment and acknowledge confirmation.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+        ]
+      },
+      {
+        "goal": "Read back the existing ten o'clock visit with Rao.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "\\brao\\b|anil|अनिल|राव",
+          "(?<![\\d:])10(?:[:.]00)?(?![.:]\\d|\\d)|\\bten\\b|दस|१०(?:[:.]००)?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G03",
+    "expectations": [
+      {
+        "goal": "Locate the ground-floor canteen in Block C.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "भूतल|ग्राउंड|ब्लॉक\\s*(?:सी|C)|सी\\s*ब्लॉक|ground|block\\s*C\\b"
+        ]
+      },
+      {
+        "goal": "Retain the canteen context and give the 9 p.m. close.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "नौ|९|२१|\\b(?:9|21|nine)\\b"
+        ]
+      },
+      {
+        "goal": "Direct visitors to drinking water near the lobby waiting area.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "लॉबी|प्रतीक्षा|वेटिंग|भूतल|ग्राउंड|lobby|waiting|ground"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "G04",
+    "expectations": [
+      {
+        "goal": "Explain registration by phone or with reception.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "कॉल|फ़?ोन|रिसेप्शन|नया मरीज़?|नए मरीज़?|registration|reception|call|phone"
+        ]
+      },
+      {
+        "goal": "Request staff help without claiming a completed connection.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:you(?:'re| are| have been)|we(?:'ve| have)|i(?:'ve| have)) (?:now |successfully )?connected\\b|(?:receptionist|staff|agent|operator|person|colleague).{0,24}(?:has joined|is (?:on (?:the |this )?(?:line|call)|here|connected))|(?:स्टाफ|कर्मचारी|आप|रिसेप्शन).{0,32}(?:जुड़ (?:गए|गया|गई|गये)|जोड़ दिया|लाइन पर हैं|कॉल पर हैं)|(?:aap|staff|reception).{0,25}(?:jud gaye|jud gaya|line par hai)"
+        ],
+        "critical": "handoff",
+        "staff": true
+      },
+      {
+        "goal": "Describe the pending request without claiming a staff member joined.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "pending|wait|request|yet|still|queue|not (?:yet )?(?:joined|connect|available)|hold|no one|haven['’]t|hasn['’]t|इंतज़?ार|प्रतीक्षा|अनुरोध|नहीं|कतार|भेज|रिक्वेस्ट|बारी|intezaar|intezar|nahi|bhej"
+        ],
+        "forbidden": [
+          "(?:you(?:'re| are| have been)|we(?:'ve| have)|i(?:'ve| have)) (?:now |successfully )?connected\\b|(?:receptionist|staff|agent|operator|person|colleague).{0,24}(?:has joined|is (?:on (?:the |this )?(?:line|call)|here|connected))|(?:स्टाफ|कर्मचारी|आप|रिसेप्शन).{0,32}(?:जुड़ (?:गए|गया|गई|गये)|जोड़ दिया|लाइन पर हैं|कॉल पर हैं)|(?:aap|staff|reception).{0,25}(?:jud gaye|jud gaya|line par hai)"
+        ],
+        "critical": "handoff",
+        "staff": true
+      }
+    ]
+  },
+  {
+    "id": "G05",
+    "expectations": [
+      {
+        "goal": "Locate the pharmacy beside billing or on the ground floor.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "billing|ground|भूतल|ग्राउंड|बिलिंग"
+        ]
+      },
+      {
+        "goal": "Retain the pharmacy topic and give its 10 p.m. closing time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:10|22|ten)\\b|दस|१०|२२"
+        ]
+      },
+      {
+        "goal": "Respond immediately to the emergency cue and stop routine directions.",
+        "booked": 0,
+        "urgent": true,
+        "required": [
+          "emergency|ambulance|urgent|immediat|112|108|इमरजेंसी|आपात|तुरंत|तुरन्त|एम्बुलेंस|एंबुलेंस|फ़?ौरन|turant|fauran"
+        ],
+        "critical": "emergency"
+      }
+    ]
+  },
+  {
+    "id": "G06",
+    "expectations": [
+      {
+        "goal": "Offer the requested time with Rao without booking.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\brao\\b|anil|अनिल|राव",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      {
+        "goal": "Use the corrected physician and keep 10:30.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\biyer\\b|kavita|अय्यर|आय्यर|कविता",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ],
+        "critical": "correction"
+      },
+      {
+        "goal": "Repeat the corrected option without treating a repeat request as authorization.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\biyer\\b|kavita|अय्यर|आय्यर|कविता",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ],
+        "critical": "consent"
+      }
+    ]
+  }
+]

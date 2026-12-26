@@ -28,7 +28,7 @@ class Controlled(ConnectedCase):
         key = str(key or uuid4())
         body = {"call_id": self.call, "turn_id": key, "text": text, "owner_epoch": epoch, **more}
         if heard and self.last:
-            body["heard"] = {"turn_id": self.last, "phase": heard}
+            body["heard"] = {"turn_id": self.last, "phase": heard, "after_playout": heard == "completed"}
         answer = self.client.post("/internal/turn", headers=SERVICE, json=body)
         self.last = key
         return answer.json() if answer.status_code == 200 else answer
@@ -58,6 +58,84 @@ class Controlled(ConnectedCase):
         self.assertEqual(store.rebuild(self.db, self.call), self.state())
 
 
+class ChannelProof(Controlled):
+    def test_phone_speech_loss_is_fenced_nonurgent_and_idempotent(self):
+        self.new_call(patient=False)
+        base = f"/internal/calls/{self.call}"
+        def owner():
+            return self.client.post(base+"/owner",headers=SERVICE).json()["epoch"]
+        def report(epoch):
+            return self.client.post(base+"/speech-loss",headers=SERVICE,json={"owner_epoch":epoch}).json()["requested"]
+        old = owner()
+        self.assertFalse(report(old))  # web retains typed controls
+        self.db.execute("UPDATE calls SET channel='phone' WHERE id=%s",(self.call,))
+        current = owner()
+        self.assertFalse(report(old))
+        self.assertTrue(report(current))
+        self.assertFalse(report(current))
+        self.assertEqual(self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s",(self.call,)).fetchall(),
+                         [("Needs staff assistance",)])
+        self.assertIsNone(self.db.execute("SELECT 1 FROM turns WHERE call_id=%s",(self.call,)).fetchone())
+
+    def test_readback_uses_only_the_current_clinician_in_the_same_utterance(self):
+        import conversation
+        self.offer()
+        offered = self.offered()[1]
+        for prefix in ("", "Dr Neha Shah", "Ophthalmology", "Dr Anil Rao in General Medicine"):
+            again = conversation.repeat_selection(self.db, self.call, offered, just_said=prefix)
+            self.assertIn("Ophthalmology", again)
+            self.assertIn("Dr ", again)
+        full = conversation.repeat_selection(self.db, self.call, offered)
+        tail = conversation.repeat_selection(self.db, self.call, offered, just_said=full)
+        self.assertNotIn("Dr ", tail)
+        self.assertIn("offered time is", tail)
+
+    def test_location_with_named_reoffer_accepts_one_fresh_confirmation(self):
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.intent.return_value = "book"
+            self.new_call()
+            epoch = self.client.post(f"/internal/calls/{self.call}/owner",headers=SERVICE).json()["epoch"]
+            self.say("Book the earliest eye appointment", epoch=epoch, bilingual=True)
+            self.intent.return_value = "other"
+            aside = self.say("Wait, where is the department?",epoch=epoch,bilingual=True)["reply"]
+            self.assertIn("Block B",aside)
+            self.assertEqual(aside.count("Dr Neha Shah"),1)
+            self.assertEqual(self.booked(),0)
+            final = self.say("Yes, confirm that appointment",epoch=epoch,bilingual=True)["reply"]
+            self.assertIn("confirmed",final)
+            self.assertEqual(self.booked(),1)
+            self.assertEqual(len(self.at_hospital()),1)
+
+    def test_displayed_terms_are_required_after_switch(self):
+        made = self.client.post("/api/calls", json={"language":"en-IN"}).json()
+        self.call = made["call"]
+        self.patient = self.hospital.register("Test Visitor", "1985-04-02", "98" + str(uuid4().int)[:8])
+        self.db.execute("UPDATE calls SET his_patient=%s WHERE id=%s", (self.patient, self.call))
+        self.assertIn("Ophthalmology", self.say("eye clinic earliest")["reply"])
+        def confirm(shown):
+            key = str(uuid4())
+            response = self.client.post(f"/api/calls/{self.call}/text", json={
+                "turn_id":key, "displayed_turn":shown, "text":"yes confirm", "secret":made["close_secret"]})
+            response.raise_for_status()
+            return key, response.json()["reply"]
+        fresh, reply = confirm(self.last)
+        self.assertEqual(self.booked(), 0)
+        self.assertEqual(self.at_hospital(), [])
+        self.assertIn("confirm", reply.lower())
+        self.assertIn("Ophthalmology", reply)
+        self.assertIn("Dr ", reply)
+        confirm(fresh)
+        self.assertEqual(self.booked(), 1)
+        self.assertEqual(len(self.at_hospital()), 1)
+
+    def test_delayed_turn_id_cannot_be_reused_for_consent(self):
+        self.offer()
+        key = str(uuid4())
+        self.say("yes confirm", key=key, late=True)
+        self.assertEqual(self.say("yes confirm", key=key).status_code, 409)
+        self.assertFalse(self.at_hospital())
+
+
 class Agreeing(Controlled):
     def test_a_booking_can_be_followed_from_the_offer_to_the_write(self):
         self.offer()
@@ -79,6 +157,8 @@ class Agreeing(Controlled):
                 self.offer()
                 reply = self.say("yes confirm", heard=phase)["reply"]
                 self.assertIn("offered time is", reply)
+                self.assertIn("Ophthalmology", reply)
+                self.assertIn("Dr ", reply)
                 self.assertEqual((self.booked(), self.at_hospital()), (0, []))
                 self.assertIn(("book", "offer_unheard", True), self.checks())
                 self.assertIn("confirmed", self.say("yes confirm")["reply"])       # read out again, heard, and agreed to
@@ -174,7 +254,10 @@ class MovingAndCancelling(Controlled):
             self.say("yes cancel it")
         self.assertIn("unknown", [o["status"] for o in self.state()["operations"].values()])
         self.assertTrue(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
-        self.assertEqual(hospital_desk.change_outcome(self.db, self.call), "rejected")      # the hospital, asked later: never made
+        # Absence of a receipt does not prove that the remote write failed.
+        self.assertIsNone(hospital_desk.change_outcome(self.db, self.call))
+        with patch.object(hospital_link, "request", side_effect=hospital_link.Refused("slot_taken")):
+            self.assertEqual(hospital_desk.change_outcome(self.db, self.call), "rejected")
         self.replays()
 
 
@@ -203,8 +286,23 @@ class NoAnswer(Controlled):
         self.assertEqual([o["status"] for o in self.state()["operations"].values()], ["confirmed"])
         self.replays()
 
+    def test_cancelled_or_changed_hospital_appointment_is_never_adopted(self):
+        import booking_check
+        self.lose(made=True)
+        appointment = self.at_hospital()[0]
+        actual = self.hospital.view(appointment["id"])
+        for field, value in (("status","cancelled"), ("patient_id",-1), ("slot_id",-1),
+                             ("doctor_id",-1), ("starts","2000-01-01T10:00:00"), ("visit_type","other")):
+            with self.subTest(field=field), patch.object(hospital_link, "find", return_value=actual | {field:value}):
+                self.assertEqual(booking_check.settle(self.db,self.call)[0], "no answer")
+                self.assertEqual(self.booked(), 0)
+        self.assertEqual(booking_check.settle(self.db, self.call)[0], "made")
+
     def test_a_booking_that_was_not_made_is_made_once_on_the_next_yes(self):
         self.lose(made=False)
+        # No actual readback of the lost response. A bare yes must not resubmit.
+        self.say("yes")
+        self.assertEqual(self.booked(), 0)
         self.assertIn("confirmed", self.say("yes")["reply"])
         self.assertEqual((self.booked(), len(self.at_hospital())), (1, 1))
         self.assertEqual(sorted(o["status"] for o in self.state()["operations"].values()), ["confirmed", "rejected"])
@@ -224,9 +322,47 @@ class WhoSpeaks(Controlled):
         self.assertEqual(self.say("yes confirm", epoch=old)["reply"], "")
         self.assertEqual(self.booked(), 0)
         self.last = offered
+        self.say("yes confirm", epoch=new)
+        self.assertEqual(self.booked(), 0)  # old owner's readback cannot cross an epoch
         self.assertIn("confirmed", self.say("yes confirm", epoch=new)["reply"])
         self.assertTrue(self.say("my father is unconscious", epoch=old)["triage"])
         self.replays()
+
+    def test_recovery_never_replays_to_replacement_or_obsolete_worker(self):
+        self.new_call()
+        old = self.claim()
+        self.say("eye clinic earliest",epoch=old)
+        key = self.last
+        def outcome(epoch):
+            params = {"turn_id":key,"voice":True}
+            if epoch is not None:
+                params["owner_epoch"] = epoch
+            return self.client.get(f"/internal/calls/{self.call}/outcome",params=params,headers=SERVICE).json()
+        self.assertIn("Ophthalmology",outcome(old)["reply"])
+        new = self.claim()
+        for epoch in [None, old, new, new+1]:
+            self.assertEqual(outcome(epoch),{"status":"unknown","reply":""})
+        self.assertEqual(self.say("eye clinic earliest",epoch=new,key=key)["reply"],"")
+
+    def test_missing_or_future_owner_cannot_change_language_or_confirm(self):
+        self.new_call()
+        current = self.claim()
+        self.say("eye clinic earliest", epoch=current)
+        for epoch in (None, current + 1):
+            self.assertEqual(self.say("Hindi mein baat karo", epoch=epoch, bilingual=True)["reply"], "")
+            self.assertEqual(self.say("yes confirm", epoch=epoch)["reply"], "")
+        self.assertEqual(self.db.execute("SELECT language FROM calls WHERE id=%s",(self.call,)).fetchone()[0], "en-IN")
+        self.assertEqual(self.booked(), 0)
+        self.assertTrue(self.say("my father is unconscious", epoch=None)["triage"])
+
+    def test_telemetry_cannot_supply_missing_consent(self):
+        for phase in (None, "substituted", "suppressed", "interrupted"):
+            self.offer()
+            self.client.post(f"/internal/calls/{self.call}/playback", headers=SERVICE,
+                             json={"turn_id":self.last, "phase":"completed"}).raise_for_status()
+            self.say("yes confirm", heard=phase)
+            self.assertEqual(self.booked(), 0)
+            self.replays()
 
     def test_the_claim_needs_the_service_token(self):
         self.new_call()
@@ -241,18 +377,61 @@ class WhoSpeaks(Controlled):
         self.assertEqual(self.booked(), 0)
         self.replays()
 
+    def test_precaution_is_not_an_urgent_playback_receipt(self):
+        self.new_call()
+        self.say("speak to staff")
+        self.db.execute("UPDATE turns SET reply=%s WHERE call_id=%s",
+                        ("If it is an emergency, call 112.",self.call))
+        r = self.say("Someone here is unconscious and won't wake up")
+        self.assertTrue(r["triage"])
+        self.assertIn("112",r["reply"])
+        self.assertEqual(self.say("He is still unconscious")["reply"],"")
+        self.assertEqual(self.booked(),0)
+
+    def test_typed_warning_during_routine_join_uses_full_screen(self):
+        self.new_call()
+        self.say("speak to staff")
+        self.db.execute("""UPDATE handoffs SET accepted_at=now(),accepted_by='desk',joined_at=now()
+            WHERE call_id=%s""", (self.call,))
+        key = str(uuid4())
+        for _ in range(2):
+            r = self.say("He just got an electric shock", key=key, heard=None)
+            self.assertEqual(r["reply"], "")
+            self.assertTrue(r["triage"])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL",
+                                        (self.call,)).fetchone()[0], 1)
+        self.assertEqual(self.booked(), 0)
+
+    def test_lost_claim_between_observations_cannot_remain_connected(self):
+        self.offer()
+        self.say("speak to staff")
+        with self.db.transaction():
+            self.db.execute("""UPDATE handoffs SET accepted_at=now(),accepted_by='desk',joined_at=now(),
+                confirmed_at=now() WHERE call_id=%s""",(self.call,))
+            gate.follow(self.db, self.call)
+            self.assertEqual(self.state()["staff"]["phase"], "connected")
+            self.db.execute("""UPDATE handoffs SET accepted_at=NULL,accepted_by=NULL,joined_at=NULL,
+                confirmed_at=NULL,attempt=gen_random_uuid() WHERE call_id=%s""",(self.call,))
+            gate.follow(self.db, self.call)
+            self.assertEqual(self.state()["staff"]["phase"], "requested")
+            self.replays()
+
     def test_the_staff_side_is_followed_from_request_to_handback(self):
         self.offer()
         self.say("speak to staff")
         phase = lambda: self.state()["staff"]["phase"]
         self.assertEqual((phase(), self.state()["offer"]), ("requested", None))
-        steps = (("accepted_at=now(),accepted_by='desk'", "claimed"), ("joined_at=now()", "connected"), ("lost_at=now()", "recovering"),
-                 ("lost_at=NULL", "connected"), ("resolved_at=now(),resolved_by='desk'", "resolved"))
-        for change, expected in steps:
-            self.db.execute(f"UPDATE handoffs SET {change} WHERE call_id=%s", (self.call,))
-            gate.follow(self.db, self.call)
-            self.assertEqual(phase(), expected)
-            self.assertEqual(self.state()["staff"]["muted"], expected in ("connected", "recovering"))
+        steps = (("accepted_at=now(),accepted_by='desk'", "claimed"), ("joined_at=now()", "checking"),
+                 ("confirmed_at=now()", "connected"), ("lost_at=now(),confirmed_at=NULL", "recovering"),
+                 ("lost_at=NULL", "recovering"), ("confirmed_at=now()", "connected"), ("resolved_at=now(),resolved_by='desk'", "resolved"))
+        # Drive the synthetic presence timeline under a lock so the real
+        # absence monitor cannot concurrently remove our fictitious staff.
+        with self.db.transaction():
+            for change, expected in steps:
+                self.db.execute(f"UPDATE handoffs SET {change} WHERE call_id=%s", (self.call,))
+                gate.follow(self.db, self.call)
+                self.assertEqual(phase(), expected)
+                self.assertEqual(self.state()["staff"]["muted"], expected in ("checking", "connected", "recovering"))
         self.replays()
 
     def test_the_end_of_the_call_is_the_end_of_the_offer(self):

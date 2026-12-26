@@ -43,6 +43,7 @@ class Thoughts:
 
     def __init__(self, call, text):
         self.call, self.text = call, " ".join(text.split())
+        self.allowance = model_gate.allowance.get() or model_gate.TurnAllowance()
         self.answers, self.lock, self.stopped, self.born = {}, threading.Lock(), False, time.monotonic()
 
     def start(self, key, work):
@@ -55,8 +56,8 @@ class Thoughts:
         POOL.submit(self._fill, entry, work)
         return entry.future
 
-    @staticmethod
-    def _fill(entry, work):
+    def _fill(self, entry, work):
+        shared = model_gate.allowance.set(self.allowance)
         model_gate.job.set(entry.job)
         try:
             with model_gate.turn_budget(model_gate.TIMEOUT):
@@ -65,6 +66,7 @@ class Thoughts:
             entry.future.set_exception(exc)
         finally:
             model_gate.job.set(None)
+            model_gate.allowance.reset(shared)
 
     def take(self, key, work):
         """(answer, was it already on its way) for the real turn: from the rehearsal when it asked this, else asked now."""

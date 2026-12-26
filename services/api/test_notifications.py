@@ -66,6 +66,23 @@ class NotificationTests(ReceptionApiCase):
         self.assertEqual(rows[0][1], rows[1][1])
         self.assertNotIn("Confirmation for", self.turn("Read my messages"))
 
+    def test_mail_accepted_then_rollback_never_resends(self):
+        self.db.execute("""INSERT INTO registry_profiles(patient_no,full_name,name_key,birth_date,email,source,recorded_by)
+            SELECT patient_no,'Example','example','1990-01-01','patient@example.test','fixture','fixture'
+            FROM demo_patients WHERE origin_call=%s""",(self.call,))
+        self.db.execute("UPDATE bookings SET visit_type='Follow-up' WHERE ref=%s", (self.ref,))
+        key = self.db.execute("""UPDATE visit_messages SET due_at=now() WHERE ref=%s AND kind='Reminder'
+                                 RETURNING id""",(self.ref,)).fetchone()[0]
+        with patch.dict(os.environ,REGISTRY_MAIL_FROM="reception@example.test"), patch("registry_mail.send_message") as send:
+            with psycopg.connect() as db:
+                self.assertTrue(email_one(db,False))
+                db.rollback()
+            with psycopg.connect() as db:
+                self.assertFalse(email_one(db,False))
+            send.assert_called_once()
+            self.assertTrue(self.db.execute("""SELECT 1 FROM appointment_mail_guard
+                WHERE source='visit_messages' AND message_id=%s""", (key,)).fetchone())
+
     def test_rescheduled_reminder_email_uses_only_current_slot(self):
         self.db.execute("""INSERT INTO registry_profiles(patient_no,full_name,name_key,birth_date,email,source,recorded_by)
             SELECT patient_no,'Example','example','1990-01-01','patient@example.test','fixture','fixture'

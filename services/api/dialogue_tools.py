@@ -113,11 +113,35 @@ def relation_gap(raw, key, keys, passage):
     return False
 
 
-def read(db, turn, language, topics):
+def confirmation_format(db, turn, language):
+    """A reviewed translation exists for this edition of the unkeyed guide.
+    A changed or withdrawn edition requires review before translation."""
+    state.aside("confirmation_format", mode="public", author="guide")
+    state.record(scope="public_only", suspended=True, exact_policy=True)
+    rows = db.execute(f"""SELECT doc_id,version,heading,passage,effective_date,expiry_date
+        FROM knowledge_sections s WHERE (doc_id='DEMO-OPD-001' AND heading='What to bring'
+        OR fact_key='confirmation_format') AND {knowledge.ELIGIBLE}""", ("en",)).fetchall()
+    if (len(rows)!=1 or rows[0][:4] != ("DEMO-OPD-001", 2, "What to bring",
+            "Please bring your appointment confirmation and a photo ID. A printed confirmation or a copy on your phone is fine.")):
+        state.record(open=["confirmation_format"], gap="source_missing_or_changed")
+        audit.record(db, turn.call_id, "knowledge.abstained", lang="en", fact_key="confirmation_format")
+        return knowledge.ABSTAIN
+    doc, version, heading, passage, effective, expiry = rows[0]
+    db.execute("""INSERT INTO answer_sources VALUES (%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (call_id,turn_id) DO NOTHING""",
+               (turn.call_id,turn.turn_id,doc,version,heading,passage))
+    audit.record(db,turn.call_id,"knowledge.answered",lang="en",doc_id=doc,version=version,heading=heading)
+    state.record(sources=[dict(doc_id=doc, version=version, heading=heading, lang="en",
+        effective=str(effective), expiry=expiry and str(expiry), fact_key="confirmation_format")])
+    return passage.split(". ",1)[1]
+
+
+def read(db, turn, language, topics, *, scoped=False):
     """Read current public facts again at commit. Never substitute an older or conflicting source."""
     lang = "hi" if language == "hi-IN" else "en"
-    keys = list(dict.fromkeys(t for t in topics if t in PUBLIC))[:3]
-    rows = db.execute(f"""SELECT fact_key,doc_id,version,heading,passage
+    allowed = PUBLIC | {"department_eye","department_general","proxy_access"} if scoped else PUBLIC
+    keys = list(dict.fromkeys(t for t in topics if t in allowed))[:3]
+    rows = db.execute(f"""SELECT fact_key,doc_id,version,heading,passage,effective_date,expiry_date
         FROM knowledge_sections s WHERE fact_key=ANY(%s) AND {knowledge.ELIGIBLE}
         ORDER BY doc_id,heading""", (keys, lang)).fetchall()
     parts, refs, missing = [], [], []
@@ -128,7 +152,7 @@ def read(db, turn, language, topics):
             audit.record(db, turn.call_id, "knowledge.conflict" if matches else "knowledge.abstained",
                          lang=lang, fact_key=key)
             continue
-        _, doc, version, heading, passage = matches[0]
+        _, doc, version, heading, passage, effective, expiry = matches[0]
         if len(keys)>1 and relation_gap(turn.text,key,keys,passage):
             missing.append(key)
             state.record(gap="unsupported_relation")
@@ -141,7 +165,7 @@ def read(db, turn, language, topics):
             db.execute("""INSERT INTO answer_sources VALUES (%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (call_id, turn_id) DO NOTHING""",
                 (turn.call_id, turn.turn_id, doc, version, heading, passage))
-        refs.append(source)
+        refs.append(dict(**source, lang=lang, fact_key=key, effective=str(effective), expiry=expiry and str(expiry)))
         audit.record(db, turn.call_id, "knowledge.answered", lang=lang, **source)
         parts.append(passage)
     state.record(sources=refs, open=missing)

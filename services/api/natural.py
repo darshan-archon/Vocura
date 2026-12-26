@@ -221,7 +221,7 @@ def facility_question(words):
 
 # The local CTC can omit इ, leave a stray halant, or double a
 # consonant or vowel sign. Keep the rest of the command intact.
-SPOKEN_APPOINTMENT = r"अपॉ(?:इ?ं्?ट(?:्ट)?|इन्ट)मे{1,2}ं?ट"
+SPOKEN_APPOINTMENT = r"अ?पॉ(?:इ?ं्?ट(?:्ट)?|इन्ट)मे{1,2}ं?ट"
 
 
 def routine_booking(words):

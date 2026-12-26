@@ -106,6 +106,12 @@ def calendar_day(text, today):
     """The date the caller names, or None. A date of birth is never one: it carries a year that is not this one."""
     if _BIRTH.search(_fold(text)):
         return None
+    if iso := re.search(r"(?<!\d)\d{4}-\d\d-\d\d(?!\d)", text):
+        try:
+            day = date.fromisoformat(iso[0])
+        except ValueError:
+            return None
+        return day if 0 <= (day - today).days <= FAR else None
     slashed = _SLASHED.search(text)
     if slashed:
         found = _next(today, int(slashed[2]), int(slashed[1])) if 1 <= int(slashed[2]) <= 12 else None
@@ -120,6 +126,8 @@ def calendar_day(text, today):
             if year and (len(year) == 4 or int(year) > 31) and found and int(year) % 100 != found.year % 100:
                 return None
             return found
+    if (days := _days_ahead(plain)) is not None:
+        return today + timedelta(days=days) if days <= FAR else None
     for m in _BARE.finditer(text):
         day = int(m["day"] or m["alone"] or m["hi"] or m["ko"])
         if not 1 <= day <= 31 or m["alone"] and day <= 3:
@@ -165,11 +173,33 @@ def _hour(token):
     return int(token) if token.isdigit() else _HOURS[token]
 
 
+# Many recognizers emit both parts as words ("ten thirty"). Treat the pair
+# as a clock only in a time context or on its own, never inside a long number.
+_MINUTE_WORDS = {name: m for m, names in (
+    (15, "fifteen pandrah पंद्रह पन्द्रह"), (30, "thirty tees तीस"), (45, "forty-five paintalis पैंतालीस")
+) for name in names.split()}
+_WORD_CLOCK = re.compile(rf"{L}({_H}) ({'|'.join(_MINUTE_WORDS)}){R}{_LENGTH}")
+_TIME_CUE = re.compile(r"\b(?:at|by|around|after|before|past|from|am|pm|appointment|slot|time|book|confirm|morning|afternoon|"
+                       r"evening|tomorrow|today|baje|kal|subah|shaam)\b|बजे|समय|कल|सुबह|शाम|अपॉइंटमेंट")
+_REVISE = re.compile(r"(?:\b(?:actually|instead make it|make that|sorry|i mean|rather|nahi|nahin|mera matlab)\b|नहीं|बल्कि|मेरा मतलब)")
+
+
+def _as_clock(match):
+    raw = match.string
+    before, after = raw[:match.start()], raw[match.end():]
+    if not 1 <= _hour(match[1]) <= 12 or re.search(r"\d\s*$", before) or re.match(r"\s*\d", after):
+        return match[0]
+    if (before.strip() or after.strip(" .")) and not _TIME_CUE.search(raw):
+        return match[0]
+    return f"{_hour(match[1])}:{_MINUTE_WORDS[match[2]]:02}"
+
+
 def _clock_text(text):
     text = " ".join(re.sub(r"[,?!।;]", " ", _fold(text)).split())
     text = re.sub(rf"{L}(?:dedh|डेढ) (?={_BAJE})", "1:30 ", text)
     text = re.sub(rf"{L}(?:dhai|dhaai|ढाई) (?={_BAJE})", "2:30 ", text)
     text = re.sub(r"(?<![\d.])(\d{1,2})\.([0-5]\d)(?![\d.])", r"\1:\2", text)
+    text = _WORD_CLOCK.sub(_as_clock, text.replace("forty five", "forty-five"))
     for rx, shift, minutes in _PARTS:
         text = rx.sub(lambda m, shift=shift, minutes=minutes: f"at {(_hour(m[1]) + shift - 1) % 12 + 1}:{minutes}", text)
     text = re.sub(rf"({_AFTER}|{_BEFORE}|{_AT}) at (?=\d)", r"\1 ", text)
@@ -180,6 +210,13 @@ def clock(text):
     """(time, "at" | "after" | "before") the caller names, or None. Hours without am or pm are the ones a clinic keeps:
     eight to eleven is the morning, twelve to seven the afternoon, unless the caller says otherwise."""
     text = _clock_text(text)
+    # Prefer a spoken self-correction only when it contains another clock.
+    # A trailing "sorry" on its own cannot invalidate the first time.
+    for revision in reversed(list(_REVISE.finditer(text))):
+        tail = text[revision.end():]
+        if any(rx.search(tail) for rx in _CLOCKS):
+            text = tail
+            break
     for rx in _CLOCKS:
         for m in rx.finditer(text):
             groups = m.groupdict()
@@ -198,6 +235,20 @@ def clock(text):
                    "before" if re.fullmatch(_BEFORE, lead) or tail.strip() and "baad" not in tail and "बाद" not in tail else "at")
             return time(hour, minute), how
     return None
+
+
+def single_clock(text):
+    """Check for one distinct clock span, accounting for overlapping formats."""
+    raw = _clock_text(text)
+    spans = sorted(m.span() for rx in _CLOCKS for m in rx.finditer(raw))
+    if not spans:
+        return False
+    end = spans[0][1]
+    for start, stop in spans[1:]:
+        if start >= end:
+            return False
+        end = max(end, stop)
+    return True
 
 
 def period(want):
@@ -272,3 +323,52 @@ def close(slots, want, minutes=90):
 def missed(slot, want):
     """A caller who named an exact time and is offered another is told so first."""
     return f"{want[0]:%I:%M %p} is not free. " if want and want[1] == "at" and slot.time() != want[0] else ""
+
+
+BOOKING_DAYS = 21
+_LATER = re.compile(
+    r"\b(?:next year|agle saal|agale saal|अगले साल|अगले वर्ष|अगले साल में)\b|"
+    r"(?:in|after) (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) (?:months?|years?)\b|"
+    r"(?:a|one|two|three|six|ek|do|एक|दो|\d+) (?:months?|years?|saal|mahine|साल|महीने) (?:later|from now|baad|बाद)")
+_OFFSET = re.compile(
+    rf"{L}(?:(in|after) )?(\d+|[a-zऀ-ॿ]+) (days?|weeks?|din|hafte|दिन|हफ्ते){R}(?: (later|from now|baad|बाद){R})?")
+
+
+def _days_ahead(plain):
+    for m in _OFFSET.finditer(plain):
+        if not m[1] and not m[4]:
+            continue
+        token = m[2]
+        count = int(token[:5]) if token.isdecimal() else number_word(token)
+        if count is None:
+            count = {"a":1, "ek":1, "do":2, "teen":3, "chaar":4, "char":4}.get(token)
+        if count is not None:
+            return count * (7 if m[3].startswith(("week", "haft", "हफ्त")) else 1)
+    return None
+
+
+def outside_booking_window(text, today):
+    """Only for scheduling. Never interpret identity details as a requested visit."""
+    raw = _fold(text)
+    if _BIRTH.search(raw):
+        return False
+    plain = re.sub(r"(\d)(?:st|nd|rd|th)\b", r"\1", _dates(text))
+    if match := re.search(r"(?<!\d)(\d{4})-(\d\d)-(\d\d)(?!\d)", plain):
+        try:
+            day = date.fromisoformat(match[0])
+        except ValueError:
+            return True
+        return not 0 <= (day - today).days <= BOOKING_DAYS
+    if match := _SLASHED.search(plain) or _DAY_MONTH.search(plain) or _MONTH_DAY.search(plain):
+        day = calendar_day(text, today)
+        return (not day or (day - today).days > BOOKING_DAYS
+                or bool(match[3] and len(match[3]) == 4 and day.year != int(match[3])))
+    if _LATER.search(plain):
+        return True
+    if re.search(r"(?:\bin |\bfor |\byear |सन )20\d\d(?!\d)", plain):
+        # Ask for a specific date even when the bare year starts inside the window.
+        return True
+    if (days := _days_ahead(plain)) is not None:
+        return days > BOOKING_DAYS
+    day = calendar_day(text, today)
+    return bool(day and (day - today).days > BOOKING_DAYS)

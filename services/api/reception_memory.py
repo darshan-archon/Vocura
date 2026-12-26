@@ -159,7 +159,7 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
     old = snapshot(prior)
     phase, purpose, human, booked = db.execute("""
         SELECT s.stage, s.purpose, c.paused,
-        EXISTS(SELECT 1 FROM bookings b WHERE b.call_id=c.id)
+        EXISTS(SELECT 1 FROM bookings b WHERE b.call_id=c.id AND b.cancelled_at IS NULL)
         FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",
         (turn.call_id,)).fetchone()
     reset = human or paused or meta.get("mode") == "reset" or bool(meta.get("draft_ended"))
@@ -212,6 +212,21 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
                 goals["workflow"] = ["book", "completed"]
             else:
                 goals.pop("workflow")
+        # A goal describes the caller's question, never authority to act.
+        # The referenced receipt stays in bookings, and is checked at read time.
+        if booked and phase in (None,"done"):
+            goals["workflow"] = ["book","completed"]
+        elif not booked and goals.get("workflow")==["book","completed"]:
+            goals.pop("workflow")
+        if meta.get("withheld"):
+            set_fact("call.collection","restricted","withdrawn","caller")
+        if meta.get("correction"):
+            goals.pop(meta["correction"]["before"],None)
+        subjects = meta.get("topics") or []
+        if meta.get("mode")=="public" and len(subjects)==1 and not turn.interrupted:
+            set_fact("public.subject",subjects[0],"corrected" if meta.get("correction") else "selected","resolver")
+        else:
+            facts.pop("public.subject",None)
         for topic in meta.get("topics", []):
             if topic in goals and topic not in meta.get("open", []):
                 goals.pop(topic)

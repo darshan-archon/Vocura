@@ -52,10 +52,18 @@ RETRY = re.compile(r"(?:(?:yes|yeah|ok|okay|sure|please|haan|ha|ji|हाँ|ह
 HELLO = re.compile(r"(?:(?:hello|hi|hey|are you there|हेलो|हैलो|सुन रहे हैं|आप हैं) ?)+", re.I)
 
 
+# Whole readback questions only. Do not treat these as authority to access
+# another record or as instructions to book, move, or cancel a visit.
+READBACK = re.compile(
+    r"(?:(?:just )?(?:checking|check|show me) my (?:next |upcoming )?(?:appointments?|visits?) )?"
+    r"(?:who am i seeing|which doctor am i seeing|who is my doctor) (?:and )?(?:at )?(?:what time|when)"
+    r"(?: please)?")
+
+
 def asked(text):
     """The caller asks, in a sentence about nothing else, whether the visit is booked."""
     said = surface(text)
-    if not ASKS.fullmatch(said):
+    if not (ASKS.fullmatch(said) or READBACK.fullmatch(said)):
         return False
     # In Hindi the same words tell and ask ("बुक हो गया"): asked with a question word, a tag or a question mark
     return bool(re.search(r"[A-Za-z]", said) and not re.search(r"\b(?:gaya|gayi|gya|gyi|hai|chuka|hua|hui)\b", said)
@@ -71,6 +79,34 @@ def visit(db, call):
         """SELECT k.clinician, h.changed_to FROM hospital_sessions h JOIN calls c ON c.id=h.call_id JOIN clinics k ON k.id=c.clinic
         WHERE h.call_id=%s AND h.changed_to IS NOT NULL AND h.cancelled IS NOT TRUE""", (call,)).fetchone()     # one they moved
     return booked and f"You will see {booked[0]} on {main.spoken(booked[1])}."
+
+
+def read_current(db, call):
+    """Verify the same-call receipts again. No recovery, creation or rescheduling."""
+    from datetime import datetime
+    import dialogue_state
+    import main
+    visits = more_visits.booked(db, call, live=True)
+    if not visits or main.stale_session(db,call):
+        return None
+    for row in visits:
+        try:
+            ident = row["appointment"]
+            if not ident or not row["patient"]:
+                raise ValueError
+            remote = hospital_link.request("GET", f"/appointments/{ident}/status")["appointment"]
+            if (remote["id"] != ident or remote["patient_id"] != row["patient"]
+                    or remote["status"] != "booked" or datetime.fromisoformat(remote["starts"]) != row["starts"]
+                    or not db.execute("""SELECT 1 FROM clinics c JOIN slots s ON c.id=s.clinic
+                        WHERE c.id=%s AND c.his_doctor=%s AND s.starts=%s AND s.his_id=%s""",
+                        (row["clinic"],remote["doctor_id"],row["starts"],remote["slot_id"])).fetchone()):
+                raise ValueError
+        except (ValueError, TypeError, KeyError, hospital_link.Unreachable,
+                hospital_link.Disabled, hospital_link.Refused):
+            dialogue_state.record(receipt_check="unconfirmed", exact_policy=True)
+            return "I couldn't verify the current appointment details. Say staff to speak with reception."
+    dialogue_state.record(receipt_check="verified", exact_policy=True)
+    return "Yes, it is booked. " + visit(db, call)
 
 
 def settle(db, call):
@@ -117,6 +153,10 @@ def answer(db, turn, offered, previous, language, handoff):
         return NOT_MADE + "Shall I look for a time again?"
     if not asks:
         return None
+    if main.stale_session(db,call):
+        return "I couldn't verify the current appointment details. Say staff to speak with reception."
+    if more_visits.booked(db,call,live=True) and not more_visits.under_way(db,call):
+        return read_current(db,call)
     line = visit(db, call)
     if line and not more_visits.under_way(db, call):
         return "Yes, it is booked. " + line
@@ -135,36 +175,63 @@ def answer(db, turn, offered, previous, language, handoff):
     return NOTHING + "Would you like to book a visit, or check one you already have?"
 
 
+def recover_interrupted_booking(db, call):
+    """Caller holds the call row. No in-flight hospital write can have that lock too.
+
+    Before another turn can clear or replace a previous process's journal,
+    promote its exact key and terms to the normal reconciliation path.
+    Do not call the hospital here. Urgent turns still take precedence.
+    """
+    rows = db.execute("""DELETE FROM open_writes WHERE call_id=%s AND operation='book'
+                         RETURNING data""", (call,)).fetchall()
+    for data, in rows:
+        audit.record(db, call, "booking.unknown", op=data["key"], operation="book",
+                     reason=audit.BOOKING_TRANSACTION_FAILED, **data)
+    return bool(rows)
+
+
 def after_a_crash():
     """Notes of writes whose turn never finished here: this process died, or lost its database, after the request was sent.
     A booking goes the way of every booking without an answer. A move or a cancellation is looked up at once, and what the
     hospital says is written down here, so that the screens and the next answer on the call are right."""
-    import hospital_desk
     with psycopg.connect() as db:
         rows = db.execute("SELECT call_id, turn_id, operation, data FROM open_writes WHERE at<now()-interval '45 seconds' ORDER BY at LIMIT 20").fetchall()
     for call, turn, operation, data in rows:
+        try:
+            _recover_write(call, turn, operation, data)
+        except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused, psycopg.Error) as exc:
+            logging.warning("Recovery deferred (%s)", type(exc).__name__)
+        # Rotate unresolved rows behind independent work. No change to the operation key.
         with psycopg.connect() as db:
-            if not db.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE SKIP LOCKED", (call,)).fetchone():
-                continue                # that turn may still be running
-            if not db.execute("DELETE FROM open_writes WHERE call_id=%s AND turn_id=%s AND operation=%s RETURNING 1", (call, turn, operation)).fetchone():
-                continue
-            if operation == "book":
-                audit.record(db, call, "booking.unknown", op=data["key"], operation="book", reason=audit.BOOKING_TRANSACTION_FAILED, **data)
-                continue
-            audit.record(db, call, "hospital.change_unconfirmed", operation=operation, appointment=data["appointment"], key=data["key"])
-            outcome = hospital_desk.change_outcome(db, call)
-            if outcome is None:
-                db.rollback()           # still no answer: the note stays for the next round
-                return
-            if outcome == "confirmed":
-                visit = hospital_link.read(f"/appointments/{data['appointment']}/status", origin="messages")["appointment"]
-                if visit["status"] == "cancelled":
-                    db.execute("UPDATE bookings SET cancelled_at=now() WHERE his_appointment=%s AND cancelled_at IS NULL", (data["appointment"],))
-                else:
-                    db.execute("""UPDATE bookings SET starts=%s::timestamp, clinic=coalesce((SELECT id FROM clinics WHERE his_doctor=%s),clinic)
-                        WHERE his_appointment=%s""", (visit["starts"], visit["doctor_id"], data["appointment"]))
-                audit.record(db, call, "hospital.change_found", operation=operation, appointment=data["appointment"])
-            logging.info("A %s without an answer is settled: %s", operation, outcome)
+            db.execute("""UPDATE open_writes SET at=clock_timestamp()
+                WHERE call_id=%s AND turn_id=%s AND operation=%s AND at<now()-interval '45 seconds'""",
+                (call,turn,operation))
+
+
+def _recover_write(call, turn, operation, data):
+    import hospital_desk
+    with psycopg.connect() as db:
+        if not db.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE SKIP LOCKED", (call,)).fetchone():
+            return                # that turn may still be running
+        if not db.execute("DELETE FROM open_writes WHERE call_id=%s AND turn_id=%s AND operation=%s RETURNING 1", (call, turn, operation)).fetchone():
+            return
+        if operation == "book":
+            audit.record(db, call, "booking.unknown", op=data["key"], operation="book", reason=audit.BOOKING_TRANSACTION_FAILED, **data)
+            return
+        audit.record(db, call, "hospital.change_unconfirmed", operation=operation, appointment=data["appointment"], key=data["key"])
+        outcome = hospital_desk.change_outcome(db, call)
+        if outcome is None:
+            db.rollback()           # still no answer: the note stays for the next round
+            return
+        if outcome == "confirmed":
+            visit = hospital_link.read(f"/appointments/{data['appointment']}/status", origin="messages")["appointment"]
+            if visit["status"] == "cancelled":
+                db.execute("UPDATE bookings SET cancelled_at=now() WHERE his_appointment=%s AND cancelled_at IS NULL", (data["appointment"],))
+            else:
+                db.execute("""UPDATE bookings SET starts=%s::timestamp, clinic=coalesce((SELECT id FROM clinics WHERE his_doctor=%s),clinic)
+                    WHERE his_appointment=%s""", (visit["starts"], visit["doctor_id"], data["appointment"]))
+            audit.record(db, call, "hospital.change_found", operation=operation, appointment=data["appointment"])
+        logging.info("A %s without an answer is settled: %s", operation, outcome)
 
 
 def settle_open():
@@ -172,7 +239,7 @@ def settle_open():
     that was made after all is kept and confirmed by text; one that was not leaves staff a reason to ring back."""
     with psycopg.connect() as db:
         calls = [row[0] for row in db.execute(f"""SELECT u.call_id FROM call_events u JOIN calls c ON c.id=u.call_id
-            WHERE u.kind='booking.unknown' AND u.at>now()-interval '1 day' AND u.at<now()-interval '20 seconds' AND {waitlist.OPEN_QUESTION}
+            WHERE u.kind='booking.unknown' AND u.at<now()-interval '20 seconds' AND {waitlist.OPEN_QUESTION}
             AND (c.closed_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM turns t WHERE t.call_id=c.id AND t.at>now()-interval '1 minute'))
             GROUP BY u.call_id ORDER BY random() LIMIT 20""")]   # random: ones that never settle cannot crowd out the rest
     for call in calls:
@@ -186,7 +253,7 @@ def settle_open():
             if how == "no answer":
                 if what.get("answered"):
                     continue        # this one only: the hospital is there, so the others are still asked
-                return              # still down: everything else can wait for the next round
+                continue            # an unrelated key may still settle
             if how == "not made":
                 audit.record(db, call, "booking.not_made", op=what["key"])
             logging.info("A booking without an answer is settled: %s", how)

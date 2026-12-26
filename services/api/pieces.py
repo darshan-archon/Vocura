@@ -63,8 +63,15 @@ def health_part(text):
     front the model is sure that nothing is wrong (0.00), and without it that somebody needs help now (1.00)."""
     import turn_plan
     said = [part.strip() for part in turn_plan.SPLIT.split(text) if part and part.strip()]
-    about = lambda part: [i for i, word in enumerate(part.split()) if (HEALTH.search(surface(word)) or BODY.search(surface(word)))
-                          and not EXPECTING.search(surface(word))]
+    def about(part):
+        # In an explicit department title, "medicine" is not a drug exposure.
+        # Keep word offsets and every other possible health cue intact. This
+        # only affects the optional crop after both whole-utterance checks.
+        words = [surface(word) for word in part.split()]
+        return [i for i, word in enumerate(words)
+                if (HEALTH.search(word) or BODY.search(word)) and not EXPECTING.search(word)
+                and not (word == "medicine" and i and words[i-1] in {"general","internal"}
+                         and words[i+1:i+2] in (["clinic"],["department"],["appointment"]))]
     kept = [part for part in said if about(part)]
     if not kept:
         return ""

@@ -71,6 +71,8 @@ def recent(db, call):
     # Stay on this call. Deliberately exclude said, reply, credential values,
     # dates, patient rows and arbitrary free text from the prompt.
     rows = db.execute("""SELECT dialogue FROM turns WHERE call_id=%s
+                         AND NOT coalesce((dialogue->>'late')::boolean,false)
+                         AND coalesce(dialogue->>'playback','') NOT IN ('suppressed','interrupted','substituted')
                          ORDER BY at DESC LIMIT 12""", (call,)).fetchall()
     return [row[0] or {} for row in rows]
 
@@ -93,10 +95,14 @@ def project(rows):
             "exploring": bool(snapshot().get("exploring")), "expects": latest.get("expects")}
 
 
-def last_mode(db, call):
-    row = db.execute("""SELECT dialogue->>'mode' FROM turns WHERE call_id=%s
+def last_delivery(db, call):
+    row = db.execute("""SELECT dialogue->>'mode',dialogue->>'provider' FROM turns WHERE call_id=%s
                         ORDER BY at DESC LIMIT 1""", (call,)).fetchone()
-    return row[0] if row else None
+    return row or (None, None)
+
+
+def last_mode(db, call):
+    return last_delivery(db, call)[0]
 
 
 def ordinary(mode):

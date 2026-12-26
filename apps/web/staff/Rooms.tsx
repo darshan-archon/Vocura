@@ -54,10 +54,10 @@ export default function Rooms({book, next, open, go}: {book: DayBook, next?: num
   open: (patient: number) => void, go: (view: string, query?: string) => void}) {
   const doctors = book.doctors.filter(d => d.slots.length)
   if (!doctors.length) return <Empty icon="cal" title="No clinics on this day">The hospital has no outpatient sessions on this date.</Empty>
-  return <ul className={'rooms' + (next ? '' : ' whole')}>{doctors.map(d => <Room key={d.id} doctor={d} now={book.now} next={next} open={open} go={go}/>)}</ul>
+  return <ul className={'rooms' + (next ? '' : ' whole')}>{doctors.map(d => <Room key={d.id} doctor={d} day={book.day} now={book.now} next={next} open={open} go={go}/>)}</ul>
 }
 
-function Room({doctor, now, next, open, go}: {doctor: Doctor, now: string, next?: number,
+function Room({doctor, day, now, next, open, go}: {doctor: Doctor, day: string, now: string, next?: number,
   open: (patient: number) => void, go: (view: string, query?: string) => void}) {
   const rows = dayRows(doctor, now)
   const visits = rows.filter(row => row.kind === 'visit')
@@ -67,7 +67,7 @@ function Room({doctor, now, next, open, go}: {doctor: Doctor, now: string, next?
   const away = !visits.length && rows.length > 0 && rows.every(row => row.kind === 'away')
   const shown = next ? left.slice(0, next) : rows
   return <li className={'room ' + deptClass(doctor.department_code)}>
-    <button className="room-who" onClick={() => go('departments', 'doctor=' + doctor.id)} title={'Open ' + doctor.name + '’s day'}>
+    <button className="room-who" onClick={() => go('departments', 'doctor=' + doctor.id + '&day=' + day)} title={'Open ' + doctor.name + '’s day'}>
       <span className="room-icon" aria-hidden="true"><Icon name={DEPT_ICON[doctor.department_code] ?? 'stetho'}/></span>
       <span><b>{doctor.name}</b><small>{doctor.department}, <span className="nb">room {doctor.room}</span></small></span>
     </button>

@@ -14,6 +14,14 @@ def valid_key(key):
             and not any(c.isspace() or c in "$%{}\"'" for c in key))
 
 
+class Transcript(str):
+    """Retain the language hint on this result only, without changing the text API."""
+    def __new__(cls,text,language):
+        result=super().__new__(cls,text)
+        result.language_hint=language
+        return result
+
+
 class Rejected(RuntimeError):
     def __init__(self, status):
         self.status = status
@@ -45,9 +53,13 @@ def transcribe(key, pcm, *, timeout=35, language_code="hi-IN"):
         response = conn.getresponse()
         if response.status != 200:
             raise Rejected(response.status)
-        transcript = json.loads(response.read(256 * 1024))["transcript"]
+        data=json.loads(response.read(256 * 1024))
+        transcript=data["transcript"]
         if not isinstance(transcript, str):
             raise ValueError("Invalid transcript")
+        detected=data.get("language_code")
+        if language_code=="unknown" and isinstance(detected,str):
+            return Transcript(transcript,detected.lower().split("-")[0])
         return transcript
     finally:
         conn.close()

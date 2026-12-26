@@ -496,6 +496,15 @@ def pending_change(db, call):
         AND stage IN ('move','cancel')""", (call,)).fetchone())
 
 
+# Full first-person questions only. Additional words, symptoms, other
+# patients and change instructions require ordinary free-speech screening.
+SCHEDULE_QUERY = re.compile(
+    r"(?:(?:meri|mera) )?(?:agli |agla |next )?(?:appointment|booking|visit) "
+    r"(?:(?:ka |ki )?(?:time|samay|date|timing) )?"
+    r"(?:(?:check karna (?:tha|hai)|pata karna (?:tha|hai)|bata (?:do|dijiye))"
+    r"(?: kab hai| kitne baje hai)?|kab hai|kitne baje hai)")
+
+
 def purpose_of(words):
     if re.match(r"(?:where|how do i get|which floor|which counter)\b", words) or re.search(r"कहाँ|कहां|किधर", words):
         return None  # directions ("where do I pay my bill") are for the hospital guide
@@ -503,7 +512,7 @@ def purpose_of(words):
         return "cancel"
     if RESCHEDULE.search(words):
         return "reschedule"
-    if CHECK.search(words):
+    if CHECK.search(words) or SCHEDULE_QUERY.fullmatch(words):
         return "check"
     if QUEUE.search(words):
         return "queue"
@@ -1501,7 +1510,9 @@ def change_outcome(db, call):
         hospital_link.request("GET", f"/appointments/{row[0]['appointment']}/receipt/{action}", key=row[0]["key"])
         return "confirmed"
     except hospital_link.Refused as refused:       # made, and changed again since, is still made
-        return "confirmed" if refused.error == "appointment_changed" else "rejected"
+        if refused.error == "appointment_changed":
+            return "confirmed"  # historical receipt, recover the actual current state separately
+        return "rejected" if refused.error in ("slot_taken", "invalid_request") else None
     except (hospital_link.Unreachable, hospital_link.Disabled):
         return None
 

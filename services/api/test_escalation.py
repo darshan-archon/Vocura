@@ -7,6 +7,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 from fastapi.testclient import TestClient
+from synthetic_media import SpokenClient
 
 from main import app
 import model_gate
@@ -20,7 +21,7 @@ class ReceptionApiCase(unittest.TestCase):
             db.execute("CREATE SCHEMA " + cls.schema)
         cls.addClassCleanup(cls.drop_schema)
         cls.enterClassContext(patch.dict(os.environ, PGOPTIONS="-c search_path=" + cls.schema))
-        cls.client = cls.enterClassContext(TestClient(app))
+        cls.client = cls.enterClassContext(SpokenClient(app))
 
     @classmethod
     def drop_schema(cls):

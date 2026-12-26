@@ -192,7 +192,8 @@ DECLINE = re.compile(
     rf"(?: want to| wanna| like to)? (?:give|share|say|tell|provide|disclose)(?: you)?(?: {FIELD})?(?: over (?:a|the) (?:phone|call))?|"
     rf"(?:please )?(?:stop asking(?: me)?(?: for {FIELD})?|don't ask(?: me)?(?: for {FIELD})?)|"
     rf"(?:i'm|im|i am) (?:not comfortable|uncomfortable) (?:sharing|giving)(?: {FIELD})?|"
-    r"(?:(?:main|mujhe) )?(?:apna |mera )?(?:mobile |phone )?number (?:nahi|nahin|nhi) (?:dena|dunga|dungi)(?: chahta| chahti)?|"
+    r"(?:(?:nahi|nahin|nhi) )?(?:(?:main|mujhe) )?(?:apna |mera )?(?:mobile |phone )?number (?:nahi|nahin|nhi) "
+    r"(?:dena|dunga|dungi|bataunga|bataungi)(?: chahta| chahti)?(?: (?:please )?(?:dobara |phir )?mat (?:puchna|poochna|poochiye))?|"
     r"(?:nahi|nahin|nhi) dena (?:mujhe )?(?:apna |mera )?number|"
     r"(?:(?:मैं|मुझे) )?(?:अपना |मेरा )?(?:फोन |मोबाइल )?(?:नंबर|नम्बर|नाम) नहीं (?:देना|दूंगा|दूंगी)(?: चाहता| चाहती| है)?")
 BEFORE = r"(?:(?:actually|please|hey|okay|well|first|before (?:booking|that|we book|we continue)) )*"
@@ -211,7 +212,7 @@ STOP = re.compile(r"(?:please )?(?:(?:(?:never mind|nevermind|actually) )?(?:let
                   r"(?:please )?don't register me|बुकिंग नहीं करनी|रहने दो)")
 RESTART = re.compile(r"(?:(?:can we|please|let's|lets) )?(?:start (?:again|over|from scratch)|restart(?: the process)?|फिर से शुरू करो)")
 HELP = re.compile(r"what (?:else )?can (?:you|u) (?:actually )?(?:do|help (?:me )?with)(?: for me)?|"
-                  r"(?:और )?क्या कर सकते हो|what can i ask you(?: instead)?")
+                  r"(?:और )?क्या (?:क्या )?कर सक(?:ते|ती) (?:हो|हैं)|what can i ask you(?: instead)?")
 ASK = re.compile(r"(?:(?:can|could|may) i (?:just )?ask (?:you )?(?:a question|something(?: else)?)|"
                  r"i (?:need|want) (?:help with|to ask) something else|मुझे बस जानकारी चाहिए)")
 SIMPLE = re.compile(r"(?:can you |could you |please )?(?:say|explain|put) (?:that|it|this)"
@@ -584,7 +585,7 @@ def stop_draft(db, call, ctx, *, declined=False):
     purpose = "declined_book" if declined and ctx.purpose == "book" else "declined" if declined else "stopped"
     db.execute("""UPDATE hospital_sessions SET stage='done', purpose=%s, request=NULL,
         target=NULL, new_slot=NULL, phone=NULL, name=NULL, candidates=NULL, patient=NULL,
-        born=NULL, code_digest=NULL, code_until=NULL, updated_at=now()
+        born=NULL, born_part=NULL, code_digest=NULL, code_until=NULL, updated_at=now()
         WHERE call_id=%s AND stage=ANY(%s)""", (purpose, call, list(FIELDS)))
     db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,wants_day=NULL
         WHERE id=%s""", (call,))
@@ -670,7 +671,7 @@ def response(db, turn, ctx, move, previous, handoff):
         if ctx.suspended:
             state.aside("resume", mode="permission")
             state.record(expects="resume_consent")
-            return say("limit" if ctx.purpose == "book" else "private", "ask")
+            return say("limit" if ctx.purpose in {"book", "declined_book"} else "private", "ask")
         if ctx.active:
             prompt = hospital_desk.REASK[ctx.field]
             if ctx.partial:

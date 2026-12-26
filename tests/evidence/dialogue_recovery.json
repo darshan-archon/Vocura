@@ -1,0 +1,23 @@
+{
+  "english": [
+    "Could you help me arrange a doctor's visit for next week?",
+    "Is it okay if I write the number instead of reading it out?",
+    "I mean can I enter my phone number in this chat?",
+    "No, that was a mistake. I'm fine. Please go back to reception.",
+    "That was a misunderstanding."
+  ],
+  "hindi": [
+    "मैं कल डॉक्टर से मिलना चाहती हूँ",
+    "पहले ये बताइए कि क्या मैं अपना फ़ोन नंबर यही लिख सकती हूँ",
+    "पर अभी मैं अपना नंबर नहीं देना चाहती",
+    "अच्छा तो कैंटीन कहां है और कब खुलती है",
+    "और फ़ार्मेसी कहाँ मिलेगी"
+  ],
+  "hinglish": [
+    "हेलो मुझे टुमारो के लिए एक अपॉइंटमेंट चाहिए",
+    "मैं ऑफ़िस में हूं मोबाइल नंबर चैट में टाइप कर सकती हू क्या",
+    "नहीं अभी नहीं पहले बताओ ओपीडी की फ़ीस कितनी है",
+    "पेमेंट यूपीआई से कर सकते हैं ना",
+    "थैंक यू अभी बुक इन नहीं करनी है"
+  ]
+}

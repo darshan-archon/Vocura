@@ -145,10 +145,23 @@ def run(api, schema, rows):
     def new_call():
         return client("POST", "/api/calls")["call"]
 
+    requests = {}
+    def payload(call, text, key):
+        # Replay the original receipt exactly. This is simulated completed
+        # playout, never an assertion about a real participant hearing it.
+        if (call,key) not in requests:
+            data = dict(call_id=call,turn_id=str(key),text=text,owner_epoch=0)
+            if text == "yes confirm":
+                offer_id = next(prev for c,prev,_,_ in reversed(sent) if c==call)
+                data["heard"] = dict(turn_id=str(offer_id),phase="completed",after_playout=True)
+            requests[call,key] = data
+        assert requests[call,key]["text"] == text
+        return requests[call,key]
+
     def say(call, text, key=None, record=True):
         key = key or uuid4()
         reply = client("POST", "/internal/turn", headers=TOKEN,
-                       json={"call_id": call, "turn_id": str(key), "text": text})["reply"]
+                       json=payload(call, text, key))["reply"]
         if record:
             sent.append((call, key, text, reply))
         return reply
@@ -205,7 +218,7 @@ def run(api, schema, rows):
     def confirm():
         try:
             lost["response"] = httpx.post(api.url + "/internal/turn", headers=TOKEN, timeout=60,
-                                          json={"call_id": pending, "turn_id": str(key), "text": "yes confirm"})
+                                          json=payload(pending, "yes confirm", key))
         except httpx.HTTPError as error:
             lost["error"] = type(error).__name__
 

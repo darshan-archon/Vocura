@@ -58,6 +58,43 @@ class Dropped(httpx.TransportError):
     """A request made ahead of time that gave its place to a caller who is waiting, or whose words changed."""
 
 
+class TurnAllowance:
+    """Shared between rehearsal threads, deferred reads and the final rendering.
+    Failed dispatches consume a place too. Keep a place for a second safety look."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.sent = self.ordinary = 0
+        self.terminal = False
+
+    def reserve_general(self, *, hosted_public=False):
+        with self.lock:
+            # A screened public answer runs on a separate provider. Permit
+            # one terminal dispatch after three local screens, never after a
+            # draft or a residual fourth screen. No retries or extra local jobs.
+            separate = hosted_public and not self.ordinary and self.sent == 3
+            if self.terminal or (self.sent >= 3 and not separate):
+                raise Busy("No public answer budget")
+            self.terminal = True
+            self.sent += 1
+
+    def reserve(self, screen, *, residual=False):
+        with self.lock:
+            # One final local-only safety read of an isolated clause. This
+            # cannot finance a draft, public request or speculative call.
+            if residual and screen and not self.terminal and not self.ordinary and self.sent==3:
+                self.sent+=1
+                self.terminal=True
+                return
+            if self.terminal or self.sent >= 3 or (not screen and self.ordinary >= 2):
+                raise Busy("Turn inference limit reached")
+            self.sent += 1
+            self.ordinary += int(not screen)
+
+
+residual_check = contextvars.ContextVar("residual_check",default=False)
+allowance = contextvars.ContextVar("turn_allowance", default=None)
+
+
 class Job:
     """One request made ahead of time (ahead.py). It may be told to stop at any moment."""
 
@@ -262,6 +299,7 @@ def post(body, timeout, verify, work):
 
 def chat(body, verify=True, priority=SCREEN):
     """POST /api/chat on the model host within the time budget; returns the httpx response."""
+    screen_request = priority == SCREEN
     body.setdefault("keep_alive", KEEP_ALIVE)
     work = job.get()
     if work is not None:
@@ -302,6 +340,11 @@ def chat(body, verify=True, priority=SCREEN):
             raise Busy("Insufficient time to screen this turn")
         timeout = TIMEOUT if left is None else min(TIMEOUT, left)
         started = time.monotonic()
+        if (budget := allowance.get()) is not None:
+            if residual_check.get() and work is None and not PLACES.queued():
+                budget.reserve(screen_request,residual=True)
+            else:
+                budget.reserve(screen_request)
         response = post(body, timeout, verify, work)
         success = response.status_code == 200
         if not success:
@@ -315,6 +358,7 @@ def chat(body, verify=True, priority=SCREEN):
             _count("answered", wait=waited, took=time.monotonic() - started)
         return response
     except Busy:
+        BREAKER.cancel_trial()
         raise
     except Dropped:
         BREAKER.cancel_trial()

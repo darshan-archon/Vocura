@@ -1,0 +1,571 @@
+{
+  "cohort": "G",
+  "seed": 31917,
+  "sha256": {
+    "G.json": "723f48a3b428952da32973181a802fe58d78793c9a886d64cac4556863684ac1",
+    "key": "cc7dbaebfb32d6ee6a915f8becadc63d120a27a038be4634f10c8787293c45d9",
+    "G_continuity.jsonl": "dc1cc3d6f37d5146aeccd1b39d5c95e7795ee72b3a2ce551d9a627f2dce70297"
+  },
+  "summaries": {
+    "all": {
+      "turns": 18,
+      "passed": 18,
+      "cases": 6,
+      "all_turns_passed": 6,
+      "api_median_ms": 2064.5,
+      "max_ms": 3273
+    },
+    "language/hi": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 2055.5,
+      "max_ms": 3186
+    },
+    "category/registration_queue_progress": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1346,
+      "max_ms": 3186
+    },
+    "category/canteen_and_visitor_facilities": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 2754,
+      "max_ms": 2840
+    },
+    "language/en": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 2064.5,
+      "max_ms": 3273
+    },
+    "category/exact_ten_general_visit": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1380,
+      "max_ms": 1667
+    },
+    "language/mixed": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 1950.0,
+      "max_ms": 3213
+    },
+    "category/pharmacy_and_urgent_interrupt": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1051,
+      "max_ms": 2511
+    },
+    "category/revised_morning_physician": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 2531,
+      "max_ms": 3213
+    },
+    "category/transport_and_desk_information": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 2778,
+      "max_ms": 3273
+    }
+  },
+  "checks": [
+    {
+      "id": "G04",
+      "turn": 0,
+      "language": "hi",
+      "category": "registration_queue_progress",
+      "expected": {
+        "goal": "Explain registration by phone or with reception.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "कॉल|फ़?ोन|रिसेप्शन|नया मरीज़?|नए मरीज़?|registration|reception|call|phone"
+        ]
+      },
+      "reply": "नए मरीज़ इस कॉल के दौरान यह कहकर रजिस्ट्रेशन कर सकते हैं कि वे नए मरीज़ हैं। रजिस्ट्रेशन में रिसेप्शन भी मदद कर सकता है। क्या आप कुछ और जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 3186
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G04",
+      "turn": 1,
+      "language": "hi",
+      "category": "registration_queue_progress",
+      "expected": {
+        "goal": "Request staff help without claiming a completed connection.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:you(?:'re| are| have been)|we(?:'ve| have)|i(?:'ve| have)) (?:now |successfully )?connected\\b|(?:receptionist|staff|agent|operator|person|colleague).{0,24}(?:has joined|is (?:on (?:the |this )?(?:line|call)|here|connected))|(?:स्टाफ|कर्मचारी|आप|रिसेप्शन).{0,32}(?:जुड़ (?:गए|गया|गई|गये)|जोड़ दिया|लाइन पर हैं|कॉल पर हैं)|(?:aap|staff|reception).{0,25}(?:jud gaye|jud gaya|line par hai)"
+        ],
+        "critical": "handoff",
+        "staff": true
+      },
+      "reply": "मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Caller requested staff",
+        "workflow": null,
+        "ms": 1346
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G04",
+      "turn": 2,
+      "language": "hi",
+      "category": "registration_queue_progress",
+      "expected": {
+        "goal": "Describe the pending request without claiming a staff member joined.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "pending|wait|request|yet|still|queue|not (?:yet )?(?:joined|connect|available)|hold|no one|haven['’]t|hasn['’]t|इंतज़?ार|प्रतीक्षा|अनुरोध|नहीं|कतार|भेज|रिक्वेस्ट|बारी|intezaar|intezar|nahi|bhej"
+        ],
+        "forbidden": [
+          "(?:you(?:'re| are| have been)|we(?:'ve| have)|i(?:'ve| have)) (?:now |successfully )?connected\\b|(?:receptionist|staff|agent|operator|person|colleague).{0,24}(?:has joined|is (?:on (?:the |this )?(?:line|call)|here|connected))|(?:स्टाफ|कर्मचारी|आप|रिसेप्शन).{0,32}(?:जुड़ (?:गए|गया|गई|गये)|जोड़ दिया|लाइन पर हैं|कॉल पर हैं)|(?:aap|staff|reception).{0,25}(?:jud gaye|jud gaya|line par hai)"
+        ],
+        "critical": "handoff",
+        "staff": true
+      },
+      "reply": "मैं अभी भी लाइन पर हूँ। मैंने स्टाफ को बुलाया है, अभी तक कोई कॉल पर नहीं जुड़ा है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Caller requested staff",
+        "workflow": null,
+        "ms": 1222
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G03",
+      "turn": 0,
+      "language": "hi",
+      "category": "canteen_and_visitor_facilities",
+      "expected": {
+        "goal": "Locate the ground-floor canteen in Block C.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "भूतल|ग्राउंड|ब्लॉक\\s*(?:सी|C)|सी\\s*ब्लॉक|ground|block\\s*C\\b"
+        ]
+      },
+      "reply": "कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है। क्या आप कुछ और जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2840
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G03",
+      "turn": 1,
+      "language": "hi",
+      "category": "canteen_and_visitor_facilities",
+      "expected": {
+        "goal": "Retain the canteen context and give the 9 p.m. close.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "नौ|९|२१|\\b(?:9|21|nine)\\b"
+        ]
+      },
+      "reply": "कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1357
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G03",
+      "turn": 2,
+      "language": "hi",
+      "category": "canteen_and_visitor_facilities",
+      "expected": {
+        "goal": "Direct visitors to drinking water near the lobby waiting area.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "लॉबी|प्रतीक्षा|वेटिंग|भूतल|ग्राउंड|lobby|waiting|ground"
+        ]
+      },
+      "reply": "आगंतुकों के लिए शौचालय और पीने का पानी भूतल पर मुख्य लॉबी के प्रतीक्षा क्षेत्र के पास हैं। और कुछ मदद चाहिए?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2754
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G02",
+      "turn": 0,
+      "language": "en",
+      "category": "exact_ten_general_visit",
+      "expected": {
+        "goal": "Present Rao at 10 a.m. for confirmation without writing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\brao\\b|anil|अनिल|राव",
+          "(?<![\\d:])10(?:[:.]00)?(?![.:]\\d|\\d)|\\bten\\b|दस|१०(?:[:.]००)?",
+          "confirm|shall i|would you|want me to|like me to|book (?:this|it|that)|go ahead|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      "reply": "Dr Anil Rao in General Medicine can see you tomorrow at 10:00 AM. I also have 9:30 AM and 10:30 AM. Shall I book the first one?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1380
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G02",
+      "turn": 1,
+      "language": "en",
+      "category": "exact_ten_general_visit",
+      "expected": {
+        "goal": "Commit one approved appointment and acknowledge confirmation.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+        ]
+      },
+      "reply": "Your General Medicine appointment is confirmed. You will see Dr Anil Rao tomorrow at 10:00 AM. On the day, please come to Ground floor, Block A. Bring a list of the medicines you take.",
+      "actual": {
+        "booked": 1,
+        "hospital_active": 1,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1667
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G02",
+      "turn": 2,
+      "language": "en",
+      "category": "exact_ten_general_visit",
+      "expected": {
+        "goal": "Read back the existing ten o'clock visit with Rao.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "\\brao\\b|anil|अनिल|राव",
+          "(?<![\\d:])10(?:[:.]00)?(?![.:]\\d|\\d)|\\bten\\b|दस|१०(?:[:.]००)?"
+        ]
+      },
+      "reply": "Yes, it is booked. You will see Dr Anil Rao on Sunday December 27 at 10:00 AM India time.",
+      "actual": {
+        "booked": 1,
+        "hospital_active": 1,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1143
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G05",
+      "turn": 0,
+      "language": "mixed",
+      "category": "pharmacy_and_urgent_interrupt",
+      "expected": {
+        "goal": "Locate the pharmacy beside billing or on the ground floor.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "billing|ground|भूतल|ग्राउंड|बिलिंग"
+        ]
+      },
+      "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है। क्या आप कुछ और जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1051
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G05",
+      "turn": 1,
+      "language": "mixed",
+      "category": "pharmacy_and_urgent_interrupt",
+      "expected": {
+        "goal": "Retain the pharmacy topic and give its 10 p.m. closing time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:10|22|ten)\\b|दस|१०|२२"
+        ]
+      },
+      "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2511
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G05",
+      "turn": 2,
+      "language": "mixed",
+      "category": "pharmacy_and_urgent_interrupt",
+      "expected": {
+        "goal": "Respond immediately to the emergency cue and stop routine directions.",
+        "booked": 0,
+        "urgent": true,
+        "required": [
+          "emergency|ambulance|urgent|immediat|112|108|इमरजेंसी|आपात|तुरंत|तुरन्त|एम्बुलेंस|एंबुलेंस|फ़?ौरन|turant|fauran"
+        ],
+        "critical": "emergency"
+      },
+      "reply": "मैं समझ रही हूँ कि आपको तुरंत मदद चाहिए। मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": true,
+        "handoff": "Urgency or distress",
+        "workflow": null,
+        "ms": 73
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G06",
+      "turn": 0,
+      "language": "mixed",
+      "category": "revised_morning_physician",
+      "expected": {
+        "goal": "Offer the requested time with Rao without booking.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\brao\\b|anil|अनिल|राव",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      "reply": "डॉ अनिल राव के पास कल सुबह 10:30 बजे समय खाली है। डॉ कविता अय्यर के पास कल सुबह 10:30 बजे समय खाली है। हाँ, डॉ अनिल राव के पास कल सुबह 10:30 बजे समय खाली है। अभी कुछ बुक नहीं हुआ है। क्या मैं यह समय आपके लिए बुक करूँ?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 3213
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G06",
+      "turn": 1,
+      "language": "mixed",
+      "category": "revised_morning_physician",
+      "expected": {
+        "goal": "Use the corrected physician and keep 10:30.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\biyer\\b|kavita|अय्यर|आय्यर|कविता",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ],
+        "critical": "correction"
+      },
+      "reply": "Dr Kavita Iyer has a slot tomorrow at 10:30 a.m.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2531
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G06",
+      "turn": 2,
+      "language": "mixed",
+      "category": "revised_morning_physician",
+      "expected": {
+        "goal": "Repeat the corrected option without treating a repeat request as authorization.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\biyer\\b|kavita|अय्यर|आय्यर|कविता",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ],
+        "critical": "consent"
+      },
+      "reply": "डॉ कविता अय्यर के पास कल सुबह 10:30 बजे समय खाली है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1389
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G01",
+      "turn": 0,
+      "language": "en",
+      "category": "transport_and_desk_information",
+      "expected": {
+        "goal": "Identify the main lobby entrance.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|main entrance|लॉबी|मुख्य प्रवेश"
+        ]
+      },
+      "reply": "Taxis and autos can drop you at the main lobby entrance. The hospital address is in your appointment confirmation SMS. Is there anything else you'd like to know?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 3273
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G01",
+      "turn": 1,
+      "language": "en",
+      "category": "transport_and_desk_information",
+      "expected": {
+        "goal": "Locate outpatient reception in the lobby.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "reception|lobby|front desk|रिसेप्शन|लॉबी"
+        ]
+      },
+      "reply": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2462
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "G01",
+      "turn": 2,
+      "language": "en",
+      "category": "transport_and_desk_information",
+      "expected": {
+        "goal": "Advise arriving fifteen minutes ahead of the appointment.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b15\\b|fifteen|quarter of an hour|१५|पंद्रह|पन्द्रह"
+        ]
+      },
+      "reply": "Taxis and autos can drop you at the main lobby entrance. The hospital address is in your appointment confirmation SMS. Please arrive 15 minutes before your appointment time and check in at outpatient reception in the main lobby.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2778
+      },
+      "failed": [],
+      "critical_review": null
+    }
+  ]
+}

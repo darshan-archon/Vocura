@@ -38,18 +38,20 @@ async def read_late(client, unread, headers):
             data = reply_data(response) if response.status_code == 200 else {}
         except ValueError:
             data = {}
-        logging.info("Late words read (HTTP %d, %s)", response.status_code, said["turn_id"])
+        logging.info("Late words read (HTTP %d)", response.status_code)
         if data.get("triage") and data["reply"] and urgent is None:
             urgent = data["reply"]
     return urgent
 
 
-async def _recover(client, call_id, turn_id, headers, hindi, voice):
+async def _recover(client, call_id, turn_id, headers, hindi, voice, epoch=None):
     """Read only the original outcome. Never infer a booking or a successful handoff."""
     try:
         async with asyncio.timeout(LOOKUP_SECONDS):
             response = await client.get(f"http://api:8000/internal/calls/{call_id}/outcome",
-                                        params={"turn_id": turn_id, **({"voice": "true"} if voice else {})}, headers=headers, timeout=LOOKUP_SECONDS)
+                                        params={"turn_id": turn_id, **({"voice": "true"} if voice else {}),
+                                                **({"owner_epoch":epoch} if epoch is not None else {})},
+                                        headers=headers, timeout=LOOKUP_SECONDS)
             response.raise_for_status()
             data = reply_data(response)
             if data.get("status") not in ("succeeded", "failed", "none", "pending", "unknown"):
@@ -100,7 +102,7 @@ async def deliver_turn(client, body, headers, hindi, interrupted, on_result=None
     if interrupted():
         return "", None
     logging.warning("Checking voice turn outcome after uncertain delivery")
-    data = await _recover(client, body["call_id"], body["turn_id"], headers, hindi, body.get("bilingual") is True)
+    data = await _recover(client, body["call_id"], body["turn_id"], headers, hindi, body.get("bilingual") is True, body.get("owner_epoch"))
     if interrupted():
         return "", None
     # Older servers, unknown outcomes and unconfirmed writes have no

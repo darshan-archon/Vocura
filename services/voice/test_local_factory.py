@@ -18,6 +18,10 @@ class PreloadedModelTests(unittest.TestCase):
         for stt_, tts_ in (first, second):
             self.assertIs(stt_.decoder, decoder)
             self.assertIs(tts_.voices, voices)
+            for mode in ("local","hybrid"):
+                self.assertFalse(worker.streaming_controls(mode,tts_))
+            self.assertFalse(worker.streaming_controls("sarvam",tts_))
+            self.assertTrue(worker.streaming_controls("sarvam",mock.Mock(voices=voices,ears=object())))
         self.assertEqual((first[0].language, first[1].language), ("hi", "hi"))
         self.assertEqual((second[0].language, second[1].language), ("en", "en"))
         self.assertFalse(first[0].capabilities.interim_results)
@@ -140,6 +144,57 @@ class PreloadedModelTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"STT_PROVIDER": "sarvam", "SARVAM_API_KEY": "dummy", "VOCURA_AUDIO_CHECKS": "0"}):
             worker.prewarm(Proc)
         self.assertEqual(Proc.userdata, {})
+
+
+class SpeechWindowTests(unittest.TestCase):
+    def test_features_are_turn_and_padding_specific(self):
+        from unittest.mock import Mock
+        from local_speech import TurnFeatures
+        import numpy as np
+        x = np.ones(16000)
+        extract = Mock(sampling_rate=16000)
+        features = object()
+        view = TurnFeatures(extract, x, features)
+        self.assertEqual(view.sampling_rate, 16000)
+        self.assertIs(view(x, chunk_length=None), features)
+        extract.assert_not_called()
+        self.assertIsNot(view(x.copy()), features)
+        self.assertIsNot(view(x, chunk_length=10), features)
+        self.assertEqual(extract.call_count, 2)
+
+    def test_boundaries_are_lossless(self):
+        import numpy as np
+        from local_speech import speech_windows
+        for n in (16000,176000,176001,377777,960000):
+            x=np.arange(n,dtype=np.int16)
+            windows=list(speech_windows(x))
+            self.assertTrue(all(16000<=len(w)<=112000 for w in windows))
+            np.testing.assert_array_equal(np.concatenate(windows),x)
+
+    def test_quiet_gap(self):
+        import numpy as np
+        from local_speech import speech_windows
+        x=np.ones(220000)
+        x[90000:94400]=0
+        self.assertIn(len(next(speech_windows(x))),range(90000,94400))
+
+    def test_private_or_secondary_audio_never_uses_windows(self):
+        import local_speech
+        from livekit import rtc
+        frame=rtc.AudioFrame(bytes(12*32000),16000,1,12*16000)
+        class FakeHindi:
+            def transcribe(self,audio):
+                return "नमस्ते"
+        with mock.patch.dict(os.environ,VOCURA_LONG_MIXED="1"), mock.patch.object(
+                local_speech,"IndicHindi",FakeHindi), mock.patch.object(
+                local_speech,"speech_windows",side_effect=AssertionError("unexpected split")):
+            rec=local_speech.LocalRecognizer("hi-IN",{"hi":FakeHindi(),"mix":None})
+            rec.collecting_digits=lambda:True
+            rec.decode(frame,detect_hindi=True)
+            rec.collecting_digits=lambda:False
+            rec.allow_mixed=lambda:False
+            rec.decode(frame,detect_hindi=True)
+            rec.decode(frame,detect_hindi=True,secondary=True)
 
 
 if __name__ == "__main__":

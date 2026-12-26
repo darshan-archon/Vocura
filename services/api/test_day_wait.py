@@ -140,6 +140,12 @@ class LostAnswerTests(ConnectedCase):
     """The hospital moves the visit, but its answer never arrives. Its own hospital, so the days are free again."""
     fill, wanted_day, ask_and_book, request = (getattr(DayWaitTests, name) for name in ("fill", "wanted_day", "ask_and_book", "request"))
 
+    def setUp(self):
+        super().setUp()
+        # These tests inject failure on one exact dispatch and drive match
+        # manually. A background pass must not consume either opening.
+        self.enterContext(patch.object(day_wait, "step", return_value=0))
+
     def moves(self):
         return sum(m == {"patient_id": self.patient, "kind": "waitlist"} for m in self.hospital.messages)
 
@@ -163,6 +169,35 @@ class LostAnswerTests(ConnectedCase):
         self.assertEqual(self.request(number), ("moved", self.hospital.slots[first]["starts"]))
         self.assertEqual(self.db.execute("SELECT starts FROM bookings WHERE his_appointment=%s", (appointment,)).fetchone()[0],
                          self.hospital.slots[first]["starts"])
+
+    def test_unconfirmed_move_stays_pending_during_staff_removal(self):
+        day = self.wanted_day(1)
+        taken = self.fill(day)
+        number, appointment, _ = self.ask_and_book(day)
+        self.hospital.cancel(taken[0], None)
+        hospital_link.step()
+        self.hospital.timeout_after_write = True
+        try:
+            with self.assertRaises(hospital_link.Unreachable):
+                day_wait.match(self.db)
+        finally:
+            self.hospital.timeout_after_write = False
+        plan = lambda: self.db.execute("SELECT status,to_slot,tries FROM day_requests WHERE id=%s",
+                                       (number,)).fetchone()
+        before = plan()
+        self.assertIsNotNone(before[1])
+        with patch.object(day_wait,"was_made",return_value=None), self.assertRaises(hospital_link.Unreachable):
+            with self.db.transaction():
+                day_wait.take_off(self.db,number,"synthetic")
+        self.assertEqual(plan(),before)
+        with self.assertRaises(hospital_link.Unreachable), self.db.transaction():
+            self.db.execute("UPDATE slots SET his_id=NULL WHERE his_id=%s",(before[1],))
+            day_wait.take_off(self.db,number,"synthetic")
+        self.assertEqual(plan(),before)
+        with self.db.transaction():
+            self.assertFalse(day_wait.take_off(self.db,number,"synthetic"))
+        self.assertEqual(plan()[0],"moved")
+        self.assertEqual(self.hospital.appointments[appointment]["slot_id"],before[1])
 
     def test_one_lost_answer_does_not_undo_an_earlier_move(self):
         day = self.wanted_day(2)

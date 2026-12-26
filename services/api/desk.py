@@ -136,8 +136,10 @@ def mount(app: FastAPI, operator):
     @app.post("/api/staff/desk/waiting/{request}/end")
     def stop_waiting(request: int, user=Depends(operator)):
         with psycopg.connect() as db:
-            if not hospital(lambda: day_wait.take_off(db, request, user["username"])):
-                raise HTTPException(409, "This caller is no longer waiting.")
+            ended = hospital(lambda: day_wait.take_off(db, request, user["username"]))
+        # A confirmed move is useful reconciliation even when removal conflicts.
+        if not ended:
+            raise HTTPException(409, "This caller is no longer waiting.")
         return {"ended": True}
 
     @app.post("/api/staff/outreach/{draft}/skip")

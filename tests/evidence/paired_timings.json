@@ -1,0 +1,95 @@
+{
+  "metric": "ms per API turn. Nearest-rank p95. No isolated CPU/load control. release uses candidate.json app revision. Public pair is four disabled and four mock.",
+  "baseline": {
+    "natural": {
+      "n": 23,
+      "median": 1645,
+      "p95": 3263,
+      "max": 3295,
+      "local_model_requests": 45,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 1,
+      "empty": 0
+    },
+    "detours": {
+      "n": 22,
+      "median": 1113.5,
+      "p95": 1955,
+      "max": 3027,
+      "local_model_requests": 27,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 1,
+      "empty": 0
+    },
+    "local-qwen": {
+      "n": 16,
+      "median": 1335,
+      "p95": 2385,
+      "max": 2385,
+      "local_model_requests": 27,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 1,
+      "empty": 0
+    },
+    "public-pair": {
+      "n": 8,
+      "median": 2110.5,
+      "p95": 3220,
+      "max": 3220,
+      "local_model_requests": 20,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 0,
+      "empty": 0
+    }
+  },
+  "release": {
+    "natural": {
+      "n": 23,
+      "median": 1191,
+      "p95": 2228,
+      "max": 2597,
+      "local_model_requests": 45,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 1,
+      "empty": 0
+    },
+    "detours": {
+      "n": 22,
+      "median": 806.5,
+      "p95": 1627,
+      "max": 1941,
+      "local_model_requests": 27,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 1,
+      "empty": 0
+    },
+    "local-qwen": {
+      "n": 16,
+      "median": 1017,
+      "p95": 2228,
+      "max": 2228,
+      "local_model_requests": 27,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 1,
+      "empty": 0
+    },
+    "public-pair": {
+      "n": 8,
+      "median": 2940.5,
+      "p95": 4119,
+      "max": 4119,
+      "local_model_requests": 20,
+      "max_local_per_turn": 3,
+      "local_errors": 0,
+      "triage": 0,
+      "empty": 0
+    }
+  }
+}

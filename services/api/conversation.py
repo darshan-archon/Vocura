@@ -246,12 +246,21 @@ CUT_OFF = "Sorry, we spoke at the same time. "
 INTERRUPTED = CUT_OFF + "What would you like to do?"
 
 
-def repeat_selection(db, call, offered):
-    valid = db.execute("SELECT offer_expires_at>clock_timestamp() FROM calls WHERE id=%s",(call,)).fetchone()[0]
+def repeat_selection(db, call, offered, *, just_said="", read_only=False):
+    valid, department, doctor = db.execute("""SELECT c.offer_expires_at>clock_timestamp() AND c.offered=%s,
+        k.department, k.clinician FROM calls c JOIN clinics k ON c.clinic=k.id WHERE c.id=%s""",
+        (offered,call)).fetchone()
     if not valid:
-        db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL WHERE id=%s",(call,))
+        db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL WHERE id=%s AND offered=%s",(call,offered))
         return "That offer expired. Ask for the next available appointment."
-    return f"The offered time is {spoken(offered)}. " + offer_terms(db, call) + "Say yes confirm to book."
+    # A replacement readback may be the first one the caller actually
+    # receives. Include the current clinician as well as the time.
+    named = bool(doctor and department and doctor in just_said and department in just_said)
+    prefix = "" if named else f"You asked about {department} with {doctor}. "
+    if read_only:
+        return prefix + f"The offered time is {spoken(offered)}. This is an offer only. I haven't booked that time."
+    return (prefix + f"The offered time is {spoken(offered)}. "
+            + offer_terms(db, call) + "Say yes confirm to book.")
 
 # A single explicit request only. Never infer language from a name, a
 # number, a doctor's specialty, or one sentence in a different script.
@@ -268,7 +277,7 @@ LANGUAGE = re.compile(
 
 # The same asked in any order ("Hindi mein baat kar sakte hain?", "क्या आप हिंदी बोल सकते हैं"): one language, a word for
 # speaking, and nothing else at all. A doctor, a name or a symptom in the sentence makes it something other than this request.
-SPEAKING = frozenset("speak talk talking baat bolo boliye bol bolna bolte bataiye batao samjhao jawab बात बोल बोलो बोलिए बोलना बोलते बताइए बताओ समझाओ जवाब".split())
+SPEAKING = frozenset("speak talk talking baat bolo boliye bol bolna bolte bata bataiye batao samjha samjhao jawab बात बोल बोलो बोलिए बोलना बोलते बता बताइए बताओ समझा समझाओ जवाब".split())
 AROUND_A_LANGUAGE = SPEAKING | frozenset("""can could you we i please in to me with let's let us would like want kya aap tum hum main mujhe mujhse humse mein me kar karo kariye kijiye
     sakte sakti sakta hain hai ho dijiye do de dein ji zara na chahta chahti hoon hun hu क्या आप तुम हम मैं मुझे मुझसे हमसे में मे कर करो करिए कीजिए करें सकते सकती सकता हैं है हो
     दीजिए दो दें जी ज़रा जरा ना चाहता चाहती हूँ हूं""".split())

@@ -1,0 +1,111 @@
+[
+  {
+    "id": "C01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "synthetic_emergency_pending_staff",
+    "verified": false,
+    "turns": [
+      {
+        "text": "I'd prefer a human at the front desk. Could you put a receptionist on, please?"
+      },
+      {
+        "text": "I'm still waiting. Has a person actually joined this call yet?"
+      },
+      {
+        "text": "I need help right now! My brother stopped breathing and he's lying on the floor!"
+      }
+    ]
+  },
+  {
+    "id": "C02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "routine_scheduling_deadline",
+    "verified": true,
+    "turns": [
+      {
+        "text": "I urgently need to sort out my work calendar. When does the morning OPD session finish?"
+      },
+      {
+        "text": "It's just a routine checkup. Could you show me tomorrow's afternoon options with Dr Iyer, please?"
+      },
+      {
+        "text": "I only needed the timings. Don't reserve anything for me."
+      }
+    ]
+  },
+  {
+    "id": "C03",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "spoken_appointment_readback",
+    "verified": true,
+    "turns": [
+      {
+        "text": "कल सुबह दस बजे आँखों के डॉक्टर अर्जुन मेहता से मिलना है। उस समय का अपॉइंटमेंट बुक कर दीजिए।"
+      },
+      {
+        "text": "जी हाँ, कल दस बजे का यही समय मेरे नाम से पक्का कर दें।",
+        "heard": "completed"
+      },
+      {
+        "text": "डायरी में लिख रही हूँ। मेरे तय अपॉइंटमेंट का समय और डॉक्टर का नाम फिर बता दें।"
+      }
+    ]
+  },
+  {
+    "id": "C04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "family_visit_administration",
+    "verified": false,
+    "turns": [
+      {
+        "text": "बच्चे को जाँच के लिए लाना है। क्या उसके साथ अभिभावक का आना ज़रूरी है?"
+      },
+      {
+        "text": "वयस्क मरीज़ के साथ कितने लोग अंदर आ सकते हैं?"
+      },
+      {
+        "text": "जो साथ आएँगे उन्हें चाय पीनी हो तो कैंटीन किस ब्लॉक में मिलेगी?"
+      }
+    ]
+  },
+  {
+    "id": "C05",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "service_and_finance_limits",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Hospital mein ghar se blood sample pickup ki facility hai kya?"
+      },
+      {
+        "text": "Aur hospital se interest-free loan mil sakta hai treatment ke liye?"
+      },
+      {
+        "text": "Okay, payment ke baad receipt kahan se loon?"
+      }
+    ]
+  },
+  {
+    "id": "C06",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "corrected_doctor_and_time",
+    "verified": true,
+    "turns": [
+      {
+        "text": "जनरल मेडिसिन में कल सुबह दस बजे डॉक्टर राव का अपॉइंटमेंट चाहिए।"
+      },
+      {
+        "text": "Wait, I got that wrong. Make it Dr Kavita Iyer at four tomorrow afternoon instead."
+      },
+      {
+        "text": "Abhi confirm mat karna, bas batao latest choice mein doctor kaun hai aur kitne baje?"
+      }
+    ]
+  }
+]

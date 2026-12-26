@@ -19,9 +19,18 @@ class QuietAfterTests(unittest.TestCase):
         self.check(DIGITS, ("My number is 98765", None), ("98765", "phone"), ("987 65", "phone"), ("14th March", "dob"),
                    ("4829", "code"), ("९८७६५", "phone"))
 
+    def test_spoken_digits_are_not_ordinary_phrases(self):
+        self.check(DIGITS, ("nine eight seven six five", "phone"), ("नौ नौ आठ आठ सात",None))
+        self.check(QUICK, ("nine eight seven six five four three two one zero","phone"))
+
     def test_an_unfinished_sentence_waits(self):
         self.check(LONG, ("I'd like to see a doctor because", None), ("My number is", "phone"), ("मुझे डॉक्टर से मिलना है और", None),
                    ("um", None))
+
+    def test_recognizer_punctuated_fragment(self):
+        self.check(LONG,("Which doctor should I see for my?",None),
+                   ("kya aap meri?",None),("कौन सा डॉक्टर मेरी?",None))
+        self.check(QUICK,("Can I type my number?", "phone"))
 
     def test_clock_times_are_not_numbers(self):
         self.assertEqual(digits("It's for tomorrow at 10:30"), "")

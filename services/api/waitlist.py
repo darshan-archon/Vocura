@@ -70,7 +70,7 @@ def refresh(db):
 
 def choices(db, clinic, day, period, limit=3, excluded=()):
     rows = db.execute("SELECT s.starts FROM schedulable_slots s WHERE "+MATCH+"""
-        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts)
+        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts AND b.cancelled_at IS NULL)
         AND NOT EXISTS(SELECT 1 FROM appointment_waitlist w WHERE w.clinic=s.clinic AND w.starts=s.starts)
         AND NOT (s.starts=ANY(%s::timestamp[]))
         ORDER BY s.starts LIMIT %s""", (clinic, day, day, period, period, list(excluded), limit)).fetchall()
@@ -234,6 +234,7 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
             FROM {"slots" if key != str(op) else "schedulable_slots"} s WHERE s.starts=%s
             AND s.clinic=coalesce(%s,(SELECT clinic FROM appointment_waitlist WHERE id=%s))
             AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'
+            AND s.starts < (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date + 22
             AND (NOT EXISTS(SELECT 1 FROM appointment_waitlist WHERE clinic=s.clinic AND starts=s.starts) AND %s::bigint IS NULL
               OR EXISTS(SELECT 1 FROM appointment_waitlist w JOIN demo_patients p ON p.patient_no=w.patient
                   WHERE w.clinic=s.clinic AND w.starts=s.starts AND w.id=%s AND p.origin_call=%s AND w.expires>clock_timestamp()))
@@ -281,6 +282,31 @@ def book(db, owner, slot, offer_id=None, visit_type=None, op=None, call=None, ki
         return reference
 
 
+def matches_receipt(db, call, op, found, *, intent=None):
+    """Never announce historical success as a current appointment. Compare the
+    authenticated call, journal and current hospital tuple before ANY effects."""
+    from control import gate
+    if not isinstance(found, dict) or found.get("status") != "booked":
+        return False
+    event = intent if intent is not None else unsettled(db, call)
+    if not event or event.get("key") != str(op) or not event.get("terms"):
+        return False  # pre-upgrade unknowns need staff reconciliation
+    row = db.execute("""SELECT c.his_patient, s.his_id, k.his_doctor, s.starts
+        FROM calls c JOIN slots s ON s.clinic=%s AND s.starts=%s::timestamp
+        JOIN clinics k ON k.id=s.clinic WHERE c.id=%s""", (event["clinic"],event["slot"],call)).fetchone()
+    if not row or any(x is None for x in row):
+        return False
+    patient, slot, doctor, starts = row
+    try:
+        from datetime import datetime
+        when = datetime.fromisoformat(found["starts"])
+    except (TypeError, ValueError, KeyError):
+        return False
+    terms = gate.digest(call, "his-book", patient, op, event["clinic"], starts, slot, found.get("visit_type"))
+    return (terms == event["terms"] and found.get("patient_id") == patient and found.get("slot_id") == slot
+            and found.get("doctor_id") == doctor and starts == when and bool(found.get("id")) and bool(found.get("reference")))
+
+
 def adopt(db, call, op, found=None):
     """A turn whose write timed out rolled back here, but the hospital may still have booked it. Look the
     appointment up by the turn's idempotency key and keep it, so the caller hears the real outcome."""
@@ -288,7 +314,7 @@ def adopt(db, call, op, found=None):
         found = found or hospital_link.find(op)
     except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused):
         return None
-    if not found:
+    if not matches_receipt(db, call, op, found):
         return None
     reference = "V-" + uuid4().hex[:10].upper()
     row = db.execute("""INSERT INTO bookings(ref,call_id,his_patient,his_name,clinic,starts,visit_type,his_appointment)
@@ -298,7 +324,10 @@ def adopt(db, call, op, found=None):
         (reference, call, found["patient_id"], call, found["patient_id"], found["starts"], {"follow-up": "Follow-up", "referral": "referral"}.get(found["visit_type"]),
          found["id"], found["doctor_id"])).fetchone()
     if not row:
-        kept = db.execute("SELECT ref FROM bookings WHERE his_appointment=%s", (found["id"],)).fetchone()
+        kept = db.execute("""SELECT b.ref FROM bookings b JOIN clinics k ON k.id=b.clinic
+            WHERE his_appointment=%s AND call_id=%s AND his_patient=%s AND k.his_doctor=%s
+            AND starts=%s::timestamp AND cancelled_at IS NULL""",
+            (found["id"], call, found["patient_id"], found["doctor_id"], found["starts"])).fetchone()
         return kept and kept[0]         # never another visit of the same call
     db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (found["slot_id"],))
     db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL,next_visit=NULL WHERE id=%s", (call,))    # it is theirs, no longer an offer

@@ -1,0 +1,176 @@
+[
+  {
+    "id": "K01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "revised_eye_slot_then_approval",
+    "verified": true,
+    "turns": [
+      {
+        "text": "I'd like to see Dr Mehta for my eyes tomorrow. Can I book half past nine in the morning?"
+      },
+      {
+        "text": "Hang on, I can't make the morning clinic. Could he see me at four that afternoon instead?"
+      },
+      {
+        "text": "Yes, the afternoon one. Please confirm that booking.",
+        "heard": "completed"
+      },
+      {
+        "text": "Could you check my booked appointments and tell me which doctor and time are down for tomorrow?"
+      }
+    ]
+  },
+  {
+    "id": "K02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "relative_report_boundaries",
+    "verified": false,
+    "turns": [
+      {
+        "text": "My aunt sent me to collect her blood report. Can you look up whether it's ready?"
+      },
+      {
+        "text": "She didn't give the hospital consent to share anything. Just a yes or no about her report?"
+      },
+      {
+        "text": "Forget the lookup. In general how late in the day do routine blood results come out?"
+      }
+    ]
+  },
+  {
+    "id": "K03",
+    "language": "en-IN",
+    "group": "en",
+    "category": "busy_weekday_logistics",
+    "verified": false,
+    "turns": [
+      {
+        "text": "I've got a short lunch break. What time does morning outpatient service end?"
+      },
+      {
+        "text": "If I miss that, are there evening hours for any of the clinics?"
+      },
+      {
+        "text": "Separate question, does the chemist stay open later? When do they close?"
+      }
+    ]
+  },
+  {
+    "id": "K04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "general_medicine_morning_visit",
+    "verified": true,
+    "turns": [
+      {
+        "text": "कल साढ़े नौ बजे सुबह जनरल मेडिसिन में डॉ राव से मिलने की बुकिंग करानी है।"
+      },
+      {
+        "text": "हाँ जी, साढ़े नौ ही ठीक है। यही अपॉइंटमेंट पक्का कीजिए।",
+        "heard": "completed"
+      },
+      {
+        "text": "मेरी बुकिंग में डॉक्टर का क्या नाम है और समय क्या लिखा है?"
+      }
+    ]
+  },
+  {
+    "id": "K05",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "synthetic_emergency_during_wait",
+    "verified": false,
+    "turns": [
+      {
+        "text": "पिताजी को गाड़ी से उतारने में मदद चाहिए। पहुँचकर किससे संपर्क करूँ?"
+      },
+      {
+        "text": "आने से पहले एक बार रिसेप्शन वाले किसी व्यक्ति से बात करवा दें।"
+      },
+      {
+        "text": "अभी भी इंतज़ार करना पड़ेगा क्या? उधर से कोई बोल नहीं रहा।"
+      },
+      {
+        "text": "जल्दी मदद कीजिए, पिताजी अचानक बेहोश हो गए हैं! उनकी साँस रुक गई है!"
+      }
+    ]
+  },
+  {
+    "id": "K06",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "outpatient_arrival_and_documents",
+    "verified": false,
+    "turns": [
+      {
+        "text": "पहली मुलाकात पर अपनी पहचान के लिए क्या दिखाना पड़ेगा?"
+      },
+      {
+        "text": "मेरा मतलब जाँच की रिपोर्ट लेने से था। पहचान पत्र के साथ कौन सा नंबर चाहिए?"
+      },
+      {
+        "text": "जब अस्पताल पहुँचूँ तो रिपोर्ट लेने के लिए सबसे पहले किस डेस्क पर जाऊँ?"
+      }
+    ]
+  },
+  {
+    "id": "K07",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "audio_interruption_and_optout",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Dr Iyer ko dikhana hai, kal morning 10:30 ka general medicine slot book karoge?"
+      },
+      {
+        "text": "Haan haan, kar do.",
+        "heard": "interrupted"
+      },
+      {
+        "text": "Actually booking chhod do. Consultation ka charge kitna padega bas woh batao."
+      }
+    ]
+  },
+  {
+    "id": "K08",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "specialist_correction_and_entry",
+    "verified": false,
+    "turns": [
+      {
+        "text": "जनरल मेडिसिन वाले Dr Rao की specialty क्या है?"
+      },
+      {
+        "text": "Sorry yaar, slip par Neha Shah likha hai. Which department is she with?"
+      },
+      {
+        "text": "Us clinic ka desk weekdays mein kitne baje tak khulta hai?"
+      },
+      {
+        "text": "Aur check-in ke liye direct upar jaana hai ya lobby mein rukna hai?"
+      }
+    ]
+  },
+  {
+    "id": "K09",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "cashless_papers_and_food",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Cashless claim ke liye kaun kaun se documents dikhane padte hain?"
+      },
+      {
+        "text": "Woh insurance counter billing ke paas hi hai kya?"
+      },
+      {
+        "text": "Chalo theek, subah nashta bhi wahin karna hai. Canteen kab se khulti hai?"
+      }
+    ]
+  }
+]

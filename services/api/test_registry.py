@@ -10,7 +10,11 @@ class RegistryTests(ReceptionApiCase):
     def setUp(self):
         super().setUp()
         self.db.execute("TRUNCATE rate_counters")
-        self.db.execute("TRUNCATE registry_requests, registry_demo_mail")
+        # The delivery worker reads mail then requests. A parent-first TRUNCATE
+        # can deadlock with it even in an empty database. Remove child rows
+        # first without taking table-exclusive locks in this private test schema.
+        self.db.execute("DELETE FROM registry_demo_mail")
+        self.db.execute("DELETE FROM registry_requests")
 
     def start(self, mode="register", name="Asha Verma", email=None):
         ticket, headers = str(uuid4()), {"X-Registry-Token": token_hex(32)}

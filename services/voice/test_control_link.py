@@ -60,6 +60,49 @@ class Link(IsolatedAsyncioTestCase):
         held = await self.turn(over=True, pending_offer=True)
         self.assertEqual((await self.turn())["heard"], {"turn_id": held["turn_id"], "phase": "suppressed"})
 
+    async def test_spare_audio_never_completes_original_terms(self):
+        import time
+        from spare_voice import SpareVoice
+        spare = SpareVoice("en-IN")
+        self.agent.speaker = SimpleNamespace(spare=spare)
+        self.agent.epoch = 1
+        for _ in range(2):
+            await self.turn()
+            spare.line(time.monotonic())  # real notice, then silence
+            self.play()
+            body = await self.turn()
+            self.assertEqual(body["heard"]["phase"], "substituted")
+            self.assertFalse(body["heard"]["after_playout"])
+
+    async def test_yes_onset_precedes_final_even_if_the_handle_finished(self):
+        self.agent.epoch = 1
+        await self.turn()
+        self.agent.check_in(SimpleNamespace(new_state="speaking"))
+        self.play()
+        delayed = await self.turn()
+        self.assertTrue(delayed["interrupted"])
+        self.assertFalse(delayed["heard"]["after_playout"])
+        self.play()
+        self.agent.check_in(SimpleNamespace(new_state="speaking"))
+        self.assertTrue((await self.turn())["heard"]["after_playout"])
+
+    async def test_simulated_callback_offsets_never_authorize_overlap(self):
+        self.agent.epoch = 2
+        await self.turn()
+        for offset in [-500,-320,-100,-20,0,20,100,500]:
+            def onset():
+                with patch("worker.time.monotonic",return_value=10+offset/1000):
+                    self.agent.check_in(SimpleNamespace(new_state="speaking"))
+            if offset < 0:
+                onset()
+            handle = self.agent.last_reply
+            with patch("worker.time.monotonic",return_value=10):
+                self.play()
+                self.agent.played(handle)
+            if offset >= 0:
+                onset()
+            self.assertEqual((await self.turn())["heard"]["after_playout"],offset>0,offset)
+
     async def test_the_number_of_the_worker_goes_with_every_turn(self):
         self.assertNotIn("owner_epoch", await self.turn())
         client = Mock(post=AsyncMock(side_effect=[httpx.ConnectError("down"), answer(epoch=2)]))

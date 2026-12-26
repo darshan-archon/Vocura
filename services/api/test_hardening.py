@@ -93,7 +93,8 @@ class Crash(ConnectedCase):
     """The hospital said yes, and Vocura died before it could write that down."""
 
     def die(self, text):
-        turn = main.Turn(call_id=self.call, turn_id=uuid4(), text=text)
+        turn = main.Turn(call_id=self.call, turn_id=uuid4(), text=text,
+                         heard=main.Heard(turn_id=self.client.played[str(self.call)], phase="completed", after_playout=True))
         with patch.object(hospital_link, "noted", side_effect=Died), self.assertRaises(Died):
             main.run_turn(turn)
         return turn
@@ -118,6 +119,43 @@ class Crash(ConnectedCase):
         self.assertEqual((how, self.notes()), ("made", 0))
         self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0], 1)
         self.assertEqual(len([a for a in self.hospital.appointments.values() if a["patient_id"] == self.patient]), 1)
+
+    def test_immediate_replay_after_crash_reads_the_receipt_without_reposting(self):
+        self.new_call()
+        self.turn("eye clinic earliest")
+        lost = self.die("yes confirm")
+        real = self.hospital.handle
+        def read_only(req):
+            self.assertEqual(req.method, "GET")
+            return real(req)
+        with patch.object(hospital_link, "transport", httpx.MockTransport(read_only)):
+            result = main.run_turn(lost)
+        self.assertIn("confirmed", result["reply"])
+        self.assertEqual(self.notes(), 0)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0], 1)
+
+    def test_open_breaker_after_remote_commit_keeps_the_unknown_outcome(self):
+        self.new_call()
+        self.turn("eye clinic earliest")
+        lost = self.die("yes confirm")
+        with patch.object(hospital_link, "send", side_effect=hospital_link.NotSent("breaker")):
+            result = main.run_turn(lost)
+        self.assertNotIn("nothing is booked", result["reply"])
+        self.assertIn("staff", result["reply"])
+        self.assertEqual(booking_check.waitlist.unsettled(self.db, self.call)["key"], str(lost.turn_id))
+        self.assertEqual(booking_check.settle(self.db, self.call)[0], "made")
+        self.assertIsNone(booking_check.waitlist.unsettled(self.db, self.call))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0], 1)
+        self.assertEqual(len([a for a in self.hospital.appointments.values() if a["patient_id"] == self.patient]), 1)
+
+    def test_urgent_followup_after_crash_does_not_wait_for_receipt(self):
+        self.new_call()
+        self.turn("eye clinic earliest")
+        lost = self.die("yes confirm")
+        with patch.object(hospital_link, "find", side_effect=AssertionError("must not wait")):
+            self.turn("my father is unconscious")
+        self.assertEqual(booking_check.waitlist.unsettled(self.db, self.call)["key"], str(lost.turn_id))
+        self.assertIsNotNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s AND triage_at IS NOT NULL", (self.call,)).fetchone())
 
     def test_a_move_made_just_before_the_crash_is_written_down(self):
         self.new_call()

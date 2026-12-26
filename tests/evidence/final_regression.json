@@ -1,0 +1,423 @@
+{
+  "branch": "combined",
+  "head": "c987c61546b5ec3265e13a4d8dcdc77b99d13835",
+  "final_source_sha256": "ea6354ca9c39a63c04121061c9ffde84e3099c7f022ccdfc143bd2ebcd0ed9eb",
+  "conditions": "Local Docker Desktop; temporary synthetic databases, shared host workload, no cloud. Overlapping suites reported separately; do not sum.",
+  "fresh_baseline": {
+    "source_sha256": "4ee24a47dcb8d302943981d5ec754a33715c74c9980cb787db884ab6373ea8cf",
+    "command": "python -B -X utf8 tests/v3_lab.py all",
+    "output": [
+      "legacy: 1472 tests",
+      "unified: 1472 tests",
+      "OK in 420s",
+      "Ran 222 tests in 8.306s",
+      "OK",
+      "Ran 81 tests in 43.781s",
+      "OK",
+      "one matching active booking, retry deduplicated, no outstanding writes",
+      "completed 20",
+      "completed 40",
+      "completed 60",
+      "completed 80",
+      "completed 100",
+      "Ran 1 test in 20.444s",
+      "OK",
+      "Synthetic pair restored, appointment tuple and event counts match, startup DDL replayed"
+    ]
+  },
+  "before_restart_fix": {
+    "initial_broad": {
+      "source_sha256": "e539a7f62c8b95b667acbb2239a931301d613b603ba3fe126c2198da18bf2a24",
+      "exit": 1,
+      "summary": [
+        "ERROR: test_a_connected_hospital_takes_no_online_waitlist (test_registry.RegistryTests.test_a_connected_hospital_takes_no_online_waitlist)",
+        "psycopg.errors.DeadlockDetected: deadlock detected",
+        "Ran 5 tests in 3.146s",
+        "FAILED (errors=1)",
+        "legacy: 1488 tests",
+        "unified: 1488 tests",
+        "FAILED: 1 parts in 546s"
+      ],
+      "detail": "/usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa\n======================================================================\nERROR: test_a_connected_hospital_takes_no_online_waitlist (test_registry.RegistryTests.test_a_connected_hospital_takes_no_online_waitlist)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/app/test_registry.py\", line 13, in setUp\n    self.db.execute(\"TRUNCATE registry_requests, registry_demo_mail\")\n  File \"/usr/local/lib/python3.12/site-packages/psycopg/connection.py\", line 316, in execute\n    raise ex.with_traceback(None)\npsycopg.errors.DeadlockDetected: deadlock detected\nDETAIL:  Process 43132 waits for AccessExclusiveLock on relation 328468 of database 319596; blocked by process 43135.\nProcess 43135 waits for AccessShareLock on relation 328442 of database 319596; blocked by process 43132.\nHINT:  See server log for query details.\n\n----------------------------------------------------------------------\nRan 5 tests in 3.146s\n\nFAILED (errors=1)"
+    },
+    "rerun_before_fixture_change": {
+      "source_sha256": "af99eb403b41fd393c3a20113ffebff5ca23ee1f8e7bff1ddb1548b1c13ee8db",
+      "output": [
+        "legacy: 1488 tests",
+        "unified: 1488 tests",
+        "OK in 446s",
+        "Ran 223 tests in 7.516s",
+        "OK",
+        "Ran 81 tests in 44.752s",
+        "OK",
+        "one matching active booking, retry deduplicated, no outstanding writes",
+        "completed 20",
+        "completed 40",
+        "completed 60",
+        "completed 80",
+        "completed 100",
+        "Ran 1 test in 16.023s",
+        "OK",
+        "Synthetic pair restored, appointment tuple and event counts match, startup DDL replayed"
+      ]
+    },
+    "mid_run_lab_changes": "A further intermediate gate returned exit 0 during test-only edits and before a new hospital restart defect was found. Excluded as final evidence.",
+    "intermediate_broad": [
+      "legacy: 1488 tests",
+      "unified: 1488 tests",
+      "OK in 433s",
+      "Ran 223 tests in 7.308s",
+      "OK",
+      "Ran 81 tests in 41.556s",
+      "OK",
+      "one matching active booking, retry deduplicated, no outstanding writes",
+      "completed 20",
+      "completed 40",
+      "completed 60",
+      "completed 80",
+      "completed 100",
+      "Ran 1 test in 16.688s",
+      "OK",
+      "Synthetic pair restored, appointment tuple and event counts match, startup DDL replayed"
+    ],
+    "initial_targeted_provider": [
+      "legacy: 44 tests",
+      "unified: 44 tests",
+      "OK in 22s"
+    ],
+    "conversation": [
+      "legacy: 436 tests",
+      "unified: 436 tests",
+      "OK in 213s"
+    ]
+  },
+  "original_failures_and_reruns": [
+    {
+      "failure": "Shared envelope tests had one failure and one error in both engines. Search path overridden in fixture and bigint[] type mismatch.",
+      "resolution": "Preserve lab schema and cast policy type. Reran each provider subset and broad gate."
+    },
+    {
+      "failure": "Named doctor plus time and department regression failed in both engines.",
+      "resolution": "Keep unambiguous directory selection; reran focus and repairs."
+    },
+    {
+      "failure": "Restart probe lacked original playout observation.",
+      "resolution": "Send the same authorized synthetic request on replay."
+    },
+    {
+      "failure": "Earlier distributed probe cancellation on duplicate dispatch, artificial device limits, incorrect same-slot hold assumption and media read-only mount.",
+      "resolution": "Bounded duplicate wait, per-call device, separate HTTP race, read-only mount path outside app."
+    },
+    {
+      "failure": "Accumulated live admissions in load lab exhausted default limits at 20 callers.",
+      "resolution": "Only the synthetic workload has higher admission ceilings."
+    },
+    {
+      "failure": "Consent withdrawal blocked erasure.",
+      "resolution": "Deletion checks folder identity separately. Dummy erase rerun passed."
+    },
+    {
+      "failure": "Registry fixture lock deadlock in one broad run. First probe version sent no program over stdin.",
+      "resolution": "Child-first row deletion; explicit -c test script. PostgreSQL forced lock replay reproduced old deadlock once and revised success three times."
+    },
+    {
+      "failure": "Standalone budget probe Decimal JSON serialization error.",
+      "resolution": "Use FastAPI encoder. Recheck authenticated operator payload and denied anonymous user."
+    },
+    {
+      "failure": "Booking committed remotely then replica crashed, simulator restarted, replay denied booking and erased journal.",
+      "resolution": "Preserve signed terms as unknown before retry. See recovery.json for actual failure plus two repaired variants."
+    }
+  ],
+  "fixture_lock": {
+    "exit": 0,
+    "lines": [
+      "previous fixture deadlock",
+      "current fixture completed",
+      "current fixture completed",
+      "current fixture completed",
+      "legacy: 5 tests",
+      "unified: 5 tests",
+      "OK in 8s"
+    ]
+  },
+  "repairs_after_issue": [
+    "legacy: 150 tests",
+    "unified: 150 tests",
+    "OK in 54s"
+  ],
+  "frontend": {
+    "exit": 0,
+    "checks": [
+      "390 hi displayed offer, dropped response, idempotent retry, help, staff states OK",
+      "1280 en displayed offer, dropped response, idempotent retry, help, staff states OK",
+      "PASS denied mic + typed recovery 390 hi-IN",
+      "PASS denied mic + typed recovery 1280 en-IN",
+      "typescript OK"
+    ],
+    "vite": "built with outDir temp, size warning index 941.17 kB gzip 266.39 kB; main app unchanged after this run",
+    "compiled_staff": {
+      "exit": 0,
+      "summary": "{ width: 390, extent: 390, attempts: 2, view: 'Live' }\n{ width: 1280, extent: 1280, attempts: 2, view: 'Live' }"
+    }
+  },
+  "live_provider": "NOT RUN",
+  "real_speakers": "NOT RUN",
+  "staff_connection": "NOT VALIDATED",
+  "clinical": "NOT VALIDATED",
+  "runs": {
+    "media": "final_media.json",
+    "recovery": "recovery.json",
+    "load_initial": "distributed.json",
+    "qwen_load": "qwen_load.json",
+    "baseline_comparison": "final_timings.json",
+    "human_protocol": "voice_evaluation.json",
+    "final_holdout": "blind_final.json",
+    "load_final": "final_distributed.json",
+    "qwen_load_final": "final_qwen_load.json",
+    "qwen_load_final_summary_ms": [
+      {
+        "n": 1,
+        "phase_ms": 3552,
+        "median": 3414,
+        "p95": 3414,
+        "max": 3414,
+        "calls": 1,
+        "failed": 0,
+        "ok": 1,
+        "urgent": [],
+        "queued": 0,
+        "nonempty": 1
+      },
+      {
+        "n": 5,
+        "phase_ms": 9880,
+        "median": 5487,
+        "p95": 9566,
+        "max": 9566,
+        "calls": 4,
+        "failed": 0,
+        "ok": 5,
+        "urgent": [
+          141
+        ],
+        "queued": 1,
+        "nonempty": 5
+      },
+      {
+        "n": 10,
+        "phase_ms": 15152,
+        "median": 3455,
+        "p95": 14694,
+        "max": 14694,
+        "calls": 7,
+        "failed": 0,
+        "ok": 10,
+        "urgent": [
+          175
+        ],
+        "queued": 1,
+        "nonempty": 10
+      },
+      {
+        "n": 20,
+        "phase_ms": 11653,
+        "median": 1337.5,
+        "p95": 10664,
+        "max": 10673,
+        "calls": 4,
+        "failed": 0,
+        "ok": 20,
+        "urgent": [
+          316
+        ],
+        "queued": 1,
+        "nonempty": 20
+      }
+    ],
+    "qwen_load_without_competing_suites": "final_qwen_quiet_host.json",
+    "qwen_load_without_competing_suites_ms": [
+      {
+        "n": 1,
+        "phase_ms": 963,
+        "median": 897,
+        "p95": 897,
+        "max": 897,
+        "calls": 1,
+        "failed": 0,
+        "ok": 1,
+        "urgent": [],
+        "queued": 0,
+        "nonempty": 1
+      },
+      {
+        "n": 5,
+        "phase_ms": 3514,
+        "median": 1760,
+        "p95": 3351,
+        "max": 3351,
+        "calls": 4,
+        "failed": 0,
+        "ok": 5,
+        "urgent": [
+          76
+        ],
+        "queued": 1,
+        "nonempty": 5
+      },
+      {
+        "n": 10,
+        "phase_ms": 5718,
+        "median": 2163,
+        "p95": 5516,
+        "max": 5516,
+        "calls": 7,
+        "failed": 0,
+        "ok": 10,
+        "urgent": [
+          105
+        ],
+        "queued": 1,
+        "nonempty": 10
+      },
+      {
+        "n": 20,
+        "phase_ms": 3763,
+        "median": 682.5,
+        "p95": 3290,
+        "max": 3291,
+        "calls": 4,
+        "failed": 0,
+        "ok": 20,
+        "urgent": [
+          157
+        ],
+        "queued": 1,
+        "nonempty": 20
+      }
+    ]
+  },
+  "after_restart_fix": {
+    "targeted_provider": [
+      "legacy: 44 tests",
+      "unified: 44 tests",
+      "OK in 38s"
+    ],
+    "targeted_conversation": [
+      "legacy: 436 tests",
+      "unified: 436 tests",
+      "OK in 203s"
+    ],
+    "process_restart": [
+      {
+        "case": "F-00 process restart",
+        "outcome": "PASS"
+      },
+      {
+        "case": "F-01 unverified new call gets no data",
+        "outcome": "PASS"
+      },
+      {
+        "case": "F-02 original turn ids replay the same replies",
+        "outcome": "PASS"
+      },
+      {
+        "case": "F-03 saved intake resumes at its stage",
+        "outcome": "PASS"
+      },
+      {
+        "case": "F-04 confirmed booking keeps its reference",
+        "outcome": "PASS"
+      },
+      {
+        "case": "F-05 record counts unchanged by the restart",
+        "outcome": "PASS"
+      },
+      {
+        "case": "F-06 write interrupted by the kill reads pending then unknown",
+        "outcome": "PASS"
+      },
+      {
+        "case": "F-07 same-turn retry reconciles without a second booking",
+        "outcome": "PASS"
+      }
+    ],
+    "two_apis": [
+      {
+        "check": "one process runs the background jobs",
+        "ok": true,
+        "leaders": [
+          true,
+          false
+        ]
+      },
+      {
+        "check": "callers asking both processes at once get exactly the 3 free lines",
+        "ok": true,
+        "queued": 5,
+        "admitted": 3
+      },
+      {
+        "check": "the other process takes over the jobs when the leader stops",
+        "ok": true,
+        "seconds": 0.78
+      },
+      {
+        "check": "a model that is down: screening goes to staff, quickly, and the breaker opens",
+        "ok": true,
+        "seconds": [
+          0.22,
+          0.13,
+          0.13,
+          0.14
+        ],
+        "breaker": "open",
+        "fast_failed": 1
+      },
+      {
+        "check": "urgent words still escalate while the model is down",
+        "ok": true,
+        "seconds": 0.1,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112."
+      },
+      {
+        "check": "the breaker lets the model back in once it answers",
+        "ok": true,
+        "breaker": "closed"
+      }
+    ]
+  },
+  "final_gate": {
+    "exit": 0,
+    "command": "python -B -X utf8 tests/v3_lab.py all",
+    "terminal_summary": [
+      "legacy: 1491 tests",
+      "unified: 1491 tests",
+      "OK in 524s",
+      "Ran 223 tests in 7.670s",
+      "OK",
+      "Ran 81 tests in 40.680s",
+      "OK",
+      "one matching active booking, retry deduplicated, no outstanding writes",
+      "completed 20",
+      "completed 40",
+      "completed 60",
+      "completed 80",
+      "completed 100",
+      "Ran 1 test in 15.447s",
+      "OK",
+      "Synthetic pair restored, appointment tuple and event counts match, startup DDL replayed"
+    ],
+    "passed": {
+      "legacy_api": 1491,
+      "unified_api": 1491,
+      "voice": 223,
+      "hospital": 81,
+      "concurrency_test": 1
+    },
+    "failed": 0,
+    "linked_deduplicated": true,
+    "paired_restore": true,
+    "schedules": 100
+  }
+}

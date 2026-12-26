@@ -49,8 +49,13 @@ def take_off(db, request, by):
     """Staff took a caller off the waiting list (the patient changed their mind). The backup appointment stays.
     A move that was sent and got no answer is looked up first: if the hospital made it, the visit is at the new time, and
     saying that it is not would be wrong. Without an answer from the hospital this raises Unreachable."""
-    open_move = db.execute("SELECT 1 FROM day_requests WHERE id=%s AND status='waiting' AND to_slot IS NOT NULL", (request,)).fetchone()
-    if open_move and move(db, request, only_look=True):
+    # Same lock order as move(). Lock even when no plan exists yet.
+    db.execute("SELECT pg_advisory_xact_lock(%s)", (hospital_link.WAITLIST_LOCK,))
+    plan = db.execute("SELECT to_slot FROM day_requests WHERE id=%s AND status='waiting' FOR UPDATE",
+                      (request,)).fetchone()
+    if not plan:
+        return False
+    if plan[0] is not None and move(db, request, only_look=True):
         return False
     row = db.execute("""UPDATE day_requests SET status='ended', note=%s, decided_at=now()
         WHERE id=%s AND status='waiting' RETURNING call_id, wanted""", (f"taken off by {by}", request)).fetchone()
@@ -86,7 +91,12 @@ def plan(db, request):
     except hospital_link.Refused as refused:
         end(db, number, refused.error)
         return False
-    if visit["status"] != "booked" or datetime.fromisoformat(visit["starts"]) != backup:
+    snapshot = db.execute("""SELECT r.his_patient, s.his_id FROM day_requests r
+        JOIN slots s ON s.clinic=r.clinic AND s.starts=r.backup WHERE r.id=%s""",(number,)).fetchone()
+    if not snapshot or not snapshot[0] or not snapshot[1]:
+        raise hospital_link.Unreachable("Waitlist origin needs verification")
+    if (visit["status"] != "booked" or datetime.fromisoformat(visit["starts"]) != backup
+            or (visit.get("patient_id"),visit.get("slot_id")) != snapshot or visit.get("id") != appointment):
         end(db, number, "appointment_changed")          # the patient has chosen another time since
         return False
     return bool(db.execute("""UPDATE day_requests SET from_slot=%s, to_slot=%s, tries=tries+1
@@ -94,7 +104,7 @@ def plan(db, request):
 
 
 def was_made(appointment, key):
-    """What the hospital made of a move that got no answer, or None when it never made it."""
+    """What the hospital made of a move that got no answer, or None when its outcome is still unknown."""
     try:
         return hospital_link.request("GET", f"/appointments/{appointment}/receipt/reschedule", key=key)
     except hospital_link.Refused as refused:
@@ -110,11 +120,13 @@ def move(db, number, only_look=False):
     before or after the move and never in the middle. No other call waits on that lock."""
     with db.transaction():
         db.execute("SELECT pg_advisory_xact_lock(%s)", (hospital_link.WAITLIST_LOCK,))
-        row = db.execute("""SELECT r.call_id, r.his_appointment, r.clinic, r.backup, r.from_slot, r.to_slot, r.tries, s.clinic, s.starts
-            FROM day_requests r JOIN slots s ON s.his_id=r.to_slot WHERE r.id=%s AND r.status='waiting' FOR UPDATE OF r""", (number,)).fetchone()
+        row = db.execute("""SELECT r.call_id, r.his_appointment, r.clinic, r.backup, r.from_slot, r.to_slot, r.tries, s.clinic, s.starts, r.his_patient
+            FROM day_requests r LEFT JOIN slots s ON s.his_id=r.to_slot WHERE r.id=%s AND r.status='waiting' FOR UPDATE OF r""", (number,)).fetchone()
         if not row:
             return False
-        call, appointment, before, backup, old, slot, tries, clinic, starts = row
+        call, appointment, before, backup, old, slot, tries, clinic, starts, patient = row
+        if not patient or not clinic or not starts or not slot:
+            raise hospital_link.Unreachable("Waitlist target needs verification")
         key = f"daywait-{number}-{tries}"
         try:
             # Planned earlier and still open: by now the time may be too near to send anybody there.
@@ -128,9 +140,12 @@ def move(db, number, only_look=False):
             else:  # cancelled, changed since, already seen, or no longer known: nothing left to move
                 end(db, number, refused.error)
             return False
-        if done is None:
-            db.execute("UPDATE day_requests SET from_slot=NULL, to_slot=NULL WHERE id=%s", (number,))
-            return False
+        # Missing receipt can mean an uncommitted POST. Preserve its exact key,
+        # even if the time is now too close to safely resubmit the move.
+        if (not isinstance(done, dict) or done.get("id") != appointment or done.get("slot_id") != slot
+                or done.get("status") != "booked" or not done.get("reference")
+                or done.get("patient_id") != patient):
+            raise hospital_link.Unreachable("Waitlist change not confirmed")
         db.execute("""UPDATE slots SET his_status=CASE his_id WHEN %s THEN 'booked' ELSE 'open' END
             WHERE his_id=%s OR (clinic=%s AND starts=%s)""", (slot, slot, before, backup))
         db.execute("UPDATE bookings SET clinic=%s, starts=%s WHERE his_appointment=%s", (clinic, starts, appointment))

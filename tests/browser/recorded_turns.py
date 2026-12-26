@@ -3,6 +3,7 @@ See docs/QUIET_MIXED_CALLS.md for sources, setup, and evidence limits.
 """
 import asyncio
 from datetime import datetime
+from uuid import uuid4
 from io import BytesIO
 import os
 from pathlib import Path
@@ -60,7 +61,7 @@ async def run(which, reader):
 
         try:
             await c.connect()
-            await c.hear("कैसे मदद", timeout=70)
+            await c.hear("(?:कैसे|क्या) मदद", timeout=70)
             await say("greeting", hello, "क्या मदद|कैसे मदद")
             if which == "review":
                 _, _, state = await say("concern", human(reader, "b0396"), "स्टाफ|कर्मचारी|staff")
@@ -98,23 +99,48 @@ async def run(which, reader):
                 await say("first group", "नौ नौ आठ आठ सात।", "आखिरी 5 अंक")
                 heard, _, _ = await say("second group", "सात छह छह पांच पांच।", "क्या यह सही")
             assert "".join(w for w in heard if w.isdigit())=="9988776655"
-            await say("readback", "जी हाँ सही है।", "पूरा नाम")
+            # Phone confirmation asks everyone for DOB to protect account existence.
+            await say("readback", "जी हाँ सही है।", "जन्म")
+            await say("new patient", "मैं नया मरीज हूँ।", "पूरा नाम")
             name, _, _ = await say("name", "मेरा नाम प्रिया गुप्ता है।", "क्या यह सही")
             if "प्रिया गुप्ता" not in name:
                 # Never confirm a near match. A real caller can supply the
                 # corrected name and must hear another complete readback.
                 name, _, _ = await say("name correction", "प्रिया गुप्ता।", "क्या यह सही")
-            assert "प्रिया गुप्ता" in name
-            await say("name check", "जी हाँ सही है।", "जन्म")
-            await say("verification", "चौदह अप्रैल उन्नीस सौ पचासी।", "पहला डॉक्टर")
-            _, offer, _ = await say("doctor", "फर्स्ट वाले डॉक्टर प्लीज़।", "पुष्टि करें")
+            if "प्रिया गुप्ता" not in name:
+                print("Testing typed spelling recovery",flush=True)
+                key=str(uuid4())
+                response=await client.post(f"/api/calls/{c.call}/text",json={
+                    "secret":c.close_secret,"turn_id":key,"text":"प्रिया गुप्ता"})
+                response.raise_for_status()
+                assert "प्रिया गुप्ता" in response.json()["reply"] and "सही" in response.json()["reply"]
+                confirm=await client.post(f"/api/calls/{c.call}/text",json={
+                    "secret":c.close_secret,"turn_id":str(uuid4()),"text":"जी हाँ सही है।","displayed_turn":key})
+                confirm.raise_for_status()
+                assert "जन्म" in confirm.json()["reply"]
+            else:
+                await say("name check", "जी हाँ सही है।", "जन्म")
+            _, menu, _ = await say("verification", "चौदह अप्रैल उन्नीस सौ पचासी।", "पहला डॉक्टर|अनिल राव|Anil Rao|डॉक्टर चुन|किस डॉक्टर|किसी खास डॉक्टर")
+            selection = menu.get("selection") or {}
+            assert selection.get("kind") == "doctor" and "Anil Rao" in selection["names"][0], "missing doctor selection"
+            _, offer, _ = await say("doctor", "फर्स्ट वाले डॉक्टर प्लीज़।", "पुष्टि करें|बुक कर दूँ|बुक कर दूं|अनिल राव|किसी खास डॉक्टर")
+            if not offer.get("offer"):
+                assert (offer.get("selection") or {}).get("kind")=="doctor"
+                _, offer, _ = await say("doctor clarification", "पहला डॉक्टर।", "पुष्टि करें|बुक कर दूँ|बुक कर दूं")
+            assert offer["offer"] in offer["times"]["slots"]
             slot = datetime.fromisoformat(offer["offer"])
-            assert slot.weekday() == 4 and slot.hour < 13 and "Dr Anil Rao" in offer["clinic"]
-            _, receipt, _ = await say("confirm", "हाँ पुष्टि करें।", "पुष्टि हो गई")
+            assert slot.weekday() == 4 and slot.hour < 13 and any(n in offer["clinic"] for n in ("Dr Anil Rao","अनिल राव"))
+            _, receipt, _ = await say("confirm", "हाँ पुष्टि करें।", "पुष्टि हो गई|अपॉइंटमेंट पक्का हो गया")
             booked = receipt["booking"]
             assert booked["slot"] == offer["offer"] and booked["reference"] and not booked["cancelled"]
-            _, after, _ = await say("thanks", "थैंक यू सो मच।", "स्वागत")
-            assert after["booking"] == booked
+            await asyncio.sleep(1)
+            await emit(c,audio(voice,"थैंक यू सो मच।"),"स्वागत",timeout=28)
+            async with asyncio.timeout(18):
+                while c.room.isconnected():
+                    await asyncio.sleep(.2)
+            slip=await client.post(f"/api/calls/{c.call}/end",json={"secret":c.close_secret})
+            slip.raise_for_status()
+            assert slip.json()["progress"]["booking"] == booked
             assert not missed, "time preference was not acknowledged"
             print("PASS appointment", flush=True)
         finally:

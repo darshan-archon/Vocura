@@ -215,7 +215,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       {view.id === 'live' && <Live desk={desk} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk} query={query}/>}
-      {view.id === 'departments' && <Departments desk={desk} query={query}/>}
+      {view.id === 'departments' && <Departments key={query.toString()} desk={desk} query={query}/>}
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
       {view.id === 'messages' && <Messages desk={desk}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}

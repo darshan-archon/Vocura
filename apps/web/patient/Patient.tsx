@@ -92,6 +92,7 @@ export default function Patient() {
   const [transfer, setTransfer] = useState('')
   const [progress, setProgress] = useState<Progress | null>(null)
   const [recap, setRecap] = useState<CallRecap | null>(null)
+  const [picker, setPicker] = useState<HTMLDivElement | null>(null)
   const [controls, setControls] = useState<HTMLDivElement | null>(null)
   const [sky, setSky] = useState(skyNow)
   const [caption, setCaption] = useState<{text: string, who: string, final?: boolean} | null>(null)
@@ -398,6 +399,18 @@ export default function Patient() {
     const timer = setTimeout(() => { const text = asking.current; asking.current = ''; ask(text) }, greeted.current ? 250 : 5000)
     return () => clearTimeout(timer)
   }, [state, connected])
+  const choiceKey = active && !statusLost && !transfer
+    ? progress?.selection?.names.join('|') || progress?.times?.options.join('|') || progress?.times?.slots.join('|') : ''
+  useEffect(() => {
+    if (!choiceKey || !picker || document.activeElement?.matches('textarea,input')) return
+    const panel = picker.closest('.call')
+    const frame = requestAnimationFrame(() => {
+      const rect = panel?.getBoundingClientRect()
+      if (rect && (rect.top < 0 || rect.bottom > window.innerHeight))
+        picker.scrollIntoView({block: 'center', behavior: 'instant'})
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [choiceKey, picker])
   const ended = !active && (status === 'Call ended' || status === 'Call failed')
   useEffect(() => {
     if (!ended) return
@@ -441,6 +454,8 @@ export default function Patient() {
           {helper && <p className="helper">{helper}</p>}
           {observed && <p className="tag staff" role="status"><Icon name="ear"/>{t.observer}</p>}
         </div>
+        <div className="call-picker" ref={setPicker}/>
+        {!statusLost && !transfer && !progress?.selection && progress?.times && <FreeTimes key={progress.times.offer ?? progress.times.day} times={progress.times} lang={lang} onPick={ask} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
         <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
           <div className="call-more" ref={setControls}/>
           <button className="btn round danger" onClick={end}><span><Icon name="end"/></span>{queue ? t.leave : t.end}</button>
@@ -449,7 +464,6 @@ export default function Patient() {
       </section>
 
       <aside className="side">
-        {!statusLost && progress?.times && <FreeTimes times={progress.times} lang={lang} onPick={ask} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
         {statusLost ? <p className="notice warn">{lang === 'hi'
           ? 'अपॉइंटमेंट की ताज़ा जानकारी अभी उपलब्ध नहीं है।'
           : 'Your appointment details will come back once the hospital confirms them.'}</p>
@@ -460,7 +474,7 @@ export default function Patient() {
         {warnings}
         {connected && <Conversation lines={history} live={live} lang={lang}/>}
         {unspoken && <Asks title={t.sayTitle} lines={t.say} onAsk={ask} disabled={state !== 'listening' && state !== 'speaking'}/>}
-        {current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'} controls={controls}
+        {current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'} controls={controls} picker={picker} onFinished={end}
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
           onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
           selection={statusLost ? null : progress?.selection} onMuted={setMuted}

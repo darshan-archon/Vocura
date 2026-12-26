@@ -40,6 +40,7 @@ class SpareVoice(tts.TTS):
     def __init__(self, language):
         super().__init__(capabilities=tts.TTSCapabilities(streaming=False), sample_rate=RATE, num_channels=1)
         self.language, self.said, self.asked = language, None, None
+        self.substitutions = 0  # scoped to this call, including suppressed follow-up clips
         self.clips = {key: load(*key) for key in WORDS}
 
     def update_options(self, target_language_code):
@@ -47,6 +48,7 @@ class SpareVoice(tts.TTS):
 
     def line(self, now):
         """The full line, then the short one; nothing for the later sentences of the same reply."""
+        self.substitutions += 1
         silent = self.asked is not None and now - self.asked < 2
         self.asked = now
         if silent:

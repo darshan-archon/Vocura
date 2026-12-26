@@ -186,6 +186,16 @@ class Wording(unittest.TestCase):
         self.assertIsNone(voice.faithful("Sure, Dr Neha Shah in Ophthalmology can see you today at 12:30 PM. "
                                          "Shall I book it?", self.NOTES))
 
+    def test_offer_readback_never_needs_another_model_round_trip(self):
+        draft = ("Dr Neha Shah sees patients in Ophthalmology on the first floor of Block B. "
+                 "The offered time is Tuesday January 12 at 09:30 AM India time. Say yes confirm to book.")
+        with patch.dict(os.environ, VOCURA_SPEAK="model"), patch("model_gate.chat") as renderer:
+            words, source = voice.speak("", "Where is that department?", draft)
+        renderer.assert_not_called()
+        self.assertEqual(source,"exact")
+        for term in ("Dr Neha Shah", "Block B", "9:30 AM", "Shall I book"):
+            self.assertIn(term,words)
+
     def test_emergencies_and_confirmations_are_never_reworded(self):
         for text in ["I hear that you need urgent help. I have requested a staff member. Please stay on the call. "
                      "If it is an emergency, call 112.",

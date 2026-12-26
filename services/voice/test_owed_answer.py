@@ -31,6 +31,49 @@ class Owed(IsolatedAsyncioTestCase):
         with patch("worker.deliver_turn", deliver), self.assertRaises(StopResponse):
             await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="words"))
 
+    async def test_replacement_discards_pending_facts(self):
+        self.agent.owed = (str(uuid4()), VISIT, False)
+        await self.turn(PARK, interruptible=True, discard_on_interrupt=True)
+        self.assertEqual(self.said(),[PARK])
+        self.assertIsNone(self.agent.owed)
+
+    async def test_real_answer_preempts_only_its_filler(self):
+        self.session.user_state = "listening"
+        filler, answer = Mock(), Mock()
+        waiting = asyncio.Event()
+        def say(text, **kwargs):
+            if kwargs.get("add_to_chat_ctx") is False:
+                waiting.set()
+                return filler
+            filler.interrupt.assert_called_once_with()
+            return answer
+        self.session.say.side_effect = say
+        async def deliver(*args):
+            await asyncio.wait_for(waiting.wait(), timeout=2)
+            args[-1]({"interruptible": True})
+            return PARK, False
+        with patch("worker.HOLD_AFTER", 0), patch("worker.deliver_turn", deliver), self.assertRaises(StopResponse):
+            await self.agent.on_user_turn_completed(None, SimpleNamespace(text_content="parking"))
+        self.assertEqual(self.said()[-1], PARK)
+        self.assertIsNone(self.agent.waiting_line)
+        answer.interrupt.assert_not_called()
+        self.session.interrupt.assert_not_called()
+
+    async def test_barge_in_clears_wait_and_old_turn_cannot_interrupt_newer_audio(self):
+        filler = Mock()
+        self.agent.waiting_line = (3, filler)
+        self.agent.stop_waiting_line(2)
+        filler.interrupt.assert_not_called()
+        self.agent.check_in(SimpleNamespace(new_state="speaking"))
+        self.agent.stop_waiting_line(3)
+        filler.interrupt.assert_called_once_with()
+        self.session.interrupt.assert_not_called()
+
+    async def test_interrupted_public_definition_never_goes_on_the_replay_queue(self):
+        await self.turn("A reviewed definition.", over=True, interruptible=True, discard_on_interrupt=True)
+        self.assertIsNone(self.agent.owed)
+        self.assertEqual(self.said(), [])
+
     def said(self):
         return [c.args[0] for c in self.session.say.call_args_list]
 
@@ -56,6 +99,38 @@ class Owed(IsolatedAsyncioTestCase):
             calls = loop.return_value.call_later.call_count
             lost()
             self.assertEqual((len(self.said()), loop.return_value.call_later.call_count), (1, calls))
+
+    async def test_phone_loss_never_suggests_browser_actions_and_checks_recovery(self):
+        self.agent.phone_call = self.agent.deaf = True
+        self.agent.epoch = 3
+        self.assertNotIn("page", self.agent.hearing_notice())
+        with patch("worker.asyncio.sleep",new_callable=AsyncMock), patch("worker.httpx.AsyncClient") as make:
+            post = make.return_value.__aenter__.return_value.post
+            post.return_value = Mock()
+            await self.agent.phone_review(5)  # a stale outage
+            post.assert_not_called()
+            await self.agent.phone_review(self.agent.hearing_revision)
+            post.assert_awaited_once()
+            self.assertEqual(post.call_args.kwargs["json"],{"owner_epoch":3})
+
+    async def test_phone_review_survives_delayed_claim_and_failed_post(self):
+        import httpx
+        self.agent.phone_call = self.agent.deaf = True
+        self.agent.epoch = None
+        sleeps = []
+        async def wait(delay):
+            sleeps.append(delay)
+            if len(sleeps) == 2:
+                self.agent.epoch = 4
+            self.assertLessEqual(len(sleeps), 4)
+        with patch("worker.asyncio.sleep",wait), patch("worker.httpx.AsyncClient") as make:
+            post = make.return_value.__aenter__.return_value.post
+            post.side_effect = [httpx.ReadTimeout("fixture"), Mock(json=lambda:{"requested":False}),
+                                Mock(json=lambda:{"requested":True})]
+            await self.agent.phone_review(self.agent.hearing_revision)
+            self.assertEqual(sleeps, [2,4,8,15])
+            self.assertEqual(post.await_count, 3)
+            self.assertEqual(post.call_args.kwargs["json"], {"owner_epoch":4})
 
     async def test_a_line_that_cannot_hear_says_so(self):
         self.agent.recognizers = 2

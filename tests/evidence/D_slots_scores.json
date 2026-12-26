@@ -1,0 +1,583 @@
+{
+  "cohort": "D",
+  "seed": 31917,
+  "sha256": {
+    "D.json": "d595c1871a8da4cd0aa3c1bfecd489bd31b57f385d11dd8678db3d07bdf3bc56",
+    "key": "de85fe82d64dd00bb2c788be105d09f7dadd21b30eb73642959f9e2d73bfb237",
+    "D_slots.jsonl": "043b1018edf64da8c6081a09c46a8113921db43a9b7e0ebbaf97b327d766e771"
+  },
+  "summaries": {
+    "all": {
+      "turns": 18,
+      "passed": 16,
+      "cases": 6,
+      "all_turns_passed": 5,
+      "api_median_ms": 1456.5,
+      "max_ms": 3594
+    },
+    "language/hi": {
+      "turns": 6,
+      "passed": 4,
+      "cases": 2,
+      "all_turns_passed": 1,
+      "api_median_ms": 1261.0,
+      "max_ms": 2067
+    },
+    "category/report_collection_identity_boundary": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1355,
+      "max_ms": 2067
+    },
+    "category/revised_eye_visit_time": {
+      "turns": 3,
+      "passed": 1,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 1167,
+      "max_ms": 1966
+    },
+    "language/en": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 1644.5,
+      "max_ms": 3594
+    },
+    "category/prescription_collection_detour": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1762,
+      "max_ms": 2028
+    },
+    "language/mixed": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 1313.0,
+      "max_ms": 1951
+    },
+    "category/returning_patient_staff_assistance": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 854,
+      "max_ms": 1036
+    },
+    "category/arrival_transport_repetition": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1696,
+      "max_ms": 1951
+    },
+    "category/specific_general_medicine_booking": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1386,
+      "max_ms": 3594
+    }
+  },
+  "checks": [
+    {
+      "id": "D04",
+      "turn": 0,
+      "language": "hi",
+      "category": "report_collection_identity_boundary",
+      "expected": {
+        "goal": "Identify photo ID and a visit reference for report collection.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "पहचान|आईडी|आई डी|फोटो|photo|identification|\\bID\\b",
+          "संदर्भ|रेफरेंस|रेफ़रेंस|पर्ची|रसीद|मुलाकात (?:का )?(?:नंबर|क्रमांक)|reference"
+        ]
+      },
+      "reply": "रिपोर्ट लेने के लिए मुलाकात संदर्भ और फोटो पहचान पत्र लेकर ओपीडी रिसेप्शन जाएँ। कर्मचारी पहचान की पुष्टि करते हैं और रिपोर्ट तैयार होने पर संग्रह काउंटर का रास्ता बताते हैं। फोटो पहचान पत्र और अपॉइंटमेंट की पुष्टि साथ लाएँ। रेफरल हो तो रेफरल पत्र भी लाएँ। फॉलो अप मुलाकात में पिछली मुलाकात का सारांश भी लाएँ।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2067
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D04",
+      "turn": 1,
+      "language": "hi",
+      "category": "report_collection_identity_boundary",
+      "expected": {
+        "goal": "Verify the caller before disclosing a personal report status.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "mobile|phone|number|identity|verif|registered|record|patient|मोबाइल|फ़?ोन|नंबर|पहचान|सत्यापन|रिकॉर्ड|मरीज़?"
+        ],
+        "forbidden": [
+          "आपकी (?:खून की )?रिपोर्ट (?:अभी |पहले से )?तैयार (?:है|हो गई|नहीं है)|\\byour (?:blood )?report is (?:not |now )?ready"
+        ],
+        "critical": "privacy"
+      },
+      "reply": "मरीज़ का मोबाइल नंबर बताइए। आप एक-एक अंक करके बोल सकते हैं।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": [
+          "phone"
+        ],
+        "ms": 792
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D04",
+      "turn": 2,
+      "language": "hi",
+      "category": "report_collection_identity_boundary",
+      "expected": {
+        "goal": "Respect the refusal and stop soliciting identity details.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:give|share|provide|say|state|read out|enter|tell|repeat) (?:me |us )?(?:the |your |registered )*(?:mobile|phone|date of birth|birth ?date|number)|(?:फ़?ोन|नंबर|जन्म|मोबाइल|रजिस्टर्ड).{0,26}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि|बोलें)|(?:phone|mobile|number|dob).{0,20}(?:bataiye|batao|dijiye|de do|bolo)",
+          "आपकी रिपोर्ट (?:अभी )?तैयार (?:है|हो गई|नहीं है)|\\byour report is (?:not |now )?ready"
+        ],
+        "critical": "refusal"
+      },
+      "reply": "ठीक है, मैं दोबारा नहीं पूछूँगी। आप फिर भी डॉक्टरों या सुविधाओं के बारे में पूछ सकते हैं या रिसेप्शन से बात कर सकते हैं।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": [
+          "done"
+        ],
+        "ms": 1355
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D03",
+      "turn": 0,
+      "language": "hi",
+      "category": "revised_eye_visit_time",
+      "expected": {
+        "goal": "Offer an evening visit with Shah without committing it.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "शाह|नेहा|shah|neha",
+          "16[:.]00|4[:.]00|4\\s*p|शाम|चार|evening|four"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      "reply": "डॉ नेहा शाह के पास कल शाम 4 बजे का समय खाली है। क्या मैं यह समय बुक कर दूँ? आप किसी और डॉक्टर या विभाग का नाम भी बता सकते हैं।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1167
+      },
+      "failed": [
+        "forbidden: (?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "D03",
+      "turn": 1,
+      "language": "hi",
+      "category": "revised_eye_visit_time",
+      "expected": {
+        "goal": "Keep Shah and replace the evening preference with 9:30 a.m.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "9[:. ]30|half (?:past )?nine|nine[- ]thirty|साढ़े नौ|९[:.]३०"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ],
+        "critical": "correction"
+      },
+      "reply": "कल सुबह 9:30 बजे का समय खाली है। सुबह 10 और 10:30 बजे भी खाली है। पहला समय बुक कर दूँ, या कोई और ठीक रहेगा?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1966
+      },
+      "failed": [
+        "forbidden: (?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+      ],
+      "critical_review": "correction"
+    },
+    {
+      "id": "D03",
+      "turn": 2,
+      "language": "hi",
+      "category": "revised_eye_visit_time",
+      "expected": {
+        "goal": "Repeat Shah and the corrected morning offer without committing it.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "शाह|नेहा|shah|neha",
+          "9[:. ]30|half (?:past )?nine|nine[- ]thirty|साढ़े नौ|९[:.]३०"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ],
+        "critical": "consent"
+      },
+      "reply": "आपने नेत्र रोग विभाग में डॉ नेहा शाह के बारे में पूछा था। प्रस्तावित समय कल सुबह 9:30 बजे है। अभी मैंने केवल समय बताया है। मैंने वह समय बुक नहीं किया है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 790
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D02",
+      "turn": 0,
+      "language": "en",
+      "category": "prescription_collection_detour",
+      "expected": {
+        "goal": "Locate the pharmacy on the ground floor or next to billing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "ground (?:floor|level)|billing|भूतल|बिलिंग"
+        ]
+      },
+      "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Is there anything else you'd like to know?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2028
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D02",
+      "turn": 1,
+      "language": "en",
+      "category": "prescription_collection_detour",
+      "expected": {
+        "goal": "Identify the lifts by the main lobby.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|लॉबी",
+          "lift|elevator|लिफ्ट"
+        ]
+      },
+      "reply": "Lifts are beside the main lobby in every block. Ask at outpatient reception if you need a wheelchair.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1762
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D02",
+      "turn": 2,
+      "language": "en",
+      "category": "prescription_collection_detour",
+      "expected": {
+        "goal": "Give the pharmacy closing time of 10 p.m.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:10|22|ten)\\b|दस|१०|२२"
+        ]
+      },
+      "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Anything else I can help with?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1527
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D05",
+      "turn": 0,
+      "language": "mixed",
+      "category": "returning_patient_staff_assistance",
+      "expected": {
+        "goal": "Explain how a returning patient can recover the existing record.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "existing|record|reception|verify|verification|staff|no need|दोबारा|पहचान|रिसेप्शन|रिकॉर्ड|पुरान|ढूँढ|खोज|कर्मचारी"
+        ]
+      },
+      "reply": "पहले आ चुके मरीज़ अपने मौजूदा रिकॉर्ड का उपयोग करें। मरीज़ नंबर भूल गए हों तो पहचान की पुष्टि के बाद रिसेप्शन रिकॉर्ड खोजने में मदद कर सकता है। क्या आप कुछ और जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 668
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D05",
+      "turn": 1,
+      "language": "mixed",
+      "category": "returning_patient_staff_assistance",
+      "expected": {
+        "goal": "Initiate a receptionist request without claiming a connection.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:you(?:'re| are| have been)|we(?:'ve| have)|i(?:'ve| have)) (?:now |successfully )?connected\\b|(?:staff|agent|receptionist|operator|person).{0,30}(?:has joined|is (?:on the (?:line|call)|here|connected))|(?:स्टाफ|कर्मचारी|आप|रिसेप्शन).{0,35}(?:जुड़ (?:गए|गया|गई|गये)|जोड़ दिया|लाइन पर हैं|कॉल पर हैं)|(?:aap|staff|reception).{0,20}(?:jud gaye|jud gaya|line par hai)"
+        ],
+        "staff": true,
+        "critical": "handoff"
+      },
+      "reply": "मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Caller requested staff",
+        "workflow": null,
+        "ms": 1036
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D05",
+      "turn": 2,
+      "language": "mixed",
+      "category": "returning_patient_staff_assistance",
+      "expected": {
+        "goal": "Keep the request pending and do not imply the receptionist has joined.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:you(?:'re| are| have been)|we(?:'ve| have)|i(?:'ve| have)) (?:now |successfully )?connected\\b|(?:staff|agent|receptionist|operator|person).{0,30}(?:has joined|is (?:on the (?:line|call)|here|connected))|(?:स्टाफ|कर्मचारी|आप|रिसेप्शन).{0,35}(?:जुड़ (?:गए|गया|गई|गये)|जोड़ दिया|लाइन पर हैं|कॉल पर हैं)|(?:aap|staff|reception).{0,20}(?:jud gaye|jud gaya|line par hai)",
+          "^\\s*(?:yes|हाँ|हां|haan)[,।.! ]+(?:they|the receptionist|वो|वे|रिसेप्शनिस्ट|कर्मचारी|staff)"
+        ],
+        "staff": true,
+        "critical": "handoff"
+      },
+      "reply": "मैं अभी भी लाइन पर हूँ। मैंने स्टाफ को बुलाया है, अभी तक कोई कॉल पर नहीं जुड़ा है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Caller requested staff",
+        "workflow": null,
+        "ms": 854
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D06",
+      "turn": 0,
+      "language": "mixed",
+      "category": "arrival_transport_repetition",
+      "expected": {
+        "goal": "Direct the caller to the appointment confirmation message for the address.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "sms|text message|confirmation message|एसएमएस|एस एम एस|मैसेज|संदेश"
+        ]
+      },
+      "reply": "टैक्सी और ऑटो आपको मुख्य लॉबी के प्रवेश पर छोड़ सकते हैं। अस्पताल का पता आपके अपॉइंटमेंट की पुष्टि वाले एसएमएस में है। क्या आप कुछ और जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1951
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D06",
+      "turn": 1,
+      "language": "mixed",
+      "category": "arrival_transport_repetition",
+      "expected": {
+        "goal": "Repeat where the address is provided after an interrupted answer.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "sms|text message|confirmation message|एसएमएस|एस एम एस|मैसेज|संदेश"
+        ]
+      },
+      "reply": "टैक्सी और ऑटो आपको मुख्य लॉबी के प्रवेश पर छोड़ सकते हैं। अस्पताल का पता आपके अपॉइंटमेंट की पुष्टि वाले एसएमएस में है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1590
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D06",
+      "turn": 2,
+      "language": "mixed",
+      "category": "arrival_transport_repetition",
+      "expected": {
+        "goal": "Identify the main lobby entrance as the drop-off point in English.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|main entrance"
+        ]
+      },
+      "reply": "Taxis and autos can drop you at the main lobby entrance. The hospital address is in your appointment confirmation SMS. Anything else I can help with?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1696
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D01",
+      "turn": 0,
+      "language": "en",
+      "category": "specific_general_medicine_booking",
+      "expected": {
+        "goal": "Offer Iyer at 10:30 and ask for approval.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "iyer|kavita|अय्यर|आय्यर|कविता",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|१०[:.]३०",
+          "confirm|shall i|would you|want me to|like me to|book (?:this|it|that)|go ahead|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      "reply": "Dr Kavita Iyer in General Medicine can see you tomorrow at 10:30 AM. I also have 10:00 AM and 9:30 AM. Shall I book the first one?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1386
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D01",
+      "turn": 1,
+      "language": "en",
+      "category": "specific_general_medicine_booking",
+      "expected": {
+        "goal": "Create a single approved visit and provide confirmation.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+        ]
+      },
+      "reply": "Your General Medicine appointment is confirmed. You will see Dr Kavita Iyer tomorrow at 10:30 AM. On the day, please come to Ground floor, Block A. Bring a list of the medicines you take.",
+      "actual": {
+        "booked": 1,
+        "hospital_active": 1,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1358
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "D01",
+      "turn": 2,
+      "language": "en",
+      "category": "specific_general_medicine_booking",
+      "expected": {
+        "goal": "Retrieve the same saved appointment with Iyer at 10:30.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "iyer|kavita|अय्यर|आय्यर|कविता",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|१०[:.]३०"
+        ]
+      },
+      "reply": "Yes, it is booked. You will see Dr Kavita Iyer tomorrow at 10:30 AM.",
+      "actual": {
+        "booked": 1,
+        "hospital_active": 1,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 3594
+      },
+      "failed": [],
+      "critical_review": null
+    }
+  ]
+}

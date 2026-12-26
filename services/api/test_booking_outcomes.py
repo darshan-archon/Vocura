@@ -115,6 +115,8 @@ class BookingOutcomeTests(Outcomes):
         self.assertEqual(self.db.execute("SELECT count(*) FROM booking_updates").fetchone()[0],
                          self.db.execute("SELECT count(*) FROM bookings").fetchone()[0])
         self.assertEqual(self.outcome(key)["status"], "unknown")
+        self.assertIn("offered time", self.post("yes confirm", uuid4()).json()["reply"])
+        self.assertEqual(self.count(), 0)  # no receipt for the lost turn
         self.assertIn("confirmed", self.post("yes confirm", uuid4()).json()["reply"])  # a new turn books exactly once
         self.assertEqual(self.count(), 1)
 

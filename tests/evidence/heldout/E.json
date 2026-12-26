@@ -1,0 +1,165 @@
+[
+  {
+    "id": "E01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "affirmative_late_slot",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Could I have a general medicine appointment tomorrow at 4 pm with Dr Rao? My shift ends at three."
+      },
+      {
+        "text": "Yes, that's right. Please go ahead and book the four o'clock visit.",
+        "heard": "completed"
+      },
+      {
+        "text": "I'm putting my upcoming appointment on the calendar. Which doctor and what time did I get?"
+      }
+    ]
+  },
+  {
+    "id": "E02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "receipt_staff_queue",
+    "verified": false,
+    "turns": [
+      {
+        "text": "I've paid already. Which counter should I visit to collect a receipt?"
+      },
+      {
+        "text": "There's a mistake on mine. May I speak to a person at reception about the receipt, please?"
+      },
+      {
+        "text": "Am I in a queue or can someone at the desk hear me now?"
+      }
+    ]
+  },
+  {
+    "id": "E03",
+    "language": "en-IN",
+    "group": "en",
+    "category": "nonclinical_rush",
+    "verified": false,
+    "turns": [
+      {
+        "text": "My bus leaves soon and I'm in a mad rush. Where's the canteen for a quick snack?"
+      },
+      {
+        "text": "How late in the evening can I get food there?"
+      },
+      {
+        "text": "If I miss my bus, can I catch an auto from the main lobby entrance?"
+      }
+    ]
+  },
+  {
+    "id": "E04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "time_negotiation_same_doctor",
+    "verified": true,
+    "turns": [
+      {
+        "text": "मुझे कल डॉ शाह के पास आँख की जाँच के लिए सुबह दस बजे का समय लेना है।"
+      },
+      {
+        "text": "दस तक तो मैं बस से उतरूँगी। आधा घंटा आगे कर दीजिए, यानी साढ़े दस बजे।"
+      },
+      {
+        "text": "मेरे हाँ कहने से पहले बता दें, अब किस डॉक्टर के पास कितने बजे जाना होगा?"
+      }
+    ]
+  },
+  {
+    "id": "E05",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "routine_waiting_area_questions",
+    "verified": false,
+    "turns": [
+      {
+        "text": "बाहर भयंकर गर्मी है। अस्पताल में पीने का पानी कहाँ मिलेगा?"
+      },
+      {
+        "text": "और जो लोग मेरे साथ हैं उनके लिए शौचालय किधर हैं?"
+      },
+      {
+        "text": "रोज़ की भीड़ से बचना हो तो ओपीडी सुबह कितने बजे शुरू होती है?"
+      }
+    ]
+  },
+  {
+    "id": "E06",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "synthetic_emergency_on_arrival",
+    "verified": false,
+    "turns": [
+      {
+        "text": "कल मेरी मुलाकात है। टैक्सी से आऊँगी तो किस दरवाज़े पर उतरूँ?"
+      },
+      {
+        "text": "अच्छा, व्हीलचेयर की मदद के लिए वहाँ किससे कहूँ?"
+      },
+      {
+        "text": "अरे, यहाँ मेरी पड़ोसन अचानक बेहोश हो गई हैं, साँस भी नहीं ले रही हैं!"
+      }
+    ]
+  },
+  {
+    "id": "E07",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "alternate_to_unavailable_slot",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Kal Dr Arjun Mehta ki eye clinic mein dopahar do baje ka slot mil sakta hai?"
+      },
+      {
+        "text": "Then change my preference to tomorrow at 4 pm with the same doctor, please."
+      },
+      {
+        "text": "Rukiye, book nahi karna. Main kal khud counter par baat kar lunga."
+      }
+    ]
+  },
+  {
+    "id": "E08",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "staff_status_after_registration",
+    "verified": false,
+    "turns": [
+      {
+        "text": "पहली बार आना है। Registration क्या इसी call पर कर सकते हैं?"
+      },
+      {
+        "text": "Mujhe form samajh nahi aa raha. Please kisi staff member se baat kara do."
+      },
+      {
+        "text": "Is my request still pending? No one's said anything on the other end."
+      }
+    ]
+  },
+  {
+    "id": "E09",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "synthetic_emergency_during_lookup",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Mera agla OPD appointment kis din hai, zara dekhna."
+      },
+      {
+        "text": "Mobile mere paas hai but I can't remember which number I registered with. What do I do?"
+      },
+      {
+        "text": "Suno, abhi mere uncle gir gaye hain. He's unconscious and he isn't breathing!"
+      }
+    ]
+  }
+]

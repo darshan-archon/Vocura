@@ -1,0 +1,284 @@
+{
+  "scope": "Disposable cluster with API A killed after HIS commit, actual restart of simulator container, same PostgreSQL stores. Synthetic. No external contacts.",
+  "initial_failure": {
+    "source": "20ce0f0506aa0915c8f2737f3fefb426a17c26cdba8cc2ae0af4cacbdbd8a08a",
+    "events": [
+      {
+        "worker_claims": [
+          1,
+          2
+        ]
+      },
+      {
+        "worker_replacement": "cross-API stale blocked, new worker answered"
+      },
+      {
+        "ownership": "stale blocked, current urgent",
+        "active": 0
+      },
+      {
+        "replay": "provider",
+        "attempts": 1
+      },
+      {
+        "shared": "single concurrent slot, rate limited across replicas",
+        "outcomes": [
+          [
+            "answer"
+          ],
+          [
+            "answer"
+          ],
+          [
+            "rate_limit"
+          ]
+        ]
+      },
+      {
+        "profile": "http_departments",
+        "concurrency": 1,
+        "seconds": 0.269,
+        "total": 1,
+        "failed": 0,
+        "successful_per_s": 3.72,
+        "api_ms": {
+          "50": 169.93,
+          "95": 169.93,
+          "99": 169.93
+        },
+        "peak_db_sessions": 3,
+        "peak_waiting_on_lock": 0,
+        "handoffs": 0,
+        "samples": [
+          169.93
+        ]
+      },
+      {
+        "distinct_holds": true
+      },
+      {
+        "duplicate_and_competing_offers": [
+          1,
+          1
+        ]
+      },
+      {
+        "hospital_slot_race": "1 winner"
+      },
+      {
+        "crash": "A lost after hospital commit",
+        "hospital": 1,
+        "lookup": "unknown",
+        "journal": 1
+      },
+      {
+        "hospital_restart_ready_ms": 4028
+      },
+      {
+        "before_retry_after_restart": 1
+      },
+      {
+        "replayed_on_B": "I can't reach the hospital's booking system right now, so nothing is booked. I still can't reach the hospital's booking system, so I can't say that it is booked. I have asked a staff member to check it with you. Please stay on the call.",
+        "journal": 0,
+        "ms": 151
+      }
+    ],
+    "error": "after restart API recorded 0 local bookings, 1 at hospital; speaker denied booking, no open_writes row"
+  },
+  "after_repair": {
+    "events": [
+      {
+        "worker_claims": [
+          1,
+          2
+        ]
+      },
+      {
+        "worker_replacement": "cross-API stale blocked, new worker answered"
+      },
+      {
+        "ownership": "stale blocked, current urgent",
+        "active": 0
+      },
+      {
+        "replay": "provider",
+        "attempts": 1
+      },
+      {
+        "shared": "single concurrent slot, rate limited across replicas",
+        "outcomes": [
+          [
+            "answer"
+          ],
+          [
+            "answer"
+          ],
+          [
+            "rate_limit"
+          ]
+        ]
+      },
+      {
+        "profile": "http_departments",
+        "concurrency": 1,
+        "seconds": 0.155,
+        "total": 1,
+        "failed": 0,
+        "successful_per_s": 6.43,
+        "api_ms": {
+          "50": 95.83,
+          "95": 95.83,
+          "99": 95.83
+        },
+        "peak_db_sessions": 4,
+        "peak_waiting_on_lock": 0,
+        "handoffs": 0,
+        "samples": [
+          95.83
+        ]
+      },
+      {
+        "distinct_holds": true
+      },
+      {
+        "duplicate_and_competing_offers": [
+          1,
+          1
+        ]
+      },
+      {
+        "hospital_slot_race": "1 winner"
+      },
+      {
+        "crash": "A lost after hospital commit",
+        "hospital": 1,
+        "lookup": "unknown",
+        "journal": 1
+      },
+      {
+        "hospital_restart_ready_ms": 2008
+      },
+      {
+        "before_retry_after_restart": 1
+      },
+      {
+        "replayed_on_B": "It did go through. Your Ophthalmology appointment is confirmed. You will see Dr Neha Shah today at 10:00 AM. On the day, please come to First floor, Block B. Bring your current glasses. Eye drops may blur your vision for a few hours, so please do not drive yourself.",
+        "journal": 0,
+        "ms": 125
+      },
+      {
+        "crash_recovered": 1
+      }
+    ],
+    "application_changes_after_this_run": "None. Separate opt-in failure injection added to lab only."
+  },
+  "after_repair_forced_breaker": {
+    "source": "ea6354ca9c39a63c04121061c9ffde84e3099c7f022ccdfc143bd2ebcd0ed9eb",
+    "events": [
+      {
+        "worker_claims": [
+          1,
+          2
+        ]
+      },
+      {
+        "worker_replacement": "cross-API stale blocked, new worker answered"
+      },
+      {
+        "ownership": "stale blocked, current urgent",
+        "active": 0
+      },
+      {
+        "replay": "provider",
+        "attempts": 1
+      },
+      {
+        "shared": "single concurrent slot, rate limited across replicas",
+        "outcomes": [
+          [
+            "answer"
+          ],
+          [
+            "answer"
+          ],
+          [
+            "rate_limit"
+          ]
+        ]
+      },
+      {
+        "profile": "http_departments",
+        "concurrency": 1,
+        "seconds": 0.105,
+        "total": 1,
+        "failed": 0,
+        "successful_per_s": 9.5,
+        "api_ms": {
+          "50": 70.64,
+          "95": 70.64,
+          "99": 70.64
+        },
+        "peak_db_sessions": 2,
+        "peak_waiting_on_lock": 0,
+        "handoffs": 0,
+        "samples": [
+          70.64
+        ]
+      },
+      {
+        "distinct_holds": true
+      },
+      {
+        "duplicate_and_competing_offers": [
+          1,
+          1
+        ]
+      },
+      {
+        "hospital_slot_race": "1 winner"
+      },
+      {
+        "crash": "A lost after hospital commit",
+        "hospital": 1,
+        "lookup": "unknown",
+        "journal": 1
+      },
+      {
+        "hospital_restart_ready_ms": 1776
+      },
+      {
+        "before_retry_after_restart": 1
+      },
+      {
+        "replayed_on_B": "I still can't reach the hospital's booking system, so I can't say that it is booked. I have asked a staff member to check it with you. Please stay on the call.",
+        "journal": 0,
+        "ms": 100
+      },
+      {
+        "reconciliation": "durable unknown, staff queue, simulated idle, settle_open"
+      },
+      {
+        "crash_recovered": 1
+      }
+    ],
+    "limitations": "Actual hospital restart plus injected failure counts on API B, simulated idle timestamps, settle_open in lab client. No real staff contact."
+  },
+  "reservation_holder_exit": {
+    "scope": "Single abrupt child process exit, real PostgreSQL, no provider, natural 10s expiry. First run had Decimal JSON serializer failure in probe.",
+    "result": {
+      "child_exit": 37,
+      "immediate": "busy",
+      "retry_ms_after_exit": 10126,
+      "late_finish": false,
+      "third": "quota",
+      "usage": {
+        "model": "fixture",
+        "reservations": 2,
+        "reserved_micro_usd": 20,
+        "known_tokens": null,
+        "active": 0,
+        "expired": 1
+      }
+    }
+  }
+}

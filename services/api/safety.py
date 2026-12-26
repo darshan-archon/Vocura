@@ -91,7 +91,10 @@ _NO_PERSON = re.compile(r"(?:don't|do not|no need to|not going to|won't|never) (
 
 def wants_a_person(text):
     """True when the caller asks to talk to a human, in English, Hindi or Hinglish."""
-    return bool(SPEAK_TO_PERSON.search(text)) and not _NO_PERSON.search(text)
+    transfer = (re.search(r"\b(?:connect|transfer|put) me (?:through|to)\b",text)
+                and re.search(r"\b(?:staff|receptionist|reception|person|operator|human)\b",text)
+                and not re.search(r"\b(?:never|not|no|don't|dont|without)\b",text))
+    return bool(SPEAK_TO_PERSON.search(text) or transfer) and not _NO_PERSON.search(text)
 DIGITS = re.compile(r"\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine)\b")
 ADMIN_COMMANDS = {
     "resume my intake", "resume intake", "continue my intake", "resume my registration",

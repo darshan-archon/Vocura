@@ -635,3 +635,12 @@ If the mobile number is the same as before, just say same number. | अगर �
 Is this about {name} or {other}? | यह किनके बारे में है, {name} या {other}?
 The earlier visit is booked. | पहले वाला अपॉइंटमेंट बुक हो चुका है।
 The next one is not booked yet. | अगला अपॉइंटमेंट अभी बुक नहीं हुआ है।
+I'm still here. I've requested staff, but nobody has joined the call yet. | मैं अभी भी लाइन पर हूँ। मैंने स्टाफ को बुलाया है, अभी तक कोई कॉल पर नहीं जुड़ा है।
+You don't have to share those details. I won't continue that check. Your staff request is still open. | आपको ये जानकारी देने की ज़रूरत नहीं है। मैं वह जाँच आगे नहीं बढ़ाऊँगी। स्टाफ के लिए आपका अनुरोध अभी खुला है।
+A staff member has accepted your request. I'm still waiting for the call connection. | स्टाफ के एक सदस्य ने आपका अनुरोध स्वीकार किया है। अभी कॉल जुड़ने का इंतज़ार है।
+Your request is marked urgent. Nobody has joined yet. If it is an emergency, call 112. | आपका अनुरोध ज़रूरी के तौर पर दर्ज है। अभी कोई कॉल पर नहीं जुड़ा है। आपात स्थिति में 112 पर कॉल करें।
+This is an offer only. I haven't booked that time. | अभी मैंने केवल समय बताया है। मैंने वह समय बुक नहीं किया है।
+I couldn't verify the current appointment details. Say staff to speak with reception. | मैं अभी मुलाकात की जानकारी की पुष्टि नहीं कर सकती। रिसेप्शन से बात करने के लिए स्टाफ कहें।
+Take your time. I haven't booked anything. Availability may change. | आप आराम से सोच लीजिए। अभी मैंने कुछ बुक नहीं किया है। समय की उपलब्धता बदल सकती है।
+I won't book that time. Would you like to leave it there? | मैं वह समय बुक नहीं करूँगी। क्या अभी यहीं रुकें?
+Which department or service do you mean? | आप किस विभाग या सेवा की बात कर रहे हैं?

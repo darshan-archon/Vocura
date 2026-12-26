@@ -224,7 +224,9 @@ class Calls(ConnectedCase):
                     self.db.execute("DELETE FROM turns WHERE call_id=%s", (self.call,))
                 self.db.execute("""UPDATE calls SET clinic=%s, offered=%s, slot_choices=%s, offer_expires_at=now()+interval '3 minutes'
                     WHERE id=%s""", (*offer, self.call))
-                self.assertIn("appointment is confirmed", self.turn("yes please"))      # and a yes in the same place does book
+                # The fixture removed the readback. Restoring the slot alone cannot authorize a yes.
+                self.assertNotIn("appointment is confirmed", self.turn("yes please"))
+                self.assertIn("appointment is confirmed", self.turn("yes please"))
 
     def test_a_visit_they_already_have_is_mentioned(self):
         patient = self.hospital.register("Pooja Verma", "1992-08-12", "9811122233")

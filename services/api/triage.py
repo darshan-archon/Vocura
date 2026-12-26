@@ -43,6 +43,8 @@ def assign(db, call, *, uncertain=False):
         (UNCLEAR if uncertain else "Urgency or distress", call)).fetchone()
     if row:
         audit.record(db, call, "handoff.alerted", desks=True)
+        return True
+    return False
 
 
 def participant_id(call, fallback=True):

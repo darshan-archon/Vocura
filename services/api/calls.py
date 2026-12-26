@@ -379,7 +379,7 @@ def transcript(db, call):
             status = workflow[1] if isinstance(workflow,list) and len(workflow)>1 else None
             lines.append({"at": (at + timedelta(milliseconds=ms or 0)).isoformat(), "who": "vocura",
                           "language":"hi" if hindi else "en",
-                          "playback":delivery if delivery in {"started","committed","interrupted","completed","suppressed"} else None,
+                          "playback":delivery if delivery in {"started","committed","interrupted","completed","suppressed","substituted"} else None,
                           "workflow":status if status in {"paused","awaiting_caller","completed"} else None,
                           "text": spoken_back(info.get("spoken_hi") or localize(reply) if hindi else info.get("spoken") or reply), "english": spoken_back(reply) if hindi else None,
                           "instant": decided in ("rules", "memory"), "ms": ms, "_asked": at,

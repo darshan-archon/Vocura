@@ -54,8 +54,9 @@ def email_one(db, offers):
             FROM appointment_waitlist w JOIN registry_profiles p ON p.patient_no=w.patient
             JOIN schedulable_slots s ON s.clinic=w.clinic AND s.starts=w.starts JOIN clinics c ON c.id=w.clinic
             WHERE w.expires>clock_timestamp() AND w.mailed_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM appointment_mail_guard WHERE source='appointment_waitlist' AND message_id=w.id)
             AND (w.retry_after IS NULL OR w.retry_after<=now())
-            ORDER BY w.retry_after NULLS FIRST,w.expires LIMIT 1 FOR UPDATE OF w SKIP LOCKED""").fetchone()
+            ORDER BY w.retry_after NULLS FIRST,w.expires LIMIT 1 FOR UPDATE OF w,p SKIP LOCKED""").fetchone()
         if not row:
             return False
         key,address,clinic,slot,expires = row
@@ -68,10 +69,11 @@ def email_one(db, offers):
         row = db.execute("""SELECT m.id,p.email,b.ref FROM visit_messages m
             JOIN bookings b ON b.ref=m.ref AND b.starts=m.slot
             JOIN demo_patients d ON d.origin_call=b.call_id JOIN registry_profiles p USING(patient_no)
-            WHERE m.current AND m.kind='Reminder' AND m.due_at<=now()
+            WHERE b.cancelled_at IS NULL AND m.current AND m.kind='Reminder' AND m.due_at<=now()
             AND b.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata' AND m.mailed_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM appointment_mail_guard WHERE source='visit_messages' AND message_id=m.id)
             AND (m.retry_after IS NULL OR m.retry_after<=now())
-            ORDER BY m.retry_after NULLS FIRST,m.due_at LIMIT 1 FOR UPDATE OF b,m SKIP LOCKED""").fetchone()
+            ORDER BY m.retry_after NULLS FIRST,m.due_at LIMIT 1 FOR UPDATE OF b,m,p SKIP LOCKED""").fetchone()
         if not row:
             return False
         key,address,reference = row
@@ -90,11 +92,28 @@ def email_one(db, offers):
         message["To"] = address
         message["Subject"] = subject
         message.set_content(body)
-        registry_mail.send_message(message,address)
-    except (OSError,smtplib.SMTPException,ValueError):  # ValueError: an address that cannot be put on a message
-        db.execute(f"UPDATE {table} SET retry_after=now()+interval '30 seconds' WHERE id=%s",(key,))
-        logging.warning("Appointment email delayed; delivery will retry")
+    except ValueError:
+        db.execute(f"UPDATE {table} SET retry_after=now()+interval '1 hour' WHERE id=%s",(key,))
         return False
+    # Keep the original source and recipient locks until commit. If the
+    # worker dies after SMTP acceptance, the independent reservation stays.
+    # Never infer rejection from a lost reply or an expired lease.
+    with psycopg.connect(autocommit=True, connect_timeout=3) as journal:
+        if not journal.execute("""INSERT INTO appointment_mail_guard(source,message_id)
+                VALUES (%s,%s) ON CONFLICT DO NOTHING RETURNING 1""", (table,key)).fetchone():
+            return False
+    release = "DELETE FROM appointment_mail_guard WHERE source=%s AND message_id=%s"
+    try:
+        registry_mail.send_message(message,address)
+    except (registry_mail.NotSubmitted, smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused):
+        db.execute(f"UPDATE {table} SET retry_after=now()+interval '30 seconds' WHERE id=%s",(key,))
+        db.execute(release, (table,key))
+        logging.warning("Appointment mail not submitted. Retry scheduled")
+        return False
+    except (OSError, smtplib.SMTPException, ValueError):
+        logging.error("Appointment delivery uncertain. Check appointment_mail_guard before retry")
+        return False
+    db.execute(release, (table,key))
     db.execute(f"UPDATE {table} SET mailed_at=clock_timestamp() WHERE id=%s",(key,))
     return True
 
@@ -142,7 +161,7 @@ def read_inbox(db, patient):
     messages = db.execute("""SELECT m.kind,m.slot,lower(c.department),m.ref FROM visit_messages m JOIN bookings b USING(ref)
         JOIN clinics c ON c.id=b.clinic
         JOIN demo_patients p ON p.origin_call=b.call_id WHERE p.patient_no=%s AND m.current
-        AND b.starts=m.slot AND m.delivered_at IS NOT NULL AND m.slot>now() AT TIME ZONE 'Asia/Kolkata'
+        AND b.cancelled_at IS NULL AND b.starts=m.slot AND m.delivered_at IS NOT NULL AND m.slot>now() AT TIME ZONE 'Asia/Kolkata'
         ORDER BY m.delivered_at DESC,m.id DESC""", (patient,)).fetchall()
     if not messages:
         return "There are no current appointment messages for you."

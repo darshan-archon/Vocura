@@ -35,6 +35,21 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
 
+    async def test_confirmed_farewell_closes_the_room_only_after_playout(self):
+        agent = Receptionist(self.room, "en-IN", Mock())
+        agent.close_room = AsyncMock()
+        agent.turn_http = Mock()
+        agent.turn_http.post = AsyncMock(return_value=Mock(json=lambda:{"ended":True}))
+        tid = str(uuid4())
+        with patch.dict("os.environ", SERVICE_TOKEN="fixture"):
+            agent.receipt(tid, "started")
+            await asyncio.gather(*agent.receipts)
+            agent.close_room.assert_not_awaited()
+            agent.receipt(tid, "completed")
+            await asyncio.gather(*agent.receipts)
+            agent.close_room.assert_awaited_once()
+        self.assertEqual(agent.turn_http.post.await_count,2)
+
     async def test_playback_telemetry_contains_only_turn_and_phase(self):
         agent = Receptionist(self.room, "en-IN", Mock())
         tid = str(uuid4())
@@ -43,10 +58,24 @@ class MediaTests(IsolatedAsyncioTestCase):
             client.return_value.__aenter__.return_value.post = post
             agent.receipt(tid, "interrupted")
             await asyncio.gather(*agent.receipts)
-        post.assert_awaited_once_with(f"http://api:8000/internal/calls/{self.call}/playback",
+        post.assert_awaited_once_with(f"http://api:8000/internal/calls/{self.call}/playback", timeout=2,
                                      headers={"X-Service-Token": "fixture"},
                                      json={"turn_id": tid, "phase": "interrupted"})
         self.assertFalse(agent.receipts)
+
+    async def test_fragments_do_not_start_rehearsals(self):
+        agent=self.agent
+        agent.transfer_known=True
+        agent.think=AsyncMock()
+        agent.human_in_control=Mock(return_value=False)
+        for phrase in ("Which doctor should I see for my?", "nine eight seven six five"):
+            agent.heard.clear()
+            agent.words_heard(SimpleNamespace(is_final=True,transcript=phrase))
+        self.assertFalse(agent.thinking)
+        agent.heard.clear()
+        agent.words_heard(SimpleNamespace(is_final=True,transcript="Where is reception?"))
+        await asyncio.gather(*agent.thinking)
+        agent.think.assert_awaited_once_with("Where is reception?")
 
     def test_aside_changes_endpointing_without_releasing_private_audio(self):
         agent = self.agent
@@ -164,6 +193,22 @@ class MediaTests(IsolatedAsyncioTestCase):
         with self.assertRaises(StopResponse):
             await self.agent.on_user_turn_completed(None,None)
         self.session.say.assert_not_called()
+
+    async def test_rehearsal_and_answer_share_only_this_job(self):
+        seen=[]
+        async def capture(req):
+            seen.append((req.url.path, req.extensions["timeout"]["read"]))
+            return httpx.Response(202)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(capture),timeout=15) as pool:
+            self.agent.turn_http=pool
+            with patch.dict("os.environ", SERVICE_TOKEN="fixture"):
+                await self.agent.think("can I type")
+            async with self.agent.turn_transport() as transport:
+                self.assertIs(transport,pool)
+                self.assertFalse(transport.is_closed)
+            self.assertEqual(seen,[("/internal/think",1.5)])
+            self.assertIsNone(Receptionist(self.room,"en-IN",Mock()).turn_http)
+        self.assertTrue(pool.is_closed)
 
     async def test_interrupted_answer_marks_the_next_turn(self):
         self.agent.last_reply = SimpleNamespace(interrupted=True)
@@ -375,6 +420,9 @@ class MediaTests(IsolatedAsyncioTestCase):
             with patch.dict("os.environ",SERVICE_TOKEN="synthetic"),patch("worker.httpx.AsyncClient") as client,patch(
                     "worker.asyncio.sleep",new=AsyncMock(side_effect=asyncio.CancelledError)):
                 client.return_value.__aenter__.return_value.get = AsyncMock(return_value=response)
+                claimed = Mock(status_code=200)
+                claimed.json.return_value = {"epoch":1}
+                client.return_value.__aenter__.return_value.post = AsyncMock(return_value=claimed)
                 with self.assertRaises(asyncio.CancelledError):
                     await self.agent.monitor_transfer(lambda first_time, welcome: "Synthetic greeting")
             greetings = [c.args[0] for c in self.session.say.call_args_list if c.args[0]=="Synthetic greeting"]
@@ -391,6 +439,9 @@ class MediaTests(IsolatedAsyncioTestCase):
                 patch("worker.asyncio.sleep", side_effect=[None]*4 + [asyncio.CancelledError()]), \
                 self.assertLogs(level="WARNING") as logs:
             client.return_value.__aenter__.return_value.get = get
+            claimed = Mock(status_code=200)
+            claimed.json.return_value = {"epoch":2}
+            client.return_value.__aenter__.return_value.post = AsyncMock(return_value=claimed)
             with self.assertRaises(asyncio.CancelledError):
                 await self.agent.monitor_transfer(lambda *_: "greeting")
         self.assertEqual(get.await_count, 5)

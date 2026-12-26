@@ -39,6 +39,18 @@ TIMES = {
 
 
 class ReadingTests(TestCase):
+    def test_scheduling_limit(self):
+        for text in ("next year","agle saal", "अगले साल", "in 22 days", "4 weeks later", "एक साल बाद",
+                     "29 December 2027", "2027-01-14", "14/01/2027", "31 February", "July 2"):
+            self.assertTrue(spoken_time.outside_booking_window(text, TODAY), text)
+        for text in ("date of birth 12 March 1985", "13 January 2027", "2027-01-13", "pain for 30 days", "in 21 days"):
+            self.assertFalse(spoken_time.outside_booking_window(text, TODAY), text)
+
+    def test_relative_request_is_not_first_available(self):
+        for text in ("in 2 weeks", "in two weeks", "do hafte baad", "दो हफ्ते बाद", "14 din baad", "14 दिन बाद"):
+            self.assertEqual(spoken_time.calendar_day(text, TODAY), TODAY + timedelta(days=14))
+        self.assertIsNone(spoken_time.calendar_day("pain for 14 days", TODAY))
+
     def test_dates(self):
         for said, expected in DATES.items():
             with self.subTest(said=said):
@@ -67,7 +79,11 @@ class DeskTimeTests(ConnectedCase):
                                      MAX_ACTIVE_CALLS="200", MAX_CALLS_PER_MINUTE="200"))
         self.enterContext(patch("model_gate.chat", side_effect=model_gate.Unavailable("no model in this test")))
         self.enterContext(patch("listen.ask", side_effect=model_gate.Unavailable("no model")))
-        self.call = self.client.post("/api/calls", json={"language": "en-IN"}).json()["call"]
+        made = self.client.post("/api/calls", json={"language": "en-IN"}).json()
+        self.call = made["call"]
+        # The class shares a hospital. A previous open call still reserves its
+        # offer via calls.offered even when there is no slot_holds row.
+        self.addCleanup(self.db.execute, "UPDATE calls SET closed_at=now() WHERE id=%s", (self.call,))
 
     def say(self, text):
         answer = self.client.post("/internal/turn", headers=SERVICE, json={"call_id": self.call, "turn_id": str(uuid4()), "text": text})
@@ -84,6 +100,40 @@ class DeskTimeTests(ConnectedCase):
     def free(self, clinic="h-shah"):
         return [r[0] for r in self.db.execute("""SELECT s.starts FROM schedulable_slots s WHERE clinic=%s AND starts>now()
             AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts AND b.cancelled_at IS NULL) ORDER BY 1""", (clinic,))]
+
+    def test_future_correction_withdraws_offer(self):
+        self.known()
+        self.say("Book an appointment with Dr Neha Shah")
+        self.assertIsNotNone(self.offered())
+        self.assertIn("21 days", self.say("Actually can we do this in a year?"))
+        self.assertIsNone(self.offered())
+        self.assertNotIn("booked", self.say("yes").lower())
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
+        self.say("Actually tomorrow please")
+        self.assertIsNotNone(self.offered())
+
+    def test_future_inventory_is_hidden_not_deleted(self):
+        start = self.free()[0]
+        far = start + timedelta(days=365)
+        self.db.execute("""INSERT INTO slots (clinic,starts,his_status) VALUES ('h-shah',%s,'open')""", (far,))
+        try:
+            self.assertNotIn(far, self.free())
+            self.assertTrue(self.db.execute("SELECT 1 FROM slots WHERE clinic='h-shah' AND starts=%s",(far,)).fetchone())
+        finally:
+            self.db.execute("DELETE FROM slots WHERE clinic='h-shah' AND starts=%s",(far,))
+
+    def test_clipped_appointment_is_a_request_not_consent(self):
+        reply = self.say("मुझे जनरल मेडिसिन का पॉइंटमेंट चाहिए")
+        self.assertRegex(reply, "mobile|मोबाइल")
+        self.assertIsNone(self.offered())
+
+    def test_clipped_appointment_preserves_danger(self):
+        self.say("मुझे जनरल मेडिसिन का पॉइंटमेंट चाहिए सांस नहीं आ रही")
+        self.assertTrue(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s AND resolved_at IS NULL", (self.call,)).fetchone())
+
+    def test_future_request_before_verification(self):
+        self.assertIn("21 days", self.say("Can I book an appointment next year?"))
+        self.assertIsNone(self.offered())
 
     def test_the_time_named_is_the_time_offered_or_said_to_be_taken(self):
         self.known()
@@ -104,6 +154,22 @@ class DeskTimeTests(ConnectedCase):
             self.assertNotIn("confirmed", reply, said)
         self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0], 0)
         self.assertIsNotNone(first)
+
+    def test_change_day_keeps_every_spoken_time_visible(self):
+        import main
+        self.known()
+        self.say("Book an appointment with Dr Neha Shah")
+        dates=sorted({s.date() for s in self.free()})
+        target=dates[-1]
+        answer=self.say(f"I want to book for {target:%d %B}.")
+        offered=self.offered()
+        self.assertEqual(offered.date(),target,answer)
+        choices=self.db.execute("SELECT slot_choices FROM calls WHERE id=%s",(self.call,)).fetchone()[0]
+        self.assertGreater(len(choices),1)
+        panel=main.call_progress(self.db,self.call)["times"]
+        self.assertEqual(panel["offer"],main.iso(offered))
+        self.assertEqual(panel["slots"][:len(choices)],[main.iso(s) for s in choices])
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s",(self.call,)).fetchone())
 
     def test_the_last_of_the_times_read_out(self):
         self.known()

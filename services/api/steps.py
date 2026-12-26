@@ -46,7 +46,9 @@ def talk(db, call, turns=3):
     """The last few lines as they were spoken, the older ones clipped. A Hindi call's replies are given in English: the
     same meaning for a third of the tokens. No phone number, code or date of birth is passed on: the caller's words were
     stored without them, and a number we read back is given as "a number ending 2333"."""
-    rows = db.execute("""SELECT said, coalesce(dialogue->>'spoken', reply) FROM turns WHERE call_id=%s
+    rows = db.execute("""SELECT said, CASE WHEN dialogue->>'playback' IN ('suppressed','interrupted','substituted')
+        THEN NULL ELSE coalesce(dialogue->>'spoken', reply) END FROM turns WHERE call_id=%s
+        AND NOT coalesce((dialogue->>'late')::boolean, false)
         ORDER BY at DESC LIMIT %s""", (call, turns)).fetchall()
     lines = []
     for age, (said, reply) in reversed(list(enumerate(rows))):
@@ -157,6 +159,10 @@ def skips_screen(db, call, text, offered):
     """The only two ways a reply skips the model's safety screen: plain agreement, or a closed answer to our own question."""
     if os.getenv("VOCURA_SCREEN_EVERY_ANSWER") == "1":
         return False
+    import visit_focus
+    if not offered and visit_focus.contact(text):
+        return bool(db.execute("""SELECT 1 FROM hospital_sessions WHERE call_id=%s
+                               AND stage='phone' AND purpose='book'""", (call,)).fetchone())
     return only_agrees(text) or closed_answer(text) and waiting(db, call, offered)
 
 
@@ -924,6 +930,11 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         state.aside("listen", mode="workflow", author="backend")
         state.record(suspended=False, open_step=step)
         return OF_THE_PATIENT[hindi]        # "my name or my mother's name?"
+    if meaning == "refuse" and ctx.active and step in {"phone", "phone_private", "confirm_phone"}:
+        import desk_dialogue
+        state.aside("decline", mode="objection")
+        state.record(suspended=True, withheld=True, exact_policy=True)
+        return desk_dialogue.response(db, turn, ctx, "decline", previous, None)
     if meaning == "stop" and ctx.active:   # nothing is booked yet, so ending the draft is safe and matches what is said
         import desk_dialogue
         desk_dialogue.stop_draft(db, call, ctx)
@@ -1124,6 +1135,15 @@ def corrected(db, call, step, text):
         if " ".join(name_words(text)).casefold() == row[5].casefold():
             return readback(step, row[5])        # the same name again ("Rohan Sharma, with an H")
         name = fix_name(text, row[5])
+        if not name and step == "confirm_name":
+            # A complete spelling correction can be uncased (including Hindi).
+            # Preserve the submitted spelling, never infer an edit or confirm it.
+            parts = bare_name(text)
+            prior = row[5].split()
+            if (parts and len(parts) == len(prior)
+                    and sum(a.casefold()!=b.casefold() for a,b in zip(prior,parts)) == 1
+                    and not natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(surface(text)))):
+                name = hospital_desk.full_name(" ".join(parts))
         if name and name.casefold() != row[5].casefold():
             hospital_desk.save(db, call, name=name, failures=0)
             return f"I have the name as {name}. Is that right?"

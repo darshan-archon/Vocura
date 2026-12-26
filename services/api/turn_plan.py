@@ -109,7 +109,7 @@ EXTRA = {
              r"(?:manage |easily )?(?:getting|get|moving|move|walking|walk) (?:around|about)|"
              r"manage (?:the )?stairs|mobility|लिफ्ट",
     "accessibility": r"step[- ]free|ramps?|wheelchairs?|walking (?:frame|stick)|walkers?|frame|crutch(?:es)?|व्हीलचेयर|रैंप",
-    "directions": r"directions?|address|get to the hospital|reach the hospital|drop (?:him|her|them|me|us)? ?off|पता|"
+    "directions": r"(?:टैक्सी|ऑटो|कैब|गाड़ी).{0,50}(?:दरवाज़े|दरवाजे|उतर\\w*|प्रवेश)|directions?|address|get to the hospital|reach the hospital|drop (?:him|her|them|me|us)? ?off|पता|"
                   r"(?:plan|planning|organi[sz]e|organi[sz]ing|arrange|arranging) (?:the |our |a |this )?(?:trip|journey|travel|visit)|"
                   r"logistics|(?:is|are) travell?ing (?:in|to|here|down)|coming from out of town",
     "insurance": r"insurance|cashless|claim|mediclaim|tpa|ayushman|बीमा|इंश्योरेंस|मेडिक्लेम",
@@ -313,7 +313,7 @@ SOCIAL = {
         r"(?:have a )?good (?:day|night))(?: (?:thanks|thank you|bye|for now|for today|ji|जी))*"),
     "thanks": re.compile(
         r"(?:(?:ok(?:ay)?|alright|great|perfect|got it|achha|accha|theek hai|ठीक है) ?)*(?:thanks|thank you|thank you so much|"
-        r"thanks a lot|thanks so much|thank you very much|shukriya|dhanyavaad|dhanyawad|धन्यवाद|शुक्रिया|थैंक ?यू)"
+        r"thanks a lot|thanks so much|thank you very much|shukriya|dhanyavaad|dhanyawad|धन्यवाद|शुक्रिया|थैंक ?यू(?: सो मच)?)"
         r"(?: (?:a lot|so much|very much|ji|जी|for (?:the|your) help|for that))*"),
     "decline": re.compile(
         r"(?:(?:no|nah|nope|nahi|nahin|नहीं|okay|ok|that'?s ok(?:ay)?|it'?s ok(?:ay)?|that'?s fine|it'?s fine) ?)*"
@@ -936,6 +936,11 @@ def read_words(text, catalogue, context):
         goals.append(Goal("directory", "dept:all", "list"))
         folded = ALL_DEPARTMENTS.sub(" ", folded)
     sentences = SENTENCE.split(folded)
+    # A standalone introduction qualifies a later question. It is not a second
+    # unanswered request, and must never register the caller as a patient.
+    if len(sentences) > 1 and any(surface(part) for part in sentences[1:]):
+        if re.fullmatch(r"(?:(?:hi|hello) )?(?:i'm|i am|we are|we're) (?:new here|first time callers?)", surface(sentences[0])):
+            sentences = sentences[1:]
     if listed:
         sentences = carry_reference(sentences)
     if focus:
@@ -1243,6 +1248,7 @@ def model_message(text, context):
     from redact import redact
     memo = {k: v for k, v in {
         "LISTED": context.get("listed_names") or None,
+        "PUBLIC_DEPARTMENT_ONLY": context.get("public_focus") or None,
         "PEOPLE": sorted(context.get("people") or []) or None,
         "BOOKING": context.get("workflow") or None}.items() if v}
     caller = redact(text)

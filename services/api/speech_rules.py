@@ -160,3 +160,24 @@ def mixed_urgent(text):
     # "seene mein dard bhi nahi hai" / "सीने में दर्द भी नहीं": a softener before the negation is still a denial.
     words = re.sub(rf"{CHEST}(?: {IN})? {PAIN}(?: (?:bhi|भी|to|toh|तो|bilkul|बिल्कुल))? {NO}(?: है| hai)?(?= |$)", " ", words)
     return bool(MIXED_URGENT.search(words))
+
+
+# Strong script evidence or an explicit request. Do not infer a language
+# from a name, accent, two-letter fragment, or code-switched Hindi.
+OTHER_LANGUAGE=re.compile(
+    r"(?:(?:please|can you|could you|can we|i want to|do you) )*(?:speak|talk|switch|continue|understand|use)"
+    r"(?: in| to)? (?:telugu|tamil|kannada|bengali|malayalam|marathi|gujarati|punjabi|urdu|spanish|french|german|arabic|chinese)(?: please)?"
+    r"|(?:telugu|tamil|kannada|marathi|malayalam|bengali) (?:mein|me) (?:bolo|baat karo)"
+    r"|(?:तमिल|तेलुगु|मराठी|कन्नड़|बंगाली) में (?:बात करें|बोलो|बोलिए)")
+
+
+def unsupported_language(text):
+    raw=surface(text)
+    if OTHER_LANGUAGE.fullmatch(raw):
+        return True
+    letters=[c for c in raw if c.isalpha()]
+    if len(letters)<6 or len(raw.split())<2:
+        return False
+    foreign=sum(1 for c in letters if not ("a"<=c<="z" or "\u0900"<=c<="\u097f"
+                or "LATIN" in unicodedata.name(c,"")))
+    return foreign>=6 and foreign/len(letters)>.75

@@ -1,5 +1,15 @@
 # Integration contract
 
+## Combined V3 local candidate
+
+Release the API, worker and web client together. The changes below are exercised in isolated tests. The local Compose stack has not been redeployed.
+
+- `POST /internal/calls/{call}/owner` issues the voice worker epoch. Send it as `owner_epoch` on `POST /internal/turn`, playback notifications and `GET /internal/calls/{call}/outcome`. Claimed calls reject missing, future and obsolete epochs. A stale outcome returns unknown with an empty reply. Recovered content from another owner must not be spoken.
+- `POST /internal/calls/{call}/playback` adds the negative phase `substituted`. A transport completion is not proof that the approved words played. On a claimed call, the next voice request needs a matching `heard.turn_id`, completed phase, `heard.after_playout=true` and no interruption for a protected write. Substitute clips, silence, overlap and missing evidence require re-presentation. A worker clock proves callback order only.
+- `POST /api/calls/{call}/text` accepts `displayed_turn`, the UUID of the previous text request whose answer was presented on this call. Bind it to the original text request on retries. The close secret remains mandatory. A voice offer cannot be accepted directly over text or vice versa. Older typing clients without this evidence can still ask questions. They must update before confirming protected actions in enforcement mode.
+- `POST /internal/calls/{call}/speech-loss` accepts the current positive owner epoch under the service token. On an open phone call with enforced control, a persistent recognizer outage can request review. The `requested` boolean only indicates a new request. It never proves a staff member joined. Web callers use the existing typing and urgent controls.
+- Do not use mode off or shadow as a compatibility workaround. A test double in `services/api/synthetic_media.py` supplies the preceding playback receipt for older transcript tests. Explicit protocol tests bypass that helper. The public-answer adapter has no production initialization. See [release and recovery notes](VOCURA_3_WORK.md).
+
 ## Additive field diagnostics
 
 Existing service authentication still applies. GET /internal/metrics now includes runtime release ID, source fingerprint, configured model and observed digest when available. A missing digest means unknown. Do not publish this endpoint. The authenticated POST /internal/calls/{call}/playback also accepts optional media timings defined by runtime_trace.Media. Extra fields and negative or unbounded intervals are rejected. Older workers can omit media. A turn can be committed before any speech, then started, completed, interrupted or suppressed under the existing playback rules.
@@ -195,3 +205,7 @@ The worker requires both `phase` and `status` for transfer monitoring. An incomp
 poll cannot release human control. Staff takeover suspends reception and detaches the
 agent's speech input. An explicit cleared state with no live takeover microphone
 restores it. See [recovery checks](RECOVERY_PASS.md#voice-delivery-and-privacy-review).
+
+### Optional public answer on the unified voice path
+
+The existing authenticated `POST /internal/turn` request is unchanged. A screened public definition may carry `discard_on_interrupt: true` alongside `interruptible: true`. The worker must suppress a stale answer and never queue it for a later question. This hint never grants consent or alters urgent, handoff or booking authority. The authenticated `GET /api/staff/runtime` adds a `groq` object with enabled status and optional process counters. The hosted provider is disabled by default. See the [restricted provider report](VOCURA_3_RESTRICTED_PROVIDER.md) for lifecycle, database fencing and test boundaries.

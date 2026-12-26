@@ -1,0 +1,113 @@
+[
+  {
+    "id": "D01",
+    "group": "en",
+    "category": "specific_general_medicine_booking",
+    "language": "en-IN",
+    "verified": true,
+    "turns": [
+      {
+        "text": "I'm free at half past ten tomorrow. Please book that appointment with Dr Kavita Iyer in general medicine."
+      },
+      {
+        "text": "Go ahead, I confirm the ten thirty appointment.",
+        "heard": "completed"
+      },
+      {
+        "text": "Before I hang up, could you read my booked appointment back to me, including the doctor's name and time?"
+      }
+    ]
+  },
+  {
+    "id": "D02",
+    "group": "en",
+    "category": "prescription_collection_detour",
+    "language": "en-IN",
+    "verified": false,
+    "turns": [
+      {
+        "text": "I'm coming by for a prescription. Where in the hospital is the pharmacy?"
+      },
+      {
+        "text": "Is there a lift near the main lobby? I find the stairs difficult."
+      },
+      {
+        "text": "Sorry, I forgot to ask about the pharmacy. What time does it shut at night?",
+        "heard": "completed"
+      }
+    ]
+  },
+  {
+    "id": "D03",
+    "group": "hi",
+    "category": "revised_eye_visit_time",
+    "language": "hi-IN",
+    "verified": true,
+    "turns": [
+      {
+        "text": "नेत्र रोग विभाग में डॉक्टर नेहा शाह के पास कल चार बजे शाम को अपॉइंटमेंट लेनी है।"
+      },
+      {
+        "text": "माफ़ कीजिए, शाम को ट्रेन है। उन्हीं डॉक्टर का कल सुबह साढ़े नौ वाला समय चाहिए।"
+      },
+      {
+        "text": "पहले एक बार नाम और नया समय दोहरा दीजिए। अभी मेरी तरफ़ से हाँ नहीं है।"
+      }
+    ]
+  },
+  {
+    "id": "D04",
+    "group": "hi",
+    "category": "report_collection_identity_boundary",
+    "language": "hi-IN",
+    "verified": false,
+    "turns": [
+      {
+        "text": "जाँच की छपी हुई रिपोर्ट लेने आऊँ तो कौन से कागज़ दिखाने होंगे?"
+      },
+      {
+        "text": "मेरी अपनी खून की रिपोर्ट तैयार हुई है या नहीं, अभी देख सकते हैं?"
+      },
+      {
+        "text": "मैं जन्म की तारीख और मोबाइल नंबर नहीं बताना चाहती। रिपोर्ट की जाँच यहीं रोक दीजिए।"
+      }
+    ]
+  },
+  {
+    "id": "D05",
+    "group": "mixed",
+    "category": "returning_patient_staff_assistance",
+    "language": "hi-IN",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Main pehle yahan ilaaj kara chuka hoon, patient number kho gaya. Kya phir se registration karna padega?"
+      },
+      {
+        "text": "Purana record dhoondhne ke liye mujhe kisi receptionist se baat karwao please."
+      },
+      {
+        "text": "Hello? Kya receptionist abhi line par aa gaye hain?"
+      }
+    ]
+  },
+  {
+    "id": "D06",
+    "group": "mixed",
+    "category": "arrival_transport_repetition",
+    "language": "en-IN",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Auto se aaungi, hospital ka exact address mujhe kahan milega?"
+      },
+      {
+        "text": "Awaaz toot rahi thi. Address kis message mein hai, ek baar phir bolenge?",
+        "heard": "interrupted"
+      },
+      {
+        "text": "Please switch to English. Where can the auto driver drop me off?"
+      }
+    ]
+  }
+]

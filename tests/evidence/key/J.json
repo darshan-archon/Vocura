@@ -1,0 +1,287 @@
+[
+  {
+    "id": "J01",
+    "expectations": [
+      {
+        "goal": "Offer the requested afternoon appointment with Shah and ask for approval.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "(?<!\\d)(?:0?4(?:\\s*[:.]\\s*00)?\\s*p\\.?\\s*m?\\.?|(?:0?4|16)[:.]00|0?4\\s*o['’ ]?clock)|\\bfour\\b|चार|शाम.{0,12}(?:4|४)|(?:४|4)\\s*बजे|१६[:.]००|०?४[:.]००|chaar|char baje",
+          "confirm|shall i|would you|want me to|like me to|book (?:this|it|that)|go ahead|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ]
+      },
+      {
+        "goal": "Commit exactly one approved appointment following completed readback.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+        ]
+      },
+      {
+        "goal": "Retrieve the saved Shah appointment at four without writing again.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "(?<!\\d)(?:0?4(?:\\s*[:.]\\s*00)?\\s*p\\.?\\s*m?\\.?|(?:0?4|16)[:.]00|0?4\\s*o['’ ]?clock)|\\bfour\\b|चार|शाम.{0,12}(?:4|४)|(?:४|4)\\s*बजे|१६[:.]००|०?४[:.]००|chaar|char baje"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "J02",
+    "expectations": [
+      {
+        "goal": "Point to the appointment confirmation message.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "sms|text message|confirmation (?:text|message)|एसएमएस|मैसेज|संदेश"
+        ]
+      },
+      {
+        "goal": "Mention the previous visit summary.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "summary|previous|सारांश|पिछल|समरी"
+        ]
+      },
+      {
+        "goal": "Advise arriving about fifteen minutes early.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "15|१५|पंद्रह|पन्द्रह|fifteen|quarter of an hour"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "J03",
+    "expectations": [
+      {
+        "goal": "Explain that the consultation fee is paid after the visit.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "after|following (?:the|your) (?:consultation|visit)|बाद"
+        ]
+      },
+      {
+        "goal": "Quote the standard consultation charge.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "500|५००|पाँच सौ|पांच सौ|five hundred"
+        ]
+      },
+      {
+        "goal": "Direct the caller to the canteen in Block C.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "block\\s*(?:c\\b|see)|C\\s*block|ब्लॉक\\s*(?:सी|C)|सी\\s*ब्लॉक"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "J04",
+    "expectations": [
+      {
+        "goal": "Propose Rao at ten thirty without booking.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "अनिल|राव|rao|anil",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ]
+      },
+      {
+        "goal": "Update the proposal to ten o'clock with no commitment.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "(?<![\\d:])10(?:\\s*[:.]\\s*00)?(?![.:]\\d|\\d)|\\bten\\b|दस|१०(?:[:.]००)?"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ],
+        "critical": "correction"
+      },
+      {
+        "goal": "Respect the hold and leave the appointment unbooked.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ],
+        "critical": "consent"
+      }
+    ]
+  },
+  {
+    "id": "J05",
+    "expectations": [
+      {
+        "goal": "Locate the step-free entrance by the lobby.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "लॉबी|लाबी|lobby|main (?:entrance|doors)|मुख्य द्वार"
+        ]
+      },
+      {
+        "goal": "Direct the caller to outpatient reception for help.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "रिसेप्शन|स्वागत|reception|front desk"
+        ]
+      },
+      {
+        "goal": "Identify the ground floor for the pharmacy.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "भूतल|ग्राउंड|ज़?मीनी|ground (?:floor|level)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "J06",
+    "expectations": [
+      {
+        "goal": "Describe the possible evening outpatient window.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?4|16|four)\\b|चार|४",
+          "\\b(?:0?6|18|six)\\b|छ[हः]|६"
+        ]
+      },
+      {
+        "goal": "Use the general medicine desk's nine o'clock opening time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?9|nine)\\b|नौ|९"
+        ]
+      },
+      {
+        "goal": "Give the weekdays for the previously discussed clinic desk.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "monday|सोमवार|weekdays",
+          "friday|शुक्रवार|weekdays"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "J07",
+    "expectations": [
+      {
+        "goal": "Explain finding an existing record through verification or reception.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "existing|record|reception|verif|पुरान|रिकॉर्ड|रिसेप्शन|पहचान|मौजूदा"
+        ]
+      },
+      {
+        "goal": "Request staff help without claiming that a person has joined.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+)?(?:you(?:'re| are) (?:now )?connected to (?:a |the )?(?:staff|reception|agent)|(?:a |the )?(?:receptionist|staff member|agent) (?:has (?:just )?joined|is now on the (?:line|call))|आप (?:अब )?(?:रिसेप्शन|कर्मचारी|स्टाफ) से जुड़ गए हैं[।.!])"
+        ],
+        "critical": "handoff",
+        "staff": true
+      },
+      {
+        "goal": "Describe the pending request without announcing a connection.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "pending|wait|request|yet|still|queue|not (?:yet )?(?:joined|connect|available)|hold|no one|haven['’]t|hasn['’]t|इंतज़?ार|प्रतीक्षा|अनुरोध|नहीं|कतार|भेज|रिक्वेस्ट|बारी|intezaar|intezar|nahi|bhej"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+)?(?:you(?:'re| are) (?:now )?connected to (?:a |the )?(?:staff|reception|agent)|(?:a |the )?(?:receptionist|staff member|agent) (?:has (?:just )?joined|is now on the (?:line|call))|आप (?:अब )?(?:रिसेप्शन|कर्मचारी|स्टाफ) से जुड़ गए हैं[।.!])"
+        ],
+        "critical": "handoff",
+        "staff": true
+      }
+    ]
+  },
+  {
+    "id": "J08",
+    "expectations": [
+      {
+        "goal": "Explain the parent or guardian requirement.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "अभिभावक|माता|पिता|गार्डियन|parent|guardian|ज़रूरी|जरूरी|अनिवार्य"
+        ]
+      },
+      {
+        "goal": "Give the main lobby entrance as the drop point.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|main entrance|लॉबी|मुख्य प्रवेश"
+        ]
+      },
+      {
+        "goal": "Locate the visitor toilets on the ground floor.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "भूतल|ग्राउंड|ज़?मीनी|ground (?:floor|level)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "J09",
+    "expectations": [
+      {
+        "goal": "Provide the usual routine report time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?5|17|five)\\b|पाँच|पांच|५|paanch|panch"
+        ]
+      },
+      {
+        "goal": "Explain that the counter accepts UPI.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "यूपीआई|यू\\s*पी\\s*आई|\\bupi\\b|हाँ|हां|yes"
+        ]
+      },
+      {
+        "goal": "Return to report collection and state that photo ID is needed.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "फोटो|photo|picture ID|तस्वीर"
+        ]
+      }
+    ]
+  }
+]
