@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# engines.sh legacy|plain|natural|shadow|combined|combined-stop|patient [combined]|last|login: manual testing, used by Test-Engines.cmd
+# engines.sh legacy|plain|natural|shadow|hosted|combined|combined-stop|patient [combined]|last|login: manual testing, used by Test-Engines.cmd
 S="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$S/../.." && pwd)"; C="$(dirname "$R")/Vocura-Combined"; F=/root/vocura-v2s.env; CE=/root/vocura-combined-test.env
 lab() { docker compose -p vocura-v2s --project-directory "$R" --env-file "$T" -f "$R/compose.yaml" -f "$S/compose.v2s.yaml" "$@"; }
 com() { docker compose -p vocura-combined --project-directory "$C" --env-file $CE -f "$C/compose.yaml" -f "$C/.runtime/combined/lab.yaml" "$@"; }
@@ -15,6 +15,7 @@ switch() {   # switch <engine> <natural>
   busy; T=/root/vocura-v2s-try.env; ( umask 077; { cat $F; echo; echo V2S_ENGINE=$1; echo V2S_NATURAL_REPLIES=$2; } > $T )
   echo "Switching, about a minute..."
   lab up -d --no-deps --wait --wait-timeout 200 api >/tmp/try-switch.log 2>&1 || { tail -5 /tmp/try-switch.log; exit 1; }
+  docker stop vocura-v2s-groq-relay-1 >/dev/null 2>&1   # without Groq there is no way out of the lab
   docker exec vocura-v2s-api-1 python -c 'import model_gate; model_gate.warm()' >/dev/null 2>&1
   docker exec vocura-v2s-api-1 sh -c 'echo "NOW RUNNING: engine=$V2S_ENGINE natural=$V2S_NATURAL_REPLIES"'
   patient vocura-v2s; logins vocura-v2s; echo "Patient http://localhost:6173/   Staff http://localhost:6173/staff   Hospital http://localhost:9100/"
@@ -29,6 +30,10 @@ with psycopg.connect() as db: db.execute("UPDATE bookings SET starts=NULL,cancel
 }
 case "$1" in
   legacy) switch legacy 0;; plain) switch event 0;; natural) switch event 1;; shadow) switch shadow 0;;
+  hosted) switch event 1   # the same engine, with Groq for what the rules cannot read. Invented callers only
+    bash "$S/v2s.sh" hosted-on >/tmp/try-hosted.log 2>&1 || { tail -5 /tmp/try-hosted.log; echo "Groq is not on. Choose 3."; exit 1; }
+    docker exec vocura-v2s-api-1 python -c 'import model_gate; model_gate.warm()' >/dev/null 2>&1
+    docker exec vocura-v2s-api-1 python -B -c 'import hosted; print("GROQ:", "on" if hosted.ready() else "not ready, the local AI answers")';;
   combined) [ -f "$C/.runtime/combined/lab.yaml" ] && [ -f $CE ] || { echo "Combined is not set up here. Run Setup-Laptop.cmd."; exit 1; }
     echo "Starting Combined. The first time takes a few minutes..."
     com up -d --no-build --wait --wait-timeout 420 >/tmp/try-combined.log 2>&1

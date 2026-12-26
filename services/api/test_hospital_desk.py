@@ -1446,6 +1446,33 @@ class VoiceJourneyTests(ConnectedCase):
         moved = self.turn("yes that's right")
         self.assertIn("On the day, please come to Ground floor, Block A. Bring a list of the medicines you take.", moved)
 
+    def test_a_full_day_named_for_the_move_is_answered(self):
+        for language in ("en-IN", "hi-IN"):
+            with self.subTest(language):
+                patient, phone = self.known_caller()
+                mine = [s for s in sorted(self.hospital.slots.values(), key=lambda s: s["starts"]) if s["status"] == "open" and s["doctor_id"] == 1]
+                self.hospital.make(mine[0]["id"], patient, "new", "front desk", None)
+                full = mine[-1]["starts"].date()
+                for slot in mine:
+                    if slot["starts"].date() == full:
+                        taken = self.hospital.desk_book(slot["id"])
+                        self.addCleanup(self.hospital.appointments[taken].update, status="cancelled")
+                        self.addCleanup(self.hospital.set_slot, slot["id"], "open")  # the other tests share this hospital
+                hospital_link_step()
+                self.new_call(patient=False)
+                self.identify(phone, ask="I need to move my appointment")
+                self.turn("2 april 1985")
+                self.turn(re.search(r"\d{6}", self.hospital.code_message()["body"])[0])
+                if language == "hi-IN":
+                    self.db.execute("UPDATE calls SET language='hi-IN' WHERE id=%s", (self.call,))
+                reply = self.turn(f"{full:%A}, please")
+                if language == "en-IN":
+                    self.assertIn(f"Dr Anil Rao has no free time on {full:%A %B %d}. ", reply)
+                    self.assertRegex(reply, "Dr Anil Rao can see you on .* instead. Say yes to move it")
+                else:
+                    self.assertIn("कोई समय खाली नहीं है", reply)
+                    self.assertNotRegex(reply, "[A-Za-z]{3,}|पुष्टि नहीं हो सकी")
+
     def test_a_department_named_while_registering_is_booked(self):
         self.new_call(patient=False)
         phone = "96" + str(uuid4().int)[:8]

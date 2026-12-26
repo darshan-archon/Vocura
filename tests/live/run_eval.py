@@ -173,14 +173,36 @@ def open_call(client, language):
     raise RuntimeError("reception stayed at capacity")
 
 
-def play(client, vocura, hospital, scenario, heard):
+# The event engine asks two questions that these calls, written for the first engine, do not expect. The caller answers them, and
+# goes on with the script. Nothing else is added, so an answer that the script does have is never replaced.
+ASKED_BESIDE = ((re.compile(r"Which day (?:would you like|should I look)|(?:किस|कौन सा) दिन"), ("The earliest, please.", "सबसे पहला समय।"),
+                 re.compile(r"\b(?:day|today|tomorrow|earliest|first|soon|morning|afternoon)\b|दिन|आज|कल|सुबह|दोपहर|शाम|पहला", re.I)),
+                (re.compile(r"permission|अनुमति|इजाज़त"), ("Yes, I have their permission.", "हाँ, उनकी अनुमति है।"), re.compile(r"permission|अनुमति", re.I)))
+
+
+def beside(reply, following, language):
+    """The caller's answer to a question that the script does not foresee, or None."""
+    for question, answers, expected in ASKED_BESIDE:
+        if question.search(reply) and following is not None and not expected.search(following):
+            return answers[language == "hi-IN"]
+
+
+def play(client, vocura, hospital, scenario, heard, receipts=False):
     language = "hi-IN" if scenario["lang"] == "hi" else "en-IN"
     before = hospital_state(hospital, scenario["fixture"])
     opened = open_call(client, language)
     call, turns = opened["call"], []
     try:
-        for line in scenario["lines"]:
-            if line["dynamic"]:
+        waiting = list(scenario["lines"])
+        while waiting:
+            line = waiting.pop(0)
+            extra = receipts and turns and beside(turns[-1]["reply"], line["text"] or "", language)
+            if extra and not turns[-1].get("added"):
+                waiting.insert(0, line)
+                line = {"dynamic": False, "text": extra, "added": True}
+            if line.get("added"):
+                text, source = line["text"], "added"
+            elif line["dynamic"]:
                 text, source = latest_code(hospital, scenario["fixture"]["phone"]), "text (code read from the hospital's message log)"
             elif heard is not None:
                 text, source = heard[line["key"]]["heard"] or "...", "speech"
@@ -188,11 +210,15 @@ def play(client, vocura, hospital, scenario, heard):
                 text, source = line["text"], "text"
             started = time.perf_counter()
             response = client.post(f"{BASE}/internal/turn", headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
-                                   json={"call_id": call, "turn_id": str(uuid.uuid4()), "text": text}, timeout=120)
+                                   json={"call_id": call, "turn_id": (turn := str(uuid.uuid4())), "text": text,
+                                         **({"bilingual": True} if receipts else {})}, timeout=120)
             ms = (time.perf_counter() - started) * 1000
             body = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
             turns.append({"said": line["text"], "sent": text, "source": source, "status": response.status_code,
-                          "reply": body.get("reply", ""), "ms": round(ms, 1), "awaiting_digits": body.get("awaiting_digits")})
+                          "reply": body.get("reply", ""), "ms": round(ms, 1), "awaiting_digits": body.get("awaiting_digits"), "added": bool(line.get("added"))})
+            if receipts:  # what the voice worker reports once the reply has been spoken. The event engine needs it before a yes
+                client.post(f"{BASE}/internal/calls/{call}/timing", headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
+                            json={"turn_id": turn, "spoken": True, "played_ms": 2000}).raise_for_status()
     finally:
         client.post(f"{BASE}/api/calls/{call}/end", json={"secret": opened["close_secret"]})
     handoff = vocura.execute("SELECT reason FROM handoffs WHERE call_id=%s", (call,)).fetchone()
@@ -256,7 +282,8 @@ def check(scenario, outcome):
                 found = any(re.search(pattern, r) for r in replies)
                 text = " | ".join(replies)
             else:
-                text = replies[turn] if -len(replies) <= turn < len(replies) else ""
+                scripted = [t["reply"] for t in turns if not t.get("added")] if turn >= 0 else replies
+                text = scripted[turn] if -len(scripted) <= turn < len(scripted) else ""
                 found = bool(re.search(pattern, text))
             add(f"{'reply' if wanted_match else 'no reply'} {turn}: /{pattern}/", found == wanted_match, text[:160])
     add("never claims to be human", not any(re.search(HUMAN_CLAIM, r) for r in replies))
@@ -279,7 +306,7 @@ def run(args):
         for scenario in planned["scenarios"]:
             if args.only and scenario["id"] not in args.only:
                 continue
-            outcome = play(client, vocura, hospital, scenario, heard)
+            outcome = play(client, vocura, hospital, scenario, heard, args.receipts)
             checks = check(scenario, outcome)
             passed = all(c["ok"] for c in checks)
             results.append({k: scenario[k] for k in ("id", "group", "lang", "who", "escalate", "urgent", "voice")}
@@ -378,6 +405,7 @@ def main():
     r.add_argument("--plan", default="plan.json")
     r.add_argument("--transcripts")
     r.add_argument("--only", nargs="*")
+    r.add_argument("--receipts", action="store_true", help="for the event engine: report each reply as spoken, as the voice worker does")
     r.add_argument("--out", default="results.json")
     s = sub.add_parser("report")
     s.add_argument("--results", default="results.json")

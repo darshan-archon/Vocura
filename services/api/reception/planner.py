@@ -248,7 +248,9 @@ HEARD = [(meaning, questions, re.compile(pattern.replace("~", _ANY))) for meanin
      r"\b(?:no|don't have (?:an?|any)|won't have (?:an?|any)) (?:record|file)\b|"
      r"\bpehli (?:baar|bar|dafa)(?: aa rah[aei])?\b|पहली बार|रिकॉर्ड नहीं|फ़ाइल नहीं|(?:रजिस्टर|पंजीकृत) नहीं|(?:पहले )?कभी नहीं (?:आए|आया|आई|गए|गया|गई)|(?:नई|नए|नया) (?:हूँ|हूं|हैं)"),
     ("unknown", IDENTITY,
+     r"\b(?:don't|do not|can't|cannot|can not|didn't) remember ~(?:which|what) ~(?:gave|given|used|registered)\b|"
      r"\b(?:don't|do not|can't|cannot|can not|couldn't|didn't) ~(?:know|remember|recall)\b|\bno (?:idea|clue)\b|\b(?:forgot|forgotten)\b|"
+     r"याद नहीं(?: है)?,? कौन ?सा नंबर (?:दिया|लिखवाया|दर्ज)(?: (?:कराया|करवाया))?(?: था)?|\byaad nahi?n?(?: hai)? kaun ?sa number (?:diya|likhwaya)(?: tha)?\b|"
      r"\bnot sure\b|\byaad nahi?n?(?: aa rah[aei])?\b|\bpata nahi?n?\b|याद नहीं(?: आ रह\S*)?|(?:नहीं पता|पता नहीं)|मालूम नहीं|भूल ग\S*"),
     ("unknown", ("phone",), r"\b(?:came|visited|been) ~(?:before|once|last (?:year|month|week|time))(?: last (?:year|month|week|time))?\b"),
     ("unknown", ("phone",), r"\b(?:changed|lost) (?:my|his|her|our|the) (?:number|phone|sim)\b|\bnew (?:number|sim)\b|नंबर बदल\S*(?: गया)?"),
@@ -315,6 +317,12 @@ def heard(question, text):
 # Is it a man or a woman: we do not know, and a wish for another doctor is something else.
 SEX = re.compile(r"(?:so |and |but )?(?:is|are) (?:it|that|this|he|she|they|(?:the )?(?:dr|doctor)(?: \w+)?) (?:an? )?"
                  r"(?:lady|woman|female|male|man|gents?|ladies)(?: doctor)?")
+
+
+# A wish for a woman or a man. The directory does not say, so the caller hears that instead of a time with whoever is free.
+WISH = re.compile(r"\b(?:lady|female|woman|male|gents?|ladies|mahila) (?=(?:dr|doctor)\b)|(?:महिला|लेडी|पुरुष) (?=डॉक्टर|डॉ)", re.I)
+NOT_LISTED = ("I don't have information on whether a doctor is a woman or a man. You can choose a doctor by name.",
+              "डॉक्टर महिला हैं या पुरुष, यह जानकारी मेरे पास नहीं है। आप नाम से डॉक्टर चुन सकते हैं।")
 
 
 # After these the question that is open is not asked again in the same reply.

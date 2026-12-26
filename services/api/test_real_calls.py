@@ -79,6 +79,77 @@ class OnlyDoctorTests(RealCallCase):
         self.assertEqual(self.made(), [])
 
 
+class NotKnownTests(RealCallCase):
+    def test_a_wish_for_a_lady_doctor_is_answered(self):
+        for text, known in (("A lady doctor please.", "whether a doctor is a woman or a man"),
+                            ("I want a female doctor on Monday", "whether a doctor is a woman or a man")):
+            with self.subTest(text):
+                self.eyes()
+                self.assertIn(known, self.say(text))
+                self.assertEqual("Say yes confirm" in self.last, "Monday" in text, self.last)
+                self.assertEqual(self.made(), [])
+        self.assertIn(known, self.say("is there a lady doctor please"))
+        self.assertIn("Say yes confirm to book", self.say("yes confirm"))  # not booked: the offer is read out again first
+        self.begin("hi-IN")
+        self.say("मुझे आँखों के डॉक्टर को दिखाना है")
+        self.assertIn("यह जानकारी मेरे पास नहीं है", self.say("महिला डॉक्टर चाहिए"))
+        self.assertIn("मोबाइल", self.last)
+        self.assertEqual(self.made(), [])
+
+    def test_a_forgotten_number(self):
+        for text, known in (("I don't remember which number I gave.", "the number the patient uses now"),
+                            ("मुझे याद नहीं कौन सा नंबर दिया था।", "अभी का नंबर"), ("yaad nahi kaun sa number diya tha", "uses now|अभी का नंबर")):
+            with self.subTest(text):
+                self.begin("hi-IN" if "याद" in text else "en-IN")
+                self.say("आँखों के लिए अपॉइंटमेंट चाहिए" if "याद" in text else "I need an eye appointment")
+                self.assertRegex(self.say(text), known)
+
+
+class AfterBookingTests(RealCallCase):
+    def test_is_it_booked(self):
+        self.eyes()
+        self.say("the earliest")
+        for text in ("did that go through?", "Is it booked?", "am I all set?"):
+            self.assertNotIn("is confirmed", self.say(text), text)  # an offer is no booking
+        self.assertEqual(self.made(), [])
+        self.say("the earliest")
+        self.say("yes confirm")
+        for text in ("did that go through?", "Is it booked?", "So, is my appointment confirmed now?", "ho gaya kya"):
+            with self.subTest(text):
+                self.assertRegex(self.say(text), "is confirmed|पुष्टि")
+        self.assertEqual(len(self.made()), 1)
+
+    def test_is_it_booked_in_hindi(self):
+        self.begin("hi-IN")
+        self.say("आँखों के लिए अपॉइंटमेंट चाहिए")
+        self.identify(day=None)
+        self.say("सबसे पहला समय")
+        self.say("हाँ, पक्का कर दीजिए")
+        self.assertEqual(len(self.made()), 1, self.last)
+        for text in ("क्या अपॉइंटमेंट बुक हो गया?", "हो गया क्या"):
+            self.assertRegex(self.say(text), "^जी हाँ।[^A-Za-z]*डॉ")
+
+    def test_go_ahead_and_book_it(self):
+        for text, count in (("Don't go ahead and book it.", 0), ("Should I go ahead and book it?", 0), ("Sure, go ahead and book it.", 1)):
+            self.eyes()
+            self.say("the earliest")
+            before = len(self.made())
+            self.say(text)
+            self.assertEqual(len(self.made()) - before, count, text)
+
+    def test_go_ahead_needs_the_whole_offer_and_nothing_after_it(self):
+        for text, fields in (("Go ahead and book it, actually wait", {}), ("Go ahead and book it", {"interrupted": True})):
+            with self.subTest(text):
+                self.eyes()
+                self.say("the earliest")
+                self.say(text, **fields)
+                self.assertEqual(self.made(), [], self.last)
+        self.eyes()
+        self.say("the earliest", heard=False)
+        self.say("Go ahead and book it")
+        self.assertEqual(self.made(), [], self.last)
+
+
 class InterruptedTests(RealCallCase):
     def test_an_interrupted_yes_to_the_number_hears_it_again(self):
         self.begin()
@@ -149,7 +220,9 @@ class CallBackTests(RealCallCase):
                 self.say(words)
                 self.assertIn("Say yes confirm to book", self.say(DOB))
                 starts = self.offered()[1]
-                self.assertEqual((starts.date(), starts.hour in hours), (day, True))
+                self.assertEqual((starts.date(), starts.hour in hours), (day, True), self.last)
+                if "morning" not in words:  # the hour is still wanted: it is met, or the caller hears that it is not free
+                    self.assertTrue(starts.hour >= 17 or "after 5 PM" in self.last, self.last)
 
     def test_another_patient_gets_nothing_of_it(self):
         self.dropped()

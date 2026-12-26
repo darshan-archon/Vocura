@@ -5,6 +5,10 @@ Updated 2026-12-25. **M0 to M5 and M7 are done. M9 is in as a simulation, off by
 
 **26 December, 17:51:** conversation fixes from the two real calls and 30 new guide topics (EN and HI) are in, with the hosted connection (off) and the phone frame changes. API 1,417, voice 343, hospital 39, lab 9, demo call 3 of 3. Hindi of the new topics is not checked by a person yet: [HINDI-CHECK.md](HINDI-CHECK.md). Next: the hosted model in the conversation (task 4 on the [board](AGENT_COORDINATION.md)).
 
+**26 December, 19:07:** the hosted model is in the conversation, off by default ([evidence/GROQ.md](evidence/GROQ.md)). Also fixed: "is it booked?" after a booking, "go ahead and book it" as a yes, a wish for a lady doctor, "I don't remember which number I gave". New spoken modes `move` and `urgent` in `tests/browser/voice-local.mjs`. Next: full run, spoken journeys, push, then the voice tests on Sunday morning.
+
+**26 December, 20:35:** full run passed on the code of this commit: API 1,448 of 1,448 at default and raised limits, voice 343 (1 skipped), hospital 39, lab 9, images match the source. Moving a visit by voice passed 2 of 2, urgent, new patient, blood test and demo call passed earlier this evening. After the review the hosted model only chooses approved texts and writes nothing. New: `tests/v2s/eval65.sh` runs the 65 scripted calls as text on two throwaway databases. Next: its results into `docs/EVALUATION.md`, then real voices on Sunday morning.
+
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
 - `tests/check_running_release.py` now requires `--project`, `--env-file` and `-f`, so it cannot inspect the demo by accident.

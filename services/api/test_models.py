@@ -69,7 +69,7 @@ class ModelsTests(unittest.TestCase):
                 models.ask("classify", "system", "user", "json", 8)
                 self.assertEqual(chat.call_args.args[0]["model"], "qwen3.5:4b")
             changed = {purpose for purpose in keys if model_memory.key(purpose, "hello") != keys[purpose]}
-        self.assertEqual(changed, {"dialogue", "plan"})
+        self.assertEqual(changed, {"dialogue", "plan", "interpret", "answer"})
 
     def test_a_missing_model_is_reported_and_startup_goes_on(self):
         self.enterContext(patch.dict(models.state))

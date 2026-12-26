@@ -259,6 +259,7 @@ def conversation(scenario, model, show, engine="legacy"):
             self.hospital.timeout_after_write = fault == "hospital_lost_write"
             self.hospital.enabled = fault != "hospital_down"
             reply = {"reply": ""}
+            row = None
             if step.get("act") == "redial":
                 self.client.post(f"/api/calls/{self.call}/end", json={"secret": self.secret}).raise_for_status()
                 self.dial()
@@ -284,7 +285,7 @@ def conversation(scenario, model, show, engine="legacy"):
                     again = self.client.post("/internal/turn", headers=SERVICE, json=body)
                     if again.status_code != 200 or again.json()["reply"] != reply["reply"]:
                         self.failures.append([i, "resend"])
-                row = self.db.execute("""SELECT decided_by, dialogue->'dispatch' FROM turns WHERE call_id=%s
+                row = self.db.execute("""SELECT decided_by, dialogue->'dispatch', dialogue FROM turns WHERE call_id=%s
                     ORDER BY at DESC LIMIT 1""", (self.call,)).fetchone()
                 self.sources.append(row and row[0])
                 self.spans += row and row[1] or []
@@ -294,7 +295,8 @@ def conversation(scenario, model, show, engine="legacy"):
                     self.client.post(f"/internal/calls/{self.call}/timing", headers=SERVICE, json={"turn_id": body["turn_id"],
                         "spoken": True, "played_ms": 2000, "interrupted": bool(later.get("interrupted"))}).raise_for_status()
             if show:
-                print(f"  {i} {step.get('say') or step['act']!r}\n    -> {reply['reply']!r}", file=sys.stderr)
+                notes = {k: v for k, v in ((row and row[2]) or {}).items() if k in ("hosted", "worded", "topics", "plan", "recovery")}
+                print(f"  {i} {step.get('say') or step['act']!r}\n    -> {reply['reply']!r}\n    {notes}", file=sys.stderr)
             # Phone numbers and references are random, so both are left out.
             self.said.append([step.get("say") or step["act"], reply["reply"]])
             self.replies.append(hashlib.sha256(re.sub(r"V-[0-9A-F]+|\d", "", reply["reply"]).encode()).hexdigest()[:16])
@@ -370,9 +372,11 @@ def summary(results, mode):
 def main_():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("replay", "record", "real"), default="replay")
-    parser.add_argument("--set", choices=("dev", "answers", "locked"), default="dev", dest="which")
+    parser.add_argument("--set", choices=("dev", "answers", "free", "locked"), default="dev", dest="which")
     parser.add_argument("--engine", choices=("legacy", "shadow", "event"), default="legacy")
     parser.add_argument("--natural", action="store_true", help="with --engine event: the full candidate")
+    parser.add_argument("--hosted", action="store_true", help="with --natural --mode real: let the hosted model help. Uses the free allowance")
+    parser.add_argument("--pause", type=float, default=0, help="seconds between conversations, for the hosted model's limit per minute")
     parser.add_argument("--transcript", action="store_true", help="also write the invented conversations with their replies")
     parser.add_argument("--final", action="store_true", help="really run the locked set")
     parser.add_argument("--only", nargs="*", default=[])
@@ -383,6 +387,8 @@ def main_():
         parser.error("shadow has no recording of its own")
     if args.natural and args.engine != "event":
         parser.error("--natural needs --engine event")
+    if args.hosted and not (args.natural and args.mode == "real" and args.which in ("dev", "answers", "free")):
+        parser.error("--hosted needs --engine event --natural --mode real, and never the locked set")
     # Each candidate has its own recording and baseline. Those of legacy keep their names.
     ending = candidate(args.engine, args.natural)
     suffix = ("" if args.which == "dev" else "-" + args.which) + ending
@@ -408,6 +414,12 @@ def main_():
         model.warm()
     results, broken = [], []
     from reception import orchestrator
+    if args.hosted:
+        import hosted
+        if not hosted.ready():
+            raise SystemExit("The hosted model is not ready: switch it on first, or its allowance is used up")
+    else:  # whatever the container has switched on
+        main.EVENT_DESK.hosted_ready = staticmethod(lambda: False)
     alone, transcripts = {}, {}
     if shadow and args.mode == "replay":  # the same conversations with nobody watching, to compare every reply
         with patch("httpx.post", model.post), patch.multiple(orchestrator, **settings("legacy")):
@@ -419,6 +431,8 @@ def main_():
         for scenario in scenarios:
             if args.show:
                 print(scenario["id"], file=sys.stderr)
+            if args.pause and results:
+                time.sleep(args.pause)
             case = conversation(scenario, model, args.show, args.engine)
             outcome = unittest.TestResult()
             unittest.TestSuite([case()]).run(outcome)
@@ -454,6 +468,8 @@ def main_():
         print("model turns ms:", report["model_turn_ms"])
         print("model calls ms:", report["model_calls_ms"])
         print("answered calls, medians from the host:", report["model_work"])
+    if args.hosted:
+        print("hosted:", hosted.snapshot())
     if regressed:
         print("WORSE THAN BASELINE:", ", ".join(regressed))
     changed = []

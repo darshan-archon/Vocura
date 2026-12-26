@@ -68,6 +68,14 @@ def answer_question(db, turn, language="en-IN"):
     return reply
 
 
+def public_words(db):
+    """Every word of the approved public texts, in lower case. For the hosted model: such a word is no caller's name."""
+    from dialogue_tools import PUBLIC
+    rows = [row for lang in ("en", "hi") for row in db.execute(
+        f"SELECT heading||' '||passage FROM knowledge_sections s WHERE fact_key=ANY(%s) AND {ELIGIBLE}", (sorted(PUBLIC), lang))]
+    return {word for row in rows for word in re.findall(r"[a-z]+|[\u0900-\u0963\u0970-\u097f]+", row[0].lower())}
+
+
 def _answer(db, turn, lang):
     question = selection_question(turn.text, lang)
     # OR across lexemes lets a natural-language question match a short passage.

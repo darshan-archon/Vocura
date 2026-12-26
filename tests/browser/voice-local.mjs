@@ -345,6 +345,59 @@ try{
       await close()
     }
     console.log('PASS blood: asked once, and only a no goes on without staff')
+  }else if(mode==='move'){
+    // Journey 2: a returning patient moves a visit and asks how to prepare. Number, birth date and code are typed.
+    const en=text=>synth(text,'en_US-lessac-medium')
+    const [ask,day,yes,bring]=['I need to move my appointment.','Tuesday, please.','Yes, move it.','What should I bring for the visit?'].map(en)
+    const code=()=>docker(['exec','vocura-v2s-hospital-1','python','-c',`
+import os,sys,re,psycopg
+with psycopg.connect(dbname=os.environ.get('HOSPITAL_DB','hospital')) as db:
+ found=[re.search(r"\\b\\d{6}\\b",b) for (b,) in db.execute("SELECT body FROM messages WHERE phone=%s ORDER BY id DESC",(sys.argv[1],))]
+ print(next((m[0] for m in found if m),''))
+`,phone]).trim()
+    await start()
+    for(const line of ['I need an eye appointment on Wednesday',phone,'yes','Rohan Verma','yes','14 April 1985','yes confirm'])await turn(line)
+    await finished(0)
+    try{
+      assert.equal(held(),1,'The visit to move should be there: '+await lastReply())
+      const before=(await progress()).booking.slot
+      await close()
+      await start()
+      await say(ask,/mobile number/i)
+      let reply
+      for(const line of [phone,'yes','14 April 1985'])reply=await turn(line)
+      if(/code/i.test(reply))reply=await turn(code())
+      assert.ok(!/code|staff/i.test(reply),'after the identity check: '+reply)
+      await finished(0)
+      const from=await patient.evaluate(()=>performance.now())
+      await patient.waitForFunction(from=>performance.now()>from+3000&&performance.now()-window.heard.at(-1)[1]>1500,from)
+      await say(day,/Tuesday/i)
+      assert.equal(held(),1)
+      await say(yes,/moved|rescheduled|changed/i)
+      const after=(await progress()).booking?.slot
+      assert.equal(held(),1,'Still one visit')
+      assert.ok(after&&after!==before,'moved to '+after)
+      await say(bring,/glasses|drops|bring/i)
+      console.log('PASS move: from',before,'to',after)
+    }finally{
+      for(const line of await patient.locator('.talk li.said').allTextContents())console.log('  |',line.replaceAll(phone,'<number>').replace(/\b\d{6}\b/g,'<code>'))
+      release()
+    }
+  }else if(mode==='urgent'){
+    // Journey 3: in the middle of a booking the caller names an emergency. Nothing is booked, and staff take the call over.
+    await signIn()
+    const en=text=>synth(text,'en_US-lessac-medium')
+    const [ask,pain,talk]=['I need an appointment in general medicine.','I have chest pain and I am sweating a lot.','The blue door is on my left.'].map(en)
+    await start()
+    await say(ask,/mobile number/i)
+    const said=performance.now()
+    await say(pain,/112/)
+    await until('staff should get an urgent card',()=>desk.evaluate(call=>fetch('/api/staff/handoffs').then(r=>r.json())
+      .then(all=>all.some(item=>item.call===call&&item.urgency==='Urgent')),call))
+    console.log('urgent card and safety message',Math.round(performance.now()-said),'ms after the caller began to speak, with the whole safety message read out')
+    assert.ok(!(await progress()).booking&&held()===0,'Nothing may be booked')
+    await takeover(talk)
+    console.log('PASS urgent: booking stopped, staff took over')
   }else if(mode==='mixed'){
     await signIn()
     const mixed=synth('मेरे सीने में दर्द है। प्लीज हेल्प मी।')

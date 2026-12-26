@@ -1247,8 +1247,15 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
         save(db, call, stage="move", new_slot=None)
         return (f"Please name a doctor in {department}: {doctor_choice.listing(group)}. "
                 "Say speak to staff to change departments.")
-    choices = (waitlist.choices(db, clinic, day, period or "any", limit=1)
-               or waitlist.choices(db, clinic, None, period or "any", limit=1))
+    choices, missed = waitlist.choices(db, clinic, day, period or "any", limit=1), ""
+    if not choices:
+        choices = waitlist.choices(db, clinic, None, period or "any", limit=500 if day else 1)
+        if day and choices:  # say so, or the same offer again sounds as if the day was not heard
+            choices.sort(key=lambda when: abs(when.date() - day))
+            missed = f"{selected[2]} has no free time on {day:%A %B %d}. "
+            other = next((r for r in group if r[0] != clinic and waitlist.choices(db, r[0], day, period or "any", limit=1)), None)
+            if other:
+                missed += f"{other[2]} is free that day. "
     if not choices:
         save(db, call, stage="move", new_slot=None)
         return (f"There is no other free time with {selected[2]} in the next three weeks. "
@@ -1256,6 +1263,9 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
                 f"Please name a doctor in {department}: {doctor_choice.listing(group)}.")
     slot = db.execute("SELECT his_id FROM slots WHERE clinic=%s AND starts=%s", (clinic, choices[0])).fetchone()[0]
     save(db, call, stage="move", new_slot=slot)
+    if missed:
+        return missed + (f"{selected[2]} can see you on {spoken(choices[0])} instead. "
+                         "Say yes to move it, or name another day.")
     return move_prompt(doctor, appointment, selected[2], choices[0])
 
 

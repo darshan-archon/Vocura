@@ -11,13 +11,14 @@ echo   1  Legacy engine                      (2.0-S, the safe fallback)
 echo   2  New engine, plain replies          (2.0-S)
 echo   3  New engine, natural replies        (2.0-S, planned for Monday)
 echo   4  Shadow: legacy talks, new watches  (2.0-S)
+echo   G  New engine with Groq               (2.0-S, invented callers only)
 echo   5  Combined branch                    (separate site)
 echo.
 echo   6  New test patient, 2.0-S       7  New test patient, Combined
 echo   8  What happened in the last calls (2.0-S)
 echo   9  Stop Combined                 L  Staff logins (private)
 echo   S  Open the script               Q  Quit
-choice /c 123456789LSQ /n /m " Choose: "
+choice /c 123456789LSQG /n /m " Choose: "
 set N=%errorlevel%
 if %N%==1 %RUN% legacy & start "" http://localhost:6173/ & start "" http://localhost:6173/staff
 if %N%==2 %RUN% plain & start "" http://localhost:6173/ & start "" http://localhost:6173/staff
@@ -31,4 +32,5 @@ if %N%==9 %RUN% combined-stop
 if %N%==10 %RUN% login
 if %N%==11 start "" notepad "%~dp0docs\v2s\MANUAL-TEST.md"
 if %N%==12 goto :eof
+if %N%==13 %RUN% hosted & start "" http://localhost:6173/ & start "" http://localhost:6173/staff
 goto menu

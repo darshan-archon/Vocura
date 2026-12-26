@@ -270,7 +270,7 @@ AFFIRM = re.compile(
     r"(?:(?:yes|yeah|yep|yup|sure|ok|okay|alright|all right|fine|haan|han|ha|ji|ji haan|correct|right|perfect|great|good)"
     r"(?: please| sir| madam| ji)?[ ,]*)*"
     r"(?:(?:please |yes |ok |okay )?(?:book|confirm|take|reserve) (?:it|that|this|the slot|this slot|that slot|that one|this one|that time|"
-    r"this time|the appointment|that appointment|me in)(?: please| for me)?|go ahead(?: please)?|do it|that'?s fine|that works|"
+    r"this time|the appointment|that appointment|me in)(?: please| for me)?|(?:please )?go ahead(?: please)?(?: and (?:book|confirm) (?:it|that))?(?: please)?|do it|that'?s fine|that works|"
     r"sounds good|works for me|that is fine|please book|book please)?"
 )
 AFFIRM_WORD = re.compile(r"\b(?:yes|yeah|yep|yup|sure|ok|okay|alright|fine|haan|han|ji|book|confirm|go ahead|works|good)\b")

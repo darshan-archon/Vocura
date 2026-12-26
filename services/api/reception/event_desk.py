@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 
 from psycopg.types.json import Jsonb
 
-from reception import (context_builder, event_call, events, memory_manager, orchestrator, planner, proxy, recovery, reducer,
+from reception import (answer, context_builder, event_call, events, interpret, memory_manager, orchestrator, planner, proxy, recovery, reducer,
                        response_builder, tool_gateway)
 
 # The checks behind a proposal that send the caller back to the identity questions.
@@ -110,6 +110,11 @@ class EventTurn:
     def respond(self, words, offered, answered):
         """The reply to a turn that memory can answer, with the answer to a question asked beside it in front."""
         reply = self.reply(words, offered, answered)
+        if self.natural and not answered and self.booking() and not self.permission_open() and planner.WISH.search(
+                self.turn.text.lower()) and not planner.SEX.fullmatch(self.turn.text.lower().strip(" .,?!")):
+            self.desk.note(outcomes={"other": "not_known"})
+            reply = reply or (self.desk.repeat_offer(self.db, self.call, offered) if offered else self.carry_on())
+            return " ".join(filter(None, [planner.NOT_LISTED[self.language == "hi-IN"], reply]))
         if not reply or not self.natural or not self.booking() or not self.said - {"detour"}:
             return reply
         return " ".join([*self.beside(), reply])
@@ -196,10 +201,10 @@ class EventTurn:
         # The call's own row has what was said during the identity questions: "actually, make that afternoon". That wins.
         before, now = (self.db.execute("SELECT preferred_date::text, period FROM calls WHERE id=%s", (one,)).fetchone()
                        for one in (earlier, self.call))
-        if now[0] and now[0] != before[0] or now[1] not in ("any", before[1]):
-            wanted = {key: value for key, value in wanted.items() if key not in ("day", "period", "after_local")}
-            wanted |= {"day": now[0]} if now[0] else {}
-            wanted |= {"period": now[1]} if now[1] != "any" else {}
+        if now[0] and now[0] != before[0]:  # another day keeps its "after five"
+            wanted["day"] = now[0]
+        if now[1] not in ("any", before[1]):
+            wanted = {key: value for key, value in wanted.items() if key != "after_local"} | {"period": now[1]}
         proposals = [{"kind": "subject", "relation": subject["relation"]}] if subject["relation"] != "self" else []
         proposals += [{"kind": "start", "goal": "book"}, *({"kind": "prefer", "key": key, "value": value} for key, value in wanted.items())]
         self.memory, _ = memory_manager.merge({**self.memory, "turn": self.order - 1}, self.order, proposals)
@@ -692,7 +697,14 @@ class EventTurn:
         elif not known and (plain := planner.heard(question, self.turn.text)):
             plan = planner.Plan(plain)
         else:
-            plan = self.plan(question, bool(asked) or self.turn.text.rstrip().endswith("?"))
+            asking = bool(asked) or self.turn.text.rstrip().endswith("?")
+            plan, proposals = self.hosted(question, answer.asks(self.turn.text), previous)
+            if proposals and (reply := self.take_up(proposals, offered)):
+                return reply
+            if plan == planner.Plan("none") and answer.asks(self.turn.text):
+                # A question that no subject answers: the caller hears that it is not known, and what the desk can do.
+                asked, plan = asked or [self.turn.text], planner.Plan("help" if question == "start" else "none")
+            plan = plan or self.plan(question, asking)
         failed = plan is None
         if failed:
             plan = planner.Plan("none" if known or asked else "unclear", tuple(known))
@@ -715,6 +727,52 @@ class EventTurn:
         self.desk.note(topics=topics or [meaning], mode=mode, author="guide" if answers else "backend",
                        plan=[meaning, question], outcomes=outcomes, **({"recovery": "unavailable"} if failed else {}))
         return " ".join(filter(None, [*answers, line, tail]))
+
+    def hosted(self, question, asking, previous):
+        """(plan, proposals) from the hosted model, or (None, []) when it is off, not allowed here or gave
+        nothing that can be trusted. Then this turn goes on exactly as without it."""
+        nothing = None, []
+        if question not in ("start", "offer") or self.permission_open() or not self.desk.hosted_ready():
+            return nothing
+        words = self.desk.without_names(self.db, self.turn.text, previous)
+        if not words:
+            return nothing
+        catalogue = self.desk.catalogue(self.db)
+        today = self.at.astimezone(orchestrator.ZoneInfo("Asia/Kolkata")).date()
+        try:
+            if asking:
+                value = self.desk.hosted(self.db, self.call, "answer", answer.prompt(question), words, answer.schema(question))
+                found = answer.read(value, question), []
+            else:
+                value = self.desk.hosted(self.db, self.call, "interpret", interpret.prompt(question, catalogue, today), words,
+                                         interpret.schema(question))
+                plan, proposals = interpret.read(value, question, words, catalogue, today)
+                if not [p for p in proposals if p["kind"] != "start"] and (question == "offer" or plan.meaning != "none"):
+                    proposals = []  # nothing new about the visit: "let me check with my wife" is no request
+                    plan = plan if plan.meaning != "none" else None
+                found = plan, proposals
+        except (ValueError, KeyError, TypeError) as exc:  # refused, late, out of allowance, or not an answer
+            self.desk.note(hosted=getattr(exc, "code", "refused"))
+            return nothing
+        self.desk.note(hosted="answer" if asking else "interpret")
+        return found
+
+    def take_up(self, proposals, offered):
+        """The booking goes on with what the hosted model read. The caller hears it back before any yes can count."""
+        kinds = {p["kind"] for p in proposals}
+        if "subject" in kinds and (self.verified or self.desk.booking_state(self.db, self.call)[0]):
+            return None  # somebody else's visit, in the middle of one: the caller must say that in plain words
+        if not self.booking() and self.desk.booking_state(self.db, self.call)[5]:
+            return None
+        self.memory, effects = memory_manager.merge({**self.memory, "turn": self.order - 1}, self.order, proposals)
+        self.effects = [*self.effects, *effects]
+        self.said = self.said - {"unsettle", "detour"} | kinds
+        memory_manager.save(self.db, self.call, self.memory)
+        if any(e["kind"] == "offer.invalidate" for e in effects):
+            self.desk.drop_offer(self.db, self.call)
+            offered = None
+        task = self.booking()
+        return self.work_on(task, offered) if task else None
 
     def plan(self, question, asking):
         context = context_builder.build(self.db, self.call, self.memory, recovery.load(self.db, self.call), self.language)
@@ -954,6 +1012,10 @@ def listen(db, turn, language, at, desk, own_answer):
     order = known["order"] if known else len(runtime["turns"]) + 1
     own_answer = own_answer()
     proposals = [] if own_answer else orchestrator.read(db, turn.text, language, at, before)
+    if natural and not own_answer and planner.WISH.search(turn.text):
+        # "A female doctor on Monday": the Monday holds. Said alone, it leaves the offer unsettled, so a yes hears it again.
+        rest = orchestrator.read(db, planner.WISH.sub("", turn.text), language, at, before)
+        proposals = rest if any(p["kind"] == "prefer" for p in rest) else proposals
     asked, owners = (None, []) if own_answer else desk.record_of(turn.text)
     if owners == ["them"]:  # the relative of this turn or this call
         named = [p["relation"] for p in proposals if p["kind"] == "subject"] or [

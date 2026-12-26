@@ -243,6 +243,7 @@ Please say it again, one digit at a time. | कृपया इसे फिर 
 If it is an emergency, call 112. | आपात स्थिति हो तो 112 पर कॉल करें।
 I cannot arrange this right now. | मैं अभी यह व्यवस्था नहीं कर सकती।
 {doctor} has no free time on {day}. | {doctor} के पास {day} को कोई समय खाली नहीं है।
+{doctor} is free that day. | {doctor} उस दिन उपलब्ध हैं।
 The next free time after that is {slot} India time. | उसके बाद अगला खाली समय {slot} भारतीय समय है।
 I can book that now and keep you on the waiting list for {day}. | मैं अभी यह समय बुक करके आपको {day} की प्रतीक्षा सूची में रख सकती हूँ।
 If a time opens that day, I will move your appointment and send you a text. | उस दिन कोई समय खाली होते ही मैं आपका अपॉइंटमेंट उस दिन कर दूँगी और आपको मैसेज भेज दूँगी।
@@ -293,6 +294,7 @@ I stopped speaking. | मैंने बोलना रोक दिया ह
 Please tell me what you would like to do. | कृपया बताएं कि आप क्या करना चाहते हैं।
 Do you want a new appointment or to move an existing one? | क्या आपको नया अपॉइंटमेंट चाहिए या पुराने का समय बदलना है?
 Say book or reschedule. | बुक करें या समय बदलें कहें।
+Yes. | जी हाँ।
 Yes, I am here. | जी, मैं यहाँ हूँ।
 Was the number correct? | क्या नंबर सही था?
 Was the name correct? | क्या नाम सही था?

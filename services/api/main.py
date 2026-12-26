@@ -12,6 +12,7 @@ import registry
 import waitlist
 import hospital_link
 import hospital_desk
+import hosted
 import desk_dialogue
 import dialogue_state
 import dialogue_tools
@@ -36,7 +37,8 @@ import leader
 import limits
 import resume
 import retention
-from reception import control_stream, event_call, event_desk, orchestrator, planner  # refuses to start on an unknown V2S_ENGINE
+from reception import control_stream, event_call, event_desk, orchestrator, outgoing, planner  # refuses to start on an unknown V2S_ENGINE
+from reception.model_router import Policy
 from redact import redact
 from returning import spoken
 from registry_mail import delivery_worker
@@ -68,7 +70,7 @@ from pydantic import BaseModel, Field, PrivateAttr
 from psycopg.types.json import Jsonb
 from routing import asks_if_automated, handoff_reason
 from accounts import LOCKED, authenticate, bootstrap
-from knowledge import answer_question, selection_question, seed_knowledge
+from knowledge import answer_question, public_words, selection_question, seed_knowledge
 import natural
 import conversation
 from returning import return_turn, ensure_slots, CONFIRM, VERIFY
@@ -1105,6 +1107,25 @@ def confirmed_reply(db, ref, language):
     return reply + (" " + preparation if preparation else "")
 
 
+# The whole question, right after a booking on this call. "Is it booked?" about an offer is something else.
+IS_IT_BOOKED = re.compile(
+    r"(?:(?:so|and|okay|ok|wait|sorry) )*(?:(?:did|has) (?:that|it|my booking|the booking|my appointment|the appointment) (?:go|gone|went) through|"
+    r"(?:is|was) (?:it|that|everything|my appointment|the appointment|my booking|the booking) (?:all )?(?:really )?(?:booked|confirmed|done|final|fixed)(?: now)?|"
+    r"(?:am i|are we) (?:all )?(?:booked|confirmed|set|done)(?: in)?(?: now)?|(?:so )?(?:it is|it's|its) (?:booked|confirmed|done)(?: now| then)?|"
+    r"(?:kya )?(?:ho gaya|(?:book|confirm|pakka) ho gay[ai])(?: kya| na)?|"
+    r"(?:क्या )?(?:(?:मेरा |मेरी )?(?:अपॉइंटमेंट|बुकिंग) )?(?:हो (?:गया|गई)|(?:बुक|कन्फर्म|कंफर्म|पक्का|पक्की) (?:हो (?:गया|गई)|है))(?: है)?(?: क्या| ना)?)")
+
+
+def already_booked(db, call, text, language):
+    """The appointment made on this call, said again. None if there is none, or the words ask something else."""
+    words = " ".join(re.sub(r"[^\w\s'\u0900-\u0963]", " ", text.lower().replace("’", "'")).split())
+    if not IS_IT_BOOKED.fullmatch(words):
+        return None
+    row = db.execute("""SELECT ref FROM bookings WHERE call_id=%s AND cancelled_at IS NULL AND starts IS NOT NULL
+        AND clinic IS NOT NULL""", (call,)).fetchone()
+    return row and "Yes. " + confirmed_reply(db, row[0], language)
+
+
 OPTIONS = {"option one":0, "option two":1, "option three":2,
            "option 1":0, "option 2":1, "option 3":2}
 REPEAT = {"repeat","repeat the offer","what time","say that again","when is it","what time is it"}
@@ -1647,6 +1668,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not paused and not continuing:
         raw = clean(turn.text)
         if hospital_link.connected():
+            if booked := already_booked(db, turn.call_id, turn.text, language):
+                return booked
             ctx = desk_dialogue.context(db, turn.call_id, previous, language, offered)
             help_line = hospital_desk.identity_help(db, turn.call_id, ctx.field, surface(turn.text), request_handoff)
             if help_line:
@@ -2210,6 +2233,32 @@ OFFER_READ = re.compile(r"Say yes confirm to book(?:\.| this slot\. You can also
                         r"\. You can also name another doctor or department\.)$")
 
 
+OUTGOING = frozenset("""monday tuesday wednesday thursday friday saturday sunday january february march april may june july august
+september october november december hindi english india indian opd ent ecg mri ct xray wifi""".split())
+
+
+class NotAnswered(ValueError):
+    """The hosted model gave nothing for this turn."""
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def hosted_policy(call):
+    """May this call's words leave the lab now? Read again before the request and after it, from a connection of its own."""
+    with psycopg.connect() as db:
+        row = db.execute("""SELECT r.engine='event' AND r.natural_replies, NOT c.paused AND c.closed_at IS NULL AND NOT c.identity_disputed
+                AND coalesce(s.stage IN ('done'), true)
+                AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.resolved_at IS NULL)
+            FROM calls c JOIN call_runtime r ON r.call_id=c.id LEFT JOIN hospital_sessions s ON s.call_id=c.id
+            WHERE c.id=%s""", (call,)).fetchone()
+    # Only the lab's own setting says that every caller is invented. That is also the consent: real callers have not been asked.
+    invented = os.environ.get("V2S_HOSTED_SYNTHETIC") == "1"
+    return Policy(engine="event" if row and row[0] else None, stage="public" if row and row[1] else None,
+                  consent=invented, synthetic=invented)
+
+
 class EVENT_DESK:
     """What the event engine may ask of this desk (reception/event_desk.py): its rules, its questions, its columns."""
     TAKEN = "That time was just taken. "
@@ -2251,6 +2300,29 @@ class EVENT_DESK:
                 "plan", planner.schema(question, asking), planner.prompt(question, asking), said, planner.TOKENS)), question, asking)
         except (ValueError, TypeError, KeyError, httpx.HTTPError):
             return None
+
+    hosted_ready = staticmethod(hosted.ready)
+
+    @staticmethod
+    def without_names(db, text, previous):
+        """The words as they may leave this machine, or "" if they may not (reception/outgoing.py)."""
+        rows = doctor_choice.catalogue(db)
+        words = public_words(db) | {word for row in rows for word in row[1].lower().split()} | OUTGOING
+        return outgoing.may_leave(redact(text, previous), [name for row in rows for name in (row[2], row[4]) if name], words)
+
+    @staticmethod
+    def hosted(db, call, role, system, words, schema):
+        """One request to the hosted model, outside the turn's transaction (model_memory.NeedModel). Raises ValueError when it
+        gives nothing: `code` says why."""
+        def ask():
+            try:
+                return hosted.ask(role, system, words, schema, call_id=str(call), policy=lambda: hosted_policy(call))
+            except hosted.Unavailable as exc:
+                raise NotAnswered(exc.code) from None
+        try:
+            return model_memory.ask(db, role, words, ask, system)
+        except httpx.HTTPError:  # the call has used its model answers, or there is no time left
+            raise NotAnswered("busy") from None
 
     @staticmethod
     def record_of(text):

@@ -45,7 +45,8 @@ PASSAGE = {(lang, s["fact_key"]): s["passage"] for lang, doc in GUIDE.items() fo
 NOT_ASKED = """I need an eye appointment | book a visit for my mother on Thursday | I want to register a complaint | she cannot walk |
     I need an X-ray of my chest, it hurts | my report is late | take my number | I am a new patient | cancel my appointment |
     I am not well | I have lost a lot of blood | my baby is not feeding | can I come on Monday | I can't come on Monday | she was discharged yesterday |
-    I smoke ten a day | please wait | I have a late meeting, evening is better | मुझे देर शाम का समय चाहिए | later please"""
+    I smoke ten a day | please wait | I have a late meeting, evening is better | where can I find a parking attendant |
+    is there a mobile charge for paying online | मुझे देर शाम का समय चाहिए | later please"""
 
 
 class ServicesGuideTests(RealCallCase):

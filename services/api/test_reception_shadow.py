@@ -73,7 +73,7 @@ class IsolationTests(unittest.TestCase):
     def test_the_package_imports_only_the_standard_library_psycopg_and_itself(self):
         self.assertIn("orchestrator.py", [path.name for path in self.sources])
         allowed = (set(sys.stdlib_module_names) - self.REFUSED) | {"psycopg", "reception"}
-        readers = {"extract.py", "context_builder.py", "tool_gateway.py"}  # wrap legacy code, checked by their own tests
+        readers = {"extract.py", "context_builder.py", "tool_gateway.py", "answer.py"}  # wrap legacy code, checked by their own tests
         for path in self.sources:
             if path.name in readers:
                 continue

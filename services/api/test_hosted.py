@@ -92,6 +92,34 @@ class Hosted(unittest.TestCase):
         self.refused("quota")
         self.send.assert_called_once()
 
+    def test_hindi_character_reservation(self):
+        # Identical character counts must reserve the same amount across scripts.
+        from model_quota import Quota
+        for text in ("कल सुबह " * 25, "morning " * 25):
+            with patch.object(Quota, "reserve", autospec=True, return_value="fake") as reserve:
+                self.ask(text=text)
+                body = self.send.call_args.args[0]
+                expected = len(json.dumps(body, ensure_ascii=False)) + h._MAX + 128
+                self.assertEqual(reserve.call_args.args[3], expected)
+
+    def test_hindi_burst_and_header_stop(self):
+        # A provider header can still stop the next turn before the local cap.
+        system = "अस्पताल में आपका स्वागत है। " * 65
+        first = (200, {}, dict(OK, usage={"total_tokens": 1100}))
+        self.send.side_effect = [first, first, (200, {"x-ratelimit-remaining-tokens": "1"}, OK)]
+        for _ in range(3):
+            self.assertEqual(h.ask("answer", system, "कहाँ?", SCHEMA, call_id="invented",
+                                   policy=lambda: GOOD), {"topic": "parking"})
+        self.assertFalse(h.ready())
+        self.refused("quota")
+        self.assertEqual(self.send.call_count, 3)
+
+    def test_hindi_actual_usage_reconciled(self):
+        self.send.return_value = 200, {}, dict(OK, usage={"total_tokens": 7900})
+        self.ask(text="कल सुबह")
+        self.refused("quota")
+        self.send.assert_called_once()
+
     def test_retry_after_and_independent_model(self):
         self.env["V2S_HOSTED_LIMITS"] = "10,100,8000,200000;10,100,8000,200000"
         self.send.side_effect = [(429, {"Retry-After":"45"}, {}), (200, {}, OK), (200, {}, OK)]

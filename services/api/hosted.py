@@ -194,7 +194,10 @@ def _request(role, system, user, schema, call_id, policy, end):
                     stream=False, temperature=0, max_completion_tokens=_MAX, reasoning_effort="low",
                     response_format={"type":"json_schema", "json_schema":{
                         "name":role, "strict":True, "schema":schema}})
-        estimate = len(json.dumps(body, ensure_ascii=False).encode()) + _MAX + 128
+        # Estimate in Unicode characters so Devanagari isn't charged per UTF-8
+        # byte. Keep output/framing headroom. Quota.finish reconciles actual
+        # token usage and independently enforces the provider's header bounds.
+        estimate = len(json.dumps(body, ensure_ascii=False)) + _MAX + 128
         _check(policy, end)
         ticket = quota.reserve(pool, limits, estimate)
         if not ticket:

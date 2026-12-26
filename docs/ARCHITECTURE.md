@@ -4,7 +4,47 @@ Vocura answers a hospital's outpatient phone line in English and Hindi. It works
 
 The hospital system in this repository (`services/hospital`) is a realistic stand-in for a hospital's existing software, built by us with fictional records (see [HOSPITAL_SYSTEM.md](HOSPITAL_SYSTEM.md)). Vocura talks to it only over its REST API, so a real hospital system with the same calls could take its place.
 
-## The parts
+## What runs in the demo (Vocura 2.0, December 2026)
+
+The rest of this page describes the first version, which is still in the code as the fallback (`V2S_ENGINE=legacy`). The demo runs the newer conversation engine (`V2S_ENGINE=event`, `V2S_NATURAL_REPLIES=1`). Safety checks, identity checks, the hospital connection and the staff desk are the same in both.
+
+```mermaid
+flowchart LR
+  caller([Caller<br/>browser]) <-- audio --> lk[LiveKit]
+  lk <--> voice[Voice worker<br/>local speech recognition<br/>and voices]
+  voice -- "one finished sentence" --> safety
+  subgraph api [Vocura API]
+    safety{1 · Emergency rules and<br/>safety screen}
+    rules[2 · Rules read the words:<br/>who, which department,<br/>day, time, question]
+    memory[(Call memory<br/>one plan per family member)]
+    ai[3 · AI reads what<br/>the rules could not]
+    checks{4 · Code checks:<br/>was it said? do we have it?<br/>is the patient verified?<br/>is the yes fresh?}
+    reply[5 · Reply: reviewed sentences<br/>and approved guide texts]
+    safety -- "no danger" --> rules --> memory --> checks --> reply
+    rules -- "not understood" --> ai --> checks
+  end
+  safety -- "danger or doubt" --> staff([Staff desk<br/>takes the call over])
+  reply --> voice
+  checks <-- "free times, bookings" --> his[(Hospital system)]
+  ai <-. "redacted words,<br/>invented callers only" .-> groq[Groq, optional]
+  ai <--> local[Local model on this PC]
+```
+
+**How the AI answer falls back.** If Groq is switched on, it is asked first and has 2.5 seconds. The local model takes the same turn if Groq is off, slow, out of its free allowance or gives something the checks refuse. If the local model is also unavailable, the caller hears a plain question from the rules, or staff are called.
+
+| The AI may | The AI can never |
+|---|---|
+| name what a caller wants, from closed lists (department, doctor, day, time of day, family member) | book, move or cancel, or count as a yes |
+| choose which approved hospital texts answer a question. They are read out word for word | write a sentence that the caller hears |
+| say "nothing here answers this", so that the caller hears "I don't have confirmed information" | decide that something is not an emergency once a rule or the safety screen has fired |
+
+Groq additionally never gets phone numbers, birth dates, codes or anything said during the identity questions, and a sentence that may contain a name stays on this PC. Recognising names is a careful guess, so Groq is for invented callers only.
+
+**A booking needs all of this, checked by code in one step:** the patient is verified, permission was given if it is for a relative, the time was read out to the end, the next words are a clear yes, and the hospital still has the time free. Every booking carries a key, so it can be sent twice and still be made once.
+
+**Phone calls** use the same path through a gateway (`services/voice/phone.py`). It is tested with a pretend phone line only.
+
+## The parts of the first version
 
 ```mermaid
 flowchart LR
