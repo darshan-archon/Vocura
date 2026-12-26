@@ -391,11 +391,12 @@ CHANGE_YES = re.compile(
     r"ji haan|जी हां|हां|हा|बिल्कुल|ठीक है|सही है)"
     r"(?: please| confirm| go ahead| do it| that'?s right| that is correct| sahi hai| जी| सही है)?|"
     r"go ahead|please do|हां पुष्टि करें|जी हां सही है)")
+CHANGE_LEAD = r"(?:yes|yeah|ok|okay|(?:ji )?haan(?: ji)?|(?:जी )?हां(?: जी)?) (?:please )?"
 CHANGE_ACTION = {
-    "cancel": re.compile(r"(?:yes |yeah |ok |okay |haan |जी हां |हां )(?:please )?"
-                         r"(?:cancel (?:it|that|my appointment)|(?:रद्द|कैंसल) (?:करें|कर दो)|cancel karo)(?: please)?"),
-    "move": re.compile(r"(?:yes |yeah |ok |okay |haan |जी हां |हां )(?:please )?"
-                       r"(?:(?:move|change|shift|reschedule) (?:it|that|my appointment)|बदल (?:दें|दो)|badal do)(?: please)?"),
+    "cancel": re.compile(CHANGE_LEAD + r"(?:cancel (?:it|that|my appointment)|(?:रद्द|कैंसल) (?:करें|कर (?:दो|दें|दीजिए|दीजिएगा))|"
+                         r"cancel (?:karo|kar (?:do|dein|dijiye)))(?: please)?"),
+    "move": re.compile(CHANGE_LEAD + r"(?:(?:move|change|shift|reschedule) (?:it|that|my appointment)|"
+                       r"बदल (?:दें|दो|दीजिए|दीजिएगा)|badal (?:do|dein|dijiye))(?: please)?"),
 }
 
 

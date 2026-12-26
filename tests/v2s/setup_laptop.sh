@@ -3,12 +3,28 @@
 # Downloads images, the open speech models and the two language models. Uses no accounts and no paid services.
 set -euo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$S/../.." && pwd)"; C="$(dirname "$R")/Vocura-Combined"; CE=/root/vocura-combined-test.env
+K="$(dirname "$R")"; [ -f "$K/images.tar.gz" ] || K=   # inside a Vocura-Kit folder: everything is here, nothing is downloaded but Docker
+if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
+  echo "Installing Docker in this WSL (needs internet)"
+  apt-get update -q && apt-get install -yq docker.io docker-compose-v2 python3 openssl git
+fi
 for need in docker python3 openssl git; do command -v $need >/dev/null || { echo "Missing in this WSL: $need"; exit 1; }; done
 docker info >/dev/null 2>&1 || service docker start || true
 for _ in 1 2 3 4 5 6 7 8 9 10; do docker info >/dev/null 2>&1 && break; sleep 2; done
 docker info >/dev/null 2>&1 || { echo "Docker is not running in this WSL."; exit 1; }
 docker compose version >/dev/null || { echo "Docker Compose is missing."; exit 1; }
 [ -e /dev/dxg ] || { echo "No graphics card is visible in WSL (/dev/dxg). The 2.0-S lab needs one."; exit 1; }
+
+if [ -n "$K" ]; then
+  [ -e "$R/tests/v2s/v2s.sh" ] || exit 1
+  echo "1/4 Checking the copy"; ( cd "$K" && sha256sum --quiet -c SHA256.txt ) || { echo "The copy is damaged. Copy Vocura-Kit again."; exit 1; }
+  echo "2/4 Models"; mkdir -p "$R/.runtime"; [ -d "$R/.runtime/speech-models" ] || cp -r "$K/speech-models" "$R/.runtime/speech-models"
+  echo "3/4 Programs, a few minutes"; gunzip -c "$K/images.tar.gz" | docker load
+  docker volume create vocura_models >/dev/null
+  docker run --rm -i --network none -v vocura_models:/m --entrypoint tar ollama/ollama:latest -xf - -C /m < "$K/language-model.tar"
+  echo "4/4 Start"; bash "$S/v2s.sh" init; bash "$S/v2s.sh" start; bash "$S/engines.sh" natural
+  exit 0
+fi
 
 echo "1/4 Speech models"
 M=/mnt/g/Vocura-local/Vocura/.runtime/speech-models; [ -d $M ] || M="$R/.runtime/speech-models"

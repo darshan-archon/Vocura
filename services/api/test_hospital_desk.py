@@ -8,6 +8,7 @@ from uuid import uuid4
 import hindi
 import hospital_desk
 import hospital_link
+import main
 import natural
 from test_hospital_link import SERVICE, ConnectedCase
 
@@ -83,6 +84,18 @@ class ParsingTests(unittest.TestCase):
             self.assertFalse(hospital_desk.change_consent(other, explicit))
             for unclear in ("yes keep it","yes i think","yes book it","same please","yes do not cancel"):
                 self.assertFalse(hospital_desk.change_consent(operation,unclear))
+
+    def test_polite_hindi_agrees_to_exactly_that_change(self):
+        said = {"move": ("हाँ, बदल दीजिए", "हाँ जी, बदल दीजिए", "जी हाँ बदल दें", "ji haan badal dijiye", "हाँ, बदल दीजिएगा"),
+                "cancel": ("हाँ, रद्द कर दीजिए", "हाँ जी, कैंसल कर दीजिए", "haan cancel kar dijiye", "हाँ, रद्द कर दें")}
+        for operation, other in (("move", "cancel"), ("cancel", "move")):
+            for words in said[operation]:
+                with self.subTest(words):
+                    self.assertTrue(hospital_desk.change_consent(operation, main.clean(words)))
+                    self.assertFalse(hospital_desk.change_consent(other, main.clean(words)))
+        for words in ("नहीं, बदल दीजिए", "हाँ, मत बदलिए", "हाँ, दिन बदल दीजिए", "हाँ, डॉक्टर बदल दीजिए", "बदल दीजिए", "हाँ, रद्द मत कर दीजिए"):
+            for operation in ("move", "cancel"):
+                self.assertFalse(hospital_desk.change_consent(operation, main.clean(words)), words)
 
     def test_directions_are_not_account_requests(self):
         self.assertIsNone(hospital_desk.purpose_of("where do i pay my bill"))

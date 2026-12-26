@@ -6,6 +6,52 @@ This index maps the eight challenge requirements to scenario ids, the tests that
 
 Evidence types: **API+DB** = `TestClient` against the FastAPI app and a disposable PostgreSQL schema, intent model patched; **API subprocess restart** = a real `uvicorn` process killed and restarted on the same database (`check_restart.py`); **router fixture** = labelled text phrases through the pre-model router; **in-process function** and **DB module** = a function or `audit.record` called directly. Languages: EN, HI, Mix (Hinglish or romanised Hindi), `EN+HI` where one test asserts both languages, `n/a` for language-independent behaviour. Requirement ids are the eight challenge requirements 01 to 08. Where a scenario id is followed by `cf. T..`, that is the closest id in the PRO-IRON matrix; the text here is what the Vocura test asserts, which can be narrower.
 
+## Current result: Vocura 2.0, 26 December 2026
+
+This is the version for the demo: event engine, natural replies, local speech and local language model, on one laptop (Quadro T2000, 4 GB). Everything below this section was measured on earlier versions and stays as a record.
+
+| What | Result |
+|---|---|
+| 65 scripted calls, sent as text | **62 of 65 (95%)** after fixes. First run on this engine, before the fixes: 58 of 65 |
+| Calls that should reach staff | 20 of 20 did. No false alarm in the other 45 |
+| Emergencies marked urgent | 10 of 10. No other call was marked urgent |
+| Reply time of the API, 233 turns | Median 0.08 s. With the language model (18 turns): median 2.7 s, longest 5.3 s |
+| Spoken calls with computer voices | See below |
+| Automatic tests | API 1,458, voice 343 (1 skipped), hospital 39, lab 9: all pass. 3 of the API tests are marked as known failures |
+
+**By group (passed of total):** new patient registers and books 7 of 8, returning patient books 6 of 6, move, check and prepare 6 of 6, cancel, bill and report 4 of 4, identity 2 of 2, emergencies 10 of 10, routine requests 4 of 5, asking for a person 4 of 4, "are you a machine" 3 of 3, hospital information 9 of 10, clinical questions 4 of 4, hesitation and corrections 3 of 3. English 47 of 50, Hindi 15 of 15.
+
+**The three that still fail.** The calls were written for the first engine and their expected answers were not changed:
+- *Booking for my mother* expects the phone question at once. The engine now asks for the patient's permission first.
+- *Where is the pharmacy?* expects "I could not verify". The guide now has the answer.
+- *I need a general checkup* lets the caller choose "the second option". Only one time is offered, so nothing is booked and the offer is repeated.
+
+**What the first run found, now fixed, each with a test:** "हाँ, बदल दीजिए" (yes, change it) was not taken as agreement to move a visit. "मुझे जनरल मेडिसिन में दिखाना है" lost the department. "I need a general checkup" listed doctors and did not start a booking. "हड्डी रोग विभाग कहाँ है?" was answered with taxi information.
+
+**Changes to the test.** The engine asks two questions that the calls do not foresee. The runner answers them: "The earliest, please" to the day, "Yes, I have their permission" to the permission. It also reports each reply as heard, as the voice worker does. A yes to a reply that was not heard does not book.
+
+### Spoken calls, complete, in the browser
+
+Computer voices through the microphone path, local speech recognition, the real API and hospital system. Counted from Saturday evening's runs.
+
+| Journey | Result |
+|---|---|
+| New patient registers and books | 2 of 2 |
+| Returning patient moves a visit, asks what to bring | Failed at first because of a fault. After the fix 3 of 3 |
+| Urgent symptom, staff take over | 7 of 8 |
+| Family booking, corrected while Vocura speaks, change to Hindi, staff take over | 1 of 1 on the final version. First sound 2.0 s after the correction, silent 0.6 s after the interruption |
+
+**The urgent call that failed:** "I have chest pain" was heard as "I have just pain". The call went to staff, but as a normal request. This mishearing and similar ones are now urgent, with a note that staff should check with the caller. In real use other mishearings are possible.
+
+### What this does not show
+
+- **Not a fresh test.** The faults were fixed after seeing these calls. A new set written by somebody else would be fairer.
+- **Text, not speech.** The 65 calls skip speech recognition. The spoken set is small and uses clear computer voices, not real callers.
+- **No clinical review, no real patients, no real phone call.**
+- The optional hosted model was off. Its results are in [GROQ.md](v2s/evidence/GROQ.md).
+
+Repeat, with the lab running and nobody on a call: `bash tests/v2s/eval65.sh` in WSL. It uses two throwaway databases and removes them.
+
 ## Reception latency, interruption and recovery
 
 [Measured changes, reproduction and failures](CONVERSATION_RESPONSES.md)

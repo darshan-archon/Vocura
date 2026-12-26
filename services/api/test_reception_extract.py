@@ -576,7 +576,7 @@ PHRASES = [
     ([MORNING, after("11:00")], "subah gyarah ke baad"),
     ([WITHDRAW], "appointment nahi leni"),
     ([start()], "हाँ बुक कर दो"),
-    ([who("daughter"), EYE, MON], "my daughter needs an eye check up on Monday"),
+    ([who("daughter"), start(), EYE, MON], "my daughter needs an eye check up on Monday"),
     ([FATHER, start(), GENERAL, RAO], "my dad wants to see Dr Rao"),
     ([who("grandmother"), start(), THU], "my grandmother needs an appointment on Thursday"),
     ([who("brother"), start(), SKIN], "bhai ko skin doctor ko dikhana hai"),

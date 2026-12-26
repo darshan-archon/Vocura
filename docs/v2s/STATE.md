@@ -9,6 +9,10 @@ Updated 2026-12-25. **M0 to M5 and M7 are done. M9 is in as a simulation, off by
 
 **26 December, 20:35:** full run passed on the code of this commit: API 1,448 of 1,448 at default and raised limits, voice 343 (1 skipped), hospital 39, lab 9, images match the source. Moving a visit by voice passed 2 of 2, urgent, new patient, blood test and demo call passed earlier this evening. After the review the hosted model only chooses approved texts and writes nothing. New: `tests/v2s/eval65.sh` runs the 65 scripted calls as text on two throwaway databases. Next: its results into `docs/EVALUATION.md`, then real voices on Sunday morning.
 
+**Dates (owner, 26 December, evening):** deadline Monday 28 December afternoon, demo probably Monday night to Tuesday 29 December afternoon.
+
+**26 December, 22:00:** full run passed on this commit (API 1,458 twice, voice 343, hospital 39, lab 9). 65 calls: 62 pass. Spoken: urgent 3 of 3, demo call passed. Results in [EVALUATION.md](../EVALUATION.md). New: a kit for a backup laptop (`Make-Laptop-Kit.cmd`, `Setup-Laptop.cmd`, steps in [MANUAL-TEST.md](MANUAL-TEST.md)), not tried on a second laptop. Next: real voices on Sunday from 9 AM.
+
 ## Done
 - Lab hardened: `tests/v2s/` (`v2s.sh`, `compose.v2s.yaml`, `guard.py`, `test_guard.py`, `manifest.py`, `rtc.v2s.yaml`).
 - `tests/check_running_release.py` now requires `--project`, `--env-file` and `-f`, so it cannot inspect the demo by accident.

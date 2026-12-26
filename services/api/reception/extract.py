@@ -328,7 +328,7 @@ GOALS = tuple((goal, _words(pattern)) for goal, pattern in (
              r"बुक"),
 ))
 # "My mother needs an eye doctor". Only with a department: "she needs a doctor" may be something urgent.
-NEEDS_KIND = _words(r"(?:need|needs|want|wants) an? (?:\S+ ){1,2}?(?:dr|specialist|physician)(?!'s)|(?:dr|डॉक्टर|डॉ) (?:ki|की) (?:zar[ou]+rat|jar[ou]+rat|ज़रूरत|जरूरत)")
+NEEDS_KIND = _words(r"(?:need|needs|want|wants|(?:need|want|would like|'d like) to (?:get|have)) an? (?:\S+ ){1,2}?(?:dr|specialist|physician|checkup)(?!'s)|(?:dr|डॉक्टर|डॉ) (?:ki|की) (?:zar[ou]+rat|jar[ou]+rat|ज़रूरत|जरूरत)")
 # After "don't cancel": what to do instead, said without naming the appointment again.
 MOVE_INSTEAD = _words(r"reschedul(?:e|ing)|move it|change it|badaln[ai] hai|बदलन[ाी] है")
 CHECK = _words(rf"(?:check|status of)\b.{{0,25}}?{BOOKED}|{BOOKED} (?:\S+ )?(?:status|check)")
@@ -444,7 +444,7 @@ appointment lena leni book kar do dijiye ji haan namaste मुझे मेर�
 अपॉइंटमेंट बुक कर दो दीजिए जी हां नमस्ते डॉक्टर डॉ wala wale वाला वाले specialist clinic""".split())
 TITLED = re.compile(r"(?:^|(?<= ))(?:dr|डॉ|डॉक्टर) ([^\s']+)")
 DEMO_NAMES = frozenset(natural.spelling(w) for w in "shah rao शाह राव".split())
-GENERAL_NEXT = _begins(r"medicine|physician|dr|checkup|clinic|department|opd|विभाग|डॉक्टर|डॉ")
+GENERAL_NEXT = _begins(r"medicine|physician|dr|checkup|clinic|department|opd|मेडिसिन|मेडिसन|फिजिशियन|चेकअप|ओपीडी|विभाग|डॉक्टर|डॉ")
 
 
 @lru_cache(maxsize=4096)
@@ -1042,6 +1042,8 @@ def proposals(db, text, language, today, memory):
             wanted = ill[:1]
         elif ill or not FOR_MYSELF.search(said):
             return [UNSETTLE]
+    if set(goals) == {"register", "book"}:
+        goals = ["book"]  # "register me and book an appointment": a booking registers a new patient on the way
     if (several or len(goals) > 1 or (TWO.search(said) and any(clause.found for clause in clauses))
             or (len(set(wanted)) > 1 and not CORRECTED.search(said))):
         return [UNSETTLE]

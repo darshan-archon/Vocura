@@ -2,7 +2,10 @@
 from unittest.mock import patch
 from uuid import uuid4
 
+import doctor_choice
 import main
+import speech_rules
+import triage
 from reception import extract
 from test_demo_call import DemoCase, said
 from test_reception_event import DOB
@@ -231,3 +234,66 @@ class CallBackTests(RealCallCase):
         reply = self.again()
         self.assertNotIn("mother", reply)
         self.assertNotIn("Ophthalmology", reply)
+
+
+class ScriptedCallTests(RealCallCase):
+    """Faults that the 65 scripted calls found on 26 December (tests/v2s/eval65.sh)."""
+
+    def test_an_opening_that_names_the_department_keeps_it(self):
+        for language, text in (("hi-IN", "मुझे जनरल मेडिसिन में दिखाना है।"), ("hi-IN", "मुझे जनरल मेडिसिन में अपॉइंटमेंट चाहिए।"),
+                               ("en-IN", "I want to register as a new patient and book a general medicine appointment."),
+                               ("en-IN", "I need a general checkup.")):
+            with self.subTest(text):
+                self.begin(language)
+                self.say(text)
+                active, people = self.memory()
+                task = people[active][1][0]
+                self.assertEqual((task["goal"], task["preferences"]["department"]["value"]), ("book", "general medicine"))
+
+    def test_an_illness_in_general_is_no_department(self):
+        self.begin("hi-IN")
+        self.say("जनरल में बताइए, अपॉइंटमेंट चाहिए")
+        active, people = self.memory()
+        self.assertFalse([t for t in people[active][1] if "department" in t["preferences"]])
+
+    def test_a_misheard_chest_pain_is_urgent(self):
+        for text in ("I have just pain and I am sweating a lot.", "My father has chess pain", "I'm having jest pains please help"):
+            with self.subTest(text):
+                self.begin()
+                self.say("I need an appointment in general medicine.")
+                self.assertIn("112", self.say(text))
+                self.assertEqual(self.one("SELECT reason FROM handoffs WHERE call_id=%s")[0], triage.UNCLEAR)  # urgent, and staff check
+                self.assertEqual(self.made(), [])
+
+    def test_other_pain_is_no_misheard_chest(self):
+        for text in ("I have just pain in my knee", "I don't have just pain", "I had just painted", "do you have just pain relief",
+                     "I just have a pain in my foot", "I have chess practice"):
+            self.assertFalse(speech_rules.uncertain_warning(text), text)
+
+    def test_the_second_option_is_the_second_doctor(self):
+        for text, index in (("दूसरा विकल्प", 1), ("the second option please", 1), ("option two", 1), ("पहला वाला", 0),
+                            ("second doctor", 1), ("second option on monday", None), ("not the second option", None)):
+            self.assertEqual(doctor_choice.position(text), index, text)
+
+    def test_needing_a_checkup_starts_a_booking(self):
+        for text in ("I need a general checkup.", "I want an eye checkup", "I would like to get a general check-up please"):
+            with self.subTest(text):
+                self.begin()
+                self.assertIn("mobile number", self.say(text))
+
+    def test_a_checkup_for_a_relative_asks_permission_first(self):
+        self.begin()
+        self.assertIn("permission", self.say("My daughter needs an eye check up on Monday"))
+        self.assertEqual(self.made(), [])
+
+    def test_asking_about_a_checkup_does_not(self):
+        for text in ("Do I need an eye checkup?", "Which doctor does a general checkup?", "I don't need a general checkup"):
+            with self.subTest(text):
+                self.begin()
+                self.assertNotIn("mobile number", self.say(text))
+
+    def test_where_a_department_is(self):
+        for text in ("नेत्र रोग विभाग कहाँ है?", "जनरल मेडिसिन विभाग किधर है?"):
+            with self.subTest(text):
+                self.begin("hi-IN")
+                self.assertRegex(self.say(text), "मंजिल|फ्लोर")

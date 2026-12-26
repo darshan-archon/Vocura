@@ -40,7 +40,8 @@ case "$KIND" in
       [[ "$ALONE" != *" ${word%%.*} "* ]] || { echo "${word%%.*} only runs in v2s.sh test api."; exit 2; }
     done
     copy "$ROOT/services/api" "$DIR" || exit 1
-    docker exec -w "$DIR" -e MAX_ACTIVE_CALLS=500 -e MAX_CALLS_PER_MINUTE=500 "$API" \
+    # As in the full run: tests of the event engine choose it themselves.
+    docker exec -w "$DIR" -e V2S_ENGINE=legacy -e V2S_NATURAL_REPLIES=0 -e MAX_ACTIVE_CALLS=500 -e MAX_CALLS_PER_MINUTE=500 "$API" \
       timeout 540 python -B -W ignore -m unittest "$@" 2>&1 | tail -n 200 ;;
   voice)
     [[ $# -gt 0 ]] || { echo "Name the test modules."; exit 2; }

@@ -2,6 +2,16 @@
 
 Vocura is a bilingual (English and Hindi) voice receptionist for a hospital outpatient desk. It works inside the hospital's own system: patients, doctors, slots and appointments live there, and Vocura finds callers, registers them, books and changes appointments through the hospital's API, exactly where the front desk would (see [Architecture](ARCHITECTURE.md) and [the hospital system](HOSPITAL_SYSTEM.md)). A patient calls from a browser or a phone line. Vocura registers new patients, books, reschedules and cancels appointments, answers questions from reviewed hospital guides, reports queue, bill and report status after verification, logs follow-up callbacks, and hands the call to a nurse or the front desk when the caller is in distress or asks for a person. Staff share one console that shows live calls, the booking feed, handoffs and a per-call event timeline. All data in this repository is synthetic and nothing here has been clinically validated.
 
+## Status for the demo, 28 December 2026
+
+| Part | Status |
+|---|---|
+| Browser call, English, Hindi and Hinglish | Works, on one PC, with local speech recognition, voices and language model. Checked with computer voices on complete calls. Real voices: a few calls so far, more on 27 December. |
+| Three journeys: a new patient registers and books, a returning patient moves a visit, an urgent symptom goes to staff | Each passed as a spoken call. |
+| Hosted language model (Groq, free plan) | Optional and off by default, for invented callers only. It can help to understand unclear speech and choose an approved answer. It never writes a reply or books. |
+| Phone line (Exotel) | Built and tested with a simulated line. **No real phone call has been made.** It is the next step. |
+| Patients, doctors and guide texts | All invented. No clinical reviewer has approved them, and the newest Hindi texts still need a Hindi speaker. |
+
 ## Target user and the problem
 
 | Who | What they need |
@@ -85,4 +95,4 @@ Buyer demand and pricing are unknown.
 
 ## Known limits
 
-Synthetic data only; not clinically validated; Hindi guide and deflection text awaits native-speaker review; the dashboard timeline was tested in headless Chrome with simulated traffic, while live audio, full-stack browser journeys and phone remain unverified; local speech models are not downloaded. The full list is in [Limitations](EVALUATION.md#limitations). See [demo runbook](DEMO_RUNBOOK.md), [integration contract](INTEGRATION.md) and [consolidation record](CONSOLIDATION.md).
+Synthetic data only; not clinically validated; Hindi guide and deflection text awaits native-speaker review; spoken browser journeys and staff takeover were tested mostly with computer voices on one PC, and no real phone call has been made. Replies to free speech take several seconds on this PC. The full list is in [Limitations](EVALUATION.md#limitations). See [demo runbook](DEMO_RUNBOOK.md), [integration contract](INTEGRATION.md) and [consolidation record](CONSOLIDATION.md).

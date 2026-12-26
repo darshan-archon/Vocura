@@ -34,7 +34,7 @@ A rule that treated a question about a blood sugar of 100 to 300 as not urgent w
 - 30 practice conversations, same for both engines: legacy 23, event 25, event with natural replies 26. Unchanged.
 - 68 unexpected answers: **legacy 13, event with natural replies 63.** Legacy had 14 before: A-code-01 now fails the check that a question is not repeated in the same words, although its reply is the new explanation.
 - Live synthetic calls on legacy, one each: book, hindi, mixed pass. The event engine had no live call, because its promotion is paused.
-- The model was slow that day: 58% of it fitted on the graphics card, because desktop programs used the rest.
+- The model was slow that day: 58% of it fitted on the graphics card. The cause was not measured.
 
 ## Known limits
 - Other wordings of the same questions and complaints can still raise a false alarm. The real cause, one label for two things, is still there.

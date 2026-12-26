@@ -1560,6 +1560,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     guide = None
     if not paused and hospital_link.connected() and not continuing:
         guide = department_guide.classify(clean(turn.text), prompted=previous == department_guide.INTRO)
+        if guide and guide[0] == "directory" and (wish := event_call.current()) and "start" in wish.said:
+            guide = None  # "I need a general checkup" asks to come, not who works there
     visit_preference = visit_time = None
     if (not paused and not continuing and hospital_link.connected() and not review
             and reason in (None, department_guide.CLINICAL) and not HUMAN.search(words)):

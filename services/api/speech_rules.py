@@ -197,8 +197,16 @@ UNCERTAIN_WARNING = re.compile(
 )
 
 
+# "I have chest pain" was heard as "I have just pain and I am sweating a lot" on 26 December 2026. A pain with a place
+# ("just pain in my knee") or a purpose ("pain relief") is something else. Adds urgent calls only, never removes one.
+MISHEARD_CHEST = re.compile(
+    r"(?:^| )(?<!not )(?<!n't )(?<!never )(?:have|has|had|having|got|feel|feeling) (?:a |an |some |bad |severe )?(?:just|chess|jest|gest|chess t) pains?"
+    r"(?! (?:in|on|at|around|of|from|relief|killers?|medicine|clinic|management)(?: |$))(?: |$)")
+
+
 def uncertain_warning(text):
-    return bool(UNCERTAIN_WARNING.fullmatch(surface(text)))
+    words = surface(text)
+    return bool(UNCERTAIN_WARNING.fullmatch(words) or MISHEARD_CHEST.search(words))
 
 
 def mixed_urgent(text):

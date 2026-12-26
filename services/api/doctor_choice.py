@@ -92,7 +92,8 @@ def listing(rows):
 MENU_HINT = "Say a name, first doctor, second doctor, or earliest."
 POSITION = re.compile(
     r"(?:please )?(?:the )?(first|second|third|पहले|पहला|दूसरा|दूसरे|तीसरा|तीसरे|pehla|dusra|doosra)"
-    r"(?: doctor| dr| one| डॉक्टर)?(?: please)?")
+    r"(?: doctor| dr| one| option| डॉक्टर| विकल्प| वाला| वाले| wala| wale)?(?: please)?")
+OPTION = re.compile(r"(?:please )?option (?:number )?(one|two|three|1|2|3)(?: please)?")
 INDEX = {word: i for i, group in enumerate(("first पहले पहला pehla", "second दूसरा दूसरे dusra doosra",
                                            "third तीसरा तीसरे")) for word in group.split()}
 
@@ -125,6 +126,8 @@ def position(words):
         # A quiet room replay produced “फ़र्स्ट वाले एक डॉक्टर”. Never
         # ignore a conflicting number, e.g. “second ... one doctor”.
         return None if spoken["one"] and index != 0 else index
+    if option := OPTION.fullmatch(normalized):
+        return {"one": 0, "1": 0, "two": 1, "2": 1, "three": 2, "3": 2}[option[1]]
     match = POSITION.fullmatch(words)
     return INDEX[match[1]] if match else None
 

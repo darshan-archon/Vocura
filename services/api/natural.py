@@ -146,7 +146,7 @@ QUESTION_VOCAB = CHANGE_VOCAB | frozenset(spelling(w) for w in """
 what where which who how should do does must bring carry prepare preparation ready reach find go floor block building
 located location room wing ground first second third here hospital things documents papers anything else all are there
 kinds types doctors departments clinics specialists sees see
-क्या कहाँ कहां किधर कौन से कैसे लाना लाऊं लाऊँ लेकर ले कर आना आऊं साथ तैयारी मंजिल विभाग डॉक्टर हैं है कुछ बैठते
+क्या कहाँ कहां किधर कौन से कैसे लाना लाऊं लाऊँ लेकर ले कर आना आऊं साथ तैयारी मंजिल विभाग रोग बाल डॉक्टर हैं है कुछ बैठते
 kya kahan kahaan kidhar kaun laana lana laun
 """.split())
 QUESTION_SIGNAL = frozenset(spelling(w) for w in """

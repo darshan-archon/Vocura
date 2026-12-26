@@ -24,7 +24,20 @@ To change engine, end the call, close the window and double-click another file.
 
 The staff page is the same address with `/staff`. Log in as `admin1`, `admin2`, `staff1`, `staff2` or `staff3`, all with the password `vocura123`. They all have the same rights. Only for tests on this PC: never use them on a site that others can reach.
 
-## A new laptop, one time only
+## A backup laptop, from a USB drive (easiest)
+
+**Never tried on a second laptop yet.** It needs Windows 11, an NVIDIA card with 4 GB or more, 16 GB of memory and about 40 GB free. Without such a card this lab does not start.
+
+1. On the first PC, with no call and no tests running: double-click `Make-Laptop-Kit.cmd`. Copy the new folder `Vocura-Kit` to a USB drive with 16 GB free, formatted as exFAT or NTFS.
+2. On the backup laptop, in PowerShell as administrator: `wsl --install -d Ubuntu`. Restart, open Ubuntu once and choose a name and password.
+3. Run `setx VOCURA_DISTRO Ubuntu` and close PowerShell.
+4. Copy `Vocura-Kit` to the laptop's own disk, for example `C:\Vocura-Kit`.
+5. Double-click `Vocura-Kit\Vocura-2.0-S\Setup-Laptop.cmd`. It needs internet once, to install Docker. Wait for **NOW RUNNING**.
+6. Open http://localhost:6173/ and make one full call with a headset. Later, `Test-Engines.cmd` starts and switches it.
+
+The kit holds no passwords, no Groq key, no calls and no patients. The laptop starts with its own invented data.
+
+## A new laptop, from the internet
 
 Needs Windows with WSL and Docker inside it, an NVIDIA card with 4 GB or more, about 40 GB free and a good connection.
 

@@ -91,7 +91,7 @@ Show in the hospital: *Book* has the appointment with the violet *Voice receptio
 
 **Journey 2: a returning patient moves an appointment and asks how to prepare (English or Hindi).** Suresh Das, mobile 80003 73633, born 25 July 1951, has an appointment with Dr Anil Rao.
 
-1. "I need to reschedule my appointment." Then the mobile number, "Yes, that's right.", then "25th July 1951."
+1. "I need to reschedule my appointment." Then the mobile number, "Yes, that's right.", then "25th July 1951." If it asks for a code, read it from the hospital's *Messages* page and say it digit by digit. The Vocura 2.0 engine always asks for it before moving or cancelling a visit.
 2. It names the current appointment and offers another time with the same doctor. Say "Yes, move it.", or name a day ("Is there anything on Friday?").
 3. "What should I bring?" It answers from the hospital's preparation notes for that department.
 
