@@ -12,4 +12,4 @@ See [[Staff desk]] for its role in a call.
 
 ## Sources
 
-- [apps/web/staff/Console.tsx](file:///D:/Vocura%202.0/apps/web/staff/Console.tsx)
+- [apps/web/staff/Console.tsx](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/apps/web/staff/Console.tsx)

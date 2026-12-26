@@ -17,9 +17,9 @@ These are pointers to checked-in evidence. Recorded runs have their own configur
 
 ## Sources
 
-- [docs/EVALUATION.md](file:///D:/Vocura%202.0/docs/EVALUATION.md)
-- [tests/check_doctor_choice.py](file:///D:/Vocura%202.0/tests/check_doctor_choice.py)
-- [tests/browser/paired-media.mjs](file:///D:/Vocura%202.0/tests/browser/paired-media.mjs)
-- [tests/benchmarks/README.md](file:///D:/Vocura%202.0/tests/benchmarks/README.md)
-- [docs/v2s/evidence/CALM-CALLS.md](file:///D:/Vocura%202.0/docs/v2s/evidence/CALM-CALLS.md)
-- [docs/SPEECH_EVALUATION.md](file:///D:/Vocura%202.0/docs/SPEECH_EVALUATION.md)
+- [docs/EVALUATION.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/EVALUATION.md)
+- [tests/check_doctor_choice.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/tests/check_doctor_choice.py)
+- [tests/browser/paired-media.mjs](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/tests/browser/paired-media.mjs)
+- [tests/benchmarks/README.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/tests/benchmarks/README.md)
+- [docs/v2s/evidence/CALM-CALLS.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/v2s/evidence/CALM-CALLS.md)
+- [docs/SPEECH_EVALUATION.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/SPEECH_EVALUATION.md)

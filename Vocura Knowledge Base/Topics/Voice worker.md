@@ -12,7 +12,7 @@ The LiveKit worker joins the caller’s room, collects a completed utterance, an
 
 ## Sources
 
-- [services/voice/worker.py](file:///D:/Vocura%202.0/services/voice/worker.py)
-- [services/voice/outcome.py](file:///D:/Vocura%202.0/services/voice/outcome.py)
-- [services/voice/room_roles.py](file:///D:/Vocura%202.0/services/voice/room_roles.py)
-- [services/voice/test_takeover_media.py](file:///D:/Vocura%202.0/services/voice/test_takeover_media.py)
+- [services/voice/worker.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/voice/worker.py)
+- [services/voice/outcome.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/voice/outcome.py)
+- [services/voice/room_roles.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/voice/room_roles.py)
+- [services/voice/test_takeover_media.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/voice/test_takeover_media.py)

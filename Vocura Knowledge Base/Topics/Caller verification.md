@@ -12,7 +12,7 @@ The public directory is available before identification. [[Doctor choice and boo
 
 ## Sources
 
-- [docs/CONTINUITY.md](file:///D:/Vocura%202.0/docs/CONTINUITY.md)
-- [services/api/identity.py](file:///D:/Vocura%202.0/services/api/identity.py)
-- [services/api/resume.py](file:///D:/Vocura%202.0/services/api/resume.py)
-- [services/api/record_status.py](file:///D:/Vocura%202.0/services/api/record_status.py)
+- [docs/CONTINUITY.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/CONTINUITY.md)
+- [services/api/identity.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/identity.py)
+- [services/api/resume.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/resume.py)
+- [services/api/record_status.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/record_status.py)

@@ -1,6 +1,34 @@
+# Local configuration and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
 __pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+
+# Web dependencies and builds
 node_modules/
 dist/
+
+# Runtime data and local databases
 .runtime/
 backups/
+*.sqlite
+*.sqlite3
+*.dump
+*.log
+
+# Operating system and editor state
+.DS_Store
+Thumbs.db
+.idea/
+
+# Keep shared Obsidian settings, notes and canvases in Git
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+**/.obsidian/cache/

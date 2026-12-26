@@ -12,8 +12,8 @@ Vocura’s connector follows the hospital change feed to refresh its working cop
 
 ## Sources
 
-- [services/hospital/app.py](file:///D:/Vocura%202.0/services/hospital/app.py)
-- [services/hospital/views.py](file:///D:/Vocura%202.0/services/hospital/views.py)
-- [services/hospital/schema.sql](file:///D:/Vocura%202.0/services/hospital/schema.sql)
-- [services/api/hospital_link.py](file:///D:/Vocura%202.0/services/api/hospital_link.py)
-- [docs/HOSPITAL_SYSTEM.md](file:///D:/Vocura%202.0/docs/HOSPITAL_SYSTEM.md)
+- [services/hospital/app.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/hospital/app.py)
+- [services/hospital/views.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/hospital/views.py)
+- [services/hospital/schema.sql](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/hospital/schema.sql)
+- [services/api/hospital_link.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/hospital_link.py)
+- [docs/HOSPITAL_SYSTEM.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/HOSPITAL_SYSTEM.md)

@@ -1,4 +1,8 @@
 $ErrorActionPreference = 'Stop'
+$checkout = (Get-Item -LiteralPath $PSScriptRoot).Parent.Parent.FullName
+if (-not (Test-Path -LiteralPath (Join-Path $checkout 'Vocura Knowledge Base\Topics\Graph sources.md') -PathType Leaf)) {
+    throw 'Run this installer from tools\vault-sync inside the Vocura checkout.'
+}
 $data = Join-Path $env:LOCALAPPDATA 'VocuraVaultSync'
 $null = New-Item -ItemType Directory -Force -Path $data
 if ((Get-Item -LiteralPath $data).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected linked installation directory.' }
@@ -8,6 +12,7 @@ $acl.SetAccessRuleProtection($true, $false)
 $rule = New-Object Security.AccessControl.FileSystemAccessRule($identity, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
 $acl.SetAccessRule($rule)
 Set-Acl -LiteralPath $data -AclObject $acl
+[IO.File]::WriteAllText((Join-Path $data 'checkout.path'), $checkout)
 foreach ($file in 'receiver.py','refresh.py','Start-VaultReceiver.ps1','Connect-Vault.ps1') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $data $file) -Force
 }

@@ -12,8 +12,8 @@ The [[Event engine]] reducer takes state and a validated event and returns new s
 
 ## Sources
 
-- [contracts/v2/README.md](file:///D:/Vocura%202.0/contracts/v2/README.md)
-- [contracts/v2/events.json](file:///D:/Vocura%202.0/contracts/v2/events.json)
-- [contracts/v2/sync.py](file:///D:/Vocura%202.0/contracts/v2/sync.py)
-- [services/api/reception/reducer.py](file:///D:/Vocura%202.0/services/api/reception/reducer.py)
-- [services/voice/engine/events.py](file:///D:/Vocura%202.0/services/voice/engine/events.py)
+- [contracts/v2/README.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/contracts/v2/README.md)
+- [contracts/v2/events.json](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/contracts/v2/events.json)
+- [contracts/v2/sync.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/contracts/v2/sync.py)
+- [services/api/reception/reducer.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/reception/reducer.py)
+- [services/voice/engine/events.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/voice/engine/events.py)

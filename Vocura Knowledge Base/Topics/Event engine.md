@@ -14,7 +14,7 @@ Read [[Rebuild roadmap]] for implementation status and [[Evaluation]] for compar
 
 ## Sources
 
-- [services/api/reception/orchestrator.py](file:///D:/Vocura%202.0/services/api/reception/orchestrator.py)
-- [services/api/reception/reducer.py](file:///D:/Vocura%202.0/services/api/reception/reducer.py)
-- [services/api/reception/tool_gateway.py](file:///D:/Vocura%202.0/services/api/reception/tool_gateway.py)
-- [docs/v2s/STATE.md](file:///D:/Vocura%202.0/docs/v2s/STATE.md)
+- [services/api/reception/orchestrator.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/reception/orchestrator.py)
+- [services/api/reception/reducer.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/reception/reducer.py)
+- [services/api/reception/tool_gateway.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/reception/tool_gateway.py)
+- [docs/v2s/STATE.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/v2s/STATE.md)
