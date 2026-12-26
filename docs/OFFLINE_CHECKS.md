@@ -52,7 +52,7 @@ prompt and explicit urgent and staff controls remain available independently.
 Use Docker Desktop, Python 3.12 or newer, Chrome, Node, Git and an existing local Ollama
 `qwen3.5:4b` model. Set a reachable `VOCURA_MEDIA_IP` in the ignored root `.env` as described
 in the [README](../README.md). Use a trusted network. The test overlay selects local speech
-and disposable records. It passes no Sarvam, Twilio or outbound mail credentials.
+and disposable records. It passes no Sarvam, Exotel or outbound mail credentials.
 The voice image pins Python 3.12 for the existing telephone codec.
 
 Run from the repository root in PowerShell.

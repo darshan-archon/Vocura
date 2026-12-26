@@ -187,8 +187,10 @@ The worker joins each call's room, posts completed speech turns to `/internal/tu
 speaks the localized reply. `STT_PROVIDER=sarvam` uses cloud streaming, `local` uses
 Whisper or IndicConformer and Piper, and `hybrid` optionally sends completed Hindi turns
 to Sarvam with local fallback. [Hybrid scope and budget](SPEECH_EVALUATION.md#safe-demo-configuration).
-The phone gateway (`services/voice/phone.py`, `compose.phone.yaml`) validates Twilio
-signatures, creates a `channel: "phone"` call and bridges 8 kHz mu-law audio.
+The [Exotel gateway](../README.md#inbound-phone-calls) authenticates the Voicebot WebSocket
+at `/phone/media`, checks the account SID and rejects duplicate call SIDs. It creates
+a `channel: "phone"` call and bridges 8 kHz, 16-bit mono PCM between Exotel and LiveKit.
+Keypad events and hang-up arrive on the same connection.
 
 The worker has a 20-second delivery budget including one possible retry with the **same**
 turn ID and text on connection failures or HTTP 502/504. For an uncertain response,

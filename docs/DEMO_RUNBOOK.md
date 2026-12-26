@@ -202,7 +202,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 | Phone-channel status inquiry with a spoken code (no carrier) | Verified here [CT-05, CT-06] |
 | Timeline switching, late responses, updates beyond 50 events | Headless Chrome with synthetic network traffic: build `apps/web` and run `node tests/browser/timeline.mjs` from the repository root. Requires the locked dependencies in `tests/browser` and installed Chrome. |
 | Event stream resume and reset, role-masked frames | HTTP and database frame checks [DB-02 to DB-08, SD-15]; no browser drop test exists |
-| Carrier audio, real number, dashboards in a browser | Needs the stack, a Twilio number, Chrome: `check_phone.py`, `check_journey.py`. Not run. |
+| Carrier audio, real number, dashboards in a browser | Use `check_phone.py` for simulated Exotel audio and `check_journey.py` for browser checks. A handset test also requires a configured ExoPhone. |
 
 ## Waiting list, free times on the caller's screen, and Departments
 
@@ -258,6 +258,6 @@ Use a synthetic caller and two consenting participants with headphones. Use sepa
 4. Click **Take over** during an AI response. Confirm that the AI stops and the staff queue reports a connected microphone. Exchange new phrases in both directions. Say “book an appointment” on A while staff are connected. Check for silence from the AI and no new booking. Click **Mute staff microphone** or disconnect B. Hardware silence alone can leave the published track marked active.
 5. Verify **Connection lost**. Click **Enable staff microphone** or rejoin with the same account within 15 seconds of detected loss. Verify **Joined** and exchange fresh phrases. Repeat the loss for longer than 15 seconds. Check that the call goes back to every desk. A request accepted without a functioning microphone should reach fallback after 90 seconds. Allow the monitor and dashboard polling intervals for state display.
 6. In a fresh call, on A start a booking and say “Mujhe saans nahi aa rahi.” Check the acknowledgment. On B accept with **Accept and talk**. Repeat the disconnect test. Check that ordinary reception stays paused through fallback and reconnection. From the second desk accept the fallback, exchange phrases, enter a synthetic outcome and resolve it. Leave the staff room. On the still-open call click **Hand back to Vocura**, then ask a new public question. Check the timeline for resolution followed by explicit hand-back.
-7. For a handset repeat with the configured inbound Twilio bridge described in the README. Place an actual telephone call. Check the staff join tone, the two phrase exchanges, staff disconnection, and hand-back. Record handset and browser results separately.
+7. Repeat the test from a handset using the [Exotel Voicebot setup](../README.md#inbound-phone-calls). Check the staff join tone, the two phrase exchanges, staff disconnection, and hand-back. Record handset and browser results separately.
 
 Record commit, call ID, device and browser versions, mode, observed timestamps, whether A heard B and B heard A, AI interruption, caller notices, and the timeline events. A published microphone or an audit entry alone establishes no evidence of audible speech. Use synthetic phrases and omit credentials, tokens and verification codes.

@@ -4,24 +4,24 @@
     "type": "split",
     "children": [
       {
-        "id": "85a2bbc081f3174e",
+        "id": "52b3e38d4e532cde",
         "type": "tabs",
         "children": [
           {
-            "id": "5124aafbcee8c1ee",
+            "id": "1c7d2ef1db1bb4ed",
             "type": "leaf",
             "state": {
-              "type": "markdown",
+              "type": "canvas",
               "state": {
-                "file": "Topics/Approved hospital guides.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
+                "file": "Reception map.canvas",
+                "viewState": {
+                  "x": 1537.5,
+                  "y": 107.5,
+                  "zoom": -1.7460746520947303
+                }
               },
-              "icon": "lucide-file",
-              "title": "Approved hospital guides"
+              "icon": "lucide-layout-dashboard",
+              "title": "Reception map"
             }
           }
         ]
@@ -102,7 +102,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "Topics/Approved hospital guides.md",
+                "file": "Reception map.canvas",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -121,7 +121,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "Topics/Approved hospital guides.md",
+                "file": "Reception map.canvas",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -164,7 +164,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Topics/Approved hospital guides.md",
+                "file": "Reception map.canvas",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -191,14 +191,17 @@
       "bases:Create new base": false
     }
   },
-  "active": "5124aafbcee8c1ee",
+  "active": "1c7d2ef1db1bb4ed",
   "lastOpenFiles": [
-    "Topics/Voice worker.md",
-    "Start here.md",
+    "Topics/Graph sources.md",
+    "2026-12-26.md",
     "Reception map.canvas",
+    "Sources/API entry point.md",
+    "Start here.md",
+    "Topics/Approved hospital guides.md",
+    "Topics/Voice worker.md",
     "Topics/Deployment.md",
     "Topics/Caller verification.md",
-    "Topics/Approved hospital guides.md",
     "Sources/Worker entry point.md",
     "Sources/Web entry point.md",
     "Sources/Turn delivery helper.md",

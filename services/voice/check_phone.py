@@ -1,7 +1,7 @@
 """Local carrier-audio acceptance test against a disposable Vocura stack and its real worker.
 
 Run with TEST_STAFF_LOGIN, TEST_STAFF_PASSWORD, LIVEKIT_URL and the path to handoff.wav.
-No public phone number or Twilio account is used.
+No public phone number or Exotel account is used.
 """
 import argparse
 import asyncio
@@ -9,14 +9,11 @@ import audioop
 import base64
 from collections import deque
 from contextlib import AsyncExitStack
-import hashlib
-import hmac
 import os
 import secrets
 from unittest.mock import patch
 from uuid import uuid4
 import wave
-from xml.etree import ElementTree as ET
 
 import httpx
 import numpy as np
@@ -39,20 +36,15 @@ def matches(pcm,hz):
 
 
 async def check(path, media_only=False, held_urgent=False):
-    origin="https://phone.example.test"
-    key=secrets.token_hex(32)
-    def headers(url,fields=None):
-        fields=fields or {}
-        value=url+"".join(k+fields[k] for k in sorted(fields))
-        sig=base64.b64encode(hmac.digest(key.encode(),value.encode(),hashlib.sha1)).decode()
-        return {"X-Twilio-Signature":sig}
+    key = secrets.token_hex(32)
+    headers = {"Authorization": "Basic " + base64.b64encode(f"vocura:{key}".encode()).decode()}
     if not media_only:
         with wave.open(path) as wav:
             assert wav.getnchannels()==1 and wav.getsampwidth()==2
             speech,_=audioop.ratecv(wav.readframes(wav.getnframes()),2,1,wav.getframerate(),8000,None)
     auth=(os.environ["TEST_STAFF_LOGIN"],os.environ["TEST_STAFF_PASSWORD"])
     async with AsyncExitStack() as stack:
-        stack.enter_context(patch.dict(os.environ,PHONE_PUBLIC_ORIGIN=origin,TWILIO_AUTH_TOKEN=key))
+        stack.enter_context(patch.dict(os.environ,EXOTEL_ACCOUNT_SID="demo", EXOTEL_STREAM_SECRET=key))
         # Observe the admission ID only to identify this test's staff handoff.
         admission={}
         real_bridge=phone.bridge
@@ -60,31 +52,25 @@ async def check(path, media_only=False, held_urgent=False):
             admission.update(details)
             await real_bridge(ws,sid,details)
         stack.enter_context(patch.object(phone,"bridge",observe))
+        if held_urgent:
+            # The disposable worker image has no eSpeak. Exercise keypad routing
+            # with a single silent frame. Dockerfile.phone tests the real prompts.
+            stack.enter_context(patch.object(phone, "render", return_value=bytes(320)))
         carrier=await stack.enter_async_context(TestClient(TestServer(phone.application())))
         desk=await stack.enter_async_context(httpx.AsyncClient(base_url=os.getenv("PHONE_API_URL","http://api:8000"),auth=auth))
         call="CA"+secrets.token_hex(16)
         sid="MZ"+secrets.token_hex(16)
-        fields={"CallSid":call,"Direction":"inbound"}
-        denied=await carrier.post("/phone/incoming",data=fields)
-        assert denied.status==403
-        response=await carrier.post("/phone/incoming",data=fields,headers=headers(origin+"/phone/incoming",fields))
-        response.raise_for_status()
-        xml = ET.fromstring(await response.text())
-        if held_urgent:
-            assert xml.find("./Gather") is not None, "Expected an occupied synthetic line"
-            keys = {"CallSid": call, "Digits": "9"}
-            response = await carrier.post("/phone/hold", data=keys, headers=headers(origin+"/phone/hold",keys))
-            response.raise_for_status()
-            xml = ET.fromstring(await response.text())
-        stream = xml.find("./Connect/Stream")
-        assert stream.attrib["url"]=="wss://phone.example.test/phone/media"
-        assert (await carrier.get("/phone/media")).status==403
-        ws=await carrier.ws_connect("/phone/media",headers=headers(stream.attrib["url"]))
-        await ws.send_json({"event":"connected","protocol":"Call","version":"1.0.0"})
-        start_packet={"event":"start","start":{"callSid":call,"streamSid":sid,
-            "customParameters":{"ticket":stream.find("Parameter").attrib["value"]},
-            "mediaFormat":{"encoding":"audio/x-mulaw","sampleRate":8000,"channels":1}}}
+        assert (await carrier.get("/phone/media")).status == 403
+        ws = await carrier.ws_connect("/phone/media", headers=headers)
+        await ws.send_json({"event": "connected"})
+        start_packet = {"event": "start", "stream_sid": sid, "sequence_number": "1",
+                        "start": {"stream_sid": sid, "call_sid": call, "account_sid": "demo",
+                                  "media_format": {"encoding": "base64", "sample_rate": "8000"}}}
         await ws.send_json(start_packet)
+        if held_urgent:
+            prompt = await asyncio.wait_for(ws.receive_json(), 10)
+            assert prompt["event"] == "media" and not admission, "Expected an occupied synthetic line"
+            await ws.send_json({"event": "dtmf", "stream_sid": sid, "dtmf": {"digit": "9"}})
         greeting,cleared,staff_heard,caller_heard=(asyncio.Event() for _ in range(4))
         frames=deque()
         tasks=[]
@@ -98,8 +84,8 @@ async def check(path, media_only=False, held_urgent=False):
         async def transmit():
             while True:
                 pcm=frames.popleft() if frames else bytes(320)
-                await ws.send_json({"event":"media","streamSid":sid,"media":{
-                    "payload":base64.b64encode(audioop.lin2ulaw(pcm,2)).decode()}})
+                await ws.send_json({"event":"media","stream_sid":sid,"media":{
+                    "payload":base64.b64encode(pcm).decode()}})
                 await asyncio.sleep(.02)
         async def listen():
             while True:
@@ -107,7 +93,7 @@ async def check(path, media_only=False, held_urgent=False):
                 if packet["event"]=="clear":
                     cleared.set()
                 if packet["event"]=="media":
-                    pcm=audioop.ulaw2lin(base64.b64decode(packet["media"]["payload"]),2)
+                    pcm=base64.b64decode(packet["media"]["payload"])
                     if audioop.rms(pcm,2)>350:
                         greeting.set()
                     if matches(pcm,600):
@@ -115,7 +101,7 @@ async def check(path, media_only=False, held_urgent=False):
         watch(listen())
         watch(transmit())
         if media_only:
-            # Exercise webhook, codec and room paths when the speech provider is unavailable.
+            # Exercise WebSocket, codec and room paths when the speech provider is unavailable.
             async with asyncio.timeout(10):
                 while "call" not in admission:
                     await asyncio.sleep(.05)
@@ -164,9 +150,9 @@ async def check(path, media_only=False, held_urgent=False):
         for _ in range(100):
             await source.capture_frame(rtc.AudioFrame(tone(600),8000,1,160))
         await asyncio.wait_for(asyncio.gather(staff_heard.wait(),caller_heard.wait()),8)
-        print("PASS: distinct tones crossed the signed simulated-carrier websocket and LiveKit in both directions.",flush=True)
+        print("PASS: distinct tones crossed the authenticated simulated Exotel websocket and LiveKit in both directions.",flush=True)
         await stop_tasks()
-        await ws.send_json({"event":"stop","streamSid":sid})
+        await ws.send_json({"event":"stop","stream_sid":sid})
         async with asyncio.timeout(10):
             async for _ in ws:
                 pass
@@ -174,12 +160,12 @@ async def check(path, media_only=False, held_urgent=False):
             json={"call_id":ref,"turn_id":str(uuid4()),"text":"speak to staff"})
         assert ended.status_code==404, "Hung-up phone call still accepts turns"
         print("PASS: carrier hangup closed the stream and released the call.",flush=True)
-        # A signed transport alone cannot reopen a call with a consumed ticket.
-        replay=await carrier.ws_connect("/phone/media",headers=headers(stream.attrib["url"]))
+        replay = await carrier.ws_connect("/phone/media", headers=headers)
+        await replay.send_json({"event": "connected"})
         await replay.send_json(start_packet)
         await asyncio.wait_for(replay.receive(),5)
-        assert replay.close_code==1008, "Expected policy rejection of a reused stream ticket"
-        print("PASS: unsigned requests and reuse of a spent stream ticket rejected.",flush=True)
+        assert replay.close_code==1008, "Expected policy rejection of a reused call SID"
+        print("PASS: unauthenticated requests and replay of a completed call rejected.",flush=True)
 
 
 if __name__=="__main__":

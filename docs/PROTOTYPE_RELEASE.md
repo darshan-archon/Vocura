@@ -20,7 +20,7 @@ Check for qwen3.5:4b and five running services including healthy db and voice. O
 ~~~mermaid
 flowchart LR
   Browser[Patient browser] <--> LK[LiveKit]
-  Phone[Optional signed Twilio bridge] <--> LK
+  Phone[Optional Exotel Voicebot gateway] <--> LK
   LK <--> Worker[Voice worker]
   Worker <--> Speech[Sarvam Saaras and Bulbul]
   Worker <--> API[FastAPI]
@@ -78,6 +78,6 @@ The optional verify client uses the local vocura-voice image and local account v
 ## Remaining sign-off
 
 * The default deployment stays on loopback. For a second laptop or phone, use a trusted network, a certificate trusted on both devices, a matching LAN hostname and the LAN override in the README. Have two people exchange distinct phrases in both directions, test mute, disconnect, fallback and hand-back. No external listener or certificate installation was enabled here.
-* Real Twilio requires a configured inbound number, local auth token, public HTTPS origin and secure WebSocket routing. Follow the phone section of the README. The signed carrier simulation uses a temporary key. No real number was called or webhook changed.
+* For a handset, follow the [Exotel Voicebot setup](../README.md#inbound-phone-calls). The carrier simulation uses a temporary password and requires no real number or routing changes.
 * The demo has synthetic registry, inbox and hospital records. No live hospital, production clinical, SMTP or real telephone acceptance is implied. A simulated carrier run reported an unknown LiveKit FFI handle during teardown after all four checks passed. Review before a carrier pilot.
 [Measured performance, replay details and evaluation ledger](PROTOTYPE_EVIDENCE.md)

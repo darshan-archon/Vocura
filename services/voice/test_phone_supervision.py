@@ -1,8 +1,7 @@
-"""Exercise Twilio bridge media routing with synthetic RTC frames and a local websocket double."""
+"""Exercise Exotel bridge media routing with synthetic RTC frames and a local websocket double."""
 import asyncio
 import base64
-import importlib
-import sys
+import phone
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock, patch
@@ -13,9 +12,6 @@ from livekit import rtc
 
 class PhoneSupervisionTests(IsolatedAsyncioTestCase):
     async def test_observer_notice_and_consultation_audio(self):
-        # The deployment image uses Python 3.12 audioop. This test verifies routing, not the codec.
-        with patch.dict(sys.modules,audioop=SimpleNamespace(lin2ulaw=lambda data,width:data)):
-            phone = importlib.import_module("phone")
         call = str(uuid4())
         handlers = {}
         room = AsyncMock()
@@ -28,6 +24,12 @@ class PhoneSupervisionTests(IsolatedAsyncioTestCase):
             async def send_json(self,message):
                 received.append(message)
             async def __aiter__(self):
+                for kind in (other, agent):
+                    handlers["data_received"](SimpleNamespace(topic="vocura.phone.playback", data=b"clear",
+                                                              participant=SimpleNamespace(kind=kind)))
+                    await asyncio.sleep(0)
+                self_test.assertEqual(received, [{"event": "clear", "stream_sid": "test"}])
+                received.clear()
                 for name,identity,kind in (
                     ("agent","agent-demo",agent), ("observer",f"listen-{uuid4()}-{call}",other),
                     ("consult",f"join-{uuid4()}-{call}",other), ("wrong-room",f"join-{uuid4()}-{uuid4()}",other),
@@ -37,14 +39,14 @@ class PhoneSupervisionTests(IsolatedAsyncioTestCase):
                     handlers["track_subscribed"](SimpleNamespace(kind=rtc.TrackKind.KIND_AUDIO,sid=name),
                                                  SimpleNamespace(muted=False),person)
                     await asyncio.sleep(0)
-                yield SimpleNamespace(type=phone.WSMsgType.TEXT,json=lambda:{"event":"stop","streamSid":"test"})
+                yield SimpleNamespace(type=phone.WSMsgType.TEXT,json=lambda:{"event":"stop","stream_sid":"test"})
         async def stream(track,**kwargs):
             yield SimpleNamespace(frame=SimpleNamespace(data=track.sid.encode()))
+        self_test = self
         with patch.dict("os.environ",LIVEKIT_URL="ws://local.invalid"),patch.object(rtc,"Room",return_value=room),patch.object(
-                rtc,"AudioSource",return_value=AsyncMock()),patch.object(rtc,"LocalAudioTrack",Mock()),patch.object(rtc,"AudioStream",stream),patch.object(
-                phone,"audioop",SimpleNamespace(lin2ulaw=lambda data,width:data)):
+                rtc,"AudioSource",return_value=AsyncMock()),patch.object(rtc,"LocalAudioTrack",Mock()),patch.object(rtc,"AudioStream",stream):
             await phone.bridge(Socket(),"test",{"call":call,"token":"synthetic"})
         payloads = [base64.b64decode(message["media"]["payload"]) for message in received if message["event"]=="media"]
         self.assertEqual([p for p in payloads if len(p)<32],[b"agent",b"consult",b"staff"])
-        self.assertEqual(sum(len(p)==2400 for p in payloads),3)
+        self.assertEqual(sum(len(p)==2560 for p in payloads),3)
         self.assertEqual(sum(message["event"]=="clear" for message in received),1)

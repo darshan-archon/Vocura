@@ -26,13 +26,13 @@ Start with a single department, General medicine outpatient, with one reception 
 flowchart LR
     subgraph Caller
         B[Browser patient page]
-        T[Phone via Twilio number]
+        T[Phone via ExoPhone]
     end
     subgraph Hospital host
         W[Web console and patient page]
         L[LiveKit server]
         V[Voice worker: speech recognition and synthesis]
-        P[Phone gateway: 8 kHz mu-law bridge]
+        P[Phone gateway: 8 kHz PCM bridge]
         A[FastAPI API: deterministic orchestrator]
         D[(PostgreSQL: bookings, intake, handoffs, call_events, guides)]
         O[Ollama qwen3.5:4b: intent screening and guide selection only]
@@ -43,7 +43,7 @@ flowchart LR
     SP[Sarvam Saaras and Bulbul cloud, or local faster-whisper and Piper]
     ST[Reception, nurse and supervisor browsers]
     B -- WebRTC --> L
-    T -- Media Streams --> P --> L
+    T <-- Exotel Voicebot --> P <--> L
     L <--> V
     V <-- STT and TTS --> SP
     V -- POST /internal/turn --> A
@@ -67,7 +67,7 @@ None of these has been measured on this branch; the pilot should record each bef
 |---|---|
 | Intent and guide model host | Hardware for qwen3.5:4b at pilot call concurrency; time per screening call; the effect of the 45 s client timeout; what happens to calls when it is down (they fail closed to staff). |
 | Speech | Cloud: provider minutes per call and per booking (Sarvam is metered). Local: CPU or GPU load for faster-whisper and Piper, first-audio delay (Piper is not streamed), Hindi word-error rate on real callers. |
-| Telephony | Twilio minutes and number rental, public HTTPS ingress, call length distribution against the 15-minute call limit. |
+| Telephony | Exotel minutes and ExoPhone rental, public WebSocket hosting, call length distribution against the 15-minute call limit. |
 | Real-time media | LiveKit bandwidth and CPU per concurrent call, TURN needs for hospital networks. |
 | Latency | End-of-speech to first audible reply per turn, with n, P50 and P95, in English and Hindi. Only in-process API latency has been measured (see [evaluation](EVALUATION.md#latency)). |
 | Staff effort | Minutes of reception time saved per call type; time to review and approve guide content and Hindi text; handoff volume per day and nurse response time; false-alarm rate on live calls. |

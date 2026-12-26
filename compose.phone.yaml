@@ -1,20 +1,20 @@
 services:
-  livekit:
+  exotel-inbound:
+    build:
+      context: ./services/voice
+      dockerfile: Dockerfile.phone
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      PHONE_API_URL: http://api:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Set the existing Vocura service token}
+      EXOTEL_ACCOUNT_SID: ${EXOTEL_ACCOUNT_SID:?Set the Exotel account SID}
+      EXOTEL_STREAM_SECRET: ${EXOTEL_STREAM_SECRET:?Set a dedicated Exotel WebSocket secret}
+      PHONE_LANGUAGE: ${PHONE_LANGUAGE:-en-IN}
     ports:
       - "127.0.0.1:8090:8090"
-  phone:
-    build: ./services/voice
-    command: ["python","phone.py"]
-    network_mode: service:livekit
-    environment:
-      LIVEKIT_URL: ws://127.0.0.1:7880
-      PHONE_PUBLIC_ORIGIN: ${PHONE_PUBLIC_ORIGIN:?Set the HTTPS origin for phone webhooks}
-      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:?Set the Twilio webhook signing secret}
-      SERVICE_TOKEN: ${SERVICE_TOKEN}
-      PHONE_LANGUAGE: ${PHONE_LANGUAGE:-en-IN}
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
       voice:
         condition: service_healthy
-    restart: on-failure
+    restart: unless-stopped

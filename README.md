@@ -424,30 +424,74 @@ Any member of staff can close the request. Vocura records who closed it and when
 
 ### Inbound phone calls
 
-A Twilio Voice number can connect an inbound caller to the same receptionist and staff dashboard as a
-browser call. On the configured host, set `TWILIO_AUTH_TOKEN` to the account's webhook signing token
-and `PHONE_PUBLIC_ORIGIN` to the public HTTPS origin, for example `https://phone.example.org`.
-Use a single gateway instance. Set `PHONE_LANGUAGE` to `en-IN` (default) or `hi-IN` for that number.
+An ExoPhone routes the caller to the **Vocura Inbound** flow in Exotel App Bazaar.
+The Voicebot applet opens a secure WebSocket to the gateway. The gateway checks the
+password and account SID, asks the API for a phone call and sends audio both ways
+between Exotel and a private LiveKit room. The voice worker and the staff desk
+join that same room. The gateway clears queued playback when the caller interrupts.
+
+#### Windows trial with Docker Desktop
+
+Run these from the VS Code PowerShell terminal in the project root. The first
+command checks an existing setup. The second starts missing services and the
+temporary Cloudflare tunnel, preserving running containers.
 
 ```powershell
-docker compose -f compose.yaml -f compose.phone.yaml up -d --build
+.\Start-Exotel.ps1 -CheckOnly
+.\Start-Exotel.ps1
 ```
 
-Route HTTPS POST `/phone/incoming` and the WebSocket upgrade at `/phone/media` from the public TLS
-reverse proxy to `127.0.0.1:8090`. Configure the number's **A call comes in** webhook to POST to
-`https://phone.example.org/phone/incoming`, substituting your origin. The gateway authenticates
-the webhook and stream handshake and binds the stream to a short-lived, single-use call ticket.
-It bridges 8 kHz mono μ-law audio into a private LiveKit room. The assistant clears queued phone
-audio when interrupted. Staff accept in Vocura and speak to the caller on the same line.
+This PC uses the Windows account's encrypted `.runtime/exotel/stream-key.dpapi`
+and local `.runtime/exotel/account-sid`. Both are ignored by Git. On another
+machine, supply the two Exotel settings below. The launcher uses LiveKit ports
+17880–17882 on loopback so another local stack can use 7880–7882.
+
+The tunnel forwards to the gateway on port 8090. Keep the PC awake and Docker
+running. Restarting the tunnel generates a new hostname. In **App Bazaar →
+Installed Apps → Vocura Inbound → Voicebot**, replace only the hostname between
+`@` and `/phone/media`, save and reload. Keep the password private.
+
+For a handset test, use synthetic details. Call the assigned ExoPhone, listen
+for the greeting, ask for reception and accept at the [staff desk](http://localhost:5173/staff).
+Check speech in both directions and confirm the call leaves the live list after hang-up.
+
+Before stopping or replacing this gateway, reassign the ExoPhone to its previous
+flow and let active calls finish. To apply gateway code changes, run the following
+on the trial PC after verifying the named tunnel belongs to this trial.
+
+```powershell
+docker stop vocura-exotel-tunnel
+docker rm vocura-exotel-tunnel
+.\Start-Exotel.ps1 -RebuildGateway
+```
+
+Save the new hostname in Voicebot before routing the ExoPhone back to Vocura.
+
+#### Stable hostname
+
+Configure `EXOTEL_ACCOUNT_SID` and a dedicated `EXOTEL_STREAM_SECRET` (32 random bytes
+encoded as hex) in the deployment environment. Use one gateway per number.
+Set `PHONE_LANGUAGE` to `en-IN` (default) or `hi-IN`.
+
+```powershell
+docker compose -f compose.yaml -f compose.phone.yaml up -d --build exotel-inbound web
+```
+
+Forward only the WebSocket upgrade at `/phone/media` from the public TLS reverse proxy to
+`127.0.0.1:8090`, preserving the Authorization header. In Voicebot use
+`wss://vocura:STREAM_SECRET@YOUR_HOST/phone/media` with the actual password and hostname.
+Choose 8 kHz audio, enable plain keypad events and connect Voicebot to Hangup.
+Save the flow and select it under **Manage → ExoPhones → Installed App**.
+See the [Exotel Voicebot setup](https://developer.exotel.com/docs/getting-started/quickstart-voice-bot)
+and [WebSocket protocol](https://developer.exotel.com/docs/agentstream/websocket-protocol).
 
 Returning callers ask for a report, billing status, or another permitted task and speak their patient
 number and reception-issued one-time code. Caller ID grants no record access. For a registry lookup
 that normally uses the web form, reception joins the call to assist. The existing capacity limits,
 15-minute call limit and urgent alerts to every desk apply to phone calls. When every line is busy the caller is held:
 the bridge reads out their place, offers 1 for a call back and 9 for urgent, and connects them when a line frees.
-Also point the number's **Call status changes** callback at `https://phone.example.org/phone/status`, so a caller who
-hangs up while held leaves the line at once. Hold messages use the carrier's own text-to-speech (`<Say>`), because
-no Sarvam speech session exists until a line is free.
+The gateway generates English and Hindi hold prompts locally with eSpeak NG.
+A stop event or socket disconnect releases the call, including while the caller is on hold.
 
 **Local phone-audio test.** On a disposable stack with the speech service configured, pass a test
 receptionist login to the voice container and supply the repository's prerecorded request.
@@ -459,6 +503,4 @@ docker compose cp tests/browser/handoff.wav voice:/tmp/phone-handoff.wav
 docker compose exec -T -e TEST_STAFF_LOGIN -e TEST_STAFF_PASSWORD voice python check_phone.py /tmp/phone-handoff.wav
 ```
 
-The carrier protocol and webhook authentication are described in the
-[Twilio Media Streams reference](https://www.twilio.com/docs/voice/media-streams/websocket-messages)
-and [request validation guide](https://www.twilio.com/docs/usage/security).
+Use `--media-only` instead of the WAV path to check two-way audio without speech recognition.
