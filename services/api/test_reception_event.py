@@ -49,7 +49,8 @@ class EventCase(ConnectedCase):
         answer.raise_for_status()
         if heard:
             self.played()
-        return answer.json()["reply"]
+        self.last = answer.json()["reply"]
+        return self.last
 
     def played(self, key=None, **fields):
         body = {"turn_id": str(key or self.key), "spoken": True, "played_ms": 2000, **fields}
@@ -59,6 +60,8 @@ class EventCase(ConnectedCase):
         return self.client.post(f"/internal/calls/{self.call}/timing", headers=SERVICE, json=body)
 
     def identify(self):
+        if "permission" in self.last or "अनुमति" in self.last:  # the visit is for a relative
+            self.say("yes")
         self.say(" ".join(self.phone))
         self.say("yes")
         return self.say(DOB)
@@ -363,11 +366,11 @@ class IdentityTests(EventCase):
     def test_another_person_must_be_identified_again(self):
         self.offer()
         reply = self.say("no wait, this one is for my father, with Dr Rao")
-        self.assertIn("mobile number", reply)
+        self.assertIn("your father's permission", reply)
         self.assertIsNone(self.proposal())
         self.assertEqual(self.one("SELECT his_patient,offered FROM calls WHERE id=%s"), (None, None))
         with patch.object(waitlist, "book", side_effect=AssertionError("wrote")):
-            self.say("yes confirm")
+            self.assertIn("mobile number", self.say("yes confirm"))  # that yes is about the permission
         father = self.hospital.register("Ravi Verma", "1955-01-09", "97" + str(uuid4().int)[:8])
         self.say(" ".join(self.hospital.patients[father]["phone"]))
         self.say("yes")
@@ -423,7 +426,8 @@ class IdentityTests(EventCase):
                 self.say("Book an appointment with Dr Rao")
                 for said in (" ".join(self.phone), "yes")[:steps]:
                     self.say(said)
-                self.assertIn("mobile number", self.say("actually this is for my mother"))
+                self.assertIn("your mother's permission", self.say("actually this is for my mother"))
+                self.assertIn("mobile number", self.say("yes"))
                 self.assertEqual(self.one("SELECT stage,purpose,patient,candidates FROM hospital_sessions WHERE call_id=%s"),
                                  ("phone", "book", None, None))
         mother = self.hospital.register("Sita Verma", "1955-01-09", "97" + str(uuid4().int)[:8])
@@ -452,7 +456,10 @@ class IdentityTests(EventCase):
                     self.say("Book an appointment with Dr Rao")
                     for answer in (" ".join(self.phone), "yes")[:steps]:
                         self.say(answer)
-                    self.assertIn("mobile number", self.say(said))
+                    self.say(said)
+                    if purpose == "book":
+                        self.say("yes")  # she agreed
+                    self.assertIn("mobile number", self.last)
                     self.assertEqual(self.one("SELECT stage,purpose,patient FROM hospital_sessions WHERE call_id=%s"),
                                      ("phone", purpose, None))
         mother = self.hospital.register("Sita Verma", "1955-01-09", "97" + str(uuid4().int)[:8])

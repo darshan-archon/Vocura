@@ -1,7 +1,7 @@
 """Model roles, the typed request and result, and the providers that can serve them.
 
 The local model is reached through model_gate, which is passed in: this package imports no HTTP client, and the gate's
-queue, turn budget and breaker stay the only ones for that model. External providers here are fakes.
+queue, turn budget and breaker stay the only ones for that model. External adapters live outside this package.
 """
 import contextlib
 import json

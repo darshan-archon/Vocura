@@ -1,10 +1,10 @@
 """The one place that decides which provider and model answers for each role. Callers name a role, never a model.
 
-Only the local model is registered, with no fallback. Before adding one: model_memory must not learn an answer that came
-from a fallback, because its keys name the first provider.
+Only the local model is registered. A synthetic fixture can scope a trial to one turn's uncached plan.
 """
 import collections
 import contextlib
+import contextvars
 import dataclasses
 import functools
 import logging
@@ -40,11 +40,30 @@ def _router(role):
     return dialogue() if role in ("clarify", "plan") else router
 
 
+_trial = contextvars.ContextVar("plan_trial", default=None)
+
+
+@contextlib.contextmanager
+def plan_trial(trial, call_id, policy):
+    """Synthetic harness only. Scope the entire turn, including any deferred fetch."""
+    active = True
+    token = _trial.set((trial, call_id, lambda: policy() if active else None))
+    try:
+        yield
+    finally:
+        active = False  # a copied context cannot authorize a later send
+        _trial.reset(token)
+
+
 def ask(role, system, user, schema, tokens):
     """The model's answer. Failures look as they did when callers used model_gate: an httpx error or a ValueError."""
     messages = ({"role": "system", "content": system}, {"role": "user", "content": user})
     try:
-        return _router(role).send(providers.Request(role, messages, schema=schema, max_tokens=tokens)).value
+        request = providers.Request(role, messages, schema=schema, max_tokens=tokens)
+        if role == "plan" and _trial.get() is not None:
+            trial, call_id, policy = _trial.get()
+            return trial.send(dataclasses.replace(request, call_id=call_id, policy=policy)).value
+        return _router(role).send(request).value
     except providers.Failed as failed:
         if failed.code == "bad_response":
             raise ValueError("The model's reply was not in the requested form") from None

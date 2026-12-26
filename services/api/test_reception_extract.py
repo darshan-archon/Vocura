@@ -190,12 +190,13 @@ CASES = [
     ("पाँच बजे से पहले", [UNSETTLE]),
     ("before noon", [UNSETTLE]),
     ("shaam se pehle", [UNSETTLE]),
-    ("24 December", [UNSETTLE]),
-    ("December 24", [UNSETTLE]),
+    ("24 December", [prefer("day", "2026-12-24")]),
+    ("December 24", [prefer("day", "2026-12-24")]),
     ("after 5 December", [UNSETTLE]),
     ("December 5 ke baad", [UNSETTLE]),
     ("5 तारीख के बाद", [UNSETTLE]),
-    ("Monday 4th January", [UNSETTLE]),
+    ("Monday 4th January", [prefer("day", "2027-01-04")]),
+    ("Tuesday 4th January", [UNSETTLE]),
     ("I don't want to book on Monday", [forget("day")]),
     # conflicting, unclear, unrelated, symptoms, visits
     ("Monday or Tuesday", [UNSETTLE]),
@@ -260,7 +261,7 @@ PHRASES = [
         परसों से परेशानी है | सुबह से सिर भारी है | सोमवार या मंगलवार | अपॉइंटमेंट मत करो | बुक मत करो |
         अभी बुक मत कीजिए | अपॉइंटमेंट कैंसल मत करो | अपॉइंटमेंट रद्द नहीं करनी है | अपॉइंटमेंट रद्द क्यों हुई |
         अपॉइंटमेंट नहीं मिली | दो दिन के बाद | दो दिन बाद | कल शाम के बाद | मेरे बेटे ने अपॉइंटमेंट बुक की थी |
-        पापा ने कहा कल आना | आज छुट्टी है क्या | दादा जी नहीं आएंगे | can we do 3 January instead |
+        पापा ने कहा कल आना | आज छुट्टी है क्या | दादा जी नहीं आएंगे |
         some time before eleven | gyarah baje se pehle | सुबह दस बजे से पहले चाहिए | exactly at five |
         Wednesday or Thursday, whichever | my father is a doctor here | please do not book anything yet |
         no don't make an appointment | abhi appointment mat banao | अभी अपॉइंटमेंट मत बनाओ |
@@ -403,7 +404,9 @@ PHRASES = [
     ([forget("after_local")], "paanch baje ke baad nahi | पाँच बजे के बाद नहीं"),
     ([EVENING, after("12:00")], "dopahar barah baje ke baad | दोपहर बारह बजे के बाद"),
     ([after("17:15")], "sawa paanch baje ke baad | सवा पाँच बजे के बाद"),
-    ([forget("day"), UNSETTLE], "Thursday nahi, 2 January | गुरुवार नहीं, 2 जनवरी"),
+    ([prefer("day", "2027-01-02")], "Thursday nahi, 2 January | गुरुवार नहीं, 2 जनवरी"),
+    ([prefer("day", "2027-01-03")], "can we do 3 January instead | Sunday the third of January"),
+    ([prefer("day", "2026-12-25")], "Friday the 25th | Friday 25 December"),
     ([THU, MORNING], "okay brother, Thursday morning then | do you have anything on Thursday morning"),
     ([after("16:15")], "after quarter past four | sawa char baje ke baad"),
     ([TOMORROW, EVENING], "कल दोपहर में कुछ मिलेगा | kal dopahar mein milega"),
@@ -461,8 +464,8 @@ PHRASES = [
         my father wants an appointment for my mother | my mother needs me to book an appointment |
         my mother asked for an appointment for my father | my son needs me home by five |
         my husband needs the car on Friday | my sister needs to know if you are open Friday |
-        my boss wants me back on Friday | no later than six | after half five | sometime Friday | Friday the 25th |
-        Friday 25 December | Christmas day | New Year's Eve | first thing in the morning | tomorrow night |
+        my boss wants me back on Friday | no later than six | after half five | sometime Friday |
+        Christmas day | New Year's Eve | first thing in the morning | tomorrow night |
         can you cancel | I may have to cancel | I might cancel tomorrow | don't move it | don't change anything |
         keep the appointment | keep tomorrow | eye and skin both | my skin doctor is on leave tomorrow |
         kal ke badle Friday kar do | Friday ko main busy hoon | Friday ko kaam hai | Friday hi rakhna |
@@ -530,8 +533,8 @@ PHRASES = [
     ([GENERAL, RAO], """
         what about Dr Rao | no I want Dr Rao | change doctor to Rao | Dr Rao chahiye | डॉक्टर राव चाहिए, शाह नहीं"""),
     ([SKIN], """
-        change to skin | switch to skin department | not eye, skin | it is not an eye problem, it's skin |
-        I need a skin doctor not an eye doctor"""),
+        change to skin | switch to skin department | not eye, skin | it is not an eye problem, it's skin"""),
+    ([start(), SKIN], "I need a skin doctor not an eye doctor"),
     ([after("18:00")], """
         yes but after six | do you have anything after six | after six is fine | change it to after six"""),
     ([EVENING], "ok but in the afternoon | haan lekin shaam ko | हाँ पर शाम को | late evening"),
@@ -676,11 +679,12 @@ class Phrases(unittest.TestCase):
     def test_a_correction_or_unclear_words_end_the_offer(self):
         old, friday = TOMORROW["value"], "2026-12-25"
         held = self.offered(start(), EYE, TOMORROW)
-        for day, texts in ((friday, ("not tomorrow, Friday, I have fever", "not tomorrow, Friday, my eye pain is worse",
+        for day, texts in (("2026-12-24", ("not tomorrow, 24 December", "कल नहीं, 24 दिसंबर", "make it 24 December", "24 दिसंबर कर दो")),
+                           (friday, ("not tomorrow, Friday, I have fever", "not tomorrow, Friday, my eye pain is worse",
                                      "kal nahi, Friday, mujhe bukhar hai", "कल नहीं, शुक्रवार, मुझे बुखार है")),
-                           (None, ("any day but tomorrow", "not tomorrow, 24 December", "kal nahi, 24 tarikh",
-                                   "कल नहीं, 24 दिसंबर", "I can't come tomorrow, my mother has fever")),
-                           (old, ("make it 24 December", "24 tarikh kar do", "24 दिसंबर कर दो", "before five please",
+                           (None, ("any day but tomorrow", "kal nahi, 24 tarikh",
+                                   "I can't come tomorrow, my mother has fever")),
+                           (old, ("24 tarikh kar do", "before five please",
                                   "Friday or Saturday", "not Dr Shah", "another doctor please", "subah nahi", "सुबह नहीं",
                                   "don't book it", "book mat karo", "बुक मत करो", "yes, change it", "no",
                                   "was my appointment cancelled", "अपॉइंटमेंट रद्द क्यों हुई"))):

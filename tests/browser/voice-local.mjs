@@ -9,7 +9,16 @@ const container={'http://127.0.0.1:15173':'vocura-free18-voice-1','http://127.0.
 assert.ok(container,'Use an isolated test stack')
 const browser=await chromium.launch({channel:'chrome',headless:true,args:[
   '--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required']})
-const desk=await browser.newPage()
+const desk=await (await browser.newContext()).newPage()  // staff sign in apart from the caller
+await desk.addInitScript(()=>{
+  navigator.mediaDevices.getUserMedia=async()=>{
+    const ctx=new AudioContext();await ctx.resume()
+    const out=ctx.createMediaStreamDestination(), osc=ctx.createOscillator(), gain=ctx.createGain()
+    osc.frequency.value=440;gain.gain.value=0;osc.connect(gain).connect(out);osc.start()
+    window.tone=on=>{gain.gain.value=on?.3:0}
+    return out.stream
+  }
+})
 desk.setDefaultTimeout(16000)
 const audio=file=>readFileSync(new URL(file,import.meta.url)).toString('base64')
 // On Windows, Docker lives in WSL.
@@ -31,10 +40,20 @@ let patient,call,secret,seen=0
 async function start(hi=false){
   patient=await browser.newPage()
   patient.setDefaultTimeout(65000)
+  // Why the page left and rejoined: connection states and LiveKit's own warnings only, never what was said.
+  if(process.env.LINK_LOG){
+    const began=Date.now(), at=()=>((Date.now()-began)/1000).toFixed(1).padStart(6)
+    patient.on('console',m=>/livekit|ICE|signal|reconnect|peer ?connection|abort|websocket|LINK/i.test(m.text())&&
+      console.log(at(),'browser',m.type(),m.text().replace(/eyJ[\w.-]+/g,'<token>').slice(0,260)))
+    patient.on('websocket',ws=>{console.log(at(),'socket open');ws.on('close',()=>console.log(at(),'socket closed'));ws.on('socketerror',e=>console.log(at(),'socket error',String(e).slice(0,120)))})
+  }
   await patient.addInitScript(()=>{
     window.links=[]
     const Link=window.RTCPeerConnection
-    window.RTCPeerConnection=class extends Link{constructor(...args){super(...args);window.links.push(this)}}
+    window.RTCPeerConnection=class extends Link{constructor(...args){super(...args);window.links.push(this)
+      const n=window.links.length
+      for(const kind of ['connectionState','iceConnectionState'])
+        this.addEventListener(kind.toLowerCase()+'change',()=>console.log('LINK '+n+' '+kind+' '+this[kind]))}}
     // Report every media link as failed: LiveKit cannot resume it, so the browser leaves the room and joins again.
     window.drop=()=>{
       for(const link of window.links){
@@ -47,6 +66,10 @@ async function start(hi=false){
       const ctx=new AudioContext()
       await ctx.resume()
       const dest=ctx.createMediaStreamDestination()
+      // Faint room noise, as from a real microphone. Without it Chrome sends no packets at all between sentences.
+      const room=ctx.createBufferSource(), hiss=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), data=hiss.getChannelData(0)
+      for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*.004
+      room.buffer=hiss;room.loop=true;room.connect(dest);room.start()
       window.play=async base64=>{
         const sound=ctx.createBufferSource()
         sound.buffer=await ctx.decodeAudioData(Uint8Array.from(atob(base64),c=>c.charCodeAt(0)).buffer)
@@ -147,18 +170,138 @@ async function offered(){
     await patient.waitForTimeout(50)
   }
 }
+// Gives back the time that this run booked, for its own invented patient only.
+const release=()=>{
+  // The desk keeps its own row and does not learn of a cancellation made by the front office. A cancelled row keeps its time from being offered, so clear the time too.
+  docker(['exec','vocura-v2s-api-1','python','-c',`
+import sys,psycopg
+with psycopg.connect() as db:
+ db.execute("UPDATE bookings SET starts=NULL,cancelled_at=now() WHERE call_id=%s AND cancelled_at IS NULL",(sys.argv[1],))
+`,call])
+  docker(['exec','vocura-v2s-hospital-1','python','-c',`
+import sys,app
+with app.connect() as db:
+ for (i,) in db.execute("SELECT a.id FROM appointments a JOIN patients p ON p.id=a.patient_id WHERE p.phone=%s AND a.status='booked'",(sys.argv[1],)).fetchall():
+  app.cancel(db,i,'front desk')
+`,phone])
+}
+async function signIn(){
+  await desk.goto(base+'/staff')
+  await desk.locator('button.desk, input[name="username"]').first().waitFor()
+  if(await desk.locator('button.desk').count())await desk.locator('button.desk').first().click()
+  else{
+    await desk.locator('input[name="username"]').fill(process.env.TEST_LOGIN)
+    await desk.locator('input[name="password"]').fill(process.env.TEST_PASSWORD)
+    await desk.getByRole('button',{name:'Sign in'}).click()
+  }
+  await desk.locator('#staff-nav').waitFor({state:'attached'})
+}
+// How loud the other side is right now on this page, 0 for silence.
+const level=page=>page.evaluate(async()=>{
+  const el=[...document.querySelectorAll('audio[data-speaker]')].filter(a=>a.srcObject?.getAudioTracks().some(t=>t.readyState==='live')).at(-1)
+  if(!el||el.paused||el.muted)return 0
+  const ctx=new AudioContext();await ctx.resume()
+  const tap=ctx.createAnalyser();ctx.createMediaStreamSource(el.srcObject).connect(tap)
+  const samples=new Float32Array(tap.fftSize);let top=0
+  for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,50));tap.getFloatTimeDomainData(samples);top=Math.max(top,...samples.map(Math.abs))}
+  await ctx.close();return top
+})
+async function until(what,check,ms=15000){
+  const end=Date.now()+ms
+  while(!await check()){assert.ok(Date.now()<end,what);await desk.waitForTimeout(200)}
+}
+// Staff take the call in a second browser: both hear each other, reception stays silent, and hanging up clears the card.
+async function takeover(question){
+  const card=desk.locator('.hcard[data-call="'+call+'"]')
+  await card.waitFor()
+  const asked=performance.now()
+  await card.getByRole('button',{name:'Accept and talk',exact:true}).click()
+  await patient.locator('.headline').filter({hasText:/Checking audio|आवाज़|ऑडियो/}).waitFor()
+  await until('the caller should hear staff',async()=>{await desk.evaluate(()=>window.tone(true));return await level(patient)>.05})
+  await desk.evaluate(()=>window.tone(false))
+  await until('staff should hear the caller',async()=>{const talk=patient.evaluate(src=>window.play(src),question);const loud=await level(desk);await talk;return loud>.05})
+  console.log('staff and caller hear each other',Math.round(performance.now()-asked),'ms after accepting')
+  await desk.getByRole('button',{name:'We can hear each other',exact:true}).click()
+  const lines=await patient.locator(spoken).count()
+  await patient.evaluate(src=>window.play(src),question)
+  await patient.waitForTimeout(8000)
+  assert.equal(await patient.locator(spoken).count(),lines,'Reception must stay silent while staff talk')
+  assert.ok(await level(patient)<.02,'Nothing but staff may be heard')
+  const ended=performance.now()
+  await patient.locator('button').filter({hasText:/End call|कॉल समाप्त|कॉल खत्म/}).first().click()
+  await until('the card should clear after the caller hangs up',async()=>!await desk.locator('.hcard[data-call="'+call+'"]:not(.ended)').count(),30000)
+  console.log('staff card cleared',Math.round(performance.now()-ended),'ms after the caller hung up')
+}
 const mode=process.argv[2]??'book'
 try{
-  if(mode==='mixed'){
-    await desk.goto(base+'/staff')
-    await desk.locator('button.desk, input[name="username"]').first().waitFor()
-    if(await desk.locator('button.desk').count())await desk.locator('button.desk').first().click()
-    else{
-      await desk.locator('input[name="username"]').fill(process.env.TEST_LOGIN)
-      await desk.locator('input[name="password"]').fill(process.env.TEST_PASSWORD)
-      await desk.getByRole('button',{name:'Sign in'}).click()
+  if(mode==='demo'){
+    // The hackathon call. The patient is put on record in a first call. The identity answers are typed unless DEMO_SPOKEN=1.
+    const en='en_US-lessac-medium'
+    const [day,date]=(process.env.DEMO_FIRST??'Wednesday the thirtieth of December|December 30').split('|')
+    const [other,slot]=(process.env.DEMO_SECOND??'Monday the fourth of January|2027-01-04').split('|')
+    const ask=synth(`I need an eye appointment for my mother after five on ${day}. Is parking free?`,en)
+    const change=process.env.DEMO_CHANGE?[synth(process.env.DEMO_CHANGE)]:[synth(`Actually, ${other}.`,en),synth('हिंदी में बताइए।')]
+    const yes=synth('जी हाँ पुष्टि करें।'), person=synth('मुझे किसी इंसान से बात करनी है।')
+    const digits=synth(phone.split('').join(', ')+'.',en), right=synth('Yes, that is right.',en), agreed=synth('Yes, I have her permission.',en), born=synth('Fourteenth of April, nineteen eighty five.',en)
+    const lines=()=>patient.locator('.talk li.said').allTextContents()
+    const question=process.env.DEMO_STAFF==='1'&&synth('पार्किंग कहाँ है?')
+    if(question)await signIn()
+    await start()
+    await register()
+    await close()
+    seen=0
+    await start()
+    const reply=async(data,pattern)=>{
+      const from=await patient.evaluate(()=>performance.now())
+      await say(data,pattern)
+      const first=await patient.evaluate(from=>window.heard.find(([at])=>at>from)?.[0],from)
+      return first
     }
-    await desk.locator('#staff-nav').waitFor({state:'attached'})
+    try{
+      await reply(ask,new RegExp(date+" after 5[^]*your mother's permission",'i'))
+      await reply(agreed,/mobile number/i)
+      if(process.env.DEMO_SPOKEN==='1'){
+        await reply(digits,/is that right/i)
+        await reply(right,/date of birth/i)
+        await patient.evaluate(src=>window.play(src),born)
+      }else{
+        await turn(phone);await turn('yes');await turn('14 April 1985')
+      }
+      await offered()
+      const since=await patient.evaluate(()=>performance.now())
+      await patient.waitForFunction(since=>window.heard.at(-1)?.[1]>since+1500,since)
+      await mark()
+      const {began,ended}=await patient.evaluate(async parts=>{
+        const began=performance.now()
+        let ended
+        for(const part of parts)ended=await window.play(part)
+        return {began,ended}
+      },change)
+      const heard=await patient.evaluate(()=>window.heard)
+      console.log('silent',Math.round(heard.findLast(([at])=>at<=began)[1]-began),'ms after the caller interrupted')
+      await hear(/4 जनवरी/)
+      await finished(ended)
+      const next=await patient.evaluate(ended=>window.heard.find(([at])=>at>ended)?.[0]-ended,ended)
+      console.log('first sound',Math.round(next),'ms after the correction ended')
+      assert.equal(held(),0,'Nothing may be booked before the yes')
+      await reply(yes,/पुष्टि हो गई/)
+      const {booking}=await progress()
+      assert.ok(booking?.slot?.startsWith(slot),'booked '+booking?.slot)
+      assert.equal(held(),1)
+      await reply(person,/स्टाफ/)
+      const state=await (await patient.request.post(base+'/api/calls/'+call+'/transfer',{data:{secret}})).json()
+      assert.ok(state.status,'Staff should have been asked')
+      if(question){
+        await takeover(question)
+        assert.equal(held(),1,'Still one booking after the whole call')
+      }
+      console.log('PASS demo: one booking on',booking.slot,question?'and staff took the call over':'and staff asked')
+    }finally{
+      for(const line of await lines())console.log('  |',line.replaceAll(phone,'<number>'))
+      release()
+    }
+  }else if(mode==='mixed'){
+    await signIn()
     const mixed=synth('मेरे सीने में दर्द है। प्लीज हेल्प मी।')
     await start(true)
     await say(mixed,/112/)

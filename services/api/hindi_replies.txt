@@ -200,6 +200,7 @@ It has been sent to your phone. | यह आपके फ़ोन पर भे
 I could not verify the code. | मैं कोड की पुष्टि नहीं कर सकी।
 That code does not match. | यह कोड मेल नहीं खाता।
 Thank you, {name}. | धन्यवाद, {name}।
+I found {name}'s record. | {name} का रिकॉर्ड मिल गया।
 Your record is found. | आपका रिकॉर्ड मिल गया है।
 For your security, I have sent a six digit code to the mobile number on the patient's record. | आपकी सुरक्षा के लिए, मैंने मरीज के रिकॉर्ड वाले मोबाइल नंबर पर छह अंकों का कोड भेजा है।
 You have no upcoming appointments. | आपका कोई आने वाला अपॉइंटमेंट नहीं है।

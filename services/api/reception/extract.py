@@ -8,10 +8,11 @@ Pronouns are passed on as references: resolving one, and never guessing a gender
 """
 import re
 from collections import namedtuple
-from datetime import date
+from datetime import date, timedelta
 from difflib import SequenceMatcher
 from functools import lru_cache
 
+import conversation
 import desk_dialogue
 import dialogue_tools
 import doctor_choice
@@ -54,10 +55,54 @@ ROMAN = tuple((_words(pattern), word) for pattern, word in (
     (r"guru(?:v|w)aa?r|brihaspati(?:v|w)aa?r", "thursday"), (r"shukr(?:a)?(?:v|w)aa?r", "friday"),
     (r"shani(?:v|w)aa?r", "saturday"), (r"ravi(?:v|w)aa?r|it(?:v|w)aa?r", "sunday"),
     (r"parso", "parson"), (r"mornings", "morning"), (r"afternoons|evenings", "afternoon"), (r"sham", "shaam"), (r"subh?eh", "subah")))
+# English dates as the Hindi recogniser writes them, when a caller mixes both languages in one breath. Rough on purpose:
+# a weekday that does not fit its date is refused (`on_date`), and the day is read back before anyone can say yes to it.
+LOANS = tuple((_words(pattern), word) for pattern, word in (
+    (r"एक्चु\S*|एक्चो\S*|एक् चू?\S*", "actually"), (r"(?:मन|मनड|मों|मोंन|मओन?|म) ?(?:डे|ड्य)", "monday"), (r"जन वरी", "january"), (r"(?:ट|च)्यू ?(?:स|ज|इ)?्? ?डेई?", "tuesday"),
+    (r"(?:वे|व|व्हे)न ?(?:स ?डे|स्टे)ई?", "wednesday"), (r"(?:थर|थोर|फर|सर)्?स?्?स?्? डे", "thursday"),
+    (r"फ्रा[इय] ?डे|फा+यडे", "friday"), (r"सैटर ?डे|सैटर्डे", "saturday"), (r"सं?न ?डे", "sunday"),
+    (r"जैन(?:्य\S*| ?यू\S*)(?: (?:यू|व|वे|वरी\S*|वररी|ए|वेव\S*|वेरी\S*|एव\S*|बेव\S*)){0,2}|जैनुअरी", "january"),
+    (r"फेब्रुअरी|फेब्रुवरी", "february"), (r"एप्रिल", "april"), (r"ऑगस्ट", "august"), (r"सेप्टें?बर", "september"),
+    (r"ऑक्टोबर", "october"), (r"नोवें?बर", "november"), (r"डिसें?बर|डिसेम्बर|ड सेंबर", "december"),
+    # Whatever is left of "actually" before a weekday.
+    (r"(?:ए|आ)क्\S*(?= (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))", "actually")))
+_LOAN_NTH = {natural.spelling(word): n for word, n in (
+    ("फ़ोर थ", 14), ("फ़ोरटीन", 14), ("फ़िफ़्टी", 15), ("सिक्सटी", 16), ("सेवनटी", 17), ("सेवेन थ", 17), ("एटीन", 18), ("नाइनटी", 19),
+    ("थर्टीन", 13), ("फर्थिं", 13), ("सर्डिय", 30), ("सर्डीय", 30), ("थर्टिए", 30), ("फ़र्स्ट", 1), ("सेकें", 2), ("सेकंड", 2), ("थर्ड", 3),
+    ("सर्ड", 3), ("फर्ड", 3), ("फ़ोर्", 4), ("फ़िफ़", 5), ("सिक्स", 6), ("सेव", 7), ("एट", 8), ("हेइट", 8), ("नाइन", 9), ("नॉइ", 9),
+    ("थैन", 10), ("टेन", 10), ("इलेव", 11), ("ट्वेल", 12), ("ट्वेंटी", 20))}
+_LOAN_DAY = r"(?P<day>monday|tuesday|wednesday|thursday|friday|saturday|sunday) (?:द|दी|थे|थ) "
+# "ऑफ जन व", "ऑफ जै यूवरवे": what is left of "of January". Only after a weekday, which then has to fit the date.
+LOAN_JANUARY = _words(_LOAN_DAY + r"(?P<nth>\S+(?: (?:सेकें\S*|फर्स\S*|थर्ड|फो\S*|फि\S*|सि\S*|से\S*|ए\S*|ना\S*))?) ?(?:ऑफ|ऑ|फ|सब) ?"
+                      r"ज(?!ून|ुल)\S*(?: (?:यू\S*|य|व|वे\S*|वरी\S*|वररी|एव\S*)){0,2}")
+# "फ़ोर थ" is the fourth or the fourteenth, "सेवेन थ" the seventh or the seventeenth.
+_LOAN_UNSURE = {natural.spelling("फ़ोर थ"): 4, natural.spelling("सेवेन थ"): 7}
+# सेव is the start of "seven", but सेवा is service.
+LOAN_DATE = _words(rf"(?:(?P<day>{'|'.join(natural.WEEKDAYS)}) )?" + r"(?:(?:द|दी|थे|थ) )?(?:(?P<tens>ट्वेंटी|थ्वेंटी|थर्टी) )?(?P<nth>"
+                   + "|".join(word + ("(?=े|न|ं)" if word == natural.spelling("सेव") else "") for word in sorted(_LOAN_NTH, key=len, reverse=True))
+                   + r")\S*(?: (?:द?ऑफ|ऑ|सव|सब|फर्फ|सर्फ))? (?P<month>january|february|march|april|may|june|july|august|september|october|november|december|मार्च|जून|जुलाई)")
+
+
+def _loan_date(match):
+    lead = f"{match['day']} " if match["day"] else ""
+    if match["nth"] in _LOAN_UNSURE and not match["tens"]:
+        # A weekday settles it, because it has to fit the date (`on_date`). Without one the caller is asked.
+        return f"{lead}{_LOAN_UNSURE[match['nth']]} {match['month']}" if lead else "somedate"
+    n = _LOAN_NTH[match["nth"]] + ({None: 0, "थर्टी": 30}.get(match["tens"], 20))
+    return f"{lead}{n} {match['month']}" if n <= 31 else match[0]
+
+
 MONTH = "|".join(sorted(hospital_desk.MONTHS, key=len, reverse=True))
 NTH = r"\d{1,2}(?: ?(?:st|nd|rd|th))?"
-# Calendar dates have no memory key yet.
+# A calendar date that names its month, or its weekday ("Monday the fourth"), is a day like any other. It becomes one word,
+# because the day itself needs the hospital's date (`on_date`). Every other date stays unread.
+ON = "ondate"
+ORDINALS = ("first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth "
+            "sixteenth seventeenth eighteenth nineteenth twentieth").split()
+ORDINALS = {word: n for n, word in enumerate((*ORDINALS, *("twenty " + word for word in ORDINALS[:9]), "thirtieth", "thirty first"), 1)}
+AHEAD = 60  # days. A date further away is more likely a birthday, or a slip, than a visit
 DATE = _words(rf"(?:{NTH}(?: of)? (?:{MONTH})|(?:{MONTH}) {NTH}|(?:the )?\d{{1,2}} ?(?:st|nd|rd|th|tarikh|tareekh|तारीख))(?: \d{{4}})?")
+WEEKDAY = "|".join((*natural.WEEKDAYS, *(word for word, day in natural.SCHEDULE.items() if day in natural.WEEKDAYS)))
 FESTIVAL = _words(r"(?:the )?(?:christmas|xmas|new year(?:'s)?|boxing|easter|good friday|diwali|deepavali|holi|eid|dussehra|dasara|rakhi|"
                   r"navratri|durga puja|republic|independence|दिवाली|दीपावली|होली|ईद|दशहरा|राखी|क्रिसमस|नए साल|नया साल)(?: (?:day|eve))?")
 GREETING = _words(r"good (?:morning|afternoon|evening)")
@@ -68,6 +113,55 @@ NUMBERS = {natural.spelling(word): n for n, group in enumerate((
     "one ek एक", "two do दो", "three teen तीन", "four char chaar चार", "five paanch panch पांच", "six chhe chhah छह छः",
     "seven saat सात", "eight aath आठ", "nine nau नौ", "ten das दस", "eleven gyarah ग्यारह", "twelve barah baarah बारह"), 1)
     for word in group.split()}
+_NTH = r"(?:\d{1,2}(?: ?(?:st|nd|rd|th))?|" + "|".join(sorted((*ORDINALS, *NUMBERS), key=len, reverse=True)) + ")"
+_SURE = r"(?:\d{1,2} ?(?:st|nd|rd|th)|" + "|".join(sorted(ORDINALS, key=len, reverse=True)) + ")"
+# "The second may be better" names no month.
+_MONTH = rf"(?:(?!may (?:be|work|suit|not|also|have|need|come|i|we)(?!\w))(?:{MONTH}))"
+CALENDAR = _words(
+    rf"(?:(?P<w1>{WEEKDAY}) )?(?:the )?(?:(?P<d1>{_NTH})(?: of)? (?P<m1>{_MONTH})|(?P<m2>{_MONTH}) (?:the )?(?P<d2>{_NTH}))"
+    rf"(?: (?P<y>\d{{4}}))?(?: (?P<w2>{WEEKDAY})(?! (?:the )?(?:{_NTH}(?: of)? )?{_MONTH}))?|"
+    rf"(?P<w3>{WEEKDAY}) (?:(?=\d)|the )(?P<d3>{_SURE})(?! (?:half|thing|floor|slot|one|available|time|appointment|opening|free|visit|patient|week))")
+# "4 to 8 January", "January 4 or 5": which day is not said.
+_TO = r"(?:\s*[-–—]\s*|\s+(?:to|or|and|till|until|se|ya|aur|या|और|से)\s+(?:the )?)"
+_CLOCK = (r"(?!:\d\d| ?(?:am|pm|a\.m|p\.m|baje|बजे|o'?clock)| (?:people|persons?|patients?|of us|more|others?|kids|children|log|लोग))"
+          rf"(?! (?:of )?(?:{MONTH}))")
+_DAY_OF = rf"(?:{_NTH}(?: of)? {_MONTH}|{_MONTH} (?:the )?{_NTH})"
+DATE_RANGE = _words(rf"(?<!after ){_NTH}{_TO}{_NTH}(?: of)? {_MONTH}|{_DAY_OF}{_TO}(?:\d{{1,2}}|{_SURE}){_CLOCK}|"
+                    rf"{_SURE}{_TO}{_SURE}")
+# "4 January to 8 January" is a range too, but "change it from 30 December to 4 January" names the new day.
+FULL_RANGE = _words(_DAY_OF + _TO + _DAY_OF)
+MOVES = _words(r"change|move|shift|reschedule|badal\w*|kar (?:do|dijiye|dein)|बदल\S*|कर (?:दो|दीजिए|दें)")
+NO_MOVE = _words(r"between|beech|book|बीच|बुक")
+OLD_DAY = _words(rf"(?P<month>{_MONTH} )?(?:the )?{_NTH}\s+(?:to|se|से)(?=\s+(?:the )?{_NTH}(?: of)? {_MONTH})")
+
+
+def _dated(match):
+    """One word for a calendar date, such as ondate20270104x0: year, month, day and weekday, with 0 for what was not said."""
+    day = match["d1"] or match["d2"] or match["d3"]
+    digits = re.match(r"\d+", day)
+    day = int(digits[0]) if digits else ORDINALS.get(day) or NUMBERS[day]
+    weekday = match["w1"] or match["w2"] or match["w3"]
+    month = hospital_desk.MONTHS[match["m1"] or match["m2"]] if match["m1"] or match["m2"] else 0
+    number = lambda word: natural.WEEKDAYS.index(natural.SCHEDULE.get(word, word)) + 1
+    named = number(weekday) if weekday else 0
+    if match["w1"] and match["w2"] and number(match["w2"]) != named:
+        named = 9  # "Monday 4 January Tuesday": no day fits both, so the caller is asked
+    return f" {ON}{int(match['y'] or 0):04d}{month:02d}{day:02d}x{named} "
+
+
+def on_date(word, today):
+    """The day that a word of `_dated` means: the next such date. None if there is none soon, or its weekday does not agree."""
+    mark = re.fullmatch(ON + r"(\d{4})(\d\d)(\d\d)x(\d)", word)
+    if not mark:  # the caller's own word, not one of ours
+        return None
+    year, month, day, named = map(int, mark.groups())
+    for ahead in range(AHEAD):
+        one = today + timedelta(days=ahead)
+        if one.day == day and month in (0, one.month) and year in (0, one.year) and (month or one.isoweekday() == named):
+            return one if named in (0, one.isoweekday()) else None
+    return None
+
+
 HALVES = {"dedh": 1, "डेढ": 1, "dhai": 2, "ढाई": 2}
 HOUR = r"(?P<hour>\d{1,2}|" + "|".join(sorted((*NUMBERS, *HALVES), key=len, reverse=True)) + ")"
 ANY_HOUR = HOUR.replace("?P<hour>", "?:")
@@ -233,6 +327,8 @@ GOALS = tuple((goal, _words(pattern)) for goal, pattern in (
              r"dikhana|dikhane|dikhwana|दिखाना|दिखाने|दिखवाना|(?:booking|बुकिंग) (?:karni|karna|karwani|chahiye|करनी|करना|करवानी|चाहिए)|"
              r"बुक"),
 ))
+# "My mother needs an eye doctor". Only with a department: "she needs a doctor" may be something urgent.
+NEEDS_KIND = _words(r"(?:need|needs|want|wants) an? (?:\S+ ){1,2}?(?:dr|specialist|physician)(?!'s)|(?:dr|डॉक्टर|डॉ) (?:ki|की) (?:zar[ou]+rat|jar[ou]+rat|ज़रूरत|जरूरत)")
 # After "don't cancel": what to do instead, said without naming the appointment again.
 MOVE_INSTEAD = _words(r"reschedul(?:e|ing)|move it|change it|badaln[ai] hai|बदलन[ाी] है")
 CHECK = _words(rf"(?:check|status of)\b.{{0,25}}?{BOOKED}|{BOOKED} (?:\S+ )?(?:status|check)")
@@ -356,14 +452,30 @@ def _when(span, today):
     return natural.when(span, today)
 
 
+# "Monday, the fourth" and "Monday, January 4": the comma does not make two days of it.
+DAY_THEN_DATE = re.compile(natural.spelling(rf"(?<![\w\u0900-\u097f])({WEEKDAY}),\s+"
+                                             rf"(?=(?:the )?{_SURE}(?![\w\u0900-\u097f])|{_NTH}(?: of)? {_MONTH}(?![\w\u0900-\u097f])|{_MONTH} (?:the )?{_NTH}(?![\w\u0900-\u097f]))"))
+
+
 def _clauses(text):
-    text = text.casefold().replace("’", "'")
+    text = DAY_THEN_DATE.sub(r"\1 ", text.casefold().replace("’", "'"))
+    if MOVES.search(text) and not NO_MOVE.search(text):
+        text = OLD_DAY.sub(lambda m: m[0] if m["month"] else "to", text)
+    else:
+        text = FULL_RANGE.sub(" somedate ", text)
+    text = DATE_RANGE.sub(" somedate ", text)
     for pattern, new in DOTS:
         text = pattern.sub(new, text)
     for piece in STOPS.split(text):
         piece = natural.fold(surface(piece))
         for pattern, new in ROMAN:
             piece = pattern.sub(new, piece)
+        for pattern, new in LOANS:
+            piece = pattern.sub(new, piece)
+        piece = LOAN_JANUARY.sub(r"\g<day> \g<nth> january", piece)
+        piece = LOAN_DATE.sub(_loan_date, piece)
+        piece = conversation.split_language(piece)[1]  # how to talk, not what about
+        piece = CALENDAR.sub(_dated, piece)
         piece = " ".join(FESTIVAL.sub(" somedate ", DATE.sub(" somedate ", GREETING.sub(" ", piece))).split())
         start = 0
         for cut in sorted([m.span() for m in JOIN.finditer(piece)] + [m.span() for m in SPEAKER.finditer(piece)]):
@@ -412,6 +524,12 @@ def _mentions(text, catalogue, today):
             found.append(Mention("department", next(iter(names)) if len(names) == 1 else None, *span))
             unclear |= len(names) > 1
     for m in SPAN.finditer(text):
+        if m[0].startswith(ON):
+            day = on_date(m[0], today)
+            unclear |= day is None
+            if day:
+                found.append(Mention("day", day.isoformat(), *m.span()))
+            continue
         day, period = _when(m[0], today)
         if day:
             found.append(Mention("day", day.isoformat(), *m.span()))
@@ -543,6 +661,29 @@ def _people(text, taken):
         else:
             people.append((relation, start, end))
     return people
+
+
+BORN = frozenset(natural.spelling(word) for word in """born birth birthday birthdate date of dob is it's its it was she he her his on the in my and
+um uh ok okay yes no sorry actually please that's thats ji जी कृपया प्लीज janm tarikh tareekh ko hua hui tha thi hai paida unka unki uska uski
+जन्म जन्मदिन तारीख को हुआ हुई था थी है पैदा उनका उनकी उसका उसकी हाँ जी में""".split())
+
+
+def birthday_like(text):
+    """A calendar date and nothing else. After "What is the date of birth?" it is a birthday. A weekday is said only of a visit."""
+    said = " ".join(natural.fold(surface(re.sub(r"[,.;!?।]", " ", text.casefold()))).split())
+    dates = list(CALENDAR.finditer(said))
+    rest = hospital_desk.spoken_numbers(CALENDAR.sub(" ", said)).split()
+    return bool(dates) and not any(m["w1"] or m["w2"] or m["w3"] for m in dates) and all(
+        word.isdigit() or word in BORN for word in rest)
+
+
+ONLY = _ends(r"(?:only|just|sirf|keval|सिर्फ|सिर्फ़|केवल)(?: \S+)?")  # "sirf maa ke liye nahi": not only for her
+
+
+def denies(text, relation):
+    """Is this relative named as the wrong one: "not my mother"? "Not only my mother" keeps her."""
+    return any(NOT_FOR.search(clause[:start]) or (NOT_FOR_HI.match(clause, end) and not ONLY.search(clause[:start])) for clause in _clauses(text)
+               for named, start, end in _people(clause, []) if named == relation)
 
 
 def people(text):
@@ -738,6 +879,8 @@ def proposals(db, text, language, today, memory):
             goal = "check"
         elif not talk and not proxy:
             goal = next((g for g, rx in GOALS if rx.search(one)), None)
+            if not goal and not pending and NEEDS_KIND.search(one) and not ASKING.match(one) and any(m.key == "department" for m in found):
+                goal = "book"
         if (goal and UNSURE.search(one)) or (no and any(active is None or p[0] != active["relation"] for p in strangers)):
             goal, withdrawn, lost = None, False, True
             states = [SILENT if state in (KEEP, DENY) else state for state in states]

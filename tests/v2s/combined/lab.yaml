@@ -1,0 +1,53 @@
+
+services:
+  backup:
+    profiles: ["off"]   # no nightly dumps from a disposable stack
+  api:
+    environment:
+
+      PUBLIC_LIVEKIT_URL: ws://127.0.0.1:7900   # the page would otherwise dial the demo on 7880
+
+  livekit:
+    command: ["--config", "/rtc.yaml", "--rtc.enable_loopback_candidate"]
+    networks: [default, edge]
+    volumes: !override
+      - ./.runtime/combined/rtc.yaml:/rtc.yaml:ro
+    ports: !override
+      - "127.0.0.1:7900:7880"
+      - "127.0.0.1:7901:7901"
+      - "127.0.0.1:7902:7902/udp"
+  voice:   # shares livekit's network. Test scripts are mounted, application source never is.
+    environment:
+
+      TEST_STAFF_LOGIN: ${RECEPTION_LOGIN}
+      TEST_STAFF_PASSWORD: ${RECEPTION_PASSWORD}
+    volumes:
+      - ./tests:/tests:ro
+      - ./tests/browser:/browser:ro
+  hospital:
+    networks: [default, edge]
+    ports: !override
+      - "127.0.0.1:10100:8100"
+  web:
+    networks: [default, edge]
+    ports: !override
+      - "127.0.0.1:7173:5173"
+  ollama:
+    image: ollama/ollama:latest
+    pull_policy: never
+    cpus: 4
+    networks:
+      default:
+        aliases: [host.docker.internal]
+    volumes:
+      - models:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+networks:
+  default:
+    internal: true
+  edge:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+volumes:
+  models:

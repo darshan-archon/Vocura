@@ -8,6 +8,7 @@ PROJECT=vocura-v2s
 ENV_FILE=/root/vocura-v2s.env
 DEMO_ROOT=/mnt/g/Vocura-local/Vocura
 SPEECH_DIR="$DEMO_ROOT/.runtime/speech-models"
+[[ -d "$SPEECH_DIR" ]] || SPEECH_DIR="$ROOT/.runtime/speech-models"   # a laptop without the demo checkout
 MODEL=qwen3.5:4b
 OUT="$ROOT/.runtime/v2s"   # ignored by git
 

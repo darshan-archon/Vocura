@@ -62,6 +62,9 @@ def step(event):
             return "The date of birth did not match"
         case "hospital.registered":
             return f"Registered a new patient, MRN {d.get('mrn')}" if d.get("created") else f"Already registered, MRN {d.get('mrn')}"
+        case "proxy.answered":
+            said = {"yes": "says they have permission", "no": "has no permission"}.get(d.get("answer"), "did not say whether they have permission")
+            return f"Booking for {d.get('relation', 'a relative')}: the caller {said} (not checked with the patient)"
         case "hospital.code_sent":
             return "Sent a one-time code by SMS"
         case "hospital.rescheduled":

@@ -133,7 +133,11 @@ def prompt(question, asking):
 
 
 def message(question, context, words):
+    """What the model reads: the open question, the request so far, and the words. Only values from closed lists, never a name."""
     facts = [f"{key}={context[key]}" for key in ("goal", "relation") if context.get(key)]
+    wanted = {key: one["value"] for key, one in (context.get("preferences") or {}).items()}
+    facts += [f"{name}={wanted[key]}" for key, name in (
+        ("department", "clinic"), ("day", "day"), ("period", "part"), ("after_local", "after")) if wanted.get(key) not in (None, "any")]
     return f"ASKED: {QUESTIONS[question]}\nCALL: {' '.join(facts) or 'new'}\nCALLER: {words}"
 
 

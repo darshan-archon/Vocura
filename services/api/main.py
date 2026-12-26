@@ -1654,7 +1654,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 move = desk_dialogue.quick(raw, ctx)
                 if ctx.field in {"offer", "move", "cancel"} and (
                         move == "resume" or (desk_dialogue.after_aside(ctx, previous)
-                         and not (event and previous.endswith(EVENT_DESK.OFFER_ENDS)) and
+                         and not (event and OFFER_READ.search(previous)) and
                         (hospital_desk.agreed(words) or words in CONFIRM or
                          (not offered and hospital_desk.change_consent(ctx.field, words))))):
                     if offered:
@@ -1914,6 +1914,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 and not hospital_desk.identifying(db, turn.call_id)
                 and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]):
             select_doctor(db, turn.call_id, preference)
+            if event and event.booking() and (ask := event.permission()):
+                return ask
             question = hospital_desk.begin(db, turn.call_id, "book", words)
             if visit_preference:
                 progress = booking_progress(db, turn.call_id)
@@ -1936,7 +1938,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if desk is hospital_desk.READY:
             follow = event and event.offer()
             if follow:
-                return hospital_desk.greeting(db, turn.call_id) + " " + follow
+                return event.thanks(hospital_desk.greeting(db, turn.call_id)) + " " + follow
             follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language, continuing=True)
             return hospital_desk.greeting(db, turn.call_id) + " " + follow
         if desk is not None:
@@ -2185,6 +2187,11 @@ def answers_open_question(db, turn, words, offered):
             or bool(row[0] == "who" and hospital_desk.match_name(words, row[1] or [])))
 
 
+# The caller heard the offer last, so a yes is about it and not about what was answered before it.
+OFFER_READ = re.compile(r"Say yes confirm to book(?:\.| this slot\. You can also name another doctor or department\.|"
+                        r"\. You can also name another doctor or department\.)$")
+
+
 class EVENT_DESK:
     """What the event engine may ask of this desk (reception/event_desk.py): its rules, its questions, its columns."""
     TAKEN = "That time was just taken. "
@@ -2200,6 +2207,8 @@ class EVENT_DESK:
     store_offer = staticmethod(hospital_desk.store_offer)
     forget_patient = staticmethod(hospital_desk.forget_patient)
     restart_identity = staticmethod(hospital_desk.restart_identity)
+    close_identity = staticmethod(hospital_desk.close_identity)
+    record = staticmethod(audit.record)
     handoff = staticmethod(request_handoff)
     repeat_offer = staticmethod(conversation.repeat_selection)
     spoken = staticmethod(spoken)
@@ -2208,9 +2217,11 @@ class EVENT_DESK:
     say_again = staticmethod(hospital_desk.say_again)
     catalogue = staticmethod(doctor_choice.catalogue)
     mentions = staticmethod(dialogue_tools.mentions)
+    unsupported = staticmethod(dialogue_tools.unsupported)
+    asks_cost = staticmethod(dialogue_tools.COST.search)
     note = staticmethod(dialogue_state.record)
-    OFFER_ENDS = "Say yes confirm to book."  # the caller heard the offer last, so a yes is about it and not the aside
     HOW_CAN_I_HELP = "How can I help you today?"
+    PARKING_COST = "I can't verify parking charges."
 
     @staticmethod
     def plan(db, turn, question, asking, context):
@@ -2284,6 +2295,11 @@ class EVENT_DESK:
         """The catalogue row that these wishes are about."""
         return next((row for row in doctor_choice.catalogue(db) if row[0] == wanted.get("doctor")
                      or not wanted.get("doctor") and wanted.get("department") in (row[1].lower(), row[3])), None)
+
+    @staticmethod
+    def open_until(db):
+        """The last day for which the hospital has given out times."""
+        return db.execute("SELECT max(starts)::date FROM slots").fetchone()[0]
 
     @staticmethod
     def hindi(name):
@@ -2534,6 +2550,11 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             target = conversation.automatic_language(clean(turn.text))
             if (target and target != state[2] and not hospital_desk.identifying(db, turn.call_id)
                     and not previous.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS)):
+                db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
+                state = (*state[:2], target)
+            # "Actually, Monday. Hindi mein bataiye": the rest of the turn is answered in that language.
+            target = conversation.language_in(turn.text)
+            if target and target != state[2] and not conversation.language_request(surface(turn.text)):
                 db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
                 state = (*state[:2], target)
         # Keep the question context from before this answer advanced the

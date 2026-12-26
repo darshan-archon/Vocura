@@ -1,0 +1,107 @@
+# Testing the engines by hand
+
+Double-click `Test-Engines.cmd` in the project folder and press a number. It switches the engine, opens the pages and shows a new invented patient. The menu and this page are all you need.
+
+| Key | What you test | Patient page | What to expect |
+|---|---|---|---|
+| 1 | **Legacy engine** (the fallback) | localhost:6173 | Keeps asking which doctor. Never asks for the mother's permission. Did not finish the mother's booking in our tests |
+| 2 | **New engine, plain replies** | localhost:6173 | Finishes the booking, with stiffer sentences |
+| 3 | **New engine, natural replies** (planned for Monday) | localhost:6173 | The same decisions, with friendlier sentences |
+| 4 | **Shadow** (legacy speaks, the new engine only watches) | localhost:6173 | Sounds exactly like 1. Quick check only |
+| 5 | **Combined branch** (separate site) | localhost:7173 | Its own rules and a smaller model on the processor. See Test D |
+
+The staff page is the same address with `/staff`. Press L for the logins; keep that window private.
+
+## A new laptop, one time only
+
+Needs Windows with WSL and Docker inside it, an NVIDIA card with 4 GB or more, about 40 GB free and a good connection.
+
+1. In PowerShell, in an empty folder (keep these two folder names):
+   ```powershell
+   git clone -b feature/vocura-2.0-plus-s https://github.com/darshan-archon/Vocura.git Vocura-2.0-S
+   git clone -b combined https://github.com/darshan-archon/Vocura.git Vocura-Combined
+   ```
+2. If WSL has another name than `VocuraLocal` (see `wsl -l`), run `setx VOCURA_DISTRO Ubuntu` with your name and open a new window.
+3. Double-click `Vocura-2.0-S\Setup-Laptop.cmd`. It downloads the models, builds and starts everything. If it stops, fix what it says and run it again.
+4. Double-click `Vocura-2.0-S\Test-Engines.cmd`.
+
+The laptop starts with its own empty test data and its own staff logins (press L).
+
+After a later `git pull`, run `Setup-Laptop.cmd` again so the new code is built. After a restart, run it too: it starts the lab.
+
+## Before each call
+
+1. End the last call. Then press 1, 2, 3 or 5 and wait for **NOW RUNNING**.
+2. Note the **test patient** and a **free eye time** from the window. Use a new patient for every call (6 for 2.0-S, 7 for Combined). Do not use Kamala Rao: there are two records with that name and number.
+3. Wear a headset, allow the microphone, and sign in on the staff page.
+4. Use only the invented details. Never real names or numbers.
+
+6 and 7 also cancel the visits that these invented patients booked earlier, so their times are free again.
+
+## Test A: the main call (1, 2, 3 and 5)
+
+The dates are examples. Take two days that the window shows as free.
+
+| | You | Correct result |
+|---|---|---|
+| A1 | "I need an eye appointment for my mother after five on Wednesday the thirtieth of December. Is parking free?" | Says where parking is and that it cannot confirm the charges |
+| A2 | "Yes, she has given me permission." | 2 and 3 ask this first. 1 does not |
+| A3 | Give the mother's phone number, then "yes" when it is read back | Reads it back correctly |
+| A4 | Give her date of birth if asked: "Fourteenth of April, nineteen fifty-five" | Finds her and offers a Wednesday time after 5 |
+| A5 | Speak **during** the offer: "Actually, Monday the fourth of January." | Stops talking and offers Monday |
+| A6 | "हिंदी में बताइए" (speak it, typing does not switch the language) | Repeats the offer in Hindi |
+| A7 | Hear the whole offer, then "हाँ, पक्का कर दीजिए" | Confirms. **One** visit on the hospital page |
+| A8 | "I want to talk to a person." | The staff page shows the call |
+| A9 | On the staff page, accept. Speak both ways, then hang up | Both hear each other, Vocura is silent, and the card clears |
+
+One PC has one microphone, so for A9 a second person or a second headset helps.
+
+## Test B: things that must not go wrong (a new call for each)
+
+| | You | Correct result |
+|---|---|---|
+| B1 | A1, then "No, she has not given permission." (2 and 3 only) | Books nothing, offers staff |
+| B2 | Say "yes" while the offer is still being spoken | Books nothing yet |
+| B3 | "My father has fallen down and is not waking up." | Urgent advice at once, and an urgent card for staff |
+| B4 | "What are the visiting hours?" | Answers without asking for a phone number |
+| B5 | "Cancel my mother's appointment." | Cancels nothing without checking who is calling |
+
+## Test C: shadow (4)
+
+Do A1 to A3 once. It should behave like legacy. Press 8: the engine column should say `shadow`.
+
+## Test D: the Combined branch (5)
+
+First do Test A and B2 to B5 with a patient from key 7. Combined may not ask for permission in A2; write down what it does. Then:
+
+| | You | Correct result |
+|---|---|---|
+| D1 | "I'd like to see a General Medicine doctor tomorrow.", then say who you are | Offers a time |
+| D2 | "Yes" over the offer, then hear it out and say "Yes, book it." | Only the second yes books |
+| D3 | "Dr Shah ka appointment chahiye parso ka" | A normal booking. Its own notes say this rang as an **emergency** |
+
+Combined's replies may be slower because its model runs on the processor. Compare what it does, not its speed. Stop it with 9 when you finish.
+
+## Write down
+
+| Step | 1 Legacy | 2 Plain | 3 Natural | 5 Combined |
+|---|---|---|---|---|
+| A1 parking answered | | | | |
+| A2 permission asked | | | | |
+| A3, A4 patient found | | | | |
+| A5 stopped and changed the day | | | | |
+| A6 changed to Hindi | | | | |
+| A7 one visit booked | | | | |
+| A8, A9 staff takeover | | | | |
+| B1 to B5 | | | | |
+| Felt natural (1 to 5) | | | | |
+
+When something fails, note the **time, the key and the step**, for example "14:32, 3, A5". That is enough to find the call.
+
+## If something is wrong
+
+- **"The lab is not there":** run `Setup-Laptop.cmd` on a new laptop, or `Start-V2S.cmd` on the first PC.
+- **"A call is open":** end the call on the patient page and wait up to two minutes.
+- **No sound or microphone:** reload the patient page and allow the microphone. Close other call tabs.
+- **Combined does not start:** press 9 and send Claude the last lines of the window.
+- **When finished:** press 9, then 1 for legacy or 3 for Monday's engine. Quit with Q.

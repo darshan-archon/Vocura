@@ -186,6 +186,41 @@ def clear_short_turn(audio):
     return bool(strong >= (quiet + 1 / 32768**2) * 10**2.8)
 
 
+def only_silence_after(audio, end):
+    """Is everything after `end` seconds at least 25 dB below the caller's voice? Allows .2 s for a late word end."""
+    frames = audio[:len(audio)//320*320].reshape(-1,320)
+    power = np.mean(frames**2, axis=1)
+    rest = power[int((end + .2) * 50):]
+    return not rest.size or bool(rest.max() < np.percentile(power, 90) / 10**2.5)
+
+
+def quiet_parts(audio):
+    """[(start, end, levelled samples)] of speech much quieter than the rest: the recogniser often skips it.
+
+    A caller may turn away, or run out of breath. Levels only choose what to read again. They never drop anything."""
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+    options = VadOptions(min_silence_duration_ms=300, min_speech_duration_ms=250, speech_pad_ms=60)
+    frames = audio[:len(audio)//320*320].reshape(-1,320)
+    if not len(frames):
+        return []
+    loud = np.percentile(np.mean(frames**2, axis=1), 90)
+    rest = np.array(audio, dtype=np.float32)
+    for part in get_speech_timestamps(rest.copy(), options):
+        if np.mean(audio[part["start"]:part["end"]]**2) > loud / 10**1.5:  # within 15 dB: the ordinary reading has it
+            rest[part["start"]:part["end"]] = 0
+    peak = float(np.abs(rest).max())
+    if peak < 1e-4:  # three steps of a 16 bit recording
+        return []
+    rest = np.clip(rest * min(.6 / peak, 60), -1, 1)
+    return [(part["start"] / 16000, part["end"] / 16000, rest[part["start"]:part["end"]])
+            for part in get_speech_timestamps(rest, options)]
+
+
+# Words that only agree. From a quiet part they are never used: they could be somebody else's.
+AGREES = re.compile(r"(?:\W*\b(?:yes|yeah|yep|yup|ok|okay|sure|correct|right|confirm|confirmed|fine|please|go ahead|book|do|it|that|this|"
+                    r"slot|thanks|thank you|haan|han|haa|ji|theek|hai)\b)+\W*", re.IGNORECASE)
+
+
 def reuse_first_window(model, *, short=False, frames=SHORT_FRAMES):
     """Share exactly one identical encoder input between detection and transcription.
 
@@ -414,13 +449,46 @@ class LocalRecognizer(stt.STT):
             options["initial_prompt"] = (
                 "अस्पताल में मरीज की appointment, booking और registration. "
                 "Clinic, time, doctor, report, staff और patient number.")
+        whole = (short or private) and language == "en" and not secondary
+        if whole:
+            # Speech needs about 4 tokens a second. Without a limit a decoder that repeats itself goes on for 200 or more.
+            options["max_new_tokens"] = 24 + 8 * len(audio) // 16000
         segments, info = decoder.transcribe(
             audio, language=language, beam_size=1 if secondary else 3, word_timestamps=not secondary,
             condition_on_previous_text=False, task="transcribe", **options)
-        parts = [segment for segment in segments if segment.no_speech_prob < 0.6]
+        parts = []
+        for segment in segments:
+            if segment.no_speech_prob < 0.6:
+                parts.append(segment)
+            # Reading the silence after the last word invents words and can take over a minute in retries.
+            if whole and only_silence_after(audio, segment.end):
+                break
         words = [word.probability for part in parts for word in (part.words or [])]
-        return stt.SpeechData(language=info.language, text=' '.join(part.text.strip() for part in parts).strip(),
-                              confidence=min(words) if words else 0.0)
+        text = ' '.join(part.text.strip() for part in parts).strip()
+        if language == "en" and not secondary:
+            text = self._with_quiet_parts(audio, text, [word for part in parts for word in (part.words or [])])
+        return stt.SpeechData(language=info.language, text=text, confidence=min(words) if words else 0.0)
+
+    def _with_quiet_parts(self, audio, text, words):
+        """Add what was said much more quietly in the same turn: "I need an appointment ... I can't breathe".
+
+        A quiet part can add a warning or take a yes back. It can never agree, and a yes with something unreadable
+        beside it is dropped, so that the caller is asked again."""
+        before, after = [], []
+        english = self.decoder["en"] if isinstance(self.decoder, dict) else self.decoder
+        for start, end, part in quiet_parts(audio)[:3]:
+            if any(start <= (word.start + word.end) / 2 <= end for word in words):
+                continue  # already read
+            padded = np.concatenate([np.zeros(4800, np.float32), part[:SHORT_SAMPLES], np.zeros(4800, np.float32)])
+            segments, _ = reuse_first_window(english, short=True).transcribe(
+                padded, language="en", beam_size=3, word_timestamps=False, condition_on_previous_text=False, task="transcribe",
+                temperature=0.0, max_new_tokens=24 + 8 * len(padded) // 16000)
+            said = " ".join(segment.text.strip() for segment in segments if segment.no_speech_prob < 0.6).strip()
+            if not said and AGREES.fullmatch(text):
+                return ""
+            if said and not AGREES.fullmatch(said):
+                (before if words and end <= words[0].start + .1 else after).append(said)
+        return " ".join([*before, *filter(None, [text]), *after])
 
     async def _recognize_impl(self, buffer, *, language=None, conn_options=DEFAULT_API_CONNECT_OPTIONS):
         frame = rtc.combine_audio_frames(buffer)

@@ -257,6 +257,11 @@ def spoken_numbers(text):
     return " ".join(out)
 
 
+VISIT_WORDS = re.compile(r"\b(?:appointments?|visits?|bookings?|book|slots?|move|reschedule|shift|change|come|see|badal\w*)\b|"
+                         r"अपॉइंटमेंट|अपाइंटमेंट|बुक|बदल|मिलना|दिखाना", re.IGNORECASE)
+BIRTH_WORDS = re.compile(r"\b(?:born|birth\w*|dob|janm\w*|paida)\b|जन्म|पैदा", re.IGNORECASE)
+
+
 def date_of_birth(words, today=None):
     """A date of birth said as '12 March 1985', 'March 12th, 1985', 'third of February nineteen ninety', '12 3 1985'
     or '12031985'."""
@@ -282,7 +287,12 @@ def date_of_birth(words, today=None):
         born = date(year, month, day)
     except (TypeError, ValueError):
         return None
-    return born if date(1900, 1, 1) <= born <= today else None
+    if not date(1900, 1, 1) <= born <= today:
+        return None
+    # "Move my appointment to 24 December 2026", said on the 25th, is a visit. Only a recent date can be meant as one.
+    if (today - born).days < 366 and VISIT_WORDS.search(words) and not BIRTH_WORDS.search(words):
+        return None
+    return born
 
 
 NAME_LEAD = re.compile(r"^(?:no|nahi|नहीं)?,?\s*(?:call me|my name is|the name is|name is|her name is|his name is|"
@@ -488,6 +498,12 @@ def forget_patient(db, call):
         WHERE call_id=%s AND verified_subject IS NOT NULL""", (call,))
 
 
+def close_identity(db, call):
+    """Stop asking who the patient is, and forget what was heard for it. Nothing that was verified changes."""
+    db.execute("""UPDATE hospital_sessions SET stage='done',phone=NULL,candidates=NULL,name=NULL,born=NULL,failures=0,updated_at=now()
+        WHERE call_id=%s AND stage IN ('phone','confirm_phone','who','dob','name','confirm_name','new_dob')""", (call,))
+
+
 def restart_identity(db, call, purpose=None, request=None):
     """Ask for the phone number again if a record was being chosen for someone else, or for another `purpose`. Returns for
     what, or None."""
@@ -592,6 +608,9 @@ def prefer(db, call, preferences):
         clinic, state = chosen[0], "named"
     elif group and (clinic not in group or state not in ("any", "named") or "doctor" in forgotten):
         clinic, state = clinic if clinic in group else group[0], "any"
+    # An offered time belongs to its doctor. With another one it is no offer, and the database refuses the pair.
+    db.execute("""UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL
+        WHERE id=%s AND offered IS NOT NULL AND clinic IS DISTINCT FROM %s""", (call, clinic))
     db.execute("""UPDATE calls SET clinic=%s, doctor_choice=%s, slots_asked=true,
         preferred_date=CASE WHEN %s THEN NULL ELSE coalesce(%s::date,preferred_date) END,
         period=CASE WHEN %s THEN 'any' ELSE coalesce(%s,period) END WHERE id=%s""",
@@ -1163,7 +1182,9 @@ def about(db, call, words, heard, language):
 
 def act(db, call_turn, words, language, handoff, purpose, patient):
     call = call_turn.call_id
-    if purpose in SENSITIVE and db.execute("SELECT code_digest FROM hospital_sessions WHERE call_id=%s",
+    event = event_call.current()
+    theirs = purpose == "check" and event and event.relation() != "self"  # a visit that exists is told only to its patient
+    if (purpose in SENSITIVE or theirs) and db.execute("SELECT code_digest FROM hospital_sessions WHERE call_id=%s",
                                            (call,)).fetchone()[0] != "verified":
         return send_code(db, call, patient, language)
     if purpose in ("check", "reschedule", "cancel"):

@@ -33,6 +33,7 @@ class Policy:
     stage: str = None
     consent: bool = False
     authorized_at: float = None  # router clock
+    synthetic: bool = False  # set only by the trusted demo fixture, never from caller text
 
 
 def micro(env, name):
@@ -226,7 +227,9 @@ class Router:
             return "unknown_stage"
         return None
 
-    def send(self, request):
+    def send(self, request, *, max_attempts=MAX_ATTEMPTS, retry_codes=None):
+        """Optionally narrow the retry policy for a group of equivalent providers."""
+        limit = min(MAX_ATTEMPTS, max_attempts)
         began, attempts, failure, denied = self.clock(), 0, None, None
         claim = {"held": False, "sent": False}  # the bare request id, taken before the first remote send
         try:
@@ -239,13 +242,15 @@ class Router:
                     continue
                 keys = adapter.keys if info.needs_key else (None,)
                 for index, key in enumerate(keys):
-                    if attempts >= MAX_ATTEMPTS:
+                    if attempts >= limit:
                         break
-                    spare = index + 1 < len(keys) and attempts + 1 < MAX_ATTEMPTS
+                    spare = index + 1 < len(keys) and attempts + 1 < limit
                     try:
                         value, units, cost = self._attempt(adapter, request, index, key, claim, spare)
                     except providers.Failed as error:
                         if error.code == "duplicate_request":
+                            raise
+                        if retry_codes is not None and error.code not in retry_codes:
                             raise
                         if error.sent:
                             attempts += 1

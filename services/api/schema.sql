@@ -685,6 +685,8 @@ CREATE TABLE IF NOT EXISTS conversation_subjects (
 ALTER TABLE call_runtime ADD COLUMN IF NOT EXISTS natural_replies boolean NOT NULL DEFAULT false;
 ALTER TABLE call_runtime ADD COLUMN IF NOT EXISTS proposal jsonb;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS verified_subject text;
+-- What the caller said about the patient's permission, for each person in memory: {"s2": {"state": "yes", "order": 4}}.
+ALTER TABLE call_runtime ADD COLUMN IF NOT EXISTS proxy jsonb NOT NULL DEFAULT '{}';
 -- M9 document delivery, simulated only (documents.py). Unused unless V2S_DOCUMENTS=simulated. patient is the hospital's id.
 CREATE TABLE IF NOT EXISTS document_roles (
   username text NOT NULL REFERENCES staff_accounts(username) ON DELETE CASCADE,

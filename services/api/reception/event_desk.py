@@ -5,16 +5,33 @@ to go on. This module writes only the conversation memory and the stored proposa
 questions, its columns in `calls` and `hospital_sessions`, asking for staff) arrives as `desk`, so that the hospital
 writers stay where they are and stay the only ones.
 """
+import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from psycopg.types.json import Jsonb
 
-from reception import (context_builder, event_call, events, memory_manager, orchestrator, planner, recovery, reducer,
+from reception import (context_builder, event_call, events, memory_manager, orchestrator, planner, proxy, recovery, reducer,
                        response_builder, tool_gateway)
 
 # The checks behind a proposal that send the caller back to the identity questions.
 UNVERIFIED = frozenset({"verification_required", "subject_unverified", "identity_disputed"})
+
+
+# What the caller will do later, or advice about arriving, is no wish for another time. "Batao" and "can she come" ask for one.
+SAID_LATER = re.compile(
+    r"\b(?:call (?:me|you|back)|(?<!can )(?<!could )(?<!may )(?:i|we)(?:'ll| will| shall)?(?: \w+)? (?:tell|ask|decide|think|phone|call|come|arrive|check)|"
+    r"should (?:i|we|she|he) (?:come|arrive)|let me (?:tell|ask|think|check|decide)|"
+    r"bata(?:u|oo|o?ung|enge|yenge|ti|ta)\w*|pu?o?u?ch\w*|soch\w*|aa(?:u|oo|o?ung|enge|yenge)\w*)\b|बताऊ|बताएंगे|बताएँगे|बताती|बताता|पूछ|सोच|आऊ|आए|आना")
+MONTHS_HI = "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split()
+DAYS_HI = "सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार".split()
+
+
+# "A bit earlier that day". "Later" alone can mean calling back later, so a word for a little, or for a time, must be beside it.
+NEARBY = re.compile(
+    r"\b(?:make it|(?:a )?(?:bit|little)(?: bit)?|slightly|something|anything|thoda(?: sa)?) (?:(?:a )?(?:bit|little|slightly) )*"
+    r"(?:(?P<early>earlier|sooner|pehle|pahle)|(?P<late>later|baad))\b|"
+    r"(?:थोड़ा|थोड़ा|थोडा)(?: सा)? (?:(?P<early_hi>पहले|जल्दी)|(?P<late_hi>बाद|देर))")
 
 
 def _minute(moment):
@@ -37,6 +54,7 @@ class EventTurn:
     taken: tuple = ()  # the (doctor, time) that was lost in this very turn
     unmet: bool = False  # the booking is clear, but no free time fits it
     restarted: str | None = None  # what for. The visit is now for someone else, so the identity questions began again
+    asking: bool = False  # this reply ends with the question about the patient's permission, or offers staff instead
 
     @property
     def call(self):
@@ -74,12 +92,41 @@ class EventTurn:
     # -------------------------------------------------------------- hook B: after the safety screen
 
     def respond(self, words, offered, answered):
+        """The reply to a turn that memory can answer, with the answer to a question asked beside it in front."""
+        reply = self.reply(words, offered, answered)
+        if not reply or not self.natural or not self.booking() or not self.said - {"detour"}:
+            return reply
+        return " ".join([*self.beside(), reply])
+
+    def beside(self):
+        """What our own sources say about the questions asked in the same turn as a request."""
+        answers, outcomes = [], {}
+        for part in planner.parts(self.turn.text):
+            topics = self.desk.mentions(part)
+            if topics == ["parking"] and self.desk.unsupported(part, topics):  # where it is, and what we do not know
+                found, _ = self.desk.answer(self.db, self.turn, self.language, topics, "parking")
+                found, how = [*found, self.desk.PARKING_COST if self.desk.asks_cost(part) else response_builder.PLAIN[self.language]], {
+                    "parking": "not_known"}
+            else:
+                found, how = self.desk.answer(self.db, self.turn, self.language, topics, part)
+            answers += [one for one in found if one not in answers]
+            outcomes |= how
+        if outcomes:
+            self.desk.note(topics=list(outcomes)[:3], outcomes=outcomes)
+        return answers
+
+    def reply(self, words, offered, answered):
         """`answered`: the words answer the question that is open now, so its own handler must read them."""
+        if permitted := self.permission_reply(words):
+            return permitted
         if question := next((e for e in self.effects if e["kind"] == "clarify"), None):
+            self.asking = True  # one question at a time
             self.desk.note(mode="clarify")
             return self.which_relative(question["options"])
         if self.restarted:
             task = self.restarted == "book" and self.booking()
+            if task and (question := self.permission()):
+                return self.progress(task) + " " + question
             return " ".join(filter(None, [task and self.progress(task), self.desk.question(self.db, self.call)]))
         if answered:
             return None
@@ -89,9 +136,25 @@ class EventTurn:
             # A yes in words the booking rule does not accept. Clearing the offer would punish the caller for them.
             return self.desk.repeat_offer(self.db, self.call, offered)
         task = self.booking()
+        if self.natural and task and not offered and self.desk.agreed(words) and self.desk.identity(self.db, self.call) == (None, False):
+            return self.offer()  # a yes to an offer that is gone: it is made again, and needs its own yes
+        if self.natural and task and offered and not self.said - {"unsettle", "detour"} and (
+                near := NEARBY.search(self.turn.text.lower())) and not SAID_LATER.search(self.turn.text.lower()):
+            return self.nearby(bool(near["early"] or near["early_hi"]), offered)
         if not task or not self.changed():
             return None
         return self.work_on(task, offered)
+
+    def nearby(self, early, offered):
+        """The free time just before or after the offered one, on that day if there is one."""
+        doctor = self.desk.booking_state(self.db, self.call)[4]
+        if early and self.verified is not None and self.verified == self.memory["active"]:
+            found = [slot for slot in self.close_to({"doctor": doctor}, offered.date().isoformat(), "any", offered.strftime("%H:%M"))
+                     if slot["starts"] < _minute(offered)]
+            if found:
+                self.desk.drop_offer(self.db, self.call)
+                return self.offer_first(found)
+        return self.another("earlier" if early else "later", offered)
 
     def which_relative(self, options):
         if not options:
@@ -113,15 +176,24 @@ class EventTurn:
         patient, *_, booked = self.desk.booking_state(self.db, self.call)
         if closed or booked:  # closed: the caller refused the identity check, and only the caller can start it again
             return None
+        if question := self.permission():
+            return self.progress(task) + " " + question
         if stage:
             return self.progress(task) + " " + self.desk.question(self.db, self.call)
         if offered and "resume" in self.said:
             return self.desk.repeat_offer(self.db, self.call, offered)
         if patient is None or self.verified != self.memory["active"]:
             return self.identify(task)
-        reply = self.offer()
+        reply = self.offer(echo=self.new_day(task) if self.natural else "")
         self.unmet = reply is None
         return reply
+
+    def new_day(self, task):
+        """ "All right, Monday January 4." if this turn changed the day."""
+        wanted = memory_manager.wanted(task).get("day")
+        old = next((memory_manager.wanted(one).get("day") for subject in self.before["subjects"].values()
+                    for one in subject["tasks"] if one["id"] == task["id"]), None)
+        return self.pick(f"All right, {self.day_name(wanted)}. ", f"ठीक है, {self.day_name(wanted)}। ") if old and wanted not in (None, old) else ""
 
     def preferences(self, task):
         """Memory's wishes for the columns that the desk and its tests read. `forgotten` ones must not come back."""
@@ -134,20 +206,161 @@ class EventTurn:
 
     def progress(self, task):
         clinic = task and self.desk.department(self.db, memory_manager.wanted(task))
+        if clinic and self.natural:
+            return self.understood(clinic, memory_manager.wanted(task))
         if not clinic:
             return self.pick("I have your appointment request.", "मैंने अपॉइंटमेंट के लिए आपका अनुरोध समझ लिया है।")
         return self.pick(f"I have your request for {clinic[1]}.", f"{self.desk.hindi(clinic[1])} के लिए आपका अनुरोध मिला।")
+
+    def understood(self, clinic, wanted):
+        """The request as memory has it, so that the caller can correct it at once."""
+        relation = planner.RELATION[self.language].get(self.relation())
+        doctor = next((row for row in self.desk.catalogue(self.db) if row[0] == wanted.get("doctor")), None)
+        day = self.day_name(wanted.get("day"))
+        after = self.after_name(wanted.get("after_local")) or self.part_name(wanted.get("period"))
+        if self.language == "hi-IN":
+            what = ", ".join(filter(None, [relation and f"{relation} के लिए", self.desk.hindi(clinic[1]),
+                                           doctor and doctor[4], day, after]))
+            return f"ठीक है: {what}।"
+        what = " ".join(filter(None, [clinic[1], doctor and f"with {doctor[2]}", relation and f"for {relation}",
+                                      day and f"on {day}", after]))
+        return f"All right, {what}."
+
+    def day_name(self, day):
+        if not day:
+            return ""
+        day = date.fromisoformat(day)
+        return self.pick(f"{day:%A %B} {day.day}", f"{DAYS_HI[day.weekday()]}, {day.day} {MONTHS_HI[day.month - 1]}")
+
+    def part_name(self, period):
+        """Memory has one word for the afternoon and the evening."""
+        return {"morning": self.pick("in the morning", "सुबह"),
+                "afternoon": self.pick("in the afternoon or evening", "दोपहर या शाम को")}.get(period, "")
+
+    def after_name(self, after):
+        """ "after 5 PM" for 17:00, or "" for no wish."""
+        if not after or after == "any":
+            return ""
+        hour, minute = map(int, after.split(":"))
+        clock = f"{hour % 12 or 12}" + (f":{minute:02d}" if minute else "")
+        part = "सुबह" if hour < 12 else "दोपहर" if hour < 16 else "शाम" if hour < 20 else "रात"
+        return self.pick(f"after {clock} {'AM' if hour < 12 else 'PM'}", f"{part} {clock} बजे के बाद")
+
+    def thanks(self, greeting):
+        """The desk's thanks names the patient. The caller may be someone else."""
+        name = greeting.removeprefix("Thank you, ").removesuffix(".")
+        if not self.natural or self.relation() == "self" or name == greeting or not greeting.startswith("Thank you, "):
+            return greeting
+        return f"Thank you. I found {name}'s record."
 
     def identify(self, task):
         """No visit is booked for someone whose identity was not checked in this call."""
         self.desk.forget_patient(self.db, self.call)
         return self.progress(task) + " " + self.desk.begin(self.db, self.call, "book", self.turn.text)
 
+    # -------------------------------------------------------------- the patient's permission, for a visit of a relative
+
+    def permission(self):
+        """None if this caller may book for the active person. Otherwise the question to ask, or the offer of staff."""
+        if self.relation() == "self":
+            return None
+        state = self._proxies().get(self.memory["active"], {}).get("state")
+        if state == "yes":
+            return None
+        if state in ("no", "unclear"):
+            return self.not_permitted(state)
+        return self.ask_permission(state or "asked")
+
+    def _proxies(self):
+        row = self.db.execute("SELECT proxy FROM call_runtime WHERE call_id=%s", (self.call,)).fetchone()
+        return row and row[0] or {}
+
+    def _keep(self, state):
+        self.db.execute("UPDATE call_runtime SET proxy=proxy || %s WHERE call_id=%s", (
+            Jsonb({self.memory["active"]: {"state": state, "order": self.order}}), self.call))
+
+    def ask_permission(self, state="asked"):
+        """No detail of the patient is taken or looked up before the answer."""
+        self.desk.close_identity(self.db, self.call)
+        self._keep(state)
+        self.asking = True
+        who = planner.RELATION[self.language][self.relation()]
+        if state == "again":
+            return self.pick(f"I need to be sure: has {who} given you permission to make this appointment? Please say yes or no.",
+                             f"मुझे पक्का करना है: क्या {who} ने आपको यह अपॉइंटमेंट लेने की अनुमति दी है? कृपया हाँ या नहीं कहिए।")
+        return self.pick(f"Do you have {who}'s permission to make this appointment?",
+                         f"क्या {who} ने यह अपॉइंटमेंट लेने की अनुमति दी है?")
+
+    def not_permitted(self, state):
+        """Nothing is booked, and what was checked for the patient is let go. Staff can help."""
+        self.desk.forget_patient(self.db, self.call)
+        self.desk.close_identity(self.db, self.call)
+        self._keep(state)
+        self.asking = True
+        who = planner.RELATION[self.language][self.relation()]
+        return self.pick(f"I can book for {who} only with their permission. Would you like me to ask our staff to help?",
+                         f"{who} की अनुमति के बिना मैं यह अपॉइंटमेंट नहीं ले सकती। क्या मैं हमारे स्टाफ से मदद के लिए कहूँ?")
+
+    def permission_reply(self, words):
+        """The reply to an answer about permission. None if this turn has no such answer, and the caller may go on."""
+        task = self.booking()
+        if not task or self.relation() == "self" or self.desk.booking_state(self.db, self.call)[5]:
+            return None
+        now = self._proxies().get(self.memory["active"], {})
+        state, asked_last = now.get("state"), now.get("order") == self.order - 1
+        text = self.turn.text
+        if proxy.denied(text):
+            return self.settle("no")
+        if state in ("no", "unclear"):
+            if proxy.says_so(text):
+                return self.settle("yes", task)
+            if asked_last and not self.changed():
+                if self.desk.agreed(words):
+                    return self.desk.handoff(self.db, self.call, "Caller requested staff")
+                if proxy.answer(text) == "no":
+                    return self.pick("All right. No appointment was made. How else can I help you?",
+                                     "ठीक है। कोई अपॉइंटमेंट नहीं लिया गया है। मैं और क्या मदद कर सकती हूँ?")
+            return None
+        if state not in ("asked", "again"):
+            return None
+        said = proxy.answer(text)
+        if not asked_last:  # something else was said since, so this yes or no may be to that
+            return self.ask_permission(state) if said and not self.changed() else None
+        if said == "yes":
+            return self.settle("yes", task)
+        if self.changed():  # "no wait, on Monday": the change is taken, and the question asked again
+            return None
+        if said == "no":
+            return self.settle("no")
+        if proxy.WHY.search(text.lower()):
+            return self.pick("An appointment uses the patient's own details, so I ask whether they agreed. ",
+                             "अपॉइंटमेंट में मरीज़ की अपनी जानकारी लगती है, इसलिए मैं उनकी अनुमति पूछती हूँ। ") + self.ask_permission(state)
+        if answers := self.beside():
+            return " ".join([*answers, self.ask_permission(state)])
+        if text.rstrip().endswith("?") or planner.parts(text):
+            return None  # a question that others answer. `finish` asks again behind it
+        return self.ask_permission("again") if state == "asked" else self.settle("unclear")
+
+    def settle(self, answer, task=None):
+        """Record the caller's answer, and go on or offer staff."""
+        if self._proxies().get(self.memory["active"], {}).get("state") != answer:
+            self.desk.record(self.db, self.call, "proxy.answered", relation=self.relation(), answer=answer)
+        if answer != "yes":
+            return self.not_permitted(answer)
+        self._keep("yes")
+        if self.verified is not None and self.verified == self.memory["active"]:
+            return self.work_on(task, None)
+        if self.changed():
+            return self.identify(task)
+        return self.pick("Thank you. ", "धन्यवाद। ") + self.desk.begin(self.db, self.call, "book", self.turn.text)
+
     # -------------------------------------------------------------- offers
 
-    def offer(self, lead=""):
+    def offer(self, lead="", echo=""):
         """Offer the first free time that fits memory. None if memory has too little, or nothing fits."""
         task = self.booking()
+        if question := self.permission():
+            return lead + question
         wanted = memory_manager.wanted(task) if task else {}
         if not wanted.get("department") and not wanted.get("doctor"):
             return None
@@ -162,6 +375,18 @@ class EventTurn:
                                     f"{self.desk.hindi(clinic[1])} में कोई और डॉक्टर नहीं है। आप किसी डॉक्टर या दूसरे विभाग का नाम बता सकते हैं।")
         exact = True
         slots = self.free(wanted, day, period, after)
+        if not slots and day and (last := self.desk.open_until(self.db)) and date.fromisoformat(day) > last:
+            last = self.day_name(last.isoformat())
+            return lead + self.pick(f"Appointments are open only until {last}. Which day would suit you?",
+                                    f"अभी अपॉइंटमेंट केवल {last} तक खुले हैं। आपको कौन सा दिन ठीक रहेगा?")
+        if not slots and self.natural and day:
+            # Never left to the older path: it reads the words again, and knows weekdays only.
+            lead += self.nothing_free(wanted, self.day_name(day), self.after_name(after) or self.part_name(period))
+            slots = self.close_to(wanted, day, period, after)
+            if not slots:
+                self.desk.drop_offer(self.db, self.call)
+                return lead + self.pick(" Which other day would suit you?", " आपको कौन सा दूसरा दिन ठीक रहेगा?")
+            lead += self.pick(" The closest I can offer is this. ", " सबसे नज़दीकी समय यह है। ")
         if not slots and after != "any":
             exact, slots = False, self.free(wanted, day, period, "any")
         if not slots and self.refused_here(wanted):  # the waiting list of the older path could be for the refused doctor
@@ -169,7 +394,43 @@ class EventTurn:
             if not slots:  # the older path would offer the refused doctor again
                 return lead + self.pick("I cannot find a free time with the other doctors. You can name a doctor or another department.",
                                         "बाकी डॉक्टरों के पास मुझे कोई खाली समय नहीं मिला। आप किसी डॉक्टर या दूसरे विभाग का नाम बता सकते हैं।")
-        return self.offer_first(slots, lead, exact)
+        return self.offer_first(slots, lead or echo, exact)
+
+    def nothing_free(self, wanted, day, part):
+        """Only what was searched: one doctor, the doctors who were not refused, or the department."""
+        clinic = self.desk.department(self.db, wanted)
+        on, at = f"{day} {part}".strip(), f"{day} को {part}".strip()
+        if wanted.get("doctor"):
+            said = self.pick(f"{clinic[2]} has no free time on {on}.", f"{at} {clinic[4]} के पास कोई खाली समय नहीं है।")
+        elif self.refused_here(wanted):
+            said = self.pick(f"The other doctors have no free time on {on}.", f"{at} बाकी डॉक्टरों के पास कोई खाली समय नहीं है।")
+        else:
+            said = self.pick(f"There is no free time in {clinic[1]} on {on}.",
+                             f"{at} {self.desk.hindi(clinic[1])} में कोई खाली समय नहीं है।")
+        return said
+
+    def close_to(self, wanted, day, period, after):
+        """The nearest free times: on that day before the wished hour or in its other half, else as wished on a later day,
+        else at any time on a later day. Never on an earlier day."""
+        if period == "morning" and after == "any" and (found := self.free(wanted, day, "any", "any")):
+            return found
+        wished, last = after, self.desk.open_until(self.db)
+        if period == "afternoon" and after == "any":
+            after = "12:00"
+        for hour in range(int(after[:2]) - (after.endswith(":00")), 7, -1) if after != "any" else ():
+            if found := [slot for slot in self.free(wanted, day, "any", f"{hour:02d}:00") if slot["starts"] < f"{day}T{after}"]:
+                while later := [slot for slot in self.free(wanted, day, "any", (
+                        datetime.fromisoformat(found[-1]["starts"]) + timedelta(minutes=1)).strftime("%H:%M"))
+                                if slot["starts"] < f"{day}T{after}"]:
+                    found = later
+                return found[::-1]
+        later = [(date.fromisoformat(day) + timedelta(days=ahead)).isoformat()
+                 for ahead in range(1, min((last - date.fromisoformat(day)).days, 30) + 1)] if last else []
+        for part, hour in dict.fromkeys(((period, wished), ("any", "any"))):
+            for one in later:
+                if found := self.free(wanted, one, part, hour):
+                    return found
+        return []
 
     def nobody_left(self, wanted):
         """Did the caller refuse every doctor of the department?"""
@@ -365,6 +626,9 @@ class EventTurn:
 
     def before_booking(self, offered):
         """None if this yes may book the offered time. Otherwise what to say instead, and nothing is written."""
+        if question := self.permission():
+            self.desk.drop_offer(self.db, self.call)  # the yes to come is about the permission, not about this time
+            return question
         reason = self.refusal("book")
         if reason is None:
             return None
@@ -395,9 +659,22 @@ class EventTurn:
 
     def finish(self, reply, previous):
         """Never the same question in the same words twice in a row, and never an identity check that began again unasked."""
-        if self.restarted and reply and not reply.endswith(self.desk.NUMBER_ENDS) and not self.desk.with_staff(self.db, self.call):
-            reply = f"{reply} {self.desk.question(self.db, self.call)}"
+        if reply and not self.asking and not self.desk.with_staff(self.db, self.call):
+            if self.permission_open():
+                reply = f"{reply} {self.ask_permission(self._proxies()[self.memory['active']]['state'])}"
+            elif self.restarted and not reply.endswith(self.desk.NUMBER_ENDS):
+                reply = f"{reply} {self.desk.question(self.db, self.call)}"
         return planner.vary(reply, previous, self.language)
+
+
+    def permission_open(self):
+        """Was the question about permission the last thing asked, and has something else just been answered instead?"""
+        now = self._proxies().get(self.memory["active"], {})
+        if self.relation() == "self" or not self.booking() or (now.get("state"), now.get("order")) not in (
+                ("asked", self.order - 1), ("again", self.order - 1)):
+            return False
+        self.language = self.db.execute("SELECT language FROM calls WHERE id=%s", (self.call,)).fetchone()[0]
+        return True
 
 
 # A goal of memory -> what the desk's identity questions are for.
@@ -428,6 +705,34 @@ def _with_doctor(db, turn, desk, before, proposals, today):
     return proposals
 
 
+def _natural(turn, before, proposals):
+    """What a turn means beyond its single wishes, for calls with natural replies."""
+    from reception import extract
+    kinds = {p["kind"] for p in proposals}
+    if kinds & {"start", "prefer", "forget", "subject"}:
+        # The question beside a request is answered in the same reply (`EventTurn.beside`), so nothing is left waiting for it.
+        proposals = [p for p in proposals if p["kind"] != "detour"]
+    subject = before["subjects"][before["active"]]
+    task = next((t for t in reversed(subject["tasks"]) if t["status"] in ("pending", "suspended") and t["goal"] == "book"), None)
+    if not task:
+        return proposals
+    wanted, named = memory_manager.wanted(task), {p["key"]: p.get("value") for p in proposals if p["kind"] in ("prefer", "forget")}
+    late = lambda clock: bool(clock) and clock != "any" and clock >= "12:00"
+    if named.get("period") == "morning" and "after_local" not in named and late(wanted.get("after_local")):
+        proposals = [*proposals, {"kind": "forget", "key": "after_local"}]
+    if late(named.get("after_local")) and "period" not in named and wanted.get("period") == "morning":
+        proposals = [*proposals, {"kind": "forget", "key": "period"}]
+    moved = [p["relation"] for p in proposals if p["kind"] == "subject"]
+    has_own = any(t["goal"] == "book" and t["preferences"] and t["status"] not in memory_manager.FINISHED
+                  for other in before["subjects"].values() if moved and other["relation"] == moved[-1] for t in other["tasks"])
+    if moved and moved[-1] != subject["relation"] and not has_own and extract.denies(turn.text, subject["relation"]):
+        # "For my father, not my mother": it was his request all along, with everything wished for it.
+        if not any(p["kind"] == "start" for p in proposals):
+            proposals = [*proposals, {"kind": "start", "goal": "book"}]
+        proposals = [*proposals, *({"kind": "prefer", "key": key, "value": value} for key, value in wanted.items() if key not in named)]
+    return proposals
+
+
 def listen(db, turn, language, at, desk, own_answer):
     """Hook A: read the turn's words into memory before anything answers them. None if this is not an event call.
 
@@ -442,6 +747,7 @@ def listen(db, turn, language, at, desk, own_answer):
     order = known["order"] if known else len(runtime["turns"]) + 1
     own_answer = own_answer()
     proposals = [] if own_answer else orchestrator.read(db, turn.text, language, at, before)
+    from reception import extract
     asked, owners = (None, []) if own_answer else desk.record_of(turn.text)
     if owners == ["them"]:  # the relative of this turn or this call
         named = [p["relation"] for p in proposals if p["kind"] == "subject"] or [
@@ -450,10 +756,18 @@ def listen(db, turn, language, at, desk, own_answer):
     if len(owners) == 1:  # "my mother's report": her details are needed first, and are kept as hers
         proposals = [{"kind": "subject", "relation": owners[0]}, *(p for p in proposals if p["kind"] not in ("subject", "reference"))]
     proposals = _with_doctor(db, turn, desk, before, proposals, at.astimezone(orchestrator.ZoneInfo("Asia/Kolkata")).date())
+    if natural:
+        proposals = _natural(turn, before, proposals)
+    if desk.identity(db, turn.call_id)[0] in ("dob", "new_dob") and extract.birthday_like(turn.text):
+        proposals = [p for p in proposals if p.get("key") != "day"]
     memory, effects = memory_manager.merge(before, order, proposals)
     if len(owners) > 1:
         effects = [*effects, {"kind": "clarify", "options": owners}]
     memory_manager.save(db, turn.call_id, memory)
+    if any(p["kind"] == "subject" and p["relation"] == "relative" for p in proposals):
+        # Memory has one "relative", which can be any of them: an answer for one does not hold for the next.
+        db.execute("UPDATE call_runtime SET proxy=proxy - %s WHERE call_id=%s AND proxy->%s->>'state'='yes'",
+                   (memory["active"], turn.call_id, memory["active"]))
     heard = EventTurn(db, turn, desk, language, at, natural, order, before, memory, effects,
                       frozenset(p["kind"] for p in proposals))
     verified = heard.verified

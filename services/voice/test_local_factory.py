@@ -61,6 +61,70 @@ class PreloadedModelTests(unittest.TestCase):
         self.assertEqual(decoder.model.decode_stream.call_count, 2)
         english.transcribe.assert_not_called()
 
+    def test_english_stops_when_only_silence_is_left(self):
+        import numpy as np
+        from livekit import rtc
+        from local_speech import LocalRecognizer
+        def recording(*parts):   # (seconds, loudness)
+            sound = np.concatenate([np.sin(np.arange(int(s*16000))*.1)*level for s, level in parts]).astype("<i2")
+            return rtc.AudioFrame(sound.tobytes(), 16000, 1, len(sound))
+        def heard(frame, end=3.0):
+            asked = []
+            def segments():
+                for text, stop in (("Is parking free?", end), ("Thank you for watching.", 3.6)):
+                    asked.append(text)
+                    yield mock.Mock(no_speech_prob=.1, text=text, end=stop, words=[mock.Mock(probability=.9)])
+            model = mock.Mock()
+            model.transcribe.return_value = (segments(), mock.Mock(language="en"))
+            text = LocalRecognizer("en-IN", {"en": model}).decode(frame).text
+            return text, len(asked), model.transcribe.call_args.kwargs
+        # Nothing but silence or faint room noise after the last word: the decoder is not asked for more.
+        for level in (0, 20):
+            text, asked, options = heard(recording((.5, level), (2.5, 8000), (.7, level)))
+            self.assertEqual((text, asked), ("Is parking free?", 1))
+            self.assertGreaterEqual(options["max_new_tokens"], 50)
+        # Anything louder after it, also a quieter second sentence, is still read.
+        for level in (8000, 1500):
+            _, asked, _ = heard(recording((.5, 0), (2.5, 8000), (.4, 0), (.6, level), (.3, 0)))
+            self.assertEqual(asked, 2)
+        # A word that ends later than the decoder says is not silence.
+        self.assertEqual(heard(recording((.5, 0), (2.5, 8000), (.7, 0)), end=2.0)[1], 2)
+
+    def test_a_quieter_part_is_read_on_its_own_and_can_never_agree(self):
+        import numpy as np
+        from livekit import rtc
+        import local_speech
+        sound = (np.sin(np.arange(4*16000)*.1)*8000).astype("<i2")
+        frame = rtc.AudioFrame(sound.tobytes(), 16000, 1, len(sound))
+        def heard(first, quiet, start=2.5, end=3.5, words=((.4, 1.6),), secondary=False):
+            model = mock.Mock()
+            said = lambda text, times: ([mock.Mock(no_speech_prob=.1, text=text, end=times[-1][1], words=[
+                mock.Mock(probability=.9, start=s, end=e) for s, e in times])] if text else [], mock.Mock(language="en"))
+            model.transcribe.side_effect = [said(first, words), said(quiet, ((.3, 1.),))]
+            with mock.patch.object(local_speech, "quiet_parts", return_value=[(start, end, np.zeros(16000, np.float32))]):
+                return local_speech.LocalRecognizer("en-IN", {"en": model}).decode(frame, secondary=secondary).text
+        self.assertEqual(heard("I need an appointment.", "I can't breathe."), "I need an appointment. I can't breathe.")
+        self.assertEqual(heard("Yes, confirm.", "Wait, don't book."), "Yes, confirm. Wait, don't book.")
+        self.assertEqual(heard("Yes, confirm.", "I can't breathe.", start=0., end=.35), "I can't breathe. Yes, confirm.")
+        # What was already read is not read twice, and the background pass reads nothing more.
+        self.assertEqual(heard("Is parking free? Thanks.", "Thanks.", words=((.4, 1.6), (2.6, 3.2))), "Is parking free? Thanks.")
+        self.assertEqual(heard("Is parking free?", "Thanks.", secondary=True), "Is parking free?")
+        # Someone in the background cannot agree for the caller.
+        for quiet in ("Yes.", "Yes, confirm.", "Okay, book it."):
+            self.assertEqual(heard("Is parking free?", quiet), "Is parking free?")
+        # A yes with something unreadable behind it is no yes. Any other words are kept.
+        for first in ("Yes, confirm.", "Okay.", "Yes please, book it."):
+            self.assertEqual(heard(first, ""), "")
+        self.assertEqual(heard("I can't breathe.", ""), "I can't breathe.")
+
+    def test_quiet_parts_need_a_voice(self):
+        import numpy as np
+        from local_speech import quiet_parts
+        rng = np.random.default_rng(1)
+        for sound in (np.zeros(32000), rng.uniform(-.002, .002, 48000), np.zeros(100),
+                      np.concatenate([np.sin(np.arange(32000)*.1)*.3, rng.uniform(-.002, .002, 16000)])):
+            self.assertEqual(quiet_parts(sound.astype(np.float32)), [])
+
     def test_private_window_is_opt_in_and_keeps_all_samples_and_search(self):
         from livekit import rtc
         from local_speech import LocalRecognizer, PRIVATE_FRAMES

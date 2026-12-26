@@ -241,8 +241,8 @@ LANGUAGE = re.compile(
     r"(?:(?:(?:can|could|would) (?:you|we) (?:please )?)?"
     r"(?:speak|talk|respond|continue|switch|say that|tell me)(?: to me)? (?:in |to )?|"
     r"i (?:prefer|would prefer) |in )?"
-    r"(?P<lang>hindi|english|हिंदी|हिन्दी|इंग्लिश|इंग्लिश्|अंग्रेज़ी|अंग्रेजी)"
-    r"(?: (?:mein|me|main|में|मे)(?: (?:baat |बात )?(?:bolo|boliye|batao|bol|karo|kijiye|"
+    r"(?P<lang>hindi|english|हि[नं्द]*द[ीि]|इंग्लिश|इंग्लिश्|अंग्रेज़ी|अंग्रेजी)"
+    r"(?: (?:mein|me|main|में|मे)(?: (?:baat |बात )?(?:bolo|boliye|batao|bataiye|bataye|bataiyega|bol|karo|karen|karein|kijiye|"
     r"बोलो|बोलें|बोलिए|बोलिये|बताओ|बताइए|करो|करिए|करें|कीजिए))?)?"
     r"(?: please| प्लीज| प्लीज़)?")
 
@@ -251,7 +251,43 @@ def language_request(text):
     match = LANGUAGE.fullmatch(text)
     if not match or text == match["lang"]:
         return None
-    return "hi-IN" if match["lang"] in ("hindi", "हिंदी", "हिन्दी") else "en-IN"
+    return "hi-IN" if match["lang"].startswith(("hindi", "हि")) else "en-IN"
+
+
+CLAUSE = re.compile(r"[.,;!?।\n]+|\s(?=(?:and|aur|और)\s)")
+
+
+# Only a request to the desk to speak a language. "She speaks Hindi" and "the form in Hindi" ask for something else.
+_LANG = r"(?P<{0}>hindi|english|हि[नं्द]*द[ीि]|इंग्लिश|अंग्रेज़ी|अंग्रेजी)"
+_TELL = (r"(?:mein|me|main|में|मे) (?:baat |बात )?(?:bolo|boliye|boliyega|batao|bataiye|bataye|bataiyega|karo|kijiye|karein|karen|samjhaiye|"
+         r"बोलो|बोलिए|बोलिये|बोलें|बताओ|बता(?:[इईए][यएईेिीँं]{0,2}|(?! (?:दिय|दिए|दी(?!ज)|चुक|रह|सक)))|करो|करें|करिए|कीजिए|कीजिये|समझाइए)(?: (?:please|प्लीज़|प्लीज))?")
+ASKS_LANGUAGE = re.compile(
+    r"(?:(?:please|can you|could you|would you|can we|could we|let's|i want to|i'd like to) )*"
+    r"(?:speak|talk|respond|reply|answer|continue|switch|tell me|explain|say (?:it|that)|do this)(?: (?:to me|with me|this|it|now))? (?:in |to |(?<=speak )|(?<=talk ))"
+    + _LANG.format("a") + r"(?: (?:please|now|from now on))*|in " + _LANG.format("b") + r"(?: please)?|"
+    r"(?:(?:please|ab|aap|mujhe|mujhse|कृपया|प्लीज़|प्लीज|अब|आप|मुझे|मुझसे) )*" + _LANG.format("c") + " " + _TELL)
+# The same without a stop before it, because speech recognition can leave the stop out.
+ENDS_WITH_LANGUAGE = re.compile(r"\s(?:(?:and|aur|और) )?(?:(?:please |can you |could you )+(?:speak|talk|reply|continue) (?:in )?" + _LANG.format("a") + r"(?: please)?|"
+                                + _LANG.format("b") + " " + _TELL + r")$")
+STARTS_WITH_LANGUAGE = re.compile(_LANG.format("a") + " " + _TELL + r"\s")
+
+
+def split_language(piece):
+    """(the language that one clause asks for or None, what else the clause says)."""
+    words = " ".join(piece.lower().replace("’", "'").split()).strip(" .,?!।")
+    bare = re.sub(r"^(?:(?:and|aur|और|also) )+", "", words)
+    for match, rest in ((ASKS_LANGUAGE.fullmatch(bare), lambda m: ""), (ENDS_WITH_LANGUAGE.search(words), lambda m: words[:m.start()]),
+                        (STARTS_WITH_LANGUAGE.match(words), lambda m: words[m.end():])):
+        if match and not re.search(r"(?:^|\s)(?:jo|ki|se|जो|कि|से)$", rest(match)):  # "a doctor jo Hindi mein baat karein"
+            name = next(filter(None, match.groupdict().values()))
+            return "hi-IN" if name.startswith(("hindi", "हि")) else "en-IN", rest(match)
+    return None, piece
+
+
+def language_in(text):
+    """The language asked for in any clause of a turn. The last request counts."""
+    return next(filter(None, (split_language(piece)[0] for piece in reversed(CLAUSE.split(text)) if piece)), None)
+
 
 PAUSE = re.compile(
     r"(?:please )?(?:(?:can you |could you )?(?:give me |wait |hold on |just )?"

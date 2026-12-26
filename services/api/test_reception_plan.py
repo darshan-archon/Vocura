@@ -45,6 +45,8 @@ class PlanCase(EventCase):
     def at(self, stage, language="en-IN", first="Book an appointment with Dr Rao"):
         self.begin(language, known=stage not in ("name", "confirm_name", "new_dob"))
         self.say(first)
+        if "permission" in self.last:
+            self.say("yes")
         steps = {"phone": [], "confirm_phone": [0], "dob": [0, 1], "offer": [0, 1, 2], "name": [0, 1],
                  "confirm_name": [0, 1, 3], "new_dob": [0, 1, 3, 1]}[stage]
         for step in steps:
