@@ -276,6 +276,199 @@
           "passage": "Taxis and autos can drop you at the main lobby entrance. The hospital address is in your appointment confirmation SMS."
         }
       ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-SERVICES-en",
+      "title": "Hospital Guide: Services and Everyday Questions",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "en",
+      "category": "visit",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
+      "scope": "Outpatient front office",
+      "effective_date": "2026-01-01",
+      "sections": [
+        {
+          "heading": "Visitor WiFi",
+          "fact_key": "wifi",
+          "search_terms": "wifi internet password वाईफाई इंटरनेट पासवर्ड",
+          "passage": "Free visitor WiFi is available in the waiting areas. The help desk in the main lobby can give you the password."
+        },
+        {
+          "heading": "Help desk",
+          "fact_key": "help_desk",
+          "search_terms": "help desk information counter enquiry हेल्प डेस्क पूछताछ सहायता केंद्र",
+          "passage": "The help desk is in the main lobby and is open every day from 8 a.m. to 8 p.m."
+        },
+        {
+          "heading": "Lost property",
+          "fact_key": "lost_property",
+          "search_terms": "lost found left behind property umbrella bag खोया सामान छूट",
+          "passage": "Lost items are kept for 30 days at the security desk beside the main entrance. Please bring a photo ID to collect one."
+        },
+        {
+          "heading": "Luggage",
+          "fact_key": "luggage",
+          "search_terms": "luggage locker cloakroom bags leave सामान लॉकर बैग",
+          "passage": "Small bags can be left at the security desk beside the main entrance during a visit. Please keep money and valuables with you."
+        },
+        {
+          "heading": "Phone charging",
+          "fact_key": "phone_charging",
+          "search_terms": "phone charging charger point फोन चार्ज चार्जिंग",
+          "passage": "There are free phone charging points in the main lobby waiting area."
+        },
+        {
+          "heading": "Baby care room",
+          "fact_key": "baby_room",
+          "search_terms": "baby feeding nursing changing room शिशु दूध कमरा",
+          "passage": "A private baby feeding and changing room is on the ground floor beside the main lobby toilets."
+        },
+        {
+          "heading": "Laboratory hours",
+          "fact_key": "lab_hours",
+          "search_terms": "laboratory lab blood sample counter hours open लैब प्रयोगशाला सैंपल समय",
+          "passage": "The sample collection counter is on the ground floor of Block B. It is open Monday to Saturday from 7 a.m. to 7 p.m."
+        },
+        {
+          "heading": "Home sample collection",
+          "fact_key": "home_collection",
+          "search_terms": "home sample blood collection घर सैंपल खून",
+          "passage": "Home sample collection is available within 10 kilometres of the hospital from 7 to 11 a.m. It costs 150 rupees and is arranged at the laboratory counter."
+        },
+        {
+          "heading": "X-ray and ultrasound",
+          "fact_key": "imaging",
+          "search_terms": "xray x ray ultrasound sonography scan radiology एक्स रे अल्ट्रासाउंड सोनोग्राफी",
+          "passage": "X-ray and ultrasound are on the ground floor of Block B, open Monday to Saturday from 8 a.m. to 6 p.m. A doctor's request form is needed."
+        },
+        {
+          "heading": "Blood bank",
+          "fact_key": "blood_bank",
+          "search_terms": "blood bank donate donation donor रक्तदान ब्लड बैंक",
+          "passage": "The blood bank is on the first floor of Block C. Donors can ask there on any weekday from 9 a.m. to 4 p.m."
+        },
+        {
+          "heading": "Vaccination clinic",
+          "fact_key": "vaccination",
+          "search_terms": "vaccination vaccine immunisation clinic टीका टीकाकरण",
+          "passage": "The vaccination clinic is on the ground floor of Block A, open Monday to Friday from 10 a.m. to 1 p.m. Bring any earlier vaccination card."
+        },
+        {
+          "heading": "Health check-up packages",
+          "fact_key": "health_checkup",
+          "search_terms": "health checkup package full body preventive हेल्थ चेकअप पैकेज",
+          "passage": "Health check-up packages are arranged at the help desk in the main lobby. The desk has the current list and prices."
+        },
+        {
+          "heading": "Rooms for admitted patients",
+          "fact_key": "room_types",
+          "search_terms": "room types private shared general ward bed कमरा वार्ड निजी",
+          "passage": "Admitted patients can ask for a general ward, a shared room or a private room. The admission desk has the current prices and free beds."
+        },
+        {
+          "heading": "Being admitted",
+          "fact_key": "admission",
+          "search_terms": "admission admitted papers desk letter भर्ती कागज",
+          "passage": "For a planned admission, go to the admission desk in the main lobby with the doctor's admission letter, a photo ID and any insurance card."
+        },
+        {
+          "heading": "Staying with a patient",
+          "fact_key": "attendant_stay",
+          "search_terms": "attendant stay overnight night family pass साथ रुकना रात अटेंडेंट",
+          "passage": "One attendant may stay overnight with an admitted patient. The ward desk gives an attendant pass."
+        },
+        {
+          "heading": "Going home after admission",
+          "fact_key": "discharge",
+          "search_terms": "discharge process summary home छुट्टी डिस्चार्ज प्रक्रिया",
+          "passage": "After the doctor approves discharge, the ward prepares a summary and the billing counter closes the bill. This usually takes about three hours."
+        },
+        {
+          "heading": "Refunds",
+          "fact_key": "refunds",
+          "search_terms": "refund money back return receipt रिफंड पैसे वापस",
+          "passage": "Refund requests are handled at the billing counter. Bring the receipt. Approved refunds go back the way you paid."
+        },
+        {
+          "heading": "Copy of a receipt",
+          "fact_key": "duplicate_receipt",
+          "search_terms": "duplicate copy lost receipt bill रसीद कॉपी डुप्लीकेट",
+          "passage": "The billing counter can print a copy of a receipt free of charge after checking your visit reference and photo ID."
+        },
+        {
+          "heading": "Government health schemes",
+          "fact_key": "government_schemes",
+          "search_terms": "government scheme card ayushman सरकारी योजना आयुष्मान",
+          "passage": "The insurance desk beside the billing counter can check whether a government health scheme card is accepted here. Bring the card and a photo ID."
+        },
+        {
+          "heading": "Copies of medical records",
+          "fact_key": "records_copy",
+          "search_terms": "copy medical records file old office मेडिकल रिकॉर्ड फाइल कॉपी",
+          "passage": "Ask for copies of medical records at the records office on the ground floor of Block A. A photo ID and a signed request from the patient are needed."
+        },
+        {
+          "heading": "Medical certificates",
+          "fact_key": "medical_certificate",
+          "search_terms": "medical fitness sick leave certificate मेडिकल सर्टिफिकेट प्रमाण पत्र",
+          "passage": "Only a doctor can decide on a medical certificate, during a visit. Reception cannot issue one by phone."
+        },
+        {
+          "heading": "Feedback and complaints",
+          "fact_key": "feedback",
+          "search_terms": "feedback complaint suggestion desk शिकायत सुझाव",
+          "passage": "You can give feedback or make a complaint at the help desk in the main lobby. You can also ask to speak with staff on this call."
+        },
+        {
+          "heading": "Online consultations",
+          "fact_key": "online_consultation",
+          "search_terms": "online video consultation telemedicine ऑनलाइन वीडियो परामर्श",
+          "passage": "Online and video consultations are not offered. All outpatient appointments are at the hospital."
+        },
+        {
+          "heading": "Coming without an appointment",
+          "fact_key": "walk_in",
+          "search_terms": "walk in without appointment directly बिना अपॉइंटमेंट सीधे",
+          "passage": "You can come without an appointment, but patients with one are seen first. Outpatient reception will tell you whether a doctor has time that day."
+        },
+        {
+          "heading": "Arriving late",
+          "fact_key": "late_arrival",
+          "search_terms": "late arrive delay traffic देर लेट पहुँचना",
+          "passage": "If you are running late, tell outpatient reception when you arrive. They will see whether the doctor can still see you or offer another time."
+        },
+        {
+          "heading": "Missing an appointment",
+          "fact_key": "missed_visit",
+          "search_terms": "missed miss appointment no show छूट अपॉइंटमेंट",
+          "passage": "If you miss an appointment, call again to book a new time. There is no charge for a missed visit."
+        },
+        {
+          "heading": "Waiting on the day",
+          "fact_key": "queue",
+          "search_terms": "queue wait waiting token turn screen बारी इंतज़ार टोकन",
+          "passage": "After check-in, your turn is shown on the screen in the waiting area. Doctors sometimes run late, so waiting times can change."
+        },
+        {
+          "heading": "Public holidays",
+          "fact_key": "public_holidays",
+          "search_terms": "public national holiday closed open festival छुट्टी त्योहार बंद",
+          "passage": "Outpatient clinics are closed on national holidays. The pharmacy and emergency care stay open."
+        },
+        {
+          "heading": "Smoking",
+          "fact_key": "smoking",
+          "search_terms": "smoking smoke cigarette tobacco area धूम्रपान सिगरेट",
+          "passage": "Smoking and tobacco are not allowed anywhere on the hospital grounds."
+        },
+        {
+          "heading": "Photos and video",
+          "fact_key": "photography",
+          "search_terms": "photo photography video camera record फोटो वीडियो कैमरा",
+          "passage": "Please do not take photos or videos in clinics or wards. It protects the privacy of other patients."
+        }
+      ]
     }
   ]
 }

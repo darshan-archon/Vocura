@@ -17,6 +17,13 @@ PUBLIC = frozenset("""parking accessibility lifts directions facilities pharmacy
 visiting_hours opd_hours companions documents arrival check_in consultation_fee payment_methods
 insurance registration registration_policy booking_policy cancellation_policy followup_papers
 referral_papers report_collection billing_process""".split())
+# Everyday services (HOSP-GUIDE-SERVICES). Found by the caller's own words in MORE_TERMS only. The small local model never sees
+# these names: a longer list makes it slower and it starts to guess.
+SERVICES = frozenset("""wifi help_desk lost_property luggage phone_charging baby_room lab_hours home_collection
+imaging blood_bank vaccination health_checkup room_types admission attendant_stay discharge
+refunds duplicate_receipt government_schemes records_copy medical_certificate feedback online_consultation walk_in
+late_arrival missed_visit queue public_holidays smoking photography""".split())
+PUBLIC |= SERVICES
 ACTS = frozenset("""why next help decline anonymous pause decide frustrated family type
 departments offtopic unknown person alternatives explain progress guide orient recap""".lower().split())
 MODELS = {"qwen3.5:4b", "qwen2.5:3b"}
@@ -38,7 +45,7 @@ def index(db, language, text, recent):
     terms = {t for t in re.findall(r"[a-zऀ-ॿ]+", text.lower()) if len(t) > 2} - STOP
     rows = db.execute(f"""SELECT fact_key, heading FROM knowledge_sections s
             WHERE fact_key=ANY(%s) AND {knowledge.ELIGIBLE} ORDER BY 1""",
-            (sorted(PUBLIC), lang)).fetchall()
+            (sorted(PUBLIC - SERVICES), lang)).fetchall()
     # "Is there a bus stop?" introduces a new object. The existential
     # "there" must not resurrect an unrelated previous source.
     previous = (set(recent[-1]) if recent and RELATED_TO_LAST.fullmatch(surface(text)) else set())
@@ -49,7 +56,7 @@ def index(db, language, text, recent):
         tokens = set(re.findall(r"[a-zऀ-ॿ]+", heading.lower())) | set(key.split("_"))
         if (tokens | RELATED.get(key, set())) & terms:
             matches.add(key)
-    return sorted(matches.intersection(k for k, _ in rows))
+    return sorted(matches.intersection({k for k, _ in rows} | SERVICES))
 
 
 STOP = set("""the this that with your you what how where there when any can about for and hospital appointment
@@ -264,6 +271,39 @@ TERMS = {
     "visiting_hours": r"visit(?:ing|or) (?:times?|hours)|मिलने का समय",
     "opd_hours": r"opd (?:hours|times?|timings?)|ओपीडी का समय",
 }
+MORE_TERMS = {
+    "wifi": r"wi ?fi|internet|वाई ?फ़?फ?ाई|इंटरनेट",
+    "help_desk": r"(?:help|information|enquiry|inquiry) (?:desk|counter)|हेल्प ?डेस्क|पूछताछ (?:काउंटर|केंद्र)",
+    "lost_property": r"lost (?:property|and found|items?)|(?:lost|left behind|forgot) my (?:bag|umbrella|wallet|purse|phone|keys|glasses|jacket)|(?:saman|samaan|bag) (?:kho|chhoot|chhut|choot)\w*|(?:सामान|बैग|पर्स|छाता) (?:खो|छूट|गुम)\S*",
+    "luggage": r"luggage|cloak ?room|lockers?|(?:leave|keep|store) (?:my|our) (?:bags?|suitcase)|saman (?:kahan|kaha) rakh\w*|सामान (?:कहाँ|कहां) रख\S*|लॉकर",
+    "phone_charging": r"charging (?:points?|stations?|sockets?)|charge my (?:phone|mobile)|(?:phone|mobile) charge|(?:फ़ोन|फोन|मोबाइल) चार्ज\S*|चार्जिंग",
+    "baby_room": r"(?:baby|nursing|feeding|breastfeeding|diaper|nappy) (?:care |feeding |changing |change )?room|(?:feed|change) (?:my|the) baby|शिशु (?:कक्ष|देखभाल)|दूध पिलाने (?:की|का|के लिए) (?:जगह|कमरा)",
+    "lab_hours": r"(?:lab|laboratory|sample (?:collection )?counter) (?:hours|timings?|time|open|kab|kahan|kidhar)\w*|(?:where|when) (?:is|does) the (?:lab|laboratory)|(?:lab|लैब) (?:kab|kahan|कब|कहाँ|कहां|का समय)|(?:where|when) (?:do|can) (?:i|we) give (?:my |a |the )?(?:blood )?sample",
+    "home_collection": r"home (?:sample|blood|collection)(?: collection)?|(?:sample|blood)\w* (?:from|at) home|ghar (?:se|par|pe) (?:blood |khoon |sample)\w*|घर (?:से|पर) (?:खून|ब्लड|सैंपल)",
+    "imaging": r"(?:where|when|kahan|kab|do you (?:do|have)|is there)\b.{0,25}\b(?:x ?rays?|ultrasounds?|sonography|radiology)|(?:x ?ray|ultrasound|sonography|radiology) (?:room|department|timings?|hours|kahan|kab|hota|hoti)\w*|(?:एक्स ?रे|अल्ट्रासाउंड|सोनोग्राफी) (?:कहाँ|कहां|कब|होता|होती|का समय)",
+    "blood_bank": r"blood (?:bank|donation)|donate blood|ब्लड बैंक|रक्त ?(?:दान|कोष)|khoon dena",
+    "vaccination": r"(?:vaccin\w+|immuni[sz]ation) (?:clinic|centre|center|counter|timings?|hours|card)|(?:where|when)\b.{0,25}\bvaccin\w+|tee?kakaran|टीकाकरण|टीका (?:कहाँ|कहां|कब) \S+",
+    "health_checkup": r"(?:health|check ?up|full body)(?: check ?up)? packages?|(?:हेल्थ|चेकअप|फुल बॉडी)(?: चेकअप)? पैकेज",
+    "room_types": r"(?:private|shared|single|deluxe|types? of|kinds? of) rooms?|room (?:types?|charges|rent)|(?:प्राइवेट|निजी) (?:कमर\S+|रूम)|जनरल वार्ड",
+    "admission": r"admission (?:desk|counter|process|procedure|papers|documents|form)|(?:papers|documents) (?:for|to) (?:the |an )?(?:admission|be admitted)|bharti (?:hone|ke liye|ka|ki)\b.{0,20}|भर्ती (?:डेस्क|काउंटर|की प्रक्रिया|के कागज\S*|के लिए क्या)",
+    "attendant_stay": r"(?:stay|sleep) (?:overnight|the night|at night|with (?:the |an? |my )?(?:admitted )?patient)|attendants?(?: pass)?|raat (?:ko|mein|me) (?:ruk|reh)\w*|रात (?:को|में) (?:रुक|रह)\S*|अटेंडेंट",
+    "discharge": r"discharge (?:process|procedure|time|summary|papers)|how long does (?:the )?discharge|डिस्चार्ज (?:की|में|का|कैसे|कब) \S+|अस्पताल से छुट्टी (?:की|में|का|कैसे) \S+",
+    "refunds": r"refunds?|money back|paise? wapas|(?:रिफंड|रिफ़ंड)|पैसे (?:वापस|वापिस)",
+    "duplicate_receipt": r"(?:duplicate|copy of (?:the |my |a )?|lost my |another )(?: )?(?:receipt|bill)|(?:रसीद|बिल) (?:की (?:कॉपी|कापी)|खो)\S*|डुप्लीकेट (?:रसीद|बिल)",
+    "government_schemes": r"(?:government|govt|sarkari) (?:health )?(?:schemes?|cards?|yojana)|ayushman\w*|आयुष्मान|सरकारी (?:स्वास्थ्य )?(?:योजना\S*|कार्ड)",
+    "records_copy": r"records? (?:office|room|department)|cop(?:y|ies) of (?:my |the |our )?(?:medical |old |patient )?(?:records?|files?)|(?:मेडिकल )?(?:रिकॉर्ड|फ़ाइल|फाइल) की (?:कॉपी|कापी)",
+    "medical_certificate": r"(?:medical|fitness|sick|sick leave) certificates?|(?:मेडिकल|फिटनेस) (?:सर्टिफिकेट|सर्टिफ़िकेट|प्रमाण ?पत्र)",
+    "feedback": r"(?:where|how) (?:do|can|should|would) (?:i|we) (?:\w+ ){1,2}(?:a )?(?:complaint|complain|feedback)|feedback (?:form|box|desk)|(?:shikayat|शिकायत) (?:kahan|kaise|कहाँ|कहां|कैसे) \S+",
+    "online_consultation": r"(?:online|video|virtual|tele ?phone) (?:consultations?|consult|appointments?|visits?|calls? with (?:the |a )?doctor)|telemedicine|(?:ऑनलाइन|वीडियो) (?:परामर्श|कंसल्टेशन|कंसल्ट|अपॉइंटमेंट)",
+    "walk_in": r"walk ?ins?|(?:come|visit|see (?:a|the) doctor) without (?:an? |any )?appointment|bina appointment (?:ke )?\w+|बिना अपॉइंटमेंट",
+    "late_arrival": r"(?:what if|if) (?:i|we) (?:am|are|m|re|get|come|arrive|reach|run|running)\b.{0,12}\blate|(?:running|arrive|come|be) late|(?:late|der) (?:ho (?:gaya|gayi|jaye|jaun|gaye)|se (?:aaya|aaye|aaun|pahunch\w*))|(?:देर|लेट) (?:हो (?:गया|गई|गयी|जाए|जाऊँ|जाऊं)|से (?:आ|पहुँच|पहुंच)\S*)",
+    "missed_visit": r"(?:what (?:if|happens if)|if) (?:i|we) (?:miss|don t come|do not come|can t come)\b.{0,25}|miss(?:ed|ing) (?:an|the|my) appointment (?:fee|charge)|(?:appointment|अपॉइंटमेंट) (?:chhoot|chhut|miss ho|छूट|मिस हो) \S+",
+    "queue": r"(?:waiting|wait) times?|how long (?:is the|will i|will we|do i|do we|would i) (?:have to |need to )?(?:wait|queue)|token (?:number|system)|kitna (?:intezaar|intezar|wait)|(?:टोकन|कितना (?:इंतज़ार|इंतजार))",
+    "public_holidays": r"(?:public|national|bank|gazetted) holidays?|(?:open|closed) on (?:diwali|holi|christmas|eid|republic day|independence day|new year\w*|holidays?)|(?:सार्वजनिक|राष्ट्रीय|सरकारी) छुट्टी|(?:दिवाली|होली|ईद|त्योहार) (?:पर|को|के दिन) (?:खुला|बंद|ओपीडी)\S*",
+    "smoking": r"smoking (?:area|zone|room|allowed)|(?:can|may|where can) (?:i|we) smoke|(?:धूम्रपान|सिगरेट) (?:की|पी|करने|कर) \S+",
+    "photography": r"(?:take|taking|click) (?:a |any )?(?:photos?|pictures?|videos?|selfies?)|photography|(?:फोटो|फ़ोटो|वीडियो) (?:ले|खींच|बना)\S*",
+}
+TERMS |= MORE_TERMS
 WORDS = {k: re.compile(r"(?<![\wऀ-ॿ])(?:" + v + r")(?![\wऀ-ॿ])", re.I) for k, v in TERMS.items()}
 
 
@@ -310,11 +350,11 @@ def mentions(raw):
         specific = "followup_papers" if FOLLOWUP.search(raw) else "referral_papers" if REFERRAL.search(raw) else ""
         if specific:
             found[specific] = found.pop("documents")
-    if (match := PARTY.search(raw)) and COMPANY.search(raw) and not re.search(
+    if (match := PARTY.search(raw)) and COMPANY.search(raw) and "attendant_stay" not in found and not re.search(
             r"\b(?:not|without|on behalf|book|record|number|instead|details|reports?|cannot|unable|difficulty|"
             r"manage|leave|pick up|appointment|when|visiting hours)\b|can't", raw):
         found.setdefault("companions", match.start())
-    if (match := PAY_BY.search(raw)) and PAYMENT.search(raw) and not re.search(
+    if (match := PAY_BY.search(raw)) and PAYMENT.search(raw) and "government_schemes" not in found and not re.search(
             r"\b(?:insurance|identity|id|health|not|forgot|lost|without)\b", raw):
         found.setdefault("payment_methods", match.start())
     if DISPENSARY.fullmatch(raw):
@@ -382,7 +422,10 @@ HOURS_BACK = re.compile(
 SERVICE_QUERY = re.compile(r"^(?:(?:is|are) there|do you (?:have|provide|offer)) ")
 COST = re.compile(r"\b(?:free|costs?|charges?|rates?|fees?|how much|price)\b|कितना|मुफ्त")
 HOURS = re.compile(r"\b(?:timings?|open|close|hours)\b|समय|खुल")
-HAS_TIMES = {"opd_hours", "visiting_hours", "pharmacy", "canteen"}
+HAS_TIMES = {"opd_hours", "visiting_hours", "pharmacy", "canteen", "help_desk", "lab_hours", "home_collection", "imaging", "blood_bank",
+             "vaccination", "discharge", "queue", "public_holidays"}
+HAS_COST = {"wifi", "phone_charging", "home_collection", "duplicate_receipt", "missed_visit", "refunds", "government_schemes",
+            "health_checkup", "room_types"}
 
 
 def unsupported(raw, topics):
@@ -390,6 +433,8 @@ def unsupported(raw, topics):
     if len(topics) != 1:
         return False
     key = topics[0]
+    if key in SERVICES:
+        return bool(COST.search(raw) and key not in HAS_COST or HOURS.search(raw) and key not in HAS_TIMES)
     if key in {"parking", "facilities", "accessibility", "canteen", "pharmacy", "lifts", "companions"}:
         return (bool(COST.search(raw.replace("step free", ""))) or
                 bool(HOURS.search(raw) and key not in HAS_TIMES))

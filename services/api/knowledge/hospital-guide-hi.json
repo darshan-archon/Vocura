@@ -276,6 +276,199 @@
           "passage": "टैक्सी और ऑटो आपको मुख्य लॉबी के प्रवेश पर छोड़ सकते हैं। अस्पताल का पता आपके अपॉइंटमेंट की पुष्टि वाले एसएमएस में है।"
         }
       ]
+    },
+    {
+      "document_id": "HOSP-GUIDE-SERVICES-hi",
+      "title": "अस्पताल मार्गदर्शिका: सेवाएँ और आम सवाल",
+      "version": 1,
+      "status": "approved_demo",
+      "lang": "hi",
+      "category": "visit",
+      "owner": "Hospital front office (administrative information, not clinical advice)",
+      "scope": "Outpatient front office",
+      "effective_date": "2026-01-01",
+      "sections": [
+        {
+          "heading": "विज़िटर वाई-फ़ाई",
+          "fact_key": "wifi",
+          "search_terms": "wifi internet password वाईफाई इंटरनेट पासवर्ड",
+          "passage": "प्रतीक्षा क्षेत्रों में आगंतुकों के लिए मुफ़्त वाई-फ़ाई है। पासवर्ड मुख्य लॉबी के हेल्प डेस्क से मिलता है।"
+        },
+        {
+          "heading": "हेल्प डेस्क",
+          "fact_key": "help_desk",
+          "search_terms": "help desk information counter enquiry हेल्प डेस्क पूछताछ सहायता केंद्र",
+          "passage": "हेल्प डेस्क मुख्य लॉबी में है और रोज़ सुबह आठ से रात आठ बजे तक खुला रहता है।"
+        },
+        {
+          "heading": "खोया हुआ सामान",
+          "fact_key": "lost_property",
+          "search_terms": "lost found left behind property umbrella bag खोया सामान छूट",
+          "passage": "खोया हुआ सामान मुख्य प्रवेश के पास सुरक्षा डेस्क पर 30 दिन तक रखा जाता है। सामान लेने के लिए फोटो पहचान पत्र लाएँ।"
+        },
+        {
+          "heading": "सामान रखने की जगह",
+          "fact_key": "luggage",
+          "search_terms": "luggage locker cloakroom bags leave सामान लॉकर बैग",
+          "passage": "मुलाकात के दौरान छोटे बैग मुख्य प्रवेश के पास सुरक्षा डेस्क पर रखे जा सकते हैं। पैसे और कीमती सामान अपने पास रखें।"
+        },
+        {
+          "heading": "फ़ोन चार्ज करना",
+          "fact_key": "phone_charging",
+          "search_terms": "phone charging charger point फोन चार्ज चार्जिंग",
+          "passage": "मुख्य लॉबी के प्रतीक्षा क्षेत्र में फ़ोन चार्ज करने की मुफ़्त सुविधा है।"
+        },
+        {
+          "heading": "शिशु देखभाल कक्ष",
+          "fact_key": "baby_room",
+          "search_terms": "baby feeding nursing changing room शिशु दूध कमरा",
+          "passage": "बच्चे को दूध पिलाने और कपड़े बदलने का निजी कमरा भूतल पर मुख्य लॉबी के शौचालयों के पास है।"
+        },
+        {
+          "heading": "लैब का समय",
+          "fact_key": "lab_hours",
+          "search_terms": "laboratory lab blood sample counter hours open लैब प्रयोगशाला सैंपल समय",
+          "passage": "सैंपल देने का काउंटर ब्लॉक बी के भूतल पर है। यह सोमवार से शनिवार सुबह सात से शाम सात बजे तक खुला रहता है।"
+        },
+        {
+          "heading": "घर से सैंपल",
+          "fact_key": "home_collection",
+          "search_terms": "home sample blood collection घर सैंपल खून",
+          "passage": "अस्पताल से 10 किलोमीटर तक घर से सैंपल लेने की सुविधा सुबह सात से ग्यारह बजे तक है। इसका शुल्क 150 रुपये है और व्यवस्था लैब काउंटर से होती है।"
+        },
+        {
+          "heading": "एक्स-रे और अल्ट्रासाउंड",
+          "fact_key": "imaging",
+          "search_terms": "xray x ray ultrasound sonography scan radiology एक्स रे अल्ट्रासाउंड सोनोग्राफी",
+          "passage": "एक्स-रे और अल्ट्रासाउंड ब्लॉक बी के भूतल पर हैं और सोमवार से शनिवार सुबह आठ से शाम छह बजे तक खुले रहते हैं। डॉक्टर का लिखा अनुरोध पत्र ज़रूरी है।"
+        },
+        {
+          "heading": "ब्लड बैंक",
+          "fact_key": "blood_bank",
+          "search_terms": "blood bank donate donation donor रक्तदान ब्लड बैंक",
+          "passage": "ब्लड बैंक ब्लॉक सी की पहली मंज़िल पर है। रक्तदान के बारे में वहाँ सोमवार से शुक्रवार सुबह नौ से शाम चार बजे तक पूछ सकते हैं।"
+        },
+        {
+          "heading": "टीकाकरण क्लिनिक",
+          "fact_key": "vaccination",
+          "search_terms": "vaccination vaccine immunisation clinic टीका टीकाकरण",
+          "passage": "टीकाकरण क्लिनिक ब्लॉक ए के भूतल पर है और सोमवार से शुक्रवार सुबह दस से दोपहर एक बजे तक खुला रहता है। पुराना टीकाकरण कार्ड हो तो साथ लाएँ।"
+        },
+        {
+          "heading": "हेल्थ चेकअप पैकेज",
+          "fact_key": "health_checkup",
+          "search_terms": "health checkup package full body preventive हेल्थ चेकअप पैकेज",
+          "passage": "हेल्थ चेकअप पैकेज की व्यवस्था मुख्य लॉबी के हेल्प डेस्क पर होती है। मौजूदा सूची और कीमतें वहीं मिलती हैं।"
+        },
+        {
+          "heading": "भर्ती मरीज़ों के कमरे",
+          "fact_key": "room_types",
+          "search_terms": "room types private shared general ward bed कमरा वार्ड निजी",
+          "passage": "भर्ती मरीज़ जनरल वार्ड, साझा कमरा या निजी कमरा माँग सकते हैं। मौजूदा कीमतें और खाली बेड की जानकारी भर्ती डेस्क पर मिलती है।"
+        },
+        {
+          "heading": "भर्ती होना",
+          "fact_key": "admission",
+          "search_terms": "admission admitted papers desk letter भर्ती कागज",
+          "passage": "पहले से तय भर्ती के लिए डॉक्टर का भर्ती पत्र, फोटो पहचान पत्र और बीमा कार्ड हो तो उसे लेकर मुख्य लॉबी के भर्ती डेस्क पर जाएँ।"
+        },
+        {
+          "heading": "मरीज़ के साथ रुकना",
+          "fact_key": "attendant_stay",
+          "search_terms": "attendant stay overnight night family pass साथ रुकना रात अटेंडेंट",
+          "passage": "भर्ती मरीज़ के साथ रात में एक व्यक्ति रुक सकता है। इसके लिए पास वार्ड डेस्क से मिलता है।"
+        },
+        {
+          "heading": "छुट्टी की प्रक्रिया",
+          "fact_key": "discharge",
+          "search_terms": "discharge process summary home छुट्टी डिस्चार्ज प्रक्रिया",
+          "passage": "डॉक्टर की अनुमति के बाद वार्ड छुट्टी का सारांश तैयार करता है और बिलिंग काउंटर बिल पूरा करता है। इसमें आम तौर पर लगभग तीन घंटे लगते हैं।"
+        },
+        {
+          "heading": "पैसे वापस",
+          "fact_key": "refunds",
+          "search_terms": "refund money back return receipt रिफंड पैसे वापस",
+          "passage": "पैसे वापस लेने का अनुरोध बिलिंग काउंटर पर होता है। रसीद साथ लाएँ। मंज़ूर होने पर पैसे उसी तरीके से लौटाए जाते हैं जिससे भुगतान हुआ था।"
+        },
+        {
+          "heading": "रसीद की कॉपी",
+          "fact_key": "duplicate_receipt",
+          "search_terms": "duplicate copy lost receipt bill रसीद कॉपी डुप्लीकेट",
+          "passage": "मुलाकात संदर्भ और फोटो पहचान पत्र देखने के बाद बिलिंग काउंटर रसीद की कॉपी मुफ़्त में दे सकता है।"
+        },
+        {
+          "heading": "सरकारी स्वास्थ्य योजनाएँ",
+          "fact_key": "government_schemes",
+          "search_terms": "government scheme card ayushman सरकारी योजना आयुष्मान",
+          "passage": "सरकारी स्वास्थ्य योजना का कार्ड यहाँ चलता है या नहीं, यह बिलिंग काउंटर के पास बीमा डेस्क पर पता चल सकता है। कार्ड और फोटो पहचान पत्र लाएँ।"
+        },
+        {
+          "heading": "मेडिकल रिकॉर्ड की कॉपी",
+          "fact_key": "records_copy",
+          "search_terms": "copy medical records file old office मेडिकल रिकॉर्ड फाइल कॉपी",
+          "passage": "मेडिकल रिकॉर्ड की कॉपी के लिए ब्लॉक ए के भूतल पर रिकॉर्ड कार्यालय जाएँ। फोटो पहचान पत्र और मरीज़ का हस्ताक्षर किया हुआ अनुरोध ज़रूरी है।"
+        },
+        {
+          "heading": "मेडिकल सर्टिफिकेट",
+          "fact_key": "medical_certificate",
+          "search_terms": "medical fitness sick leave certificate मेडिकल सर्टिफिकेट प्रमाण पत्र",
+          "passage": "मेडिकल सर्टिफिकेट का फैसला केवल डॉक्टर मुलाकात के दौरान कर सकते हैं। रिसेप्शन फ़ोन पर सर्टिफिकेट नहीं दे सकता।"
+        },
+        {
+          "heading": "सुझाव और शिकायत",
+          "fact_key": "feedback",
+          "search_terms": "feedback complaint suggestion desk शिकायत सुझाव",
+          "passage": "सुझाव या शिकायत मुख्य लॉबी के हेल्प डेस्क पर दे सकते हैं। आप इसी कॉल पर स्टाफ से बात करने के लिए भी कह सकते हैं।"
+        },
+        {
+          "heading": "ऑनलाइन परामर्श",
+          "fact_key": "online_consultation",
+          "search_terms": "online video consultation telemedicine ऑनलाइन वीडियो परामर्श",
+          "passage": "ऑनलाइन या वीडियो परामर्श की सुविधा नहीं है। ओपीडी के सभी अपॉइंटमेंट अस्पताल में होते हैं।"
+        },
+        {
+          "heading": "बिना अपॉइंटमेंट आना",
+          "fact_key": "walk_in",
+          "search_terms": "walk in without appointment directly बिना अपॉइंटमेंट सीधे",
+          "passage": "आप बिना अपॉइंटमेंट के आ सकते हैं, लेकिन अपॉइंटमेंट वाले मरीज़ पहले देखे जाते हैं। उस दिन डॉक्टर के पास समय है या नहीं, यह ओपीडी रिसेप्शन बताएगा।"
+        },
+        {
+          "heading": "देर से पहुँचना",
+          "fact_key": "late_arrival",
+          "search_terms": "late arrive delay traffic देर लेट पहुँचना",
+          "passage": "देर हो जाए तो पहुँचने पर ओपीडी रिसेप्शन को बताएँ। वे देखेंगे कि डॉक्टर उस दिन मिल सकते हैं या दूसरा समय देना होगा।"
+        },
+        {
+          "heading": "अपॉइंटमेंट छूट जाना",
+          "fact_key": "missed_visit",
+          "search_terms": "missed miss appointment no show छूट अपॉइंटमेंट",
+          "passage": "अपॉइंटमेंट छूट जाए तो नया समय लेने के लिए दोबारा कॉल करें। छूटी हुई मुलाकात का कोई शुल्क नहीं है।"
+        },
+        {
+          "heading": "अपनी बारी का इंतज़ार",
+          "fact_key": "queue",
+          "search_terms": "queue wait waiting token turn screen बारी इंतज़ार टोकन",
+          "passage": "चेक इन के बाद आपकी बारी प्रतीक्षा क्षेत्र की स्क्रीन पर दिखती है। कभी-कभी डॉक्टर को देर हो जाती है, इसलिए इंतज़ार का समय बदल सकता है।"
+        },
+        {
+          "heading": "सार्वजनिक छुट्टियाँ",
+          "fact_key": "public_holidays",
+          "search_terms": "public national holiday closed open festival छुट्टी त्योहार बंद",
+          "passage": "राष्ट्रीय छुट्टियों पर ओपीडी क्लिनिक बंद रहते हैं। फार्मेसी और आपातकालीन सेवा खुली रहती है।"
+        },
+        {
+          "heading": "धूम्रपान",
+          "fact_key": "smoking",
+          "search_terms": "smoking smoke cigarette tobacco area धूम्रपान सिगरेट",
+          "passage": "अस्पताल परिसर में कहीं भी धूम्रपान या तंबाकू की अनुमति नहीं है।"
+        },
+        {
+          "heading": "फोटो और वीडियो",
+          "fact_key": "photography",
+          "search_terms": "photo photography video camera record फोटो वीडियो कैमरा",
+          "passage": "कृपया क्लिनिक या वार्ड में फोटो या वीडियो न लें। इससे दूसरे मरीज़ों की निजता सुरक्षित रहती है।"
+        }
+      ]
     }
   ]
 }

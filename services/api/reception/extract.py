@@ -729,6 +729,42 @@ def lifts_refusal(text):
     return bool(ANY_DOCTOR.fullmatch(said))
 
 
+MISHEARD_TITLE = re.compile(r"(?<!\S)(?P<sure>डॉक्टर्|डाक्टर|डॉक्टऱ|डोक्टर)(?!\S)|(?<!\S)(?P<daughter>डॉटर|डाटर)(?= (?P<next>\S+(?: \S+)?))")
+OWN_DAUGHTER = re.compile(r"(?:मेरी|अपनी|हमारी|उनकी|उसकी|आपकी|छोटी|बड़ी|my|our|meri|apni) $", re.I)
+ONE_NAME = re.compile(r"\W*(?:dr\.?|doctor|docter|डॉक्टर|डॉ\.?) +(\S+(?: +\S+)?)\W*", re.I)
+
+
+def titled(db, text):
+    """ "डॉक्टर्" is "डॉक्टर". "डॉटर" is a daughter, unless a doctor of ours, or a name that sounds like one, follows it."""
+    def write(m):
+        if m["sure"]:
+            return "डॉक्टर"
+        ours = not OWN_DAUGHTER.search(text[:m.start()]) and sounds_like(db, "डॉक्टर " + m["next"], exact=True)
+        return "डॉक्टर" if ours else m[0]
+    return MISHEARD_TITLE.sub(write, text)
+
+
+def sounds_like(db, text, department=None, exact=False):
+    """The one doctor whom "Dr Nihasha" may mean, to be asked about and never taken for granted. A row of the catalogue, or None.
+
+    `exact`: a name of the catalogue counts too."""
+    said = ONE_NAME.fullmatch(text)
+    rows = [row for row in doctor_choice.catalogue(db) if not department or department in (row[1].lower(), row[3])]
+    if not said:
+        return None
+    heard = natural.fold(said[1].lower().strip(" .,?!।"))
+    if not exact and any(re.search(natural.whole(name), heard) for row in doctor_choice.catalogue(db)
+                         for name in (*doctor_choice.names(row), *natural.surnames(row))):
+        return None
+    if set(heard.split()) & (VOCABULARY - DEMO_NAMES):
+        return None
+    scores = sorted(((max(SequenceMatcher(None, heard.replace(" ", ""), one).ratio() for name in doctor_choice.names(row)
+                          for one in (name.replace(" ", ""), *name.split())), row) for row in rows), key=lambda one: -one[0])
+    if scores and scores[0][0] >= 0.6 and (len(scores) == 1 or scores[1][0] <= scores[0][0] - 0.15):
+        return scores[0][1]
+    return None
+
+
 def half_heard(db, department, texts, today):
     """The one doctor of a department who sounds like the newest doctor named in `texts` (newest first), or None.
 
@@ -790,6 +826,34 @@ def _who(text, people, asks, found):
         elif not _addressed(text, person):
             unclear = True
     return wanted, denied, unclear
+
+
+_BREAK = re.compile(
+    r"(?<![.,?!।;]) +(?="
+    r"(?P<ask>(?:is|are|do|does|can|could|will|what|what's|where|where's|how|which|kya|क्या)\b)|(?P<wish>(?:i|we|mujhe|mujhko|मुझे|मुझको|हमें)\s))|"
+    r"(?<=चाहिए) +(?=\S)|(?<=chahiye) +(?=\S)", re.I)
+
+
+def split_run_on(text):
+    """Speech recognition can leave out the full stop: "an eye appointment on Wednesday is parking free". A question that our
+    own sources answer is set apart from the request beside it. Otherwise the whole turn would read as that question."""
+    book = dict(GOALS)["book"]
+
+    def asks(part):
+        return bool(dialogue_tools.mentions(part))
+
+    def books(part):
+        return any(book.search(one) for one in _clauses(part))
+    for gap in _BREAK.finditer(text):
+        head, tail = text[:gap.start()], text[gap.end():]
+        if len(tail.split()) < 2 or len(head.split()) < 2:
+            continue
+        if gap["wish"]:
+            if asks(head) and not books(head) and books(tail) and not asks(tail):
+                return head + "? " + tail
+        elif books(head) and not asks(head) and asks(tail) and not books(tail):
+            return head + ". " + tail
+    return text
 
 
 def proposals(db, text, language, today, memory):

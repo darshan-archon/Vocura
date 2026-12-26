@@ -5,6 +5,7 @@ import hmac
 import os
 
 import audit
+from reception import event_call
 
 WINDOW = "30 minutes"
 # What finished the earlier call: nothing is left to carry on.
@@ -206,5 +207,7 @@ def after_verification(db, call, patient, purpose):
                 (now() AT TIME ZONE 'Asia/Kolkata')::date THEN p.preferred_date END),
             period=CASE WHEN c.period='any' AND c.preferred_date IS NULL THEN p.period ELSE c.period END
             FROM calls p JOIN clinics d ON d.id=p.clinic WHERE c.id=%s AND p.id=%s""", (call,old[0]))
+        if event := event_call.current():
+            event.carry_over(old[0])
     audit.record(db, call, "call.resumed", purpose=purpose, step="verified")
     return purpose

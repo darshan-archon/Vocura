@@ -77,7 +77,7 @@ class PhoneHoldTests(unittest.IsolatedAsyncioTestCase):
                 msg = await ws.receive_json()
                 self.assertEqual(msg["stream_sid"], "s1")
                 if msg["event"] == "media":
-                    self.assertEqual(len(base64.b64decode(msg["media"]["payload"])), 320)
+                    self.assertEqual(len(base64.b64decode(msg["media"]["payload"])), 3200)
                 if msg["event"] == "mark":
                     await ws.send_json(msg)
                     return self.prompts[-1]

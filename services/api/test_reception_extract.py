@@ -233,7 +233,7 @@ PHRASES = [
         have you booked my appointment | don't book it | please don't book anything | do not book yet |
         wait, don't book that | I didn't ask you to cancel | I never wanted to cancel my appointment |
         who cancelled my appointment | why was my appointment cancelled | the doctor cancelled my appointment |
-        can I cancel later if needed | if I cancel my appointment will I get a refund |
+        can I cancel later if needed |
         what happens if I cancel my appointment | is it possible to change the appointment later |
         I want to change my phone number for the appointment | I forgot my appointment | my eyes hurt since Monday |
         I have had fever since Monday | since tomorrow is a holiday | Thursday no Friday | Monday no Tuesday |
@@ -275,8 +275,10 @@ PHRASES = [
         I'm not sure about Thursday | is it possible to come at three | teen baje aa sakte hain | तीन बजे आ सकते हैं |
         tell my son to pick me up on Thursday | my appointment is on Thursday | meri appointment Thursday ko hai |
         मेरी अपॉइंटमेंट गुरुवार को है | do I need an appointment | do I have an appointment tomorrow |
-        kya appointment lena zaroori hai | can I walk in without an appointment |
+        kya appointment lena zaroori hai |
         stop, I changed my mind about Thursday | my mother and I both need appointments"""),
+    ([{"kind": "detour", "goal": "information"}], """
+        if I cancel my appointment will I get a refund | can I walk in without an appointment"""),  # the guide answers these
     ([], """
         my mother told me to call | my son is a doctor | I'm calling from my mother's phone | my sister works there |
         my father passed away | my mother's phone number is different | she is my daughter | I am her son |

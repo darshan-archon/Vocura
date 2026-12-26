@@ -1,0 +1,34 @@
+# Explicit opt-in only. Never load the private file as Compose variables.
+services:
+  api:
+    environment:
+      V2S_ENGINE: event
+      V2S_NATURAL_REPLIES: "1"
+      V2S_HOSTED_SYNTHETIC: "1"
+      V2S_HOSTED: "1"
+    networks: [default, hosted]
+    volumes:
+      - type: bind
+        source: /root/vocura-v2s-hosted.env
+        target: /run/secrets/v2s-hosted
+        read_only: true
+        bind:
+          create_host_path: false
+      - hosted-quota:/var/lib/v2s-quota
+  groq-relay:
+    image: vocura-v2s-api
+    pull_policy: never
+    entrypoint: ["python", "-IB", "/relay.py", "--relay"]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./tests/v2s/guard.py:/relay.py:ro
+    networks: [hosted, outgoing]
+networks:
+  hosted:
+    internal: true
+  outgoing: {}
+volumes:
+  hosted-quota: {}

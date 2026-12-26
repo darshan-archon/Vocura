@@ -1,0 +1,7 @@
+# Only loaded by the isolated v2s runner, after compose.phone.yaml.
+services:
+  exotel-inbound:
+    restart: "no"
+    networks: [default, edge]
+    ports: !override
+      - "127.0.0.1:18090:8090"

@@ -55,7 +55,7 @@ class Quota:
             db.execute("BEGIN IMMEDIATE")
             yield db
 
-    def reserve(self, pool, limits, tokens):
+    def reserve(self, pool, limits, tokens, *, probe=False):
         if not pool or type(tokens) is not int or tokens <= 0:
             raise ValueError("Expected a pool and positive token estimate")
         with self._write() as db:
@@ -71,6 +71,8 @@ class Quota:
             for kind, remaining in db.execute("SELECT kind, remaining FROM guard WHERE pool=?", (pool,)):
                 if remaining < (tokens if kind == "tokens" else 1):
                     return None
+            if probe:
+                return True
             # Every outstanding observation is an upper bound. Out-of-order
             # responses must never reset a newer, tighter limit.
             db.execute("""UPDATE guard SET remaining=remaining-

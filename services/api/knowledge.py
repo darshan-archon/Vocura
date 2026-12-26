@@ -83,7 +83,8 @@ def _answer(db, turn, lang):
         plainto_tsquery('{config}', %s) all_terms)
         SELECT doc_id,version,heading,title,passage,fact_key FROM knowledge_sections s, query
         WHERE {search} @@ q AND {ELIGIBLE} ORDER BY
-            ({search} @@ all_terms) DESC, ts_rank_cd(setweight(to_tsvector('{config}',heading),'C') || {search},q) DESC,doc_id,heading LIMIT 5""",
+            -- The many everyday topics share common words ("come", "visit"): they only fill places that are left.
+            starts_with(doc_id, 'HOSP-GUIDE-SERVICES'), ({search} @@ all_terms) DESC, ts_rank_cd(setweight(to_tsvector('{config}',heading),'C') || {search},q) DESC,doc_id,heading LIMIT 5""",
         (" OR ".join(terms), " ".join(terms), lang)).fetchall()
     if not candidates:
         return ABSTAIN, "knowledge.abstained", {}

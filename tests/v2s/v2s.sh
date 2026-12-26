@@ -11,10 +11,12 @@ SPEECH_DIR="$DEMO_ROOT/.runtime/speech-models"
 [[ -d "$SPEECH_DIR" ]] || SPEECH_DIR="$ROOT/.runtime/speech-models"   # a laptop without the demo checkout
 MODEL=qwen3.5:4b
 OUT="$ROOT/.runtime/v2s"   # ignored by git
+overlay=()
+checks=()
 
 dc() {
   docker compose -p "$PROJECT" --project-directory "$ROOT" --env-file "$ENV_FILE" \
-    -f "$ROOT/compose.yaml" -f "$ROOT/tests/v2s/compose.v2s.yaml" "$@"
+    -f "$ROOT/compose.yaml" -f "$ROOT/tests/v2s/compose.v2s.yaml" "${overlay[@]}" "$@"
 }
 
 guard() {
@@ -24,7 +26,24 @@ guard() {
   for key in $(compgen -e | grep -E '^(V2S_|VOCURA_|SARVAM_|STT_PROVIDER|OLLAMA_URL|HOSPITAL_|COMPOSE_)' || true); do
     unset "$key"   # shell variables would silently win over the lab env file
   done
-  dc config --format json | python3 -B "$ROOT/tests/v2s/guard.py"
+  dc config --format json | python3 -B "$ROOT/tests/v2s/guard.py" "${checks[@]}"
+}
+
+# Refuse to reconfigure on unknown call state. Operator also reserves the lab on the board.
+idle_lab() {
+  exec 8>/tmp/v2s-full.lock
+  flock -n 8 || { echo "Lab busy"; exit 1; }
+  dc exec -T api python -B - <<'PY'
+import psycopg
+with psycopg.connect() as db:
+    if db.execute("SELECT EXISTS (SELECT 1 FROM calls WHERE closed_at IS NULL)").fetchone()[0]:
+        raise SystemExit("Open call. End the call before switching.")
+PY
+}
+
+hosted_overlay() {
+  overlay=(-f "$ROOT/tests/v2s/compose.hosted.yaml")
+  checks=(--hosted)
 }
 
 demo_stopped() {
@@ -109,6 +128,32 @@ test_shadow() {   # the same conversations with the new engine watching. Fails i
 test_lab() { suite lab python3 -B -m unittest discover -s "$ROOT/tests/v2s"; }
 
 case "${1:-}" in
+  phone-on|phone-off)
+    guard
+    idle_lab
+    overlay=(-f "$ROOT/compose.phone.yaml" -f "$ROOT/compose.phone-lab.yaml")
+    checks=(--phone)
+    guard
+    if [[ $1 == phone-on ]]; then
+      # Use a previously built lab image. Never start dependencies or a tunnel.
+      dc up -d --no-deps --no-build --pull never --wait exotel-inbound
+    else
+      dc stop exotel-inbound
+    fi ;;
+  hosted-on|hosted-off)
+    guard
+    idle_lab
+    if [[ $1 == hosted-on ]]; then
+      [[ $(stat -c '%u:%a' /root/vocura-v2s-hosted.env) == 0:600 ]] || exit 1
+      hosted_overlay
+      guard
+      dc up -d --no-deps --no-build --pull never --wait groq-relay api
+    else
+      # Restore the local event configuration even if the key file is missing.
+      V2S_ENGINE=event V2S_NATURAL_REPLIES=1 dc up -d --no-deps --no-build --pull never --wait api
+      hosted_overlay
+      dc stop groq-relay
+    fi ;;
   init)
     if [[ -f "$ENV_FILE" ]]; then echo "$ENV_FILE already exists; leaving it."; exit 0; fi
     umask 077
@@ -182,7 +227,8 @@ ENV
     mkdir -p "$OUT/bench"; cp "$OUT"/bench-new/{dev,locked}-*.json "$OUT/bench/" 2>/dev/null || true
     if [[ -f "$OUT/bench-new/cassette.json" ]]; then cp "$OUT"/bench-new/{cassette,baseline}.json "$ROOT/tests/benchmarks/"; fi
     rm -rf "$OUT/bench-new"; echo "Results: $OUT/bench"; exit "$failed" ;;
-  egress)   # every service must fail to reach outside addresses, by number and by name
+  egress|hosted-egress)
+    if [[ $1 == hosted-egress ]]; then hosted_overlay; fi
     guard; failed=0
     for svc in api hospital voice; do
       if dc exec -T "$svc" python -B - <<'PY'
@@ -205,6 +251,26 @@ PY
       done
       echo "$svc: on ${nets% } (checked by network rules)"
     done
+    if [[ $1 == hosted-egress ]]; then
+      # No model request. Prove rejection and end-to-end certificate verification.
+      dc exec -T api python -B - <<'PY'
+import socket, ssl
+for host, code in [("example.invalid", b"403"), ("api.groq.com", b"200")]:
+    with socket.create_connection(("groq-relay", 8080), 4) as sock:
+        sock.sendall(f"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n".encode())
+        with sock.makefile("rb") as stream:
+            reply = stream.readline()
+            if stream.readline() != b"\r\n":
+                raise SystemExit("Unexpected CONNECT headers")
+        if reply.split()[1] != code:
+            raise SystemExit("Relay policy failed")
+        if code == b"200":
+            with ssl.create_default_context().wrap_socket(sock, server_hostname=host):
+                print("Relay target and certificate checked")
+PY
+    else
+      [[ -z "$(docker ps -q --filter label=com.docker.compose.project=vocura-v2s --filter label=com.docker.compose.service=groq-relay)" ]] || failed=1
+    fi
     exit "$failed" ;;
   release)
     guard

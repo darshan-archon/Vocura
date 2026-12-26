@@ -41,12 +41,13 @@ class PhoneSupervisionTests(IsolatedAsyncioTestCase):
                     await asyncio.sleep(0)
                 yield SimpleNamespace(type=phone.WSMsgType.TEXT,json=lambda:{"event":"stop","stream_sid":"test"})
         async def stream(track,**kwargs):
-            yield SimpleNamespace(frame=SimpleNamespace(data=track.sid.encode()))
+            yield SimpleNamespace(frame=SimpleNamespace(data=track.sid.encode().ljust(3200,b"\0")))
         self_test = self
         with patch.dict("os.environ",LIVEKIT_URL="ws://local.invalid"),patch.object(rtc,"Room",return_value=room),patch.object(
                 rtc,"AudioSource",return_value=AsyncMock()),patch.object(rtc,"LocalAudioTrack",Mock()),patch.object(rtc,"AudioStream",stream):
             await phone.bridge(Socket(),"test",{"call":call,"token":"synthetic"})
         payloads = [base64.b64decode(message["media"]["payload"]) for message in received if message["event"]=="media"]
-        self.assertEqual([p for p in payloads if len(p)<32],[b"agent",b"consult",b"staff"])
-        self.assertEqual(sum(len(p)==2560 for p in payloads),3)
+        self.assertTrue(all(len(p)==3200 for p in payloads))
+        self.assertEqual([p.rstrip(b"\0") for p in payloads if p[:1] != b"\0"],[b"agent",b"consult",b"staff"])
+        self.assertEqual(sum(p[:1]==b"\0" for p in payloads),3)
         self.assertEqual(sum(message["event"]=="clear" for message in received),1)

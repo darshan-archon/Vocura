@@ -1507,6 +1507,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
             question = hospital_desk.turn(db, turn, "repeat", language, request_handoff)
             return "I stopped speaking. " + question
+        if event and EVENT_DESK.identity(db, turn.call_id)[0] in ("confirm_phone", "confirm_name"):
+            return hospital_desk.say_again(db, turn.call_id)  # "I heard 98100 22334. Is that right?"
         return conversation.INTERRUPTED
     if not paused and turn_limited.get():
         # Far more turns than anyone speaks in a minute: the urgent screen above has run; nothing else is worked out.

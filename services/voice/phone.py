@@ -17,8 +17,13 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, WSMsgType, web
 from livekit import rtc
 from room_roles import room_role
 
+FRAME = 320
+CHUNK = 3200
+dropped_frames = 0  # aggregate malformed inbound carrier packets only
+
 
 async def bridge(ws, sid, admission):
+    global dropped_frames
     room = rtc.Room()
     source = rtc.AudioSource(8000,1,queue_size_ms=100)
     tasks = set()
@@ -26,25 +31,52 @@ async def bridge(ws, sid, admission):
     shutting_down = False
     disconnected_by_room = False
 
+    buffers = {}
+
     async def clear():
+        for pending in buffers.values():
+            pending.clear()
         await ws.send_json({"event":"clear","stream_sid":sid})
 
     async def relay(track,publication,role):
         stream = rtc.AudioStream(track,sample_rate=8000,num_channels=1,frame_size_ms=20,capacity=8)
+        pending = buffers[track.sid] = bytearray()
+        timer = None
+
+        def suppressed():
+            return publication.muted or (role is None and any(not p.muted for p in staff_tracks.values()))
+
+        async def flush():
+            if pending and not suppressed() and not shutting_down:
+                payload = base64.b64encode(bytes(pending[:CHUNK]).ljust(CHUNK, b"\0")).decode()
+                del pending[:CHUNK]
+                await ws.send_json({"event":"media","stream_sid":sid,"media":{"payload":payload}})
+            else:
+                pending.clear()
+
         try:
             if role == "takeover":
                 staff_tracks[track.sid]=publication
                 if not publication.muted:
                     await clear()
             async for event in stream:
-                if publication.muted:
+                if suppressed():
+                    pending.clear()
                     continue
-                if role is None and any(not pub.muted for pub in staff_tracks.values()):
-                    continue
-                pcm=bytes(event.frame.data)
-                payload=base64.b64encode(pcm).decode()
-                await ws.send_json({"event":"media","stream_sid":sid,"media":{"payload":payload}})
+                pcm = bytes(event.frame.data)
+                if timer:
+                    timer.cancel()
+                pending.extend(pcm)
+                while len(pending) >= CHUNK:
+                    await flush()
+                if pending:
+                    # Drain a short tail if a track goes idle between utterances.
+                    timer = asyncio.get_running_loop().call_later(.2, lambda: run(flush()))
+            await flush()
         finally:
+            if timer:
+                timer.cancel()
+            buffers.pop(track.sid, None)
             staff_tracks.pop(track.sid,None)
             await stream.aclose()
 
@@ -62,7 +94,7 @@ async def bridge(ws, sid, admission):
         if room_role(participant.identity,admission["call"]) in ("listen","join","takeover"):
             # A short join tone also reaches the handset while a human is speaking.
             pcm = b"".join(struct.pack("<h",int(4000*math.sin(2*math.pi*660*i/8000))) for i in range(1280))
-            payload = base64.b64encode(pcm).decode()
+            payload = base64.b64encode(pcm.ljust(CHUNK,b"\0")).decode()
             run(ws.send_json({"event":"media","stream_sid":sid,"media":{"payload":payload}}))
 
     @room.on("track_subscribed")
@@ -99,10 +131,15 @@ async def bridge(ws, sid, admission):
                 break
             if packet.get("event")!="media":
                 continue
-            audio=base64.b64decode(packet["media"]["payload"],validate=True)
-            if len(audio) != 320:
-                break
-            await source.capture_frame(rtc.AudioFrame(audio,8000,1,160))
+            try:
+                audio=base64.b64decode(packet["media"]["payload"],validate=True)
+            except (KeyError, TypeError, ValueError, binascii.Error):
+                audio = b""
+            if not audio or len(audio) % FRAME:
+                dropped_frames += 1
+                continue
+            for i in range(0, len(audio), FRAME):
+                await source.capture_frame(rtc.AudioFrame(audio[i:i+FRAME],8000,1,160))
     finally:
         shutting_down = True
         for task in list(tasks):
@@ -161,11 +198,13 @@ def render(text, language):
 
 async def play(ws, sid, language, text, mark):
     pcm = await asyncio.to_thread(render, text, language)
-    for i in range(0, len(pcm), 1600):
-        chunk = pcm[i:i+1600]
+    for i in range(0, len(pcm), CHUNK):
+        chunk = pcm[i:i+CHUNK].ljust(CHUNK, b"\0")
         await ws.send_json({"event": "media", "stream_sid": sid,
                             "media": {"payload": base64.b64encode(chunk).decode()}})
-        await asyncio.sleep(len(chunk) / 16000)
+        # The carrier acknowledges the mark after playout. Queue it with the tail.
+        if i + CHUNK < len(pcm):
+            await asyncio.sleep(CHUNK / 16000)
     await ws.send_json({"event": "mark", "stream_sid": sid, "mark": {"name": mark}})
 
 

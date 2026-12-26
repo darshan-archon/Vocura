@@ -259,6 +259,37 @@ class NewPersonTests(ProxyCase):
         self.assertIn("Say yes confirm to book", self.say("Tuesday"))
         self.booked()
 
+    def test_the_request_is_heard_beside_a_question_without_a_full_stop(self):
+        # Speech recognition left it out in a real call on 26 December.
+        day = self.next(3)
+        self.begin(known=False)
+        reply = self.say(f"I need an eye appointment for my mother after five on {day:%A} the {day.day}th of {day:%B} is parking free")
+        self.assertIn("arking", reply)
+        self.assertIn("permission", reply)
+        self.say("yes")
+        offer = self.register("Shyam Sundar")
+        self.assertIn("Say yes confirm to book", offer)
+        self.assertNotIn("Which doctor", offer)
+        starts = self.one("SELECT offered FROM calls WHERE id=%s")[0]
+        self.assertEqual((starts.date(), starts.hour >= 17), (day, True))
+        self.booked(day)
+
+    def test_where_the_break_is(self):
+        from reception import extract
+        for text, want in {
+                "I need an eye appointment on Wednesday is parking free": "I need an eye appointment on Wednesday. is parking free",
+                "I want to book an appointment what documents should I bring": "I want to book an appointment. what documents should I bring",
+                "is parking free I need an eye appointment on Monday": "is parking free? I need an eye appointment on Monday",
+                "mujhe eye appointment chahiye parking free hai kya": "mujhe eye appointment chahiye. parking free hai kya",
+                "मुझे आँखों का अपॉइंटमेंट चाहिए पार्किंग फ्री है क्या": "मुझे आँखों का अपॉइंटमेंट चाहिए. पार्किंग फ्री है क्या"}.items():
+            with self.subTest(text):
+                self.assertEqual(extract.split_run_on(text), want)
+        for text in ("I need an eye appointment on Wednesday. Is parking free?", "is parking free", "I need an eye appointment which is on Monday",
+                     "what documents do I need for the appointment", "I want to know what documents I need", "yes", "Shyam Sundar",
+                     "I need an appointment is Dr Shah free on Wednesday", "मुझे कल अपॉइंटमेंट चाहिए आँखों का"):
+            with self.subTest(text):
+                self.assertEqual(extract.split_run_on(text), text)
+
     def test_the_department_is_chosen_after_registering_and_the_day_changed(self):
         reply = self.arrive("I need to book an appointment for my daughter", relative=True)
         self.assertIn("epartment", reply)

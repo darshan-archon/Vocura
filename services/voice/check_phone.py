@@ -94,6 +94,7 @@ async def check(path, media_only=False, held_urgent=False):
                     cleared.set()
                 if packet["event"]=="media":
                     pcm=base64.b64decode(packet["media"]["payload"])
+                    assert len(pcm) == 3200, "unexpected carrier audio size"
                     if audioop.rms(pcm,2)>350:
                         greeting.set()
                     if matches(pcm,600):
