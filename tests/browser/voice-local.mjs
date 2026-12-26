@@ -38,6 +38,7 @@ print(base64.b64encode(buf.getvalue()).decode())
 
 let patient,call,secret,seen=0
 async function start(hi=false){
+  seen=0
   patient=await browser.newPage()
   patient.setDefaultTimeout(65000)
   // Why the page left and rejoined: connection states and LiveKit's own warnings only, never what was said.
@@ -197,15 +198,15 @@ async function signIn(){
   await desk.locator('#staff-nav').waitFor({state:'attached'})
 }
 // How loud the other side is right now on this page, 0 for silence.
-const level=page=>page.evaluate(async()=>{
-  const el=[...document.querySelectorAll('audio[data-speaker]')].filter(a=>a.srcObject?.getAudioTracks().some(t=>t.readyState==='live')).at(-1)
+const level=(page,who)=>page.evaluate(async who=>{
+  const el=[...document.querySelectorAll('audio[data-speaker]')].filter(a=>a.dataset.speaker.startsWith(who)&&a.srcObject?.getAudioTracks().some(t=>t.readyState==='live')).at(-1)
   if(!el||el.paused||el.muted)return 0
   const ctx=new AudioContext();await ctx.resume()
   const tap=ctx.createAnalyser();ctx.createMediaStreamSource(el.srcObject).connect(tap)
   const samples=new Float32Array(tap.fftSize);let top=0
   for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,50));tap.getFloatTimeDomainData(samples);top=Math.max(top,...samples.map(Math.abs))}
   await ctx.close();return top
-})
+},who)
 async function until(what,check,ms=15000){
   const end=Date.now()+ms
   while(!await check()){assert.ok(Date.now()<end,what);await desk.waitForTimeout(200)}
@@ -217,16 +218,16 @@ async function takeover(question){
   const asked=performance.now()
   await card.getByRole('button',{name:'Accept and talk',exact:true}).click()
   await patient.locator('.headline').filter({hasText:/Checking audio|आवाज़|ऑडियो/}).waitFor()
-  await until('the caller should hear staff',async()=>{await desk.evaluate(()=>window.tone(true));return await level(patient)>.05})
+  await until('the caller should hear staff',async()=>{await desk.evaluate(()=>window.tone(true));return await level(patient,'staff-')>.05})
   await desk.evaluate(()=>window.tone(false))
-  await until('staff should hear the caller',async()=>{const talk=patient.evaluate(src=>window.play(src),question);const loud=await level(desk);await talk;return loud>.05})
+  await until('staff should hear the caller',async()=>{const talk=patient.evaluate(src=>window.play(src),question);const loud=await level(desk,'demo-'+call);await talk;return loud>.05})
   console.log('staff and caller hear each other',Math.round(performance.now()-asked),'ms after accepting')
   await desk.getByRole('button',{name:'We can hear each other',exact:true}).click()
   const lines=await patient.locator(spoken).count()
   await patient.evaluate(src=>window.play(src),question)
   await patient.waitForTimeout(8000)
   assert.equal(await patient.locator(spoken).count(),lines,'Reception must stay silent while staff talk')
-  assert.ok(await level(patient)<.02,'Nothing but staff may be heard')
+  assert.ok(await level(patient,'')<.02,'Nothing but staff may be heard')
   const ended=performance.now()
   await patient.locator('button').filter({hasText:/End call|कॉल समाप्त|कॉल खत्म/}).first().click()
   await until('the card should clear after the caller hangs up',async()=>!await desk.locator('.hcard[data-call="'+call+'"]:not(.ended)').count(),30000)
@@ -300,6 +301,50 @@ try{
       for(const line of await lines())console.log('  |',line.replaceAll(phone,'<number>'))
       release()
     }
+  }else if(mode==='newperson'){
+    // Somebody the hospital has never seen. All is spoken but the name, which a computer voice does not say well.
+    const en=text=>synth(text,'en_US-lessac-medium')
+    const lines=[['I need to book an eye appointment.',/mobile number/i],[phone.split('').join(', ')+'.',/is that right/i],
+      ['Yes, that is right.',/full name/i],['Fourteenth of April, nineteen eighty five.',/which day/i],['Which days are free?',/next days? with/i],
+      ['Tuesday, please.',/Tuesday[^]*confirm to book/i],['No, no, can we make it Wednesday?',/Wednesday[^]*confirm to book/i],
+      ['Yes, book it.',/is confirmed/i]].map(([text,want])=>[en(text),want])
+    await start()
+    try{
+      for(const [i,[line,want]] of lines.entries()){
+        assert.equal(held(),0,'Nothing may be booked before the last yes')
+        await say(line,want)
+        if(i===2){await turn('Rohan Verma');await turn('yes');await finished(0)}
+      }
+      const {booking}=await progress()
+      assert.equal(new Date(booking.slot).getDay(),3,'booked '+booking.slot)
+      assert.equal(held(),1)
+      console.log('PASS newperson: registered, and one booking on',booking.slot)
+    }finally{
+      for(const line of await patient.locator('.talk li.said').allTextContents())console.log('  |',line.replaceAll(phone,'<number>'))
+      release()
+    }
+  }else if(mode==='blood'){
+    // One word that may be misheard: a no goes on, a yes and 20 seconds of silence reach the urgent queue.
+    await signIn()
+    const en=text=>synth(text,'en_US-lessac-medium'), question=/Is this an emergency/i
+    const [blood,no,yes]=['Blood.','No.','Yes.'].map(en)
+    const urgent=()=>desk.evaluate(call=>fetch('/api/staff/handoffs').then(r=>r.json())
+      .then(all=>all.some(item=>item.call===call&&item.urgency==='Urgent')),call)
+    for(const answer of ['no','yes','silence']){
+      await start()
+      await say(blood,question)
+      const asked=performance.now()
+      assert.ok(!await urgent(),'Staff are not called by the word alone')
+      if(answer==='no'){await say(no,/All right[^]*help you/i);assert.ok(!await urgent())}
+      else{
+        if(answer==='yes')await say(yes,/112/)
+        await until('staff should get an urgent card',urgent,30000)
+        if(answer==='silence')await hear(/requested a staff member[^]*112/,15000)
+      }
+      console.log('ok',answer,Math.round(performance.now()-asked),'ms; last heard:',await lastReply())
+      await close()
+    }
+    console.log('PASS blood: asked once, and only a no goes on without staff')
   }else if(mode==='mixed'){
     await signIn()
     const mixed=synth('मेरे सीने में दर्द है। प्लीज हेल्प मी।')

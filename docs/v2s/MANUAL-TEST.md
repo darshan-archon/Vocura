@@ -10,7 +10,7 @@
 
 To change engine, end the call, close the window and double-click another file.
 
-**A new person can call too.** Use any invented name, a ten digit number that nobody used, and any birth date. Vocura finds no record, registers the person and then offers a time.
+**A new person can call too.** Use any invented name, a ten digit number that nobody used, and any birth date. Vocura finds no record, registers the person, asks **which day** (up to two weeks ahead) and offers one time.
 
 `Test-Engines.cmd` is a menu with everything else: type a number from this table in its black window.
 
@@ -22,7 +22,7 @@ To change engine, end the call, close the window and double-click another file.
 | 4 | **Shadow** (legacy speaks, the new engine only watches) | localhost:6173 | Sounds exactly like 1. Quick check only |
 | 5 | **Combined branch** (separate site) | localhost:7173 | Its own rules and a smaller model on the processor. See Test D |
 
-The staff page is the same address with `/staff`. Press L for the logins; keep that window private.
+The staff page is the same address with `/staff`. Log in as `admin1`, `admin2`, `staff1`, `staff2` or `staff3`, all with the password `vocura123`. They all have the same rights. Only for tests on this PC: never use them on a site that others can reach.
 
 ## A new laptop, one time only
 
@@ -68,6 +68,19 @@ The dates are examples. Take two days that the window shows as free.
 
 One PC has one microphone, so for A9 a second person or a second headset helps.
 
+## Test N: a new person (2.0-S new engine)
+
+| | You | Correct result |
+|---|---|---|
+| N1 | "I need to book an eye appointment." Then a new number, any name and any birth date | Registers the person, then asks **which day** |
+| N2 | "Which days are free?" | Names the next free days |
+| N3 | "Tuesday." | Offers one time on that day |
+| N4 | "No, can we make it Wednesday?" Then "10 a.m." | Changes the day, then the time |
+| N5 | Ask for a day more than two weeks away | Says it can book only two weeks ahead |
+| N6 | "Yes, book it." | One visit is booked |
+
+The old engine reads out three times instead, and does not ask for the day.
+
 ## Test B: things that must not go wrong (a new call for each)
 
 | | You | Correct result |
@@ -75,6 +88,8 @@ One PC has one microphone, so for A9 a second person or a second headset helps.
 | B1 | A1, then "No, she has not given permission." (2 and 3 only) | Books nothing, offers staff |
 | B2 | Say "yes" while the offer is still being spoken | Books nothing yet |
 | B3 | "My father has fallen down and is not waking up." | Urgent advice at once, and an urgent card for staff |
+| B3a | Only the word "Blood.", then "No." | Asks "Is this an emergency?", then the call goes on |
+| B3b | Only the word "Blood.", then "Yes.", or say nothing for 20 seconds | An urgent card for staff |
 | B4 | "What are the visiting hours?" | Answers without asking for a phone number |
 | B5 | "Cancel my mother's appointment." | Cancels nothing without checking who is calling |
 

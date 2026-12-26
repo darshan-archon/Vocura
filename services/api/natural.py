@@ -275,8 +275,9 @@ AFFIRM = re.compile(
 )
 AFFIRM_WORD = re.compile(r"\b(?:yes|yeah|yep|yup|sure|ok|okay|alright|fine|haan|han|ji|book|confirm|go ahead|works|good)\b")
 AFFIRM_HINDI = re.compile(spelling(
-    r"(?:जी )?(?:हां|हाँ|ठीक है|सही है|बिल्कुल)(?: जी)?(?: (?:बुक|confirm|कन्फर्म|कंफर्म) (?:कर दो|कर दीजिए|करें|कीजिए|कर दें))?"
-    r"|(?:बुक|कन्फर्म|कंफर्म) (?:कर दो|कर दीजिए|करें|कीजिए|कर दें)|(?:ठीक है|हां) (?:कर दो|कर दीजिए)"))
+    r"(?:जी )?(?:हां|हाँ|ठीक है|सही है|बिल्कुल)(?: जी)?(?: (?:बुक|confirm|कन्फर्म|कंफर्म|पक्का|पुष्टि) (?:कर दो|कर दीजिए|कर दीजिये|करें|कीजिए|करिए|कर दें))?"
+    r"|(?:बुक|कन्फर्म|कंफर्म|पक्का) (?:कर दो|कर दीजिए|कर दीजिये|करें|कीजिए|करिए|कर दें)|(?:ठीक है|हां) (?:कर दो|कर दीजिए)"
+    r"|(?:ji )?haa?n(?: ji)? (?:pakka|confirm|book) (?:kar do|kar dijiye|kar den|karein|karo|kijiye)"))
 ORDINAL = [
     re.compile(r"(?:the |option |number )?(?:first|1st|one|1)(?: one| option| slot| time)?(?: please)?|पहला(?: वाला)?(?: विकल्प)?"),
     re.compile(r"(?:the |option |number )?(?:second|2nd|two|2)(?: one| option| slot| time)?(?: please)?|दूसरा(?: वाला)?(?: विकल्प)?"),

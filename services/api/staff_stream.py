@@ -37,7 +37,7 @@ SHOWN = {
     "hospital.registered": ("mrn", "created"), "hospital.code_sent": (), "hospital.rescheduled": ("appointment",),
     "hospital.cancelled": ("appointment",),
     "waitlist.joined": ("wanted", "period"), "waitlist.moved": ("appointment", "slot", "earlier"), "waitlist.ended": ("wanted", "by"),
-    "call.resumed": ("purpose",), "proxy.answered": ("relation", "answer"),
+    "call.resumed": ("purpose",), "proxy.answered": ("relation", "answer"), "safety.asked": (),
 }
 
 

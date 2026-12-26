@@ -223,6 +223,7 @@ class Receptionist(Agent):
         self.early_observers = []
         self.owed = []  # openings and replies that may not have been heard, sorted by kind
         self.offered = False  # the latest reply asked for a yes
+        self.asked_emergency = False  # the latest reply was "Is this an emergency?" and nobody has answered it yet
         self.unheard_question = False
         self.drops = 0  # times the caller's connection was lost
         self.delivering = set()
@@ -662,10 +663,12 @@ class Receptionist(Agent):
         """Say a new state once. -> the latest state dealt with, its announcement if any, and how often it was repeated."""
         # An urgent request starts open to every desk; the reply already told the caller staff are coming.
         opening = state == "Waiting for staff" and last in (None, "Queued")
+        # Nobody answered "Is this an emergency?", so no reply has told them.
+        words = NO_ANSWER if opening and self.asked_emergency else None if opening else messages.get(state)
         # The connection dropped while it played, or it could not be synthesised.
         lost = line is not None and line.status == "unknown" and retries < REPEATS
-        if (state != last or lost) and state in messages and not opening and not self.takeover_mic():
-            said = self.prompt(messages[state][int(self.hindi)], notice=True)
+        if (state != last or lost) and words and not self.takeover_mic():
+            said = self.prompt(words[int(self.hindi)], notice=True)
             return (state, said, retries + 1 if state == last else 0) if said else (last, line, retries)
         return (state, None, retries) if state != last else (last, line, retries)
 
@@ -741,7 +744,7 @@ class Receptionist(Agent):
             body["bilingual"] = True
         if self.delivering or self.unheard_question or turn.interrupted:
             body["interrupted"] = True
-        self.unheard_question = False
+        self.unheard_question = self.asked_emergency = False
         self.say_first()
         clock = TurnTimer(body["turn_id"], new_message)
         spoken = None
@@ -790,6 +793,8 @@ class Receptionist(Agent):
                 self.overlap.committed(body["text"], body["turn_id"])
             if number == self.turn_count:
                 self.listen_for(digits, conversational)
+        if number == self.turn_count:
+            self.asked_emergency = reply.endswith(EMERGENCY)
         if reply and not interrupted():
             # The caller can start answering while the server is still
             # preparing a question. Do not read a stale prompt over them or
@@ -820,6 +825,12 @@ def room_options(identity):
     # The browser client leaves and rejoins at once when its media link fails. Closing the session on that would leave the
     # caller with a silent line. The server closes the room itself once it is empty.
     return room_io.RoomOptions(participant_identity=identity, close_on_disconnect=False)
+
+
+# The same questions as ENDS in services/api/one_word.py (change both together).
+EMERGENCY = ("Is this an emergency? Please say yes or no.", "क्या यह इमरजेंसी है? कृपया हाँ या नहीं कहिए।")
+NO_ANSWER = ("I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+             "मैंने स्टाफ को बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।")
 
 
 @server.rtc_session()

@@ -51,6 +51,8 @@ class PlanCase(EventCase):
                  "confirm_name": [0, 1, 3], "new_dob": [0, 1, 3, 1]}[stage]
         for step in steps:
             self.reply = self.say((" ".join(self.phone), "yes", DOB, "Rohan Verma")[step])
+        if stage == "offer" and "Which day would you like to come?" in self.reply:
+            self.reply = self.say("the earliest")
         self.asked.clear()
 
     def dialogue(self):

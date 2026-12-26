@@ -174,11 +174,10 @@ class DemoTests(DemoCase):
         active, subjects = self.memory()
         self.assertEqual((subjects[active][0], subjects[active][1][-1]["preferences"]), ("father", {}))
 
-    def test_a_yes_after_a_cleared_offer_gets_the_offer_again_and_books_nothing(self):
+    def test_unclear_words_get_the_offer_again_and_book_nothing(self):
         self.open_with(self.next(3))
         self.identify()
-        self.say("okay hmm")
-        reply = self.say("yes confirm")
+        reply = self.say("okay hmm")
         self.assertIn("Say yes confirm to book", reply)
         self.assertEqual(self.made(), [])
         self.assertIn("is confirmed", self.say("yes confirm"))

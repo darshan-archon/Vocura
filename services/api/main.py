@@ -21,6 +21,7 @@ import call_summary
 import callers
 import desk
 import documents
+import one_word
 import outreach
 import pager
 import call_queue
@@ -128,7 +129,7 @@ async def lifespan(app):
         except psycopg.Error:
             logging.exception("First hospital sync failed")
     # Every job below loops forever and must run in one API process at a time (leader.py).
-    jobs = [recover_calls, pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, delivery_worker]
+    jobs = [recover_calls, pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, one_word.monitor(request_handoff), delivery_worker]
     if hospital_link.connected():
         jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
     threading.Thread(target=models.warm, daemon=True).start()
@@ -507,6 +508,8 @@ def recover_screens(db, call):
 def close_locked(db, call):
     # An interrupted classification belongs to staff even when the caller has already left.
     recover_screens(db, call)
+    if one_word.unanswered(db, call):  # they hung up on "is this an emergency?"
+        request_handoff(db, call, "Urgency or distress")
     db.execute("UPDATE calls SET closed_at=now() WHERE id=%s",(call,))
     db.execute("UPDATE call_queue SET state='left', left_at=now() WHERE call_id=%s AND state='waiting'", (call,))
     ended = db.execute("""UPDATE handoffs SET ended_at=now() WHERE call_id=%s AND resolved_at IS NULL
@@ -1443,6 +1446,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             triage.assign(db, turn.call_id, uncertain=unclear)
             return ""
         return request_handoff(db, turn.call_id, triage.UNCLEAR if unclear else "Urgency or distress")
+    asked = not paused and previous.endswith(one_word.ENDS)
+    if asked:
+        answer = one_word.answer(turn.text)
+        if not answer:
+            return request_handoff(db, turn.call_id, "Urgency or distress")
+        if answer[1]:  # "no, I want an appointment": the rest is screened and answered as a turn of its own
+            return reply_for(db, turn.model_copy(update={"text": answer[1]}), offered, paused, language,
+                             previous=EVENT_DESK.HOW_CAN_I_HELP, continuing=continuing)
+        going_on = (conversation.repeat_selection(db, turn.call_id, offered) if offered else event and event.carry_on()
+                    or EVENT_DESK.question(db, turn.call_id) or EVENT_DESK.HOW_CAN_I_HELP)
+        return ("ठीक है। " if language == "hi-IN" else "All right. ") + going_on
     if not paused and re.search(r"(?:i (?:cannot|can't|can not) (?:speak|talk|hear you)|"
                               r"having trouble (?:speaking|hearing)|can.t finish (?:a|my) sentence|"
                               r"bol nahi pa (?:raha|rahi)|बोल नहीं पा|आवाज़ नहीं आ रही)",words):
@@ -1849,6 +1863,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if paused:
             triage.assign(db, turn.call_id)
             return ""
+        if reason is None and one_word.unsure(turn.text):
+            return one_word.ask(db, turn.call_id, turn.text, language)
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return handoff_recovery.answer_while_waiting(db, turn, language)
@@ -2221,6 +2237,7 @@ class EVENT_DESK:
     asks_cost = staticmethod(dialogue_tools.COST.search)
     note = staticmethod(dialogue_state.record)
     HOW_CAN_I_HELP = "How can I help you today?"
+    choose_department = staticmethod(choose_department)
     PARKING_COST = "I can't verify parking charges."
 
     @staticmethod
@@ -2569,14 +2586,18 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
                                  ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
             if last and last[0] is True:
                 dialogue_state.record(suspended=True)
-        event = event_desk.listen(db, turn, state[2], received, EVENT_DESK, own_answer=lambda: bool(
+        # The answer to "is this an emergency?" is no wish about a booking. What follows "no, ..." may be one.
+        emergency = previous.endswith(one_word.ENDS)
+        rest = emergency and (one_word.answer(turn.text) or ("", ""))[1]
+        event = event_desk.listen(db, turn.model_copy(update={"text": rest}) if rest else turn, state[2], received, EVENT_DESK,
+                                  own_answer=lambda: emergency and not rest or bool(
             stage and stage[0] in desk_dialogue.FIELDS
             and answers_open_question(db, turn, normalize_turn(turn.text), None)))
         if event:
             event_call.begin(event)
             state = (EVENT_DESK.booking_state(db, turn.call_id)[1], *state[1:])
         reply = reply_for(db, turn, *state, previous=previous, hearing_check=check)
-        if event:
+        if event and not reply.endswith(one_word.ENDS):  # nothing is added to that question
             reply = event.finish(reply, previous)
         handoff_recovery.heard(db, turn.call_id, turn.text)
         metadata = dialogue_state.snapshot()

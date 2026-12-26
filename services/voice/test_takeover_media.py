@@ -70,6 +70,20 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
         ready(self.agent, self.session)
 
+    async def test_silence_after_the_emergency_question_is_told_that_staff_were_called(self):
+        agent, waiting = self.agent, ("Waiting for staff", None, None, 0, {"Waiting for staff": ("Still open.", "खुला है।")})
+        for language, hindi in (("en-IN", False), ("hi-IN", True)):
+            agent.hindi = hindi
+            for reply, told in ((f'"blood". {worker.EMERGENCY[hindi]}', True), (URGENT, False)):
+                with self.subTest(language=language, told=told), patch.object(worker, "deliver_turn", AsyncMock(return_value=(reply, None))):
+                    with self.assertRaises(StopResponse):
+                        await agent.on_user_turn_completed(Mock(), SimpleNamespace(text_content="blood", metrics={}))
+                    await spoken(agent)
+                    self.session.say.reset_mock()
+                    agent.announce_transfer(*waiting)
+                    await spoken(agent)
+                    self.assertEqual("112" in " ".join(captions(self.session)), told)
+
     def test_aside_changes_endpointing_without_releasing_private_audio(self):
         agent = self.agent
         agent.transfer_known = True

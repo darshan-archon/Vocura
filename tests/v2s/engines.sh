@@ -3,7 +3,8 @@
 S="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$S/../.." && pwd)"; C="$(dirname "$R")/Vocura-Combined"; F=/root/vocura-v2s.env; CE=/root/vocura-combined-test.env
 lab() { docker compose -p vocura-v2s --project-directory "$R" --env-file "$T" -f "$R/compose.yaml" -f "$S/compose.v2s.yaml" "$@"; }
 com() { docker compose -p vocura-combined --project-directory "$C" --env-file $CE -f "$C/compose.yaml" -f "$C/.runtime/combined/lab.yaml" "$@"; }
-busy() {   # a restart would cut off a call
+busy() {   # a restart would cut off a call or a test run
+  flock -n /tmp/v2s-full.lock true || { echo "The full tests are running on this PC. Try again when they have finished."; exit 1; }
   n=$(docker exec vocura-v2s-api-1 python -B -c "
 import psycopg
 with psycopg.connect() as db: print(db.execute('''SELECT count(*) FROM calls c WHERE closed_at IS NULL AND EXISTS(SELECT 1 FROM turns t WHERE t.call_id=c.id AND t.at>now()-interval '2 minutes')''').fetchone()[0])" 2>/dev/null)
@@ -16,8 +17,9 @@ switch() {   # switch <engine> <natural>
   lab up -d --no-deps --wait --wait-timeout 200 api >/tmp/try-switch.log 2>&1 || { tail -5 /tmp/try-switch.log; exit 1; }
   docker exec vocura-v2s-api-1 python -c 'import model_gate; model_gate.warm()' >/dev/null 2>&1
   docker exec vocura-v2s-api-1 sh -c 'echo "NOW RUNNING: engine=$V2S_ENGINE natural=$V2S_NATURAL_REPLIES"'
-  patient vocura-v2s; echo "Patient http://localhost:6173/   Staff http://localhost:6173/staff   Hospital http://localhost:9100/"
+  patient vocura-v2s; logins vocura-v2s; echo "Patient http://localhost:6173/   Staff http://localhost:6173/staff   Hospital http://localhost:9100/"
 }
+logins() { docker exec -i $1-api-1 python -B -W ignore - < "$S"/try_logins.py || echo "The simple logins were not added."; }
 patient() {   # gives back what earlier test calls booked, then a person nobody used yet, and the free eye times
   out=$(docker exec -i -e DRY="$DRY" $1-hospital-1 python -B - < "$S"/try_patient.py) || { echo "No test patient: is the hospital running?"; return 1; }
   ids=$(echo "$out" | sed -n 's/^IDS://p'); echo "$out" | grep -v '^IDS:'
@@ -34,10 +36,11 @@ case "$1" in
       || { tail -8 /tmp/try-combined.log; com ps -a --format '{{.Service}} {{.Status}}'; echo "Combined did not start."; exit 1; }
     docker exec vocura-combined-api-1 python -c 'import model_gate; model_gate.warm()' >/dev/null 2>&1
     docker exec vocura-combined-api-1 sh -c 'echo "NOW RUNNING: Combined, engine=$VOCURA_CONVERSATION_ENGINE control=$VOCURA_CONTROL model=$VOCURA_MODEL"'
-    patient vocura-combined; echo "Patient http://localhost:7173/   Staff http://localhost:7173/staff   Hospital http://localhost:10100/";;
+    patient vocura-combined; logins vocura-combined; echo "Patient http://localhost:7173/   Staff http://localhost:7173/staff   Hospital http://localhost:10100/";;
   combined-stop) com stop 2>&1 | tail -2; echo "Combined is stopped. Its data is kept.";;
   patient) [ "$2" = combined ] && patient vocura-combined || patient vocura-v2s;;
   last) docker exec -i vocura-v2s-api-1 python -B - < "$S"/try_last.py;;
-  login) for f in $F $CE; do echo "== $f"; grep -E '^RECEPTION_(LOGIN|PASSWORD)=' $f; done;;
+  logins) logins vocura-v2s;;
+  login) logins vocura-v2s; for f in $F $CE; do echo "== $f"; grep -E '^RECEPTION_(LOGIN|PASSWORD)=' $f; done;;
   *) sed -n 2p "$0"; exit 2;;
 esac

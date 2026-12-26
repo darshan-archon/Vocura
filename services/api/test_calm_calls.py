@@ -200,7 +200,9 @@ class Calls(EventCase):
                 self.assertIn(words, self.say(said, language="en-IN"))
                 self.assertEqual(self.session(), ("dob", "book", 0))
                 self.assertIsNone(self.handoff())
-        self.assertIn("Say yes confirm to book", self.say(DOB))
+        if "Which day would you like to come?" in self.say(DOB):  # the event engine with natural replies
+            self.say("the earliest")
+        self.assertIn("Say yes confirm to book", self.last)
 
 
 class EventCalls(Calls):

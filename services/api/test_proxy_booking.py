@@ -1,10 +1,12 @@
 """Booking for a relative: the caller is asked for the patient's permission, and a yes to that opens a new booking only."""
 import unittest
+from datetime import datetime, time
 from unittest.mock import patch
 
+import hospital_link
 import waitlist
 from reception import proxy
-from test_demo_call import DemoCase
+from test_demo_call import DemoCase, said
 from test_reception_event import DOB
 
 ASK = "Do you have your mother's permission to make this appointment?"
@@ -183,5 +185,235 @@ class AnswerTests(unittest.TestCase):
             self.assertFalse(proxy.denied(text), text)
 
 
+class NoButYesTests(unittest.TestCase):
+    """"No, she HAS given it" corrects the desk. A real refusal must never turn into a yes."""
+
+    def test_a_correction_is_a_yes(self):
+        for text in ("No, my mother has given me permission to make the appointment.", "no she has given permission",
+                     "No no, she gave me permission", "No, I have her permission", "my mother has given me permission",
+                     "नहीं, माँ ने अनुमति दी है", "nahi, mummy ne permission di hai"):
+            with self.subTest(text):
+                self.assertEqual(proxy.answer(text), "yes")
+                self.assertTrue(proxy.says_so(text))
+                self.assertFalse(proxy.denied(text))
+
+    def test_a_refusal_stays_a_no(self):
+        for text in ("no", "No, she has not given me permission", "no permission given", "No, I have no permission",
+                     "No, I don't have permission", "no she hasn't given permission", "no one has given me permission",
+                     "nobody has given me permission", "no, she never gave permission", "no permission has been given",
+                     "No, my brother has given permission, not my mother", "नहीं, अनुमति नहीं दी है", "नहीं दी है", "nahi di hai permission",
+                     "permission nahi di hai", "no, she has refused permission", "neither has given me permission"):
+            with self.subTest(text):
+                self.assertNotEqual(proxy.answer(text), "yes")
+                self.assertFalse(proxy.says_so(text))
+
+    def test_a_doubt_is_no_yes(self):
+        for text in ("no, I think she has given permission", "no, she will give me permission later", "no, has she given permission?",
+                     "no, if she has given permission", "no, she had given permission but took it back"):
+            with self.subTest(text):
+                self.assertNotEqual(proxy.answer(text), "yes")
+
+
+class HindiYesTests(unittest.TestCase):
+    def test_a_clear_yes(self):
+        import natural
+        for text in ("हाँ पक्का कर दीजिए", "हां पक्का कर दो", "जी हाँ पक्का कीजिए", "हाँ पुष्टि कर दीजिए", "पक्का कर दीजिए", "haan pakka karein", "haan ji confirm kar do"):
+            with self.subTest(text):
+                self.assertEqual(natural.offer_reply(text), "yes confirm")
+
+    def test_everything_else_books_nothing(self):
+        import natural
+        for text in ("नहीं पक्का मत कीजिए", "पक्का नहीं है", "हाँ पक्का मत कीजिए", "हाँ लेकिन पक्का मत कर दीजिए", "क्या पक्का है", "पक्का", "हाँ पक्का कर दीजिए मंगलवार को",
+                     "haan pakka mat karo", "pakka nahi", "kya pakka karein", "haan pakka kar do lekin kal", "अभी पक्का नहीं कर सकता"):
+            with self.subTest(text):
+                self.assertNotEqual(natural.offer_reply(text), "yes confirm")
+
+
+class NewPersonTests(ProxyCase):
+    """Somebody the hospital has never seen: registered, offered, the day changed, and booked once."""
+
+    def register(self, name="Amy", born="the third of May two thousand and fifteen"):
+        self.assertIn("mobile number", self.last)
+        self.say(" ".join(self.phone))
+        self.assertIn("full name", self.say("yes"))
+        self.assertIn(name, self.say(name))
+        self.assertIn("date of birth", self.say("yes"))
+        return self.say(born)
+
+    def arrive(self, text, relative=False):
+        self.begin(known=False)
+        self.say(text)
+        if relative:
+            self.assertIn("permission", self.last)
+            self.say("yes")
+        return self.register()
+
+    def booked(self, day=None):
+        self.assertIn("is confirmed", self.say("yes confirm"), self.last)
+        self.assertEqual(len(self.made()), 1)
+        if day:
+            self.assertEqual(self.made()[0]["starts"].date(), day)
+
+    def test_themselves(self):
+        self.assertIn("Which day would you like to come?", self.arrive("I need an eye appointment"))
+        self.assertIn("Say yes confirm to book", self.say("Tuesday"))
+        self.booked()
+
+    def test_the_department_is_chosen_after_registering_and_the_day_changed(self):
+        reply = self.arrive("I need to book an appointment for my daughter", relative=True)
+        self.assertIn("epartment", reply)
+        day, other = self.next(1), self.next(3)
+        self.assertIn("Say yes confirm to book", self.say("Eye clinic but I want an appointment on the next Monday."))
+        self.assertIn("Say yes confirm to book", self.say("No, no, can we make it Wednesday?"))
+        self.assertIn(self.one("SELECT offered FROM calls WHERE id=%s")[0].isoweekday(), (3,))
+        self.booked()
+
+    def test_the_request_survives_lost_words(self):
+        self.arrive("I need to book an appointment for my daughter", relative=True)
+        self.say("Eye clinic on Monday")
+        for text in ("No, no, can we make it Wednesday?", "Yes, go back to the risk quest.", "Wednesday 10 a.m.", "Did I drop something?",
+                     "Another option.", "And that the"):
+            with self.subTest(text):
+                self.assertNotIn(self.say(text), ("How can I help you today?", "Would you like to go back to your request?"))
+                self.assertEqual(self.made(), [])
+                self.assertEqual(self.staff(), 0)
+        if "Say yes confirm to book" not in self.last:
+            self.assertIn("Say yes confirm to book", self.say("Wednesday please"))
+        self.booked()
+
+    def test_the_owner_said_no_but_meant_yes(self):
+        self.ask()
+        self.say("Um")
+        self.assertTrue(self.say("E-E-E-E-E").endswith(STAFF), self.last)
+        self.assertIn("mobile number", self.say("No, my mother has given me permission to make the appointment."))
+        self.assertEqual(self.answers()[-1], ("mother", "yes"))
+        self.assertIn("Say yes confirm to book", self.identify())
+
+    def test_hindi(self):
+        self.begin("hi-IN", known=False)
+        self.say("मुझे आँखों के डॉक्टर का अपॉइंटमेंट चाहिए")
+        self.say(" ".join(self.phone)); self.say("हाँ"); self.say("अमित शर्मा"); self.say("हाँ")
+        self.assertIn("आप किस दिन आना चाहेंगे?", self.say("तीन मई दो हज़ार"))
+        self.say("बुधवार")
+        self.assertIsNotNone(self.one("SELECT offered FROM calls WHERE id=%s")[0], self.last)
+        self.say("हाँ, पक्का कर दीजिए")
+        self.assertEqual(len(self.made()), 1, self.last)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class DayTests(ProxyCase):
+    """The day is asked before any time is offered, and nothing is offered later than two weeks ahead."""
+    ASK = "Which day would you like to come? I can book up to two weeks ahead, until "
+
+    def arrive(self, text="I need an eye appointment"):
+        self.begin()
+        self.say(text)
+        return self.identify(day=None)
+
+    def slot(self):
+        return self.one("SELECT offered FROM calls WHERE id=%s")[0]
+
+    def test_no_time_is_offered_before_the_day(self):
+        self.assertIn(self.ASK, self.arrive())
+        self.assertIsNone(self.slot())
+        self.assertIn("Say yes confirm to book", self.say("Wednesday"))
+        self.assertEqual(self.slot().date(), self.next(3, after=1))
+        self.assertNotIn("ption two", self.last)
+        self.assertIn("is confirmed", self.say("yes confirm"))
+        self.assertEqual(len(self.made()), 1)
+
+    def test_a_day_already_said_is_not_asked_again(self):
+        self.assertNotIn(self.ASK, self.arrive(f"I need an eye appointment on {said(self.next(3))}"))
+        self.assertEqual(self.slot().date(), self.next(3))
+
+    def test_the_earliest_needs_no_day(self):
+        for text in ("I need the earliest eye appointment", "Book the next available eye appointment"):
+            with self.subTest(text):
+                self.assertNotIn(self.ASK, self.arrive(text))
+                self.assertIsNotNone(self.slot())
+        for text in ("any day is fine", "the earliest", "you choose", "as soon as possible"):
+            with self.subTest(text):
+                self.arrive()
+                self.assertIn("Say yes confirm to book", self.say(text))
+
+    def test_a_yes_is_no_day_and_books_nothing(self):
+        self.arrive()
+        self.assertIn("Which day", self.say("yes"))
+        self.say("yes confirm")
+        self.assertEqual(self.made(), [])
+
+    def test_unclear_twice_gets_the_first_free_time(self):
+        self.arrive()
+        self.assertIn("Which day should I look at?", self.say("And that the"))
+        self.assertIn("I will take the first free time.", self.say("Center D.A.M."))
+        self.assertIsNotNone(self.slot())
+        self.assertEqual(self.made(), [])
+
+    def test_two_weeks_is_the_limit(self):
+        last, beyond = self.day(14), self.day(15)
+        for number, day in ((900001, last), (900002, beyond), (900003, self.day(20))):
+            for doctor in (1, 2, 3):
+                self.hospital.slots[number * 10 + doctor] = {"id": number * 10 + doctor, "doctor_id": doctor, "status": "open",
+                                                             "starts": datetime.combine(day, time(15, 45))}
+        hospital_link.step(full=True)
+        self.arrive()
+        self.assertIn("only up to two weeks ahead", self.say(f"on {said(beyond)}"))
+        self.assertIsNone(self.slot())
+        self.assertIn("only up to two weeks ahead", self.say(f"what about {said(self.day(20))}"))
+        self.say("yes confirm")
+        self.assertEqual(self.made(), [])
+        self.assertIn("Say yes confirm to book", self.say(f"{said(last)} after 3 pm"))
+        self.assertEqual(self.slot(), datetime.combine(last, time(15, 45)))
+
+    def test_the_exact_hour(self):
+        self.arrive()
+        day = self.next(3, after=1)
+        for text, clock in (("Wednesday 10 a.m.", time(10)), ("at 11 am", time(11)), ("10:30 am please", time(10, 30))):
+            with self.subTest(text):
+                self.say(text)
+                self.assertEqual(self.slot(), datetime.combine(day, clock))
+        self.assertIn("is confirmed", self.say("yes confirm"))
+        self.assertEqual(self.made()[0]["starts"], datetime.combine(day, time(10, 30)))
+
+    def test_free_days_are_named(self):
+        self.arrive()
+        self.assertIn("The next days with free times in Ophthalmology are", self.say("Which days are free?"))
+        self.assertTrue(self.last.endswith("or say the earliest."))
+        self.assertIsNone(self.slot())
+
+    def test_another_option_is_the_next_time(self):
+        self.arrive()
+        self.say("Wednesday")
+        first = self.slot()
+        self.say("Another option.")
+        second = self.slot()
+        self.assertGreater(second, first)
+        self.say("And that the")  # a garbled word keeps the time, but the yes must follow the offer
+        self.assertEqual(self.slot(), second)
+        self.assertEqual(self.made(), [])
+
+    def test_a_question_beside_it_keeps_the_day_question(self):
+        self.arrive()
+        self.assertRegex(self.say("Where is the pharmacy?"), "pharmacy.*Which day")
+
+
+class PlainTests(ProxyCase):
+    natural = False
+
+    def test_plain_replies_are_as_before(self):
+        self.begin()
+        self.say("I need an eye appointment")
+        self.assertIn("Say yes confirm to book", self.identify(day=None))
+
+
+class HourTests(unittest.TestCase):
+    def test_an_hour_to_look_for(self):
+        from reception import extract
+        for text, clock in (("Wednesday 10 a.m.", "10:00"), ("at ten", "10:00"), ("11 baje", "11:00"), ("सुबह 10 बजे", "10:00"), ("at 5", "17:00"),
+                            ("before 10 am", None), ("not at 10 am", None), ("after 10 am", None), ("10 baje ke baad", None),
+                            ("98765 43210", None), ("I am 45", None), ("at 98 76", None)):
+            with self.subTest(text):
+                self.assertEqual(extract.exact_hour(text), clock)

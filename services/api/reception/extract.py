@@ -668,6 +668,21 @@ um uh ok okay yes no sorry actually please that's thats ji जी कृपय�
 जन्म जन्मदिन तारीख को हुआ हुई था थी है पैदा उनका उनकी उसका उसकी हाँ जी में""".split())
 
 
+EXACT = (_words(FRACTION + HOUR + MINUTE + r" ?(?P<ampm>[ap]) ?m"), _words(r"at " + FRACTION + HOUR + MINUTE + r"(?P<ampm>(?!))?" + NOT_A_TIME),
+         _words(FRACTION + HOUR + MINUTE + r"(?P<ampm>(?!))? ?(?:o'?clock|baje|बजे)"))
+
+
+def exact_hour(text):
+    """HH:MM for "at ten" or "10 a.m.", or None. "Before ten" and "not at ten" name no hour to look for."""
+    text = " ".join(re.sub(r"[.,?!।]", " ", re.sub(r"(\d)[:.](\d\d)", r"\1 \2", re.sub(r"\b([ap])\. ?m\.?", r"\1m", natural.spelling(text.lower())))).split())
+    for pattern in EXACT:
+        for m in pattern.finditer(text):
+            before, after = text[:m.start()], text[m.end():]
+            if not (LIMIT_BEFORE.search(before) or DENIED_BEFORE.search(before) or LIMIT_AFTER.match(after) or DENIED_AFTER.match(after)):
+                return _clock(m, text, [])
+    return None
+
+
 def birthday_like(text):
     """A calendar date and nothing else. After "What is the date of birth?" it is a birthday. A weekday is said only of a visit."""
     said = " ".join(natural.fold(surface(re.sub(r"[,.;!?।]", " ", text.casefold()))).split())

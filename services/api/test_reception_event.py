@@ -59,12 +59,16 @@ class EventCase(ConnectedCase):
     def receipt(self, body):
         return self.client.post(f"/internal/calls/{self.call}/timing", headers=SERVICE, json=body)
 
-    def identify(self):
+    def identify(self, day="the earliest"):
+        """`day`: the answer if the desk asks which day. None leaves that question open."""
         if "permission" in self.last or "अनुमति" in self.last:  # the visit is for a relative
             self.say("yes")
         self.say(" ".join(self.phone))
         self.say("yes")
-        return self.say(DOB)
+        self.say(DOB)
+        if day and ("Which day would you like to come?" in self.last or "किस दिन आना चाहेंगे" in self.last):
+            self.say(day)
+        return self.last
 
     def offer(self, text="Book an appointment with Dr Rao", **fields):
         self.begin()
@@ -324,7 +328,7 @@ class ConsentTests(EventCase):
 
     def test_a_yes_in_other_words_does_not_lose_the_offer(self):
         self.offer()
-        self.assertIn("yes confirm to book", self.say("haan confirm kar do").lower())
+        self.assertIn("yes confirm to book", self.say("haan wahi wala theek rahega").lower())
         self.assertEqual(self.made(), [])
         self.assertIn("is confirmed", self.say("yes confirm"))
 
