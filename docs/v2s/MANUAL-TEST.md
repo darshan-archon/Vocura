@@ -1,6 +1,18 @@
 # Testing the engines by hand
 
-Double-click `Test-Engines.cmd` in the project folder and press a number. It switches the engine, opens the pages and shows a new invented patient. The menu and this page are all you need.
+**Double-click one file in the project folder and wait for READY. The call page opens by itself.**
+
+| Double-click | You test |
+|---|---|
+| `Test-New-Engine.cmd` | The new engine, planned for Monday |
+| `Test-Old-Engine.cmd` | The old engine, our fallback |
+| `Test-Combined.cmd` | The Combined branch |
+
+To change engine, end the call, close the window and double-click another file.
+
+**A new person can call too.** Use any invented name, a ten digit number that nobody used, and any birth date. Vocura finds no record, registers the person and then offers a time.
+
+`Test-Engines.cmd` is a menu with everything else: type a number from this table in its black window.
 
 | Key | What you test | Patient page | What to expect |
 |---|---|---|---|
@@ -31,10 +43,10 @@ After a later `git pull`, run `Setup-Laptop.cmd` again so the new code is built.
 
 ## Before each call
 
-1. End the last call. Then press 1, 2, 3 or 5 and wait for **NOW RUNNING**.
+1. End the last call. Then double-click the file for the engine and wait for **READY**.
 2. Note the **test patient** and a **free eye time** from the window. Use a new patient for every call (6 for 2.0-S, 7 for Combined). Do not use Kamala Rao: there are two records with that name and number.
 3. Wear a headset, allow the microphone, and sign in on the staff page.
-4. Use only the invented details. Never real names or numbers.
+4. Any invented person is fine. Do not use details of real people.
 
 6 and 7 also cancel the visits that these invented patients booked earlier, so their times are free again.
 
