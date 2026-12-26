@@ -12,7 +12,7 @@ The voice delivery helper posts to `/internal/turn`. Patient text also reaches `
 
 ## Sources
 
-- [services/api/main.py](file:///D:/Vocura%202.0/services/api/main.py)
-- [services/api/conversation.py](file:///D:/Vocura%202.0/services/api/conversation.py)
-- [services/voice/outcome.py](file:///D:/Vocura%202.0/services/voice/outcome.py)
-- [docs/INTEGRATION.md](file:///D:/Vocura%202.0/docs/INTEGRATION.md)
+- [services/api/main.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/main.py)
+- [services/api/conversation.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/conversation.py)
+- [services/voice/outcome.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/voice/outcome.py)
+- [docs/INTEGRATION.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/INTEGRATION.md)

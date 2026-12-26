@@ -12,8 +12,7 @@ from pathlib import Path
 
 REPOSITORY = "darshan-archon/Vocura"
 BRANCH = "feature/vocura-2.0-plus-s"
-VAULT = Path(r"D:\Vocura Knowledge Base")
-CHECKOUT = Path(r"D:\Vocura 2.0")
+VAULT_NAME = "Vocura Knowledge Base"
 PROVENANCE = "Topics/Graph sources.md"
 BASELINE = "5b6c27b6d2acd0c5362fe35a5649f3427ef84184"
 MARKER = re.compile(r"^branch_commit: ([0-9a-f]{40})$", re.M)
@@ -101,7 +100,7 @@ def apply_edits(original, edits, tip):
     return result
 
 
-def validate(notes):
+def validate(notes, vault):
     names = set(notes)
     short = {Path(name).name for name in names}
     for name, content in notes.items():
@@ -114,12 +113,12 @@ def validate(notes):
             if any(e["fromNode"] not in ids or e["toNode"] not in ids for e in edges):
                 raise ValueError(f"Dangling edge in {name}")
             for node in nodes:
-                if node["type"] == "file" and node["file"] not in names and not (VAULT / node["file"]).is_file():
+                if node["type"] == "file" and node["file"] not in names and not (vault / node["file"]).is_file():
                     raise ValueError(f"Missing canvas file in {name}")
         else:
             for link in re.findall(r"\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]", content):
                 options = {link, link + ".md"}
-                if not options & (names | short) and not (VAULT / link).is_file():
+                if not options & (names | short) and not (vault / link).is_file():
                     raise ValueError(f"Missing link {link} in {name}")
 
 
@@ -142,8 +141,25 @@ def publish(vault, original, notes):
             temp.unlink(missing_ok=True)
 
 
+def checkout_root():
+    here = Path(__file__).resolve().parent
+    # Installed copies live outside Git. The installer records the selected clone locally.
+    if here.name == "vault-sync" and here.parent.name == "tools":
+        root = here.parent.parent
+    else:
+        marker = here / "checkout.path"
+        if not marker.is_file():
+            raise RuntimeError("Missing checkout.path. Reinstall the receiver from the intended clone.")
+        root = Path(marker.read_text(encoding="utf-8-sig").rstrip("\r\n"))
+    if not root.is_absolute() or not (root / ".git").exists() or not (root / VAULT_NAME / PROVENANCE).is_file():
+        raise RuntimeError("Cannot locate the Vocura vault. Reinstall the receiver from the current clone.")
+    return root
+
+
 def refresh(data):
-    original = snapshot(VAULT)
+    checkout = checkout_root()
+    vault = checkout / VAULT_NAME
+    original = snapshot(vault)
     old = revision(original)
     cache = data / "source.git"
     if not cache.exists():
@@ -158,7 +174,7 @@ def refresh(data):
     try:
         git("--git-dir", cache, "cat-file", "-e", old + "^{commit}")
     except subprocess.CalledProcessError:
-        git("--git-dir", cache, "fetch", "--no-tags", CHECKOUT, old)
+        git("--git-dir", cache, "fetch", "--no-tags", checkout, old)
     codex = shutil.which("codex") or (data / "codex.path").read_text("utf-8-sig").strip()
     with tempfile.TemporaryDirectory(prefix="vocura-notes-") as folder:
         stage = Path(folder)
@@ -168,6 +184,6 @@ def refresh(data):
             path.write_bytes(content)
         edits = propose(stage, cache, old, tip, codex)
         notes = apply_edits(original, edits, tip)
-        validate(notes)
-        publish(VAULT, original, notes)
+        validate(notes, vault)
+        publish(vault, original, notes)
     logging.info("Applied %s to %s", old, tip)

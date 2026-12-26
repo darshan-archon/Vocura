@@ -14,7 +14,7 @@ The same web entry point loads the [[Staff desk]] for staff routes.
 
 ## Sources
 
-- [apps/web/app.tsx](file:///D:/Vocura%202.0/apps/web/app.tsx)
-- [apps/web/patient/Patient.tsx](file:///D:/Vocura%202.0/apps/web/patient/Patient.tsx)
-- [apps/web/patient/Conversation.tsx](file:///D:/Vocura%202.0/apps/web/patient/Conversation.tsx)
-- [docs/INTERFACE.md](file:///D:/Vocura%202.0/docs/INTERFACE.md)
+- [apps/web/app.tsx](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/apps/web/app.tsx)
+- [apps/web/patient/Patient.tsx](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/apps/web/patient/Patient.tsx)
+- [apps/web/patient/Conversation.tsx](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/apps/web/patient/Conversation.tsx)
+- [docs/INTERFACE.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/INTERFACE.md)

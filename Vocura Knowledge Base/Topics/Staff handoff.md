@@ -12,8 +12,8 @@ The [[Staff desk]] shows the episode while the [[Voice worker]] suppresses assis
 
 ## Sources
 
-- [docs/RECOVERY_PASS.md](file:///D:/Vocura%202.0/docs/RECOVERY_PASS.md)
-- [docs/v2s/evidence/CALM-CALLS.md](file:///D:/Vocura%202.0/docs/v2s/evidence/CALM-CALLS.md)
-- [services/api/handoff_recovery.py](file:///D:/Vocura%202.0/services/api/handoff_recovery.py)
-- [services/api/test_takeover.py](file:///D:/Vocura%202.0/services/api/test_takeover.py)
-- [services/voice/test_takeover_media.py](file:///D:/Vocura%202.0/services/voice/test_takeover_media.py)
+- [docs/RECOVERY_PASS.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/RECOVERY_PASS.md)
+- [docs/v2s/evidence/CALM-CALLS.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/v2s/evidence/CALM-CALLS.md)
+- [services/api/handoff_recovery.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/handoff_recovery.py)
+- [services/api/test_takeover.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/test_takeover.py)
+- [services/voice/test_takeover_media.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/voice/test_takeover_media.py)

@@ -14,7 +14,7 @@ The focused scenario checks the hospital and reception databases after a retry. 
 
 ## Sources
 
-- [docs/DOCTOR_CHOICE.md](file:///D:/Vocura%202.0/docs/DOCTOR_CHOICE.md)
-- [services/api/doctor_choice.py](file:///D:/Vocura%202.0/services/api/doctor_choice.py)
-- [services/api/hospital_link.py](file:///D:/Vocura%202.0/services/api/hospital_link.py)
-- [tests/check_doctor_choice.py](file:///D:/Vocura%202.0/tests/check_doctor_choice.py)
+- [docs/DOCTOR_CHOICE.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/DOCTOR_CHOICE.md)
+- [services/api/doctor_choice.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/doctor_choice.py)
+- [services/api/hospital_link.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/hospital_link.py)
+- [tests/check_doctor_choice.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/tests/check_doctor_choice.py)

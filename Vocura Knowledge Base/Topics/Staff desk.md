@@ -12,8 +12,8 @@ An authenticated event stream from the [[Reception API]] updates the console. [[
 
 ## Sources
 
-- [apps/web/app.tsx](file:///D:/Vocura%202.0/apps/web/app.tsx)
-- [apps/web/staff/Console.tsx](file:///D:/Vocura%202.0/apps/web/staff/Console.tsx)
-- [apps/web/staff/HandoffCard.tsx](file:///D:/Vocura%202.0/apps/web/staff/HandoffCard.tsx)
-- [services/api/staff_stream.py](file:///D:/Vocura%202.0/services/api/staff_stream.py)
-- [docs/DESK_AND_VOICE.md](file:///D:/Vocura%202.0/docs/DESK_AND_VOICE.md)
+- [apps/web/app.tsx](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/apps/web/app.tsx)
+- [apps/web/staff/Console.tsx](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/apps/web/staff/Console.tsx)
+- [apps/web/staff/HandoffCard.tsx](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/apps/web/staff/HandoffCard.tsx)
+- [services/api/staff_stream.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/staff_stream.py)
+- [docs/DESK_AND_VOICE.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/DESK_AND_VOICE.md)

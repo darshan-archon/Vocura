@@ -12,7 +12,7 @@ Follow [[Reception API]] for the turn decision. Use [[Doctor choice and booking]
 
 ## Sources
 
-- [services/api/knowledge.py](file:///D:/Vocura%202.0/services/api/knowledge.py)
-- [services/api/knowledge/hospital-guide-en.json](file:///D:/Vocura%202.0/services/api/knowledge/hospital-guide-en.json)
-- [services/api/knowledge/hospital-guide-hi.json](file:///D:/Vocura%202.0/services/api/knowledge/hospital-guide-hi.json)
-- [services/api/test_knowledge.py](file:///D:/Vocura%202.0/services/api/test_knowledge.py)
+- [services/api/knowledge.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/knowledge.py)
+- [services/api/knowledge/hospital-guide-en.json](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/knowledge/hospital-guide-en.json)
+- [services/api/knowledge/hospital-guide-hi.json](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/knowledge/hospital-guide-hi.json)
+- [services/api/test_knowledge.py](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/services/api/test_knowledge.py)

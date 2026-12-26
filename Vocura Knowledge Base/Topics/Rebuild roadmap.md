@@ -12,7 +12,7 @@ The 25 December state file records the event-engine work, legacy as the default,
 
 ## Sources
 
-- [VOCURA-Team-Roadmap/VOCURA-2.0+S-Architecture-Rebuild-Plan.md](file:///D:/Vocura%202.0/VOCURA-Team-Roadmap/VOCURA-2.0%2BS-Architecture-Rebuild-Plan.md)
-- [docs/v2s/STATE.md](file:///D:/Vocura%202.0/docs/v2s/STATE.md)
-- [docs/v2s/evidence/M8-1.md](file:///D:/Vocura%202.0/docs/v2s/evidence/M8-1.md)
-- [docs/v2s/evidence/M9.md](file:///D:/Vocura%202.0/docs/v2s/evidence/M9.md)
+- [VOCURA-Team-Roadmap/VOCURA-2.0+S-Architecture-Rebuild-Plan.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/VOCURA-Team-Roadmap/VOCURA-2.0%2BS-Architecture-Rebuild-Plan.md)
+- [docs/v2s/STATE.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/v2s/STATE.md)
+- [docs/v2s/evidence/M8-1.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/v2s/evidence/M8-1.md)
+- [docs/v2s/evidence/M9.md](https://github.com/darshan-archon/Vocura/blob/5b6c27b6d2acd0c5362fe35a5649f3427ef84184/docs/v2s/evidence/M9.md)
