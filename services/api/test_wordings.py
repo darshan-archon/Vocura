@@ -234,6 +234,55 @@ class PhoneCallTests(RealCallCase):
         self.begin()
         self.assertIn("112", self.say("chest pain", interrupted=True))
 
+    def test_talk_in_the_room_over_the_greeting(self):
+        from reception import event_desk
+        with patch.object(event_desk.EventTurn, "plan", side_effect=AssertionError("a second model request")):
+            self.begin()
+            for text in ("So that's what this activity is about.", "He was the best player in the entire movie.", "Look at that, unbelievable."):
+                self.assertRegex(self.say(text, interrupted=True), "How can I help you today|What do you need")
+        self.assertIn("mobile number", self.say("I need an eye appointment"))
+
+    def test_goodbye_when_nothing_is_open(self):
+        import conversation
+        for text, kind in (("Thank you.", "thanks"), ("okay thank you", "thanks"), ("ठीक है, धन्यवाद", "thanks"),
+                           ("That's it. Thank you.", "done"), ("That’s all, thanks", "done"), ("ok thank you bye", "done"),
+                           ("no thank you", "done"), ("नहीं धन्यवाद", "done"), ("bas itna hi", "done"), ("बस इतना ही, धन्यवाद", "done"),
+                           ("ok", None), ("no", None), ("नहीं", None), ("yes", None), ("thank you I need an appointment", None),
+                           ("thank you but my chest hurts", None), ("that's it, I have chest pain", None), ("", None)):
+            self.assertEqual(conversation.goodbye(text), kind, text)
+        for language, ask, thanks, done in (("en-IN", "Where can I park?", "Thank you.", "That's it. Thank you."),
+                                            ("hi-IN", "पार्किंग कहाँ है", "धन्यवाद", "बस इतना ही, धन्यवाद")):
+            with self.subTest(language):
+                self.begin(language)
+                self.say(ask)
+                self.assertIn("anything else" if language == "en-IN" else "किसी और चीज़", self.say(thanks))
+                self.assertIn("Take care" if language == "en-IN" else "ध्यान रखिए", self.say(done))
+                self.finished()
+        self.begin()  # a question that is open stays open, and a warning is still heard
+        self.say("I need an eye appointment")
+        self.assertNotIn("Take care", self.say("That's it. Thank you."))
+        self.assertIn("112", self.say("thank you but I have chest pain"))
+
+    def test_thanks_never_books_or_drops_an_offer(self):
+        self.eyes()
+        self.say("the earliest")
+        self.assertNotIn("Take care", self.say("That's it. Thank you."))
+        self.assertEqual(self.made(), [])
+        self.say("yes confirm")
+        self.assertEqual(len(self.made()), 1)
+
+    def test_a_no_right_after_registering_says_who_can_correct_it(self):
+        for language, no, right in (("en-IN", "No, no.", "reception can correct"), ("hi-IN", "नहीं नहीं", "ठीक कर सकता")):
+            with self.subTest(language):
+                self.registering(language)
+                self.say("14 april 1955")
+                self.say("yes" if language == "en-IN" else "हाँ")
+                self.assertIn(right, self.say(no, interrupted=True))
+                self.assertEqual(self.made(), [])
+                self.finished()
+                self.db.execute("DELETE FROM hospital_sessions WHERE call_id=%s", (self.call,))
+                self.hospital.patients.clear()
+
     def test_a_new_patients_date_of_birth_is_read_back(self):
         """On 27 December a real phone call registered 1954 where 1955 was on the script, and nobody heard it."""
         from redact import spoken_back

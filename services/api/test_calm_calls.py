@@ -176,6 +176,14 @@ class Calls(EventCase):
         self.assertEqual(self.session()[0], "failed")
         self.assertEqual(self.handoff(), "Patient verification failed")
 
+    def test_a_code_in_a_short_sentence_needs_no_model(self):
+        for lead in ("the code is", "it's", "OTP is", "कोड है"):
+            with self.subTest(lead):
+                self.code()
+                with patch.object(main, "booking_intent", side_effect=AssertionError("the model was asked")):
+                    self.say(lead + " " + self.sent())
+                self.assertNotEqual(self.session()[0], "code")
+
     def test_the_right_code_works_after_other_words(self):
         self.model.return_value = "other"
         self.code()

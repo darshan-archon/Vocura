@@ -701,6 +701,9 @@ def readback_yes(stage, words):
         rf"(?:(?:yes|yeah|correct) )?(?:that's|thats|that is|this is) my {subject}(?: yes)?", words))
 
 
+CODE_LEAD = re.compile(r"^(?:(?:yes|ok|okay|sorry|जी|हाँ) )?(?:(?:the |my )?(?:code|otp)(?: is|'s)?|it is|it's|(?:mera )?(?:code|otp) hai|(?:मेरा )?(?:कोड|ओटीपी)(?: है)?) ")
+
+
 def plain_answer(db, call, words, heard=""):
     """True for a digits, date, yes/no or name-only answer to the question just asked: nothing in it needs screening.
     Any other free speech still goes through the intent model."""
@@ -716,6 +719,7 @@ def plain_answer(db, call, words, heard=""):
     if stage in ("dob", "new_dob"):
         return date_of_birth(words) is not None
     if stage == "code":
+        words = CODE_LEAD.sub("", words)
         return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words)) or bool(phone_piece(words))
     if stage == "move" and doctor_choice.plain(doctor_choice.catalogue(db), words):
         return True
@@ -1036,7 +1040,7 @@ def converse(db, call_turn, words, language, handoff, row):
             return READY
         return lead + " " + reply
     if stage == "code":
-        said = phone_piece(words) or digits(words)
+        said = phone_piece(CODE_LEAD.sub("", words)) or digits(words)
         valid, request = db.execute("SELECT code_until>clock_timestamp(),request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
         if not valid:
             save(db,call,stage="failed",code_digest=None)

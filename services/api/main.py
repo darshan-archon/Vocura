@@ -1924,6 +1924,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if (event and event.natural and not offered and previous.endswith(("Is there anything else I can help with?", "Thank you for calling. Take care."))
             and conversation.ALL_DONE.fullmatch(natural.spelling(raw))):
         return "Thank you for calling. Take care."
+    if event and event.natural and not offered and previous and not previous.endswith(one_word.ENDS) and hospital_link.connected():
+        # Nothing is open: no question about the patient, no offer, no booking under way.
+        if (not event.booking() and EVENT_DESK.identity(db, turn.call_id) == (None, False)
+                and (bye := conversation.goodbye(turn.text))):
+            return ("Thank you for calling. Take care." if bye == "done" else
+                    "You're welcome. Is there anything else I can help with?")
+        if "The patient is now registered." in previous and hospital_desk.NO.fullmatch(words):
+            return " ".join(filter(None, ["The patient is registered. If a detail is wrong, reception can correct it.",
+                                          "Say staff and I will ask reception to take over.", EVENT_DESK.question(db, turn.call_id)]))
     if (event and event.natural and intent == "book" and not offered and "start" not in event.said
             and not hospital_desk.purpose_of(words) and (guide_answer.asks(turn.text) or not event_desk.BOOKS.search(turn.text))
             and set(wordings.better(raw, dialogue_tools.mentions(raw))) & dialogue_tools.SERVICES):

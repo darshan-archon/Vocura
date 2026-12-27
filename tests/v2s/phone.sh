@@ -38,7 +38,7 @@ case "${1:-}" in
     running $T || { echo "The address could not be opened. The reason:"; docker logs $T 2>&1 | tail -2; exit 1; }
     address;;
   address) address;;
-  fresh)   # a caller whom no staff member answered goes back to staff for 2 hours. Between test calls that is in the way
+  fresh)   # an urgent caller whom no staff member answered goes back to staff for 2 hours. Between test calls that is in the way
     docker exec -i vocura-v2s-api-1 python -B - <<'PY'
 import psycopg
 with psycopg.connect() as db:

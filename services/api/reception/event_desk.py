@@ -660,13 +660,14 @@ class EventTurn:
                                                      "any", "any") for ahead in (1, 2))), [])
         return self.offer_first(found) or planner.line("other_day", "offer", self.language)
 
-    def over_the_greeting(self, asked):
-        """A few words heard over the greeting that ask for nothing: most likely a television or other people. The safety
+    def over_the_greeting(self):
+        """Words heard over the greeting that ask for nothing: most likely a television or other people. The safety
         screen has passed them. The question is asked again at once, without a second model request or an apology."""
-        return (self.turn.interrupted and not asked and not answer.asks(self.turn.text) and len(self.turn.text.split()) <= 6
+        return (self.turn.interrupted and not answer.asks(self.turn.text) and len(self.turn.text.split()) <= 12
                 and not re.search(r"\b(?:i|i'm|we|my|me|need|want|help|book|doctor|staff|please|hindi|english|appointment|mujhe|mera|meri|chahiye)\b|"
                                   r"मुझे|मेर|हम|मैं|चाहिए|डॉक्टर|मदद|बात", self.turn.text, re.I)
-                and not self.db.execute("SELECT 1 FROM turns WHERE call_id=%s AND turn_id<>%s LIMIT 1", (self.call, self.turn.turn_id)).fetchone())
+                and not self.db.execute("SELECT 1 FROM turns WHERE call_id=%s AND turn_id<>%s AND NOT reply=ANY(%s) LIMIT 1",
+                                            (self.call, self.turn.turn_id, [self.desk.HOW_CAN_I_HELP, *planner.OTHER_WORDS[self.desk.HOW_CAN_I_HELP]])).fetchone())
 
     def free(self, wanted, day, period, after, refused=None):
         clinic = self.desk.department(self.db, wanted)
@@ -718,7 +719,7 @@ class EventTurn:
             plan = planner.Plan("none")
         elif not known and (plain := planner.heard(question, self.turn.text)):
             plan = planner.Plan(plain)
-        elif self.natural and question == "start" and not known and self.over_the_greeting(asked):
+        elif self.natural and question == "start" and not known and self.over_the_greeting():
             return self.desk.HOW_CAN_I_HELP
         else:
             asking = bool(asked) or self.turn.text.rstrip().endswith("?")

@@ -259,6 +259,8 @@ No problem. | कोई बात नहीं।
 Please keep this number. | कृपया यह नंबर संभालकर रखें।
 For your security, I asked for a text message with a six digit code to the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर मैसेज से छह अंकों का कोड भेजने का अनुरोध किया है।
 The code comes by text message to the number on the patient's record. | कोड मरीज़ के रिकॉर्ड वाले नंबर पर मैसेज से आता है।
+The patient is registered. | मरीज़ का पंजीकरण हो गया है।
+If a detail is wrong, reception can correct it. | अगर कोई जानकारी गलत है, तो रिसेप्शन उसे ठीक कर सकता है।
 If it has not come, reception can help. | अगर नहीं आया, तो रिसेप्शन मदद कर सकता है।
 Say staff and I will ask reception to take over. | स्टाफ कहिए, तो मैं रिसेप्शन से मदद माँगूँगी।
 It has six digits and is not the patient number. | उसमें छह अंक होते हैं और वह मरीज़ नंबर नहीं है।

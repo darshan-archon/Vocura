@@ -149,15 +149,34 @@ class CallBackTests(ConnectedCase):
         self.client.post(f"/api/calls/{earlier}/end", json={"secret": body["close_secret"]}).raise_for_status()
         return earlier, request
 
-    def test_a_caller_who_hung_up_waiting_for_staff_goes_straight_back_to_staff(self):
+    def test_after_a_request_that_was_not_urgent_the_next_call_starts_normally(self):
+        """The owner's call of 27 December: a number that was not heard sent the next two calls to staff, in silence."""
+        for reason in ("Patient verification failed", "Clinical question for staff", "Caller requested staff"):
+            with self.subTest(reason):
+                device = str(uuid4())
+                earlier, request = self.hung_up_waiting(device, reason=reason)
+                self.call_from(device)
+                self.assertIsNone(self.opening()["welcome"])
+                self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
+                self.assertTrue(self.turn("I need an eye appointment"))
+                self.assertIsNone(self.db.execute("SELECT resolved_at FROM handoffs WHERE call_id=%s", (earlier,)).fetchone()[0])
+                self.assertEqual(self.db.execute("SELECT state FROM callback_requests WHERE id=%s", (request,)).fetchone()[0], "queued")
+
+    def test_a_question_that_staff_marked_urgent_stays_urgent(self):
         device = str(uuid4())
-        earlier, request = self.hung_up_waiting(device)
+        self.hung_up_waiting(device, reason="Clinical question for staff", urgent=True)
+        self.call_from(device)
+        self.assertIn("112", self.opening()["welcome"])
+
+    def test_a_caller_who_hung_up_before_an_uncertain_safety_check_was_answered_goes_back_to_staff(self):
+        device = str(uuid4())
+        earlier, request = self.hung_up_waiting(device, reason="Safety screening unavailable")
         self.assertIsNotNone(self.db.execute("SELECT ended_at FROM handoffs WHERE call_id=%s", (earlier,)).fetchone()[0])
         self.call_from(device)
         self.assertIn("asked hospital staff", self.opening()["welcome"])
         self.assertNotIn("last call", self.opening()["welcome"])
         reason, summary = self.db.execute("SELECT reason, summary FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()
-        self.assertEqual(reason, "Caller requested staff")
+        self.assertEqual(reason, "Safety screening unavailable")
         self.assertIn("Verify identity", summary)
         self.assertEqual(self.db.execute("SELECT resolved_by, resolution FROM handoffs WHERE call_id=%s", (earlier,)).fetchone(),
                          (None, None))
@@ -179,14 +198,14 @@ class CallBackTests(ConnectedCase):
 
     def test_staff_who_already_answered_are_not_asked_again(self):
         device = str(uuid4())
-        earlier, _ = self.hung_up_waiting(device)
+        earlier, _ = self.hung_up_waiting(device, reason="Urgency or distress", urgent=True)
         self.db.execute("UPDATE handoffs SET confirmed_at=now(),joined_at=now()-interval '1 minute' WHERE call_id=%s", (earlier,))
         self.call_from(device)
         self.assertIsNone(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_hindi_call_backs(self):
         device = str(uuid4())
-        self.hung_up_waiting(device)
+        self.hung_up_waiting(device, reason="Urgency or distress", urgent=True)
         made = self.client.post("/api/calls", json={"language": "hi-IN", "device": device}).json()
         self.call = made["call"]
         self.assertIn("स्टाफ", self.opening()["welcome"])

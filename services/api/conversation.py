@@ -1,5 +1,6 @@
 """Read short follow-ups from this call's locked state. No free-text history as instructions."""
 import re
+import unicodedata
 
 from returning import spoken
 from knowledge import answer_question
@@ -136,6 +137,21 @@ ALL_DONE = re.compile(r"(?:no|nope|nahi|nahin|नहीं|नही|जी न�
                       r"(?:(?:no|nahi|नहीं) )?(?:that s all|that's all|that is all|nothing else|i am done|i'm done|bas(?: itna hi)?|"
                       r"(?:बस|सब) (?:इतना ही|हो (?:चुका|गया)(?: है)?)|बस|और कुछ नहीं)(?: (?:thanks|thank you|धन्यवाद))?")
 THANKS = re.compile(r"(?:thanks|thank you|thanks a lot|thank you so much|धन्यवाद|शुक्रिया|shukriya|थैंक ?यू(?: सो मच)?)(?: bye| goodbye)?")
+# A goodbye in any order: "That's it. Thank you.", "ok thank you bye". Thanks alone is not yet one.
+_THANKS = r"(?:thanks(?: a lot| so much)?|thank you(?: so much| very much)?|dhanyavaad|dhanyawad|shukriya|धन्यवाद|शुक्रिया|थैंक ?यू(?: सो मच)?)"
+_DONE = (r"(?:that(?: i|')?s (?:it|all)(?: for (?:now|today))?|that will be all|nothing else|(?:i am|i'm) done|(?:good)?bye(?: bye)?|"
+         r"(?:bas|बस) (?:itna hi|इतना ही)|aur kuch (?:nahi|nahin)|और कुछ (?:नहीं|नही)|अलविदा|बाय)")
+_LEAD = r"(?:ok|okay|no|alright|all right|great|perfect|ji|theek hai|thik hai|accha|achha|जी|नहीं|नही|ठीक है|अच्छा)"
+GOODBYE = re.compile(rf"(?=.*(?:{_DONE}|{_THANKS}))(?:(?:{_LEAD}|{_DONE}|{_THANKS})(?: |$))+")
+ONLY_THANKS = re.compile(rf"(?:(?!no |नहीं |नही ){_LEAD} )*{_THANKS}")
+
+
+def goodbye(text):
+    """"thanks", "done" or None. Every word must be thanks or a goodbye: with anything else in it, it is a request."""
+    text = " ".join(re.sub(r"[.,!?।]", " ", unicodedata.normalize("NFC", text).lower().replace("’", "'")).split())
+    return None if not GOODBYE.fullmatch(text) else "thanks" if ONLY_THANKS.fullmatch(text) else "done"
+
+
 ALREADY = re.compile(
     r"(?:(?:but )?(?:i|i have|i've) (?:already |just )(?:told you|gave you|given you|said|answered)(?: that| this| it| my (?:number|name|date of birth))?|"
     r"you (?:already |just )?asked (?:me )?that|why are you (?:asking|repeating) (?:that )?again|"

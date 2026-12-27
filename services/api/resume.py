@@ -46,10 +46,12 @@ STAFF_AGAIN = {
 
 def waiting_for_staff(db, key, call):
     """The latest earlier call from this caller that asked for staff and ended before anyone joined, still unresolved,
-    within 2 hours: (call, reason, urgent), or None."""
+    within 2 hours: (call, reason, urgent), or None. Only urgent requests, and those whose safety check failed: after any other
+    one the next call starts normally, and the request itself stays on the staff list (owner, 27 December 2026)."""
     return db.execute(f"""SELECT h.call_id, h.reason, h.triage_at IS NOT NULL OR h.reason='Urgency or distress'
         FROM handoffs h JOIN calls k ON k.id=h.call_id
         WHERE k.device_digest=%s AND k.id<>%s AND NOT k.seeded AND h.resolved_at IS NULL AND h.confirmed_at IS NULL
+          AND (h.triage_at IS NOT NULL OR h.reason IN ('Urgency or distress','Safety screening unavailable'))
           AND h.requested_at > now()-interval '2 hours' AND (h.ended_at IS NOT NULL OR {OVER})
         AND NOT EXISTS (SELECT 1 FROM calls newer WHERE newer.resumed_from=k.id
               AND newer.resume_purpose='staff' AND newer.closed_at IS NULL)
