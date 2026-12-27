@@ -11,6 +11,8 @@ Updated 2026-12-25. **M0 to M5 and M7 are done. M9 is in as a simulation, off by
 
 **27 December, morning:** seven more ways to say yes (owner), `Phone.cmd` for the phone line, and Groq on (key G) now keeps the exception for administrative emergency questions. Full run passed: API 1,505 twice, voice 343 (1 skipped), hospital 39, lab 9, images match. 65 calls: 62 pass, the same three as before. Spoken: urgent 2 of 2, demo, move. Pretend phone call passed, no real one yet: Exotel must enable the Voicebot after its KYC check. G and 3 were both tried. **Local commits only: the owner said not to push for now.**
 
+**27 December, 15:41: first complete real phone call through Exotel** (question, new patient, one booking, staff takeover). Fixed from the phone calls: "apartment" for appointment, a new patient who has a record, an unclear "yes confirm", the idle model. Full run afterwards passed: API 1,511 twice, voice 343 (1 skipped), hospital 39, lab 9, 65 calls: 62 (same three), spoken urgent twice, demo, move. Open: other sound during the greeting is taken for speech, and a new patient's date of birth is not read back. Local commits only.
+
 **Dates (owner, 26 December, evening):** deadline Monday 28 December afternoon, demo probably Monday night to Tuesday 29 December afternoon.
 
 **26 December, 22:00:** full run passed on this commit (API 1,458 twice, voice 343, hospital 39, lab 9). 65 calls: 62 pass. Spoken: urgent 3 of 3, demo call passed. Results in [EVALUATION.md](../EVALUATION.md). New: a kit for a backup laptop (`Make-Laptop-Kit.cmd`, `Setup-Laptop.cmd`, steps in [MANUAL-TEST.md](MANUAL-TEST.md)), not tried on a second laptop. Next: real voices on Sunday from 9 AM.
