@@ -29,7 +29,7 @@ WORDS = [(_word(pattern), right) for pattern, right in (
     (r"(?:बाक|बेग|बैक)(?= कहीं रख)", "बैग"), (r"मेडिकल (?:लॉ|ला|का) (?=सर्टिफ)", "मेडिकल "),
     (r"blood (?:to )?(?:bunk|blank|pank|banks?)", "blood bank"),
     (r"(?<=\bmy )recipe", "receipt"),
-    (r"(?<=\bvisiting )(?:har|hour|our|ours|hers)(?=\W*$)", "hours"),
+    (r"(?<=\bvisiting )(?:hou?r|h?ours?|hers|h?ar[ts]?s?|hearts?|are|hawks|awards|powers|towers|houses?)(?=\W*$)", "hours"),
     # The first real phone call, 27 December: "I need to book an apartment." Only where the caller books, moves or cancels it.
     (r"((?:book|schedule|reschedule|cancel) (?:an?|my|the|another) )(?:apartment|department|ointment)s?", r"\1appointment"),
     (r"((?:make|need|want|change|move|postpone) (?:an?|my|another) )apartments?(?! (?:number|building|key|address))", r"\1appointment"),
@@ -112,6 +112,8 @@ def wish(text):
 
 SAY = {"book": ("book an appointment", "अपॉइंटमेंट बुक करना है"), "move": ("move my appointment", "अपॉइंटमेंट बदलना है"),
        "cancel": ("cancel my appointment", "अपॉइंटमेंट रद्द करना है")}
+# "Yes, confirm" as the phone line gives it back ("Yes, can some."). Too unclear to book: the offer is read once more.
+ALMOST_YES = re.compile(r"(?!.*\bconfirm)(?:(?:yes|yeah|ya|s),? )?(?:can|con|come|gone|kan|cone|calm)[ -]?(?:some|sum|firm|form|from|fun|farm|film|foam|them|firms|forms|come)", re.I)
 REFUSED = re.compile(r"(?:(?:no|nahi|nahin|नहीं|नही|जी नहीं) )?(?:(?:book|confirm|बुक|पुष्टि|कन्फर्म|कन्फ़र्म|पक्का) )?(?:mat|मत) (?:karo|kijiye|karna|करो|कीजिए|करना|करिए)|"
                      r"(?:book|confirm|बुक|पुष्टि|कन्फर्म|पक्का) (?:nahi|nahin|नहीं)(?: (?:karna|करना|करनी)(?: hai| है)?)?|nahi|nahin|(?:kuch|कुछ) (?:nahi|nahin|नहीं)", re.I)
 HOLD_ON = re.compile(r"(?:(?:haan|हाँ|हां|ji|जी|abhi|अभी|thoda|थोड़ा|ek minute|एक मिनट) )?(?:ruko|rukiye|ruk jao|रुको|रुकिए|रुकिये|रुक जाइए)", re.I)
@@ -125,6 +127,8 @@ def plain(text, offered, free):
         return day[1]
     hindi = said[:1] > "z"
     if offered:
+        if ALMOST_YES.fullmatch(said):
+            return "maybe"
         if REFUSED.fullmatch(said):
             return "नहीं" if hindi else "no"
         if HOLD_ON.fullmatch(said):

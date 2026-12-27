@@ -170,7 +170,7 @@ class PhoneCallTests(RealCallCase):
         import heard
         for text, right in (("I need to book an apartment.", "I need to book an appointment."), ("cancel my apartment", "cancel my appointment"),
                             ("I want an apartment tomorrow", "I want an appointment tomorrow"), ("book an ointment", "book an appointment"),
-                            ("What are the visiting har?", "What are the visiting hours?"),
+                            ("What are the visiting har?", "What are the visiting hours?"), ("What are the visiting arts?", "What are the visiting hours?"),
                             ("can I reschedule my apartment to Monday", "can I reschedule my appointment to Monday"),
                             ("apartment book karna hai", "appointment book karna hai"), ("मुझे अपार्टमेंट बुक करना है", "मुझे अपॉइंटमेंट बुक करना है")):
             self.assertEqual(heard.repair(text), right)
@@ -188,6 +188,19 @@ class PhoneCallTests(RealCallCase):
                 said = self.say(text)
                 self.assertNotRegex(str(said), "staff member|स्टाफ")
                 self.finished()
+
+    def test_yes_confirm_heard_as_something_else_reads_the_offer_again(self):
+        from unittest.mock import patch
+        self.eyes()
+        self.say("the earliest")
+        for text in ("yes confirm", "confirm", "Yes, confirm.", "yes please confirm"):
+            self.assertEqual(heard.plain(text, True, False), text)
+        for text in ("Yes, can some", "yes come from", "Can form."):
+            with patch("main.booking_intent", side_effect=AssertionError("the model was asked")):
+                self.assertIn("offered time is", self.say(text))
+            self.assertEqual(len(self.made()), 0)
+        self.say("Yes, book it.")
+        self.assertEqual(len(self.made()), 1)
 
     def as_new(self, name="Asha Verma", born=DOB):
         self.begin()
