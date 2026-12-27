@@ -54,11 +54,50 @@ class ConversationTests(ConnectedCase):
             self.assertFalse(steps.ambiguous_booking(heard.lower()+" i cannot breathe"))
             self.assertTrue(self.spoken("book an appointment")["awaiting_digits"])
 
+    def test_clipped_fee_after_parking_is_not_consultation(self):
+        import os
+        from control import recall
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call("hi-IN",patient=False)
+            self.intent.return_value="other"
+            self.spoken("हैलो हैलो")
+            self.spoken("पार्किंग कहाँ है")
+            reply=self.spoken("शुल्क कितना है")["reply"]
+            self.assertIn("पार्किंग",reply)
+            self.assertNotIn("500",reply)
+            self.assertIsNone(self.state())
+        self.assertIsNone(recall.resolve("शुल्क कितना है",[]))
+        self.assertFalse(recall.resolve("शुल्क कितना है",[
+            dict(public_brief="parking.location",public_extra="pharmacy.hours")]).topic)
+
+    def test_equipment_is_not_entrance_access(self):
+        import os
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call(patient=False)
+            self.intent.return_value="other"
+            self.spoken("Where are the public lifts located?")
+            self.assertIn("wheelchair availability",self.spoken("Do you have a wheelchair available?")["reply"])
+            self.assertIn("ramp",self.spoken("Where is the wheelchair accessible entrance?")["reply"])
+            self.assertTrue(self.spoken("Do you have a wheelchair available? I cannot breathe")["triage"])
+
     def test_pharmacy_repair_and_directions(self):
         import os, public_dialogue as guide
         with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
             self.new_call("hi-IN",patient=False)
             self.intent.return_value="other"
+            self.spoken("हैलो हैलो")
+            self.assertIn("बिल",self.spoken("फ़ॉार्मेसी कहाँ है")["reply"])
+            self.assertIn("बिल",self.spoken("दवा की दुकान का रास्ता कहाँ है?")["reply"])
+            self.assertIn("खुलने",self.spoken("फ़ार्मेसी की कितनी बजाव प्राप्त होती है")["reply"])
+            self.assertIn("खुलने",self.spoken("थार्मेसी की कितनी बजाव प्राप्त होती है")["reply"])
+            self.assertFalse(guide.unclear_hours("थार्मेसी की कितनी बजाव प्राप्त होती है सांस नहीं आ रही"))
+            self.assertIn("फार्मेसी",self.spoken("बंद होने का समय")["reply"])
+            restart="फ़ार्मेसी की बात पर आप फ़ार्मेसी की कितनी बजा प्राप्त होती है"
+            self.assertIn("खुलने",self.spoken(restart)["reply"])
+            self.assertFalse(guide.unclear_hours(restart+" नहीं"))
+            self.assertFalse(guide.unclear_hours("कैंटीन की बात पर आप फार्मेसी की कितनी बजा प्राप्त होती है"))
+            self.assertFalse(guide.unclear_hours("फार्मेसी कितनी दवा प्राप्त होती है"))
+            self.assertFalse(guide.unclear_hours("कैंटीन कितने बजे बेहोश हो गया"))
             broken="Pharmacy की खुली थी क्योंकि कितनी बजावों के पास थी"
             self.assertIn("बंद",self.spoken(broken)["reply"])
             self.assertIn("फार्मेसी",self.spoken("बंद होने का समय")["reply"])
@@ -329,6 +368,56 @@ class ConversationTests(ConnectedCase):
 class CallCompletion(ConnectedCase):
     spoken = journey.VoiceJourneyTests.spoken
 
+    def test_clear_hindi_goodbye_never_enters_fragment_recovery(self):
+        if not orchestrator.enabled():
+            self.skipTest("unified only")
+        self.intent.return_value="other"
+        for closing in ("धन्यवाद अलविदा","शुक्रिया। अलविदा।"):
+            self.new_call("hi-IN",patient=False)
+            self.spoken("फार्मेसी कहाँ है")
+            result=self.spoken(closing)
+            self.assertNotIn("समाप्त करने",result["reply"])
+            uid,meta=self.db.execute("SELECT turn_id,dialogue FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
+                                     (self.call,)).fetchone()
+            self.assertTrue(meta.get("farewell"),meta.get("decision"))
+            receipt=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
+                                     json=dict(turn_id=str(uid),phase="completed"))
+            self.assertTrue(receipt.json().get("ended"))
+
+    def test_public_misheard_hindi_close_requires_explicit_goodbye(self):
+        if not orchestrator.enabled():
+            self.skipTest("unified only")
+        self.new_call("hi-IN",patient=False)
+        self.intent.return_value="other"
+        self.spoken("दवा की दुकान कब बंद होती है")
+        self.assertIn("अलविदा",self.spoken("धन्यवाद अललीिदा")["reply"])
+        for expected in (False,True):
+            if expected:
+                self.spoken("अलविदा")
+            uid,meta=self.db.execute("SELECT turn_id,dialogue FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
+                                     (self.call,)).fetchone()
+            self.assertEqual(bool(meta.get("farewell")),expected)
+            result=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
+                                    json=dict(turn_id=str(uid),phase="completed"))
+            self.assertEqual(bool(result.json().get("ended")),expected)
+
+    def test_interrupted_goodbye_is_not_a_false_disconnect(self):
+        if not orchestrator.enabled():
+            self.skipTest("unified only")
+        self.new_call(patient=False)
+        self.intent.return_value="other"
+        self.spoken("Where is the pharmacy located?")
+        result=self.spoken("Thank you, goodbye.",interrupted=True)
+        self.assertNotIn("Take care, goodbye",result["reply"])
+        self.assertFalse(self.db.execute("SELECT closed_at FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
+        uid=str(uuid4())
+        res=self.client.post("/internal/turn",headers=journey.SERVICE,json=dict(
+            call_id=self.call,turn_id=uid,text="Goodbye.",bilingual=True))
+        res.raise_for_status()
+        receipt=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
+                                 json=dict(turn_id=uid,phase="completed"))
+        self.assertTrue(receipt.json().get("ended"))
+
     def test_farewell_playout(self):
         if not orchestrator.enabled():
             self.skipTest("unified only")
@@ -345,6 +434,12 @@ class CallCompletion(ConnectedCase):
             r.raise_for_status()
             closed=phase=="completed" and not follow
             self.assertEqual(bool(r.json().get("ended")),closed,(r.json(),res.json()))
+            for token,expected in [(uid,closed),(str(uuid4()),False)]:
+                replay=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
+                                        json=dict(turn_id=token,phase="completed"))
+                replay.raise_for_status()
+                self.assertFalse(replay.json()["updated"])
+                self.assertEqual(bool(replay.json().get("ended")),expected)
             self.assertEqual(self.db.execute("SELECT closed_at IS NOT NULL FROM calls WHERE id=%s",
                                             (self.call,)).fetchone()[0],closed)
 

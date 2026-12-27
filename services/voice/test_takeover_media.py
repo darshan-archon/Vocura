@@ -61,6 +61,19 @@ class MediaTests(IsolatedAsyncioTestCase):
             agent.close_room.assert_awaited_once()
         self.assertEqual(agent.turn_http.post.await_count,2)
 
+    async def test_lost_completion_response_replays_only_the_same_receipt(self):
+        agent=Receptionist(self.room,"en-IN",Mock())
+        agent.close_room=AsyncMock()
+        agent.turn_http=Mock()
+        post=agent.turn_http.post=AsyncMock(side_effect=[
+            httpx.ReadTimeout("lost reply"),Mock(json=lambda:{"ended":True})])
+        with patch.dict("os.environ",SERVICE_TOKEN="fixture"):
+            agent.receipt(str(uuid4()),"completed")
+            await asyncio.gather(*agent.receipts)
+        self.assertEqual(post.await_count,2)
+        self.assertEqual(*post.await_args_list)
+        agent.close_room.assert_awaited_once()
+
     async def test_playback_telemetry_contains_only_turn_and_phase(self):
         agent = Receptionist(self.room, "en-IN", Mock())
         tid = str(uuid4())

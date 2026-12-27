@@ -91,8 +91,8 @@ PARK = re.compile(r"(?:(?:hospital|हॉस्पिटल|अस्पता�
 # A closed grammar for a *single* public directory lookup. Match on the
 # original surface, never on a leftover fragment from a longer sentence.
 AMENITIES = {
-    "pharmacy": "pharmacy|फार्मेसी|फ़ार्मेसी|दवा की दुकान|दवाई की दुकान|दवाइयों की दुकान|medical store|मेडिकल स्टोर|dawa ki dukan",
-    "canteen": "canteen|cafeteria|कैंटीन|कैफेटेरिया|कैन्टीन",
+    "pharmacy": "pharmacy|फार्मेसी|फ़ार्मेसी|फ़ॉार्मेसी|फॉार्मेसी|दवा की दुकान|दवाई की दुकान|दवाइयों की दुकान|medical store|मेडिकल स्टोर|dawa ki dukan",
+    "canteen": "canteen|cafeteria|कैंटीन|कैटीन|कैं्टीन|कैफेटेरिया|कैन्टीन",
     "parking": "parking|parking lot|car park|पार्किंग|visitor parking|विज़िटर पार्किंग|विजिटर पार्किंग",
     "facilities": "toilet|toilets|restroom|restrooms|bathroom|bathrooms|washroom|washrooms|drinking water|टॉयलेट|बाथरूम|शौचालय|पीने का पानी",
     "lifts": "lift|lifts|elevator|elevators|लिफ्ट|लिफ़्ट",
@@ -101,11 +101,12 @@ AMENITIES = {
 }
 _PLACES={alias:key for key,values in AMENITIES.items() for alias in values.split("|")}
 _FIND=re.compile(r"(?:(?:अस्पताल|हॉस्पिटल|hospital) (?:में|mein|me) )?(.+?) "
-                 r"(?:(?:कहाँ|कहां|kahan|kahaan|kidhar|किधर)(?: पर)? (?:होता |होती |स्थित )?(?:है|हैं|hai|hain|मिलेगी|मिलेगा|होगी)|"
+                 r"(?:(?:कहाँ|कहां|kahan|kahaan|kidhar|किधर)(?: पर)? (?:होता |होती |स्थित |आती |आता )?(?:है|हैं|hai|hain|मिलेगी|मिलेगा|होगी)|"
+                 r"(?:(?:का रास्ता|की लोकेशन) (?:कहाँ|कहां|किधर) है|(?:तक )?(?:कैसे|किधर) (?:जाऊँ|जाएं|जाएँ|जाऊं|पहुंचें|पहुँचें))|"
                  r"(?:कहाँ|कहां|किधर|कैसे)(?: से)? (?:पहुँच|पहुंच) (?:सकती|सकता|सकते) (?:है|हैं|हूँ|हूं)|"
                  r"(?:की|का) (?:location|लोकेशन|स्थिति)(?: की)? जानकारी (?:लेने|पाने) के लिए किसकी मदद मिलेगी|"
                  r"(?:की|ka|ki) (?:location|लोकेशन) (?:क्या है|कहाँ है|kya hai|batao|बताइए|बताओ))")
-_HOURS=re.compile(r"(.+?) (?:(?:कब|कितने बजे|कब तक|कितने बजे तक|kab|kitne baje|kab tak) "
+_HOURS=re.compile(r"(.+?) (?:(?:कब|कितने बजे|कितने समय में|कितनी देर में|कब तक|कितने बजे तक|kab|kitne baje|kab tak) "
                   r"(?:(?:बंद|खुली|खुला|open|close|band|khuli|ओपन|क्लोज) )?"
                   r"(?:होती|होता|खुलती|खुलता|रहती|रहता|hoti|hota|rehti|khulti|khulta) (?:है|hai)|"
                   r"(?:के|की) (?:खुलने|खुले रहने|खुले करने|खुलने और बंद होने) (?:की अवधि|का समय) (?:क्या|कितनी|कितना) है|"
@@ -153,19 +154,36 @@ def retail_question(raw):
 # question. Never infer a specific time, symptom, or transaction from it.
 _HOURS_FRAGMENT = frozenset(
     "का की के क्या कितनी कितने कितना खुली खुला खुलने खुलता खुलती बंद थी था है हैं "
-    "होती होता बजे बजावों समय कब से तक पास क्योंकि टाइम timings hours open close".split())
+    "होती होता बजे बजा बजाव बजावों समय कब से तक पास क्योंकि टाइम प्राप्त timings hours open close".split())
 
 
 def unclear_hours(raw):
     if len(raw)>120 or facility(raw):
         return False
+    # A distorted onset is useful only to ask for clarification. It
+    # must not grant a lookup, trigger a transaction or rewrite the turn.
+    if raw.startswith("थार्मेसी "):
+        raw="फार्मेसी "+raw[len("थार्मेसी "):]
     for alias,place in _PLACES.items():
         if place not in {"pharmacy","canteen"} or not raw.startswith(alias+" "):
             continue
-        tail=raw[len(alias)+1:].split()
-        if (2<=len(tail)<=14 and set(tail)<=_HOURS_FRAGMENT
-                and set(tail)&{"खुली","खुला","खुलने","खुलता","खुलती","बंद","open","close"}
-                and set(tail)&{"कब","कितनी","कितने","कितना","बजे","समय","टाइम","timings","hours"}):
+        # A spoken topic restart can repeat the same place. Consume
+        # only an exact restart, never another subject or free text.
+        rest=raw[len(alias)+1:]
+        for prefix in ("की बात पर ","की बात पर आप ","के बारे में "):
+            restart=prefix+alias+" "
+            if rest.startswith(restart):
+                rest=rest[len(restart):]
+                break
+        tail=rest.split()
+        tokens=set(tail)
+        # A clock cue plus a question can survive even when the opening
+        # or closing verb was lost. Never use a quantity alone as a time.
+        clock=tokens & {"बजे","बजा","बजाव","बजावों","समय","टाइम","timings","hours"}
+        question=tokens & {"कब","कितनी","कितने","कितना","क्या"}
+        action=tokens & {"खुली","खुला","खुलने","खुलता","खुलती","बंद","open","close"}
+        if (2<=len(tail)<=14 and tokens<=_HOURS_FRAGMENT
+                and ((clock and question) or (action and (question or clock)))):
             return place
     return None
 
@@ -178,7 +196,8 @@ def facility(raw):
         return "parking.external"
     if PICKUP.fullmatch(raw):
         return "pharmacy.location"
-    if PARK.fullmatch(raw):
+    if PARK.fullmatch(raw) or re.fullmatch(
+            r"where (?:can|do|should) (?:i|we|visitors|patients) park(?: (?:here|at the hospital))?",raw):
         return "parking.location"
     if m:=_WHICH.fullmatch(raw):
         if m[1] in _CAFES:

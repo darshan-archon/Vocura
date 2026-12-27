@@ -68,6 +68,16 @@ def resolve(raw, recent):
             and re.fullmatch(r"(?:(?:खुलने|बंद होने) का(?: समय)?|opening(?: time)?|closing(?: time)?)",raw)
             and recent[0].get("topics") in (["pharmacy"],["canteen"])):
         return Request("guide",recent[0]["topics"][0])
+    if dialogue_tools.EQUIPMENT.fullmatch(raw):
+        return Request("equipment","accessibility")
+    if re.fullmatch(r"(?:(?:is there|do you have|is|are|where is|where are) )?(?:an? |the |any )?"
+                    r"(?:wheel ?chair accessible (?:lifts?|elevators?)|(?:lifts?|elevators?) wheel ?chair accessible)"
+                    r"(?: available| here)?",raw):
+        return Request("lift_access","lifts")
+    # A lift schedule is not an entrance location or clinic hours.
+    if re.fullmatch(r"(?:is there |do you have |what is |what are )?(?:a |an |the )?"
+                    r"(?:(?:wheel ?chair )?accessible )?(?:lift|elevator)s? (?:schedule|hours|timings)",raw):
+        return Request("unknown_hours","lifts")
     if recent and _FOLLOW.fullmatch(raw):
         last=recent[0]
         topics=set(last.get("topics") or [])
@@ -84,11 +94,16 @@ def resolve(raw, recent):
             return Request("unknown_hours",place)
     if recent and re.fullmatch(r"(?:गाड़ी|कार|car) (?:कहाँ|कहां) (?:खड़ी कर|park कर) सकते हैं",raw):
         return Request("guide","parking")
-    if _COST.fullmatch(raw):
+    # A clipped fee question after directions is not an outpatient fee
+    # lookup. Preserve the default for an unrelated first-turn enquiry.
+    if (_COST.fullmatch(raw) or (recent and re.fullmatch(
+            r"(?:(?:और|तो) )?(?:(?:उसका|इसका|उसकी|इसकी) )?(?:शुल्क|चार्ज|फीस) (?:कितना|कितनी|क्या) है",raw)
+            and (recent[0].get("public_brief") or set(recent[0].get("topics") or []) & _PLACES))):
         last = recent[0] if recent else {}
         topics = set(last.get("topics") or [])
-        if last.get("public_brief"):
-            topics.add(last["public_brief"].split(".")[0])
+        for field in ("public_brief","public_extra"):
+            if last.get(field):
+                topics.add(last[field].split(".")[0])
         if topics != {"consultation_fee"} and not last.get("visit_focus"):
             return Request("price_scope","parking" if topics=={"parking"} else "")
     relative=re.fullmatch(r"(?:(?:please |can we )?(?:go|take me|move) back ([1-9][0-9]{0,3}) (?:questions|turns|steps)|([1-9][0-9]{0,3}) (?:सवाल|कदम) पीछे (?:जाओ|चलो|चलें))",raw)
@@ -218,6 +233,14 @@ def answer(db,turn,choice,language):
     if req.action=="which_place":
         dialogue_state.record(mode="clarify")
         return say("Which of those places do you mean?", "आप इनमें से किस जगह की बात कर रहे हैं?")
+    if req.action=="lift_access":
+        dialogue_state.aside("lifts",mode="public",author="backend")
+        return say("I can’t confirm wheelchair access to the lifts. Reception can check before you travel.",
+                   "मैं लिफ्ट में व्हीलचेयर की सुविधा की पुष्टि नहीं कर सकती। आने से पहले रिसेप्शन से पूछ सकते हैं।")
+    if req.action=="equipment":
+        dialogue_state.aside("accessibility",mode="public",author="backend")
+        return say(dialogue_tools.NO_INVENTORY+" Reception can check for you.",
+                   "मेरे पास व्हीलचेयर की उपलब्धता की पक्की जानकारी नहीं है। रिसेप्शन से पूछ सकते हैं।")
     if req.action=="unknown_hours":
         dialogue_state.aside(req.topic,mode="public",author="backend")
         return say("I don’t have confirmed hours for that location. Staff can check for you.",

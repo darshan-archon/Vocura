@@ -72,13 +72,29 @@ DIRECT_HINDI = re.compile(_VISIT_REQUEST + "|" +
 
 # Whole public requests only. A complete Hindi reading can skip the
 # language probe, never server checks, identity or confirmation.
+# A read-only place question may be slower than a short reply. Keep
+# its native text intact for the API, including disfluencies. This rule
+# cannot supply an answer, a time, a personal detail or a tool argument.
+PUBLIC_FACILITY = re.compile(
+    r"(?:(?:(?:विज़िटर |विजिटर )?पार्किंग )?(?:का |की |के )?(?:शुल्क|चार्ज|फीस) (?:कितना|कितनी|क्या) है|"
+    r"(?:फ़?ॉ?ार्मेसी|कैं?्?टीन|दवा की दुकान) का रास्ता (?:कहाँ|कहां|किधर) है|"
+    r"(?P<place>फ़?ॉ?ार्मेसी|थार्मेसी|कैं?्?टीन|दवा की दुकान) "
+    r"(?:(?:की बात पर (?:आप )?|के बारे में )(?P=place) )?"
+    r"(?:की |के )?(?:कितनी|कितना|कितने) (?:बजे|बजा|बजाव|समय) "
+    r"(?:प्राप्त |में )?(?:होती|होता|खुलती|खुलता|बंद होती|बंद होता) है)")
+
+
 DIRECT_FOLLOWUP = re.compile(_VISIT_REQUEST + "|" +
     # Short, fully accounted public turns. No numbers, modifiers,
     # confirmations or free-form suffixes may use this path.
     r"(?:हेलो|हैलो|हलो|नमस्ते)(?: (?:हेलो|हैलो|हलो|नमस्ते|जी))?|"
     r"ध[ा]?न्य[वर]ा[दध] अलविदा|"
-    r"(?:(?:विज़िटर |विजिटर )?पार्किंग|फार्मेसी|फ़ार्मेसी|कैंटीन|लिफ्ट|शौचालय|टॉयलेट|बाथरूम)"
-    r" (?:कहाँ|कहां|किधर) (?:है|हैं)(?: कृपया बताइए)?|"
+    r"(?:(?:विज़िटर |विजिटर )?पार्किंग|फ़?ॉ?ार्मेसी|कैं?्?टीन|लिफ्ट|शौचालय|टॉयलेट|बाथरूम)"
+    r" (?:कहाँ|कहां|किधर) (?:स्थित |आती |आता )?(?:है|हैं)(?: कृपया बताइए)?|"
+    # Public hours questions with an intact subject and no extra clause.
+    r"(?:फार्मेसी|फ़ार्मेसी|दवा की दुकान|कैं?्?टीन|कैफेटेरिया) "
+    r"(?:(?:कब|कितने बजे) (?:बंद होती|बंद होता|खुलती|खुलता) है|"
+    r"कब तक (?:खुली रहती|खुला रहता) है|के खुलने का समय क्या है)|"
     r"(?:(?:प्लीज|प्लीज़) )?(?:पहला|पहले|दूसरा|दूसरे|तीसरा|तीसरे|फ़?र्सस?्ट|फ़?र्सट|सेकंड|थर्ड)"
     r"(?: वाल[ेा])? डॉक्टर(?: प्लीज| प्लीज़)?|"
     r"(?:मोबाइल|फ़?ोन) न(?:ं|म्)बर क्यों चाहि(?:ए|ये)|"

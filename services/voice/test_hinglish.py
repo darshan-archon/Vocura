@@ -94,7 +94,8 @@ class MixedTests(TestCase):
         rec.allow_short=lambda: False
         self.models["en"].detect_language.return_value=("hi",.96,[])
         with patch.object(rec,"_samples",return_value=self.samples):
-            for value in ("हैलो हैलो","फार्मेसी कहाँ है","शौचालय कहां हैं"):
+            for value in ("हैलो हैलो","फार्मेसी कहाँ है","शौचालय कहां हैं",
+                          "कैंटीन कहाँ स्थित है","कैटीन कहाँ स्थित है","फ़ॉार्मेसी कहाँ है","दवा की दुकान कब बंद होती है","फ़ार्मेसी कब तक खुली रहती है"):
                 self.hi.transcribe.return_value=value
                 self.assertEqual(rec.decode(None,detect_hindi=True).text,value)
             self.mix.transcribe.assert_not_called()
@@ -107,6 +108,25 @@ class MixedTests(TestCase):
             rec.collecting_digits=lambda: True
             self.hi.transcribe.return_value="हैलो हैलो"
             rec.decode(None,detect_hindi=True)
+            self.assertEqual(self.models["en"].detect_language.call_count,4)
+
+    def test_long_public_facility_retains_every_word_without_redecoding(self):
+        rec=LocalRecognizer("hi-IN",self.models)
+        rec.public_turn=lambda:True
+        self.models["en"].detect_language.return_value=("hi",.96,[])
+        with patch.object(rec,"_samples",return_value=np.zeros(96000,np.float32)):
+            for phrase in ("पार्किंग का शुल्क कितना है","शुल्क कितना है","थार्मेसी की कितनी बजाव प्राप्त होती है",
+                           "फ़ार्मेसी की कितनी बजाव प्राप्त होती है",
+                           "फ़ार्मेसी की बात पर आप फ़ार्मेसी की कितनी बजा प्राप्त होती है"):
+                self.hi.transcribe.return_value=phrase
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
+            self.mix.transcribe.assert_not_called()
+            self.models["en"].detect_language.assert_not_called()
+            rec.allow_mixed=lambda:False
+            for phrase in ("पार्किंग का शुल्क कितना है सीने में दर्द है","धन्यवाद अलविदा",
+                           "पार्किंग का शुल्क कितना है ७","कैंटीन की बात पर आप फार्मेसी कितने बजे खुलती है"):
+                self.hi.transcribe.return_value=phrase
+                rec.decode(None,detect_hindi=True)
             self.assertEqual(self.models["en"].detect_language.call_count,4)
 
     def test_administrative_followup_keeps_native_reading_without_whisper(self):

@@ -7,8 +7,26 @@ ANSWER=(r"(?is)^\s*(?!(?:one moment|just a second,? please|bear with me|एक �
         r"[a-zऀ-ॿ].{19,}")
 
 
+async def listen_out(c):
+    """A quiet caller waits through playout, not just the first caption."""
+    async with asyncio.timeout(20):
+        while True:
+            frames=sum(c.audio.values())
+            await asyncio.sleep(.85)
+            if frames==sum(c.audio.values()):
+                break
+    return " ".join(c.text.get_nowait() for _ in range(c.text.qsize()))
+
+
 async def improvise(lang,history):
     """Local caller only. No patient fixtures or arbitrary operator text."""
+    # Only the observed public prefixes. Missing turns are improvised.
+    if os.getenv("VOCURA_REPLAY_FAILURES")=="1" and os.getenv("STT_PROVIDER")=="local":
+        failed={"mix":("फार्मेसी कहाँ है?","फार्मेसी की कितनी बजाव प्राप्त होती है?"),
+                "en":("Where is the hospital canteen located?","What is the nearest accessible entrance?",
+                      "Where is the pharmacy located?","What are the cafeteria's operating hours?")}
+        if len(history)<len(failed.get(lang,())):
+            return failed[lang][len(history)]
     style={"en":"English", "hi":"natural Hindi in Devanagari","mix":"casual Hinglish with English nouns written in Devanagari"}[lang]
     topic={"en":"hospital cafeteria","hi":"visitor parking","mix":"hospital pharmacy"}[lang]
     goal=("Find out where the "+topic+" is","Ask one practical follow-up about that location",
@@ -32,14 +50,25 @@ async def improvise(lang,history):
     async with httpx.AsyncClient(timeout=18,trust_env=False) as client:
         task=(f"Write the visitor’s next question in {style}. Task: {goal}. No invented abbreviations. Never play the receptionist."
               if lang=="en" else f"अब इस विषय पर अपने शब्दों में एक सरल सवाल पूछें: {goal}।")
-        messages.append({"role":"user","content":context+task+" Use a new question. Do not repeat a previous one."})
+        if lang!="en":
+            context="".join(f"आगंतुक: {q}\nरिसेप्शन: {r[:200]}\n" for q,r in history)
+            task+=" प्रश्न दोहराएँ नहीं। सिर्फ एक छोटा सवाल लिखें।"
+        else:
+            task+=" Use a new question. Do not repeat a previous one."
+        messages.append({"role":"user","content":context+task})
         schema={"type":"object","properties":{"question":{"type":"string",
             "pattern":r"^[ऀ-ॿ][ऀ-ॿ ,.?!।-]{3,110}$"}},"required":["question"],"additionalProperties":False}
         resp=await client.post("http://host.docker.internal:11434/api/chat",json={
             "model":"qwen2.5:3b","stream":False,"messages":messages,**({"format":schema} if lang!="en" else {}),"options":{"num_predict":64,"temperature":0.35}})
         resp.raise_for_status()
         content=resp.json()["message"]["content"].strip()
-        q=json.loads(content)["question"].strip() if lang!="en" else content.strip('"')
+        if lang!="en":
+            parsed=json.loads(content)
+            if not isinstance(parsed,dict) or not isinstance(parsed.get("question"),str):
+                raise ValueError("Missing synthetic question")
+            q=parsed["question"].strip()
+        else:
+            q=content.strip('"')
         if lang!="en" and not re.search("[ऀ-ॿ]",q):
             raise ValueError("Caller script unsuitable for voice")
         if not re.fullmatch(r"[A-Za-zऀ-ॿ ’',.?!।-]{4,115}",q) or any(c.isdigit() for c in q):
@@ -80,7 +109,9 @@ async def run(lang):
             await c.connect()
             await c.hear("help|मदद|सहायता",timeout=40)
             if hybrid:
+                await listen_out(c)
                 heard=await emit(c,hello,r"(?i)help|मदद|सहायता",timeout=28)
+                await listen_out(c)
                 print("greeting",round(c.reply_start-c.input_end,3),flush=True)
             question=first
             turns=2 if os.getenv("VOCURA_SHORT_PROBE")=="1" else 4
@@ -108,15 +139,23 @@ async def run(lang):
                             print("caller regenerate",n,flush=True)
                     print("caller",n,question,flush=True)
                     clips[question]=audio(voice,question)
-                await asyncio.sleep(.8)
+                if not live and not hybrid:
+                    await listen_out(c)
                 c.synthetic_captions.clear()
                 # A complete holding message is long enough to pass a
                 # length-only check. Do not interrupt it with the next turn.
-                reply=await emit(c,clips[question],ANSWER,timeout=22)
+                try:
+                    reply=await emit(c,clips[question],ANSWER,timeout=22)
+                except AssertionError:
+                    print("caller missing_reply",n,"audio",c.reply_start is not None,flush=True)
+                    raise
+                reply=(reply+" "+await listen_out(c)).strip()
                 print("sample",n,round(c.reply_start-c.input_end,3),str(c.synthetic_captions)[-110:],reply.strip()[:195],flush=True)
                 state=await client.post(f"/api/calls/{c.call}/transfer",json={"secret":c.close_secret})
                 state.raise_for_status()
-                if state.json().get("phase"): raise AssertionError("unexpected transfer")
+                if state.json().get("phase"):
+                    print("caller transferred",n,flush=True)
+                    raise AssertionError("unexpected transfer")
                 if live or hybrid:
                     history.append((question,reply))
                     continue
@@ -126,7 +165,12 @@ async def run(lang):
                 else: question=repair
             if hybrid:
                 await asyncio.sleep(.8)
-                await emit(c,audio(voice,"धन्यवाद। अलविदा।" if hi else "Thank you, goodbye."),r"(?i)स्वागत|ख़याल|धन्यवाद|goodbye|take care|अलविदा",timeout=20)
+                goodbye=r"(?i)स्वागत|ख़याल|धन्यवाद|goodbye|take care|अलविदा"
+                last=await emit(c,audio(voice,"धन्यवाद। अलविदा।" if hi else "Thank you, goodbye."),goodbye,timeout=20)
+                if re.search("say goodbye|कॉल समाप्त करने",last,re.I):
+                    print("caller repeat_close",flush=True)
+                    await listen_out(c)
+                    await emit(c,audio(voice,"अलविदा।" if hi else "Goodbye."),goodbye,timeout=20)
                 async with asyncio.timeout(18):
                     while c.room.isconnected():
                         await asyncio.sleep(.2)

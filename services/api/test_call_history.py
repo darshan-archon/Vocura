@@ -23,6 +23,13 @@ class History(Controlled):
                                    ("drinking water कहाँ है?","facilities.location","water"),
                                    ("bathroom कहाँ है? कृपया बताइए।","facilities.location","toilets"),
                                    ("दवा की दुकान कहाँ से पहुँच सकती है?","pharmacy.location",""),
+                                   ("फ़ॉार्मेसी कहाँ है?","pharmacy.location",""),
+                                   ("दवा की दुकान का रास्ता कहाँ है?","pharmacy.location",""),
+                                   ("कैटीन कहाँ स्थित है?","canteen.location",""),
+                                   ("कैटीन कहाँ आती है?","canteen.location",""),
+                                   ("कैं्टीन कब खुलती है?","canteen.hours",""),
+                                   ("कैं्टीन कितने समय में खुलती है?","canteen.hours",""),
+                                   ("Where can visitors park?","parking.location",""),
                                    ("कैंटीन कहाँ स्थित है?","canteen.location",""),
                                    ("Parking क्षेत्र कहाँ है?","parking.location","")):
                 with self.subTest(text=text):
@@ -61,6 +68,12 @@ class History(Controlled):
         self.say("Where is the pharmacy?")
         self.assertIn("pharmacy",self.say("And how late is it open?")["reply"].lower())
         self.assertEqual(self.meta().get("reference"),"guide")
+
+    def test_lift_schedule_is_not_a_ramp_or_outpatient_schedule(self):
+        self.say("Where are the public lifts located?")
+        self.assertIn("confirmed hours",self.say("Do you have a wheelchair accessible lift schedule?")["reply"])
+        self.assertIn("confirm wheelchair access to the lifts",self.say("Do you have a wheelchair accessible lift?")["reply"])
+        self.assertIn("112",self.say("lift hours i cannot breathe")["reply"])
 
     def test_indirect_directions_and_opening_duration(self):
         import public_dialogue

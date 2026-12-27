@@ -79,6 +79,9 @@ if __name__ == "__main__":
             if any(token in key for token in ("SARVAM","FREE_STT_KEY","GROQ")):
                 del lab.ENV[key]
         lab.ENV["LOCAL_HINDI_MODEL"]="indic"
+        if os.getenv("VOCURA_DECODER_THREADS")=="1":
+            lab.OVERLAY=lab.OVERLAY.replace('VOCURA_DECODER_THREADS: "2"',
+                'VOCURA_DECODER_THREADS: "1"\n      OMP_NUM_THREADS: "1"\n      OPENBLAS_NUM_THREADS: "1"')
         os.environ.update(VOCURA_ASSEMBLED="1",VOCURA_IMPROVISE="1")
     elif sys.argv[1:2]==["--free-demo"] and all(os.getenv(k) for k in ("SARVAM_API_KEY","GROQ_API_KEY")):
         lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
@@ -95,17 +98,24 @@ if __name__ == "__main__":
     waves=os.getenv("VOCURA_DIALOGUE_WAVES","1")
     if waves not in ("1","2","3") or (waves!="1" and not (local_caller and hybrid)):
         sys.exit("Multiple waves require an assembled local test caller, up to three waves")
+    replay=os.getenv("VOCURA_REPLAY_FAILURES")=="1"
+    if replay and sys.argv[1:2]!=["--offline"]:
+        sys.exit("Pinned failure replay is local only")
     def run(lang):
-        task=subprocess.run(["docker","exec","-e",f"VOCURA_LAB_WAVE={wave}","-e","VOCURA_IMPROVISE="+str(int(local_caller)),
+        task=subprocess.run(["docker","exec","-e","VOCURA_REPLAY_FAILURES="+str(int(replay and wave==1)),
+            "-e",f"VOCURA_LAB_WAVE={wave}","-e","VOCURA_IMPROVISE="+str(int(local_caller)),
             "-e","VOCURA_ASSEMBLED="+str(int(hybrid)),"-e","PYTHONPATH=/app:/browser:/tests",lab.NAME+"-voice-1",
             "python","-Bu","/browser/live_dialogue.py",lang],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=250 if hybrid else 170)
         for line in task.stdout.decode("utf8","replace").splitlines():
             if line.startswith(("sample ","caller ","greeting ","closed ")):
                 print(lang,line,flush=True)
         if task.returncode:
-            for code in ("ConnectError","Timeout","ValueError","AssertionError","HTTPStatusError"):
+            for code in ("ConnectError","Timeout","ValueError","AssertionError","HTTPStatusError","JSONDecodeError","KeyError"):
                 if code.encode() in task.stderr:
                     print(lang,code,flush=True)
+                    break
+            else:
+                print(lang,"unclassified_failure",task.returncode,flush=True)
         return task.returncode==0
     try:
         lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","130","voice")

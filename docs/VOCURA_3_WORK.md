@@ -252,3 +252,7 @@ Combined claim for Groq quota handling, conversation follow-ups, offline turn la
 Combined claim for pharmacy clarification, offline scheduling recovery, tests/browser and tests/evidence concurrent replays and API checks.
 
 [Offline recovery](OFFLINE_RECOVERY.md) · Partial. Final 3/3 concurrent synthetic booking and rescheduling pairs, 9/12 across development runs. 1/3 improvised calls closed. 64 human clips tested separately. Final 102 focused API checks per engine and 28 voice checks passed. Live volunteer conversations and sustained latency still open.
+
+Combined claim · services/api playback, services/voice bilingual recognition and delivery, tests/browser and tests/evidence. Investigating offline recovery after 476752e.
+
+[Offline delivery and recognition](DIALOGUE_DELIVERY.md) · Partial. Final focused confirmation closed 3/3 with zero transfers. Four earlier two-wave runs closed 9/24 across development versions. 205 API checks per engine and 83 voice tests. No demonstrated offline WER reduction or live volunteer coverage.

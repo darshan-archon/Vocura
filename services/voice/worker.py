@@ -694,16 +694,32 @@ class Receptionist(Agent):
         media = self.trace.receipt(turn_id, phase)
         owner = self.epoch
         async def send():
-            try:
-                async with self.turn_transport() as client:
-                    reply = await client.post(f"http://api:8000/internal/calls/{self.room.name}/playback",timeout=2,
-                        headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
-                        json={"turn_id": turn_id, "phase": phase, **({"owner_epoch": owner} if owner is not None else {}), **({"media": media} if media else {})})
-                    reply.raise_for_status()
-                    if phase=="completed" and reply.json().get("ended") is True:
-                        await self.close_room()
-            except httpx.HTTPError:
-                logging.warning("Playback receipt unavailable")
+            payload={"turn_id":turn_id,"phase":phase}
+            if owner is not None:
+                payload["owner_epoch"]=owner
+            if media:
+                payload["media"]=media
+            # Only retry idempotent terminal receipts, never the caller's
+            # turn. A replacement owner must not act on an old response.
+            for attempt in range(2):
+                try:
+                    async with self.turn_transport() as client:
+                        reply=await client.post(f"http://api:8000/internal/calls/{self.room.name}/playback",
+                            timeout=2, headers={"X-Service-Token":os.environ["SERVICE_TOKEN"]},json=payload)
+                        reply.raise_for_status()
+                except httpx.HTTPError as exc:
+                    transient=isinstance(exc,httpx.TransportError) or (
+                        isinstance(exc,httpx.HTTPStatusError) and exc.response.status_code in (502,503,504))
+                    if attempt or not transient or phase!="completed" or self.epoch!=owner:
+                        logging.warning("Playback receipt unavailable")
+                        return
+                    await asyncio.sleep(.15)
+                    if self.epoch!=owner:
+                        return
+                    continue
+                if phase=="completed" and self.epoch==owner and reply.json().get("ended") is True:
+                    await self.close_room()
+                return
         task = asyncio.create_task(send())
         self.receipts.add(task)
         task.add_done_callback(self.receipts.discard)

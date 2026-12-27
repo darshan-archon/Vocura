@@ -560,9 +560,11 @@ CLOSED = {key:re.compile(POLITE + pattern + r"(?: please)?") for key,pattern in 
 # Distinguish getting a wheelchair from wheelchair access, even when
 # the request is a complete administrative question.
 EQUIPMENT = re.compile(
-    _PREFIX + r"(?:(?:where|how) )?(?:can|could|may|do|would) (?:i|we|they|he|she) "
+    _PREFIX + r"(?:(?:(?:do you have|can you provide) (?:a |any )?wheel ?chairs?(?: available)?|"
+    r"(?:is there a wheel ?chair|are (?:there )?wheel ?chairs) available)(?: here)?|"
+    r"(?:(?:where|how) )?(?:can|could|may|do|would) (?:i|we|they|he|she) "
     r"(?:get|borrow|find|request|use) (?:a )?wheelchair"
-    r"(?: (?:near|at|by|inside) (?:the |your )?(?:main )?(?:entrance|lobby|hospital))?(?: please)?")
+    r"(?: (?:near|at|by|inside) (?:the |your )?(?:main )?(?:entrance|lobby|hospital))?)(?: please)?")
 NO_INVENTORY = "I can't confirm wheelchair availability."
 
 

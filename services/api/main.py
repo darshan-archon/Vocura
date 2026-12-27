@@ -1040,8 +1040,20 @@ def playback(call: UUID, body: Playback, x_service_token: str = Header()):
             (body.phase, "playback_"+body.phase,
              Jsonb({"media":body.media.model_dump(exclude_none=True)} if body.media else {}),
              call, body.turn_id, body.owner_epoch or 0, body.phase)).rowcount
-        if updated and body.phase=="completed" and finish_farewell(db,call,body.turn_id):
-            return {"updated":True,"ended":True}
+        if body.phase=="completed":
+            if updated and finish_farewell(db,call,body.turn_id):
+                # Store proof on the exact turn in the same transaction.
+                # A lost HTTP response must not strand the LiveKit room.
+                db.execute("""UPDATE turns SET dialogue=dialogue || '{"closed_by_playback":true}'::jsonb
+                              WHERE call_id=%s AND turn_id=%s""",(call,body.turn_id))
+                return {"updated":True,"ended":True}
+            if not updated and db.execute("""SELECT 1 FROM turns t JOIN calls c ON t.call_id=c.id
+                    WHERE c.id=%s AND c.closed_at IS NOT NULL AND t.turn_id=%s
+                    AND coalesce((t.dialogue->>'media_epoch')::bigint,0)=%s
+                    AND t.dialogue->>'closed_by_playback'='true'
+                    AND t.dialogue->>'playback'='completed'""",
+                    (call,body.turn_id,body.owner_epoch or 0)).fetchone():
+                return {"updated":False,"ended":True}
     return {"updated": bool(updated)}
 
 
@@ -2406,7 +2418,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         dialogue_state.record(exact_policy=True,author="backend")
         return ("आप किस पिछली बात पर लौटना चाहते हैं? विषय या सवाल फिर से बताइए।"
                 if language=="hi-IN" else "Which earlier topic did you mean? Could you repeat the question?")
-    if unclear_end and steps.completed_visit(db,turn.call_id):
+    # A public information call can end too. An unclear fragment only
+    # invites a new explicit goodbye, never a disconnect on this turn.
+    if unclear_end and not turn.late and (choice.stage is None or steps.completed_visit(db,turn.call_id)):
         dialogue_state.record(exact_policy=True,author="backend",closing_clarification=True)
         return ("कॉल समाप्त करने के लिए अलविदा कहें। या बताइए, और क्या मदद चाहिए?"
                 if language=="hi-IN" else "Say goodbye to end the call, or tell me what else you need.")
@@ -4054,6 +4068,15 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
                     if social=="thanks" and not meta.get("draft_ended"):
                         reply = ("आपका स्वागत है। नमस्ते।" if state[2]=="hi-IN" else
                                  "You're welcome. Take care, goodbye!")
+            # Do not announce a disconnect the server will not perform.
+            # Only replace a standalone stock sign-off, never a warning,
+            # receipt, or a combined answer. A second turn must qualify anew.
+            if (not turn.typed and social=="bye" and not dialogue_state.snapshot().get("farewell")
+                    and not meta.get("suspended") and not turn.late
+                    and reply==orchestrator.say("bye",state[2])):
+                dialogue_state.record(closing_clarification=True,exact_policy=True,author="backend")
+                reply=("कॉल समाप्त करने के लिए अलविदा कहें। या बताइए, और क्या मदद चाहिए?"
+                       if state[2]=="hi-IN" else "To end the call, say goodbye. Otherwise, how can I help?")
         dialogue_state.finish(state[1])
         reception_memory.commit(db, turn, prior_meta[0] if prior_meta else None,
                                 stage[0] if stage else None, state[2], state[1], version+1, reply)
