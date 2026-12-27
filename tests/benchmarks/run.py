@@ -127,7 +127,7 @@ class Model:
         """The first answer after an idle spell can exceed the time limit. That is measured elsewhere, not here."""
         self.real(os.environ["OLLAMA_URL"] + "/api/chat", timeout=120, json={"model": os.getenv("V2S_LLM_MODEL", "qwen3.5:4b"),
             "think": False, "stream": False, "keep_alive": "24h", "messages": [{"role": "user", "content": "Hello"}],
-            "options": {"num_predict": 1}}).raise_for_status()
+            "options": {"num_predict": 1, **__import__("model_gate").OPTIONS}}).raise_for_status()
 
 
 def work(calls):
