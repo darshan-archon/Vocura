@@ -288,7 +288,9 @@ def speak(talk, caller, draft, seconds=BUDGET):
     # automatic-move disclosure. Preserve the deterministic spoken rendering
     # during both rehearsal and final delivery. Never pay for a paraphrase.
     import hospital_desk
-    if draft == hospital_desk.ASK_PHONE:
+    # Old and proposed times must remain in order, including on a repeat.
+    if (draft == hospital_desk.ASK_PHONE or draft.endswith(hospital_desk.ASK_DOB)
+            or draft.endswith("Say yes to move it, or name another day.")):
         return notes, "exact"
     if EXACT.search(draft) or "The offered time is " in draft:
         return notes, "exact"

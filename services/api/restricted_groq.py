@@ -109,13 +109,20 @@ def validate(raw, concept, lang, config):
     usage = data["usage"]
     used = usage["total_tokens"]
     completion = usage["completion_tokens"]
-    if (data["model"] != config.model or choice["finish_reason"] != "stop"
+    if (data["model"] != config.model or choice["finish_reason"] not in ("stop","length")
             or data.get("error") is not None or message.get("role") != "assistant"
             or any(message.get(k) is not None for k in ("function_call", "tool_calls", "refusal", "audio"))
             or type(used) is not int or type(completion) is not int or not 0 < completion <= config.tokens
             or not completion <= used <= config.tokens + 2048 or type(message["content"]) is not str):
         raise ValueError("invalid envelope")
-    obj = json.loads(message["content"], object_pairs_hook=unique)
+    # A valid envelope can still contain a cut-off reply. Never speak it
+    # or replay the generation, even if the partial JSON happens to parse.
+    if choice["finish_reason"]=="length":
+        return "truncated","",used,completion
+    try:
+        obj = json.loads(message["content"], object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        return "invalid","",used,completion
     if isinstance(concept,workflow_dialogue.Inquiry):
         try:
             return "answer",concept.validate(obj,lang),used,completion

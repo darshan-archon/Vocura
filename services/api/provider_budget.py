@@ -130,7 +130,9 @@ class Budget:
                 state = db.execute("""SELECT CASE WHEN disabled THEN 'disabled' WHEN policy<>%s::bigint[] THEN 'policy_mismatch'
                     WHEN blocked_until='infinity' THEN 'operator_required'
                     WHEN blocked_until>clock_timestamp() THEN 'open'
-                    WHEN blocked_until IS NOT NULL THEN 'half_open' ELSE 'closed' END
+                    WHEN blocked_until IS NOT NULL THEN 'half_open' ELSE 'closed' END,
+                    CASE WHEN isfinite(blocked_until) AND blocked_until>clock_timestamp()
+                         THEN ceil(extract(epoch FROM blocked_until-clock_timestamp()))::int END
                     FROM groq_control WHERE singleton""", (self.policy,)).fetchone()
                 totals = db.execute("""SELECT model, count(*), sum(charge), sum(tokens),
                     count(*) FILTER(WHERE finished IS NULL AND expires>clock_timestamp()),
@@ -142,15 +144,17 @@ class Budget:
                     max(finished) FILTER(WHERE outcome='answer' AND simulated IS FALSE),
                     count(*) FILTER(WHERE simulated IS FALSE),sum(estimated_nano_usd),
                     percentile_disc(ARRAY[0.50,0.95,0.99]) WITHIN GROUP(ORDER BY duration_ms),
-                    count(*) FILTER(WHERE outcome='abstain'),count(*) FILTER(WHERE tokens IS NULL)
+                    count(*) FILTER(WHERE outcome='abstain'),count(*) FILTER(WHERE tokens IS NULL),
+                    count(*) FILTER(WHERE outcome='truncated'),count(*) FILTER(WHERE outcome='invalid')
                     FROM groq_attempts""").fetchone()
             reserved = sum(row[2] for row in totals)
-            return {"breaker":state[0] if state else "unused", "cap_micro_usd":self.limit,
+            return {"breaker":state[0] if state else "unused","cooldown_seconds":state[1] if state else None, "cap_micro_usd":self.limit,
                     "reserved_micro_usd":reserved,"remaining_micro_usd":max(0,self.limit-reserved),
                     "validated":summary[0], "failed":summary[1], "timeouts":summary[2],"rate_limits":summary[3],
                     "last_live_answer":summary[4],"live_reservations":summary[5],
                     "estimated_nano_usd":summary[6],"reservation_ms_p50_p95_p99":summary[7],
                     "abstained":summary[8],"unknown_tokens":summary[9],
+                    "truncated":summary[10],"invalid":summary[11],
                     "requests":sum(row[1] for row in totals),"token_cap":self.token_cap,
                     "request_limit":self.model_limit or self.attempts,
                     "usage":[dict(model=m, reservations=n, reserved_micro_usd=c,

@@ -198,6 +198,8 @@ def resolve(db,turn,version,state,stage):
             and not turn.late and not tool and (not frame or frame.kind=="guide")):
         import public_route
         scope=public_route.current.get()
+        if not turn.language_uncertain and (brief:=workflow_dialogue.direct_purpose(text,rows,version,stage)):
+            return make(Act.READ,"workflow_help",brief=brief,policy="field_purpose")
         if scope and scope[0].config.policy=="selective" and (brief:=workflow_dialogue.project(text,rows,version,stage)):
             return make(Act.READ,"workflow_help",brief=brief)
     if frame and frame.kind in ("payment","guide","readback","record","balance","personal_schedule"):

@@ -946,3 +946,5 @@ Local regression results were 172/172 API tests, including 33 focused knowledge 
 Final isolated voice booking passed through registration, Friday morning offer, explicit confirmation, terminal playback, room disconnect and matching final visit slip. Earlier concurrent run completed English and Hindi but missed the doctor ordinal in the booking case. Solo rerun after fixes only.
 
 [Linked booking, rescheduling, escalation and voice response time](VOCURA_3_VISIT_LOAD.md) · Partial. Five of six paired workflows passed across two waves. Two of three passed the final replay. Hindi goodbye and mixed-language recognition failures recorded. Real full human calls and sustained capacity remain open.
+
+[Provider quota, multilingual booking, moves and speech](VOCURA_3_COOLDOWN.md) · Partial. Six paired completions plus three on recheck with local dialogue. Real Groq Hindi validated then 429. Real recordings tested offline only apart from greeting. Volunteer calls and long-duration capacity remain open.

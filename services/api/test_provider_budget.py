@@ -65,6 +65,7 @@ class BudgetTests(ConnectedCase):
             for _ in range(1 if code==429 else 3):
                 self.done(self.reserve()[0],status,code)
             self.assertEqual(self.reserve()[1],"breaker")
+            self.assertGreater(self.b.status()["cooldown_seconds"],0)
             self.db.execute("UPDATE groq_control SET blocked_until=now()-interval '1 second'")
             probe = self.reserve()[0]
             self.assertEqual(self.reserve()[1],"busy")

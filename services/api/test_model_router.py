@@ -478,10 +478,24 @@ class Public(ConnectedCase):
         self.assertTrue(result["triage"])
         self.assertEqual(count,len(self.sent))
 
+    def test_unambiguous_policy_does_not_spend_provider_quota(self):
+        start=self.enable_help()
+        before=self.help_state()
+        for text in ("Why do you need my mobile number?", "Mobile number क्यों चाहिए?",
+                     "Ek second, ye verification kis liye hai?", "Mera matlab hai, phone number ka kya use hai?"):
+            uid=str(uuid4())
+            answer=self.heard_help(start,text,turn_id=uid)
+            self.assertFalse(answer["triage"])
+            self.assertTrue(any(word in answer["reply"] for word in ("record","रिकॉर्ड")),answer["reply"])
+            self.assertEqual(self.help_state(),before)
+            self.assertFalse(self.sent)
+            start=uid
+        self.assertTrue(self.heard_help(start,"Why do you need my number? I cannot breathe")["triage"])
+
     def test_workflow_refusal_and_replay(self):
         start=self.enable_help()
         uid=str(uuid4())
-        text="Why do you need my mobile number?"
+        text="Can you explain the purpose of my mobile number?"
         first=self.heard_help(start,text,turn_id=uid)
         self.assertIn("record",first["reply"])
         self.heard_help(start,text,turn_id=uid)
@@ -527,7 +541,9 @@ class Public(ConnectedCase):
         speak("Dr Rao")
         self.assertIsNotNone(self.offered())
         self.assertIn("confirmed",speak("yes confirm"))
-        self.assertEqual(len(self.sent),2)
+        # Only the indirect DOB question needs a generation.
+        self.assertEqual(len(self.sent),1)
+        self.assertIn("date of birth",json.dumps(self.sent))
         for secret in (phone,"1985","Asha"):
             self.assertNotIn(secret,json.dumps(self.sent))
 
@@ -653,6 +669,11 @@ class Public(ConnectedCase):
             brief=w.project(question,[{}],1,"phone")
             choice=SimpleNamespace(origin="workflow_help",brief=brief)
             self.assertTrue(w.closed_process(question,choice),question)
+            if "verification" in question:
+                self.assertIsNotNone(w.direct_purpose(question,[{}],1,"phone"))
+            for other in ("Why do you need my date of birth?", "Why do you need my number? Help",
+                          "I need to pause", "Can I proceed without my number?"):
+                self.assertIsNone(w.direct_purpose(other,[{}],1,"phone"))
             for suffix in (" I feel sick"," लेकिन सांस नहीं आ रही"," pain"," 1234"," and book now"," staff"):
                 self.assertFalse(w.closed_process(question+suffix,choice))
         self.assertTrue(self.send("Why do you need my number? My father is unconscious").json()["triage"])

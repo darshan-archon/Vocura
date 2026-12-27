@@ -83,6 +83,20 @@ class Transport(unittest.IsolatedAsyncioTestCase):
         p = self.make(lambda r:fixture(r, extra={"status":"abstain","answer":""}))
         self.assertEqual((await p.ask("eclipse","en-IN",1)).status,"abstain")
 
+    async def test_cut_off_answer_is_counted_but_never_spoken(self):
+        def cut(req):
+            data=fixture(req).json()
+            data["choices"][0]["finish_reason"]="length"
+            return httpx.Response(200,json=data)
+        p=self.make(cut)
+        result=await p.ask("triangle","en-IN",1)
+        self.assertEqual((result.status,result.text,result.tokens,result.completion_tokens),
+                         ("truncated","",125,36))
+        self.assertEqual(p.sent,1)
+        p=self.make(lambda req:fixture(req,message={"content":"{"}))
+        result=await p.ask("triangle","en-IN",1)
+        self.assertEqual((result.status,result.text,result.tokens),("invalid","",125))
+
     async def test_failure_classes_and_no_redirects(self):
         for code, expected in [(400,"bad_request"),(401,"authentication"),(403,"forbidden"),(404,"model"),
                                (429,"rate_limit"),(500,"upstream"),(307,"http")]:

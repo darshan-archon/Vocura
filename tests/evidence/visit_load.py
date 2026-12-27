@@ -1,5 +1,13 @@
 """Three isolated synthetic booking/rescheduling pairs, one or two waves."""
-import concurrent.futures,os,sys,subprocess,time
+import concurrent.futures,os,sys,subprocess,time,threading
+
+_output_lock=threading.Lock()
+
+
+def report(*args,**kwargs):
+    # Each reader thread owns one entire line, including on Windows.
+    with _output_lock:
+        print(*args,**kwargs)
 from datetime import datetime
 import worker_trial as lab
 
@@ -24,9 +32,9 @@ r.raise_for_status()"""
                 continue
             if f[1]=="committed":
                 marks[f[0]]=datetime.fromisoformat(f[2])
-                print(prefix,f[0],"committed",flush=True)
+                report(prefix,f[0],"committed",flush=True)
             else:
-                print(prefix,s.strip(),flush=True)
+                report(prefix,s.strip(),flush=True)
             if f[1]=="closed":
                 closed.add(f[0])
         if proc.wait()!=0 or len(closed)!=2:
@@ -42,7 +50,7 @@ with psycopg.connect(dbname='hospital') as db:
 """
     result=subprocess.run(["docker","exec",lab.NAME+"-api-1","python","-c",check,phone,marks["move"].isoformat()],capture_output=True)
     ok=result.returncode==0 and marks["move"]!=marks["book"]
-    print(prefix,"database",ok,flush=True)
+    report(prefix,"database",ok,flush=True)
     return ok
 
 
@@ -55,6 +63,9 @@ if __name__=="__main__":
         "image: vocura-hospital:latest","image: vocura-hospital:latest\n    environment:\n      VOCURA_ENV: development").replace(
         'VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"').replace(
         "STT_PROVIDER: local","STT_PROVIDER: sarvam\n      SARVAM_API_KEY: ${SARVAM_API_KEY:?}\n      SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}")
+    if os.getenv("VOCURA_LAB_GROQ_COOLDOWN")=="1":
+        lab.OVERLAY=lab.OVERLAY.replace('VOCURA_GROQ_ENABLED: "true"', 'VOCURA_GROQ_ENABLED: "false"')
+        print("groq cooldown, local dialogue only",flush=True)
     try:
         lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","150","voice")
         time.sleep(5)
@@ -69,6 +80,13 @@ with psycopg.connect() as db:
  print('timing handoffs',db.execute('select count(*) from handoffs').fetchone()[0])
  print('groq',db.execute('select model,outcome,simulated,count(*) from groq_attempts group by 1,2,3').fetchall())
  for i,ms,d in db.execute('select dense_rank() over(order by call_id),ms,dialogue from turns order by call_id,at'):
+    if d.get("media"):
+        print("timing media",i,ms,{key:d["media"].get(key) for key in
+              ("stt_ms","heard_ms","vad_ms","endpoint_ms","turn_ms","send_ms","first_pcm_ms","playout_ms")})
+    if d.get("wording_ms") is not None:
+        print("timing wording",i,ms,d.get("wording_ms"))
+    if ms>800:
+        print("timing spans",i,ms,[(s["name"],s["offset_ms"],s["ms"]) for s in d.get("runtime",{}).get("spans",[])])
     print('timing',i,ms,d.get('channel'),d.get('runtime',{}).get('spent',{}).get('model'),d.get('provider'),d.get('screened_by'),d.get('language'),(d.get('decision') or {}).get('origin'),d.get('playback'))
 """)
         if not all(results):

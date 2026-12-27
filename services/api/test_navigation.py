@@ -296,8 +296,9 @@ class MoveDraftTests(ConnectedCase):
         self.assertIsNone(self.replacement())
         self.turn("yes")
         self.assertEqual(visit["slot_id"],old)
-        self.turn("go back to the date")
-        self.turn("parson")
+        back=self.turn("go back to the date")
+        new=self.turn("parson")
+        self.assertIsNotNone(self.replacement(),(first,back,new))
         self.assertEqual(self.replacement().date(),first+timedelta(days=1))
 
     def test_move_time_keeps_corrected_day(self):
@@ -375,7 +376,8 @@ class MoveDraftTests(ConnectedCase):
                            ("कल सुबह का समय चाहिए","phone"),("i prefer monday afternoon","phone"),
                            ("mujhe kal subah chahiye","phone"),
                            ("please repeat","move"),("दोबारा बताइए","move"),
-                           ("रिपीट प्लीज़","move")):
+                           ("रिपीट प्लीज़","move"),("repeat प्लीज","move"),
+                           ("प्लीज़ repeat","move"),("रिपीट please","move")):
             self.assertTrue(steps.scheduling_fields(text,stage),text)
             for suffix in (" but my father collapsed"," सांस नहीं आ रही"," urgent"," and cancel it"):
                 self.assertFalse(steps.scheduling_fields(text+suffix,stage))
@@ -455,3 +457,47 @@ class MoveDraftTests(ConnectedCase):
         self.assertEqual(old,visit["slot_id"])
         self.assertIn("moved to",self.turn("जी हाँ।"))
         self.assertNotEqual(old,visit["slot_id"])
+
+
+# ConnectedCase shares its finite five-day appointment inventory per class.
+# Isolate the extra writes from date-navigation fixtures.
+class ProtectedReadbackTests(ConnectedCase):
+    turn_full = NavigationTests.turn_full
+    known_caller = NavigationTests.known_caller
+    identify = NavigationTests.identify
+    visit = NavigationTests.visit
+    demo = NavigationTests.demo
+    move_fixture = MoveDraftTests.move_fixture
+
+    def test_repeated_move_does_not_wait_for_generated_wording(self):
+        import voice
+        self.move_fixture()
+        reply=self.turn("Please repeat.")
+        self.assertIn("can see you",reply)
+        with patch.dict(os.environ,VOCURA_SPEAK="model"):
+            line,how=voice.speak("","Please repeat.",reply)
+        self.assertEqual(how,"exact")
+        import re
+        clocks=r"\d{1,2}:\d{2} [AP]M"
+        expected=re.findall(clocks,reply)
+        self.assertEqual(len(expected),2)
+        from datetime import datetime
+        def times(values):
+            return [datetime.strptime(v,"%I:%M %p").time() for v in values]
+        self.assertEqual(times(re.findall(clocks,line)),times(expected))
+        self.assertIn("instead",line)
+
+    def test_full_move_command_and_danger_are_distinct(self):
+        visit,_=self.move_fixture()
+        old=visit["slot_id"]
+        self.assertTrue(self.turn_full("Yes move it, I cannot breathe")["triage"])
+        self.assertEqual(old,visit["slot_id"])
+        visit,_=self.move_fixture()
+        old=visit["slot_id"]
+        self.intent.reset_mock()
+        result=self.turn_full("Yes, move it.")
+        self.assertIn("moved to",result["reply"])
+        self.assertNotEqual(old,visit["slot_id"])
+        import orchestrator
+        if orchestrator.enabled():
+            self.intent.assert_not_called()

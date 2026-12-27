@@ -23,7 +23,11 @@ SPEECH_RATE = 22050
 
 def hospital_words(names=()):
     """Names the recogniser should expect. Kept short: a long list starts to replace ordinary words."""
-    return list(dict.fromkeys(n for n in (*names, 'Pharmacy', 'Parking', 'Canteen') if n and len(n) <= 64))[:24]
+    # Generic locations can override unrelated commands (repeat -> parking).
+    # Keep both verbs together so that promoting reschedule does not
+    # systematically turn new bookings into changes.
+    terms = ("schedule","reschedule","repeat",*names)
+    return list(dict.fromkeys(n for n in terms if n and len(n) <= 64))[:24]
 
 
 RUN = re.compile(r"(?:(?:and|or|और|या)\s+)?(?:(?:dr|doctor|डॉ|डॉक्टर)\.?\s*)?", re.I)

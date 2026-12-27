@@ -371,3 +371,22 @@ def paused_fee(raw):
     if match["service"] in ("ओपीडी","ओ पीडी","opd","परामर्श","डॉक्टर","कंसल्टेशन"):
         return "consultation_fee"
     return "unspecified"
+
+
+def direct_purpose(text, rows, version, stage):
+    """A single, explicit purpose question about the field we just requested.
+    No inference or external service is needed to relay that policy.
+    """
+    if stage not in {"phone","dob","code"} or not rows or not 0<version<100:
+        return None
+    signals=cues(text)
+    if ("reason" not in signals or not ({stage,"verification"} & set(signals))
+            or not _PROCESS.fullmatch(surface(text))):
+        return None
+    if set(signals)&{"pause","without","alternative","hesitant","type","audience"}:
+        return None
+    last=rows[0]
+    prior="purpose" if (last.get("support_move")=="purpose" and
+                          last.get("decision",{}).get("workflow")==stage) else "none"
+    q=Inquiry(stage,version,signals,prior)
+    return q if q.safe() else None

@@ -2323,12 +2323,18 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                and steps.skips_screen(db, turn.call_id, turn.text, offered))
     if (not settled and not offered and not paused and not reason and not review and not continuing
             and not turn.late and not turn.interrupted and not turn.language_uncertain and not turn_limited.get()
-            and orchestrator.enabled() and choice and choice.origin=="controller"
+            and orchestrator.enabled() and choice
             and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"
-            and (steps.scheduling_fields(surface(turn.text),choice.stage)
-                 or (choice.stage in (None,"done") and previous.endswith(doctor_choice.MENU_HINT)
-                     and doctor_choice.position(surface(turn.text)) is not None
-                     and doctor_choice.pending_menu(db,turn.call_id)))):
+            and ((choice.origin=="controller" and
+                  (steps.scheduling_fields(surface(turn.text),choice.stage)
+                   or (choice.stage in (None,"done") and previous.endswith(doctor_choice.MENU_HINT)
+                       and doctor_choice.position(surface(turn.text)) is not None
+                       and doctor_choice.pending_menu(db,turn.call_id))))
+                 # Only a complete affirmative move command to an existing
+                 # proposal. This never supplies permission to the write gate.
+                 or (choice.origin=="protected_change" and choice.tool==choice.stage=="move"
+                     and turn.text==original_utterance and "?" not in turn.text
+                     and hospital_desk.CHANGE_ACTION["move"].fullmatch(surface(turn.text))))):
         settled = True
         dialogue_state.record(screen="other",screened_by="scheduling_fields")
     elif settled:
@@ -2413,6 +2419,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return visit_focus.guide(db,turn,language,("consultation_fee",),declined=True)
         if (choice.origin=="workflow_help" and choice.brief and reason is None and screen=="other"
                 and turn.text==original_utterance):
+            import workflow_dialogue
+            if choice.policy=="field_purpose" and workflow_dialogue.closed_process(turn.text,choice):
+                return workflow_dialogue.reply(choice.brief,None,language)
             answer=patient_scope.general(db,turn,language,previous,offered)
             if answer is not None:
                 return answer
@@ -3565,7 +3574,8 @@ def run_turn(turn):
                 except model_memory.NeedModel as need:
                     if need.purpose == "hospital":
                         try:
-                            told[need.digest] = need.fetch()
+                            with runtime_trace.measure("hospital_read"):
+                                told[need.digest] = need.fetch()
                         except Exception as exc:        # raised where it was asked, when the turn runs again
                             told[need.digest] = exc
                         continue
@@ -3930,7 +3940,8 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         dialogue_state.record(decision=choice.record())
         more_visits.heard.set(turn.text)
         try:
-            reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
+            with runtime_trace.measure("reply"):
+                reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
         except hospital_desk.TooManyVisits:
             reply = request_handoff(db, turn.call_id, hospital_desk.ANOTHER_VISIT)
         if number and reply:

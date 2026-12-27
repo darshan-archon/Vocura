@@ -224,3 +224,7 @@ Claim on combined for multilingual facility requests, screening, and concurrent 
 Claim on combined for isolated live booking and move calls, controller and worker latency, regression probes and evidence.
 
 [Linked visit load](VOCURA_3_VISIT_LOAD.md) · API, controller, hospital progress and RTC evidence. Final focused navigation passed 34 per mode. Live calls remain partial.
+
+Claim on combined for provider validation, recognition hints, API wait tracing and paired call recovery in services/api, services/voice and tests.
+
+[Quota and voice verification](VOCURA_3_COOLDOWN.md) · Two waves and final recheck passed linked booking and move checks. Provider, navigation, history, moves and voice suites passed after fixes. Groq quota and slow farewell remain open.
