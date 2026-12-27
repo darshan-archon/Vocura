@@ -55,15 +55,28 @@ with psycopg.connect(dbname='hospital') as db:
 
 
 if __name__=="__main__":
-    if (not __debug__ or sys.argv[1:2]!=["--free-demo"] or sys.argv[2:] not in (["1"],["2"])
+    offline=sys.argv[1:2]==["--offline"]
+    if offline and (not __debug__ or sys.argv[2:] not in (["1"],["2"])):
+        sys.exit("Use --offline 1 or --offline 2")
+    if not offline and (not __debug__ or sys.argv[1:2]!=["--free-demo"] or sys.argv[2:] not in (["1"],["2"])
             or not all(os.getenv(k) for k in ("SARVAM_API_KEY","GROQ_API_KEY"))):
         sys.exit("Explicit free demo required")
-    lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml","-f","compose.demo-no-sms.yaml"]
+    lab.CMD[-2:-2]=["-f","compose.demo-no-sms.yaml"]
+    if not offline:
+        lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
+    else:
+        lab.ENV["LOCAL_HINDI_MODEL"]="indic"
+        for key in list(lab.ENV):
+            if "GROQ" in key or "SARVAM" in key:
+                del lab.ENV[key]
+        print("groq offline, local speech only",flush=True)
     lab.OVERLAY=lab.OVERLAY.replace('DEV_NO_PASSWORD: "0"','DEV_NO_PASSWORD: "1"\n      VOCURA_ENV: development').replace(
-        "image: vocura-hospital:latest","image: vocura-hospital:latest\n    environment:\n      VOCURA_ENV: development").replace(
+        "image: vocura-hospital:latest","image: vocura-hospital:latest\n    environment:\n      VOCURA_ENV: development")
+    if not offline:
+        lab.OVERLAY=lab.OVERLAY.replace(
         'VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"').replace(
         "STT_PROVIDER: local","STT_PROVIDER: sarvam\n      SARVAM_API_KEY: ${SARVAM_API_KEY:?}\n      SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}")
-    if os.getenv("VOCURA_LAB_GROQ_COOLDOWN")=="1":
+    if not offline and os.getenv("VOCURA_LAB_GROQ_COOLDOWN")=="1":
         lab.OVERLAY=lab.OVERLAY.replace('VOCURA_GROQ_ENABLED: "true"', 'VOCURA_GROQ_ENABLED: "false"')
         print("groq cooldown, local dialogue only",flush=True)
     try:

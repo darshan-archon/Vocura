@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 import math
+import re
 import os
 import time
 from collections import Counter, deque
@@ -100,6 +101,28 @@ class Outcome:
     validation_ms: float = 0
     http: int = 0
     completion_tokens: int | None = None
+    quota_pause: int = 0
+
+
+def quota_pause(headers, tokens):
+    """Conservative local admission from Groq's RPD and TPM response headers.
+    Stop before the next request, never delay the current caller or retry it.
+    Ignore unparseable data. A server 429 still takes precedence.
+    """
+    pause=0
+    for kind,minimum,cap in (("requests",1,86400),("tokens",tokens,60)):
+        left=headers.get("x-ratelimit-remaining-"+kind,"")
+        if not re.fullmatch(r"[0-9]{1,12}",left) or int(left)>=minimum:
+            continue
+        value=headers.get("x-ratelimit-reset-"+kind,"")
+        parts=re.fullmatch(r"(?:(\d{1,3})h)?(?:(\d{1,4})m)?(?:(\d{1,6}(?:\.\d{1,6})?)s)?(?:(\d{1,6})ms)?",value)
+        if not parts or not value:
+            continue
+        h,m,s,ms=(float(part or 0) for part in parts.groups())
+        wait=math.ceil(h*3600+m*60+s+ms/1000)
+        if wait:
+            pause=max(pause,min(wait,cap))
+    return pause
 
 
 def validate(raw, concept, lang, config):
@@ -201,6 +224,7 @@ class Provider:
         status, text, tokens, code, retry = "invalid", "", None, 0, 0
         started = time.perf_counter()
         checked = completion = None
+        pause = 0
         try:
             limit = min(seconds, cfg.seconds)
             timeout = httpx.Timeout(connect=min(.45, limit), read=limit, write=min(.4, limit), pool=min(.1, limit))
@@ -212,6 +236,8 @@ class Provider:
                         headers={"Authorization": "Bearer " + cfg.key, "Accept-Encoding": "identity"},
                         timeout=timeout) as response:
                     code = response.status_code
+                    if code==200:
+                        pause=quota_pause(response.headers,cfg.tokens)
                     if code != 200:
                         status = {400: "bad_request", 401: "authentication", 403: "forbidden", 404: "model",
                                   429: "rate_limit"}.get(code, "upstream" if code >= 500 else "http")
@@ -255,17 +281,20 @@ class Provider:
         finally:
             self.inflight -= 1
             now = self.clock()
-            if status in ("answer", "abstain") and (not self.until or probe):
-                self.failures = self.until = 0
+            if status in ("answer", "abstain"):
+                if self.until <= now:
+                    self.failures = self.until = 0
             elif status != "cancelled":
                 self.failures += 1
                 if code in (400, 401, 403, 404) and status!="generation_failed":
                     self.until = math.inf
                 elif retry or self.failures >= 3 or probe:
                     self.until = max(self.until, now + (retry or 30))
+            if pause:
+                self.until=max(self.until,now+pause)
             if status == "cancelled":
                 self.report(Outcome(status))
         end = time.perf_counter()
         return self.report(Outcome(status, text if status == "answer" else "", tokens,
                                    round(1000*((checked or end)-started), 3),
-                                   round(1000*(end-(checked or end)), 3), code, completion))
+                                   round(1000*(end-(checked or end)), 3), code, completion, pause))

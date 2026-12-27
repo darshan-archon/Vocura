@@ -153,6 +153,13 @@ class BookingCheckTests(ConnectedCase):
         self.assertIn("confirmed", self.turn("yes, try again"))
         self.assertEqual(self.visits(), 1)
 
+    def test_check_again_after_recovery_is_not_consent(self):
+        self.offer()
+        self.lose(written=False)
+        self.assertIn("offered time",self.turn("yes, try again"))
+        self.turn("check again")
+        self.assertEqual(self.visits(),0)
+
     def test_made_after_all(self):
         self.offer()
         self.lose(written=True)
@@ -255,19 +262,27 @@ class FarewellTests(ConnectedCase):
     def test_booked_thanks_needs_playout_and_preserves_visit(self):
         from test_hospital_link import SERVICE
         self.booked_call()
-        for thanks in ("thank you", "थैंक यू सो मच।", "धन्यवाद", "thanks, bye"):
+        for thanks in ("thank you", "थैंक यू सो मच।", "धन्यवाद", "Thank you, goodbye.", "धन्यवाद। अलविदा।", "thanks, bye"):
             key=str(uuid4())
             self.turn(thanks,key)
             self.assertFalse(self.db.execute("SELECT closed_at IS NOT NULL FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
             meta=self.db.execute("SELECT dialogue FROM turns WHERE call_id=%s AND turn_id=%s",
                                  (self.call,key)).fetchone()[0]
             self.assertTrue(meta.get("farewell"),(thanks,meta.get("social")))
+            if thanks in ("Thank you, goodbye.", "धन्यवाद। अलविदा।"):
+                self.assertEqual(meta.get("screened_by"),"closed_answer")
             last=thanks=="thanks, bye"
             response=self.client.post(f"/internal/calls/{self.call}/playback",headers=SERVICE,
                                       json={"turn_id":key,"phase":"completed" if last else "interrupted"})
             self.assertEqual(bool(response.json().get("ended")),last,(thanks,response.json()))
             self.assertTrue(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL",
                                             (self.call,)).fetchone())
+
+    def test_goodbye_with_danger_is_not_a_closing(self):
+        self.booked_call()
+        self.assertIn("112",self.turn("Thank you, goodbye, I have chest pain"))
+        self.assertIn("handoff.requested", [row[0] for row in self.db.execute(
+            "SELECT kind FROM call_events WHERE call_id=%s",(self.call,))])
 
     def test_typed_goodbye_closes_without_waiting_for_a_voice_receipt(self):
         made=self.client.post("/api/calls",json={"language":"en-IN"}).json()

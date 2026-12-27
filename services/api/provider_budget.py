@@ -108,6 +108,12 @@ class Budget:
                 RETURNING probe""", (output, estimate, result.status, result.tokens, ticket))).fetchone()
             if not row:
                 return False
+            if result.quota_pause:
+                # An exhausted header on a valid or rejected response also
+                # applies to other API replicas. Preserve longer blocks.
+                await db.execute("""UPDATE groq_control SET blocked_until=greatest(blocked_until,
+                    clock_timestamp()+make_interval(secs=>%s)) WHERE singleton""",
+                    (min(86400,max(1,result.quota_pause)),))
             if result.status in ("answer", "abstain"):
                 # An earlier success cannot clear another request's 401 or 429.
                 await db.execute("""UPDATE groq_control SET failures=0, blocked_until=NULL

@@ -2321,6 +2321,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return checked
     settled = (not paused and not reason and orchestrator.enabled()
                and steps.skips_screen(db, turn.call_id, turn.text, offered))
+    # Only literal whole-turn closings qualify as structured replies.
+    # Never use the fuzzy social classifier or a shortened transcript here.
+    # Independent safety checks already ran. Playback still owns closure.
+    if (not settled and not offered and not paused and not reason and not review and not continuing
+            and not turn.late and not turn.interrupted and not turn.language_uncertain and not turn_limited.get()
+            and orchestrator.enabled() and choice and turn.text==original_utterance
+            and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"
+            and re.fullmatch(r"(?:(?:thanks|thank you|धन्यवाद|शुक्रिया|shukriya|थैंक यू) )?"
+                             r"(?:bye|good ?bye|alvida|अलविदा)",
+                             " ".join(re.sub(r"[.!,;।]", " ", turn.text.casefold()).split()))):
+        settled = True
     if (not settled and not offered and not paused and not reason and not review and not continuing
             and not turn.late and not turn.interrupted and not turn.language_uncertain and not turn_limited.get()
             and orchestrator.enabled() and choice

@@ -180,6 +180,19 @@ class SpeechWindowTests(unittest.TestCase):
         x[90000:94400]=0
         self.assertIn(len(next(speech_windows(x))),range(90000,94400))
 
+    def test_default_long_public_opening_preserves_the_whole_utterance(self):
+        import local_speech
+        from livekit import rtc
+        frame=rtc.AudioFrame(bytes(12*32000),16000,1,12*16000)
+        rec=local_speech.LocalRecognizer("hi-IN",{"hi":object(),"mix":object()})
+        decode=rec.decode
+        for phrases in (("मुझे सांस","नहीं आ रही"),("appointment","नहीं चाहिए")):
+            responses=[local_speech.stt.SpeechData(language="hi",text=p) for p in phrases]
+            with mock.patch.dict(os.environ), mock.patch.object(rec,"decode",side_effect=responses), mock.patch.object(
+                    local_speech,"speech_windows",side_effect=lambda samples:(samples[:96000],samples[96000:])):
+                os.environ.pop("VOCURA_LONG_MIXED",None)
+                self.assertEqual(decode(frame,detect_hindi=True).text," ".join(phrases))
+
     def test_private_or_secondary_audio_never_uses_windows(self):
         import local_speech
         from livekit import rtc

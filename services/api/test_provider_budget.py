@@ -42,6 +42,14 @@ class BudgetTests(ConnectedCase):
         self.assertEqual(self.reserve()[1],"quota")
         self.assertEqual(self.b.status()["usage"][0]["expired"],2)
 
+    def test_quota_notice_survives_late_success_on_other_worker(self):
+        first,second=self.reserve()[0],self.reserve()[0]
+        self.assertTrue(asyncio.run(self.b.finish(first,Outcome("answer",http=200,quota_pause=864))))
+        self.done(second,"answer",200)
+        self.assertEqual(self.reserve()[1],"breaker")
+        self.assertGreater(self.b.status()["cooldown_seconds"],850)
+        self.assertEqual(self.b.status()["requests"],2)
+
     def test_rate_window(self):
         b = Budget(100,10,8,1,2)
         self.done(self.reserve(b)[0],"answer")

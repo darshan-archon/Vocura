@@ -1,4 +1,7 @@
 import asyncio
+from functools import lru_cache
+import hashlib
+import wave
 from contextlib import nullcontext
 import logging
 import os
@@ -731,7 +734,11 @@ class Receptionist(Agent):
 
     def say_tracked(self, reply, turn_id):
         baseline = self.substitutions()
-        self.last_reply = self.session.say(reply, allow_interruptions=True)
+        audio = closing_audio(reply, self.hindi)
+        # Keep the ordinary speech handle, transcript, interruption rules
+        # and completed-playback receipt. Only synthesis is replaced.
+        self.last_reply = self.session.say(reply, allow_interruptions=True,
+                                           **({"audio":audio} if audio is not None else {}))
         self.playouts[self.last_reply] = (turn_id, False)
         self.render_baselines[self.last_reply] = baseline
 
@@ -1014,6 +1021,43 @@ class Receptionist(Agent):
                         self.repaying[self.last_reply] = [carried, None]
                     self.last_reply.add_done_callback(self.played)
         raise StopResponse()
+
+
+# Public fixed lines only. A different server reply (including a carried
+# correction) must go through normal synthesis in full.
+_CLOSINGS = {
+    (False,"You're welcome. Take care, goodbye!"):
+        ("en-IN","4ee9481ebcddaaa0e3dc714ba139e24175215f377786dff8d1d4c1b81e23f573"),
+    (True,"धन्यवाद। अपना ध्यान रखिए, नमस्ते!"):
+        ("hi-IN","b601de6f3c00772e5783d96f0e981ef73b3843d101a7a14aabd2450bdf87555d"),
+}
+
+
+@lru_cache(maxsize=2)
+def _closing_pcm(language, digest):
+    from io import BytesIO
+    try:
+        data=(Path(__file__).parent/"lines"/(language+"-goodbye.wav")).read_bytes()
+        if hashlib.sha256(data).hexdigest()!=digest:
+            return None
+        with wave.open(BytesIO(data)) as clip:
+            if (clip.getnchannels(),clip.getsampwidth(),clip.getframerate())!=(1,2,22050):
+                return None
+            return clip.readframes(clip.getnframes())
+    except (OSError, EOFError, wave.Error):
+        return None
+
+
+def closing_audio(reply, hindi):
+    asset=_CLOSINGS.get((hindi,reply))
+    if not asset or not (pcm:=_closing_pcm(*asset)):
+        return None
+
+    async def chunks():
+        for start in range(0,len(pcm),882):
+            data=pcm[start:start+882]
+            yield rtc.AudioFrame(data,22050,1,len(data)//2)
+    return chunks()
 
 
 def nearest_voice(on_faint=None):

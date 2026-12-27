@@ -130,6 +130,25 @@ class Transport(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await call(),"answer")
         self.assertEqual((p.sent,p.state),(5,"closed"))
 
+    async def test_last_valid_answer_then_pause_without_spending(self):
+        now=[10.]
+        def post(req):
+            response=fixture(req)
+            response.headers.update({"x-ratelimit-remaining-requests":"0",
+                                     "x-ratelimit-reset-requests":"14m23.5s"})
+            return response
+        p=self.make(post,clock=lambda:now[0])
+        result=await p.ask("triangle","en-IN",1)
+        self.assertEqual((result.status,result.quota_pause),("answer",864))
+        self.assertEqual((await p.ask("triangle","en-IN",1)).status,"breaker")
+        self.assertEqual(p.sent,1)
+        now[0]+=865
+        self.assertEqual((await p.ask("triangle","en-IN",1)).status,"answer")
+        self.assertEqual(p.sent,2)
+        for value,expected in (("7.66s",8),("500ms",1),("NaN",0),("1h",60),("",0)):
+            self.assertEqual(groq.quota_pause({"x-ratelimit-remaining-tokens":"15",
+                "x-ratelimit-reset-tokens":value},256),expected)
+
     async def test_quota_window_and_invalid_concept(self):
         now = [1.]
         p = self.make(fixture,clock=lambda:now[0],rpm=1)

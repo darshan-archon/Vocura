@@ -362,7 +362,7 @@ class LocalRecognizer(stt.STT):
         if (detect_hindi and not secondary and self.language == "hi" and self.cloud is None
                 and isinstance(self.decoder,dict) and "mix" in self.decoder
                 and 11*16000 < len(samples) <= 60*16000
-                and os.getenv("VOCURA_LONG_MIXED","0") == "1" and frame.num_channels == 1
+                and os.getenv("VOCURA_LONG_MIXED","1") == "1" and frame.num_channels == 1
                 and self.allow_mixed() and not self.collecting_digits()):
             parts = []
             for window in speech_windows(samples):
@@ -376,8 +376,11 @@ class LocalRecognizer(stt.STT):
             else:
                 if self.allow_mixed() and not self.collecting_digits() and self.language == "hi":
                     text = " ".join(p.text.strip() for p in parts)
-                    return stt.SpeechData(language="hi" if any(p.language=="hi" for p in parts) else "en",
-                                          text=text)
+                    # The assembled text still passes the same server checks
+                    # as a single utterance. Never drop a suffix to fit a limit.
+                    if len(text)<=3000:
+                        return stt.SpeechData(language="hi" if any(p.language=="hi" for p in parts) else "en",
+                                              text=text)
         audio = samples / 32768.0
         language = self.language
         decoder = self.decoder[language] if isinstance(self.decoder, dict) else self.decoder

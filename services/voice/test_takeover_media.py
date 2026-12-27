@@ -35,6 +35,17 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.session = Mock()
         self.enterContext(patch.object(Receptionist,"session",new_callable=PropertyMock,return_value=self.session))
 
+    async def test_local_clip_still_reports_an_interrupted_handle(self):
+        line="You're welcome. Take care, goodbye!"
+        tid=str(uuid4())
+        handle=self.session.say.return_value
+        handle.interrupted=True
+        self.agent.say_tracked(line,tid)
+        self.assertIsNotNone(self.session.say.call_args.kwargs["audio"])
+        self.assertTrue(self.session.say.call_args.kwargs["allow_interruptions"])
+        self.agent.played(handle)
+        self.agent.receipt.assert_called_once_with(tid,"interrupted")
+
     async def test_confirmed_farewell_closes_the_room_only_after_playout(self):
         agent = Receptionist(self.room, "en-IN", Mock())
         agent.close_room = AsyncMock()
@@ -516,3 +527,19 @@ class MediaTests(IsolatedAsyncioTestCase):
         self.assertFalse(self.agent.audio_pending)
         self.assertEqual(self.session.say.call_count, 2)
         self.assertIn("couldn't confirm", self.session.say.call_args.args[0])
+
+
+class ClosingAudio(IsolatedAsyncioTestCase):
+    async def test_only_exact_farewell_in_correct_language(self):
+        for hindi,line in worker._CLOSINGS:
+            frames=[f async for f in worker.closing_audio(line,hindi)]
+            self.assertTrue(all(f.sample_rate==22050 and f.num_channels==1 for f in frames))
+            self.assertGreater(sum(f.samples_per_channel for f in frames),22050)
+            self.assertIsNone(worker.closing_audio(line,not hindi))
+            self.assertIsNone(worker.closing_audio("Hold on. "+line,hindi))
+            self.assertIsNone(worker.closing_audio(line+" More details.",hindi))
+            with patch.object(worker,"_closing_pcm",return_value=None):
+                self.assertIsNone(worker.closing_audio(line,hindi))
+
+    async def test_unrecognized_audio_falls_back(self):
+        self.assertIsNone(worker._closing_pcm("en-IN","wrong digest"))

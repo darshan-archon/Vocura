@@ -146,9 +146,20 @@ def answer(db, turn, offered, previous, language, handoff):
             return MADE + main.confirmed_reply(db, what, language)
         if how == "no answer":
             return handoff(db, call, NO_ANSWER)
-        if agrees:
-            return steps.Heard("yes confirm") if again else None
+        # The unresolved key stays in the journal until a successful
+        # write. Reconcile again before forwarding a fresh decision.
+        if again and agrees:
+            from control import decision
+            choice=decision.current.get()
+            if choice and choice.origin=="retry_readback" and choice.act==decision.Act.CONSENT:
+                return steps.Heard("yes confirm")
+        if agrees and not again:
+            return None
         if offered and main.offer_open(db, call):
+            if again:
+                import dialogue_state
+                dialogue_state.record(retry_after_missing=offered.isoformat())
+                return conversation.repeat_selection(db,call,offered)
             return NOT_MADE + conversation.repeat_selection(db, call, offered)
         return NOT_MADE + "Shall I look for a time again?"
     if not asks:

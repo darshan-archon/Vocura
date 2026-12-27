@@ -1,5 +1,7 @@
 # Evaluation, traceability and acceptance index
 
+Combined · [Mixed speech, farewells and Groq quota](VOCURA_3_WINDOWED.md). Local WER 682 to 553 edits on the same 1,215 words. Final offline wave verified English and Hindi pairs. Mixed move matched the proposal but closure failed. 112 selected API tests per mode and 157 selected worker tests passed. Live volunteer and cloud-load evidence outstanding.
+
 [Hindi, Hinglish and live provider checks](VOCURA_3_FACILITIES.md) · Combined. Public information, staff routing and voice latency. 295 API checks per mode, 152 selected worker checks. Three final assembled calls completed with no handoffs. Unscripted human calls remain unverified.
 
 [Current-call memory and Sarvam/Groq trials](VOCURA_3_RECALL.md) · Combined, local only. Voice continuity, public information, booking and safety. 288 API tests per mode and 152 worker tests before final detail lookup. Focused rerun 14 per mode. Three scripted rooms completed. Improvised Hindi and Hinglish incomplete.

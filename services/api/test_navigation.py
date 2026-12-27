@@ -469,6 +469,18 @@ class ProtectedReadbackTests(ConnectedCase):
     demo = NavigationTests.demo
     move_fixture = MoveDraftTests.move_fixture
 
+    def test_unclear_readback_can_recover_without_changing_the_visit(self):
+        self.demo()
+        visit,_=self.visit()
+        old=visit["slot_id"]
+        self.assertIn("can see you",self.turn("2 april 1985"))
+        self.turn("डेबीट प्लीज़")
+        self.assertEqual(old,visit["slot_id"])
+        self.assertIn("can see you",self.turn("दोबारा बताइए।"))
+        self.assertEqual(old,visit["slot_id"])
+        self.assertIn("moved to",self.turn("जी हाँ।"))
+        self.assertNotEqual(old,visit["slot_id"])
+
     def test_repeated_move_does_not_wait_for_generated_wording(self):
         import voice
         self.move_fixture()

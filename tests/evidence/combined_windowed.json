@@ -1,0 +1,363 @@
+{
+  "schema": 1,
+  "fixture": "Synthetic paired LiveKit lab, STT_PROVIDER=local, Groq off",
+  "stats_columns": [
+    "count",
+    "median_s",
+    "p95_s",
+    "max_s"
+  ],
+  "mixed_local": {
+    "clips": 16,
+    "words": 1215,
+    "legacy_errors": 682,
+    "beam_errors": 674,
+    "windowed_errors": 553
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "structured_closing": false,
+      "stats": {
+        "all": [
+          30,
+          4.09,
+          10.075,
+          15.275
+        ],
+        "task": [
+          19,
+          3.837,
+          8.953,
+          8.953
+        ],
+        "recorded": [
+          6,
+          9.445,
+          15.275,
+          15.275
+        ],
+        "book": [
+          3,
+          6.946,
+          8.953,
+          8.953
+        ],
+        "purpose": [
+          3,
+          3.629,
+          3.837,
+          3.837
+        ],
+        "doctor": [
+          3,
+          3.429,
+          4.343,
+          4.343
+        ],
+        "change": [
+          3,
+          7.337,
+          7.846,
+          7.846
+        ],
+        "readback": [
+          2,
+          3.272,
+          3.658,
+          3.658
+        ],
+        "consent": [
+          5,
+          5.06,
+          6.123,
+          6.123
+        ],
+        "end": [
+          5,
+          3.147,
+          3.731,
+          3.731
+        ]
+      },
+      "events": [
+        "trial mix 1 book audio recorded 7.658",
+        "trial en 1 book audio recorded 15.275",
+        "trial hi 1 book audio recorded 8.875",
+        "trial en 1 book audio book 2.234",
+        "trial hi 1 book audio book 6.946",
+        "trial mix 1 book audio book 8.953",
+        "trial en 1 book audio purpose 3.837",
+        "trial hi 1 book audio purpose 3.505",
+        "trial mix 1 book audio purpose 3.629",
+        "trial en 1 book audio doctor 4.343",
+        "trial hi 1 book audio doctor 2.304",
+        "trial mix 1 book audio doctor 3.429",
+        "trial en 1 book audio consent 6.123",
+        "trial en 1 book committed",
+        "trial hi 1 book audio consent 5.06",
+        "trial hi 1 book committed",
+        "trial mix 1 book audio consent 5.345",
+        "trial mix 1 book committed",
+        "trial en 1 book audio end 3.731",
+        "trial en 1 book closed",
+        "trial mix 1 book audio end 2.583",
+        "trial hi 1 book audio end 3.365",
+        "trial hi 1 book closed",
+        "trial mix 1 book closed",
+        "trial en 1 move audio recorded 9.044",
+        "trial hi 1 move audio recorded 9.846",
+        "trial mix 1 move audio recorded 10.075",
+        "trial en 1 move audio change 6.297",
+        "trial mix 1 move audio change 7.337",
+        "trial hi 1 move audio change 7.846",
+        "trial en 1 move audio readback 3.658",
+        "trial en 1 move audio consent 3.778",
+        "trial en 1 move committed",
+        "trial hi 1 move audio readback 2.886",
+        "trial en 1 move audio end 2.297",
+        "trial en 1 move closed",
+        "trial hi 1 move audio consent 2.458",
+        "trial hi 1 move committed",
+        "trial en 1 database True",
+        "trial mix 1 move check readback room True audio True",
+        "trial mix 1 failure AssertionError audio or transcript",
+        "trial hi 1 move audio end 3.147",
+        "trial hi 1 move closed",
+        "trial hi 1 database True",
+        "completed 1 [True, True, False]",
+        "timing handoffs 0",
+        "exit 1"
+      ]
+    },
+    {
+      "wave": 2,
+      "structured_closing": false,
+      "stats": {
+        "all": [
+          27,
+          3.286,
+          6.1,
+          8.944
+        ],
+        "task": [
+          18,
+          3.229,
+          5.724,
+          5.724
+        ],
+        "recorded": [
+          5,
+          6.04,
+          8.944,
+          8.944
+        ],
+        "book": [
+          3,
+          5.034,
+          5.707,
+          5.707
+        ],
+        "purpose": [
+          3,
+          3.349,
+          5.435,
+          5.435
+        ],
+        "doctor": [
+          3,
+          3.017,
+          3.871,
+          3.871
+        ],
+        "change": [
+          2,
+          4.412,
+          5.724,
+          5.724
+        ],
+        "readback": [
+          2,
+          2.324,
+          2.532,
+          2.532
+        ],
+        "consent": [
+          5,
+          2.649,
+          4.946,
+          4.946
+        ],
+        "end": [
+          4,
+          2.773,
+          3.467,
+          3.467
+        ]
+      },
+      "events": [
+        "trial en 1 book audio recorded 8.944",
+        "trial hi 1 book audio recorded 6.1",
+        "trial mix 1 book audio recorded 6.04",
+        "trial en 1 book audio book 3.286",
+        "trial mix 1 book audio book 5.034",
+        "trial hi 1 book audio book 5.707",
+        "trial en 1 book audio purpose 3.321",
+        "trial hi 1 book audio purpose 3.349",
+        "trial mix 1 book audio purpose 5.435",
+        "trial en 1 book audio doctor 3.017",
+        "trial hi 1 book audio doctor 2.688",
+        "trial mix 1 book audio doctor 3.871",
+        "trial en 1 book audio consent 4.946",
+        "trial en 1 book committed",
+        "trial hi 1 book audio consent 2.516",
+        "trial hi 1 book committed",
+        "trial en 1 book audio end 3.087",
+        "trial en 1 book closed",
+        "trial mix 1 book audio consent 2.167",
+        "trial mix 1 book committed",
+        "trial hi 1 book audio end 3.467",
+        "trial hi 1 book closed",
+        "trial en 1 move audio recorded 5.576",
+        "trial hi 1 move audio recorded 3.102",
+        "trial en 1 move audio change 3.101",
+        "trial mix 1 book check end room True audio True",
+        "trial mix 1 failure AssertionError audio or transcript",
+        "trial hi 1 move audio change 5.724",
+        "trial en 1 move audio readback 2.532",
+        "trial en 1 move audio consent 3.172",
+        "trial en 1 move committed",
+        "trial hi 1 move audio readback 2.115",
+        "trial en 1 move audio end 2.264",
+        "trial en 1 move closed",
+        "trial en 1 database True",
+        "trial hi 1 move audio consent 2.649",
+        "trial hi 1 move committed",
+        "trial hi 1 move audio end 2.459",
+        "trial hi 1 move closed",
+        "trial hi 1 database True",
+        "completed 1 [True, True, False]",
+        "timing handoffs 0",
+        "exit 1"
+      ]
+    },
+    {
+      "wave": 3,
+      "structured_closing": true,
+      "stats": {
+        "all": [
+          32,
+          2.612,
+          7.106,
+          8.776
+        ],
+        "task": [
+          21,
+          2.844,
+          7.106,
+          8.776
+        ],
+        "recorded": [
+          6,
+          5.686,
+          6.418,
+          6.418
+        ],
+        "book": [
+          3,
+          6.176,
+          8.776,
+          8.776
+        ],
+        "purpose": [
+          3,
+          3.074,
+          4.016,
+          4.016
+        ],
+        "doctor": [
+          3,
+          1.799,
+          2.959,
+          2.959
+        ],
+        "change": [
+          3,
+          3.427,
+          4.212,
+          4.212
+        ],
+        "readback": [
+          3,
+          2.296,
+          7.106,
+          7.106
+        ],
+        "consent": [
+          6,
+          2.258,
+          2.844,
+          2.844
+        ],
+        "end": [
+          5,
+          1.523,
+          1.705,
+          1.705
+        ]
+      },
+      "events": [
+        "trial en 1 book audio recorded 6.394",
+        "trial hi 1 book audio recorded 6.319",
+        "trial mix 1 book audio recorded 6.418",
+        "trial en 1 book audio book 3.754",
+        "trial hi 1 book audio book 6.176",
+        "trial en 1 book audio purpose 4.016",
+        "trial mix 1 book audio book 8.776",
+        "trial hi 1 book audio purpose 3.01",
+        "trial mix 1 book audio purpose 3.074",
+        "trial en 1 book audio doctor 2.959",
+        "trial hi 1 book audio doctor 1.756",
+        "trial mix 1 book audio doctor 1.799",
+        "trial en 1 book audio consent 2.415",
+        "trial en 1 book committed",
+        "trial hi 1 book audio consent 1.457",
+        "trial hi 1 book committed",
+        "trial en 1 book audio end 1.705",
+        "trial en 1 book closed",
+        "trial mix 1 book audio consent 1.455",
+        "trial mix 1 book committed",
+        "trial hi 1 book audio end 1.488",
+        "trial hi 1 book closed",
+        "trial mix 1 book audio end 1.703",
+        "trial mix 1 book closed",
+        "trial en 1 move audio recorded 5.053",
+        "trial en 1 move audio change 2.363",
+        "trial hi 1 move audio recorded 2.66",
+        "trial mix 1 move audio recorded 2.041",
+        "trial en 1 move audio readback 2.296",
+        "trial hi 1 move audio change 4.212",
+        "trial mix 1 move audio change 3.427",
+        "trial en 1 move audio consent 2.844",
+        "trial en 1 move committed",
+        "trial en 1 move audio end 1.523",
+        "trial en 1 move closed",
+        "trial hi 1 move audio readback 2.18",
+        "trial en 1 database True",
+        "trial mix 1 move audio readback 7.106",
+        "trial hi 1 move audio consent 2.563",
+        "trial hi 1 move committed",
+        "trial mix 1 move audio consent 2.1",
+        "trial mix 1 move committed",
+        "trial hi 1 move audio end 1.314",
+        "trial hi 1 move closed",
+        "trial hi 1 database True",
+        "trial mix 1 move check end room True audio True",
+        "trial mix 1 failure AssertionError audio or transcript",
+        "completed 1 [True, True, False]",
+        "timing handoffs 0",
+        "exit 1"
+      ]
+    }
+  ]
+}

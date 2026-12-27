@@ -7,8 +7,10 @@ from recorded_turns import greeting
 
 async def run(lang,wave):
     if (not __debug__ or os.getenv("LIVEKIT_API_KEY")!="recovery" or os.getenv("TEST_STAFF_LOGIN")!="trial1"
-            or os.getenv("STT_PROVIDER")!="sarvam" or lang not in ("en","hi","mix") or wave not in (1,2)):
+            or os.getenv("STT_PROVIDER") not in ("sarvam","local") or lang not in ("en","hi","mix") or wave not in (1,2)):
         raise RuntimeError("Wrong lab")
+    if os.getenv("STT_PROVIDER")=="local" and any(v for k,v in os.environ.items() if k.startswith(("SARVAM_API_KEY","VOCURA_FREE_STT_KEY"))):
+        raise RuntimeError("Unexpected credential in offline speech lab")
     hi=lang!="en"
     ix=["en","hi","mix"].index(lang)
     phone=f"987620{wave:02d}0{ix}"
@@ -73,7 +75,18 @@ async def run(lang,wave):
                     assert change["proposed"]!=slot and change["reference"]==ref,"wrong visit"
                     # Typed verification delivered the proposal on screen.
                     # Hear the proposal before giving voice consent.
-                    await speak("readback",tr("Please repeat.","दोबारा बताइए।","रिपीट प्लीज़।"),"instead|move|बदल|बजे|समय")
+                    try:
+                        await speak("readback",tr("Please repeat.","दोबारा बताइए।","रिपीट प्लीज़।"),"instead|move|बदल|बजे|समय")
+                    except AssertionError as exc:
+                        # Separate first-pass failures from caller-led recovery.
+                        # No blind consent after missing or ambiguous speech.
+                        if (os.getenv("STT_PROVIDER")!="local" or str(exc)!="audio or transcript"
+                                or not c.room.isconnected() or c.reply_start is None):
+                            raise
+                        assert (await progress()).get("change")==change,"proposal changed"
+                        print(op,"rephrase",lang,flush=True)
+                        await speak("recovery",tr("Please repeat the time.","दोबारा बताइए।"),
+                                    r"\d{1,2}:\d{2}.*\d{1,2}:\d{2}")
                     assert (await progress()).get("change")==change,"proposal changed"
                 else:
                     if p.get("selection"):

@@ -168,6 +168,15 @@ def resolve(db,turn,version,state,stage):
         if offered:
             if "?" in text and raw in {"yes","haan","okay","ठीक है","confirm","book it"}:
                 return make(Act.CLARIFY,"uncertain",ambiguous=("proposal",),proposal=True)
+            # A retry belongs only to the immediately preceding reconciled
+            # offer. The normal revision, delivery and write gates still apply.
+            if (tool=="book" and not turn.interrupted and not turn.language_uncertain
+                    and not turn.late and "?" not in text
+                    and raw in {"yes try again","haan try again","हाँ फिर से कोशिश करो"}):
+                last=db.execute("""SELECT dialogue->>'retry_after_missing' FROM turns
+                    WHERE call_id=%s ORDER BY at DESC LIMIT 1""",(turn.call_id,)).fetchone()
+                if last and last[0]==offered.isoformat():
+                    return make(Act.CONSENT,"retry_readback",proposal=True)
             frame=frame or office.for_offered_doctor(db,turn.call_id,text) or signal
             if frame and frame.kind in ("timed_consent","explicit_consent"):
                 if frame.clock and frame.clock[0]!=offered.time():
