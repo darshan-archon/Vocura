@@ -248,6 +248,40 @@ class BookingCheckTests(ConnectedCase):
         self.assertEqual(self.kinds().count("booking.not_made"), 1)
         self.assertIn("Call them back", call_summary.summaries(self.db, [self.call])[str(self.call)]["next"]["text"])
 
+class UnclearOfferTests(ConnectedCase):
+    offer=BookingCheckTests.offer
+    visits=BookingCheckTests.visits
+
+    def test_hindi_booking_confirmation_variants(self):
+        self.enterContext(patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"))
+        for phrase,commit in [("हाँ पक्का है?",False),("हाँ पक्का है",False),
+                              ("हाँ पक्का?",False),("haan pakka hai",False),
+                              ("हा पक्का",False),("हा पका",False),("हाँ पक्का नहीं",False),("हाँ पक्का",True)]:
+            with self.subTest(phrase=phrase):
+                self.new_call()
+                self.intent.return_value="other"
+                self.offer()
+                before=self.visits()
+                key=str(uuid4())
+                reply=self.turn(phrase,key)
+                decision=self.db.execute("SELECT dialogue->'decision' FROM turns WHERE turn_id=%s",(key,)).fetchone()[0]
+                self.assertEqual(self.visits(),before+int(commit),(phrase,decision,reply))
+
+    def test_unclear_affirmation_needs_explicit_confirmation(self):
+        self.enterContext(patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"))
+        self.new_call()
+        self.intent.return_value="other"
+        self.offer()
+        original=self.offered()
+        uid=str(uuid4())
+        self.turn("हाँ पका",uid)
+        meta=self.db.execute("SELECT dialogue FROM turns WHERE turn_id=%s",(uid,)).fetchone()[0]
+        self.assertEqual(meta.get("screened_by"),"unclear_consent")
+        self.assertEqual(self.visits(),0)
+        self.assertEqual(self.offered(),original)
+        self.assertIn("confirmed",self.turn("yes confirm"))
+        self.assertEqual(self.visits(),1)
+
 class FarewellTests(ConnectedCase):
     # Separate synthetic hospital so this visit cannot exhaust the booking-check slots.
     def setUp(self):
@@ -277,6 +311,15 @@ class FarewellTests(ConnectedCase):
             self.assertEqual(bool(response.json().get("ended")),last,(thanks,response.json()))
             self.assertTrue(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL",
                                             (self.call,)).fetchone())
+
+    def test_fragment_after_thanks_requires_another_turn(self):
+        self.booked_call()
+        uid=str(uuid4())
+        self.turn("धन्यवाद अललिता",uid)
+        meta=self.db.execute("SELECT dialogue FROM turns WHERE turn_id=%s",(uid,)).fetchone()[0]
+        self.assertTrue(meta.get("closing_clarification"),meta.get("decision"))
+        self.assertFalse(meta.get("farewell"))
+        self.assertIn("goodbye",self.turn("goodbye").lower())
 
     def test_after_visit_closing_requires_two_anchors(self):
         import steps

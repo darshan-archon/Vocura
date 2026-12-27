@@ -236,3 +236,7 @@ Combined · [Mixed speech, farewells and Groq quota](VOCURA_3_WINDOWED.md). Loca
 Combined claim for speech decoding, completed-visit closings, scheduling and latency checks in services/voice, services/api and tests.
 
 [Local mixed recognition and completed visits](VOCURA_3_VOICE_RECHECK.md) · 544/1,215 edits, 44.77% WER on the reused sample. 206 API checks per mode and 175 worker tests passed. Across five development runs, 9/15 full booking and move pairs passed and 19/21 attempted closings passed. Timing spikes, mixed recognition and spontaneous human calls remain unresolved.
+
+Combined claim for uncertain speech repair, isolated voice-worker startup, repeated appointment calls and paired recognition evidence in services/api, services/voice and tests.
+
+[Speech repair and multilingual appointments](VOICE_REPAIR.md) · Partial. 210 checks per API mode and 176 voice checks passed. Last three-caller replay passed Hindi and Hinglish with one mixed confirmation rephrase. English failed before the subsequent API fix. No WER gain demonstrated. Tail latency and spontaneous calls remain open.

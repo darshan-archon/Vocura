@@ -88,6 +88,24 @@ class MixedTests(TestCase):
             self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
         self.mix.transcribe.assert_called_once()
 
+    def test_administrative_followup_keeps_native_reading_without_whisper(self):
+        rec=LocalRecognizer("hi-IN",self.models)
+        rec.allow_mixed=lambda:False
+        rec.public_turn=lambda:True
+        rec.allow_short=lambda:False
+        self.models["en"].detect_language.return_value=("hi",.96,[])
+        with patch.object(rec,"_samples",return_value=self.samples):
+            for phrase in ("फ़र्स्ट वाले डॉक्टर प्लीज़","दूसरा डॉक्टर","दोबारा बताइए",
+                           "फ़ोन नंबर क्यों चाहिए","धन्यवाद अलविदा"):
+                self.hi.transcribe.return_value=phrase
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
+            self.models["en"].detect_language.assert_not_called()
+            for phrase in ("हाँ पक्का","पहला डॉक्टर नहीं","दोबारा बताइए सांस नहीं आ रही"):
+                self.hi.transcribe.return_value=phrase
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
+            self.assertEqual(self.models["en"].detect_language.call_count,3)
+            self.assertEqual(self.hi.transcribe.call_count,8)
+
     def test_late_privacy_change_discards_bilingual_reading(self):
         rec = LocalRecognizer("en-IN", self.models)
         rec.allow_short = lambda: False

@@ -179,6 +179,7 @@ def context(db, call, previous, language, offered=None):
 FIELD = (r"(?:(?:my|the|a|your|his|her) )?(?:(?:phone|mobile|contact) )?"
          r"(?:number|mobile|phone|details|information|info|date of birth|dob|name|code|otp|that|this|it)")
 WHY = re.compile(
+    rf"what (?:do|would) you (?:need|require) my (?:number|phone number|mobile number|date of birth|dob|details)(?: for)?|"
     rf"(?:but )?why (?:(?:do|would|did) )?(?:you|u) (?:need|want|require|asking for|ask for) {FIELD}|"
     rf"why are (?:you|u) asking (?:me )?for {FIELD}|why (?:is|do i have to give) {FIELD}(?: needed|required)?|"
     r"(?:aapko |apko )?(?:mera |meri )?(?:phone |mobile )?(?:number|naam|dob|details) (?:kyu|kyun|kyon) (?:chahiye|chaiye|mang rahe ho)|"

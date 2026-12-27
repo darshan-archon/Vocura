@@ -166,6 +166,12 @@ def resolve(db,turn,version,state,stage):
         if raw in {"no i changed my mind","i changed my mind","no thanks don't book","don't book that one"}:
             return make(Act.DECLINE,"caller",proposal=True)
         if offered:
+            # A partly recognized affirmation is never a grant. Require
+            # a new, clear answer to the verified offer, even after a yes.
+            if (re.fullmatch(r"(?:हाँ|हा|हां|जी|haan|han|ji) (?:पक्का|pakka) (?:है|hai)",raw)
+                    or ("?" in text and re.fullmatch(r"(?:हाँ|हा|हां|जी|haan|han|ji) (?:पक्का|pakka)",raw))
+                    or (not turn.typed and (raw=="हा पक्का" or re.fullmatch(r"(?:हाँ|हा|हां|जी) (?:पका|पक|पकका|पक्)(?: है)?",raw)))):
+                return make(Act.CLARIFY,"uncertain",ambiguous=("unclear_consent",),proposal=True)
             if "?" in text and raw in {"yes","haan","okay","ठीक है","confirm","book it"}:
                 return make(Act.CLARIFY,"uncertain",ambiguous=("proposal",),proposal=True)
             # A retry belongs only to the immediately preceding reconciled

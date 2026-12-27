@@ -82,6 +82,10 @@ if __name__=="__main__":
         lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
     else:
         lab.ENV["LOCAL_HINDI_MODEL"]="indic"
+        if os.getenv("VOCURA_PASSIVE_THREADS")=="1" and os.getenv("VOCURA_DECODER_THREADS")!="1":
+            lab.OVERLAY=lab.OVERLAY.replace('MKL_NUM_THREADS: "1"',
+                'MKL_NUM_THREADS: "1"\n      OMP_WAIT_POLICY: PASSIVE\n      OPENBLAS_NUM_THREADS: "1"')
+            print("trial passive thread wait",flush=True)
         if os.getenv("VOCURA_DECODER_THREADS")=="1":
             lab.OVERLAY=lab.OVERLAY.replace('VOCURA_DECODER_THREADS: "2"',
                 'VOCURA_DECODER_THREADS: "1"\n      OMP_NUM_THREADS: "1"\n      OPENBLAS_NUM_THREADS: "1"')

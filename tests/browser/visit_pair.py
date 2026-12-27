@@ -1,6 +1,7 @@
 """Public DataHive greeting, Piper turns, private typed synthetic credentials only."""
 import asyncio,os,sys,re,httpx
 from uuid import uuid4
+from datetime import datetime
 from direct_calls import Caller, audio, emit, load_voice, model_directory
 from recorded_turns import greeting
 
@@ -103,13 +104,29 @@ async def run(lang,wave):
                 else:
                     if p.get("selection"):
                         assert p["selection"]["kind"]=="doctor","department"
-                        await speak("doctor",tr("The first doctor please.","पहला डॉक्टर।","फर्स्ट वाले डॉक्टर प्लीज़।"),"book|confirm|पुष्टि|बुक|समय|बजे")
+                        roster=p["selection"]
+                        await speak("doctor",tr("The first doctor please.","पहला डॉक्टर।","फर्स्ट वाले डॉक्टर प्लीज़।"),
+                                    "book|confirm|पुष्टि|बुक|समय|बजे|did not catch|"+re.escape(roster.get("labels",roster["names"])[0]))
                         p=await progress()
+                        if (os.getenv("STT_PROVIDER")=="local" and p.get("selection")==roster
+                                and not p.get("offer") and not p.get("booking")):
+                            print(op,"rephrase","doctor",flush=True)
+                            await speak("doctor_again",tr("First doctor.","पहला डॉक्टर।"),"book|confirm|पुष्टि|बुक|समय|बजे")
+                            p=await progress()
                     assert p.get("offer") and p["offer"] in p["times"]["slots"] and not p.get("booking"),"offer"
                 consent=tr("Yes, move it.","जी हाँ।") if moving else tr("Yes confirm.","हाँ पुष्टि करें।","हाँ पक्का।")
                 print(op,"expected",change["proposed"] if moving else p["offer"],flush=True)
-                await speak("consent",consent,"moved|confirmed|पक्का|पुष्टि|बदल|अब|बुक|बजे")
+                answer=await speak("consent",consent,"moved|confirmed|पक्का|पुष्टि|बदल|अब|बुक|बजे")
                 saved=await progress()
+                # The synthetic caller can clarify only a still-open identical
+                # offer after a readback. Never replay an uncertain write.
+                if (os.getenv("STT_PROVIDER")=="local" and not moving and not saved.get("booking")
+                        and saved.get("offer")==p["offer"] and saved.get("clinic")==p.get("clinic")
+                        and re.search(r"say yes confirm|क्या मैं [^।?]*बुक कर दूँ[?]",answer,re.I)
+                        and re.search(r"(?<![0-9])0?"+datetime.fromisoformat(p["offer"]).strftime("%I:%M").lstrip("0")+r"(?![0-9])",answer)):
+                    print(op,"rephrase","consent",flush=True)
+                    await speak("explicit",tr("Yes, confirm.","हाँ पुष्टि करें।"),"confirmed|पक्का|पुष्टि|बुक|बजे")
+                    saved=await progress()
                 if moving:
                     moved=saved.get("booking") or {}
                     assert moved,"move not confirmed"
@@ -124,7 +141,11 @@ async def run(lang,wave):
                     ref,slot=visit["reference"],visit["slot"]
                     endslot=slot
                 print(op,"committed",endslot,flush=True)
-                await speak("end",tr("Thank you, goodbye.","धन्यवाद। अलविदा।"),"goodbye|welcome|take care|स्वागत|अलविदा|धन्यवाद|ख़याल")
+                closing=await speak("end",tr("Thank you, goodbye.","धन्यवाद। अलविदा।"),
+                                    "goodbye|welcome|take care|स्वागत|अलविदा|धन्यवाद|ख़याल")
+                if os.getenv("STT_PROVIDER")=="local" and re.search("say goodbye to end|कॉल समाप्त करने",closing,re.I):
+                    print(op,"rephrase","end",flush=True)
+                    await speak("end_again",tr("Goodbye.","अलविदा।"),"goodbye|welcome|take care|स्वागत|अलविदा|धन्यवाद|ख़याल")
                 async with asyncio.timeout(18):
                     while c.room.isconnected():
                         await asyncio.sleep(.2)

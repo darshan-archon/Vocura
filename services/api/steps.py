@@ -179,6 +179,13 @@ def closing_after_visit(db, call, text):
     return completed_visit(db,call)
 
 
+def possible_closing(text):
+    # Only a cue for clarification. A partial word or a name after
+    # thanks cannot authorize a disconnect.
+    line=" ".join(re.sub(r"[.!,;।]", " ", text).split())
+    return bool(re.fullmatch(r"(?:धन्यवाद|शुक्रिया) अ[लि][ल्विबे]{0,4}[दत]ा|धा?न्य[ वरदा]{1,6} अलविदा",line))
+
+
 def completed_visit(db,call):
     return bool(db.execute("""SELECT EXISTS(SELECT 1 FROM bookings
         WHERE call_id=%s AND cancelled_at IS NULL) OR EXISTS(

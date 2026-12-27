@@ -26,6 +26,12 @@ class ConversationTests(ConnectedCase):
             FROM hospital_sessions h JOIN calls c ON c.id=h.call_id WHERE h.call_id=%s""",
             (self.call,)).fetchone()
 
+    def test_clipped_purpose_question_preserves_verification(self):
+        reply = self.spoken("What do you need my number?")["reply"]
+        self.assertIn("record", reply.lower())
+        self.assertEqual(self.state()[:3], ("phone", 0, None))
+        self.assertFalse(desk_dialogue.WHY.fullmatch("what do you need my number for i cannot breathe"))
+
     def test_declining_does_not_burn_attempts_or_use_old_fragments(self):
         self.spoken("98765")
         self.assertIn("comfortable", self.spoken("why u need my number")["reply"])
@@ -282,6 +288,10 @@ class CallCompletion(ConnectedCase):
         self.assertIn("अनिल राव",answer["reply"])
         self.assertEqual(self.db.execute("SELECT offered,paused FROM calls WHERE id=%s",
                                         (self.call,)).fetchone(),(None,False))
+        reply=self.spoken("हस वाले डॉक्टर प्लीज़")
+        self.assertFalse(reply["triage"])
+        self.assertIn("अनिल राव",reply["reply"])
+        self.assertIsNone(self.db.execute("SELECT offered FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
         self.assertTrue(self.spoken("हर्स्ट वाले डॉक्टर प्लीज़ मुझे सांस नहीं आ रही")["triage"])
 
     def test_doctor_ordinal_not_reinterpreted_by_listener(self):

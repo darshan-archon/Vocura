@@ -2267,6 +2267,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             db.execute("UPDATE calls SET offered=NULL,slot_choices=NULL,offer_expires_at=NULL WHERE id=%s",(turn.call_id,))
             return "I won't book that time. Would you like to leave it there?"
     if (choice and offered and choice.origin=="uncertain" and not reason and not review and not paused):
+        if (choice.ambiguous==("unclear_consent",) and turn.text==original_utterance
+                and not turn.language_uncertain and not turn.interrupted and not turn_limited.get()
+                and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"):
+            dialogue_state.record(exact_policy=True,orchestrator="clarify_consent",
+                                  screen="other",screened_by="unclear_consent")
+            return conversation.repeat_selection(db,turn.call_id,offered)
         protective = urgent_screen(db,turn,words,False,None)
         if protective is not None:
             return protective
@@ -2332,6 +2338,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         dialogue_state.record(screen="other",screened_by="closed_answer",social="bye",
                               visit_closing=True,exact_policy=True,author="backend")
         return orchestrator.say("bye",language)
+    unclear_end=(not offered and not paused and not reason and not review and not continuing
+                 and not turn.typed and not turn.interrupted and not turn.language_uncertain
+                 and not hearing_check and not turn_limited.get() and choice
+                 and choice.stage in (None,"done") and choice.origin=="controller"
+                 and turn.text==original_utterance and steps.possible_closing(turn.text))
     # Literal whole-turn closings also qualify without a prior visit.
     # Never use the fuzzy social classifier or a shortened transcript here.
     # Independent safety checks already ran. Playback still owns closure.
@@ -2367,6 +2378,10 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     urgent = None if review or settled else urgent_screen(db, turn, words, paused, None)
     if urgent is not None:
         return urgent
+    if unclear_end and steps.completed_visit(db,turn.call_id):
+        dialogue_state.record(exact_policy=True,author="backend",closing_clarification=True)
+        return ("कॉल समाप्त करने के लिए अलविदा कहें। या बताइए, और क्या मदद चाहिए?"
+                if language=="hi-IN" else "Say goodbye to end the call, or tell me what else you need.")
     if (not paused and not reason and not review and not continuing
             and (choice.act == decision.Act.TRANSFER if choice else wants_a_person(surface(without_refusals(turn.text))))):
         return request_handoff(db,turn.call_id,"Caller requested staff")
@@ -3994,7 +4009,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             # Only a complete, unqualified thank-you can authorize closure.
             pure_thanks = social=="thanks" and turn_plan.SOCIAL["thanks"].fullmatch(
                 " ".join(re.sub(r"[.!,;।]", " ", turn.text.casefold()).split()))
-            if ((social=="bye" or pure_thanks) and not meta.get("suspended") and not turn.language_uncertain
+            if ((social=="bye" or pure_thanks) and not meta.get("suspended") and not meta.get("closing_clarification") and not turn.language_uncertain
                     and not turn.interrupted and not turn.late):
                 # Thanks on its own is conclusive only after a completed visit transaction.
                 booked = pure_thanks and steps.completed_visit(db,turn.call_id)

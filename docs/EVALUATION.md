@@ -952,3 +952,5 @@ Final isolated voice booking passed through registration, Friday morning offer, 
 [Linked booking, rescheduling, escalation and voice response time](VOCURA_3_VISIT_LOAD.md) · Partial. Five of six paired workflows passed across two waves. Two of three passed the final replay. Hindi goodbye and mixed-language recognition failures recorded. Real full human calls and sustained capacity remain open.
 
 [Provider quota, multilingual booking, moves and speech](VOCURA_3_COOLDOWN.md) · Partial. Six paired completions plus three on recheck with local dialogue. Real Groq Hindi validated then 429. Real recordings tested offline only apart from greeting. Volunteer calls and long-duration capacity remain open.
+
+[Speech repair and multilingual appointments](VOICE_REPAIR.md) · Partial. 210 checks per API mode and 176 voice checks passed. Last three-caller replay passed Hindi and Hinglish with one mixed confirmation rephrase. English failed before the subsequent API fix. No WER gain demonstrated. Tail latency and spontaneous calls remain open.

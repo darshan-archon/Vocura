@@ -395,9 +395,17 @@ class LocalRecognizer(stt.STT):
                    and isinstance(self.decoder.get("hi"), IndicHindi) and "mix" in self.decoder
                    and 16000 <= len(audio) <= 30 * 16000
                    and self.allow_mixed() and not self.collecting_digits())
-        if opening and language == "hi":
+        # On a known public Hindi turn the native decoder usually has to
+        # run anyway. Reuse its output if a switch still needs checking.
+        followup = (bilingual and language=="hi" and not secondary and self.cloud is None
+                    and len(audio)<=4*16000 and self.public_turn() and not self.collecting_digits())
+        if (opening and language == "hi") or followup:
             original = self.decoder["hi"].transcribe(audio)
-            if result := self._public_mixed(audio, original):
+            if followup:
+                from hinglish import DIRECT_FOLLOWUP
+                if DIRECT_FOLLOWUP.fullmatch(original) and self.public_turn() and not self.collecting_digits():
+                    return stt.SpeechData(language="hi",text=original)
+            if opening and (result := self._public_mixed(audio, original)):
                 return result
         if bilingual:
             decoder = self.decoder["en"]
