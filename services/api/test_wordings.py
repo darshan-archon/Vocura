@@ -171,6 +171,22 @@ class PlainRequestCallTests(RealCallCase):
                     self.assertEqual(self.one("SELECT purpose FROM hospital_sessions WHERE call_id=%s")[0], purpose)
                     self.finished()
 
+    def test_the_owners_seven_ways_to_say_yes(self):
+        """Approved on 27 December 2026. Each books the time on offer once, but not if it cut the offer short, and not as part of more."""
+        for text in ("हा पुष्टि कर", "हा पक्का करे", "हा बुक करें", "हाँ कॉन्फ्रम", "हाँ यही ठीक है", "जी हाँ बुक कर दो", "haan theek hai book karo"):
+            with self.subTest(text):
+                self.eyes()
+                self.say("the earliest")
+                before = len(self.made())
+                self.say(text, interrupted=True)
+                self.assertEqual(len(self.made()), before)
+                self.say(text + " लेकिन शाम को")
+                self.assertEqual(len(self.made()), before)
+                self.say("the earliest")
+                self.say(text)
+                self.assertEqual(len(self.made()), before + 1)
+                self.finished()
+
     def test_an_unclear_answer_never_books(self):
         for text in split(NO_YES):
             with self.subTest(text):

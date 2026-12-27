@@ -278,6 +278,10 @@ AFFIRM_HINDI = re.compile(spelling(
     r"(?:जी )?(?:हां|हाँ|ठीक है|सही है|बिल्कुल)(?: जी)?(?: (?:बुक|confirm|कन्फर्म|कंफर्म|पक्का|पुष्टि) (?:कर दो|कर दीजिए|कर दीजिये|करें|कीजिए|करिए|कर दें))?"
     r"|(?:बुक|कन्फर्म|कंफर्म|पक्का) (?:कर दो|कर दीजिए|कर दीजिये|करें|कीजिए|करिए|कर दें)|(?:ठीक है|हां) (?:कर दो|कर दीजिए)"
     r"|(?:ji )?haa?n(?: ji)? (?:pakka|confirm|book) (?:kar do|kar dijiye|kar den|karein|karo|kijiye)"))
+# Seven more ways to say yes, approved by the owner on 27 December 2026. Whole replies only. "हा" is how "हाँ" is often written
+# down, "करे" is "करें", and "दो" may have become a 2.
+AFFIRM_ALSO = re.compile(spelling(
+    r"(?:हाँ|हा) (?:पुष्टि कर|पक्का करे|बुक करें?|कॉन्फ्रम|यही ठीक है)|जी (?:हाँ|हा) बुक कर (?:दो|2)|haan theek hai book karo"))
 ORDINAL = [
     re.compile(r"(?:the |option |number )?(?:first|1st|one|1)(?: one| option| slot| time)?(?: please)?|पहला(?: वाला)?(?: विकल्प)?|(?:पहला|पहले वाला) (?:समय|स्लॉट|टाइम)(?: (?:पर|स्लॉट|है|ही))*(?: बुक(?: (?:कर|करो|करें|कर दो|कर दीजिए))?)?"),
     re.compile(r"(?:the |option |number )?(?:second|2nd|two|2)(?: one| option| slot| time)?(?: please)?|दूसरा(?: वाला)?(?: विकल्प)?"),
@@ -296,7 +300,7 @@ def offer_reply(words):
             return OPTION_WORDS[index]
     if text == "yes confirm to book":  # the words of the prompt itself, "Say yes confirm to book"
         return "yes confirm"
-    if (AFFIRM.fullmatch(text) and AFFIRM_WORD.search(text)) or AFFIRM_HINDI.fullmatch(text):
+    if (AFFIRM.fullmatch(text) and AFFIRM_WORD.search(text)) or AFFIRM_HINDI.fullmatch(text) or AFFIRM_ALSO.fullmatch(text):
         return "yes confirm"
     return None
 

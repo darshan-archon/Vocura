@@ -123,6 +123,35 @@ First do Test A and B2 to B5 with a patient from key 7. Combined may not ask for
 
 Combined's replies may be slower because its model runs on the processor. Compare what it does, not its speed. Stop it with 9 when you finish.
 
+## Groq on and off
+
+Invented callers only. End every call first. Each switch takes about a minute.
+
+- **On:** `Test-Engines.cmd`, then **G**. Wait for `GROQ: on`. If it says "not ready", the local AI answers.
+- **Off:** the same window, **3**. This is the local engine for the demo.
+- **New key:** `Set-Groq-Key.cmd`, paste the key there, then press G again. Never put the key in a chat or on GitHub.
+
+Free plan: 100 requests in 24 hours, 10 a minute. Only sentences that our rules cannot read use one. After that, or if Groq is slow or offline, the local AI answers. Groq never books, confirms or decides what is urgent.
+
+## The phone line (Exotel)
+
+Tried with a pretend phone call only, never with a real one. The browser call does not need any of this. Do not use `Start-Exotel.ps1`: it acts on the original installation.
+
+**Once, on Exotel's side**
+1. Finish the KYC check. Exotel's [guide](https://support.exotel.com/support/solutions/articles/3000132268-quick-guide-to-get-started-with-exotel-streaming-services) says live voice needs it, and that you ask for the Voicebot by email: hello@exotel.com, subject "Enable Stream/Voicebot Applet for (your account SID)". Whether a trial account gets it is not stated.
+2. On a trial account, verify the phone you will call from.
+
+**Each time**
+1. Start the lab, press 3 in `Test-Engines.cmd`, and check one browser call.
+2. Open `Phone.cmd`. Press **1** the first time and type the account SID.
+3. Press **2**. The phone program runs, on this PC only.
+4. Press **3** and type OPEN. This makes a public internet address for the phone program. The staff and hospital pages stay private. The address, with its password, goes to the clipboard. The first time downloads Cloudflare's tunnel program.
+5. In Exotel: App Bazaar, your flow, **Voicebot**. Paste the address, 8 kHz audio, connect it to Hangup, save. Choose that flow for your ExoPhone.
+6. Call the ExoPhone. Use an invented patient. The call shows on the staff page.
+7. Press **5** when you finish. It closes the address and stops the phone program. The next address is a new one, so step 5 must be repeated.
+
+No answer: press 4 and paste the address again, then check that the menu says "PUBLIC ADDRESS: OPEN".
+
 ## Write down
 
 | Step | 1 Legacy | 2 Plain | 3 Natural | 5 Combined |

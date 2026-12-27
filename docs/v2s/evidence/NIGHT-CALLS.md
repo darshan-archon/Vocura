@@ -58,6 +58,6 @@ The emergency question took 0.1 s before (it called staff) and 0.2 s after (it i
 Every faulty sentence was replayed with the real local model. Still not answered: words too damaged to read ("सा देने का काउन्टर", "क्या डॉक्टर्र की"), and "एमरजेन्सी खुले रहते हैं" as the second half of a cut sentence, which still calls staff.
 
 ## Not changed on purpose
-- Seven of 36 ways of saying yes ("हा पक्का करे", "जी हाँ बुक कर दो") are not accepted as consent: the offer is read again. 51 unclear or negative answers booked nothing.
+- 51 unclear or negative answers booked nothing. "हा कुछ ठीक करे" is still not a yes. The seven of 36 ways of saying yes that were refused at first ("हा पक्का करे", "जी हाँ बुक कर दो") count since 27 December, by decision of the owner: only as the whole reply to a time that was read out in full.
 - A badly misheard sentence with "emergency services" in it still calls staff.
 - "हदी रोग विभाग" is not guessed: it can be bones or the heart.

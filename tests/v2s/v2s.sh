@@ -143,15 +143,15 @@ case "${1:-}" in
   hosted-on|hosted-off)
     guard
     idle_lab
-    export V2S_FEWER_FALSE_ALARMS=${FEWER:-1}   # as in engines.sh; FEWER=0 is the old rule
     if [[ $1 == hosted-on ]]; then
       [[ $(stat -c '%u:%a' /root/vocura-v2s-hosted.env) == 0:600 ]] || exit 1
       hosted_overlay
       guard
-      dc up -d --no-deps --no-build --pull never --wait groq-relay api
+      # The guard clears V2S_ settings, so this one is given here. FEWER=0 is the old emergency rule, as in engines.sh.
+      V2S_FEWER_FALSE_ALARMS=${FEWER:-1} dc up -d --no-deps --no-build --pull never --wait groq-relay api
     else
       # Restore the local event configuration even if the key file is missing.
-      V2S_ENGINE=event V2S_NATURAL_REPLIES=1 dc up -d --no-deps --no-build --pull never --wait api
+      V2S_ENGINE=event V2S_NATURAL_REPLIES=1 V2S_FEWER_FALSE_ALARMS=${FEWER:-1} dc up -d --no-deps --no-build --pull never --wait api
       hosted_overlay
       dc stop groq-relay
     fi ;;
