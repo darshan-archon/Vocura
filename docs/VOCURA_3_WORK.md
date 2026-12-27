@@ -232,3 +232,7 @@ Claim on combined for provider validation, recognition hints, API wait tracing a
 Claim on combined for mixed speech routing, goodbye audio, provider quota, fixtures and regression evidence in services/voice, services/api and tests.
 
 Combined · [Mixed speech, farewells and Groq quota](VOCURA_3_WINDOWED.md). Local WER 682 to 553 edits on the same 1,215 words. Final offline wave verified English and Hindi pairs. Mixed move matched the proposal but closure failed. 112 selected API tests per mode and 157 selected worker tests passed. Live volunteer and cloud-load evidence outstanding.
+
+Combined claim for speech decoding, completed-visit closings, scheduling and latency checks in services/voice, services/api and tests.
+
+[Local mixed recognition and completed visits](VOCURA_3_VOICE_RECHECK.md) · 544/1,215 edits, 44.77% WER on the reused sample. 206 API checks per mode and 175 worker tests passed. Across five development runs, 9/15 full booking and move pairs passed and 19/21 attempted closings passed. Timing spikes, mixed recognition and spontaneous human calls remain unresolved.

@@ -1,6 +1,7 @@
 """Optional CPU recognizer for public Hindi-selected openings."""
 import hashlib
 import logging
+import os
 import re
 
 
@@ -54,11 +55,16 @@ def protected(text, original):
 
 
 # Direct Hindi greetings and time requests are already complete. Preserve
-# them without a second model. No "yes", numbers, or booking commands.
+# them without a second model. No consent, credentials or slot selection.
 DIRECT_HINDI = re.compile(
     r"(?:नमस्ते|नमस्कार|हैलो|हेलो)(?: जी| हैलो| हेलो)?|"
     r"(?:आज|कल) (?:सुबह|दोपहर|शाम)(?: में)?(?: चाहिए)?|"
     r"(?:जी )?(?:फिर से बोलिए|फिर से बताइए|दोबारा बताइए)|"
+    # A complete Hindi scheduling request already has a usable reading.
+    # Do not send symptoms, qualifications or fragments down this shortcut.
+    r"(?:(?:मुझे |मेरा |मेरी |मुझे अपनी )?(?:जनरल मेडिसि?न (?:में |का |की )?)?"
+    r"अ?पॉ(?:इ?ं्?ट(?:्ट)?|इन्ट)मे{1,2}ं?ट (?:चाहि(?:ए|ये)|बुक करन[ाी] है|"
+    r"र[िी] ?शेड्यूल करन[ाी] है|का समय बदलना है|की तारीख बदलनी है))|"
     r"मुझे (?:सांस|साँस) नहीं आ रही है|मेरे सीने में दर्द है")
 
 
@@ -75,6 +81,11 @@ LOAN_SOUND = re.compile(
     r"माई|वी|आईम|माय|हाउ|हू|आर|ऑफ|प्लीज|प्लीज़|थैंक|यस|हेल्प|नो|गुड|मॉर्निंग|मिस)(?!\S)")
 
 
+def speech_threads():
+    """Honor a one-thread worker budget across the local speech sessions."""
+    return 1 if os.getenv("VOCURA_DECODER_THREADS")=="1" else 2
+
+
 class MixedSpeech:
     def __init__(self, root):
         import sherpa_onnx
@@ -85,7 +96,9 @@ class MixedSpeech:
         self.model = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=str(root / "encoder.int8.onnx"), decoder=str(root / "decoder.int8.onnx"),
             joiner=str(root / "joiner.int8.onnx"), tokens=str(root / "tokens.txt"),
-            num_threads=2, provider="cpu", decoding_method="greedy_search")
+            num_threads=speech_threads(), provider="cpu", max_active_paths=4,
+            decoding_method=("modified_beam_search" if os.getenv("VOCURA_MIXED_BEAM","1")=="1"
+                             else "greedy_search"))
 
     def transcribe(self, audio):
         # One stream per utterance. Supply decoder lookahead *after*

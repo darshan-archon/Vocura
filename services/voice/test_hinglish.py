@@ -11,6 +11,20 @@ from local_speech import LocalRecognizer, IndicHindi, _load_mixed
 
 
 class MixedStartupTests(TestCase):
+    def test_low_contention_speech_threads(self):
+        from hinglish import speech_threads
+        for setting,expected in (("1",1),("2",2),("4",2),("",2)):
+            with patch.dict("os.environ",VOCURA_DECODER_THREADS=setting):
+                self.assertEqual(speech_threads(),expected)
+
+    def test_decoder_selection_and_rollback(self):
+        with patch("hinglish.CHECKSUMS",{}), patch("sherpa_onnx.OnlineRecognizer.from_transducer") as create:
+            for setting,expected in (("1","modified_beam_search"),("0","greedy_search")):
+                with patch.dict("os.environ",VOCURA_MIXED_BEAM=setting):
+                    MixedSpeech(Path("."))
+                self.assertEqual(create.call_args.kwargs["decoding_method"],expected)
+                self.assertEqual(create.call_args.kwargs["max_active_paths"],4)
+
     @patch("time.sleep")
     @patch("hinglish.MixedSpeech")
     def test_retry_one_transient_read_before_fallback(self, load, sleep):
@@ -97,9 +111,13 @@ class MixedTests(TestCase):
         rec.allow_short = lambda: False
         self.models["en"].detect_language.return_value = ("hi", .95, [])
         self.hi.transcribe.return_value = "कल डॉक्टर का अपॉइंटमेंट चाहिए"
-        for n in (15999, 31*16000):
-            with patch.object(rec, "_samples", return_value=np.zeros(n)):
-                rec.decode(None, detect_hindi=True)
+        from livekit import rtc
+        # 31 seconds now uses multiple windows by default. Test both
+        # the legacy single-decode limit and the long-window upper limit.
+        for n,windowing in ((15999,"1"),(31*16000,"0"),(60*16000+1,"1")):
+            frame=rtc.AudioFrame(bytes(n*2),16000,1,n)
+            with patch.dict("os.environ",VOCURA_LONG_MIXED=windowing):
+                rec.decode(frame, detect_hindi=True)
         self.mix.transcribe.assert_not_called()
 
     def test_invalid_reading_or_failure_uses_standard_path(self):
@@ -149,6 +167,16 @@ class MixedTests(TestCase):
     def test_complete_hindi_warnings_and_greetings_keep_the_existing_reading(self):
         for phrase in ("मेरे सीने में दर्द है", "मुझे सांस नहीं आ रही है", "हैलो हैलो", "कल सुबह"):
             self.assertEqual(public_reading(self.mix, self.samples, phrase), phrase)
+        self.mix.transcribe.assert_not_called()
+
+    def test_full_administrative_hindi_needs_no_second_decoder(self):
+        from hinglish import DIRECT_HINDI
+        for phrase in ("मुझे जनरल मेडिसिन में अपॉइंटमेंट चाहिए",
+                       "मेरा अपॉंटमेंट री शेड्यूल करना है",
+                       "जनरल मेडिसिन में अपॉइंटमेंट बुक करना है"):
+            self.assertEqual(public_reading(self.mix,self.samples,phrase),phrase)
+            for suffix in (" नहीं", " कल", " छाती में दर्द", " cancel"):
+                self.assertIsNone(DIRECT_HINDI.fullmatch(phrase+suffix))
         self.mix.transcribe.assert_not_called()
 
     def test_fallback_reuses_the_original_turn_only(self):

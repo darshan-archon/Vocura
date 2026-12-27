@@ -2321,7 +2321,18 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return checked
     settled = (not paused and not reason and orchestrator.enabled()
                and steps.skips_screen(db, turn.call_id, turn.text, offered))
-    # Only literal whole-turn closings qualify as structured replies.
+    # A completed transaction is required before recovering a Hindi
+    # voice closing. Never reinterpret a draft, a question or a fragment.
+    if (not offered and not paused and not reason and not review and not continuing
+            and not turn.typed and not turn.late and not turn.interrupted and not hearing_check
+            and not turn.language_uncertain and not turn_limited.get()
+            and orchestrator.enabled() and choice and choice.stage in (None,"done")
+            and choice.origin=="controller" and turn.text==original_utterance and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"
+            and steps.closing_after_visit(db,turn.call_id,turn.text)):
+        dialogue_state.record(screen="other",screened_by="closed_answer",social="bye",
+                              visit_closing=True,exact_policy=True,author="backend")
+        return orchestrator.say("bye",language)
+    # Literal whole-turn closings also qualify without a prior visit.
     # Never use the fuzzy social classifier or a shortened transcript here.
     # Independent safety checks already ran. Playback still owns closure.
     if (not settled and not offered and not paused and not reason and not review and not continuing
@@ -2338,6 +2349,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"
             and ((choice.origin=="controller" and
                   (steps.scheduling_fields(surface(turn.text),choice.stage)
+                   or (choice.stage is None and turn.text==original_utterance
+                       and re.fullmatch(r"(?:hello|hi|नमस्ते|नमस्कार|हेलो|हैलो)(?: जी| ji)?[.!।]*",
+                                        turn.text.strip().casefold()))
                    or (choice.stage in (None,"done") and previous.endswith(doctor_choice.MENU_HINT)
                        and doctor_choice.position(surface(turn.text)) is not None
                        and doctor_choice.pending_menu(db,turn.call_id))))
@@ -3975,15 +3989,15 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         meta = dialogue_state.snapshot()
         if orchestrator.enabled() and not state[1] and not other_screen and reply:
             import turn_plan
-            social = turn_plan.social(turn.text)
+            social = "bye" if meta.get("visit_closing") else turn_plan.social(turn.text)
             # The broad social classifier can include a second question.
             # Only a complete, unqualified thank-you can authorize closure.
             pure_thanks = social=="thanks" and turn_plan.SOCIAL["thanks"].fullmatch(
                 " ".join(re.sub(r"[.!,;।]", " ", turn.text.casefold()).split()))
-            if (social=="bye" or pure_thanks) and not meta.get("suspended") and not turn.language_uncertain:
+            if ((social=="bye" or pure_thanks) and not meta.get("suspended") and not turn.language_uncertain
+                    and not turn.interrupted and not turn.late):
                 # Thanks on its own is conclusive only after a completed visit transaction.
-                booked = db.execute("SELECT 1 FROM bookings WHERE call_id=%s LIMIT 1",
-                                    (turn.call_id,)).fetchone()
+                booked = pure_thanks and steps.completed_visit(db,turn.call_id)
                 if ((social=="bye" and meta.get("social")=="bye") or (social=="thanks" and booked)) and db.execute(
                         """SELECT 1 FROM calls WHERE id=%s AND NOT paused AND offered IS NULL
                         AND NOT EXISTS (SELECT 1 FROM hospital_sessions WHERE call_id=%s AND stage<>'done')

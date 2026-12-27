@@ -167,11 +167,23 @@ class SpeechWindowTests(unittest.TestCase):
     def test_boundaries_are_lossless(self):
         import numpy as np
         from local_speech import speech_windows
-        for n in (16000,176000,176001,377777,960000):
+        for n in (16000,112000,112001,176000,176001,377777,960000):
             x=np.arange(n,dtype=np.int16)
             windows=list(speech_windows(x))
             self.assertTrue(all(16000<=len(w)<=112000 for w in windows))
             np.testing.assert_array_equal(np.concatenate(windows),x)
+
+    def test_eight_second_opening_keeps_the_negation_and_one_final_turn(self):
+        from livekit import rtc
+        from local_speech import LocalRecognizer
+        frame=rtc.AudioFrame(bytes(8*32000),16000,1,8*16000)
+        rec=LocalRecognizer("hi-IN",{"hi":object(),"mix":object()})
+        decode=rec.decode
+        with mock.patch.dict(os.environ,VOCURA_LONG_MIXED="1"), mock.patch.object(
+                rec,"decode",side_effect=[mock.Mock(text="बुक करना",language="hi"),
+                                         mock.Mock(text="नहीं है",language="hi")]) as part:
+            self.assertEqual(decode(frame,detect_hindi=True).text,"बुक करना नहीं है")
+            self.assertEqual(part.call_count,2)
 
     def test_quiet_gap(self):
         import numpy as np

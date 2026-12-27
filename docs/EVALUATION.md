@@ -1,5 +1,7 @@
 # Evaluation, traceability and acceptance index
 
+[Local mixed recognition and completed visits](VOCURA_3_VOICE_RECHECK.md) · 544/1,215 edits, 44.77% WER on the reused sample. 206 API checks per mode and 175 worker tests passed. Across five development runs, 9/15 full booking and move pairs passed and 19/21 attempted closings passed. Timing spikes, mixed recognition and spontaneous human calls remain unresolved.
+
 Combined · [Mixed speech, farewells and Groq quota](VOCURA_3_WINDOWED.md). Local WER 682 to 553 edits on the same 1,215 words. Final offline wave verified English and Hindi pairs. Mixed move matched the proposal but closure failed. 112 selected API tests per mode and 157 selected worker tests passed. Live volunteer and cloud-load evidence outstanding.
 
 [Hindi, Hinglish and live provider checks](VOCURA_3_FACILITIES.md) · Combined. Public information, staff routing and voice latency. 295 API checks per mode, 152 selected worker checks. Three final assembled calls completed with no handoffs. Unscripted human calls remain unverified.

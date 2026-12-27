@@ -13,6 +13,7 @@ from score_speech import errors, read_pcm
 async def run(root):
     # Match the old unwindowed selection for the decoder-only comparison.
     os.environ["VOCURA_LONG_MIXED"]="0"
+    os.environ["VOCURA_MIXED_BEAM"]="0"
     models,_=load_models(cpu_threads=2)
     recognizer=LocalRecognizer("hi-IN",models)
     totals=Counter()

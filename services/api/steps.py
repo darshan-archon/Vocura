@@ -165,8 +165,25 @@ _NEW_VISIT = re.compile(
 
 _CHANGE_VISIT = re.compile(
     r"(?:(?:please |i need to |i want to )?reschedule (?:my |the )?appointment|"
-    r"(?:मुझे |mujhe )?(?:मेरा |मेरी |अपनी |अपना |mera |meri )?(?:appointment|अपॉइंटमेंट) "
-    r"(?:(?:का समय |की तारीख )?(?:बदलना है|बदलनी है)|(?:रीशेड्यूल|reschedule) (?:करना है|करनी है|karna hai)))")
+    rf"(?:मुझे |mujhe )?(?:मेरा |मेरी |अपनी |अपना |mera |meri )?(?:appointment|{natural.SPOKEN_APPOINTMENT}) "
+    r"(?:(?:का समय |की तारीख )?(?:बदलना है|बदलनी है)|(?:र[िी] ?शेड्यूल|reschedule) (?:करना है|करनी है|karna hai)))")
+
+
+def closing_after_visit(db, call, text):
+    """Two words, one exact anchor, the other a narrow Hindi CTC variant.
+    Never close from an approximate match to a single word or a sentence.
+    """
+    line=" ".join(re.sub(r"[.!,;।]", " ", text).split())
+    if not re.fullmatch(r"(?:धन्यवाद|शुक्रिया) अल्?व[िे]?[दत]ा?|ध[ा]?न्य[वर]ाद अलविदा",line):
+        return False
+    return completed_visit(db,call)
+
+
+def completed_visit(db,call):
+    return bool(db.execute("""SELECT EXISTS(SELECT 1 FROM bookings
+        WHERE call_id=%s AND cancelled_at IS NULL) OR EXISTS(
+        SELECT 1 FROM hospital_sessions WHERE call_id=%s AND stage='done'
+        AND changed_to IS NOT NULL AND cancelled IS NOT TRUE)""",(call,call)).fetchone()[0])
 
 
 def scheduling_fields(raw, stage):

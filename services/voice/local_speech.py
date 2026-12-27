@@ -11,6 +11,7 @@ import os
 import re
 
 import numpy as np
+from hinglish import speech_threads
 from livekit import rtc
 from livekit.agents import stt, tts, utils
 from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
@@ -109,7 +110,7 @@ class IndicHindi:
     def __init__(self, root):
         import sherpa_onnx
         self.model = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
-            model=str(root / "model.int8.onnx"), tokens=str(root / "tokens.txt"), num_threads=2)
+            model=str(root / "model.int8.onnx"), tokens=str(root / "tokens.txt"), num_threads=speech_threads())
 
     def transcribe(self, audio):
         stream = self.model.create_stream()
@@ -125,7 +126,7 @@ def load_voice(path):
 
     config = PiperConfig.from_dict(json.loads(path.with_suffix(".onnx.json").read_text(encoding="utf-8")))
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 2
+    options.intra_op_num_threads = speech_threads()
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     session = ort.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
     return PiperVoice(config=config, session=session)
@@ -361,7 +362,7 @@ class LocalRecognizer(stt.STT):
         # decision, never submit individual windows as commands or consent.
         if (detect_hindi and not secondary and self.language == "hi" and self.cloud is None
                 and isinstance(self.decoder,dict) and "mix" in self.decoder
-                and 11*16000 < len(samples) <= 60*16000
+                and 7*16000 < len(samples) <= 60*16000
                 and os.getenv("VOCURA_LONG_MIXED","1") == "1" and frame.num_channels == 1
                 and self.allow_mixed() and not self.collecting_digits()):
             parts = []

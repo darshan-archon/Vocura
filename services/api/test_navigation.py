@@ -26,6 +26,13 @@ class NavigationTests(ConnectedCase):
         self.enterContext(patch.dict(os.environ, VOCURA_ENV="development", DEV_NO_PASSWORD="1",
                           VOCURA_DEMO_NO_SMS="1", HOSPITAL_API_URL="http://hospital:8100"))
 
+    def test_spoken_reschedule_screen_is_whole_turn_only(self):
+        import steps
+        for raw in ("मेरा अपॉंटमेंट रिशेड्यूल करना है","अपॉइंटमेंट री शेड्यूल करना है"):
+            self.assertTrue(steps.scheduling_fields(raw,None))
+            self.assertFalse(steps.scheduling_fields(raw+" सांस नहीं आ रही",None))
+            self.assertFalse(steps.scheduling_fields(raw,"move"))
+
     def test_demo_move(self):
         self.demo()
         visit, _ = self.visit()
@@ -36,6 +43,22 @@ class NavigationTests(ConnectedCase):
         self.assertFalse(any(m["kind"]=="verification" for m in self.hospital.messages[before:]))
         self.assertIn("moved to", self.turn("yes"))
         self.assertNotEqual(visit["slot_id"], old)
+
+        import orchestrator
+        if orchestrator.enabled():
+            from uuid import uuid4
+            key=str(uuid4())
+            self.turn("धन्यवाद अलवेदा",key)
+            meta=self.db.execute("SELECT dialogue FROM turns WHERE call_id=%s AND turn_id=%s",
+                                 (self.call,key)).fetchone()[0]
+            self.assertTrue(meta.get("farewell"),meta.get("decision"))
+            self.assertTrue(meta.get("visit_closing"))
+            for said,ends in (("Thank you, what time was it?",False),("धन्यवाद",True)):
+                key=str(uuid4())
+                self.turn(said,key)
+                meta=self.db.execute("SELECT dialogue FROM turns WHERE call_id=%s AND turn_id=%s",
+                                     (self.call,key)).fetchone()[0]
+                self.assertEqual(bool(meta.get("farewell")),ends,said)
 
     def test_demo_cancel(self):
         self.demo()
@@ -468,6 +491,18 @@ class ProtectedReadbackTests(ConnectedCase):
     visit = NavigationTests.visit
     demo = NavigationTests.demo
     move_fixture = MoveDraftTests.move_fixture
+
+    def test_unclear_move_must_not_search_again(self):
+        visit,_=self.move_fixture()
+        before=hospital_desk.session(self.db,self.call)[10]
+        old=visit["slot_id"]
+        with patch.object(hospital_desk.waitlist,"keep",side_effect=AssertionError("fresh search")):
+            current=self.hospital.view(visit["id"])
+            self.assertIn("can see you",hospital_desk.propose_move(
+                self.db,self.call,"unclear follow up",current,before))
+            self.turn("टे बीट प्लीज़")
+            self.assertEqual(before,hospital_desk.session(self.db,self.call)[10])
+            self.assertEqual(old,visit["slot_id"])
 
     def test_unclear_readback_can_recover_without_changing_the_visit(self):
         self.demo()

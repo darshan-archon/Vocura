@@ -51,6 +51,8 @@ async def run(lang,wave):
                 except AssertionError as exc:
                     # Classify failures without exporting the transcript.
                     print(op,"check",label,"room",c.room.isconnected(),"audio",c.reply_start is not None,flush=True)
+                    if c.reply_start is not None and c.input_end is not None:
+                        print(op,"unmatched",label,round(c.reply_start-c.input_end,3),flush=True)
                     raise AssertionError("audio or transcript") from exc
                 print(op,"audio",label,round(c.reply_start-c.input_end,3),flush=True)
                 return answer
@@ -70,6 +72,7 @@ async def run(lang,wave):
                 await typed("dob","2 April 1985")
                 p=await progress()
                 if moving:
+                    c.synthetic_captions=[]
                     change=p.get("change") or {}
                     assert change.get("proposed") and not change.get("changedTo"),"no proposal"
                     assert change["proposed"]!=slot and change["reference"]==ref,"wrong visit"
@@ -87,7 +90,16 @@ async def run(lang,wave):
                         print(op,"rephrase",lang,flush=True)
                         await speak("recovery",tr("Please repeat the time.","दोबारा बताइए।"),
                                     r"\d{1,2}:\d{2}.*\d{1,2}:\d{2}")
-                    assert (await progress()).get("change")==change,"proposal changed"
+                    # Diagnostic labels only. No transcript or appointment data.
+                    if os.getenv("STT_PROVIDER")=="local":
+                        words=" ".join(c.synthetic_captions).casefold()
+                        cue=bool(re.search("repeat|रिपीट|दोबारा|फिर से",words))
+                        print(op,"repeat_cue",cue,flush=True)
+                    del c.synthetic_captions
+                    after=(await progress()).get("change")
+                    assert after,"proposal withdrawn"
+                    assert after["reference"]==change["reference"],"proposal reference changed"
+                    assert after==change,"proposal time changed"
                 else:
                     if p.get("selection"):
                         assert p["selection"]["kind"]=="doctor","department"
@@ -95,16 +107,20 @@ async def run(lang,wave):
                         p=await progress()
                     assert p.get("offer") and p["offer"] in p["times"]["slots"] and not p.get("booking"),"offer"
                 consent=tr("Yes, move it.","जी हाँ।") if moving else tr("Yes confirm.","हाँ पुष्टि करें।","हाँ पक्का।")
+                print(op,"expected",change["proposed"] if moving else p["offer"],flush=True)
                 await speak("consent",consent,"moved|confirmed|पक्का|पुष्टि|बदल|अब|बुक|बजे")
                 saved=await progress()
                 if moving:
                     moved=saved.get("booking") or {}
+                    assert moved,"move not confirmed"
                     assert moved.get("reference")==ref and not moved.get("cancelled"),"reference"
                     assert moved.get("slot")==change["proposed"],"wrong move"
                     endslot=moved["slot"]
                 else:
                     visit=saved["booking"]
-                    assert visit and visit["reference"] and visit["slot"]==p["offer"] and not visit["cancelled"],"wrong booking"
+                    assert visit,"booking not confirmed"
+                    assert visit["reference"] and not visit["cancelled"],"booking reference"
+                    assert visit["slot"]==p["offer"],"wrong booking time"
                     ref,slot=visit["reference"],visit["slot"]
                     endslot=slot
                 print(op,"committed",endslot,flush=True)

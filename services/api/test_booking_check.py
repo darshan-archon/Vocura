@@ -278,6 +278,20 @@ class FarewellTests(ConnectedCase):
             self.assertTrue(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s AND cancelled_at IS NULL",
                                             (self.call,)).fetchone())
 
+    def test_after_visit_closing_requires_two_anchors(self):
+        import steps
+        self.booked_call()
+        for unsafe in ("धन्यवाद अलविता?", "अलविता", "धन्यवाद अलविता नहीं",
+                       "धन्यवाद अलविता सीने में दर्द", "धन्यवाद अगली तारीख"):
+            self.assertFalse(steps.closing_after_visit(self.db,self.call,unsafe))
+        for line in ("धन्यवाद अल्विता", "धन्यवाद अलवेदा", "धन्यराद अलविदा", "धन्यवाद अलविद"):
+            self.assertTrue(steps.closing_after_visit(self.db,self.call,line))
+        uid=str(uuid4())
+        self.turn("धन्यवाद अलविता",uid)
+        meta=self.db.execute("SELECT dialogue FROM turns WHERE turn_id=%s",(uid,)).fetchone()[0]
+        self.assertTrue(meta.get("farewell"))
+        self.assertTrue(meta.get("visit_closing"))
+
     def test_goodbye_with_danger_is_not_a_closing(self):
         self.booked_call()
         self.assertIn("112",self.turn("Thank you, goodbye, I have chest pain"))

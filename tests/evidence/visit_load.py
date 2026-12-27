@@ -23,12 +23,16 @@ r=httpx.post('http://hospital:8100/api/v1/patients',
 r.raise_for_status()"""
     subprocess.run(["docker","exec",lab.NAME+"-api-1","python","-c",seed,phone,"en" if ix==0 else "hi"],capture_output=True,check=True)
     marks={}
+    expected={}
     closed=set()
     with subprocess.Popen(["docker","exec","-e","PYTHONPATH=/app:/browser:/tests",lab.NAME+"-voice-1",
          "python","-Bu","/browser/visit_pair.py",language,str(wave)],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,encoding="utf8") as proc:
         for s in proc.stdout:
             f=s.split()
             if not f or f[0] not in ("book","move","failure"):
+                continue
+            if f[1]=="expected":
+                expected[f[0]]=datetime.fromisoformat(f[2])
                 continue
             if f[1]=="committed":
                 marks[f[0]]=datetime.fromisoformat(f[2])
@@ -37,19 +41,31 @@ r.raise_for_status()"""
                 report(prefix,s.strip(),flush=True)
             if f[1]=="closed":
                 closed.add(f[0])
-        if proc.wait()!=0 or len(closed)!=2:
-            return False
+        finished=proc.wait()==0 and len(closed)==2
     check="""import psycopg,sys
 from datetime import datetime
 with psycopg.connect(dbname='hospital') as db:
  rows=db.execute('select s.starts,s.status,a.status from appointments a join slots s on a.slot_id=s.id join patients p on a.patient_id=p.id where p.phone=%s',(sys.argv[1],)).fetchall()
- assert len(rows)==1 and rows[0][1:]==('booked','booked'), 'count'
- t=datetime.fromisoformat(sys.argv[2])
- actual=rows[0][0]
- assert actual==(t if actual.tzinfo else t.replace(tzinfo=None)), 'time'
+ if not rows:
+    print("absent")
+ elif len(rows)!=1 or rows[0][1:]!=("booked","booked"):
+    print("unexpected_count_or_state")
+ else:
+    actual=rows[0][0]
+    def same(value):
+        if not value: return False
+        t=datetime.fromisoformat(value)
+        return actual==(t if actual.tzinfo else t.replace(tzinfo=None))
+    print("moved" if same(sys.argv[3]) else "original" if same(sys.argv[2]) else "unexpected_time")
 """
-    result=subprocess.run(["docker","exec",lab.NAME+"-api-1","python","-c",check,phone,marks["move"].isoformat()],capture_output=True)
-    ok=result.returncode==0 and marks["move"]!=marks["book"]
+    result=subprocess.run(["docker","exec",lab.NAME+"-api-1","python","-c",check,phone,
+                           *(expected[op].isoformat() if op in expected else "" for op in ("book","move"))],
+                          capture_output=True,text=True)
+    label=result.stdout.strip() if result.returncode==0 else "unavailable"
+    if label not in {"absent","original","moved","unexpected_time","unexpected_count_or_state"}:
+        label="unavailable"
+    report(prefix,"hospital",label,flush=True)
+    ok=(finished and label=="moved" and marks==expected and len(marks)==2 and marks["move"]!=marks["book"])
     report(prefix,"database",ok,flush=True)
     return ok
 
@@ -66,6 +82,10 @@ if __name__=="__main__":
         lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
     else:
         lab.ENV["LOCAL_HINDI_MODEL"]="indic"
+        if os.getenv("VOCURA_DECODER_THREADS")=="1":
+            lab.OVERLAY=lab.OVERLAY.replace('VOCURA_DECODER_THREADS: "2"',
+                'VOCURA_DECODER_THREADS: "1"\n      OMP_NUM_THREADS: "1"\n      OPENBLAS_NUM_THREADS: "1"')
+            print("trial local speech single thread per session",flush=True)
         for key in list(lab.ENV):
             if "GROQ" in key or "SARVAM" in key:
                 del lab.ENV[key]
@@ -93,6 +113,8 @@ with psycopg.connect() as db:
  print('timing handoffs',db.execute('select count(*) from handoffs').fetchone()[0])
  print('groq',db.execute('select model,outcome,simulated,count(*) from groq_attempts group by 1,2,3').fetchall())
  for i,ms,d in db.execute('select dense_rank() over(order by call_id),ms,dialogue from turns order by call_id,at'):
+    if d.get("farewell"):
+        print("timing closing",i,ms,"visit" if d.get("visit_closing") else "normal",d.get("playback"))
     if d.get("media"):
         print("timing media",i,ms,{key:d["media"].get(key) for key in
               ("stt_ms","heard_ms","vad_ms","endpoint_ms","turn_ms","send_ms","first_pcm_ms","playout_ms")})

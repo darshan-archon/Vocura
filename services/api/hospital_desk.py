@@ -1448,7 +1448,7 @@ def which_one(db, call_turn, words, handoff, purpose, patient, asked, failures):
     return "I'm not sure which one. " + which_question(db, left)
 
 
-def propose_move(db, call, words, appointment, previous=None, choosing=False):
+def propose_move(db, call, words, appointment, previous=None, choosing=False, *, taken=False):
     """Keep the original visit until a verified caller agrees to a specific replacement."""
     original, department, doctor = clinic_of(db, appointment)
     rows = doctor_choice.catalogue(db)
@@ -1464,6 +1464,7 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
     if spoken_time.outside_booking_window(words,today):
         save(db,call,stage="move",new_slot=None,move_day=None,move_part=None)
         return "Please choose a valid date within the next three weeks. Your existing visit is unchanged."
+    new_preference = day is not None or bool(period)
     day = day or kept_day
     clock = waitlist.want(db,call,words)
     period = period or (spoken_time.period(clock) if clock else kept_period) or "any"
@@ -1475,6 +1476,12 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
         save(db, call, stage="move", new_slot=None, move_clinic=None)
         return (f"Please name a doctor in {department}: {doctor_choice.listing(group)}. "
                 "Say speak to staff to change departments.")
+    # An unclear follow-up isn't a request to optimise the time again.
+    # A slot freed by another caller must not silently replace this offer.
+    # Respect explicit changes and the hospital's slot-taken response.
+    if (previous and not taken and prior and clinic==prior[0] and state=="named"
+            and not new_preference and not clock):
+        return repeat_change(db,call,appointment["patient_id"],"move",appointment["id"],previous)
     save(db,call,move_clinic=clinic)
     choices = waitlist.keep(db, call, clinic, day, period, limit=1)
     if not choices and (day or period != "any"):
@@ -1631,7 +1638,7 @@ def moving(db, call_turn, words, purpose, patient, target, new_slot, language="e
                 save(db,call,stage="done")
                 return "That appointment can no longer be changed. Say speak to staff for help."
             db.execute("UPDATE slots SET his_status='booked' WHERE his_id=%s", (new_slot,))
-            return "That time was just taken. " + propose_move(db, call, words, appointment, new_slot)
+            return "That time was just taken. " + propose_move(db, call, words, appointment, new_slot, taken=True)
         db.execute("UPDATE slots SET his_status=CASE his_id WHEN %s THEN 'open' ELSE 'booked' END WHERE his_id IN (%s,%s)",
                    (appointment["slot_id"], appointment["slot_id"], new_slot))
         new_clinic, _, _ = clinic_of(db, moved)
