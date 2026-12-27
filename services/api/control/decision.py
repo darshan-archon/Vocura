@@ -99,6 +99,11 @@ def resolve(db,turn,version,state,stage):
                         offered,bool(paused),stage,revision=rev,offer_revision=offer_rev,tool=tool,**kw)
     from speech_rules import unsupported_language
     language_repair=not turn.late and (turn.language_uncertain or unsupported_language(text))
+    from control import navigation
+    if not paused and not turn.late and not language_repair:
+        edit = navigation.classify(raw,stage,offered,rows[0] if rows else {})
+        if edit:
+            return make(Act.REVISE, "navigation", policy=edit.value)
     import handoff_recovery
     if (not language_repair and not turn.late and not paused and not offered
             and handoff_recovery.correction_request(raw) and handoff_recovery.RETURN_TARGET.search(raw)):
@@ -119,6 +124,28 @@ def resolve(db,turn,version,state,stage):
         return make(Act.TRANSFER,"caller")
     if language_repair:
         return make(Act.CLARIFY,"language_repair",ambiguous=("language",))
+    if (version==0 and not turn.typed and not turn.interrupted and not turn.late
+            and not stage and not offered and not tool and public_dialogue.enabled()
+            and re.fullmatch(r"(hello|hi|hey|namaste|नमस्ते|हेलो|हैलो|हलो)(?: \1){0,2}",raw)):
+        return make(Act.READ,"call_history",reference=references.Request("greet"))
+    from control import recall
+    if (not turn.late and (reference := recall.resolve(raw,rows))
+            and (reference.action!="forget" or (not stage and not offered and rows and
+                 all(r.get("mode")=="public" for r in rows)))):
+        return make(Act.READ,"call_history",reference=reference)
+    if (not offered and not turn.interrupted and not turn.late and not stage
+            and (facility:=public_dialogue.facility(raw))):
+        if facility=="canteen.alternative":
+            return make(Act.READ,"call_history",reference=references.Request("alternative","canteen"))
+        if facility=="parking.charge":
+            return make(Act.READ,"call_history",reference=references.Request("price_scope","parking"))
+        # Keep an initial greeting eligible for the first reviewed Groq turn.
+        # After a local detour use the approved source directly. A fully
+        # public chain can still use the conversational provider.
+        if (facility.endswith(".details") or (rows and
+                (not (rows[0].get("public_brief") or rows[0].get("public_greeting"))
+                 or not public_dialogue.candidate(text)))):
+            return make(Act.READ,"call_history",reference=references.Request("guide",facility.split(".")[0]))
     if not offered and main.department_guide.directory_question(text,""):
         return make(Act.CLARIFY,"directory_help",ambiguous=("service",))
     if (tool in {"move","cancel"} and stage==tool and not turn.interrupted

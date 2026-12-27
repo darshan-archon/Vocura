@@ -202,3 +202,25 @@ Claim: Combined voice completion, patient choice visibility, appointment option 
 Claim: Combined appointment horizon, departmental doctor navigation, concurrent call and mixed speech evaluation. Local only.
 
 [Booking and voice load evidence](VOCURA_3_BOOKING_LOAD.md) · 27 December 2026. Combined local only. Booking, appointment changes, bilingual conversation, Departments and voice. Six assembled calls completed over two waves of three. Local long Hinglish replay 879/1939 errors. No live volunteer or long-duration capacity claim.
+
+Claim: temporary synthetic hospital verification switch, API and demo hospital, tests and local Compose overlay.
+
+Claim: controller navigation, hospital session transitions, local verification and tests.
+
+[Navigation and temporary local verification](VOCURA_3_NAVIGATION.md) · Combined. Booking, appointment changes, registration, verification and voice recovery. Clean all run passed 1,619 API tests per mode, 234 voice, 83 hospital, linked, restore and race checks. Separate restart checks passed. Two isolated English synthesized back commands passed at 12.94 s under concurrent lab load and 2.03 s after. No live carrier or volunteer validation.
+
+Claim: reschedule date corrections, workflow navigation, voice latency and disposable concurrent navigation probes on Combined.
+
+[Rescheduling and interruption evidence](VOCURA_3_NAVIGATION.md#rescheduling-under-interruption) · Combined, local only. The final moves group passed 326 tests per API mode. The selected voice suite passed 152 tests. Three concurrent navigation checks including welcome interruption passed. A separate long spoken booking with a correction passed. The instrumented mixed booking run reached 6/6 after a 5/6 timeout run. [Raw local results](../tests/evidence/combined_move_load.json). Localhost API and voice healthy with matching source files. Real unscripted conversations and Sarvam/Groq latency remain unverified.
+
+Claim on combined for call history retrieval, references, navigation, voice endpointing and isolated online provider trials. Editing services/api, services/voice and tests/evidence and tests/browser.
+
+[Current-call memory and Sarvam/Groq trials](VOCURA_3_RECALL.md) · Combined, local only. Voice continuity, public information, booking and safety. 288 API tests per mode and 152 worker tests before final detail lookup. Focused rerun 14 per mode. Three scripted rooms completed. Improvised Hindi and Hinglish incomplete.
+
+Claim on combined for multilingual facility requests, screening, and concurrent voice probes in services/api, tests/browser and tests/evidence.
+
+[Hindi, Hinglish and live provider checks](VOCURA_3_FACILITIES.md) · Combined. Public information, staff routing and voice latency. 295 API checks per mode, 152 selected worker checks. Three final assembled calls completed with no handoffs. Unscripted human calls remain unverified.
+
+Claim on combined for isolated live booking and move calls, controller and worker latency, regression probes and evidence.
+
+[Linked visit load](VOCURA_3_VISIT_LOAD.md) · API, controller, hospital progress and RTC evidence. Final focused navigation passed 34 per mode. Live calls remain partial.

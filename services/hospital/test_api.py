@@ -72,6 +72,16 @@ class SeedTests(HospitalCase):
 
 
 class AccessTests(HospitalCase):
+    def test_local_sms_skip_cannot_be_enabled_with_an_external_source(self):
+        from unittest.mock import patch
+        from app import demo_verification
+        with patch.dict(os.environ,VOCURA_ENV="development",VOCURA_DEMO_NO_SMS="1",
+                        HOSPITAL_SOURCE="",HOSPITAL_SOURCE_URL="",SMS_GATEWAY_URL=""):
+            self.assertTrue(demo_verification()["synthetic"])
+            for field in ("HOSPITAL_SOURCE","HOSPITAL_SOURCE_URL","SMS_GATEWAY_URL","VOCURA_ENV","VOCURA_DEMO_NO_SMS"):
+                with patch.dict(os.environ,{field:"disabled"}):
+                    self.assertFalse(demo_verification()["synthetic"])
+
     def test_a_key_is_required(self):
         self.assertEqual(self.client.get("/api/v1/doctors", headers={"Authorization": ""}).status_code, 401)
         self.assertEqual(self.client.get("/api/v1/doctors", headers={"Authorization": "Bearer wrong"}).json(),

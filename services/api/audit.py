@@ -7,7 +7,7 @@ KINDS = frozenset("""screening.interrupted call.expired turn.received audio.chec
     supervision.connected supervision.left supervision.failed supervision.granted handoff.connection_lost handoff.handback handoff.withdrawn handoff.correction handoff.reassurance call.voice_end handoff.requested handoff.alerted handoff.paged handoff.repaged handoff.accepted handoff.token_issued handoff.joined
     handoff.confirmed handoff.page_failed handoff.page_attempt handoff.fallback handoff.resolved handoff.failed booking.pending booking.succeeded
     booking.permission booking.failed booking.unknown booking.not_made booking.reconciled notification.queued notification.failed
-    hospital.lookup hospital.identified hospital.verification_failed hospital.registered hospital.code_sent
+    hospital.lookup hospital.identified hospital.verification_failed hospital.registered hospital.code_sent hospital.demo_verification navigation.transition verification.invalidated
     hospital.rescheduled hospital.cancelled hospital.change_unconfirmed hospital.change_found waitlist.joined waitlist.moved waitlist.ended call.resumed call.withdrawn
     queue.urgent queue.callback callback.requested callback.assigned callback.attempted callback.noted
     callback.completed callback.unreachable callback.cancelled followup.attempted followup.reassigned""".split())

@@ -576,6 +576,14 @@ def up_to_date(db):
         raise his.Down("the copy is out of date")
 
 
+@api.get("/demo-verification")
+def demo_verification():
+    """The API cannot enable this by itself or use it with a real source."""
+    return {"synthetic": os.getenv("VOCURA_ENV") == "development"
+            and os.getenv("VOCURA_DEMO_NO_SMS") == "1"
+            and not any(os.getenv(k) for k in ("HOSPITAL_SOURCE", "HOSPITAL_SOURCE_URL", "SMS_GATEWAY_URL"))}
+
+
 @api.get("/departments")
 def departments():
     with connect(row_factory=dict_row) as db:

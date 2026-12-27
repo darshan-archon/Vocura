@@ -937,14 +937,17 @@ class Receptionist(Agent):
                 self.waiting_line = (number, handle)
 
         async def hold():
-            await asyncio.sleep(HOLD_AFTER)
+            # Streaming synthesis can finish the real answer while a filler
+            # is still buffering, leaving a clipped syllable on the line.
+            hold_after = HOLD_AFTER + (1.0 if self.live_words else 0.0)
+            await asyncio.sleep(hold_after)
             if (not answered and number > self.last_hold + 1 and number == self.turn_count
                     and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
                 words = HOLD[int(self.hindi)]
                 line, self.last_hold, self.holds = words[self.holds % len(words)], number, self.holds + 1
                 announce_wait(line)
-            await asyncio.sleep(STILL_AFTER - HOLD_AFTER)      # nobody is left in silence until the 20 seconds are over
+            await asyncio.sleep(STILL_AFTER - hold_after)      # nobody is left in silence until the 20 seconds are over
             if (not answered and number == self.turn_count and not interrupted() and epoch == self.speech_epoch
                     and self.session.user_state != "speaking"):
                 announce_wait(STILL[int(self.hindi)])

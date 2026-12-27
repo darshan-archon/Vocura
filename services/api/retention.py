@@ -43,7 +43,7 @@ def sweep(db, keep_days=None):
         AND h.resolved_at IS NULL AND h.confirmed_at IS NULL) AND s.phone IS NOT NULL"""
     db.execute(f"""DELETE FROM hospital_sessions s USING calls c WHERE s.call_id=c.id
         AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours' AND NOT ({waiting})""")
-    db.execute("""UPDATE hospital_sessions s SET candidates=NULL, name=NULL, born=NULL, born_part=NULL, last_phone=NULL, intro=NULL, code_digest=NULL, request=NULL
+    db.execute("""UPDATE hospital_sessions s SET candidates=NULL, name=NULL, born=NULL, born_part=NULL, last_phone=NULL, intro=NULL, code_digest=NULL, request=NULL, move_reference=NULL
         FROM calls c WHERE s.call_id=c.id AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET admission_digest=NULL,admission_body=NULL,browser_seen=NULL
         WHERE admission_digest IS NOT NULL AND closed_at<now()-interval '2 hours'""")

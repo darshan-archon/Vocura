@@ -218,7 +218,7 @@ def general(db, turn, language, previous, offered):
         heard=turn.heard
         if not heard or heard.phase!="completed" or not heard.after_playout:
             return None
-        row=db.execute("""SELECT turn_id,dialogue->>'playback',dialogue->>'media_epoch' FROM turns
+        row=db.execute("""SELECT turn_id,dialogue->>'playback',dialogue->>'media_epoch',dialogue->>'public_greeting' FROM turns
                            WHERE call_id=%s ORDER BY at DESC LIMIT 1""",
                        (turn.call_id,)).fetchone()
         if not row or row[0]!=heard.turn_id or session and (
@@ -304,7 +304,10 @@ def general(db, turn, language, previous, offered):
     try:
         result = model_memory.ask(db, "general", route.concept, ask, [source, name, language,repr(brief)])
     except model_memory.NeedModel as need:
-        need.previous_public=prior_id
+        # An initial greeting has a playout receipt but no dispatch row.
+        # Use the first-send INSERT fence. Conflicts still fail closed.
+        greeting=brief and brief.version==1 and not session and row[3]=="true"
+        need.previous_public=None if greeting else prior_id
         raise
     except model_gate.Busy:
         result = None

@@ -175,6 +175,11 @@ SHORT_FRAMES = 1000
 PRIVATE_FRAMES = 1400
 
 
+def private_frames(samples):
+    """16 kHz, 100 features/s. Keep at least three seconds of padding."""
+    return 600 if samples <= 3 * 16000 else PRIVATE_FRAMES
+
+
 def speech_windows(samples):
     """Cut long 16 kHz mono audio near the quietest 160 ms interval.
     Adjacent views cover every sample once. Keep at least a second at the end.
@@ -398,7 +403,7 @@ class LocalRecognizer(stt.STT):
                    and not short and self.allow_private_window() and clear_short_turn(audio))
         if bilingual or short or private:
             decoder = reuse_first_window(decoder, short=short or private,
-                                         frames=PRIVATE_FRAMES if private else SHORT_FRAMES)
+                                         frames=private_frames(len(audio)) if private else SHORT_FRAMES)
         unsupported=None
         if bilingual:
             consistent_english = False

@@ -83,7 +83,10 @@ CLEAN = """SELECT 1 FROM calls c JOIN call_control x ON x.call_id=c.id
 PUBLIC_CHAIN = CLEAN.replace("NOT EXISTS (SELECT 1 FROM turns WHERE call_id=c.id)",
     """(SELECT count(*) FROM turns WHERE call_id=c.id)=%s
     AND NOT EXISTS (SELECT 1 FROM turns WHERE call_id=c.id AND
-        (dialogue->>'public_brief' IS NULL OR dialogue->>'scope' IS DISTINCT FROM 'public_only'
+        ((dialogue->>'public_brief' IS NULL AND NOT COALESCE(
+            dialogue->>'public_greeting'='true' AND dialogue->'decision'->>'base_version'='0'
+            AND dialogue->>'reference'='greet',false))
+        OR dialogue->>'scope' IS DISTINCT FROM 'public_only'
         OR dialogue->>'playback' IN ('interrupted','suppressed','substituted')))""")
 
 

@@ -1,0 +1,8 @@
+# Opt-in only for local development with the synthetic hospital.
+services:
+  api:
+    environment:
+      VOCURA_DEMO_NO_SMS: "1"
+  hospital:
+    environment:
+      VOCURA_DEMO_NO_SMS: "1"

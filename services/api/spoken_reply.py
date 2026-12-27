@@ -376,6 +376,13 @@ def finish(db, turn, reply, prior, stage, language, previous):
             and meta.get("mode")=="clarify" and not meta.get("suspended") and not meta.get("planner")
             and not model_memory.deferral_unsafe()):
         return missing(db,turn,language,reply)
+    # A reviewed, single-topic voice read already has a current source.
+    # Do not queue another local generation merely to rephrase it.
+    if (not turn.typed and meta.get("exact_policy") and meta.get("reference") in
+            {"guide","subject","previous","position","distance","alternative"} and author=="guide"
+            and len(keys)==len(sources)==1 and not meta.get("open")):
+        state.record(delivery={"author":"guide","route":"direct_recall"})
+        return reply
     # During phone entry preserve the direct, low-latency public lookup.
     # Standalone local guide mode has no linked desk or composition contract.
     if (not hospital_link.connected() or not reply or stage not in {None,"done"} or meta.get("mode")!="public"

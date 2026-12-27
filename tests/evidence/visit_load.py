@@ -1,0 +1,77 @@
+"""Three isolated synthetic booking/rescheduling pairs, one or two waves."""
+import concurrent.futures,os,sys,subprocess,time
+from datetime import datetime
+import worker_trial as lab
+
+
+def trial(language,wave):
+    ix=["en","hi","mix"].index(language)
+    phone=f"987620{wave:02d}0{ix}"
+    prefix=f"trial {language} {wave}"
+    seed="""import httpx,os,sys
+r=httpx.post('http://hospital:8100/api/v1/patients',
+    headers={'Authorization':'Bearer '+os.environ['HOSPITAL_API_KEY']},
+    json={'full_name':'Test Visitor','phone':sys.argv[1],'date_of_birth':'1985-04-02','language':sys.argv[2]})
+r.raise_for_status()"""
+    subprocess.run(["docker","exec",lab.NAME+"-api-1","python","-c",seed,phone,"en" if ix==0 else "hi"],capture_output=True,check=True)
+    marks={}
+    closed=set()
+    with subprocess.Popen(["docker","exec","-e","PYTHONPATH=/app:/browser:/tests",lab.NAME+"-voice-1",
+         "python","-Bu","/browser/visit_pair.py",language,str(wave)],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,encoding="utf8") as proc:
+        for s in proc.stdout:
+            f=s.split()
+            if not f or f[0] not in ("book","move","failure"):
+                continue
+            if f[1]=="committed":
+                marks[f[0]]=datetime.fromisoformat(f[2])
+                print(prefix,f[0],"committed",flush=True)
+            else:
+                print(prefix,s.strip(),flush=True)
+            if f[1]=="closed":
+                closed.add(f[0])
+        if proc.wait()!=0 or len(closed)!=2:
+            return False
+    check="""import psycopg,sys
+from datetime import datetime
+with psycopg.connect(dbname='hospital') as db:
+ rows=db.execute('select s.starts,s.status,a.status from appointments a join slots s on a.slot_id=s.id join patients p on a.patient_id=p.id where p.phone=%s',(sys.argv[1],)).fetchall()
+ assert len(rows)==1 and rows[0][1:]==('booked','booked'), 'count'
+ t=datetime.fromisoformat(sys.argv[2])
+ actual=rows[0][0]
+ assert actual==(t if actual.tzinfo else t.replace(tzinfo=None)), 'time'
+"""
+    result=subprocess.run(["docker","exec",lab.NAME+"-api-1","python","-c",check,phone,marks["move"].isoformat()],capture_output=True)
+    ok=result.returncode==0 and marks["move"]!=marks["book"]
+    print(prefix,"database",ok,flush=True)
+    return ok
+
+
+if __name__=="__main__":
+    if (not __debug__ or sys.argv[1:2]!=["--free-demo"] or sys.argv[2:] not in (["1"],["2"])
+            or not all(os.getenv(k) for k in ("SARVAM_API_KEY","GROQ_API_KEY"))):
+        sys.exit("Explicit free demo required")
+    lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml","-f","compose.demo-no-sms.yaml"]
+    lab.OVERLAY=lab.OVERLAY.replace('DEV_NO_PASSWORD: "0"','DEV_NO_PASSWORD: "1"\n      VOCURA_ENV: development').replace(
+        "image: vocura-hospital:latest","image: vocura-hospital:latest\n    environment:\n      VOCURA_ENV: development").replace(
+        'VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"').replace(
+        "STT_PROVIDER: local","STT_PROVIDER: sarvam\n      SARVAM_API_KEY: ${SARVAM_API_KEY:?}\n      SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}")
+    try:
+        lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","150","voice")
+        time.sleep(5)
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            for wave in range(1,int(sys.argv[2])+1):
+                results=list(pool.map(trial,("en","hi","mix"),[wave]*3))
+                print("completed",wave,results,flush=True)
+                if not all(results):
+                    break
+        lab.compose("exec","-T","api","python","-c","""import psycopg
+with psycopg.connect() as db:
+ print('timing handoffs',db.execute('select count(*) from handoffs').fetchone()[0])
+ print('groq',db.execute('select model,outcome,simulated,count(*) from groq_attempts group by 1,2,3').fetchall())
+ for i,ms,d in db.execute('select dense_rank() over(order by call_id),ms,dialogue from turns order by call_id,at'):
+    print('timing',i,ms,d.get('channel'),d.get('runtime',{}).get('spent',{}).get('model'),d.get('provider'),d.get('screened_by'),d.get('language'),(d.get('decision') or {}).get('origin'),d.get('playback'))
+""")
+        if not all(results):
+            sys.exit(1)
+    finally:
+        lab.compose("down","--timeout","8",check=False)

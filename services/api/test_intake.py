@@ -12,6 +12,15 @@ class IntakeTests(ReceptionApiCase):
         self.assertIn("Please tell me your name", self.turn("I am a new patient"))
         self.assertIn("first consultation or a referral", self.turn("Call me Demo"))
 
+    def test_back_and_visit_type_edit(self):
+        self.start()
+        self.turn("referral")
+        self.turn("yes")
+        self.assertIn("assistance",self.turn("go back"))
+        self.assertIn("referral",self.turn("change my visit type"))
+        self.assertEqual(self.stage(),("visit",))
+        self.assertIn("assistance",self.turn("first consultation"))
+
     def test_registration_to_booking_reuses_one_record(self):
         self.start()
         self.assertIn("assistance", self.turn("referral"))

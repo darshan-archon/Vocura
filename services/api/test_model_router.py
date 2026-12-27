@@ -195,10 +195,14 @@ class Public(ConnectedCase):
         self.assertEqual(len(self.sent),2)
 
     def test_disable_in_flight(self):
+        # The supervisor login may take longer than the fake HTTP response
+        # under load. Establish ordering explicitly instead of racing a sleep.
+        released=threading.Event()
         began=threading.Event()
         async def delayed(req):
             began.set()
-            await asyncio.sleep(.5)
+            while not released.is_set():
+                await asyncio.sleep(.01)
             return fixture(req)
         self.respond=delayed
         url="/api/staff/runtime/groq/disable"
@@ -212,7 +216,10 @@ class Public(ConnectedCase):
         with ThreadPoolExecutor(1) as pool:
             one=pool.submit(self.send,"Where is the canteen?")
             self.assertTrue(began.wait(3))
-            disable("SUPERVISOR").raise_for_status()
+            try:
+                disable("SUPERVISOR").raise_for_status()
+            finally:
+                released.set()
             self.assertEqual(one.result().json()["reply"],router.PINS["canteen_en"][2])
         self.assertEqual(self.budget.status()["breaker"],"disabled")
         self.start()
@@ -251,6 +258,28 @@ class Public(ConnectedCase):
         self.assertIn("canteen.location",json.dumps(self.sent[-1]))
         self.assertNotIn(text,json.dumps(self.sent))
         self.assertNotIn(self.call,json.dumps(self.sent))
+
+    def test_only_clean_delivered_greeting_can_precede_public_request(self):
+        self.enable_composer("The canteen is on the ground floor of Block C.")
+        for greeting,phase,count in [("Hello hello.","completed",1),("Hello","interrupted",1),
+                                     ("Hello, my father is unconscious","completed",1)]:
+            self.start()
+            uid=str(uuid4())
+            first=self.send(greeting,turn_id=uid).json()
+            if "unconscious" in greeting:
+                self.assertTrue(first["triage"])
+            self.send("Where is the canteen?",heard=dict(turn_id=uid,phase=phase,after_playout=phase=="completed")).raise_for_status()
+            self.assertEqual(len(self.sent),count)
+        self.assertNotIn("Hello hello",json.dumps(self.sent))
+
+    def test_mixed_script_public_question_after_voice_greeting(self):
+        self.enable_composer("विज़िटर पार्किंग मुख्य लॉबी के बाहर है।")
+        self.db.execute("UPDATE calls SET language='hi-IN' WHERE id=%s",(self.call,))
+        uid=str(uuid4())
+        self.send("Hello hello.",turn_id=uid).raise_for_status()
+        self.send("Parking कहाँ है?",heard=dict(turn_id=uid,phase="completed",after_playout=True)).raise_for_status()
+        self.assertEqual(len(self.sent),1)
+        self.assertNotIn("Parking कहाँ है?",json.dumps(self.sent,ensure_ascii=False))
 
     def test_composition_protected_and_interrupted(self):
         self.enable_composer("SUBJECT is FACT.")

@@ -64,7 +64,7 @@ LINK |= set("""hi hey hello hiya excuse please actually grab bite there after or
 WHERE.update("point towards direct where's directions locate located ढूँढूँ kidhar कहां रास्ता".split())
 WHEN.update("समय opening closing shut shuts till timings hours schedule कितना कितने बंद खुलने खुलता khulegi khule khulne khul band".split())
 LINK.update("""i'm we're trying looking point direct show lead way head towards nearest need want some
-    drinking refill bottle wash room park car able grab something eat snack hungry food buy pick up medicines
+    drinking refill bottle wash room park car coming able grab something eat snack hungry food buy pick up medicines
     get getting there does around here inside building counter desk clinic department medicine
     days weekday weekdays during afternoon morning evening night early last first stays closes opened
     both along plus as well another also about instead other back previous earlier then
@@ -84,8 +84,78 @@ def staff_question(text):
     return match[1] if match else None
 
 
+PICKUP = re.compile(r"(?:(?:मुझे|हमें) (?:दवा|दवाई|दवाइयाँ) (?:लेनी|लेने|खरीदनी) (?:है|हैं) |(?:i need to |i want to )?pick up (?:my )?medicines? )(?:pharmacy|फार्मेसी|फ़ार्मेसी|केमिस्ट) (?:कहाँ|कहां|kidhar|kahan) (?:है|hai)")
+PARK = re.compile(r"(?:(?:hospital|हॉस्पिटल|अस्पताल) (?:में|mein) )?(?:parking|पार्किंग) (?:available|अवेलेबल|उपलब्ध) (?:है|hai)(?: क्या| kya)?")
+
+
+# A closed grammar for a *single* public directory lookup. Match on the
+# original surface, never on a leftover fragment from a longer sentence.
+AMENITIES = {
+    "pharmacy": "pharmacy|फार्मेसी|फ़ार्मेसी|दवा की दुकान|दवाई की दुकान|दवाइयों की दुकान|medical store|मेडिकल स्टोर|dawa ki dukan",
+    "canteen": "canteen|cafeteria|कैंटीन|कैफेटेरिया|कैन्टीन",
+    "parking": "parking|parking lot|car park|पार्किंग|visitor parking|विज़िटर पार्किंग|विजिटर पार्किंग",
+    "facilities": "toilet|toilets|restroom|washroom|washrooms|drinking water|टॉयलेट|शौचालय|पीने का पानी",
+    "lifts": "lift|lifts|elevator|elevators|लिफ्ट|लिफ़्ट",
+    "accessibility": "wheelchair ramp|wheelchair accessible entrance|step free entrance",
+
+}
+_PLACES={alias:key for key,values in AMENITIES.items() for alias in values.split("|")}
+_FIND=re.compile(r"(?:(?:अस्पताल|हॉस्पिटल|hospital) (?:में|mein|me) )?(.+?) "
+                 r"(?:(?:कहाँ|कहां|kahan|kahaan|kidhar|किधर) (?:है|hai|मिलेगी|मिलेगा|होगी)|"
+                 r"(?:की|ka|ki) (?:location|लोकेशन) (?:क्या है|कहाँ है|kya hai|batao|बताइए|बताओ))")
+_HOURS=re.compile(r"(.+?) (?:(?:कब|कितने बजे|कब तक|कितने बजे तक|kab|kitne baje|kab tak) "
+                  r"(?:(?:बंद|खुली|खुला|open|close|band|khuli|ओपन|क्लोज) )?"
+                  r"(?:होती|होता|खुलती|खुलता|रहती|रहता|hoti|hota|rehti|khulti|khulta) (?:है|hai)|"
+                  r"(?:की|के|ka|ki|ke) (?:timings?|टाइमिंग|टाइमिंग्स|opening hours|ओपनिंग आवर्स) (?:क्या|kya|बताइए|बताओ|batao)(?: है| हैं| hai| hain)?)")
+_PRICE=re.compile(r"(.+?) (?:का|की|के|ka|ki|ke) (?:fees?|शुल्क|charges?|चार्ज|फीस|चार्जेस) (?:कितना|कितनी|क्या|kitna|kya|kitni) (?:है|हैं|hai|hain)")
+
+
+_LOCATION=re.compile(r"(?:where (?:is|are|can (?:i|we) find)|is there|do you have) (?:a |an |the )?"
+                     r"(?:hospital |visitor |public )?(.+?)(?: located| nearby| here| at the hospital)?")
+_EN_HOURS=re.compile(r"what time does (?:the )?(.+?) (?:open|close)")
+
+
+_WHICH=re.compile(r"(?:कौन ?स[ीा]|kaun ?s[ai]|koun ?s[ai]) (.+?) (?:है|hai)")
+_CAFES={"cafe","café","कैफे","कैफ़े"}
+
+
+def facility(raw):
+    if PICKUP.fullmatch(raw):
+        return "pharmacy.location"
+    if PARK.fullmatch(raw):
+        return "parking.location"
+    if m:=_WHICH.fullmatch(raw):
+        if m[1] in _CAFES:
+            return "canteen.alternative"
+        if place:=_PLACES.get(m[1]):
+            return place+".details"
+    for pattern,attribute in ((_FIND,"location"),(_LOCATION,"location"),(_HOURS,"hours"),(_EN_HOURS,"hours"),(_PRICE,"charge")):
+        m=pattern.fullmatch(raw)
+        if not m:
+            continue
+        name=m[1].removeprefix("सार्वजनिक ")
+        if name in ("parking स्थल","पार्किंग स्थल"):
+            name="parking"
+        if place:=_PLACES.get(name):
+            if place=="accessibility" and attribute=="location":
+                return "accessibility.location"
+            if attribute=="charge":
+                return "parking.charge" if place=="parking" else None
+            key=place+"."+attribute
+            return key if key in FACTS else None
+    return None
+
+
 def _question(text):
     raw=staff_question(text) or surface(text)
+    # Whole utterances only. A medicine name, dose, symptom or extra clause
+    # must stay in the original safety pipeline.
+    if (key:=facility(raw)) and key in FACTS and key.split(".")[0] in {"parking","pharmacy","canteen"}:
+        place,attribute=key.split(".")
+        closing=bool(set(raw.split()) & {"बंद","band","close","तक","tak","क्लोज"})
+        if re.search("[ऀ-ॿ]",raw):
+            return {"pharmacy":"फार्मेसी","parking":"पार्किंग","canteen":"कैंटीन"}[place]+(" कहाँ है" if attribute=="location" else " कब बंद होती है" if closing else " का समय")
+        return "where is "+place if attribute=="location" else "when does "+place+" close" if closing else "what are the "+place+" hours"
     raw=raw.replace("फ़ीस","फीस").replace("पेमेंट","भुगतान")
     return re.sub(r" (?:हैं|है) ना$",lambda m:m[0][:-3],raw)
 
@@ -129,7 +199,7 @@ class Brief:
     def safe(self):
         return (self.concept in FACTS and self.previous in ("",*FACTS)
                 and self.move in {"ask","follow","switch","correct","repeat"}
-                and self.style in {"plain","mixed"} and 0<=self.version<(100 if self.stage else 12)
+                and self.style in {"plain","mixed"} and 0<=self.version<100
                 and self.stage in {"","phone","confirm_phone","dob","new_dob","code"}
                 and (not self.extra or self.extra in FACTS and self.extra!=self.concept)
                 and self.facility in {"","water","toilets"}
@@ -141,10 +211,13 @@ class Brief:
 
 
 def project(text,rows,version):
-    if not candidate(text) or version>=12 or len(rows)!=version:
+    # The database checks every version in PUBLIC_CHAIN, including older
+    # private/interrupted turns. Only the latest approved concept is projected.
+    if not candidate(text) or version>=100 or len(rows)!=min(version,12):
         return None
     prior=rows[0].get("public_brief","") if rows else ""
-    if version and prior not in FACTS:
+    greeting=version==1 and rows[0].get("public_greeting") is True
+    if version and not greeting and prior not in FACTS:
         return None
     raw=_question(text)
     words=raw.split()

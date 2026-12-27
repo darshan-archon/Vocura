@@ -345,7 +345,7 @@ def runtime_info(user=Depends(operator)):
     groq_status["credential_available"] = bool(os.getenv("GROQ_API_KEY") or provider and not provider.simulated)
     groq_status["requested"] = os.getenv("VOCURA_GROQ_ENABLED","").lower()=="true"
     return {"engine": os.getenv("VOCURA_CONVERSATION_ENGINE", "legacy"), "model": model_gate.model(),
-            "groq": groq_status,
+            "groq": groq_status, "demo_sms_skip_requested": permission.demo_enabled(),
             "versions": dict(model_memory.VERSIONS), "compose": os.getenv("VOCURA_COMPOSE", "exact"),
             "converse": os.getenv("VOCURA_CONVERSE", "model"), "revision": os.getenv("VOCURA_REVISION"),
             "manifest": manifest}
@@ -1342,6 +1342,11 @@ def second_look(db, turn, text, screen):
     ordinary request, or that is only a few words which cannot say that anything is wrong."""
     choice = decision.current.get()
     import workflow_dialogue
+    if choice and screen=="other" and choice.origin=="public_dialogue":
+        import public_dialogue
+        if choice.brief and public_dialogue.facility(surface(turn.text)) in choice.brief.keys:
+            dialogue_state.record(administrative_frame="public_location")
+            return False
     if choice and screen in ("other","book") and (
             (screen=="other" and workflow_dialogue.administrative(choice)) or
             choice.act == decision.Act.STATUS or choice.policy or
@@ -2127,6 +2132,20 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                     else "Please speak in English or Hindi. Your staff request is still open.")
         return ("कृपया हिंदी या अंग्रेज़ी में बोलें। आप स्टाफ से भी बात कर सकते हैं।" if language=="hi-IN"
                 else "Please speak in English or Hindi. You can also ask for staff.")
+    if (choice and choice.origin=="call_history" and not paused and not continuing and not reason
+            and not review and not turn_limited.get() and not turn.language_uncertain):
+        from control import recall
+        if os.getenv("VOCURA_SCREEN_EVERY_ANSWER")=="1":
+            alert=urgent_screen(db,turn,words,False,None)
+            if alert is not None:
+                return alert
+        with runtime_trace.measure("recall"):
+            return recall.answer(db,turn,choice,language)
+    if (choice and choice.origin == "navigation" and not paused and not continuing and not reason
+            and not review and not turn_limited.get() and not turn.language_uncertain):
+        from control import navigation
+        with runtime_trace.measure("navigation"):
+            return navigation.apply(db,turn,choice,language,request_handoff)
     if (choice and choice.act == decision.Act.STATUS and paused and not continuing and not turn_limited.get()):
         screened_response = urgent_screen(db,turn,words,True,review)
         return screened_response if screened_response is not None else while_waiting(db,turn)
@@ -2302,7 +2321,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return checked
     settled = (not paused and not reason and orchestrator.enabled()
                and steps.skips_screen(db, turn.call_id, turn.text, offered))
-    if settled:
+    if (not settled and not offered and not paused and not reason and not review and not continuing
+            and not turn.late and not turn.interrupted and not turn.language_uncertain and not turn_limited.get()
+            and orchestrator.enabled() and choice and choice.origin=="controller"
+            and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"
+            and (steps.scheduling_fields(surface(turn.text),choice.stage)
+                 or (choice.stage in (None,"done") and previous.endswith(doctor_choice.MENU_HINT)
+                     and doctor_choice.position(surface(turn.text)) is not None
+                     and doctor_choice.pending_menu(db,turn.call_id)))):
+        settled = True
+        dialogue_state.record(screen="other",screened_by="scheduling_fields")
+    elif settled:
         dialogue_state.record(screen="other", screened_by="closed_answer")
     urgent = None if review or settled else urgent_screen(db, turn, words, paused, None)
     if urgent is not None:
@@ -2354,6 +2383,14 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             and (reason in (None,department_guide.CLINICAL) or
                  (reason=="Caller requested staff" and choice.brief and choice.brief.move=="scope"))):
         screen = dialogue_state.snapshot().get("screen")
+        # Only replay the active proposal. The desk rechecks authority and
+        # availability. A repeat does not need model interpretation.
+        if (choice.stage=="move" and choice.origin=="controller" and settled and not reason
+                and not offered and not turn.late and not turn.interrupted and not turn.language_uncertain
+                and not turn_limited.get() and turn.text==original_utterance
+                and conversation.REPEAT.fullmatch(surface(turn.text))
+                and hospital_desk.pending_change(db,turn.call_id)):
+            return hospital_desk.turn(db, turn, "repeat", language, request_handoff)
         if reason=="Caller requested staff":
             # The only exception is a fully parsed public question about
             # needing a transfer. Positive transfer requests precede it.
@@ -3407,14 +3444,14 @@ def stale_session(db, call):
     """A stored reply cannot outlive its verification or intake handler."""
     return db.execute("""SELECT EXISTS(SELECT 1 FROM intake WHERE call_id=%s AND handling_call<>%s) OR EXISTS(SELECT 1 FROM calls WHERE id=%s AND identity_disputed)
         OR EXISTS(SELECT 1 FROM hospital_sessions h WHERE h.call_id=%s AND h.stage IN ('cancel','move')
-            AND (h.code_digest IS DISTINCT FROM 'verified' OR h.code_until IS NULL OR h.code_until<=clock_timestamp()))
+            AND (h.code_digest IS NULL OR h.code_digest<>ALL(%s) OR h.code_until IS NULL OR h.code_until<=clock_timestamp()))
         OR EXISTS(SELECT 1 FROM return_sessions r WHERE r.call_id=%s
             AND r.access_id IS NOT NULL AND NOT EXISTS (
                 SELECT 1 FROM caller_access a JOIN demo_patients p USING(patient_no)
                 LEFT JOIN intake i ON i.call_id=p.origin_call WHERE a.id=r.access_id AND a.used_by=r.call_id
                 AND NOT a.revoked AND a.expires_at>clock_timestamp()
                 AND (r.purpose<>'intake' OR i.handling_call=r.call_id)))""",
-        (call, call, call, call, call)).fetchone()[0]
+        (call, call, call, call, permission.accepted_proofs(), call)).fetchone()[0]
 
 
 @app.post("/internal/turn")
@@ -3719,12 +3756,13 @@ def hears_a_name(stage, language):
 def voice_controls(db, call, reply, triage, *, recovering=None):
     """Return live controls for a committed turn, including after a dropped HTTP response."""
     language, offered, stage, latest, paused = db.execute("""SELECT c.language, c.offered IS NOT NULL,
-        CASE WHEN s.stage NOT IN ('cancel','move') OR (s.code_digest='verified' AND s.code_until>clock_timestamp())
+        CASE WHEN s.stage='move' AND s.new_slot IS NULL THEN NULL
+             WHEN s.stage NOT IN ('cancel','move') OR (s.code_digest=ANY(%s) AND s.code_until>clock_timestamp())
              THEN s.stage END,
         CASE WHEN %s THEN (SELECT t.turn_id FROM turns t WHERE t.call_id=c.id ORDER BY t.at DESC LIMIT 1) END,
         c.paused OR c.closed_at IS NOT NULL
         FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",
-        (recovering is not None, call)).fetchone()
+        (permission.accepted_proofs(), recovering is not None, call)).fetchone()
     # A superseded reply must not re-enable digit mode for a later field.
     digits = stage in ("phone","dob","new_dob","code") or (
         recovering in (None, latest) and reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS))
@@ -3875,6 +3913,14 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             aside = ""
         with runtime_trace.measure("resolve"):
             choice = decision.resolve(db,turn,version,state,stage[0] if stage else None)
+            if (choice.origin=="public_dialogue" and choice.brief and not stage and not aside
+                    and not number and not state[0] and heard.text!=turn.text):
+                # The projection was built from the original STT output. A
+                # transliteration before screening would break the exact-word
+                # dispatch guard. Preserve that guard and the raw utterance.
+                import public_dialogue
+                if public_dialogue.facility(surface(turn.text)) in choice.brief.keys:
+                    heard=turn
             if stage and choice.origin=="workflow_help":
                 # begin() records playout and submission inside the savepoint.
                 # Deferred inference must compare the pre-savepoint revision.
@@ -4348,12 +4394,29 @@ def call_progress(db, call):
             (SELECT new_slot FROM appointment_changes a WHERE a.call_id=r.call_id ORDER BY new_slot DESC LIMIT 1)
         FROM return_sessions r WHERE r.call_id=%s""", (call,)).fetchone()
     # A hospital change can refer to a booking from another call (or made at the desk).
-    changed = db.execute("""SELECT change_ref,changed_to,cancelled FROM hospital_sessions
-        WHERE call_id=%s AND change_ref IS NOT NULL""",(call,)).fetchone()
+    changed = db.execute("""SELECT coalesce(b.ref,h.change_ref),h.changed_to,h.cancelled FROM hospital_sessions h
+          LEFT JOIN bookings b ON b.his_appointment=h.target AND b.his_patient=h.patient
+          WHERE h.call_id=%s AND h.change_ref IS NOT NULL""",(call,)).fetchone()
     if changed:
         if not earlier:
             booking = (changed[0],changed[1],changed[2],None,None,None,None)
         clinic,offered,change = None,None,None
+    elif not change and not paused and hospital_link.connected():
+        # Include appointments made directly at the hospital, which may have
+        # no local booking. Only a live verified proposal can appear here.
+        change=db.execute("""SELECT coalesce(b.ref,h.move_reference),n.starts,h.code_until,NULL
+            FROM hospital_sessions h JOIN calls c ON c.id=h.call_id AND c.his_patient=h.patient
+            LEFT JOIN bookings b ON b.his_appointment=h.target AND b.his_patient=h.patient
+            JOIN slots n ON n.his_id=h.new_slot AND n.his_status='open'
+            WHERE h.call_id=%s AND h.stage='move' AND h.purpose='reschedule'
+            AND h.code_digest=ANY(%s) AND h.code_until>clock_timestamp()
+            AND call_live(c) AND h.original_slot<>h.new_slot AND h.target IS NOT NULL
+            AND h.move_reference IS NOT NULL AND n.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'
+            AND NOT EXISTS (SELECT 1 FROM bookings other WHERE other.clinic=n.clinic
+                AND other.starts=n.starts AND other.cancelled_at IS NULL)""",
+            (call,permission.accepted_proofs())).fetchone()
+        if change:
+            clinic,selection=None,None
     live_offer = offered if offered and offer_until and offer_until > datetime.now(timezone.utc) else None
     return {
         "selection": selection if not booking else None,

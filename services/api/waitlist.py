@@ -98,6 +98,10 @@ def held(db, call, clinic):
 def claim(call, clinic, starts):
     """Keep one time for this caller; False when another caller has it. Two callers can ask in the same instant, before
     either turn is stored, so this is settled at once on its own connection: the primary key lets exactly one through."""
+    # An early speech draft rolls back its own transaction, but this
+    # separate connection would leave a real hold behind.
+    if hospital_link.rehearsing.get():
+        raise hospital_link.Rehearsal
     try:
         with psycopg.connect(autocommit=True, connect_timeout=2) as own:
             own.execute("SET lock_timeout='2s'")

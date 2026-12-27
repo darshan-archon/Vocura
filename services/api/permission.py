@@ -74,11 +74,34 @@ def rule(relation, child, code, sensitive, family="yes"):
     return "yes" if who in CLOSE and not sensitive and family != "code" else "code"
 
 
+def demo_enabled():
+    return (os.getenv("VOCURA_ENV") == "development" and os.getenv("DEV_NO_PASSWORD") == "1"
+            and os.getenv("VOCURA_DEMO_NO_SMS") == "1"
+            and os.getenv("HOSPITAL_API_URL") == "http://hospital:8100")
+
+
+def accepted_proofs():
+    return ["verified", "local-demo"] if demo_enabled() else ["verified"]
+
+
+def synthetic_hospital():
+    if not demo_enabled():
+        return False
+    import hospital_link
+    try:
+        return hospital_link.request("GET", "/demo-verification") == {"synthetic": True}
+    except (hospital_link.Unreachable, hospital_link.Disabled, hospital_link.Refused):
+        return False
+
+
 def to_book(db, call):
     """May this caller book for the patient this call is about, in the department now chosen?"""
     relation, standing, department, code = _known(db, call)
-    return rule(relation, standing.get("child"), standing.get("code"), is_sensitive(department, code),
+    result = rule(relation, standing.get("child"), standing.get("code"), is_sensitive(department, code),
                 os.environ.get("VOCURA_FAMILY_BOOKING", "yes").strip().lower())
+    if result == "code" and synthetic_hospital():
+        return "yes"
+    return result
 
 
 def to_be_told(db, call):

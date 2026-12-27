@@ -67,7 +67,7 @@ class PreloadedModelTests(unittest.TestCase):
 
     def test_private_window_is_opt_in_and_keeps_all_samples_and_search(self):
         from livekit import rtc
-        from local_speech import LocalRecognizer, PRIVATE_FRAMES
+        from local_speech import LocalRecognizer, PRIVATE_FRAMES, private_frames
         model = mock.Mock()
         model.transcribe.return_value = ([], mock.Mock(language="en"))
         rec = LocalRecognizer("en-IN", {"en":model})
@@ -81,7 +81,9 @@ class PreloadedModelTests(unittest.TestCase):
             rec.decode(rtc.AudioFrame(bytes(32000),16000,1,16000))
             window.assert_not_called()
             rec.decode(frame)
-            window.assert_called_once_with(model, short=True, frames=PRIVATE_FRAMES)
+            window.assert_called_once_with(model, short=True, frames=600)
+            self.assertEqual(private_frames(48001), PRIVATE_FRAMES)
+            self.assertGreaterEqual(private_frames(48000), 600)
             a, kw = model.transcribe.call_args
             self.assertEqual(len(a[0]), 16000)
             self.assertEqual(kw["beam_size"], 3)

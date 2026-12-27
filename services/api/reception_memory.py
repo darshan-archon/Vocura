@@ -157,9 +157,9 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
     """Advance only on an actual new turn. Never pass private values into the projection."""
     meta = state.snapshot()
     old = snapshot(prior)
-    phase, purpose, human, booked = db.execute("""
+    phase, purpose, human, booked, offered = db.execute("""
         SELECT s.stage, s.purpose, c.paused,
-        EXISTS(SELECT 1 FROM bookings b WHERE b.call_id=c.id AND b.cancelled_at IS NULL)
+        EXISTS(SELECT 1 FROM bookings b WHERE b.call_id=c.id AND b.cancelled_at IS NULL), c.offered IS NOT NULL
         FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",
         (turn.call_id,)).fetchone()
     reset = human or paused or meta.get("mode") == "reset" or bool(meta.get("draft_ended"))
@@ -254,6 +254,9 @@ def commit(db, turn, prior, stage, language, paused, seq, reply):
             facts.pop(field, None)
     # Older consumers continue to see their existing topic fields. The projection
     # captures final ownership, not predicted actions or raw model output.
+    if offered and not reset and not meta.get("suspended") and phase in (None,"done") and meta.get("mode")!="public":
+        from control import recall
+        recall.checkpoint(db,turn.call_id)
     if not meta.get("plan"):
         action = ("handoff" if human or paused else "reset" if reset else
                   "suspend" if meta.get("suspended") else meta.get("mode") or "workflow")
@@ -274,8 +277,15 @@ def context(db, call, text):
     Old public facts are fetched again, never copied out of previous answers.
     """
     start = time.monotonic()
-    rows = db.execute("""SELECT dialogue,said,reply FROM turns WHERE call_id=%s
-                         ORDER BY at DESC LIMIT 24""", (call,)).fetchall()
+    # Project only the needed fields for older turns. Keep a fixed prompt
+    # budget, but let an older relevant turn compete with recent small talk.
+    rows = db.execute("""SELECT CASE WHEN rn=1 THEN dialogue ELSE jsonb_build_object(
+        'late',dialogue->'late','mode',dialogue->'mode','author',dialogue->'author','protected',dialogue->'protected',
+        'topics',dialogue->'topics','open',dialogue->'open','playback',dialogue->'playback',
+        'memory',jsonb_build_object('boundary',dialogue->'memory'->'boundary',
+                                    'subject',dialogue->'memory'->'subject')) END,said,reply
+        FROM (SELECT dialogue,said,reply,row_number() over (ORDER BY at DESC,turn_id DESC) rn
+              FROM turns WHERE call_id=%s) h ORDER BY rn""", (call,)).fetchall()
     memory = snapshot(rows[0][0]) if rows else {}
     recent = []
     candidates = []
@@ -283,7 +293,9 @@ def context(db, call, text):
     for age,(meta, said, reply) in enumerate(rows):
         if not meta or snapshot(meta).get("boundary"):
             break
-        if meta.get("protected", True) or not state.ordinary(meta.get("mode")):
+        if (meta.get("protected") is not False or not state.ordinary(meta.get("mode"))
+                or meta.get("playback") in ("substituted","suppressed") or meta.get("late")
+                or snapshot(meta).get("subject") != memory.get("subject")):
             continue
         # Redaction at a digit prompt can mask even a whole detour. Keep
         # the safe assistant question, never reconstruct the masked input.
@@ -294,10 +306,10 @@ def context(db, call, text):
         if meta.get("playback") in {"interrupted", "suppressed"}:
             answer = "[interrupted]"
         elif meta.get("mode") == "public":
-            answer = "/".join(meta.get("topics", [])[:3])
+            answer = "/".join((meta.get("topics") or [])[:3])
         elif meta.get("author") == "model" and reply and not PRIVATE.search(reply) and not READBACK.match(reply):
             answer = reply if len(reply)<=150 else None
-        if state.snapshot().get("interrupted") and not recent:
+        if state.snapshot().get("interrupted") and age == 0:
             answer = "[interrupted]"
         if not said and not answer:
             continue
@@ -306,7 +318,9 @@ def context(db, call, text):
         if not (said or answer):
             continue
         overlap = len(cue & set(surface(said or "").split()))
-        priority = 100-age if age < 2 else 5*overlap + 4*bool(meta.get("open")) - age/24
+        if age >= 24 and not overlap:
+            continue
+        priority = 100-age if age < 2 else 5*overlap + 4*bool(meta.get("open")) - min(age/24, 2)
         candidates.append((priority,age,[said,answer]))
     recent = [item for _,_,item in sorted(sorted(candidates,reverse=True)[:3],key=lambda c:c[1])]
     roles = labels(surface(text), ROLES)

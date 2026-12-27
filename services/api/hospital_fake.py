@@ -100,6 +100,8 @@ class Hospital:
         key = request.headers.get("Idempotency-Key")
         now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
         parts = path.strip("/").split("/")
+        if path == "/demo-verification":
+            return self.reply(200, {"synthetic": True})
         if path == "/departments":
             return self.reply(200, DEPARTMENTS)
         if path == "/doctors":

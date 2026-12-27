@@ -210,4 +210,4 @@ def directory_question(text,previous):
     return bool(CHOOSE.fullmatch(raw) or (previous in (INTRO,DETAIL) and GENERIC.fullmatch(raw)))
 
 
-DETAIL="What would you like the doctor to check? A few words will help me find the right department."
+DETAIL="What would you like the doctor to check? You can describe the problem in a few words so I can suggest a department."

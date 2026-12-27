@@ -1,0 +1,94 @@
+"""Explicit opt-in. Three synthetic public-information calls max per launch.
+VOCURA_ASSEMBLED=1 opts in to a public DataHive greeting and Groq synthetic caller. No real identities or production database.
+"""
+import os, sys, subprocess, concurrent.futures, time
+import worker_trial as lab
+
+# Pinned first successful improvised questions for a paired regression run.
+REPLAY={"en":["Where is the hospital canteen located?","Is there a parking lot nearby?","Where can I find the pharmacy?","Is there a wheelchair accessible entrance?"],"hi":["फ़ार्मेसी कहाँ है?","टॉयलेट कहाँ है?","पार्किंग स्थल कहाँ है?","क्लिनिक का पता क्या है?"],"mix":["पार्किंग कहाँ है?","टॉयलेट कहाँ है?","कौनसी कैफे है?","सार्वजनिक लिफ्ट कहाँ है?"]}
+
+
+def assembled(lang):
+    import json,re,urllib.request
+    language={"en":"English","hi":"simple Hindi using only Devanagari",
+        "mix":"casual Hinglish. Write English words phonetically in Devanagari, for example टाइमिंग. No Latin letters."}[lang]
+    start={"en":"canteen","hi":"pharmacy","mix":"parking"}[lang]
+    topics=["ask about the location of "+start,"ask a related practical followup","switch to "+("pharmacy" if lang!="hi" else "parking"),"return to the first subject by name"]
+    words=[]
+    with subprocess.Popen(["docker","exec","-i","-e","VOCURA_ASSEMBLED=1","-e","PYTHONPATH=/app:/browser:/tests",
+         lab.NAME+"-voice-1","python","-Bu","/browser/live_dialogue.py",lang],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+         stderr=subprocess.DEVNULL,text=True,encoding="utf8") as proc:
+        closed=False
+        for line in proc.stdout:
+            if line.startswith(("greeting ","caller ","sample ","closed ")):
+                print(lang,line.strip(),flush=True)
+                closed |= line.startswith("closed ")
+            if not line.startswith("ask "):
+                continue
+            tags=line.strip()[3:].strip()
+            if len(words)>=4 or not re.fullmatch("[a-z,]*",tags):
+                return False
+            if os.getenv("VOCURA_REPLAY")=="1":
+                q=REPLAY[lang][len(words)]
+                words.append(q)
+                proc.stdin.write(q+"\n")
+                proc.stdin.flush()
+                continue
+            prompt=f"You are a visitor calling a hospital. Output just one short natural spoken question in {language}. Goal: {topics[len(words)]}. Previous questions: {words}. Staff just answered about: {tags}. Ask about public facilities only. Use at most ten words. No names, digits, patient details, medical questions, labels, or quotes."
+            payload={"model":"openai/gpt-oss-20b","messages":[{"role":"user","content":prompt}],
+                     "temperature":0.65,"reasoning_effort":"low","max_completion_tokens":450}
+            try:
+                req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload).encode(),
+                    headers={"User-Agent":"VocuraDemo/1.0","Content-Type":"application/json","Authorization":"Bearer "+os.environ["GROQ_API_KEY"]})
+                with urllib.request.urlopen(req,timeout=10) as res:
+                    q=json.load(res)["choices"][0]["message"]["content"].strip().strip('"')
+                if not re.fullmatch(r"[A-Za-zऀ-ॿ ’',.?!।-]{4,120}",q) or any(c.isdigit() for c in q) or (lang!="en" and re.search("[A-Za-z]",q)):
+                    raise ValueError("script")
+            except Exception as exc:
+                print(lang,"generator",type(exc).__name__,getattr(exc,"code",""),flush=True)
+                proc.stdin.close()
+                return False
+            words.append(q)
+            proc.stdin.write(q+"\n")
+            proc.stdin.flush()
+        return proc.wait()==0 and closed and len(words)==4
+
+
+if __name__ == "__main__":
+    langs=sys.argv[2:]
+    if (sys.argv[1:2]!=["--free-demo"] or not 1<=len(langs)<=3 or
+        not set(langs)<={"en","hi","mix"} or not all(os.getenv(k) for k in ("SARVAM_API_KEY","GROQ_API_KEY"))):
+        sys.exit("Requires --free-demo, languages and configured local keys")
+    lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
+    lab.OVERLAY=lab.OVERLAY.replace('VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"').replace(
+        "STT_PROVIDER: local","STT_PROVIDER: sarvam\n      SARVAM_API_KEY: ${SARVAM_API_KEY:?}\n      SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}").replace(
+        'VOCURA_VOICE_IDLE: "3"',f'VOCURA_VOICE_IDLE: "{len(langs)}"')
+    def run(lang):
+        task=subprocess.run(["docker","exec","-e","VOCURA_IMPROVISE="+str(int(os.getenv("VOCURA_IMPROVISE")=="1")),"-e","PYTHONPATH=/app:/browser",lab.NAME+"-voice-1",
+            "python","-Bu","/browser/live_dialogue.py",lang],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=170)
+        for line in task.stdout.decode("utf8","replace").splitlines():
+            if line.startswith(("sample ","caller ")):
+                print(lang,line,flush=True)
+        if task.returncode:
+            for code in ("ConnectError","Timeout","ValueError","AssertionError","HTTPStatusError"):
+                if code.encode() in task.stderr:
+                    print(lang,code,flush=True)
+        return task.returncode==0
+    try:
+        lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","130","voice")
+        time.sleep(4)
+        with concurrent.futures.ThreadPoolExecutor(len(langs)) as pool:
+            ok=list(pool.map(assembled if os.getenv("VOCURA_ASSEMBLED")=="1" else run,langs))
+        print("completed",ok,flush=True)
+        lab.compose("exec","-T","api","python","-c","""import psycopg
+with psycopg.connect() as db:
+ print("timing handoffs",db.execute("select count(*) from handoffs").fetchone()[0])
+ for row in db.execute('select model,outcome,duration_ms,simulated from groq_attempts order by started'):
+    print('groq',*row)
+ for i,ms,d in db.execute('select dense_rank() over(order by call_id),ms,dialogue from turns order by call_id,at'):
+    m=d.get('media') or {}
+    print('timing',i,ms,d.get('runtime',{}).get('spent',{}).get('model'),d.get('provider'),d.get('screened_by'),*[m.get(k) for k in ('heard_ms','turn_ms','first_pcm_ms','playout_ms')],d.get('language'),(d.get('decision') or {}).get('origin'),(d.get('delivery') or {}).get('route'),d.get('playback'))
+""")
+        if not all(ok): sys.exit(1)
+    finally:
+        lab.compose("down","--timeout","8",check=False)

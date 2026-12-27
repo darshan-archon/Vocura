@@ -113,6 +113,16 @@ def run(group):
                "-c","fsync=off","-c","max_connections=160")
         lab.callback(stop, LAB+"-db")
         ready(LAB+"-db","pg_isready","-h","127.0.0.1","-U","postgres")
+        if group=="history":
+            service("api",FIXTURE,"run_tests.py","--jobs","6","test_call_history","test_ahead","test_turn_reference","test_reception_memory",
+                    "test_model_router","test_general_answers","test_restricted_groq","test_enquiries","test_danger",
+                    "test_urgent_screen","test_control","test_navigation","test_visit_focus","test_reception_dialogue")
+        if group=="moves":
+            service("api",FIXTURE,"run_tests.py","--jobs","6","test_navigation","test_hospital_desk","test_control",
+                    "test_danger","test_spoken_time","test_start_booking","test_visit_focus","test_conversation",
+                    "test_natural","test_escalation","test_reception_memory","test_reception_dialogue")
+        if group=="navigation":
+            probe("navigation",MAX_ACTIVE_CALLS=100,MAX_CALLS_PER_MINUTE=500,CALLS_PER_ADDRESS_PER_MINUTE=500)
         if group=="restart":
             for check in ("check_restart.py","check_two_apis.py"):
                 service("api",FIXTURE|OFFLINE|{"PGDATABASE":database(),"CALLS_WITHOUT_DEVICE_PER_MINUTE":"1000"},check)
@@ -156,5 +166,5 @@ def run(group):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group",choices=["all","contract","smoke","linked","restart","dialogue","repairs","race","restore","local-qwen","conversation","provider","natural","detours","public-pair","blind","qwen-load","route-compare","route-load"],default="smoke",nargs="?")
+    parser.add_argument("group",choices=["all","history","moves","navigation","contract","smoke","linked","restart","dialogue","repairs","race","restore","local-qwen","conversation","provider","natural","detours","public-pair","blind","qwen-load","route-compare","route-load"],default="smoke",nargs="?")
     run(parser.parse_args().group)

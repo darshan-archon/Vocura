@@ -155,6 +155,40 @@ def waiting(db, call, offered):
     return bool(row and row[0] in listen.STEPS)
 
 
+# Only complete administrative utterances, after independent and cross-turn
+# safety checks. No free-text slot, symptom vocabulary, or model paraphrase.
+_SERVICE = r"(?:general medicine|ophthalmology|dermatology|paediatrics|orthopaedics|ent|जनरल मेडिसि?न|त्वचा रोग)"
+_NEW_VISIT = re.compile(
+    rf"(?:(?:please |can you |could you )?(?:book|schedule|arrange) (?:me )?(?:a |an )?(?:{_SERVICE} )?appointment(?: please)?"
+    rf"|(?:मुझे |mujhe )?(?:{_SERVICE} (?:का |की |में |ka |ki |mein |me )?)?(?:{natural.SPOKEN_APPOINTMENT}|अपॉइंटमेन्ट|appointment) (?:चाहिए|चाहिये|chahiye|(?:बुक|book) (?:करना है|करनी है|karna hai|karni hai)))")
+
+
+_CHANGE_VISIT = re.compile(
+    r"(?:(?:please |i need to |i want to )?reschedule (?:my |the )?appointment|"
+    r"(?:मुझे |mujhe )?(?:मेरा |मेरी |अपनी |अपना |mera |meri )?(?:appointment|अपॉइंटमेंट) "
+    r"(?:(?:का समय |की तारीख )?(?:बदलना है|बदलनी है)|(?:रीशेड्यूल|reschedule) (?:करना है|करनी है|karna hai)))")
+
+
+def scheduling_fields(raw, stage):
+    """A booking form expressed in speech. Never a confirmation or a tool grant."""
+    import conversation
+    if stage == "move":
+        # Replaying a verified proposal never implies accepting it. The
+        # linked desk still checks the session, target and caller proof.
+        return bool(conversation.REPEAT.fullmatch(raw))
+    if stage in ("dob","new_dob"):
+        # The parser can extract a date from a sentence. Require the whole
+        # input to be one date before treating it as a structured field.
+        parts=raw.split()
+        return bool(len(parts)==3 and re.fullmatch("[0-9]{1,2}",parts[0])
+                    and parts[1] in hospital_desk.MONTHS and re.fullmatch("[0-9]{4}",parts[2])
+                    and hospital_desk.date_of_birth(raw))
+    if stage == "phone":
+        return bool(conversation.TIME_REQUEST.fullmatch(raw) or
+                    re.fullmatch(rf"{conversation.DAY} {conversation.TIME} (?:का समय चाहिए|ka time chahiye)",raw))
+    return stage is None and bool(_NEW_VISIT.fullmatch(raw) or _CHANGE_VISIT.fullmatch(raw))
+
+
 def skips_screen(db, call, text, offered):
     """The only two ways a reply skips the model's safety screen: plain agreement, or a closed answer to our own question."""
     if os.getenv("VOCURA_SCREEN_EVERY_ANSWER") == "1":
@@ -205,12 +239,23 @@ confirm confirmed कन्फर्म कंफर्म करो करे�
 ACKNOWLEDGES = frozenset("ok okay right alright good great so then well now fine theek thik hai अच्छा ठीक है ओके accha achha".split())
 
 
+# A yes followed by undecoded words is not evidence of permission.
+# Cover ordinary agreement about a family member's availability without
+# treating every sentence beginning with "yes" as a write decision.
+_CONSENT_CONTEXT = ONLY_YES | frozenset("""
+my our mother father sister brother daughter son wife husband parents mum mom dad
+she he we they i her him them us can make free suits suit work works sounds
+appointment booking visit slot would be fits that's correct exactly wonderful
+पुष्टि अपॉइंटमेंट मेरी मेरा मुझे कृपया haan ji mera meri appointment
+""".split())
+
+
 def consents(text):
     """A yes to a hospital write in the caller's own words, whatever the model made of them."""
     if only_agrees(text):
         return True
     rest = " ".join(w for w in WORD.findall(text.lower().replace("’", "'")) if w not in ACKNOWLEDGES)
-    return agrees(text) and agrees(rest)
+    return agrees(text) and agrees(rest) and all(w in _CONSENT_CONTEXT for w in rest.split())
 
 
 def only_agrees(text):
@@ -273,6 +318,11 @@ def offer(db, call, clinic, slots, lead="", want=None):
     """Hold a new spoken offer. Same terms as any other offer: three minutes, and nothing booked before a yes."""
     slots = waitlist.secure(call, clinic, slots) or waitlist.secure(call, clinic, [
         s for s in waitlist.to_offer(db, call, clinic, None, "any", limit=400) if s >= slots[0]][:12]) or slots
+    return describe_offer(db,call,clinic,slots,lead,want)
+
+
+def describe_offer(db,call,clinic,slots,lead="",want=None):
+    """Persist the selected slots after claim, without a second selection race."""
     slots = [s for s in slots if s.date() == slots[0].date()][:3]
     lead += spoken_time.missed(slots[0], want)      # the clock time just asked for, when this is not it
     db.execute("""UPDATE calls SET clinic=%s, offered=%s, slot_choices=%s, wants_day=NULL,

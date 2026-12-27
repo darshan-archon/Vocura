@@ -1,5 +1,13 @@
 # Evaluation, traceability and acceptance index
 
+[Hindi, Hinglish and live provider checks](VOCURA_3_FACILITIES.md) · Combined. Public information, staff routing and voice latency. 295 API checks per mode, 152 selected worker checks. Three final assembled calls completed with no handoffs. Unscripted human calls remain unverified.
+
+[Current-call memory and Sarvam/Groq trials](VOCURA_3_RECALL.md) · Combined, local only. Voice continuity, public information, booking and safety. 288 API tests per mode and 152 worker tests before final detail lookup. Focused rerun 14 per mode. Three scripted rooms completed. Improvised Hindi and Hinglish incomplete.
+
+[Rescheduling and interruption evidence](VOCURA_3_NAVIGATION.md#rescheduling-under-interruption) · Combined, local only. The final moves group passed 326 tests per API mode. The selected voice suite passed 152 tests. Three concurrent navigation checks including welcome interruption passed. A separate long spoken booking with a correction passed. The instrumented mixed booking run reached 6/6 after a 5/6 timeout run. [Raw local results](../tests/evidence/combined_move_load.json). Localhost API and voice healthy with matching source files. Real unscripted conversations and Sarvam/Groq latency remain unverified.
+
+[Navigation and temporary local verification](VOCURA_3_NAVIGATION.md) · Combined. Booking, appointment changes, registration, verification and voice recovery. Clean all run passed 1,619 API tests per mode, 234 voice, 83 hospital, linked, restore and race checks. Separate restart checks passed. Two isolated English synthesized back commands passed at 12.94 s under concurrent lab load and 2.03 s after. No live carrier or volunteer validation.
+
 [Booking and voice load evidence](VOCURA_3_BOOKING_LOAD.md) · 27 December 2026. Combined local only. Booking, appointment changes, bilingual conversation, Departments and voice. Six assembled calls completed over two waves of three. Local long Hinglish replay 879/1939 errors. No live volunteer or long-duration capacity claim.
 
 ## Hosted follow-up · 26 December 2026 UTC
@@ -936,3 +944,5 @@ Local regression results were 172/172 API tests, including 33 focused knowledge 
 [Worker, booking, bilingual layout and recognition evidence](VOCURA_3_CHOICE_CALLS.md). Covers rechecked options, registration, doctor selection, audio receipts, multilingual calls and the isolated Groq recheck. Live clinical performance and sustained capacity remain unverified.
 
 Final isolated voice booking passed through registration, Friday morning offer, explicit confirmation, terminal playback, room disconnect and matching final visit slip. Earlier concurrent run completed English and Hindi but missed the doctor ordinal in the booking case. Solo rerun after fixes only.
+
+[Linked booking, rescheduling, escalation and voice response time](VOCURA_3_VISIT_LOAD.md) · Partial. Five of six paired workflows passed across two waves. Two of three passed the final replay. Hindi goodbye and mixed-language recognition failures recorded. Real full human calls and sustained capacity remain open.

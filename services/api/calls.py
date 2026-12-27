@@ -66,6 +66,12 @@ def step(event):
         case "booking.permission":
             return {"code": "Needs the patient's permission to book", "person": "A parent or guardian must book for a child"}.get(
                 d.get("needs"), "Asked who the patient is to them")
+        case "navigation.transition":
+            return "Caller requested a change to the current step"
+        case "verification.invalidated":
+            return "Previous verification withdrawn"
+        case "hospital.demo_verification":
+            return "Local demo only · SMS verification skipped"
         case "hospital.code_sent":
             return "Sent a one-time code by SMS"
         case "hospital.rescheduled":

@@ -715,6 +715,7 @@ CREATE TABLE IF NOT EXISTS alert_delivery (
 );
 
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS code_until timestamptz;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS edit_patient bigint;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS original_slot bigint;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS change_ref text;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS changed_to timestamp;
@@ -831,3 +832,11 @@ ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS completion int;
 ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS estimated_nano_usd bigint;
 ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS duration_ms int;
 ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS simulated boolean;
+
+-- Current verified move draft. Never replay a past slot or a previous patient's draft.
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_day date;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_clinic text;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_part smallint;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_period text;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_choices bigint[];
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_reference text;

@@ -78,7 +78,7 @@ CHECK = re.compile(r"\b(?:check|when is|what time is|tell me|details of) (?:my|t
                    r"|अपॉइंटमेंट (?:कब|कितने बजे) (?:है|हैं)|(?:अगला|मेरा) अपॉइंटमेंट (?:कब|कितने बजे)|अपॉइंटमेंट (?:की|का) (?:जानकारी|समय)"
                    r"|\bappointment kab hai\b")
 RESCHEDULE = re.compile(r"\breschedule\b|\b(?:change|move|shift|postpone|prepone) (?:my |the )?(?:appointment|booking|visit)\b"
-                        r"|अपॉइंटमेंट (?:को )?(?:बदल|आगे|पीछे|शिफ्ट|किसी और दिन)|(?:समय|तारीख|दिन|टाइम) बदल"
+                        r"|अपॉइंटमेंट (?:को )?(?:बदल|आगे|पीछे|शिफ्ट|रीशेड्यूल|किसी और दिन)|(?:समय|तारीख|दिन|टाइम) बदल"
                         r"|\bappointment (?:badal|change kar|shift kar)")
 CANCEL = re.compile(r"\bcancel (?:my|the) (?:appointment|booking|visit)\b|अपॉइंटमेंट (?:को )?(?:रद्द|कैंसल|कैंसिल|केंसल)"
                     r"|\bappointment (?:cancel|radd) kar")
@@ -404,6 +404,9 @@ def session(db, call):
 
 
 def save(db, call, **values):
+    if values.get("stage") in ("done","failed","phone") or "target" in values:
+        values.update(move_choices=None, move_day=None, move_clinic=None, move_part=None, move_period=None)
+        values.setdefault("move_reference",None)
     columns = ", ".join(f"{k}=%s" for k in values)
     db.execute(f"UPDATE hospital_sessions SET {columns}, updated_at=now() WHERE call_id=%s",
                [Jsonb(v) if k == "candidates" else v for k, v in values.items()] + [call])
@@ -436,7 +439,7 @@ def begin(db, call, purpose, request=None):
     db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,request) VALUES (%s,'phone',%s,%s)
         ON CONFLICT (call_id) DO UPDATE SET stage='phone', purpose=excluded.purpose, candidates=NULL, other_than=NULL,
         last_phone=CASE WHEN length(hospital_sessions.phone)=10 THEN hospital_sessions.phone ELSE hospital_sessions.last_phone END, phone=NULL,
-        patient=NULL, name=NULL, born=NULL, born_part=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, request=excluded.request,
+        patient=NULL, name=NULL, born=NULL, born_part=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, move_choices=NULL,move_day=NULL,move_clinic=NULL,move_part=NULL,move_period=NULL, request=excluded.request,
         updated_at=now()""", (call, purpose, request))
     db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (call,))
     return ASK_PHONE
@@ -708,6 +711,15 @@ def look_up(db, call, phone, purpose, handoff):
     """The records on a confirmed number, and the next question."""
     found = hospital_link.request("GET", "/patients/lookup", params={"phone": phone})["patients"]
     audit.record(db, call, "hospital.lookup", matches=len(found))
+    bound = db.execute("SELECT edit_patient FROM hospital_sessions WHERE call_id=%s",(call,)).fetchone()[0]
+    if bound is not None:
+        found = [person for person in found if person["id"] == bound]
+        if not found:
+            save(db,call,stage="phone",phone=None,candidates=None)
+            if db.execute("SELECT language FROM calls WHERE id=%s",(call,)).fetchone()[0]=="hi-IN":
+                return "सिर्फ मरीज़ के पंजीकृत मोबाइल नंबर का उपयोग कर सकती हूँ। फिर कोशिश करें या रिसेप्शन से मदद माँगें।"
+            return ("I can only use the mobile number registered for this patient. "
+                    "You can try again or ask reception for help.")
     before = more_visits.booked(db, call)[-1] if purpose == "book" and more_visits.under_way(db, call) else None
     if before:
         not_them = db.execute("SELECT other_than FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
@@ -1028,6 +1040,7 @@ def converse(db, call_turn, words, language, handoff, row):
 
 def matched_one(db, call_turn, words, language, handoff, purpose, candidates, patient, born):
     call = call_turn.call_id
+    save(db,call,edit_patient=None)
     permission.born(db, call, patient, born, datetime.now(ZoneInfo("Asia/Kolkata")).date())
     save(db, call, born=None)
     first = next((c["first_name"] for c in candidates if c["id"] == patient), "")
@@ -1297,14 +1310,18 @@ def about(db, call, words, heard, language):
 
 def act(db, call_turn, words, language, handoff, purpose, patient):
     call = call_turn.call_id
-    if purpose in SENSITIVE and db.execute("SELECT code_digest FROM hospital_sessions WHERE call_id=%s",
-                                           (call,)).fetchone()[0] != "verified":
-        return send_code(db, call, patient, language)
-    if purpose in ("check", "queue") and not permission.to_be_told(db, call):
-        return send_code(db, call, patient, language, consent=True)
-    if purpose in ("check", "queue") and db.execute("SELECT code_digest IS DISTINCT FROM 'verified' FROM hospital_sessions WHERE call_id=%s",
-                                                    (call,)).fetchone()[0] and private_visit(db, purpose, patient):
-        return send_code(db, call, patient, language)
+    consent = purpose in ("check", "queue") and not permission.to_be_told(db, call)
+    if purpose in SENSITIVE or purpose in ("check", "queue"):
+        verified = db.execute("""SELECT code_digest='verified' AND code_until>clock_timestamp()
+            FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()[0]
+        if not verified and (purpose in SENSITIVE or consent or private_visit(db, purpose, patient)):
+            if not permission.synthetic_hospital():
+                return send_code(db, call, patient, language, consent=consent)
+            # No code is issued and no verified identity or durable consent is recorded.
+            db.execute("""UPDATE hospital_sessions SET code_digest='local-demo',
+                code_until=clock_timestamp()+interval '5 minutes', failures=0, stage='done'
+                WHERE call_id=%s AND patient=%s AND purpose=%s""", (call,patient,purpose))
+            audit.record(db, call, "hospital.demo_verification", purpose=purpose)
     if purpose in ("check", "reschedule", "cancel"):
         found = upcoming(patient)
         if purpose != "check":  # one that has already started can no longer be moved or cancelled
@@ -1396,8 +1413,10 @@ def which_question(db, visits):
 
 
 def change(db, call, words, purpose, appointment):
-    save(db, call, target=appointment["id"], original_slot=appointment["slot_id"], failures=0)
+    save(db, call, target=appointment["id"], original_slot=appointment["slot_id"], failures=0,
+         move_reference=appointment["reference"] if purpose=="reschedule" else None)
     if purpose != "cancel":
+        db.execute("UPDATE calls SET wanted_time=NULL WHERE id=%s",(call,))
         return propose_move(db, call, words, appointment)
     save(db, call, stage="cancel")
     return f"Shall I cancel your appointment with {clinic_of(db, appointment)[2]} on {spoken(starts(appointment))}?"
@@ -1406,8 +1425,8 @@ def change(db, call, words, purpose, appointment):
 def which_one(db, call_turn, words, handoff, purpose, patient, asked, failures):
     """The answer to which_question. Nothing changes here: the visit they name is read out for a yes first."""
     call = call_turn.call_id
-    request, valid = db.execute("""SELECT request, code_until>clock_timestamp() AND code_digest='verified'
-        FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()
+    request, valid = db.execute("""SELECT request, code_until>clock_timestamp() AND code_digest=ANY(%s)
+        FROM hospital_sessions WHERE call_id=%s""", (permission.accepted_proofs(),call)).fetchone()
     visits = sorted((a for a in upcoming(patient) if a["id"] in (asked or ())), key=starts)
     if not valid or not visits:
         save(db, call, stage="done", code_digest=None, code_until=None)
@@ -1438,24 +1457,69 @@ def propose_move(db, call, words, appointment, previous=None, choosing=False):
         save(db, call, stage="done", new_slot=None)
         return "That appointment can no longer be changed. Say speak to staff for help."
     prior = db.execute("SELECT clinic FROM slots WHERE his_id=%s", (previous,)).fetchone() if previous else None
-    day, period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
-    clinic, state = doctor_choice.resolve(db, rows, words, prior[0] if prior else original,
-                                          "doctor" if choosing else "named", day, period or "any")
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    day, period = natural.when(words, today)
+    kept_day, kept_clinic, kept_period = db.execute(
+        "SELECT move_day,move_clinic,move_period FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    if spoken_time.outside_booking_window(words,today):
+        save(db,call,stage="move",new_slot=None,move_day=None,move_part=None)
+        return "Please choose a valid date within the next three weeks. Your existing visit is unchanged."
+    day = day or kept_day
+    clock = waitlist.want(db,call,words)
+    period = period or (spoken_time.period(clock) if clock else kept_period) or "any"
+    save(db,call,move_day=day,move_period=period,move_part=None)
+    clinic, state = doctor_choice.resolve(db, rows, words, prior[0] if prior else kept_clinic or original,
+                                          "doctor" if choosing and not kept_clinic else "named", day, period)
     selected = next((r for r in group if r[0] == clinic), None)
     if not selected or state in ("doctor", "department"):
-        save(db, call, stage="move", new_slot=None)
+        save(db, call, stage="move", new_slot=None, move_clinic=None)
         return (f"Please name a doctor in {department}: {doctor_choice.listing(group)}. "
                 "Say speak to staff to change departments.")
-    choices = (waitlist.keep(db, call, clinic, day, period or "any", limit=1)
-               or waitlist.keep(db, call, clinic, None, period or "any", limit=1))
+    save(db,call,move_clinic=clinic)
+    choices = waitlist.keep(db, call, clinic, day, period, limit=1)
+    if not choices and (day or period != "any"):
+        save(db,call,stage="move",new_slot=None)
+        return (f"I can't offer that date or time with {selected[2]}. Your original visit is unchanged. "
+                "What other day or time would suit you?")
     if not choices:
         save(db, call, stage="move", new_slot=None)
         return (f"There is no other free time with {selected[2]} in the next three weeks. "
                 f"Your appointment stays on {spoken(starts(appointment))}. "
                 f"Please name a doctor in {department}: {doctor_choice.listing(group)}.")
     slot = db.execute("SELECT his_id FROM slots WHERE clinic=%s AND starts=%s", (clinic, choices[0])).fetchone()[0]
-    save(db, call, stage="move", new_slot=slot)
+    # keep() claims on a different connection. Retire old holds only after it returns.
+    db.execute("DELETE FROM slot_holds WHERE call_id=%s AND (clinic,starts)<>(%s,%s)",
+               (call,clinic,choices[0]))
+    remember_option(db,call,slot)
     return move_prompt(doctor, appointment, selected[2], choices[0])
+
+
+def remember_option(db,call,slot):
+    """Only IDs in this verified change, never transcripts, proofs or consent."""
+    db.execute("""UPDATE hospital_sessions SET stage='move',new_slot=%s,updated_at=now(),
+        move_choices=CASE WHEN move_choices[cardinality(move_choices)]=%s THEN move_choices
+                    ELSE array_append(move_choices,%s::bigint) END WHERE call_id=%s""",
+               (slot,slot,slot,call))
+
+
+def revisit_option(db,call,visit,index,current):
+    history = db.execute("SELECT move_choices FROM hospital_sessions WHERE call_id=%s",(call,)).fetchone()[0] or []
+    if index == -1:
+        index = len(history) - (2 if current else 1)
+    candidate = history[index] if 0 <= index < len(history) else None
+    _, department, doctor = clinic_of(db,visit)
+    # Recheck the catalogue and availability on this turn, not the historical answer.
+    option = db.execute("""SELECT s.clinic,s.starts,c.clinician FROM slots s
+        JOIN clinics c ON c.id=s.clinic WHERE s.his_id=%s AND c.department=%s AND c.active
+        AND s.starts>clock_timestamp() AT TIME ZONE 'Asia/Kolkata'""",(candidate,department)).fetchone()
+    if option:
+        clinic, at, name = option
+        if at in waitlist.to_offer(db,call,clinic,at.date(),"any",400) and waitlist.claim(call,clinic,at):
+            save(db,call,move_clinic=clinic,move_day=at.date(),move_period=None)
+            db.execute("UPDATE calls SET wanted_time=NULL WHERE id=%s",(call,))
+            remember_option(db,call,candidate)
+            return move_prompt(doctor,visit,name,at)
+    return "I can't offer that earlier option. Your original appointment is unchanged. Which date should I check?"
 
 
 def move_prompt(doctor, appointment, replacement, when):
@@ -1466,10 +1530,11 @@ def move_prompt(doctor, appointment, replacement, when):
 def verified_visit(db, call, patient, target):
     """Check expiry after the remote read. now() is frozen at transaction start."""
     appointment = next((a for a in upcoming(patient) if a["id"] == target), None)
-    if appointment and db.execute("""SELECT 1 FROM hospital_sessions
+    proof = appointment and db.execute("""SELECT code_digest FROM hospital_sessions
         WHERE call_id=%s AND target=%s AND original_slot=%s
-        AND code_until>clock_timestamp() AND code_digest='verified'""",
-        (call, target, appointment["slot_id"])).fetchone():
+        AND code_until>clock_timestamp() AND code_digest=ANY(%s)""",
+        (call, target, appointment["slot_id"], permission.accepted_proofs())).fetchone()
+    if proof and (proof[0] == "verified" or permission.synthetic_hospital()):
         return appointment
 
 
@@ -1481,6 +1546,11 @@ def repeat_change(db, call, patient, stage, target, new_slot):
         if stage == "cancel":
             return f"Shall I cancel your appointment with {doctor} on {spoken(starts(appointment))}?"
         if new_slot is None:
+            draft = db.execute("SELECT move_clinic,move_part FROM hospital_sessions WHERE call_id=%s",(call,)).fetchone()
+            if draft[1]:
+                return "Which month did you mean?"
+            if draft[0]:
+                return "Your appointment is unchanged. What day or time would suit you?"
             group = [r for r in doctor_choice.catalogue(db) if r[1] == department]
             if group:
                 return (f"Please name a doctor in {department}: {doctor_choice.listing(group)}. "
