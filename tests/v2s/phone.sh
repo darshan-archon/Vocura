@@ -7,8 +7,11 @@ IN=vocura-v2s-phone-in OUT=vocura-v2s-phone-out   # the lab has no way out. Only
 value() { sed -n "s/^$1=//p" "$F" | tail -1; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
 host() { docker logs --since "$(docker inspect -f '{{.State.StartedAt}}' $T)" $T 2>&1 | grep -oE '[a-z0-9-]+\.trycloudflare\.com' | grep -v '^api\.' | tail -1; }
+dead() { docker logs --since "$(docker inspect -f '{{.State.StartedAt}}' $T)" $T 2>&1 | grep -E 'Registered tunnel connection|Tunnel not found' | tail -1 | grep -q 'not found'; }   # after an internet break the temporary address can be gone for good
+GONE="The public address has STOPPED WORKING, so phone calls are cut. Choose 3 for a new one, then paste it into Exotel."
 address() {   # with its password, so only to the clipboard, never on the screen
   running $T || { echo "The public address is not open. Choose 3 first."; return 1; }
+  dead && { echo "$GONE"; return 1; }
   h=$(host); [ -n "$h" ] || { echo "No address yet. Wait ten seconds and choose 4."; return 1; }
   printf 'wss://vocura:%s@%s/phone/media' "$(value EXOTEL_STREAM_SECRET)" "$h" | /mnt/c/Windows/System32/clip.exe \
     && echo "The address is on the clipboard. Paste it into the Voicebot of Exotel. It holds a password: paste it nowhere else."
@@ -51,6 +54,7 @@ PY
   status)
     [ -n "$(value EXOTEL_ACCOUNT_SID)" ] && echo "Exotel account: saved" || echo "Exotel account: not saved (choose 1)"
     running $G && echo "Phone program: running" || echo "Phone program: stopped"
+    running $T && dead && { echo "$GONE"; exit 0; }
     running $T && echo "PUBLIC ADDRESS: OPEN. Choose 5 when the test is over." || echo "Public address: closed";;
   *) sed -n 2p "$0"; exit 2;;
 esac
