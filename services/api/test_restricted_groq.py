@@ -130,6 +130,31 @@ class Transport(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await call(),"answer")
         self.assertEqual((p.sent,p.state),(5,"closed"))
 
+    async def test_preserve_prompt_headroom_and_longest_reset(self):
+        for code, headers, wait in [
+            (200, {"x-ratelimit-remaining-tokens":"500","x-ratelimit-reset-tokens":"2.1s"},3),
+            (429, {"retry-after":"2","x-ratelimit-remaining-requests":"0",
+                   "x-ratelimit-reset-requests":"3m1s"},181),
+            (429, {"retry-after":"2.7"},3),
+            (429, {"x-ratelimit-remaining-tokens":"0","x-ratelimit-reset-tokens":"6s"},6),
+        ]:
+            now=[5.]
+            def post(req):
+                response=fixture(req) if code==200 else httpx.Response(code)
+                response.headers.update(headers)
+                return response
+            p=self.make(post,clock=lambda:now[0])
+            result=await p.ask("triangle","en-IN",1)
+            self.assertEqual(result.status,"answer" if code==200 else "rate_limit")
+            self.assertEqual(p.until,now[0]+wait)
+            if code==429 and wait==181:
+                self.assertEqual(result.quota_pause,181)
+            now[0]+=wait-.01
+            self.assertEqual((await p.ask("triangle","en-IN",1)).status,"breaker")
+            self.assertEqual(p.sent,1)
+            now[0]+=.02
+            self.assertEqual(p.state,"half_open")
+
     async def test_last_valid_answer_then_pause_without_spending(self):
         now=[10.]
         def post(req):

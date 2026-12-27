@@ -101,11 +101,14 @@ AMENITIES = {
 }
 _PLACES={alias:key for key,values in AMENITIES.items() for alias in values.split("|")}
 _FIND=re.compile(r"(?:(?:अस्पताल|हॉस्पिटल|hospital) (?:में|mein|me) )?(.+?) "
-                 r"(?:(?:कहाँ|कहां|kahan|kahaan|kidhar|किधर) (?:है|हैं|hai|hain|मिलेगी|मिलेगा|होगी)|"
+                 r"(?:(?:कहाँ|कहां|kahan|kahaan|kidhar|किधर)(?: पर)? (?:होता |होती |स्थित )?(?:है|हैं|hai|hain|मिलेगी|मिलेगा|होगी)|"
+                 r"(?:कहाँ|कहां|किधर|कैसे)(?: से)? (?:पहुँच|पहुंच) (?:सकती|सकता|सकते) (?:है|हैं|हूँ|हूं)|"
+                 r"(?:की|का) (?:location|लोकेशन|स्थिति)(?: की)? जानकारी (?:लेने|पाने) के लिए किसकी मदद मिलेगी|"
                  r"(?:की|ka|ki) (?:location|लोकेशन) (?:क्या है|कहाँ है|kya hai|batao|बताइए|बताओ))")
 _HOURS=re.compile(r"(.+?) (?:(?:कब|कितने बजे|कब तक|कितने बजे तक|kab|kitne baje|kab tak) "
                   r"(?:(?:बंद|खुली|खुला|open|close|band|khuli|ओपन|क्लोज) )?"
                   r"(?:होती|होता|खुलती|खुलता|रहती|रहता|hoti|hota|rehti|khulti|khulta) (?:है|hai)|"
+                  r"(?:के|की) (?:खुलने|खुले रहने|खुले करने|खुलने और बंद होने) (?:की अवधि|का समय) (?:क्या|कितनी|कितना) है|"
                   r"(?:की|के|ka|ki|ke) (?:timings?|टाइमिंग|टाइमिंग्स|opening hours|ओपनिंग आवर्स) (?:क्या|kya|बताइए|बताओ|batao)(?: है| हैं| hai| hain)?)")
 _PRICE=re.compile(r"(.+?) (?:का|की|के|ka|ki|ke) (?:fees?|शुल्क|charges?|चार्ज|फीस|चार्जेस) (?:कितना|कितनी|क्या|kitna|kya|kitni) (?:है|हैं|hai|hain)")
 
@@ -128,12 +131,29 @@ _RETAIL = re.compile(
     r"(?: here| nearby| at the hospital| located| (?:कहाँ |कहां |kahan )?(?:है|hai)(?: क्या| kya)?)?")
 
 
+# The standard visitor parking location cannot verify an accessible
+# bay or directions at a different site. Keep qualifiers in the decision.
+_ACCESS_PARKING=re.compile(
+    r"(?:(?:is there|where is|do you have|can i get|is there any) (?:an? |any |the )?"
+    r"(?:(?:information|details) (?:on|about) )?)?"
+    r"(?:accessible|wheelchair accessible|disabled|blue badge) parking(?: spaces?| bays?| available)?"
+    r"(?: here| at the hospital)?")
+_OTHER_SITE=re.compile(
+    r"(?:(?:where is|is there) (?:visitor )?parking at (?:the )?(?:airport|train station|railway station)|"
+    r"(?:हवाई )?(?:airport|एयरपोर्ट|रेलवे स्टेशन) में (?:(?:visitor|विज़िटर) के लिए )?"
+    r"(?:parking|पार्किंग)(?: location| लोकेशन)? (?:कहां|कहाँ) (?:है|हैं))")
+
+
 def retail_question(raw):
     return bool(_RETAIL.fullmatch(raw))
 
 
 def facility(raw):
     raw=raw.removesuffix(" कृपया बताइए")
+    if _ACCESS_PARKING.fullmatch(raw):
+        return "parking.accessibility"
+    if _OTHER_SITE.fullmatch(raw):
+        return "parking.external"
     if PICKUP.fullmatch(raw):
         return "pharmacy.location"
     if PARK.fullmatch(raw):

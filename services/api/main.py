@@ -2378,6 +2378,16 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     urgent = None if review or settled else urgent_screen(db, turn, words, paused, None)
     if urgent is not None:
         return urgent
+    if (choice and choice.origin=="unclear_visit_action" and not paused and not reason
+            and not review and not continuing and not hearing_check and not turn_limited.get()):
+        dialogue_state.record(exact_policy=True,author="backend")
+        return ("आप नया अपॉइंटमेंट लेना चाहते हैं, समय बदलना चाहते हैं या अपॉइंटमेंट रद्द करना चाहते हैं?"
+                if language=="hi-IN" else "Would you like to book, reschedule or cancel an appointment?")
+    if (choice and choice.origin=="uncertain_subject" and not paused and not reason
+            and not review and not continuing and not hearing_check and not turn_limited.get()):
+        dialogue_state.record(exact_policy=True,author="backend")
+        return ("क्या आप कैंटीन के बारे में पूछ रहे हैं या किसी से बात करना चाहते हैं?"
+                if language=="hi-IN" else "Are you asking about the canteen, or would you like to speak with staff?")
     if (choice and choice.origin=="uncertain_revisit" and not paused and not reason
             and not review and not continuing and not hearing_check and not turn_limited.get()):
         dialogue_state.record(exact_policy=True,author="backend")
@@ -3810,12 +3820,12 @@ def hears_a_name(stage, language):
 
 def voice_controls(db, call, reply, triage, *, recovering=None):
     """Return live controls for a committed turn, including after a dropped HTTP response."""
-    language, offered, stage, latest, paused = db.execute("""SELECT c.language, c.offered IS NOT NULL,
+    language, offered, stage, latest, paused, directory = db.execute("""SELECT c.language, c.offered IS NOT NULL,
         CASE WHEN s.stage='move' AND s.new_slot IS NULL THEN NULL
              WHEN s.stage NOT IN ('cancel','move') OR (s.code_digest=ANY(%s) AND s.code_until>clock_timestamp())
              THEN s.stage END,
         CASE WHEN %s THEN (SELECT t.turn_id FROM turns t WHERE t.call_id=c.id ORDER BY t.at DESC LIMIT 1) END,
-        c.paused OR c.closed_at IS NOT NULL
+        c.paused OR c.closed_at IS NOT NULL, c.doctor_choice
         FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",
         (permission.accepted_proofs(), recovering is not None, call)).fetchone()
     # A superseded reply must not re-enable digit mode for a later field.
@@ -3826,6 +3836,9 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
                 "awaiting_digits":bool(digits and not paused), "triage":bool(triage)}
     if controls["awaiting_digits"] and stage in ("phone","dob","new_dob","code"):
         controls["field"] = stage       # how long to wait for the rest of a number depends on which number it is
+    if (directory in ("department","doctor") and stage in (None,"done") and not paused
+            and not confirm and not triage and not digits and recovering in (None,latest)):
+        controls["directory_prompt"]=True
     if hears_a_name(stage, language) and not paused:
         controls["asks_name"] = True    # the recogniser spells names differently (cloud_speech.BothLanguages)
     if not paused and not triage:
@@ -4552,11 +4565,11 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
             AND NOT EXISTS (SELECT 1 FROM pending_screens WHERE call_id=c.id)
             AND NOT EXISTS (SELECT 1 FROM intake WHERE (call_id=c.id OR handling_call=c.id) AND stage='name'),
             s.stage, (SELECT reply FROM turns WHERE call_id=c.id ORDER BY at DESC LIMIT 1),
-            c.offered IS NOT NULL, s.updated_at>clock_timestamp()-interval '60 seconds', call_seconds_left(c)
+            c.offered IS NOT NULL, s.updated_at>clock_timestamp()-interval '60 seconds', call_seconds_left(c), c.doctor_choice
             FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id WHERE c.id=%s""",(call,)).fetchone()
         if not row:
             raise HTTPException(404)
-        active, stage, prompt, offered, recent, left = row
+        active, stage, prompt, offered, recent, left, directory = row
         state["secondsLeft"] = left and round(left)     # until the voice service ends the call; None: no limit now
         # Never treat the first yes after worker replacement as consent
         # to a question that was playing before the interruption.
@@ -4587,6 +4600,9 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
             state["conversational"] = True
         if digits and stage in ("phone","dob","new_dob","code"):
             state["field"] = stage
+        if (directory in ("department","doctor") and stage in (None,"done") and active
+                and not offered and not digits and not private and state["phase"] is None):
+            state["directory_prompt"]=True
         if hears_a_name(stage, state["language"]):
             state["asks_name"] = True
         return {**state, "awaiting_digits":digits, "cloudAllowed":bool(active and not private and state["phase"] is None)}

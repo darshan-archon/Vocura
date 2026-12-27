@@ -43,6 +43,16 @@ class ConversationTests(ConnectedCase):
         self.assertEqual(self.state(),before)
         self.assertIn("Is that right",self.spoken("43210")["reply"])
 
+    def test_unknown_spoken_operation_cannot_start_identity_collection(self):
+        import os
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call("hi-IN",patient=False)
+            self.intent.return_value="other"
+            result=self.spoken("मेरा अपॉइंटमेंट विशेल करना है")
+            self.assertFalse(result["awaiting_digits"])
+            self.assertIsNone(self.state())
+            self.assertTrue(self.spoken("मुझे अपनी अपॉइंटमेंट का समय बदलना है")["awaiting_digits"])
+
     def test_clipped_purpose_question_preserves_verification(self):
         reply = self.spoken("What do you need my number?")["reply"]
         self.assertIn("record", reply.lower())
@@ -310,6 +320,25 @@ class CallCompletion(ConnectedCase):
         self.assertIn("अनिल राव",reply["reply"])
         self.assertIsNone(self.db.execute("SELECT offered FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
         self.assertTrue(self.spoken("हर्स्ट वाले डॉक्टर प्लीज़ मुझे सांस नहीं आ रही")["triage"])
+
+    def test_speech_directory_hints_follow_the_authoritative_menu(self):
+        self.new_call("hi-IN")
+        self.intent.return_value="other"
+        menu=self.spoken("जनरल मेडिसिन")
+        self.assertTrue(menu.get("directory_prompt"))
+        self.assertFalse(self.spoken("पहला डॉक्टर").get("directory_prompt"))
+
+    def test_lost_halant_requires_a_complete_doctor_selection(self):
+        import doctor_choice
+        for phrase in ("फ़र्सट", "फ़र्सट वाले डॉक्टर नहीं", "फ़र्सट वाले डॉक्टर या दूसरा"):
+            self.assertIsNone(doctor_choice.position(phrase))
+        self.new_call("hi-IN")
+        self.intent.return_value="other"
+        self.spoken("जनरल मेडिसिन")
+        self.spoken("फ़र्सट वाले डॉक्टर प्लीज़")
+        clinic,slot=self.db.execute("SELECT clinic,offered FROM calls WHERE id=%s",(self.call,)).fetchone()
+        self.assertEqual(clinic,"h-rao")
+        self.assertIsNotNone(slot)
 
     def test_doctor_ordinal_not_reinterpreted_by_listener(self):
         self.new_call("hi-IN")

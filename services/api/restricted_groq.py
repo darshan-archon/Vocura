@@ -236,8 +236,11 @@ class Provider:
                         headers={"Authorization": "Bearer " + cfg.key, "Accept-Encoding": "identity"},
                         timeout=timeout) as response:
                     code = response.status_code
-                    if code==200:
-                        pause=quota_pause(response.headers,cfg.tokens)
+                    if code in (200,429):
+                        # Budget.load and validate bound prompt usage at 2048.
+                        # A free completion allowance alone cannot fund another
+                        # full request. Account for other local in-flight work.
+                        pause=quota_pause(response.headers,(2048+cfg.tokens)*self.inflight)
                     if code != 200:
                         status = {400: "bad_request", 401: "authentication", 403: "forbidden", 404: "model",
                                   429: "rate_limit"}.get(code, "upstream" if code >= 500 else "http")
@@ -257,7 +260,14 @@ class Provider:
                                 if error in ("json_validate_failed","failed_generation"):
                                     status="generation_failed"
                         if code == 429:
-                            retry = min(86400, delay(response.headers.get("retry-after", "")))
+                            # Honour both signals, even across replicas. Do
+                            # not retry a caller turn or sleep in the media path.
+                            header=response.headers.get("retry-after","").strip()
+                            if re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}",header):
+                                retry=max(1,math.ceil(float(header)))
+                            else:
+                                retry=delay(header) if header or not pause else pause
+                            retry=min(86400,max(retry,pause))
                     elif (response.headers.get("content-type", "").split(";")[0].strip().lower() == "application/json"
                           and response.headers.get("content-encoding", "identity").lower() == "identity"):
                         buf = bytearray()

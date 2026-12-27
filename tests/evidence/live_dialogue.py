@@ -83,8 +83,11 @@ if __name__ == "__main__":
     # recorded greeting and verified disconnect still bookend this run.
     local_caller=os.getenv("VOCURA_IMPROVISE")=="1"
     hybrid=os.getenv("VOCURA_ASSEMBLED")=="1"
+    waves=os.getenv("VOCURA_DIALOGUE_WAVES","1")
+    if waves not in ("1","2","3") or (waves!="1" and not (local_caller and hybrid)):
+        sys.exit("Multiple waves require an assembled local test caller, up to three waves")
     def run(lang):
-        task=subprocess.run(["docker","exec","-e","VOCURA_IMPROVISE="+str(int(local_caller)),
+        task=subprocess.run(["docker","exec","-e",f"VOCURA_LAB_WAVE={wave}","-e","VOCURA_IMPROVISE="+str(int(local_caller)),
             "-e","VOCURA_ASSEMBLED="+str(int(hybrid)),"-e","PYTHONPATH=/app:/browser:/tests",lab.NAME+"-voice-1",
             "python","-Bu","/browser/live_dialogue.py",lang],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=250 if hybrid else 170)
         for line in task.stdout.decode("utf8","replace").splitlines():
@@ -99,7 +102,12 @@ if __name__ == "__main__":
         lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","130","voice")
         time.sleep(4)
         with concurrent.futures.ThreadPoolExecutor(len(langs)) as pool:
-            ok=list(pool.map(assembled if hybrid and not local_caller else run,langs))
+            ok=[]
+            started=time.monotonic()
+            for wave in range(1,int(waves)+1):
+                result=list(pool.map(assembled if hybrid and not local_caller else run,langs))
+                ok.extend(result)
+                print("completed wave",wave,result,round(time.monotonic()-started,1),flush=True)
         print("completed",ok,flush=True)
         lab.compose("exec","-T","api","python","-c","""import psycopg
 with psycopg.connect() as db:

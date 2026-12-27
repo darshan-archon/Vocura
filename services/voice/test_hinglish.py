@@ -88,6 +88,27 @@ class MixedTests(TestCase):
             self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
         self.mix.transcribe.assert_called_once()
 
+    def test_only_complete_public_greetings_and_directions_skip_other_decoders(self):
+        rec=LocalRecognizer("hi-IN",self.models)
+        rec.public_turn=lambda: True
+        rec.allow_short=lambda: False
+        self.models["en"].detect_language.return_value=("hi",.96,[])
+        with patch.object(rec,"_samples",return_value=self.samples):
+            for value in ("हैलो हैलो","फार्मेसी कहाँ है","शौचालय कहां हैं"):
+                self.hi.transcribe.return_value=value
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,value)
+            self.mix.transcribe.assert_not_called()
+            self.models["en"].detect_language.assert_not_called()
+            rec.allow_mixed=lambda: False
+            for value in ("हैलो मुझे दर्द है","लिफ्ट कहाँ है सांस नहीं आ रही","लिफ्ट ३ कहाँ है"):
+                self.hi.transcribe.return_value=value
+                rec.decode(None,detect_hindi=True)
+            self.assertEqual(self.models["en"].detect_language.call_count,3)
+            rec.collecting_digits=lambda: True
+            self.hi.transcribe.return_value="हैलो हैलो"
+            rec.decode(None,detect_hindi=True)
+            self.assertEqual(self.models["en"].detect_language.call_count,4)
+
     def test_administrative_followup_keeps_native_reading_without_whisper(self):
         rec=LocalRecognizer("hi-IN",self.models)
         rec.allow_mixed=lambda:False

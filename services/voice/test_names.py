@@ -28,6 +28,19 @@ class Names(IsolatedAsyncioTestCase):
     def modes(self):
         return [[c.kwargs["language"] for c in one.update_options.call_args_list] for one in self.listeners]
 
+    async def test_hints_limited_to_directory_not_patient_name(self):
+        self.agent.recognizer=BothLanguages(self.listeners,["Dr Sample"])
+        await self.turn()
+        await self.turn(directory_prompt=True)
+        await self.turn(directory_prompt=True)
+        await self.turn(asks_name=True,directory_prompt=True)
+        await self.turn()
+        for listener in self.listeners:
+            hints=[c.kwargs["keyterms"] for c in listener.update_options.call_args_list if "keyterms" in c.kwargs]
+            self.assertEqual(len(hints),2)
+            self.assertIn("Dr Sample",hints[0])
+            self.assertIsNone(hints[1])
+
     async def test_only_while_a_name_is_asked(self):
         await self.turn()
         self.assertEqual(self.modes(), [[], []])

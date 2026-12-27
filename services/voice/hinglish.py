@@ -71,7 +71,12 @@ DIRECT_HINDI = re.compile(
 # Whole spoken roster references and read-only requests only. A complete
 # Hindi reading can skip the expensive language probe, never server checks.
 DIRECT_FOLLOWUP = re.compile(
-    r"(?:(?:प्लीज|प्लीज़) )?(?:पहला|पहले|दूसरा|दूसरे|तीसरा|तीसरे|फ़?र्सस?्ट|सेकंड|थर्ड)"
+    # Short, fully accounted public turns. No numbers, modifiers,
+    # confirmations or free-form suffixes may use this path.
+    r"(?:हेलो|हैलो|हलो|नमस्ते)(?: (?:हेलो|हैलो|हलो|नमस्ते|जी))?|"
+    r"(?:(?:विज़िटर |विजिटर )?पार्किंग|फार्मेसी|फ़ार्मेसी|कैंटीन|लिफ्ट|शौचालय|टॉयलेट|बाथरूम)"
+    r" (?:कहाँ|कहां|किधर) (?:है|हैं)(?: कृपया बताइए)?|"
+    r"(?:(?:प्लीज|प्लीज़) )?(?:पहला|पहले|दूसरा|दूसरे|तीसरा|तीसरे|फ़?र्सस?्ट|फ़?र्सट|सेकंड|थर्ड)"
     r"(?: वाल[ेा])? डॉक्टर(?: प्लीज| प्लीज़)?|"
     r"(?:मोबाइल|फ़?ोन) न(?:ं|म्)बर क्यों चाहि(?:ए|ये)|"
     r"(?:जी )?(?:एक बार )?(?:फिर से|दोबारा) (?:बोलिए|बताइए|बताइय|बताइये)|"

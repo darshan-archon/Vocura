@@ -27,6 +27,20 @@ _COST = re.compile(r"(?:(?:and|so|then|aur|और) )?(?:how much (?:does|will|wo
 _NUMBER = re.compile(rf"(?:(?:question|turn|step|point) (?:number )?({_NUM})|({_NUM}) (?:question|turn|step|point|thing|topic|सवाल|sawal)(?: i asked)?)")
 
 
+# Resolve elliptical public follow-ups against the last delivered topic only.
+# A location answer may mention another facility, so never pick between them.
+_FOLLOW = re.compile(
+    r"(?:(?:and|also|okay|so|और|अच्छा|aur|accha) )?(?:"
+    r"where (?:is|was) (?:that|it)(?: exactly| again)?|"
+    r"(?:how (?:can|do) (?:i|we)|what(?:'s| is) the (?:best|easiest|quickest) way to) get there(?: from here)?|"
+    r"(?:what time|when) does (?:it|that) (?:open|close)|how late (?:is it|does it stay) open|"
+    r"(?:वो|वह|ये|वहाँ|वहां|वो जगह) (?:कहाँ|कहां|किधर) (?:है|था|थी)|"
+    r"(?:वो |वह |ये )?(?:कब|कब तक|कितने बजे) (?:खुली रहती|खुला रहता|खुलती|खुलता|बंद होता|बंद होती) है|"
+    r"(?:uski|उसकी|वहाँ की|वहां की) (?:timing|timings|टाइमिंग|टाइमिंग्स) (?:क्या है|क्या हैं|kya hai)|"
+    r"(?:woh|wo|वो) (?:kab|कब) (?:open|close|ओपन|क्लोज|band) (?:hota|hoti|होता|होती) (?:hai|है))")
+_PLACES={"canteen","pharmacy","parking","facilities","lifts","accessibility"}
+
+
 def resolve(raw, recent):
     """Only entire navigation commands qualify. A mixed request stays with normal screening."""
     if raw in {"what have we discussed","what have we talked about","what did we talk about",
@@ -50,12 +64,20 @@ def resolve(raw, recent):
                           r"(?: (?:चाहिए|दीजिए|दो|चाहती हो|चाहता हूँ|चाहती हूँ|chahiye|do))?)",raw)
         if more and (topic:=_NAMES.get(more[1] or more[2])) in dialogue_tools.PUBLIC:
             return Request("guide",topic)
-    if recent and raw in {"वो कब तक खुली रहती है","वह कब तक खुली है","when does it close","when does it open"}:
-        topics=set(recent[0].get("topics") or [])
-        if brief:=recent[0].get("public_brief"):
-            topics.add(brief.split(".")[0])
-        if len(topics)==1 and topics <= {"pharmacy","canteen"}:
-            return Request("guide",topics.pop())
+    if recent and _FOLLOW.fullmatch(raw):
+        last=recent[0]
+        topics=set(last.get("topics") or [])
+        for field in ("public_brief","public_extra"):
+            if key:=last.get(field):
+                topics.add(key.split(".")[0])
+        if topics and topics <= _PLACES:
+            if len(topics)>1:
+                return Request("which_place")
+            place=topics.pop()
+            location=re.search(r"where|get there|कहाँ|कहां|किधर",raw)
+            if location or place in {"pharmacy","canteen"}:
+                return Request("place_followup",place)
+            return Request("unknown_hours",place)
     if recent and re.fullmatch(r"(?:गाड़ी|कार|car) (?:कहाँ|कहां) (?:खड़ी कर|park कर) सकते हैं",raw):
         return Request("guide","parking")
     if _COST.fullmatch(raw):
@@ -189,6 +211,21 @@ def answer(db,turn,choice,language):
             return say("We discussed "+", ".join(f"{k} on turn {v}" for k,v in pairs)+". Which part should we revisit?",
                        "हमने "+", ".join(f"{k} (सवाल {v})" for k,v in pairs)+" पर बात की थी। किस पर वापस चलें?")
         return say("We can go back to a question or an appointment detail. Which one?", "किस सवाल या जानकारी पर वापस चलें?")
+    if req.action=="which_place":
+        dialogue_state.record(mode="clarify")
+        return say("Which of those places do you mean?", "आप इनमें से किस जगह की बात कर रहे हैं?")
+    if req.action=="unknown_hours":
+        dialogue_state.aside(req.topic,mode="public",author="backend")
+        return say("I don’t have confirmed hours for that location. Staff can check for you.",
+                   "मेरे पास उस जगह के खुलने और बंद होने का पक्का समय नहीं है। स्टाफ से पूछ सकते हैं।")
+    if req.action=="parking_scope":
+        if req.topic=="parking.external":
+            dialogue_state.record(mode="clarify")
+            return say("I only have parking information for this hospital. Is that where you’re heading?",
+                       "मेरे पास सिर्फ इस अस्पताल की पार्किंग की जानकारी है। क्या आप यहाँ आ रहे हैं?")
+        dialogue_state.aside("parking",mode="public",author="backend")
+        return say("I can’t confirm accessible parking spaces. Staff can check that before your visit.",
+                   "मेरे पास सुलभ पार्किंग की पक्की जानकारी नहीं है। आप आने से पहले स्टाफ से पूछ सकते हैं।")
     if req.action=="unverified_amenity":
         dialogue_state.aside(mode="public",author="backend")
         return say("I don’t have confirmed information about that shop. You can ask staff to check.",

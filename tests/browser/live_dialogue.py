@@ -1,5 +1,5 @@
 """Public-only test room. Optional pinned, nonclinical DataHive greeting."""
-import asyncio, os, sys, re
+import asyncio, json, os, sys, re
 import httpx
 from direct_calls import Caller, audio, emit, load_voice, model_directory
 
@@ -7,8 +7,8 @@ async def improvise(lang,history):
     """Local caller only. No patient fixtures or arbitrary operator text."""
     style={"en":"English", "hi":"natural Hindi in Devanagari","mix":"casual Hinglish with English nouns written in Devanagari"}[lang]
     topic={"en":"hospital cafeteria","hi":"visitor parking","mix":"hospital pharmacy"}[lang]
-    goal=("Ask about "+topic,"Ask one new practical follow-up inspired by the answer",
-          "Change to a different facility in the hospital", "Ask to return to your first topic")[len(history)]
+    goal=("Find out where the "+topic+" is","Ask one practical follow-up about that location",
+          "Find out how to locate the pharmacy", "Return to the cafeteria and ask about its hours")[len(history)]
     system=f"""Play a visitor calling a hospital. Output ONLY your brief spoken question in {style}, no labels, at most ten words. No numbers, names, private details, medical advice or symptoms. Do not answer. Topics allowed: directions, parking, pharmacy, canteen, opening hours."""
     if lang!="en":
         system="आप एक आगंतुक हैं। अस्पताल के रिसेप्शन से एक छोटा सवाल पूछें। सिर्फ सवाल लिखें। देवनागरी लिपि में लिखें। कोई नाम, नंबर या बीमारी नहीं।"
@@ -16,17 +16,26 @@ async def improvise(lang,history):
             system+=" हिंग्लिश बोलें। इंग्लिश शब्द भी हिंदी अक्षरों में लिखें।"
         goal=({"hi":["गाड़ी की पार्किंग कहाँ है","पार्किंग का शुल्क","दवा की दुकान कब बंद होती है","पार्किंग की बात पर वापस जाएँ"],
                "mix":["फार्मेसी की लोकेशन","फार्मेसी के ओपनिंग आवर्स","विज़िटर पार्किंग","फार्मेसी की बात पर वापस जाएँ"]}[lang])[len(history)]
+    if os.getenv("VOCURA_LAB_WAVE")=="2":
+        goal={"en":["Find the public lifts","Ask a followup about accessibility","Ask where visitors can park",
+                    "Ask whether there is a charge for parking"],
+              "hi":["कैंटीन का स्थान","कैंटीन खुलने का समय","दवा की दुकान का रास्ता","दवा की दुकान का समय"],
+              "mix":["विज़िटर पार्किंग लोकेशन","पार्किंग चार्ज","कैंटीन लोकेशन","कैंटीन टाइमिंग"]}[lang][len(history)]
     messages=[{"role":"system","content":system}]
-    for q,r in history:
-        messages.extend([{"role":"assistant","content":q},{"role":"user","content":r[:240]}])
+    # Label the roles rather than training the small model to continue
+    # the receptionist's previous answer. Only synthetic public text here.
+    context="".join(f"Visitor: {q}\nReception: {r[:200]}\n" for q,r in history)
     async with httpx.AsyncClient(timeout=18,trust_env=False) as client:
         task=(f"Write the visitor’s next question in {style}. Task: {goal}. No invented abbreviations. Never play the receptionist."
               if lang=="en" else f"अब इस विषय पर अपने शब्दों में एक सरल सवाल पूछें: {goal}।")
-        messages.append({"role":"user","content":task})
+        messages.append({"role":"user","content":context+task+" Use a new question. Do not repeat a previous one."})
+        schema={"type":"object","properties":{"question":{"type":"string",
+            "pattern":r"^[ऀ-ॿ][ऀ-ॿ ,.?!।-]{3,110}$"}},"required":["question"],"additionalProperties":False}
         resp=await client.post("http://host.docker.internal:11434/api/chat",json={
-            "model":"qwen2.5:3b","stream":False,"messages":messages,"options":{"num_predict":64,"temperature":0.35}})
+            "model":"qwen2.5:3b","stream":False,"messages":messages,**({"format":schema} if lang!="en" else {}),"options":{"num_predict":64,"temperature":0.35}})
         resp.raise_for_status()
-        q=resp.json()["message"]["content"].strip().strip('"')
+        content=resp.json()["message"]["content"].strip()
+        q=json.loads(content)["question"].strip() if lang!="en" else content.strip('"')
         if lang!="en" and not re.search("[ऀ-ॿ]",q):
             raise ValueError("Caller script unsuitable for voice")
         if not re.fullmatch(r"[A-Za-zऀ-ॿ ’',.?!।-]{4,115}",q) or any(c.isdigit() for c in q):
@@ -74,7 +83,18 @@ async def run(lang):
                     print("caller",n,question,flush=True)
                     clips[question]=audio(voice,question)
                 elif live:
-                    question=await improvise(lang,history)
+                    # One regeneration for an unusable synthetic question,
+                    # before audio. Never retry a delivered or failed turn.
+                    for attempt in range(2):
+                        try:
+                            question=await improvise(lang,history)
+                            if any(q.casefold()==question.casefold() for q,_ in history):
+                                raise ValueError("Duplicate synthetic question")
+                            break
+                        except ValueError:
+                            if attempt:
+                                raise
+                            print("caller regenerate",n,flush=True)
                     print("caller",n,question,flush=True)
                     clips[question]=audio(voice,question)
                 await asyncio.sleep(.8)

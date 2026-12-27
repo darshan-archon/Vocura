@@ -22,6 +22,8 @@ class History(Controlled):
             for text,key,focus in (("सार्वजनिक शौचालय कहाँ हैं?","facilities.location","toilets"),
                                    ("drinking water कहाँ है?","facilities.location","water"),
                                    ("bathroom कहाँ है? कृपया बताइए।","facilities.location","toilets"),
+                                   ("दवा की दुकान कहाँ से पहुँच सकती है?","pharmacy.location",""),
+                                   ("कैंटीन कहाँ स्थित है?","canteen.location",""),
                                    ("Parking क्षेत्र कहाँ है?","parking.location","")):
                 with self.subTest(text=text):
                     brief=public.project(text,[dict(public_greeting=True)],1)
@@ -47,6 +49,44 @@ class History(Controlled):
             self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",(self.call,)).fetchone())
         for text in ("book me an appointment","i collapsed at the book store","book store and a doctor"):
             self.assertFalse(public_dialogue.retail_question(text))
+
+    def test_followup_respects_subject_and_missing_hours(self):
+        from control import recall
+        for text in ("and how late is it open","उसकी टाइमिंग क्या है","wo kab close hota hai"):
+            self.assertEqual(recall.resolve(text,[dict(public_brief="canteen.location")]).topic,"canteen")
+            self.assertEqual(recall.resolve(text,[dict(public_brief="parking.location")]).action,"unknown_hours")
+            self.assertEqual(recall.resolve(text,[dict(public_brief="parking.location",
+                                                       public_extra="pharmacy.hours")]).action,"which_place")
+            self.assertIsNone(recall.resolve(text+" i cannot breathe",[dict(topics=["pharmacy"])]))
+        self.say("Where is the pharmacy?")
+        self.assertIn("pharmacy",self.say("And how late is it open?")["reply"].lower())
+        self.assertEqual(self.meta().get("reference"),"guide")
+
+    def test_indirect_directions_and_opening_duration(self):
+        import public_dialogue
+        self.say("Where is the canteen?")
+        reply=self.say("What's the best way to get there from here?")["reply"]
+        self.assertIn("Block C",reply)
+        for question in ("Pharmacy के खुले करने की अवधि कितनी है","दवा की दुकान के खुलने का समय क्या है"):
+            self.assertEqual(public_dialogue.facility(question.lower()),"pharmacy.hours")
+            self.assertIsNone(public_dialogue.facility(question.lower()+" सांस नहीं आ रही"))
+        self.assertIsNone(public_dialogue.facility("pharmacy की फीस कितनी है"))
+
+    def test_name_in_food_question_is_not_a_visit_request(self):
+        self.say("Where is the canteen?")
+        self.say("Dr. Anil Rao को कितनी बार दिन में खाने की ज़रूरत है?")
+        self.assertEqual(self.meta()["decision"]["origin"],"uncertain_subject")
+        self.assertIsNone(self.db.execute("SELECT offered FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
+        self.assertIn("112", self.say("Dr Rao I have chest pain after eating")["reply"])
+
+    def test_parking_scope_is_not_ordinary_visitor_parking(self):
+        import public_dialogue
+        for text in ("Do you have information on accessible parking?",
+                     "हवाई airport में visitor के लिए parking location कहाँ है?"):
+            reply=self.say(text)["reply"]
+            self.assertEqual(self.meta()["reference"],"parking_scope")
+            self.assertNotIn("main lobby",reply.lower())
+        self.assertIsNone(public_dialogue.facility("where is disabled parking i have chest pain"))
 
     def test_public_long_call(self):
         self.say("Where can I park?")

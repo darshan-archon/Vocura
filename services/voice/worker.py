@@ -291,6 +291,10 @@ class Receptionist(Agent):
         hear = getattr(self.recognizer, "hear_names", None)
         if hear:
             hear(data.get("asks_name") is True)
+        directory=getattr(self.recognizer,"directory_prompt",None)
+        if directory:
+            directory(data.get("directory_prompt") is True and not data.get("awaiting_digits")
+                      and not data.get("triage") and not data.get("phase"))
 
     def apply_privacy(self, data):
         self.expect_name(data)

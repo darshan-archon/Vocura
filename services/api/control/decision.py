@@ -131,7 +131,8 @@ def resolve(db,turn,version,state,stage):
             and re.fullmatch(r"(hello|hi|hey|namaste|नमस्ते|हेलो|हैलो|हलो)(?: \1){0,2}",raw)):
         return make(Act.READ,"call_history",reference=references.Request("greet"))
     from control import recall
-    if (not turn.late and (reference := recall.resolve(raw,rows))
+    reference = None if turn.late else recall.resolve(raw,rows)
+    if (reference and reference.action!="place_followup"
             and (reference.action!="forget" or (not stage and not offered and rows and
                  all(r.get("mode")=="public" for r in rows)))):
         return make(Act.READ,"call_history",reference=reference)
@@ -139,6 +140,8 @@ def resolve(db,turn,version,state,stage):
             and (facility:=public_dialogue.facility(raw))):
         if facility=="canteen.alternative":
             return make(Act.READ,"call_history",reference=references.Request("alternative","canteen"))
+        if facility in ("parking.external","parking.accessibility"):
+            return make(Act.READ,"call_history",reference=references.Request("parking_scope",facility))
         if facility=="parking.charge":
             return make(Act.READ,"call_history",reference=references.Request("price_scope","parking"))
         # Keep an initial greeting eligible for the first reviewed Groq turn.
@@ -152,6 +155,23 @@ def resolve(db,turn,version,state,stage):
         return make(Act.CLARIFY,"uncertain_revisit",ambiguous=("topic",))
     if not turn.late and not turn.interrupted and public_dialogue.retail_question(raw):
         return make(Act.READ,"call_history",reference=references.Request("unverified_amenity"))
+    # An unidentified action on an existing appointment is not an
+    # instruction to start a new booking. Free-speech safety still runs.
+    if not stage and not offered and not turn.typed and not turn.late and not turn.interrupted:
+        import natural
+        action=re.fullmatch(rf"(?:मेरा|मेरी|अपना|अपनी) (?:{natural.SPOKEN_APPOINTMENT}|appointment) "
+                            r"([a-zऀ-ॿ]+) (?:करना|करनी) है",raw)
+        if (action and action[1] not in {"बुक","book","move","cancel","reschedule","schedule","confirm",
+                                         "शेड्यूल","कैंसल","कैंसिल","कन्फर्म","कंफर्म","रद्द","चेक","check","बदल"}
+                and not steps.scheduling_fields(raw,None)):
+            return make(Act.CLARIFY,"unclear_visit_action",ambiguous=("action",))
+    # A recognizer-supplied name in a food question is not evidence
+    # of a scheduling request. Retain normal screening before clarifying.
+    if (not stage and not offered and not turn.late
+            and re.search(r"(?:^| )(?:dr|doctor|डॉ|डॉक्टर) ",raw)
+            and set(raw.split()) & {"meals","meal","eat","eating","food","खाना","खाने","भोजन","नाश्ता"}
+            and not set(raw.split()) & {"appointment","book","visit","schedule","slot","अपॉइंटमेंट","बुक","मिलना"}):
+        return make(Act.CLARIFY,"uncertain_subject",ambiguous=("subject",))
     if not offered and main.department_guide.directory_question(text,""):
         return make(Act.CLARIFY,"directory_help",ambiguous=("service",))
     if (tool in {"move","cancel"} and stage==tool and not turn.interrupted
@@ -210,6 +230,10 @@ def resolve(db,turn,version,state,stage):
         scope=public_route.current.get()
         if scope and scope[0].config.policy=="selective" and (brief:=public_dialogue.project(text,rows,version)):
             return make(Act.READ,"public_dialogue",brief=brief,reference=references.Request("fact",brief.topic))
+    # Project once, with the actual version. For an ineligible public
+    # chain the local guide still has the resolved subject.
+    if reference and reference.action=="place_followup":
+        return make(Act.READ,"call_history",reference=references.Request("guide",reference.topic))
     if (not proposal and stage=="phone" and not turn.interrupted and not tool
             and (fee:=workflow_dialogue.paused_fee(raw))):
         return make(Act.CLARIFY if fee=="unspecified" else Act.READ,"fee_pause",ambiguous=("fee",) if fee=="unspecified" else ())

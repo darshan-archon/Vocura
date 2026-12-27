@@ -69,8 +69,19 @@ class BothLanguages:
     the wrong patient.
     """
 
-    def __init__(self, listeners=()):
+    def __init__(self, listeners=(), directory=()):
         self.listeners, self.names = listeners, False
+        self.directory=tuple(directory)
+        self.prompt=False
+
+    def directory_prompt(self, active):
+        # Doctor names can displace unrelated words in open conversation.
+        # Only give ASR the published roster during an actual choice.
+        active=bool(active and self.directory and not self.names)
+        if active!=self.prompt:
+            for listener in self.listeners:
+                listener.update_options(keyterms=hospital_words(self.directory) if active else None)
+            self.prompt=active
 
     def set_language(self, code):
         pass
@@ -86,7 +97,7 @@ def speech(language, names=(), keys=None):
     """(recogniser, speech, voices, ears) for one call."""
     keys = sarvam_keys.in_order(keys or sarvam_keys.configured())
     listeners = [sarvam.STTRealtime(language="hi-IN", mode="codemix", model="saaras:v4", stream_type="fast", api_key=key,
-                                    keyterms=hospital_words(names), vad_min_silence_ms=300) for key in keys]
+                                    keyterms=None, vad_min_silence_ms=300) for key in keys]
     newer = [sarvam.TTS(target_language_code=language, model="bulbul:v4-flash", speaker=VOICES[language], api_key=key,
                         speech_sample_rate=SPEECH_RATE) for key in keys]
     earlier = [sarvam.TTS(target_language_code=language, model="bulbul:v3", speaker=EARLIER, api_key=key,
@@ -110,4 +121,4 @@ def speech(language, names=(), keys=None):
     voice = tts.FallbackAdapter([*newer, *earlier, spare], max_retry_per_tts=0)
     voice.line = spare_voice.Line(voice, [*newer, *earlier])
     voice.on("tts_availability_changed", lambda event: noted(event, event.tts))
-    return recogniser, voice, Voices(newer, earlier, spare), BothLanguages(listeners)
+    return recogniser, voice, Voices(newer, earlier, spare), BothLanguages(listeners,names)
