@@ -147,6 +147,10 @@ I could not hear clearly. | मुझे साफ़ सुनाई नही�
 I have requested urgent staff help. | मैंने स्टाफ को तुरंत मदद के लिए बुलाया है।
 I could not understand that. | मुझे समझ नहीं आया।
 Please repeat the whole request or say staff. | कृपया पूरी बात फिर से कहें या स्टाफ बोलें।
+I did not hear a clear answer. | मैंने साफ़ जवाब नहीं सुना।
+If someone needs urgent help, say emergency. | अगर किसी को तुरंत मदद चाहिए, तो इमरजेंसी कहिए।
+Thank you for calling. | कॉल करने के लिए धन्यवाद।
+Take care. | अपना ध्यान रखिए।
 How can I help you today? | आज मैं आपकी क्या मदद कर सकती हूँ?
 Please choose General medicine with Dr Rao or Eye clinic with Dr Shah. | कृपया डॉ राव के साथ जनरल मेडिसिन या डॉ शाह के साथ नेत्र क्लिनिक चुनें।
 There are no available slots for those preferences. | आपकी पसंद के अनुसार कोई समय उपलब्ध नहीं है।

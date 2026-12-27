@@ -18,6 +18,7 @@ x-v2s: &v2s
   V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
   V2S_DOCUMENTS: ${V2S_DOCUMENTS:-off}
   V2S_NATURAL_REPLIES: ${V2S_NATURAL_REPLIES:-0}
+  V2S_FEWER_FALSE_ALARMS: ${V2S_FEWER_FALSE_ALARMS:-0}
 services:
   backup:
     profiles: ["off"]   # no nightly dumps from a disposable stack
@@ -45,6 +46,9 @@ services:
       - ./tests:/tests:ro
       - ./tests/browser:/browser:ro
   hospital:
+    environment:   # the same simple login as on the staff desk. This page is open to this PC only
+      DESK_LOGIN: staff1
+      DESK_PASSWORD: vocura123
     networks: [default, edge]
     ports: !override
       - "127.0.0.1:9100:8100"

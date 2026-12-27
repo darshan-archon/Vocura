@@ -48,7 +48,10 @@ def vary(reply, previous, language):
     for question, others in OTHER_WORDS.items():
         for one, instead in ((question, others[language == "hi-IN"]), *((other, question) for other in others)):
             if reply.endswith(one) and previous.endswith(one):
-                return reply.removesuffix(one) + instead
+                start = reply.removesuffix(one)
+                if instead.startswith(("I can help with", "मैं अपॉइंटमेंट और")) and re.search(r"I can help with appointments|मैं अपॉइंटमेंट और अस्पताल", start):
+                    instead = "आपको क्या चाहिए?" if language == "hi-IN" else "What do you need?"  # said just before
+                return start + instead
     return reply
 
 
@@ -197,6 +200,19 @@ ALSO = (("consultation_fee", re.compile(r"\bhow much (?:will|would|does|do|is) (
 THING = re.compile(r"\b(?:is there|are there|do you (?:have|sell|offer|provide)|have you got|can i get) (?P<en>.+?)"
                    r"(?: (?:there|here|available|nearby|at the hospital|in the hospital|as well|too))*$|"
                    r"^(?:और |क्या |वहाँ |यहाँ |आपके यहाँ )*(?P<hi>.+?) (?:भी )?(?:है|हैं|मिलेगा|मिलेगी|मिलता है|मिलती है)(?: क्या)?$")
+
+
+# "..., where can they get a pass?", "and what should I bring?": a second question about the same page, which answers it itself.
+SAME_THING = frozenset("""and also so then where when what how which who whom is are do does can could should will would i we they it you to the a
+an in at for of on from there any much long get getting open opens close closes bring check ask need request know see pass price prices cost
+costs charge charges free time timing timings available availability bed beds go come speak talk take usually leave hospital another copy one again
+और क्या कहाँ कहां कब कैसे कितना कितनी कितने किससे कौन है हैं हूँ हूं होगा होगी होता हो तक से के की का को लिए साथ लाना जाना देना लेना उसे उसका उसकी उसके इसका
+मैं मुझे हम पूछूँ पूछूं पूछ पूछना बात करूँ करूं करना खुला खुलता खुलेगा रहता रहती बजे समय चार्ज पास मिलेगा मिलेगी चाहिए वह यह
+कोई अलग कमरा कपड़े बदलने स्वास्थ्य योजना कार्ड स्वीकार करता अस्पताल""".split())
+
+
+def same_thing(part):
+    return set(re.findall(r"[^\W\d_](?:[\w'\u0900-\u097f])*", part.lower())) <= SAME_THING
 
 
 def also(text):

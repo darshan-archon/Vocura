@@ -3,6 +3,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import doctor_choice
+import heard
 import main
 import speech_rules
 import triage
@@ -12,6 +13,10 @@ from test_reception_event import DOB
 
 
 class RealCallCase(DemoCase):
+    def finished(self):
+        """This call is over, and was some minutes ago: one test may make more calls than a real minute allows."""
+        self.db.execute("UPDATE calls SET opened_at=opened_at-interval '3 minutes', closed_at=now() WHERE id=%s", (self.call,))
+
     def offered(self):
         return self.one("SELECT clinic, offered FROM calls WHERE id=%s")
 
@@ -297,3 +302,134 @@ class ScriptedCallTests(RealCallCase):
             with self.subTest(text):
                 self.begin("hi-IN")
                 self.assertRegex(self.say(text), "मंजिल|फ्लोर")
+
+
+class NightCallTests(RealCallCase):
+    """The owner's calls in the night of 27 December 2026. The sentences are as the speech recognition wrote them; numbers,
+    names and dates are invented."""
+
+    # subject, words
+    QUESTIONS = """lost_property|I had lost my photo ID.
+luggage|Where can I hand over my stuff so that I cannot hold it?
+lab_hours|I would like to give my blood sample. Where is the sample collection counter?
+lab_hours|Where is the sample collection counter and when is it open?
+blood_bank|Where is the blood bunk?
+blood_bank|Where is the blood to pank?
+room_types|What types of rooms are available for admitted patients, where can I check the prices and bed availability?
+admission|What documents should I bring for a planned admission?
+baby_room|Is there a private room where I can feed and change my baby?
+attendant_stay|Can someone stay overnight with an admitted patient? Where can they get a pass?
+discharge|After the doctor approves discharge, how long does it usually take to leave the hospital?
+refunds|Where can I request a refund and what should I bring?
+duplicate_receipt|I lost my recipe, can I get another copy?
+duplicate_receipt|Where can I get my receipt?
+feedback|I want to make a complaint about the hospital service. Who can I speak to?
+feedback|I would like to give a feedback.
+online_consultation|Can I consult a doctor over a video call?
+queue|After checking, how will I know when it's my turn?
+help_desk|हेलपेस कहाँ है और कितने बजे तक खुला रहता है
+lost_property|मेरा कुछ सामान अस्पताल में खो गया
+luggage|क्या मैं अस्पताल में अपना छोटा बैग कहीं रख सकती हूँ
+baby_room|क्या बच्चे तोो बच्चे को दूध पिलाने के और उसके कपड़े बदलने के लिए कोई अलग कमरा है
+lab_hours|सपल देने का काउंटर कहा है और कब खुलता है
+imaging|एस र और अल्ट्रासाउंड कहा होते है
+attendant_stay|क्या बऱ्ती मरीज के साथ रात में कोई रुक सकता है
+refunds|मुझे रिफंड के लिए कहाँ जाना होगा और क्या साथ लाना होगा
+government_schemes|क्या आपका अस्पताल सरकारी और स्वास्थ्य योजना का कार्ड स्वीकार करता है
+records_copy|मुझे अपने मेडिकल रकॉर्ड की कॉपी चाहिए उसके लिए
+feedback|मुझे अस्पताल की सेवा के बारे में शिकायत करनी है
+online_consultation|क्या मैं डॉक्टर् से वीडियो कॉल पर परमारश ले सकती हूं
+queue|चेक इन करने के बाद मुझे कैसे पता चलेगा कि मेरी बारी कम है
+photography|क्या मैं वार्ड या क्लीनिक में फोटो या विडियो ले सकती हूँ"""
+
+    def passage(self, topic, hindi):
+        return self.db.execute("""SELECT passage FROM knowledge_sections WHERE fact_key=%s AND lang=%s AND status='approved_demo'
+            ORDER BY version DESC LIMIT 1""", (topic, "hi" if hindi else "en")).fetchone()[0]
+
+    def test_questions_get_their_own_page_and_nothing_else(self):
+        for intent in ("other", "book"):  # the small model called several of these a booking
+            with patch.object(main, "booking_intent", return_value=intent):
+                for line in self.QUESTIONS.split("\n"):
+                    topic, text = line.split("|")
+                    hindi = text[0] > "z"
+                    with self.subTest(text, intent=intent):
+                        self.begin("hi-IN" if hindi else "en-IN")
+                        self.assertEqual(self.say(text), self.passage(topic, hindi))
+                        self.finished()
+
+    def test_moving_a_visit_in_hindi_is_no_new_booking(self):
+        for text in ("मुझे अपना अप्पॉइंटमेंट बदलना है", "मुझे अपना अपॉइटमेंट बदलना है", "्पॉइंटमेंट बदलना है", "मेरा्ॉइंटमेंट बदलना था मुझे"):
+            with self.subTest(text), patch.object(main, "booking_intent", return_value="book"):
+                self.begin("hi-IN")
+                self.say(text)
+                self.assertEqual(self.one("SELECT purpose FROM hospital_sessions WHERE call_id=%s")[0], "reschedule")
+
+    def test_the_transcript_keeps_what_was_heard(self):
+        self.begin("hi-IN")
+        self.say("मुझे अपना अप्पॉइंटमेंट बदलना है")
+        self.assertEqual(self.one("SELECT said FROM turns WHERE call_id=%s")[0], "मुझे अपना अप्पॉइंटमेंट बदलना है")
+
+    def test_a_misheard_department(self):
+        for text, doctor in (("हड्डे रोग विभाग", "Vikram"), ("अड्डी रोग हु बाग", "Vikram"), ("ह्डी रोग विभाग", "Vikram"), ("नेत्र रोग विभाग", "Neha")):
+            # the small model took one of these for an illness and called staff
+            with self.subTest(text), patch.object(main, "booking_intent", return_value="staff"):
+                self.assertIsNotNone(heard.department(text))
+        for text in ("हृदय रोग विभाग", "दिल का रोग", "मुझे रोग है", "गुर्दा रोग विभाग", "स्त्री रोग विभाग", "सीने में दर्द", "हड्डी टूट गई"):
+            self.assertIsNone(heard.department(text), text)
+
+    def test_two_questions_at_the_phone_number_put_the_booking_aside(self):
+        self.begin()
+        self.say("I need an eye appointment")
+        first = self.say("Where is the blood bank?")
+        self.assertIn("Block C", first)
+        self.assertIn("mobile number", first)
+        second = self.say("Can I get a copy of my medical records?")
+        self.assertIn("records office", second)
+        self.assertNotIn("mobile number", second)
+        self.assertIn("put the booking aside", second)
+        self.assertNotIn("mobile number", self.say("Is smoking allowed anywhere?"))
+        self.assertIn("mobile number", self.say("Book an appointment"))
+        self.assertEqual(self.made(), [])
+
+    def test_one_question_and_then_the_number(self):
+        self.begin()
+        self.say("I need an eye appointment")
+        self.say("Where is the blood bank?")
+        self.assertIn("Is that right?", self.say(" ".join(self.phone)))
+
+    def test_a_sentence_cut_in_two(self):
+        for language, first, second, topic in (
+                ("hi-IN", "मुझे अस्पताल की सेवा के बारे में", "शिकायत करनी है मैं किससे बात करूँ", "feedback"),
+                ("hi-IN", "क्या मैं अस्पताल में अपना छोटा", "बैग कहीं रख सकती हूँ", "luggage"),
+                ("en-IN", "Where can I hand over my", "valuables", "luggage")):
+            with self.subTest(first):
+                self.begin(language)
+                self.say(first)
+                self.assertIn(self.passage(topic, language == "hi-IN"), self.say(second, interrupted=True))
+
+    def test_it_is_the_page_just_read(self):
+        self.begin("hi-IN")
+        self.say("क्या आप घर से ब्लड सैमपल लेते हैं")
+        self.assertIn("150", self.say("उसका समय और चार्ज क्या है"))
+
+    def test_a_warning_is_never_put_right(self):
+        for text in ("मेरा अप्पॉइंटमेंट है लेकिन सीने में दर्द है", "सांस नहीं आ रही अप्पॉइंटमेंट", "Where is the blood bunk, I can't breathe"):
+            with self.subTest(text):
+                self.begin("hi-IN" if text[0] > "z" else "en-IN")
+                self.assertIn("112", self.say(text))
+
+    def test_a_no_after_the_booking_ends_politely(self):
+        self.eyes()
+        self.say("the earliest")
+        self.say("yes confirm")
+        self.assertEqual(len(self.made()), 1)
+        self.say("thank you")
+        self.assertEqual(self.say("no"), "Thank you for calling. Take care.")
+        self.assertEqual(len(self.made()), 1)
+
+    def test_the_first_time_in_hindi_reads_the_offer_again(self):
+        self.eyes()
+        self.say("the earliest")
+        self.assertIn("The offered time is", self.say("पहला समय पर स्लॉट है बुक कर"))
+        self.assertEqual(self.made(), [])
+        self.assertTrue(self.offered()[1])

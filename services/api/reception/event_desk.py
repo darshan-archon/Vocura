@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from psycopg.types.json import Jsonb
 
 from reception import (answer, context_builder, event_call, events, interpret, memory_manager, orchestrator, planner, proxy, recovery, reducer,
-                       response_builder, tool_gateway)
+                       response_builder, tool_gateway, wordings)
 
 # The checks behind a proposal that send the caller back to the identity questions.
 UNVERIFIED = frozenset({"verification_required", "subject_unverified", "identity_disputed"})
@@ -23,6 +23,7 @@ SAID_LATER = re.compile(
     r"\b(?:call (?:me|you|back)|(?<!can )(?<!could )(?<!may )(?:i|we)(?:'ll| will| shall)?(?: \w+)? (?:tell|ask|decide|think|phone|call|come|arrive|check)|"
     r"should (?:i|we|she|he) (?:come|arrive)|let me (?:tell|ask|think|check|decide)|"
     r"bata(?:u|oo|o?ung|enge|yenge|ti|ta)\w*|pu?o?u?ch\w*|soch\w*|aa(?:u|oo|o?ung|enge|yenge)\w*)\b|बताऊ|बताएंगे|बताएँगे|बताती|बताता|पूछ|सोच|आऊ|आए|आना")
+BOOKS = re.compile(r"\b(?:book|appointment|schedule)\b|अपॉइंटमेंट|बुक", re.I)
 MONTHS_HI = "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split()
 DAYS_HI = "सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार".split()
 
@@ -119,11 +120,16 @@ class EventTurn:
             return reply
         return " ".join([*self.beside(), reply])
 
+    def subjects(self, raw):
+        """The guide pages that these words ask for. Natural replies also read wordings that no pattern knows."""
+        known = self.desk.mentions(raw)
+        return wordings.better(raw, known) if self.natural else known
+
     def beside(self):
         """What our own sources say about the questions asked in the same turn as a request."""
         answers, outcomes = [], {}
         for part in planner.parts(self.turn.text):
-            topics = self.desk.mentions(part)
+            topics = self.subjects(part)
             if topics == ["parking"] and self.desk.unsupported(part, topics):  # where it is, and what we do not know
                 found, _ = self.desk.answer(self.db, self.turn, self.language, topics, "parking")
                 found, how = [*found, self.desk.PARKING_COST if self.desk.asks_cost(part) else response_builder.PLAIN[self.language]], {
@@ -688,9 +694,16 @@ class EventTurn:
 
     def converse(self, raw, question, offered, previous):
         """The reply to screened words that no rule could read. The plan only names what they mean and what they ask."""
-        known = self.desk.mentions(raw) or planner.also(self.turn.text)
-        asked = planner.parts(self.turn.text)
-        if len(known) == 1 and len(asked) < 2:
+        text, known, asked = self.turn.text, self.subjects(raw) or planner.also(self.turn.text), planner.parts(self.turn.text)
+        if self.natural and question in ("start", "offer") and (first := self.desk.unfinished(self.db, self.turn)):
+            if both := self.subjects(f"{first} {raw}"):  # "I want to ... make a complaint"
+                known, asked, raw = both, [], f"{first} {raw}"
+        if self.natural and (not known or known == ["documents"]) and (
+                same := self.desk.same_subject(self.db, self.call, raw, question == "start")):
+            known, asked = same, []
+        if self.natural and known and not self.unread(asked, known):
+            plan = planner.Plan("none", tuple(known))
+        elif len(known) == 1 and len(asked) < 2:
             plan = planner.Plan("none", tuple(known))
         elif not known and planner.SEX.fullmatch(self.turn.text.lower().strip(" .,?!")):
             plan = planner.Plan("none")
@@ -704,7 +717,10 @@ class EventTurn:
             if plan == planner.Plan("none") and answer.asks(self.turn.text):
                 # A question that no subject answers: the caller hears that it is not known, and what the desk can do.
                 asked, plan = asked or [self.turn.text], planner.Plan("help" if question == "start" else "none")
-            plan = plan or self.plan(question, asking)
+            if plan is None and (plan := self.plan(question, asking)) and self.natural and plan.topics:
+                likely = self.desk.likely(self.db, self.language, raw, plan.topics)
+                plan = planner.Plan("help" if not likely and question == "start" and plan.meaning == "none" else plan.meaning, likely)
+                asked = asked or ([] if likely else [text])
         failed = plan is None
         if failed:
             plan = planner.Plan("none" if known or asked else "unclear", tuple(known))
@@ -718,6 +734,16 @@ class EventTurn:
         if missing := self.missing(meaning, asked, known, topics):
             answers.append(missing)
             outcomes["other"] = "not_known"
+        guide_question = self.natural and question == "phone" and (bool(topics) or answer.asks(text))
+        if guide_question and self.desk.asked_before(self.db, self.call):
+            # Two questions about the hospital instead of a number: the caller wants answers, not a visit. The desk stops asking.
+            self.desk.close_identity(self.db, self.call)
+            self.desk.note(topics=topics, mode="public", author="guide", plan=[meaning, question], outcomes=outcomes)
+            return " ".join([*(answers or [response_builder.PLAIN[self.language]]), self.pick(
+                "I have put the booking aside. Say book an appointment when you want to go on.",
+                "मैंने बुकिंग अभी रोक दी है। जब आगे बढ़ना हो, तो कहिए अपॉइंटमेंट बुक करना है।")])
+        if guide_question:
+            self.desk.note(guide_question=True)
         again = self.desk.last_plan(self.db, self.call) == [meaning, question]
         line, tail, mode = self.move(meaning, supported, question, offered, previous, again, bool(answers))
         if meaning not in ("none", "unclear"):
@@ -778,9 +804,21 @@ class EventTurn:
         context = context_builder.build(self.db, self.call, self.memory, recovery.load(self.db, self.call), self.language)
         return self.desk.plan(self.db, self.turn, question, asking, context)
 
+    def unread(self, asked, known):
+        """The questions of this turn that no known subject covers."""
+        left = [part for part in asked if not self.subjects(part)]
+        if not self.natural or not known:
+            return left
+        if len(known) == 1 and wordings.pages(self.turn.text) == known:
+            return []  # the whole sentence is one question
+        pieces = [piece for piece in planner.SPLIT.split(self.turn.text.lower()) if piece]
+        if len(known) == 1 and len(pieces) > 1 and not any(self.subjects(piece) for piece in pieces):
+            return []  # one question with an "and" in it: only the whole sentence names its subject
+        return [part for part in left if not planner.same_thing(part)]
+
     def missing(self, meaning, asked, known, topics):
         """What was asked and nothing here can answer. Said once, in the caller's own words where they are plain."""
-        unread = [part for part in asked if not self.desk.mentions(part)]
+        unread = self.unread(asked, known)
         silent = len(unread) - len(set(topics) - set(known))
         if silent <= (meaning not in ("none", "help")):  # another meaning is itself the answer to one of them
             return ""
@@ -1028,6 +1066,12 @@ def listen(db, turn, language, at, desk, own_answer):
         proposals = _natural(turn, before, proposals)
     if desk.identity(db, turn.call_id)[0] in ("dob", "new_dob") and extract.birthday_like(turn.text):
         proposals = [p for p in proposals if p.get("key") != "day"]
+    if natural and answer.asks(turn.text) and (service := set(wordings.better(turn.text, desk.mentions(turn.text))) & desk.SERVICES):
+        kinds = {p["kind"] for p in proposals}
+        if "prefer" not in kinds and (service == {"online_consultation"} or not BOOKS.search(turn.text)):
+            proposals = [p for p in proposals if p["kind"] not in ("start", "reference")]  # a question about the hospital starts no visit
+    elif natural and "records_copy" in wordings.better(turn.text, desk.mentions(turn.text)):
+        proposals = [p for p in proposals if p["kind"] != "reference"]  # "उसके लिए" is the copy, not a person
     memory, effects = memory_manager.merge(before, order, proposals)
     if len(owners) > 1:
         effects = [*effects, {"kind": "clarify", "options": owners}]

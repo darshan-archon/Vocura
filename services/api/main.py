@@ -38,6 +38,7 @@ import limits
 import resume
 import retention
 from reception import control_stream, event_call, event_desk, orchestrator, outgoing, planner  # refuses to start on an unknown V2S_ENGINE
+from reception import answer as guide_answer, wordings
 from reception.model_router import Policy
 from redact import redact
 from returning import spoken
@@ -81,6 +82,8 @@ from visits import update_visit, close_callback, migrate_callbacks, callback_sum
 from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, screening_text, wants_a_person, without_refused_staff
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
+import fewer_alarms
+import heard
 from hindi import UNRESOLVED_MOVE, VALUES as HINDI_NAMES, clean, localize, normalize_turn, unclear_schedule
 from speech_rules import BROKEN_SPEECH, needs_a_person, review_only
 from active_calls import active_calls
@@ -1438,10 +1441,32 @@ def free_speech(db, turn, text, ctx, words, raw, intent, previous):
     return None
 
 
+def without_alarm(db, turn, offered, event, language, previous):
+    """The reply to one of the two sentences of fewer_alarms.py, or None: then every usual rule reads the turn."""
+    topics = fewer_alarms.about_the_place(turn.text)
+    unclear = offered and fewer_alarms.UNHEARD not in previous and fewer_alarms.unclear_confirm(turn.text)
+    if not (topics or unclear) or not fewer_alarms.calm(db, turn):
+        return None
+    if unclear:
+        return fewer_alarms.UNHEARD + " " + conversation.repeat_selection(db, turn.call_id, offered)
+    topics = list(dict.fromkeys([*topics[:-1], *(t for t in dialogue_tools.mentions(turn.text) if "public_holidays" not in topics),
+                                 fewer_alarms.TOPIC]))[-3:]
+    answers = dialogue_tools.read(db, turn, language, topics)
+    if dialogue_tools.knowledge.ABSTAIN in answers:
+        return None
+    dialogue_state.aside(*topics, mode="public", author="guide")
+    going_on = (conversation.repeat_selection(db, turn.call_id, offered) if offered else event and event.carry_on()
+                or EVENT_DESK.question(db, turn.call_id))
+    return " ".join(filter(None, [*answers, going_on]))
+
+
 def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False, continuing=False):
     event = None if continuing else event_call.current()
     if not paused and (rest := without_refused_staff(surface(turn.text))):
         turn = turn.model_copy(update={"text": rest})
+    if (fewer_alarms.ON and not paused and not hearing_check and not continuing
+            and (quiet := without_alarm(db, turn, offered, event, language, previous))):
+        return quiet
     words = normalize_turn(turn.text)
     # The model groups clinical concerns and emergencies under "staff".
     # These whole-utterance cases cannot on their own justify an urgent page.
@@ -1895,6 +1920,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         return request_handoff(db, turn.call_id, "Urgency or distress")
     if paused:
         return handoff_recovery.answer_while_waiting(db, turn, language)
+    if (event and event.natural and not offered and previous.endswith(("Is there anything else I can help with?", "Thank you for calling. Take care."))
+            and conversation.ALL_DONE.fullmatch(natural.spelling(raw))):
+        return "Thank you for calling. Take care."
+    if (event and event.natural and intent == "book" and not offered and "start" not in event.said
+            and not hospital_desk.purpose_of(words) and (guide_answer.asks(turn.text) or not event_desk.BOOKS.search(turn.text))
+            and set(wordings.better(raw, dialogue_tools.mentions(raw))) & dialogue_tools.SERVICES):
+        intent = "facility"  # "can I consult a doctor over a video call?" asks for a page of the guide, not for a visit
     if (event and screened and turn.bilingual and not turn.typed
             and (target := planner.wanted_language(surface(turn.text)))):
         return switch_language(db, turn, target, offered, previous)
@@ -1902,6 +1934,15 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         answer = event.respond(words, offered, answers_open_question(db, turn, words, offered))
         if answer is None and ctx and not event.unmet:
             question = event.natural and (screened or intent == "facility") and open_question(turn, ctx, words, raw, intent)
+            if (not question and event.natural and screened and intent == "other" and not offered and not ctx.active
+                    and (first := EVENT_DESK.unfinished(db, turn)) and wordings.better(f"{first} {raw}", dialogue_tools.mentions(f"{first} {raw}"))):
+                question = "start"  # "where can I hand over my ..." "valuables"
+            if (not question and event.natural and screened and intent in ("other", "facility") and not offered and not ctx.active
+                    and EVENT_DESK.same_subject(db, turn.call_id, surface(turn.text), True)):
+                question = "start"  # "help desk", and then only "where is it"
+            if (not question and event.natural and screened and not offered and not ctx.active
+                    and set(wordings.better(raw, dialogue_tools.mentions(raw))) & {"duplicate_receipt", "refunds"}):
+                question = "start"  # "I lost the receipt for my bill" is no question about what the bill comes to
             if question:
                 answer = event.converse(surface(turn.text), question, offered, previous)
             elif screened:
@@ -2210,7 +2251,7 @@ def open_question(turn, ctx, words, raw, intent):
         return None
     if desk_dialogue.PRIVATE.search(raw) and desk_dialogue.OBJECT.search(raw):  # a refusal never waits for a model
         return None
-    if intent == "facility" and not dialogue_tools.mentions(raw):
+    if intent == "facility" and not wordings.better(raw, dialogue_tools.mentions(raw)):
         return None
     if ctx.active:
         return ctx.field if desk_dialogue.is_aside(ctx, words, turn.text) else None
@@ -2286,6 +2327,7 @@ class EVENT_DESK:
     say_again = staticmethod(hospital_desk.say_again)
     catalogue = staticmethod(doctor_choice.catalogue)
     mentions = staticmethod(dialogue_tools.mentions)
+    SERVICES = dialogue_tools.SERVICES
     unsupported = staticmethod(dialogue_tools.unsupported)
     asks_cost = staticmethod(dialogue_tools.COST.search)
     note = staticmethod(dialogue_state.record)
@@ -2349,6 +2391,33 @@ class EVENT_DESK:
         parts = dialogue_tools.read(db, turn, language, topics)
         missing = dialogue_state.snapshot().get("open", [])
         return parts, {topic: "not_known" if topic in missing else "answered" for topic in topics}
+
+    @staticmethod
+    def unfinished(db, turn):
+        """What the caller had said when a pause cut the sentence in two, if the first half got no real answer. Else ""."""
+        row = db.execute("""SELECT said, dialogue FROM turns WHERE call_id=%s AND at>now()-interval '25 seconds'
+            ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
+        if not row or not turn.interrupted or not row[0] or (row[1] or {}).get("sources"):
+            return ""
+        return heard.repair(row[0])
+
+    @staticmethod
+    def same_subject(db, call, raw, free=False):
+        """The subject just read out, for "where is it?" and "and what does it cost?". free: no other question is open."""
+        last = next(iter(dialogue_state.recent(db, call)), {})
+        if not last.get("sources") or not (dialogue_tools.RELATED_TO_LAST.fullmatch(raw) or free and wordings.follows(raw)):
+            return []
+        return [topic for topic in last.get("topics", []) if topic in dialogue_tools.PUBLIC][:1]
+
+    @staticmethod
+    def likely(db, language, raw, topics):
+        """Of the pages the small local model picked, those that share a word with the question. It picks others too easily."""
+        return tuple(topic for topic in topics if topic in dialogue_tools.index(db, language, raw, []))
+
+    @staticmethod
+    def asked_before(db, call):
+        """Was the turn before this one also a question to the guide, at the same identity question?"""
+        return bool(next(iter(dialogue_state.recent(db, call)), {}).get("guide_question"))
 
     @staticmethod
     def why(db, call, previous):
@@ -2567,6 +2636,21 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
     return controls, recovering is not None and (latest != recovering or (paused and not triage))
 
 
+def clear_words(db, turn, previous):
+    """This turn with the words that the speech recognition wrote wrong put right, for a natural event call. A warning in the
+    original words is never touched, and the transcript keeps what was heard."""
+    if turn.typed or event_call.pinned(db, turn.call_id) != ("event", True):
+        return turn
+    if (said := normalize_turn(turn.text)) == "urgent" or uncertain_warning(turn.text) or handoff_reason(
+            said) == "Urgency or distress" or DISTRESS.search(DENIAL.sub(" ", said)):
+        return turn
+    text = (previous.endswith(choose_department(db)) and heard.department(turn.text)) or heard.repair(turn.text)
+    offered, under_way = db.execute("""SELECT offered IS NOT NULL, EXISTS(SELECT 1 FROM hospital_sessions WHERE call_id=c.id AND stage<>'done')
+        FROM calls c WHERE id=%s""", (turn.call_id,)).fetchone()
+    text = heard.plain(text, offered, not (offered or under_way))
+    return turn if text == turn.text else turn.model_copy(update={"text": text})
+
+
 def locked_turn(db, turn, state, started, fingerprint, other_screen, finishing):
     token, event = dialogue_state.begin(turn.interrupted), event_call.begin(None)
     try:
@@ -2650,6 +2734,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             if target and target != state[2] and not conversation.language_request(surface(turn.text)):
                 db.execute("UPDATE calls SET language=%s WHERE id=%s", (target, turn.call_id))
                 state = (*state[:2], target)
+        original, turn = turn, clear_words(db, turn, previous)
         # Keep the question context from before this answer advanced the
         # workflow. Retry wording and intervening asides can omit the field.
         stage = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s",(turn.call_id,)).fetchone()
@@ -2667,6 +2752,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         rest = emergency and (one_word.answer(turn.text) or ("", ""))[1]
         event = event_desk.listen(db, turn.model_copy(update={"text": rest}) if rest else turn, state[2], received, EVENT_DESK,
                                   own_answer=lambda: emergency and not rest or bool(
+            fewer_alarms.ON and fewer_alarms.about_the_place(turn.text)) or bool(
             stage and stage[0] in desk_dialogue.FIELDS
             and answers_open_question(db, turn, normalize_turn(turn.text), None)))
         if event:
@@ -2685,7 +2771,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at,dialogue,first_event,last_event,stored_in)
             VALUES (%s,%s,%s,%s,(SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s,%s,%s,
             (SELECT coalesce(max(seq),0) FROM call_events WHERE call_id=%s),now())""",
-            (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, privacy_prompt),
+            (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(original.text, privacy_prompt),
              model_memory.decided.get(),round((time.monotonic()-started)*1000),received,
              Jsonb(dialogue_state.snapshot()),first_event,turn.call_id))
         tracing.save(db, turn.call_id, turn.turn_id, ms=round((time.monotonic() - started) * 1000),

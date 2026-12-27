@@ -131,6 +131,10 @@ CONTACT = re.compile(
     r"hi|hey|namaste|नमस्ते|are you there|can you hear me|are you listening|"
     r"i am fine|i'm fine|i am fine thanks|i am fine thank you|main theek hoon|मैं ठीक हूँ|"
     r"aap sun rahe ho|sunai de raha hai|क्या आप सुन रहे हैं|आप सुन रहे हैं|आवाज आ रही है)")
+# "Is there anything else?" Only a whole sentence that says no and nothing more. Spelled as natural.spelling writes it.
+ALL_DONE = re.compile(r"(?:no|nope|nahi|nahin|नहीं|नही|जी नहीं)(?: (?:thanks|thank you|धन्यवाद|शुक्रिया))?|"
+                      r"(?:(?:no|nahi|नहीं) )?(?:that s all|that's all|that is all|nothing else|i am done|i'm done|bas(?: itna hi)?|"
+                      r"(?:बस|सब) (?:इतना ही|हो (?:चुका|गया)(?: है)?)|बस|और कुछ नहीं)(?: (?:thanks|thank you|धन्यवाद))?")
 THANKS = re.compile(r"(?:thanks|thank you|thanks a lot|thank you so much|धन्यवाद|शुक्रिया|shukriya|थैंक ?यू(?: सो मच)?)(?: bye| goodbye)?")
 ALREADY = re.compile(
     r"(?:(?:but )?(?:i|i have|i've) (?:already |just )(?:told you|gave you|given you|said|answered)(?: that| this| it| my (?:number|name|date of birth))?|"

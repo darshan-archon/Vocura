@@ -279,7 +279,7 @@ AFFIRM_HINDI = re.compile(spelling(
     r"|(?:बुक|कन्फर्म|कंफर्म|पक्का) (?:कर दो|कर दीजिए|कर दीजिये|करें|कीजिए|करिए|कर दें)|(?:ठीक है|हां) (?:कर दो|कर दीजिए)"
     r"|(?:ji )?haa?n(?: ji)? (?:pakka|confirm|book) (?:kar do|kar dijiye|kar den|karein|karo|kijiye)"))
 ORDINAL = [
-    re.compile(r"(?:the |option |number )?(?:first|1st|one|1)(?: one| option| slot| time)?(?: please)?|पहला(?: वाला)?(?: विकल्प)?"),
+    re.compile(r"(?:the |option |number )?(?:first|1st|one|1)(?: one| option| slot| time)?(?: please)?|पहला(?: वाला)?(?: विकल्प)?|(?:पहला|पहले वाला) (?:समय|स्लॉट|टाइम)(?: (?:पर|स्लॉट|है|ही))*(?: बुक(?: (?:कर|करो|करें|कर दो|कर दीजिए))?)?"),
     re.compile(r"(?:the |option |number )?(?:second|2nd|two|2)(?: one| option| slot| time)?(?: please)?|दूसरा(?: वाला)?(?: विकल्प)?"),
     re.compile(r"(?:the |option |number )?(?:third|3rd|three|3)(?: one| option| slot| time)?(?: please)?|तीसरा(?: वाला)?(?: विकल्प)?"),
 ]

@@ -51,3 +51,7 @@ Write a better sentence in the last column, or leave it empty if it is good. The
 | 28 | Outpatient clinics are closed on national holidays. The pharmacy and emergency care stay open. | राष्ट्रीय छुट्टियों पर ओपीडी क्लिनिक बंद रहते हैं। फार्मेसी और आपातकालीन सेवा खुली रहती है। | |
 | 29 | Smoking and tobacco are not allowed anywhere on the hospital grounds. | अस्पताल परिसर में कहीं भी धूम्रपान या तंबाकू की अनुमति नहीं है। | |
 | 30 | Please do not take photos or videos in clinics or wards. It protects the privacy of other patients. | कृपया क्लिनिक या वार्ड में फोटो या वीडियो न लें। इससे दूसरे मरीज़ों की निजता सुरक्षित रहती है। | |
+| 31 | The emergency department is on the ground floor of Block A and is open 24 hours, every day. If someone needs urgent help now, call 112 or say emergency. | इमरजेंसी विभाग ब्लॉक ए के ग्राउंड फ्लोर पर है और हर दिन 24 घंटे खुला रहता है। अगर किसी को अभी तुरंत मदद चाहिए, तो 112 पर कॉल करें या इमरजेंसी कहिए। | |
+| 32 | I did not hear a clear answer. If someone needs urgent help, say emergency. | मैंने साफ़ जवाब नहीं सुना। अगर किसी को तुरंत मदद चाहिए, तो इमरजेंसी कहिए। | |
+| 33 | Thank you for calling. Take care. | कॉल करने के लिए धन्यवाद। अपना ध्यान रखिए। | |
+| 34 | I have put the booking aside. Say book an appointment when you want to go on. | मैंने बुकिंग अभी रोक दी है। जब आगे बढ़ना हो, तो कहिए अपॉइंटमेंट बुक करना है। | |

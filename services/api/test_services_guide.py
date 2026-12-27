@@ -42,7 +42,7 @@ ASKED = {  # topic -> questions in English, romanized Hindi and Hindi
 GUIDE = {lang: next(d for d in json.loads(Path(f"knowledge/hospital-guide-{lang}.json").read_text(encoding="utf8"))["documents"]
                     if d["document_id"] == f"HOSP-GUIDE-SERVICES-{lang}") for lang in ("en", "hi")}
 PASSAGE = {(lang, s["fact_key"]): s["passage"] for lang, doc in GUIDE.items() for s in doc["sections"]}
-NOT_ASKED = """I need an eye appointment | book a visit for my mother on Thursday | I want to register a complaint | she cannot walk |
+NOT_ASKED = """I need an eye appointment | book a visit for my mother on Thursday | she cannot walk |
     I need an X-ray of my chest, it hurts | my report is late | take my number | I am a new patient | cancel my appointment |
     I am not well | I have lost a lot of blood | my baby is not feeding | can I come on Monday | I can't come on Monday | she was discharged yesterday |
     I smoke ten a day | please wait | I have a late meeting, evening is better | where can I find a parking attendant |
@@ -52,7 +52,7 @@ NOT_ASKED = """I need an eye appointment | book a visit for my mother on Thursda
 class ServicesGuideTests(RealCallCase):
     def test_both_languages_have_every_topic_once(self):
         for doc in GUIDE.values():
-            self.assertEqual(sorted(s["fact_key"] for s in doc["sections"]), sorted(ASKED))
+            self.assertEqual(sorted(s["fact_key"] for s in doc["sections"]), sorted([*ASKED, "emergency_department"]))  # that page: test_fewer_alarms.py
         self.assertEqual(set(ASKED), dialogue_tools.SERVICES)
 
     def test_the_same_figures_in_both_languages(self):

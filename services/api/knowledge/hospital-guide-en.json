@@ -280,7 +280,7 @@
     {
       "document_id": "HOSP-GUIDE-SERVICES-en",
       "title": "Hospital Guide: Services and Everyday Questions",
-      "version": 1,
+      "version": 2,
       "status": "approved_demo",
       "lang": "en",
       "category": "visit",
@@ -467,6 +467,12 @@
           "fact_key": "photography",
           "search_terms": "photo photography video camera record फोटो वीडियो कैमरा",
           "passage": "Please do not take photos or videos in clinics or wards. It protects the privacy of other patients."
+        },
+        {
+          "heading": "Emergency department",
+          "fact_key": "emergency_department",
+          "search_terms": "emergency department ward room casualty hours open location floor",
+          "passage": "The emergency department is on the ground floor of Block A and is open 24 hours, every day. If someone needs urgent help now, call 112 or say emergency."
         }
       ]
     }

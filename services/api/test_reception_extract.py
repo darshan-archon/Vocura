@@ -278,15 +278,16 @@ PHRASES = [
         kya appointment lena zaroori hai |
         stop, I changed my mind about Thursday | my mother and I both need appointments"""),
     ([{"kind": "detour", "goal": "information"}], """
-        if I cancel my appointment will I get a refund | can I walk in without an appointment"""),  # the guide answers these
+        if I cancel my appointment will I get a refund | can I walk in without an appointment | the general ward |
+        register complaint | I want to register a complaint"""),  # the guide answers these
     ([], """
         my mother told me to call | my son is a doctor | I'm calling from my mother's phone | my sister works there |
         my father passed away | my mother's phone number is different | she is my daughter | I am her son |
         I am the patient's son | I read a book | the book is on the table | can I bring a book | pain in the morning |
         it hurts after five minutes | either is fine | after one more question | after ten minutes |
-        general question | in general I am free | the general ward | skin is itchy | keep an eye on it | I see |
-        good night | have a good evening | who is she | is she available | her name is Asha | register complaint |
-        I want to register a complaint | is registration free | I am already registered | back to my mother |
+        general question | in general I am free | skin is itchy | keep an eye on it | I see |
+        good night | have a good evening | who is she | is she available | her name is Asha |
+        is registration free | I am already registered | back to my mother |
         go back | yes | yes confirm | check | mere bhai ne bola tha | nana karte | uska number yeh hai |
         wo to theek hai | usko mat batana | kitne baje dikhana hai | doctor ko dikhana zaroori hai kya |
         do ghante ke baad | ek ke baad ek | ek ghante ke baad | khana khane ke baad | वो ठीक है | उसे मत बताना |

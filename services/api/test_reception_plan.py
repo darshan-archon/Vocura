@@ -64,7 +64,7 @@ class PlanCase(EventCase):
 
 class MeaningTests(PlanCase):
     def test_topics_are_those_the_desk_can_read(self):
-        self.assertEqual(set(planner.TOPICS), dialogue_tools.PUBLIC - dialogue_tools.SERVICES - {"facilities"})
+        self.assertEqual(set(planner.TOPICS), dialogue_tools.PUBLIC - dialogue_tools.SERVICES - {"facilities", "emergency_department"})  # that page is for fewer_alarms.py only
 
     def test_each_meaning_at_an_identity_question(self):
         for stage, words, meaning, want in (

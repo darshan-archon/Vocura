@@ -1,0 +1,1369 @@
+{
+"about": "Invented wordings, written on 27 December 2026 to tune reception/wordings.py. Not an independent test set.",
+"pages": [
+[
+"lost_property",
+"I left my umbrella here yesterday"
+],
+[
+"lost_property",
+"I think I forgot my phone in the waiting room"
+],
+[
+"lost_property",
+"Someone's bag is missing, where do I ask?"
+],
+[
+"lost_property",
+"मेरा पर्स अस्पताल में छूट गया"
+],
+[
+"lost_property",
+"मेरा फ़ोन वहीं रह गया, कहाँ मिलेगा"
+],
+[
+"lost_property",
+"mera chashma hospital mein kho gaya"
+],
+[
+"lost_property",
+"mera bag wahan reh gaya tha"
+],
+[
+"luggage",
+"Can I leave my suitcase somewhere?"
+],
+[
+"luggage",
+"Do you have lockers?"
+],
+[
+"luggage",
+"Is there a cloakroom?"
+],
+[
+"luggage",
+"सामान रखने की जगह है क्या"
+],
+[
+"luggage",
+"kya main apna bag kahin rakh sakta hoon"
+],
+[
+"phone_charging",
+"My phone battery is low, can I charge it?"
+],
+[
+"phone_charging",
+"मोबाइल चार्ज कहाँ कर सकते हैं"
+],
+[
+"phone_charging",
+"phone charge karne ki jagah hai kya"
+],
+[
+"baby_room",
+"Where can I breastfeed my baby?"
+],
+[
+"baby_room",
+"Is there a place to change a nappy?"
+],
+[
+"baby_room",
+"बच्चे का डायपर कहाँ बदल सकते हैं"
+],
+[
+"baby_room",
+"baby ko doodh pilane ke liye room hai kya"
+],
+[
+"lab_hours",
+"What time does the lab open?"
+],
+[
+"lab_hours",
+"Where do I give a urine sample?"
+],
+[
+"lab_hours",
+"Is the lab open on Sunday?"
+],
+[
+"lab_hours",
+"लैब कितने बजे खुलती है"
+],
+[
+"lab_hours",
+"खून की जाँच कहाँ होती है"
+],
+[
+"lab_hours",
+"blood test kahan hota hai"
+],
+[
+"lab_hours",
+"lab kab tak khuli rehti hai"
+],
+[
+"home_collection",
+"Can someone come home to take my blood sample?"
+],
+[
+"home_collection",
+"Do you collect samples from home?"
+],
+[
+"home_collection",
+"क्या घर पर सैंपल लेने कोई आता है"
+],
+[
+"home_collection",
+"ghar se blood sample le jaate ho kya"
+],
+[
+"imaging",
+"Where can I get an x-ray done?"
+],
+[
+"imaging",
+"What time is ultrasound open?"
+],
+[
+"imaging",
+"Where is the sonography room?"
+],
+[
+"imaging",
+"एक्सरे कहाँ होता है"
+],
+[
+"imaging",
+"सोनोग्राफी का समय क्या है"
+],
+[
+"imaging",
+"x ray kahan hota hai"
+],
+[
+"blood_bank",
+"Where can I donate blood?"
+],
+[
+"blood_bank",
+"What are the blood bank timings?"
+],
+[
+"blood_bank",
+"मुझे रक्तदान करना है"
+],
+[
+"blood_bank",
+"ब्लड बैंक कहाँ है"
+],
+[
+"blood_bank",
+"blood donate karna hai kahan jaun"
+],
+[
+"vaccination",
+"Where can my child get vaccinated?"
+],
+[
+"vaccination",
+"Do you give flu shots?"
+],
+[
+"vaccination",
+"What time is the vaccination clinic open?"
+],
+[
+"vaccination",
+"बच्चे का टीका कहाँ लगता है"
+],
+[
+"vaccination",
+"tika lagwana hai kahan jaana hoga"
+],
+[
+"health_checkup",
+"Do you have a full body checkup package?"
+],
+[
+"health_checkup",
+"How much is a health package?"
+],
+[
+"health_checkup",
+"हेल्थ चेकअप पैकेज की जानकारी चाहिए"
+],
+[
+"health_checkup",
+"full body checkup ka package hai kya"
+],
+[
+"room_types",
+"How much does a private room cost?"
+],
+[
+"room_types",
+"Do you have single rooms?"
+],
+[
+"room_types",
+"Are there free beds in the general ward?"
+],
+[
+"room_types",
+"प्राइवेट रूम का चार्ज कितना है"
+],
+[
+"room_types",
+"general ward mein bed khali hai kya"
+],
+[
+"admission",
+"How do I get admitted for a planned surgery?"
+],
+[
+"admission",
+"What papers are needed for admission?"
+],
+[
+"admission",
+"Where is the admission desk?"
+],
+[
+"admission",
+"भर्ती होने के लिए क्या कागज़ चाहिए"
+],
+[
+"admission",
+"bharti ke liye kya kya laana hoga"
+],
+[
+"attendant_stay",
+"Can my wife stay with me at night in the ward?"
+],
+[
+"attendant_stay",
+"Can I sleep next to my father when he is admitted?"
+],
+[
+"attendant_stay",
+"How do I get an attendant pass?"
+],
+[
+"attendant_stay",
+"रात में मरीज़ के पास कौन रुक सकता है"
+],
+[
+"attendant_stay",
+"raat ko mareez ke saath ruk sakte hain kya"
+],
+[
+"discharge",
+"How long does discharge take?"
+],
+[
+"discharge",
+"When can my father go home after discharge is approved?"
+],
+[
+"discharge",
+"डिस्चार्ज में कितना समय लगता है"
+],
+[
+"discharge",
+"chhutti milne mein kitna time lagta hai"
+],
+[
+"refunds",
+"How do I get my money back?"
+],
+[
+"refunds",
+"When will I get my refund?"
+],
+[
+"refunds",
+"I paid twice by mistake"
+],
+[
+"refunds",
+"पैसे वापस कैसे मिलेंगे"
+],
+[
+"refunds",
+"refund kaise milega"
+],
+[
+"duplicate_receipt",
+"I need a duplicate bill"
+],
+[
+"duplicate_receipt",
+"Can I get a copy of my bill?"
+],
+[
+"duplicate_receipt",
+"बिल की दूसरी कॉपी चाहिए"
+],
+[
+"duplicate_receipt",
+"receipt kho gayi dusri mil sakti hai"
+],
+[
+"government_schemes",
+"Do you accept Ayushman Bharat?"
+],
+[
+"government_schemes",
+"Can I use my CGHS card?"
+],
+[
+"government_schemes",
+"क्या आयुष्मान कार्ड चलता है"
+],
+[
+"government_schemes",
+"ayushman card chalega kya"
+],
+[
+"records_copy",
+"I want my old medical records"
+],
+[
+"records_copy",
+"How can I get my father's file?"
+],
+[
+"records_copy",
+"मेरी पुरानी फ़ाइल की कॉपी चाहिए"
+],
+[
+"records_copy",
+"medical record ki copy kaise milegi"
+],
+[
+"medical_certificate",
+"I need a sick leave certificate"
+],
+[
+"medical_certificate",
+"Can the doctor give me a fitness certificate?"
+],
+[
+"medical_certificate",
+"मुझे मेडिकल सर्टिफिकेट चाहिए"
+],
+[
+"medical_certificate",
+"medical certificate kaise milega"
+],
+[
+"feedback",
+"The nurse was rude to me"
+],
+[
+"feedback",
+"I am not happy with the service"
+],
+[
+"feedback",
+"Who is responsible for complaints?"
+],
+[
+"feedback",
+"मुझे शिकायत दर्ज करानी है"
+],
+[
+"feedback",
+"complaint kahan karni hai"
+],
+[
+"online_consultation",
+"Do you do telephone consultations?"
+],
+[
+"online_consultation",
+"Can I talk to the doctor online?"
+],
+[
+"online_consultation",
+"Is there telemedicine?"
+],
+[
+"online_consultation",
+"क्या डॉक्टर ऑनलाइन देखते हैं"
+],
+[
+"online_consultation",
+"video call pe doctor se baat ho sakti hai"
+],
+[
+"walk_in",
+"Can I just come without booking?"
+],
+[
+"walk_in",
+"Do I have to have an appointment?"
+],
+[
+"walk_in",
+"बिना अपॉइंटमेंट के आ सकते हैं क्या"
+],
+[
+"walk_in",
+"bina appointment ke doctor dekhenge kya"
+],
+[
+"late_arrival",
+"I might be ten minutes late"
+],
+[
+"late_arrival",
+"What happens if I'm stuck in traffic?"
+],
+[
+"late_arrival",
+"मुझे आने में देर हो जाएगी"
+],
+[
+"late_arrival",
+"late ho gaya to kya hoga"
+],
+[
+"missed_visit",
+"I missed my appointment yesterday"
+],
+[
+"missed_visit",
+"What happens if I don't come?"
+],
+[
+"missed_visit",
+"मेरा अपॉइंटमेंट छूट गया"
+],
+[
+"missed_visit",
+"appointment miss ho gaya ab kya karun"
+],
+[
+"queue",
+"How long do I have to wait?"
+],
+[
+"queue",
+"How do I know when I'm called?"
+],
+[
+"queue",
+"What is the waiting time?"
+],
+[
+"queue",
+"कितनी देर इंतज़ार करना पड़ेगा"
+],
+[
+"queue",
+"mera number kab aayega"
+],
+[
+"public_holidays",
+"Are you open on Republic Day?"
+],
+[
+"public_holidays",
+"Is the hospital closed on Christmas?"
+],
+[
+"public_holidays",
+"क्या 26 जनवरी को ओपीडी खुली है"
+],
+[
+"public_holidays",
+"chhutti ke din OPD khulta hai kya"
+],
+[
+"smoking",
+"Is there a smoking area?"
+],
+[
+"smoking",
+"Where can I smoke?"
+],
+[
+"smoking",
+"सिगरेट पीने की जगह है क्या"
+],
+[
+"smoking",
+"cigarette pee sakte hain kya"
+],
+[
+"photography",
+"Can I record a video of my doctor visit?"
+],
+[
+"photography",
+"Can I take a selfie in the ward?"
+],
+[
+"photography",
+"क्या वार्ड में फोटो खींच सकते हैं"
+],
+[
+"photography",
+"photo le sakte hain kya"
+],
+[
+"help_desk",
+"Where is the information counter?"
+],
+[
+"help_desk",
+"Where do I ask for help in the hospital?"
+],
+[
+"help_desk",
+"हेल्प डेस्क कहाँ है"
+],
+[
+"help_desk",
+"help desk kab tak khula hai"
+],
+[
+"wifi",
+"What is the wifi password?"
+],
+[
+"wifi",
+"Can I use the internet?"
+],
+[
+"wifi",
+"वाईफाई का पासवर्ड क्या है"
+],
+[
+"wifi",
+"wifi hai kya"
+],
+[
+"parking",
+"Where can I park my car?"
+],
+[
+"parking",
+"Is there bike parking?"
+],
+[
+"parking",
+"गाड़ी कहाँ खड़ी करें"
+],
+[
+"parking",
+"parking kahan hai"
+],
+[
+"facilities",
+"Where is the washroom?"
+],
+[
+"facilities",
+"Can I get drinking water?"
+],
+[
+"facilities",
+"बाथरूम कहाँ है"
+],
+[
+"facilities",
+"paani kahan milega"
+],
+[
+"canteen",
+"Where can I get something to eat?"
+],
+[
+"canteen",
+"Is there a cafe?"
+],
+[
+"canteen",
+"खाना कहाँ मिलेगा"
+],
+[
+"canteen",
+"canteen kab tak khuli hai"
+],
+[
+"pharmacy",
+"Where can I buy my medicines?"
+],
+[
+"pharmacy",
+"Is there a chemist in the hospital?"
+],
+[
+"pharmacy",
+"दवाई की दुकान कहाँ है"
+],
+[
+"pharmacy",
+"medical store kab tak khula hai"
+],
+[
+"visiting_hours",
+"When can I visit my uncle?"
+],
+[
+"visiting_hours",
+"What time are visitors allowed?"
+],
+[
+"visiting_hours",
+"मरीज़ से मिलने का समय क्या है"
+],
+[
+"visiting_hours",
+"milne ka time kya hai"
+],
+[
+"opd_hours",
+"What time do the clinics open?"
+],
+[
+"opd_hours",
+"Are the doctors there on Saturday?"
+],
+[
+"opd_hours",
+"ओपीडी कब खुलती है"
+],
+[
+"opd_hours",
+"OPD ka time kya hai"
+],
+[
+"consultation_fee",
+"How much does the doctor charge?"
+],
+[
+"consultation_fee",
+"What is the price of a visit?"
+],
+[
+"consultation_fee",
+"डॉक्टर की फीस कितनी है"
+],
+[
+"consultation_fee",
+"doctor ki fees kitni hai"
+],
+[
+"payment_methods",
+"Can I pay with Google Pay?"
+],
+[
+"payment_methods",
+"Do you take credit cards?"
+],
+[
+"payment_methods",
+"क्या यूपीआई से पैसे दे सकते हैं"
+],
+[
+"payment_methods",
+"card se payment hota hai kya"
+],
+[
+"insurance",
+"Do you take health insurance?"
+],
+[
+"insurance",
+"How do I make a cashless claim?"
+],
+[
+"insurance",
+"क्या इंश्योरेंस चलता है"
+],
+[
+"insurance",
+"insurance chalega kya"
+],
+[
+"report_collection",
+"Where do I pick up my report?"
+],
+[
+"report_collection",
+"रिपोर्ट कहाँ से मिलेगी"
+],
+[
+"report_collection",
+"report kahan se leni hai"
+],
+[
+"report_timing",
+"When will my blood report be ready?"
+],
+[
+"report_timing",
+"रिपोर्ट कब तक आएगी"
+],
+[
+"report_timing",
+"report kab milegi"
+],
+[
+"directions",
+"How do I get to the hospital?"
+],
+[
+"directions",
+"What is the hospital's address?"
+],
+[
+"directions",
+"अस्पताल का पता क्या है"
+],
+[
+"directions",
+"hospital kahan hai"
+],
+[
+"lifts",
+"Is there an elevator?"
+],
+[
+"lifts",
+"लिफ्ट कहाँ है"
+],
+[
+"accessibility",
+"Is there a ramp?"
+],
+[
+"accessibility",
+"My mother cannot climb steps, how does she get in?"
+],
+[
+"companions",
+"Can my husband come in with me?"
+],
+[
+"companions",
+"क्या मेरे साथ कोई आ सकता है"
+],
+[
+"documents",
+"What do I need to bring?"
+],
+[
+"documents",
+"क्या साथ लाना है"
+],
+[
+"arrival",
+"How early should I come?"
+],
+[
+"arrival",
+"कितनी देर पहले आना है"
+],
+[
+"billing_process",
+"Where do I pay the bill?"
+],
+[
+"billing_process",
+"बिल कहाँ जमा होता है"
+],
+[
+"lost_property",
+"I can't find my purse, did anyone hand it in?"
+],
+[
+"lost_property",
+"Has anybody found a black bag?"
+],
+[
+"lost_property",
+"kal main apna chhata bhool gaya"
+],
+[
+"lost_property",
+"मेरी घड़ी कहीं गुम हो गई है"
+],
+[
+"luggage",
+"Where can I put my luggage while I see the doctor?"
+],
+[
+"luggage",
+"क्या आपके यहाँ लॉकर है"
+],
+[
+"phone_charging",
+"I need to charge my mobile"
+],
+[
+"phone_charging",
+"charger lagane ki jagah kahan hai"
+],
+[
+"baby_room",
+"I need somewhere private to feed my baby"
+],
+[
+"baby_room",
+"बच्चे को दूध पिलाने की जगह कहाँ है"
+],
+[
+"lab_hours",
+"Till what time can I give my blood sample?"
+],
+[
+"lab_hours",
+"Where is the pathology lab?"
+],
+[
+"lab_hours",
+"ब्लड टेस्ट कहाँ करवाना है"
+],
+[
+"lab_hours",
+"sample kahan dena hai"
+],
+[
+"home_collection",
+"Can the blood test be done at my house?"
+],
+[
+"home_collection",
+"घर आकर खून का सैंपल ले सकते हैं क्या"
+],
+[
+"imaging",
+"Is the x-ray department open on Saturday?"
+],
+[
+"imaging",
+"अल्ट्रासाउंड के लिए कहाँ जाना है"
+],
+[
+"imaging",
+"sonography kab hoti hai"
+],
+[
+"blood_bank",
+"I would like to be a blood donor"
+],
+[
+"blood_bank",
+"ब्लड डोनेट कहाँ कर सकते हैं"
+],
+[
+"vaccination",
+"My son needs his vaccines, where do we go?"
+],
+[
+"vaccination",
+"टीका लगवाने का समय क्या है"
+],
+[
+"vaccination",
+"bachche ko teeka kahan lagta hai"
+],
+[
+"health_checkup",
+"What is included in the health checkup?"
+],
+[
+"health_checkup",
+"फुल बॉडी चेकअप कितने का है"
+],
+[
+"room_types",
+"What kind of rooms do you have for patients?"
+],
+[
+"room_types",
+"private room ka kitna charge hai"
+],
+[
+"room_types",
+"क्या अभी बेड खाली है"
+],
+[
+"admission",
+"My mother is going to be admitted next week, what do we bring?"
+],
+[
+"admission",
+"भर्ती कहाँ होती है"
+],
+[
+"attendant_stay",
+"Is one family member allowed to stay overnight?"
+],
+[
+"attendant_stay",
+"क्या मैं रात को अपनी माँ के साथ रुक सकता हूँ"
+],
+[
+"discharge",
+"How much time does it take to get discharged?"
+],
+[
+"discharge",
+"डिस्चार्ज कब मिलेगा"
+],
+[
+"refunds",
+"I was charged twice, can I have my money back?"
+],
+[
+"refunds",
+"mera paisa wapas kab aayega"
+],
+[
+"duplicate_receipt",
+"Could I have another copy of the invoice?"
+],
+[
+"duplicate_receipt",
+"मेरी रसीद गुम हो गई है"
+],
+[
+"government_schemes",
+"Is the government scheme accepted here?"
+],
+[
+"government_schemes",
+"सरकारी योजना में इलाज होता है क्या"
+],
+[
+"records_copy",
+"Could you send me my patient file?"
+],
+[
+"records_copy",
+"मेडिकल रिकॉर्ड कैसे मिलेगा"
+],
+[
+"medical_certificate",
+"My office wants a medical certificate"
+],
+[
+"medical_certificate",
+"ऑफिस के लिए मेडिकल सर्टिफिकेट चाहिए"
+],
+[
+"feedback",
+"I want to report bad behaviour by staff"
+],
+[
+"feedback",
+"आपकी सर्विस बहुत खराब है मुझे शिकायत करनी है"
+],
+[
+"feedback",
+"main kahan shikayat karun"
+],
+[
+"online_consultation",
+"Can the doctor call me on video?"
+],
+[
+"online_consultation",
+"क्या फ़ोन पर डॉक्टर से सलाह मिल सकती है"
+],
+[
+"walk_in",
+"Can I walk in today?"
+],
+[
+"walk_in",
+"क्या अपॉइंटमेंट लेना ज़रूरी है"
+],
+[
+"late_arrival",
+"I'm stuck in traffic and will be late"
+],
+[
+"late_arrival",
+"main 15 minute late aaunga"
+],
+[
+"missed_visit",
+"I couldn't come yesterday, what now?"
+],
+[
+"missed_visit",
+"अगर मैं नहीं आ पाया तो क्या होगा"
+],
+[
+"queue",
+"How many people are ahead of me?"
+],
+[
+"queue",
+"मेरा नंबर कब आएगा"
+],
+[
+"queue",
+"kitna time lagega wait mein"
+],
+[
+"public_holidays",
+"Will the clinic be open on Diwali?"
+],
+[
+"public_holidays",
+"होली के दिन अस्पताल खुला है क्या"
+],
+[
+"smoking",
+"Am I allowed to smoke outside?"
+],
+[
+"photography",
+"Are photos allowed inside?"
+],
+[
+"photography",
+"video bana sakte hain kya"
+],
+[
+"help_desk",
+"Where is the enquiry desk?"
+],
+[
+"help_desk",
+"पूछताछ काउंटर कहाँ है"
+],
+[
+"wifi",
+"Do you have free internet for visitors?"
+],
+[
+"wifi",
+"internet ka password kya hai"
+],
+[
+"parking",
+"Do I have to pay for parking?"
+],
+[
+"parking",
+"कार पार्किंग है क्या"
+],
+[
+"facilities",
+"I need to use the toilet"
+],
+[
+"facilities",
+"toilet kidhar hai"
+],
+[
+"facilities",
+"पीने का पानी कहाँ है"
+],
+[
+"canteen",
+"Is the canteen open now?"
+],
+[
+"canteen",
+"चाय कहाँ मिलेगी"
+],
+[
+"pharmacy",
+"Is the pharmacy open at night?"
+],
+[
+"pharmacy",
+"dawai ki dukan kab band hoti hai"
+],
+[
+"visiting_hours",
+"What are the visiting times for the ward?"
+],
+[
+"visiting_hours",
+"मरीज़ से कब मिल सकते हैं"
+],
+[
+"opd_hours",
+"Are you open on Saturdays?"
+],
+[
+"opd_hours",
+"डॉक्टर शनिवार को बैठते हैं क्या"
+],
+[
+"consultation_fee",
+"What will the consultation cost me?"
+],
+[
+"consultation_fee",
+"डॉक्टर को दिखाने के कितने पैसे लगते हैं"
+],
+[
+"payment_methods",
+"Can I pay by PhonePe?"
+],
+[
+"payment_methods",
+"cash dena padega ya card chalega"
+],
+[
+"insurance",
+"Is my mediclaim valid here?"
+],
+[
+"insurance",
+"कैशलेस इलाज होता है क्या"
+],
+[
+"report_collection",
+"Where can I collect my test results?"
+],
+[
+"report_collection",
+"मेरी रिपोर्ट कहाँ से लेनी है"
+],
+[
+"report_timing",
+"How long until my test results are ready?"
+],
+[
+"report_timing",
+"खून की रिपोर्ट कब मिलेगी"
+],
+[
+"directions",
+"Which bus goes to the hospital?"
+],
+[
+"directions",
+"अस्पताल कैसे पहुँचें"
+],
+[
+"lifts",
+"Is there a lift to the second floor?"
+],
+[
+"accessibility",
+"Do you have a wheelchair for my father?"
+],
+[
+"companions",
+"Can I bring my sister with me?"
+],
+[
+"documents",
+"Which documents do I need?"
+],
+[
+"documents",
+"kya kya lekar aana hai"
+],
+[
+"arrival",
+"How many minutes before should I be there?"
+],
+[
+"billing_process",
+"Where is the cashier?"
+]
+],
+"none": [
+"Where are the changing rooms?",
+"Do you have a swimming pool?",
+"Is there a prayer room?",
+"Is there an ATM?",
+"Do you do heart transplants?",
+"मंदिर है क्या",
+"My blood report shows something, what does it mean?",
+"I want to book an appointment",
+"मुझे अपॉइंटमेंट चाहिए",
+"appointment cancel karna hai",
+"I lost my appetite",
+"My baby is not feeding",
+"I lost my job",
+"मेरे बच्चे ने दूध पीना छोड़ दिया है",
+"I have a missed period",
+"I can't pass urine",
+"My wound is open",
+"I have a discharge from my ear",
+"The x-ray showed a fracture",
+"I am bleeding",
+"My father is in the ward and he is getting worse",
+"मुझे डिस्चार्ज हो रहा है",
+"I smoke ten cigarettes a day and I cough",
+"I lost my balance and fell",
+"I need blood urgently",
+"मेरा खून नहीं रुक रहा",
+"I got the vaccine and now my arm is swollen",
+"What does my report say?",
+"Can I get my medicine without a prescription?",
+"I need a doctor for my skin",
+"My son is a patient there",
+"Should I stop my medicine before the test?",
+"What medicine should I take?",
+"I take my medicine twice",
+"My child doesn't drink milk",
+"My waters have broken",
+"मेरा बच्चा दूध नहीं पी रहा",
+"मुझे पेशाब में जलन है",
+"दवा कब लेनी है",
+"क्या मैं दवाई खाने के बाद ले सकता हूँ",
+"मेरी माँ गिर गई है",
+"I want to see Dr Shah on Monday",
+"Monday morning please",
+"Can you call me back later?",
+"My number has changed",
+"मुझे सोमवार को आना है",
+"डॉक्टर नेहा शाह से मिलना है",
+"क्या डॉक्टर अच्छे हैं",
+"Where can I get a haircut?",
+"Do you have a bank?",
+"Is there a hotel near the hospital?",
+"My blood is not stopping",
+"I feel like leaving everything",
+"मुझे खून की कमी है",
+"my mother is on the floor",
+"Send someone to my house",
+"घर पर कोई आ जाए मदद करने",
+"bachche ne kuch kha liya",
+"baby ne battery nigal li",
+"I was given the wrong blood",
+"My baby swallowed a coin",
+"दो बार दवा ले ली",
+"I took my tablets twice",
+"My phone number is wrong",
+"I would like to have an appointment",
+"Can I get an appointment on Saturday?",
+"I need an appointment for my mother",
+"Can I come on Monday?",
+"Can I come in early on Tuesday?",
+"When can I see the doctor?",
+"When can I come?",
+"What time is my appointment?",
+"Is there anything earlier?",
+"Do you have something late in the evening?",
+"Which doctors are there on Friday?",
+"When is Dr Mehta available?",
+"Is Dr Neha Shah free on Saturday?",
+"The earliest please",
+"Late evening is fine",
+"My mother needs an eye doctor",
+"My baby needs a doctor",
+"I need a doctor for my child",
+"I want to change my appointment",
+"Can I change my booking to Sunday?",
+"I want to move my visit to next week",
+"No, the other doctor",
+"Any doctor is fine",
+"He is my father",
+"Yes she gave permission",
+"My name is Rohit Paul",
+"My phone number is new",
+"It is an old number",
+"Which number do you have?",
+"Can you send the code again?",
+"I did not get the code",
+"I didn't get the message",
+"Where do I find the code?",
+"I am a new patient",
+"I am an old patient",
+"I came last year",
+"I don't have a card",
+"Can you wait a minute?",
+"Please wait",
+"Hold on, my mother is coming",
+"How long does the appointment take?",
+"Can I speak to someone?",
+"Call the nurse",
+"I want to talk to staff",
+"मुझे डॉक्टर से मिलना है",
+"मुझे आज का समय चाहिए",
+"मुझे शाम का समय चाहिए",
+"क्या सोमवार को समय मिलेगा",
+"कल सुबह कब मिल सकता है",
+"डॉक्टर कब मिलेंगे",
+"मेरी माँ को दिखाना है",
+"मेरी माँ के लिए अपॉइंटमेंट चाहिए",
+"मेरे बच्चे के लिए डॉक्टर चाहिए",
+"क्या मैं सोमवार को आ सकता हूँ",
+"मैं कब आऊं",
+"जल्दी वाला समय दीजिए",
+"मुझे कोड नहीं मिला",
+"कोड कहाँ आएगा",
+"मेरा फ़ोन नंबर बदल गया है",
+"मेरा नंबर पुराना है",
+"मैं नया मरीज़ हूँ",
+"मैं पुराना मरीज़ हूँ",
+"एक मिनट रुकिए",
+"थोड़ा रुकिए",
+"हाँ बुक कर दीजिए",
+"पहला वाला",
+"दूसरा समय बताइए",
+"और कोई समय है क्या",
+"मुझे अपॉइंटमेंट का समय बदलना है",
+"मुझे अपॉइंटमेंट का समय जानना है",
+"मेरा अपॉइंटमेंट कब है",
+"appointment kab hai mera",
+"doctor kab milenge",
+"kal subah aa sakta hoon kya",
+"mujhe doctor se milna hai",
+"mummy ko dikhana hai",
+"monday ko time milega kya",
+"doosra time batao",
+"mera number change ho gaya hai",
+"code kahan aayega",
+"main kab aaun",
+"mera beta school mein gir gaya",
+"baby ko loose motion hai",
+"My mother needs blood",
+"Can you give me blood?",
+"My blood sugar is high, when can I come?",
+"I have a blood clot",
+"I need medicine for my father",
+"My father needs a bed now",
+"I lost blood",
+"I lost my baby",
+"My baby changed colour",
+"My child ate a battery",
+"Baby drank cleaning water",
+"I can't get home",
+"I am locked in the toilet",
+"My wife is stuck in the lift",
+"मेरा बच्चा कमरे में गिर गया",
+"मेरे पिता को खून चाहिए",
+"बच्चे ने बैटरी खा ली",
+"लिफ्ट में कोई फँस गया है",
+"My father is on the stairs and won't get up",
+"Someone fell in the car park",
+"My mother fell in the washroom",
+"There is a fire in the canteen",
+"There is smoke in the room",
+"कमरे में धुआँ है",
+"My husband missed his medicine",
+"I missed my tablet",
+"I am late with my insulin",
+"My father stopped the medicine",
+"दवा भूल गया",
+"main dawai lena bhool gaya",
+"I forgot my medicine",
+"Is my blood report normal?",
+"रिपोर्ट में क्या लिखा है",
+"My report is bad",
+"I feel I am going to lose my mind"
+]
+}

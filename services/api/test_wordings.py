@@ -1,0 +1,181 @@
+"""Questions in other words than the guide's own, and everything that must not be taken for one."""
+import json
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import dialogue_tools
+import heard
+import main
+from reception import planner, wordings
+from test_real_calls import RealCallCase
+from test_urgent_words import WARNINGS
+
+DATA = json.loads(Path(__file__).with_name("test_wordings.json").read_text(encoding="utf8"))
+
+
+def page(text):
+    text = heard.repair(text)
+    return wordings.better(text, dialogue_tools.mentions(text))
+
+
+class TableTests(unittest.TestCase):
+    def test_other_wordings_find_their_page(self):
+        right = sum(page(text) == [topic] for topic, text in DATA["pages"])
+        self.assertGreaterEqual(right / len(DATA["pages"]), .93)
+
+    def test_it_hardly_ever_names_a_wrong_page(self):
+        wrong = [(topic, page(text), text) for topic, text in DATA["pages"] if page(text) not in ([topic], [])]
+        self.assertLessEqual(len(wrong), 2, wrong)
+
+    def test_a_booking_an_answer_or_an_illness_is_no_question_about_the_guide(self):
+        for text in DATA["none"]:
+            with self.subTest(text):
+                self.assertEqual(wordings.pages(text), [])
+
+    def test_no_warning_finds_a_page(self):
+        for texts in WARNINGS.values():
+            for text in texts:
+                with self.subTest(text):
+                    self.assertEqual(wordings.pages(text), [])
+
+    def test_where_something_happens_nothing_is_read_out(self):
+        for text in ("My wife is stuck in the lift", "लिफ्ट में कोई फँस गया है", "Someone fell in the car park", "There is a fire in the canteen",
+                     "canteen mein aag lagi hai", "कैंटीन में आग लग गई है", "मेरी माँ बाथरूम में गिर गई हैं", "My baby swallowed a coin"):
+            with self.subTest(text):
+                self.assertEqual(page(text), [])
+
+    def test_only_a_question_without_a_subject_follows(self):
+        for text in ("और उसे लेने के लिए क्या लाना होगा", "मैं कहाँ पूछूँ", "मुझे कहाँ पूछना चाहिए", "क्या करना होगा", "मै किससे बात करू",
+                     "और कितने बजे तक खुला रहता है", "कहाँ है", "Where can I find it?", "what does it cost", "and what do I bring for it?"):
+            self.assertTrue(wordings.follows(text), text)
+        for text in ("What do I need to bring?", "मुझे अपॉइंटमेंट चाहिए", "मुझे क्या करना चाहिए सीने में दर्द है", "yes", "no", "Monday", "मेरी माँ कहाँ है",
+                     "What should I do, he fell"):
+            self.assertFalse(wordings.follows(text), text)
+
+
+class OnACallTests(RealCallCase):
+    def passage(self, topic, lang):
+        return self.db.execute("""SELECT passage FROM knowledge_sections WHERE fact_key=%s AND lang=%s AND status='approved_demo'
+            ORDER BY version DESC LIMIT 1""", (topic, lang)).fetchone()[0]
+
+    def calls(self, language, *turns):
+        self.begin(language)
+        for text, topic in turns:
+            cut = text.startswith("~")
+            reply = self.say(text.lstrip("~"), interrupted=True) if cut else self.say(text)
+            if topic:
+                self.assertEqual(reply, self.passage(topic, language[:2]), text)
+        self.finished()
+
+    def test_the_next_question_is_about_the_page_just_read(self):
+        for turns in ((("मेरा कुछ सामान अस्पताल में खो गया", "lost_property"), ("~मैं कहाँ पूछूँ और उसे लेने के लिए क्या लाना होगा", "lost_property")),
+                      (("हेल्प डेस्क कहाँ है", "help_desk"), ("~कहाँ है", "help_desk"), ("और कितने बजे तक खुला रहता है", "help_desk")),
+                      (("मुझे अपने मेडिकल रिकॉर्ड के कॉपी चाहिए उसके लिए", "records_copy"), ("~क्या करना होगा", "records_copy")),
+                      (("मुझे अस्पताल की सेवा के बारे में शिकायत करनी है", "feedback"), ("~मै किससे बात करू", "feedback"))):
+            with self.subTest(turns[1][0]):
+                self.calls("hi-IN", *turns)
+        self.calls("en-IN", ("I had lost my photo ID.", "lost_property"), ("~Where can I find it?", "lost_property"))
+
+    def test_two_halves_with_a_misheard_word(self):
+        self.calls("hi-IN", ("क्या मैं अस्पताल में अपना छोटा", ""), ("~बाक कहीं रख सकती हूँ", "luggage"))
+        self.calls("hi-IN", ("क्या मुझे", ""), ("~फ़ोन पर मेडिकल लॉ सर्टिफ़िकेट दे सकते हैं", "medical_certificate"))
+
+    def test_what_the_desk_can_do_is_said_once(self):
+        help_line, asked = "I can help with appointments and with questions about the hospital.", "How can I help you today?"
+        self.assertEqual(planner.vary(f"{help_line} {asked}", asked, "en-IN"), f"{help_line} What do you need?")
+        self.assertIn("I can help with", planner.vary(asked, asked, "en-IN"))
+
+    def test_a_lost_receipt_starts_no_booking(self):
+        for intent in ("book", "other"):
+            with patch.object(main, "booking_intent", return_value=intent):
+                self.calls("hi-IN", ("मेरी बेल की रसीद खो गई", "duplicate_receipt"))
+
+    def test_other_words_are_answered_on_the_call(self):
+        with patch.object(main.EVENT_DESK, "plan", side_effect=AssertionError("asked the model a second time")):
+            for text, topic in (("Where can I put my luggage while I see the doctor?", "luggage"), ("Can the blood test be done at my house?", "home_collection"),
+                                ("Which bus goes to the hospital?", "directions")):
+                self.calls("en-IN", (text, topic))
+            for text, topic in (("मेरी घड़ी कहीं गुम हो गई है", "lost_property"), ("क्या अपॉइंटमेंट लेना ज़रूरी है", "walk_in"), ("बाथरूम कहाँ है", "facilities")):
+                self.calls("hi-IN", (text, topic))
+
+    def test_waiting_for_staff_every_kind_of_turn_is_received(self):
+        """A caller who waits and asks something that the screen calls a booking: this once ended in a server error."""
+        self.begin("hi-IN")
+        self.say("मुझे स्टाफ से बात करनी है")
+        self.assertIsNotNone(self.one("SELECT 1 FROM handoffs WHERE call_id=%s"))
+        for intent in ("book", "other", "facility", "availability"):
+            with patch.object(main, "booking_intent", return_value=intent):
+                self.say("क्या मैं डॉक्टर से वीडियो कॉल पर बात कर सकती हूं")
+                self.say("Can I consult a doctor over a video call?")
+
+    def test_goodbye_again(self):
+        self.eyes()
+        self.say("the earliest")
+        self.say("yes confirm")
+        self.say("thank you")
+        self.say("no")
+        self.assertEqual(self.say("नहीं सब हो चुका है"), "Thank you for calling. Take care.")
+        self.assertEqual(len(self.made()), 1)
+
+    def test_a_booking_in_these_words_stays_a_booking(self):
+        with patch.object(main, "booking_intent", return_value="book"):
+            for text in ("Can I get an appointment on Saturday?", "मुझे अपॉइंटमेंट चाहिए", "मेरी माँ को दिखाना है"):
+                with self.subTest(text):
+                    self.begin("hi-IN" if text[0] > "z" else "en-IN")
+                    reply = self.say(text)
+                    self.assertNotIn("without an appointment", reply)
+                    self.assertRegex(reply, "mobile number|permission|मोबाइल|अनुमति|day|department")
+                    self.finished()
+
+
+CHANGE = """I want to change my appointment|I need to reschedule|Can I move my appointment to another day|I can't come on that day, please change it|My appointment needs to be moved|I have to shift my appointment|please postpone my appointment|I would like a different date for my appointment|Can you change the time of my appointment
+मुझे अपॉइंटमेंट बदलना है|मुझे अपना अपॉइंटमेंट आगे बढ़ाना है|मेरा अपॉइंटमेंट दूसरे दिन कर दीजिए|अपॉइंटमेंट की तारीख बदलनी है|मुझे अपॉइंटमेंट का समय बदलना है|मुझे अपना अपॉइंटमेंट चेंज करना है|अपॉइंटमेंट शिफ्ट करना है
+mujhe appointment badalna hai|appointment change karna hai|appointment aage badhana hai|appointment ki date change karni hai|mera appointment shift kar do|appointment reschedule karna hai"""
+CANCEL = """I want to cancel my appointment|please cancel my appointment|I need to cancel my booking|Can you cancel my appointment|I won't be able to come, cancel it please|cancel my visit
+मुझे अपॉइंटमेंट रद्द करना है|मेरा अपॉइंटमेंट कैंसल कर दीजिए|अपॉइंटमेंट कैंसिल करना है|मुझे अपना अपॉइंटमेंट कैंसल करना है|mera appointment cancel kar do|appointment cancel karna hai|mujhe appointment radd karna hai"""
+NO_YES = """no|not yet|wait|maybe|I don't know|I think so|is that the only time|yes but a bit later|yes but with another doctor|yes, is parking free?|not this one|no don't book it|let me ask my wife|what was that|hmm|okay but on Tuesday|confirm what|who is the doctor|don't confirm
+नहीं|अभी नहीं|रुकिए|शायद|पता नहीं|कोई और समय|हाँ लेकिन शाम को|नहीं बुक मत करो|बुक मत करना|पुष्टि मत करो|पुष्टि नहीं|कुछ ठीक करे|हा कुछ ठीक करे|क्या बुक करें|पुष्टिक|कुछ नहीं करे|पत्नी से पूछकर बताता हूँ|थाा|हाँ रुको|हाँ सुनिए|किसकी पुष्टि
+nahi|abhi nahi|ruko|shayad|mat karo|book mat karo|haan par shaam ko|haan lekin doosra doctor|kya|kuch nahi|confirm nahi karna"""
+OTHER = """don't cancel my appointment|if I cancel my appointment will I get a refund|cancel my mother's appointment|I don't want to change my appointment
+my appointment is on Monday|I changed my mind|I want to change my doctor|I want to change my phone number|cancel|change|book|doctor|my chest hurts, move my appointment
+मेरा अपॉइंटमेंट रद्द मत करो|अपॉइंटमेंट नहीं बदलना है|माँ का अपॉइंटमेंट रद्द करना है|मुझे डॉक्टर बदलना है|दर्द है अपॉइंटमेंट चाहिए|appointment cancel nahi karna"""
+
+
+def split(text):
+    return [one for line in text.split("\n") for one in line.split("|")]
+
+
+class PlainRequestTests(unittest.TestCase):
+    def test_nothing_else_is_taken_for_a_request(self):
+        for text in split(OTHER):
+            with self.subTest(text):
+                self.assertEqual(heard.plain(text, False, True), text)
+
+    def test_only_when_nothing_else_is_going_on(self):
+        self.assertEqual(heard.plain("appointment aage badhana hai", False, False), "appointment aage badhana hai")
+
+    def test_no_word_is_ever_turned_into_a_yes(self):
+        for text in split(NO_YES) + split(CHANGE) + split(CANCEL) + split(OTHER):
+            for offered in (True, False):
+                self.assertIn(heard.plain(text, offered, True), (text, "no", "नहीं", "wait", "रुकिए", *(one for pair in heard.SAY.values() for one in pair)))
+
+
+class PlainRequestCallTests(RealCallCase):
+    def test_moving_and_cancelling_in_other_words(self):
+        for texts, purpose in ((CHANGE, "reschedule"), (CANCEL, "cancel")):
+            for text in split(texts):
+                with self.subTest(text):
+                    self.begin("hi-IN" if text[0] > "z" else "en-IN")
+                    self.say(text)
+                    self.assertEqual(self.one("SELECT purpose FROM hospital_sessions WHERE call_id=%s")[0], purpose)
+                    self.finished()
+
+    def test_an_unclear_answer_never_books(self):
+        for text in split(NO_YES):
+            with self.subTest(text):
+                self.eyes()
+                self.say("the earliest")
+                self.say(text)
+                self.assertEqual(self.made(), [])
+                self.finished()

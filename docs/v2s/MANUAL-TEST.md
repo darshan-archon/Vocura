@@ -19,6 +19,7 @@ To change engine, end the call, close the window and double-click another file.
 | 1 | **Legacy engine** (the fallback) | localhost:6173 | Keeps asking which doctor. Never asks for the mother's permission. Did not finish the mother's booking in our tests |
 | 2 | **New engine, plain replies** | localhost:6173 | Finishes the booking, with stiffer sentences |
 | 3 | **New engine, natural replies** (planned for Monday) | localhost:6173 | The same decisions, with friendlier sentences |
+| O | **The same as 3 with the old emergency rule** | localhost:6173 | Any question with "emergency services" in it calls staff. Use it if the new exception ever misbehaves |
 | 4 | **Shadow** (legacy speaks, the new engine only watches) | localhost:6173 | Sounds exactly like 1. Quick check only |
 | 5 | **Combined branch** (separate site) | localhost:7173 | Its own rules and a smaller model on the processor. See Test D |
 

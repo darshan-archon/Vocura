@@ -23,7 +23,7 @@ SERVICES = frozenset("""wifi help_desk lost_property luggage phone_charging baby
 imaging blood_bank vaccination health_checkup room_types admission attendant_stay discharge
 refunds duplicate_receipt government_schemes records_copy medical_certificate feedback online_consultation walk_in
 late_arrival missed_visit queue public_holidays smoking photography""".split())
-PUBLIC |= SERVICES
+PUBLIC |= SERVICES | {"emergency_department"}  # found by fewer_alarms.py only
 ACTS = frozenset("""why next help decline anonymous pause decide frustrated family type
 departments offtopic unknown person alternatives explain progress guide orient recap""".lower().split())
 MODELS = {"qwen3.5:4b", "qwen2.5:3b"}
@@ -256,7 +256,7 @@ def propose(text, context):
 # A lexical index for the local fallback and transparent evidence for
 # multi-topic turns. Match concepts rather than whole scripted sentences.
 TERMS = {
-    "directions": r"auto|cab|taxi|route|drop off|get(?:ting)? (?:there|here)|पता",
+    "directions": r"auto|cab|taxi|route|drop off|get(?:ting)? (?:there|here)|पता(?! (?:चल|कर|नहीं|है कि|लग))",
     "parking": r"park(?:ing)?|car park|पार्किंग|गाड़ी",
     "pharmacy": r"pharmacy|chemist|दवाखाना|फार्मेसी",
     "canteen": r"meal|breakfast|lunch|eat|canteen|cafe(?:teria)?|snacks?|food|कैंटीन|खाना",
@@ -274,34 +274,34 @@ TERMS = {
 MORE_TERMS = {
     "wifi": r"wi ?fi|internet|वाई ?फ़?फ?ाई|इंटरनेट",
     "help_desk": r"(?:help|information|enquiry|inquiry) (?:desk|counter)|हेल्प ?डेस्क|पूछताछ (?:काउंटर|केंद्र)",
-    "lost_property": r"lost (?:property|and found|items?)|(?:lost|left behind|forgot) my (?:bag|umbrella|wallet|purse|phone|keys|glasses|jacket)|(?:saman|samaan|bag) (?:kho|chhoot|chhut|choot)\w*|(?:सामान|बैग|पर्स|छाता) (?:खो|छूट|गुम)\S*",
-    "luggage": r"luggage|cloak ?room|lockers?|(?:leave|keep|store) (?:my|our) (?:bags?|suitcase)|saman (?:kahan|kaha) rakh\w*|सामान (?:कहाँ|कहां) रख\S*|लॉकर",
+    "lost_property": r"lost (?:property|and found|items?)|(?:lost|left behind|forgot|misplaced) (?:my|our) (?:\w+ )?(?:bag|umbrella|wallet|purse|phone|mobile|keys|glasses|jacket|id|id card|card|things|stuff)|(?:saman|samaan|bag) (?:kho|chhoot|chhut|choot)\w*|(?:सामान|बैग|पर्स|छाता|चश्मा|मोबाइल)(?: (?!नहीं)\S+){0,3} (?:खो|खू|छूट|गुम)\S*",
+    "luggage": r"luggage|cloak ?room|lockers?|(?:leave|keep|store|deposit|hand over) (?:my|our) (?:\w+ )?(?:bags?|suitcase|stuff|things|belongings|valuables)|saman (?:kahan|kaha) rakh\w*|(?:सामान|बैग)(?: (?!नहीं)\S+){0,2} रख\S*|लॉकर",
     "phone_charging": r"charging (?:points?|stations?|sockets?)|charge my (?:phone|mobile)|(?:phone|mobile) charge(?= (?:kar|kahan|kaha|kidhar|ho|here|there|at)\w*|$)|(?:फ़ोन|फोन|मोबाइल) चार्ज\S*|चार्जिंग",
-    "baby_room": r"(?:baby|nursing|feeding|breastfeeding|diaper|nappy) (?:care |feeding |changing |change )?room|(?:feed|change) (?:my|the) baby|शिशु (?:कक्ष|देखभाल)|दूध पिलाने (?:की|का|के लिए) (?:जगह|कमरा)",
-    "lab_hours": r"(?:lab|laboratory|sample (?:collection )?counter) (?:hours|timings?|time|open|kab|kahan|kidhar)\w*|(?:where|when) (?:is|does) the (?:lab|laboratory)|(?:lab|लैब) (?:kab|kahan|कब|कहाँ|कहां|का समय)|(?:where|when) (?:do|can) (?:i|we) give (?:my |a |the )?(?:blood )?sample",
+    "baby_room": r"(?:baby|nursing|feeding|breastfeeding|diaper|nappy) (?:care |feeding |changing |change )?room|(?:feed|change) (?:my|the) baby|शिशु (?:कक्ष|देखभाल)|(?:where|room|place)\b.{0,30}\b(?:feed|change|feed and change) (?:my|our|the) (?:baby|child)|दूध पिलाने (?:की|का|के)(?: \S+){0,9} (?:जगह|कमरा)",
+    "lab_hours": r"(?:where|when|counter|give)\b.{0,30}\b(?:blood sample|sample collection)|sample (?:collection )?counter|सैंपल (?:देने|का|जमा)(?: \S+){0,2} (?:काउंटर|जगह)|(?:ब्लड|खून का) सैंपल (?:कहाँ|कहां|देना)|(?:lab|laboratory|sample (?:collection )?counter) (?:hours|timings?|time|open|kab|kahan|kidhar)\w*|(?:where|when) (?:is|does) the (?:lab|laboratory)|(?:lab|लैब) (?:kab|kahan|कब|कहाँ|कहां|का समय)|(?:where|when) (?:do|can) (?:i|we) give (?:my |a |the )?(?:blood )?sample",
     "home_collection": r"home (?:sample|blood|collection)(?: collection)?|(?:sample|blood)\w* (?:from|at) home|ghar (?:se|par|pe) (?:blood |khoon |sample)\w*|घर (?:से|पर) (?:खून|ब्लड|सैंपल)",
     "imaging": r"(?:where|when|kahan|kab|do you (?:do|have)|is there)\b.{0,25}\b(?:x ?rays?|ultrasounds?|sonography|radiology)|(?:x ?ray|ultrasound|sonography|radiology) (?:room|department|timings?|hours|kahan|kab|hota|hoti)\w*|(?:एक्स ?रे|अल्ट्रासाउंड|सोनोग्राफी) (?:कहाँ|कहां|कब|होता|होती|का समय)",
     "blood_bank": r"blood (?:bank|donation)|donate blood|ब्लड बैंक|रक्त ?(?:दान|कोष)|khoon dena",
     "vaccination": r"(?:vaccin\w+|immuni[sz]ation) (?:clinic|centre|center|counter|timings?|hours|card)|(?:where|when)\b.{0,25}\bvaccin\w+|tee?kakaran|टीकाकरण|टीका (?:कहाँ|कहां|कब) \S+",
     "health_checkup": r"(?:health|check ?up|full body)(?: check ?up)? packages?|(?:हेल्थ|चेकअप|फुल बॉडी)(?: चेकअप)? पैकेज",
-    "room_types": r"(?:private|shared|single|deluxe|types? of|kinds? of) rooms?|room (?:types?|charges|rent)|(?:प्राइवेट|निजी) (?:कमर\S+|रूम)|जनरल वार्ड",
-    "admission": r"admission (?:desk|counter|process|procedure|papers|documents|form)|(?:papers|documents) (?:for|to) (?:the |an )?(?:admission|be admitted)|bharti (?:hone|ke liye|ka|ki)\b.{0,20}|भर्ती (?:डेस्क|काउंटर|की प्रक्रिया|के कागज\S*|के लिए क्या)",
-    "attendant_stay": r"(?:stay|sleep) (?:overnight|the night|at night|with (?:the |an? |my )?(?:admitted )?patient)|attendants? (?:pass(?:es)?|stay|allowed|overnight|at night)|(?:overnight|night) attendants?|raat (?:ko|mein|me) (?:ruk|reh)\w*|रात (?:को|में) (?:रुक|रह)\S*|अटेंडेंट (?:पास|रुक|रह|रात)\S*",
-    "discharge": r"discharge (?:process|procedure|time|summary|papers)|how long does (?:the )?discharge|डिस्चार्ज (?:की|में|का|कैसे|कब) \S+|अस्पताल से छुट्टी (?:की|में|का|कैसे) \S+",
+    "room_types": r"(?:private|shared|single|deluxe|types? of|kinds? of) rooms?|general wards?|(?:bed|room) availability|room (?:types?|charges|rent)|(?:प्राइवेट|निजी) (?:कमर\S+|रूम)|जनरल वार्ड",
+    "admission": r"planned admission|admission (?:desk|counter|process|procedure|papers|documents|form)|(?:papers|documents) (?:for|to) (?:the |an )?(?:admission|be admitted)|bharti (?:hone|ke liye|ka|ki)\b.{0,20}|भर्ती (?:डेस्क|काउंटर|की प्रक्रिया|के कागज\S*|के लिए क्या)",
+    "attendant_stay": r"(?:stay|sleep) (?:overnight|the night|at night|with (?:the |an? |my )?(?:admitted )?patient)|attendants? (?:pass(?:es)?|stay|allowed|overnight|at night)|(?:overnight|night) attendants?|raat (?:ko|mein|me) (?:ruk|reh)\w*|रात (?:को|में)(?: कोई| एक व्यक्ति)? (?:रुक|रह)\S*|अटेंडेंट (?:पास|रुक|रह|रात)\S*",
+    "discharge": r"approve[sd]? (?:the |my |a )?discharge|discharge (?:process|procedure|time|summary|papers)|how long does (?:the )?discharge|डिस्चार्ज (?:की|में|का|कैसे|कब) \S+|अस्पताल से छुट्टी (?:की|में|का|कैसे) \S+",
     "refunds": r"refunds?|money back|paise? wapas|(?:रिफंड|रिफ़ंड)|पैसे (?:वापस|वापिस)",
-    "duplicate_receipt": r"(?:duplicate|copy of (?:the |my |a )?|lost my |another )(?: )?(?:receipt|bill)|(?:रसीद|बिल) (?:की (?:कॉपी|कापी)|खो)\S*|डुप्लीकेट (?:रसीद|बिल)",
-    "government_schemes": r"(?:government|govt|sarkari) (?:health )?(?:schemes?|cards?|yojana)|ayushman\w*|आयुष्मान|सरकारी (?:स्वास्थ्य )?(?:योजना\S*|कार्ड)",
-    "records_copy": r"records? (?:office|room|department)|cop(?:y|ies) of (?:my |the |our )?(?:medical |old |patient )?(?:records?|files?)|(?:मेडिकल )?(?:रिकॉर्ड|फ़ाइल|फाइल) की (?:कॉपी|कापी)",
+    "duplicate_receipt": r"(?:duplicate|copy of (?:the |my |a )?|lost my |another )(?: )?(?:receipt|bill)|(?:रसीद|बिल) (?:की (?:कॉपी|कापी)|खो)\S*|(?:print|get|lost|need)(?: me)? (?:my|the|a|another) (?:\w+ )?receipt|डुप्लीकेट (?:रसीद|बिल)",
+    "government_schemes": r"(?:government|govt|sarkari) (?:health )?(?:schemes?|cards?|yojana)|ayushman\w*|आयुष्मान|सरकारी (?:और )?(?:स्वास्थ्य )?(?:योजना\S*|कार्ड)",
+    "records_copy": r"records? (?:office|room|department)|cop(?:y|ies) of (?:my |the |our )?(?:medical |old |patient )?(?:records?|files?)|(?:मेडिकल )?(?:रिकॉर्ड|फ़ाइल|फाइल) (?:की|के|का) (?:कॉपी|कापी)",
     "medical_certificate": r"(?:medical|fitness|sick|sick leave) certificates?|(?:मेडिकल|फिटनेस) (?:सर्टिफिकेट|सर्टिफ़िकेट|प्रमाण ?पत्र)",
-    "feedback": r"(?:where|how) (?:do|can|should|would) (?:i|we) (?:\w+ ){1,2}(?:a )?(?:complaint|complain|feedback)|feedback (?:form|box|desk)|(?:shikayat|शिकायत) (?:kahan|kaise|कहाँ|कहां|कैसे) \S+",
-    "online_consultation": r"(?:online|video|virtual|tele ?phone) (?:consultations?|consult|appointments?|visits?|calls? with (?:the |a )?doctor)|telemedicine|(?:ऑनलाइन|वीडियो) (?:परामर्श|कंसल्टेशन|कंसल्ट|अपॉइंटमेंट)",
+    "feedback": r"(?:make|give|file|register|lodge|have|leave|share) (?:(?:a|an|some|my) )?(?:complaint|feedback)|(?:whom?|where)\b.{0,20}\bcomplain|complain(?:t|ing)? about (?:the |your )?(?:hospital|service|staff)|शिकायत (?:करनी|करना|दर्ज|करूँ|करूं)|(?:where|how) (?:do|can|should|would) (?:i|we) (?:\w+ ){1,2}(?:a )?(?:complaint|complain|feedback)|feedback (?:form|box|desk)|(?:shikayat|शिकायत) (?:kahan|kaise|कहाँ|कहां|कैसे) \S+",
+    "online_consultation": r"(?:consult|see|talk to|speak to|speak with|talk with|meet) (?:a |the |my |any )?(?:doctor|dr) (?:over|on|by|through|via) (?:a |the )?(?:video|phone|internet)|video call|वीडियो (?:कॉल|कॉन्फ्रेंस)|(?:online|video|virtual|tele ?phone) (?:consultations?|consult|appointments?|visits?|calls? with (?:the |a )?doctor)|telemedicine|(?:ऑनलाइन|वीडियो) (?:परामर्श|कंसल्टेशन|कंसल्ट|अपॉइंटमेंट)",
     "walk_in": r"walk ?ins?|(?:come|visit|see (?:a|the) doctor) without (?:an? |any )?appointment|bina appointment (?:ke )?\w+|बिना अपॉइंटमेंट",
     "late_arrival": r"(?:what if|if) (?:i|we) (?:am|are|m|re|get|come|arrive|reach|run|running)\b.{0,12}\blate|(?:running|arrive|come|be) late|(?:late|der) (?:ho (?:gaya|gayi|jaye|jaun|gaye)|se (?:aaya|aaye|aaun|pahunch\w*))|(?:देर|लेट) (?:हो (?:गया|गई|गयी|जाए|जाऊँ|जाऊं)|से (?:आ|पहुँच|पहुंच)\S*)",
     "missed_visit": r"(?:what (?:if|happens if)|if) (?:i|we) (?:miss|don t come|do not come|can t come)\b.{0,25}|miss(?:ed|ing) (?:an|the|my) appointment (?:fee|charge)|(?:appointment|अपॉइंटमेंट) (?:chhoot|chhut|miss ho|छूट|मिस हो) \S+",
-    "queue": r"(?:waiting|wait) times?|how long (?:is the|will i|will we|do i|do we|would i) (?:have to |need to )?(?:wait|queue)|token (?:number|system)|kitna (?:intezaar|intezar|wait)|(?:टोकन|कितना (?:इंतज़ार|इंतजार))",
+    "queue": r"(?:my|our) turn|मेरी (?:बारी|बा(?= ))|(?:waiting|wait) times?|how long (?:is the|will i|will we|do i|do we|would i) (?:have to |need to )?(?:wait|queue)|token (?:number|system)|kitna (?:intezaar|intezar|wait)|(?:टोकन|कितना (?:इंतज़ार|इंतजार))",
     "public_holidays": r"(?:public|national|bank|gazetted) holidays?|(?:open|closed) on (?:diwali|holi|christmas|eid|republic day|independence day|new year\w*|holidays?)|(?:सार्वजनिक|राष्ट्रीय|सरकारी) छुट्टी|(?:दिवाली|होली|ईद|त्योहार) (?:पर|को|के दिन) (?:खुला|बंद|ओपीडी)\S*",
     "smoking": r"smoking (?:area|zone|room|allowed)|(?:can|may|where can) (?:i|we) smoke|(?:धूम्रपान|सिगरेट) (?:की|पी|करने|कर) \S+",
-    "photography": r"(?:take|taking|click) (?:a |any )?(?:photos?|pictures?|videos?|selfies?)|photography|(?:फोटो|फ़ोटो|वीडियो) (?:ले|खींच|बना)\S*",
+    "photography": r"(?:take|taking|click) (?:a |any )?(?:photos?|pictures?|videos?|selfies?)|photography|(?:फोटो|फ़ोटो|वीडियो)(?: (?:या|और) (?:फोटो|फ़ोटो|वीडियो))? (?:ले|खींच|बना)\S*",
 }
 TERMS |= MORE_TERMS
 WORDS = {k: re.compile(r"(?<![\wऀ-ॿ])(?:" + v + r")(?![\wऀ-ॿ])", re.I) for k, v in TERMS.items()}
@@ -334,7 +334,12 @@ RELATED_TO_LAST = re.compile(
     r"(?:(?:and|but|so|also) )?(?:(?:what|how) about (?:that|it|this)|"
     r"(?:what|when|where|how) (?:time |late |early |long )?(?:is|are|does|do|can|will) "
     r"(?:it|that|they|i|we)(?: (?:open|close|be|go|find|use|get|there|that|it|them|to|located|stay|available)){0,5}|"
-    r"(?:aur )?(?:woh|wo|wahan) (?:kahan|kab|kidhar)(?: hai| hain| khulta hai)?|वह (?:कहाँ|कब) है)")
+    r"(?:aur )?(?:woh|wo|wahan) (?:kahan|kab|kidhar)(?: hai| hain| khulta hai)?|वह (?:कहाँ|कब) है|"
+    r"(?:और |क्या )?(?:मुझे )?(?:उसका|इसका|उसकी|इसकी|वहाँ का) (?:दूसरी )?(?:समय|टाइम|चार्ज|शुल्क|फीस|कॉपी|कीमत)(?: और (?:समय|टाइम|चार्ज|शुल्क|फीस|कीमत))?(?: (?:क्या|कितना|कितनी|मिल|सकती|है))*|"
+    r"(?:और )?(?:पास |वह )?(?:कहाँ|कहां|कब) (?:है|मिलेगा|खुलता है|मिलेगी))")
+
+
+BRINGS = {"lost_property", "refunds", "admission", "government_schemes", "records_copy", "vaccination", "duplicate_receipt", "attendant_stay"}
 
 
 def mentions(raw):
@@ -350,6 +355,12 @@ def mentions(raw):
         specific = "followup_papers" if FOLLOWUP.search(raw) else "referral_papers" if REFERRAL.search(raw) else ""
         if specific:
             found[specific] = found.pop("documents")
+    if BRINGS & found.keys():  # that page says itself what to bring
+        found.pop("documents", None)
+    if "baby_room" in found:
+        found.pop("room_types", None)
+    if "home_collection" in found:
+        found.pop("lab_hours", None)
     if (match := PARTY.search(raw)) and COMPANY.search(raw) and "attendant_stay" not in found and not re.search(
             r"\b(?:not|without|on behalf|book|record|number|instead|details|reports?|cannot|unable|difficulty|"
             r"manage|leave|pick up|appointment|when|visiting hours)\b|can't", raw):

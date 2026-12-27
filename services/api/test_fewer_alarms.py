@@ -1,0 +1,189 @@
+"""The two exceptions of fewer_alarms.py: what they answer, and above all what they must never swallow. Invented details."""
+import ast
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import fewer_alarms
+import main
+from test_real_calls import RealCallCase
+from test_urgent_words import URGENT, WARNINGS, heard
+
+PLACE = {
+    "en-IN": """Are the outpatient clinics, pharmacy and emergency services open on national holidays?
+Is the emergency department open on Sundays?
+Where is the emergency department?
+Which floor is the emergency ward on?
+What are the emergency department timings?
+Is the emergency room open 24/7?
+Can you tell me where the emergency department is?
+emergency department kahan hai?
+kya emergency ward Sunday ko khula rehta hai
+emergency services 24 ghante khuli rehti hain kya
+Emergency department ka time kya hai""".split("\n"),
+    "hi-IN": """क्या इमरजेंसी विभाग रविवार को खुला रहता है?
+इमरजेंसी विभाग कहाँ है?
+राष्ट्रीय छुट्टी पर आपातकालीन सेवा खुली रहती है क्या?
+इमरजेंसी वार्ड किस फ्लोर पर है
+आपातकालीन विभाग का समय क्या है?
+क्या ओपीडी फार्मेसी और इमरजेंसी सेवा छुट्टी के दिन खुली रहती है""".split("\n")}
+# Help is asked for, someone is going there, or nobody can tell: the alert stays.
+ALERT = """Emergency!|emergency|Where is the emergency?|Is the emergency department open?|Is the emergency room open now?
+Are emergency services open tonight?|How do I get to the emergency room quickly?|I need the emergency department
+Take me to emergency|Where is the emergency department, my father collapsed|Where is the emergency department. He fell.
+Is the emergency department open for chest pain?|Send emergency services|emergency department please
+Where is the emergency department we are coming|Where is the emergency department I can't breathe
+Farther outpatient clinics pharmacy and emergency services open on national of learnings.
+What time does the emergency department open, my son is bleeding|this is an emergency where is the emergency department
+इमरजेंसी है|इमरजेंसी विभाग कहाँ है जल्दी|मुझे इमरजेंसी विभाग जाना है|इमरजेंसी विभाग कहाँ है पापा बेहोश हो गए
+आपातकालीन विभाग कहाँ है सीने में दर्द है|इमरजेंसी विभाग अभी खुला है क्या
+emergency department kahan hai jaldi batao|emergency ward kahan hai papa gir gaye|emergency hai|emergency mein jaana hai kahan hai"""
+ALERT = [text.strip() for line in ALERT.split("\n") for text in line.split("|")]
+EVERY = [text for texts in PLACE.values() for text in texts]
+
+
+class ClosedTests(unittest.TestCase):
+    def test_the_whole_question_fits(self):
+        for text in EVERY:
+            with self.subTest(text):
+                self.assertEqual(fewer_alarms.about_the_place(text)[-1], fewer_alarms.TOPIC)
+
+    def test_anything_else_does_not(self):
+        for text in ALERT:
+            with self.subTest(text):
+                self.assertEqual(fewer_alarms.about_the_place(text), [])
+
+    def test_no_warning_beside_it_is_swallowed(self):
+        warnings = [text for texts in WARNINGS.values() for text in texts]
+        for n, warning in enumerate(warnings):
+            for place in EVERY:
+                for both in (f"{place} {warning}", f"{warning} {place}", f"{warning}, {place}", f"{place} और {warning}", f"{place} and {warning}"):
+                    self.assertFalse(fewer_alarms.about_the_place(both), both)
+            place = EVERY[n % len(EVERY)]
+            self.assertEqual(heard(f"{place} {warning}"), URGENT)  # and the usual rule still hears it
+
+    def test_no_sentence_of_the_other_tests_is_an_exception(self):
+        """Every sentence that any test of this folder says to the desk, the emergencies among them."""
+        seen = 0
+        for path in Path(__file__).parent.glob("test_*.py"):
+            if path.name in ("test_fewer_alarms.py",):
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) :
+                    for text in node.value.replace("\n", "|").split("|"):
+                        seen += 1
+                        self.assertFalse(fewer_alarms.about_the_place(text), text)
+                        if fewer_alarms.unclear_confirm(text):
+                            self.assertIn("ठीक", text)
+        self.assertGreater(seen, 5000)
+
+    def test_only_the_misheard_confirmation(self):
+        for text in ("हा कुछ ठीक करे", "कुछ ठीक करें", "हाँ, कुछ ठीक करें"):
+            self.assertTrue(fewer_alarms.unclear_confirm(text), text)
+        for text in ("कुछ ठीक नहीं है", "कुछ करो", "कुछ ठीक नहीं लग रहा", "ठीक करो", "पापा को कुछ ठीक करे", "कुछ ठीक करे दर्द है", "मदद करे", "हाँ"):
+            self.assertFalse(fewer_alarms.unclear_confirm(text), text)
+
+
+class OnACallTests(RealCallCase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.object(fewer_alarms, "ON", True))
+
+    def alerted(self):
+        return self.db.execute("SELECT reason FROM handoffs WHERE call_id=%s", (self.call,)).fetchone()
+
+    def test_it_is_answered_without_the_model(self):
+        with patch.object(main, "booking_intent", side_effect=AssertionError("asked the model")):
+            for language, texts in PLACE.items():
+                for text in texts:
+                    with self.subTest(text):
+                        self.begin(language)
+                        reply = self.say(text)
+                        self.assertRegex(reply, "Block A|ब्लॉक ए")
+                        self.assertIn("112", reply)
+                        self.assertNotIn("पुष्टि नहीं हो सकी", reply)
+                        self.assertIsNone(self.alerted())
+                        self.finished()
+
+    def test_the_question_of_the_real_call(self):
+        self.begin()
+        reply = self.say(PLACE["en-IN"][0])
+        self.assertIn("Outpatient clinics are closed on national holidays. The pharmacy and emergency care stay open.", reply)
+
+    def test_everything_else_still_alerts(self):
+        for text in ALERT:
+            with self.subTest(text):
+                self.begin("hi-IN" if text[0] > "z" else "en-IN")
+                self.assertRegex(self.say(text), "112")
+                self.assertIsNotNone(self.alerted())
+                self.finished()
+
+    def test_a_warning_after_it_alerts(self):
+        for text in ("My father has chest pain", "पापा बेहोश हो गए", "saans nahi aa rahi", "emergency"):
+            with self.subTest(text):
+                self.begin()
+                self.say("Where is the emergency department?")
+                self.say(text)
+                self.assertEqual(self.alerted()[0], "Urgency or distress")
+                self.finished()
+
+    def test_what_was_said_before_counts(self):
+        for before in ("What dosage should I take?", "blood"):  # a clinical question; a word that is asked about
+            with self.subTest(before), patch.object(main, "booking_intent", return_value="staff"):
+                self.begin()
+                self.say(before)
+                self.say("no")
+                self.say("Where is the emergency department?")
+                self.assertIsNotNone(self.alerted())
+                self.finished()
+
+    def test_a_question_that_cuts_in_alerts(self):
+        self.begin()
+        self.say("My father is")
+        self.say("Where is the emergency department?", interrupted=True)
+        self.assertEqual(self.alerted()[0], "Urgency or distress")
+
+    def test_a_booking_goes_on_and_keeps_its_day(self):
+        self.eyes()
+        self.say("the earliest")
+        offered = self.offered()
+        reply = self.say("Is the emergency department open on Sundays?")
+        self.assertIn("Say yes confirm to book", reply)
+        self.assertEqual(self.offered(), offered)
+        self.assertEqual(self.made(), [])
+
+    def test_the_misheard_confirmation_books_nothing_and_alerts_nobody(self):
+        self.eyes()
+        self.say("the earliest")
+        offered = self.offered()
+        with patch.object(main, "booking_intent", return_value="staff"):
+            reply = self.say("हा कुछ ठीक करे")
+            self.assertIsNone(self.alerted())
+            self.assertEqual((self.made(), self.offered()), ([], offered))
+            self.assertRegex(reply, "Say yes confirm to book|पुष्टि")
+            self.say("हा कुछ ठीक करे")  # a second time the usual screen decides
+            self.assertEqual(self.alerted()[0], "Urgency or distress")
+        self.assertEqual(self.made(), [])
+
+    def test_after_the_misheard_one_a_clear_yes_books(self):
+        self.eyes()
+        self.say("the earliest")
+        self.say("हा कुछ ठीक करे")
+        self.assertEqual(self.made(), [])
+        self.say("हाँ पुष्टि करें")
+        self.assertEqual(len(self.made()), 1)
+
+    def test_without_an_offer_it_is_screened_as_before(self):
+        self.begin("hi-IN")
+        with patch.object(main, "booking_intent", return_value="staff"):
+            self.say("हा कुछ ठीक करे")
+        self.assertIsNotNone(self.alerted())
+
+    def test_switched_off_everything_is_as_before(self):
+        with patch.object(fewer_alarms, "ON", False):
+            for text in EVERY:
+                with self.subTest(text):
+                    self.begin("hi-IN" if text[0] > "z" else "en-IN")
+                    self.say(text)
+                    self.assertIsNotNone(self.alerted())
+                    self.finished()

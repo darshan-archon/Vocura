@@ -280,7 +280,7 @@
     {
       "document_id": "HOSP-GUIDE-SERVICES-hi",
       "title": "अस्पताल मार्गदर्शिका: सेवाएँ और आम सवाल",
-      "version": 1,
+      "version": 2,
       "status": "approved_demo",
       "lang": "hi",
       "category": "visit",
@@ -467,6 +467,12 @@
           "fact_key": "photography",
           "search_terms": "photo photography video camera record फोटो वीडियो कैमरा",
           "passage": "कृपया क्लिनिक या वार्ड में फोटो या वीडियो न लें। इससे दूसरे मरीज़ों की निजता सुरक्षित रहती है।"
+        },
+        {
+          "heading": "इमरजेंसी विभाग",
+          "fact_key": "emergency_department",
+          "search_terms": "emergency department इमरजेंसी आपातकालीन विभाग वार्ड समय कहाँ खुला",
+          "passage": "इमरजेंसी विभाग ब्लॉक ए के ग्राउंड फ्लोर पर है और हर दिन 24 घंटे खुला रहता है। अगर किसी को अभी तुरंत मदद चाहिए, तो 112 पर कॉल करें या इमरजेंसी कहिए।"
         }
       ]
     }

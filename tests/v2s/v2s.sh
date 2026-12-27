@@ -143,6 +143,7 @@ case "${1:-}" in
   hosted-on|hosted-off)
     guard
     idle_lab
+    export V2S_FEWER_FALSE_ALARMS=${FEWER:-1}   # as in engines.sh; FEWER=0 is the old rule
     if [[ $1 == hosted-on ]]; then
       [[ $(stat -c '%u:%a' /root/vocura-v2s-hosted.env) == 0:600 ]] || exit 1
       hosted_overlay
