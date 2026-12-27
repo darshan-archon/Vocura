@@ -2,12 +2,14 @@
 
 Only the local model is registered. A synthetic fixture can scope a trial to one turn's uncached plan.
 """
+import asyncio
 import collections
 import contextlib
 import contextvars
 import dataclasses
 import functools
 import logging
+import time
 
 import httpx
 
@@ -95,6 +97,18 @@ def warm():
     if check():
         logging.error("Missing language models: %s. Callers who need them will be passed to staff or asked again.",
                       ", ".join(state["not_ready"]))
+
+
+async def keep_awake(every=180):
+    """Ask the model a small question when nobody has for a while. After hours without a call, on 27 December, its first answer
+    took more than the 8 seconds that a safety check may take, and the caller went to staff."""
+    from main import booking_intent
+    while True:
+        await asyncio.sleep(every)
+        if time.monotonic() - model_gate.PLACES.last_success >= every and not model_gate.PLACES.used:
+            await asyncio.to_thread(model_gate.warm)  # may take longer than a caller's question may, so no failure is counted
+            with contextlib.suppress(httpx.HTTPError, ValueError, KeyError, TypeError):
+                await asyncio.to_thread(booking_intent, "Good morning")
 
 
 def snapshot():

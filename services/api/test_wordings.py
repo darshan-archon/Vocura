@@ -1,4 +1,5 @@
 """Questions in other words than the guide's own, and everything that must not be taken for one."""
+import contextlib
 import json
 import unittest
 from pathlib import Path
@@ -159,6 +160,44 @@ class PlainRequestTests(unittest.TestCase):
         for text in split(NO_YES) + split(CHANGE) + split(CANCEL) + split(OTHER):
             for offered in (True, False):
                 self.assertIn(heard.plain(text, offered, True), (text, "no", "नहीं", "wait", "रुकिए", *(one for pair in heard.SAY.values() for one in pair)))
+
+
+class PhoneCallTests(RealCallCase):
+    """The first real phone call, 27 December 2026, and sentences like it."""
+
+    def test_an_apartment_is_an_appointment_only_when_it_is_booked(self):
+        import heard
+        for text, right in (("I need to book an apartment.", "I need to book an appointment."), ("cancel my apartment", "cancel my appointment"),
+                            ("I want an apartment tomorrow", "I want an appointment tomorrow"), ("book an ointment", "book an appointment"),
+                            ("can I reschedule my apartment to Monday", "can I reschedule my appointment to Monday"),
+                            ("apartment book karna hai", "appointment book karna hai"), ("मुझे अपार्टमेंट बुक करना है", "मुझे अपॉइंटमेंट बुक करना है")):
+            self.assertEqual(heard.repair(text), right)
+        for text in ("my father fell in my apartment", "there is a fire in the apartment", "I live in an apartment", "I need an ointment for a burn",
+                     "I need my apartment key", "which department is for bones", "मैं अपार्टमेंट में गिर गया", "change my ointment"):
+            self.assertEqual(heard.repair(text), text)
+
+    def test_the_same_call_starts_a_booking_without_the_model(self):
+        from unittest.mock import patch
+        for text in ("I need to book an apartment.", "I want to book an apartment", "मुझे अपार्टमेंट बुक करना है"):
+            with self.subTest(text), patch("main.booking_intent", side_effect=AssertionError("the model was asked")):
+                made = self.client.post("/api/calls", json={"language": "en-IN"}).json()
+                self.call, self.secret = made["call"], made["close_secret"]
+                self.say("Hello?", interrupted=True)
+                said = self.say(text)
+                self.assertNotRegex(str(said), "staff member|स्टाफ")
+                self.finished()
+
+    def test_the_model_is_kept_awake_only_when_idle(self):
+        import asyncio, time
+        from unittest.mock import patch
+        import main, model_gate, models
+        async def run():
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(models.keep_awake(every=0.05), 0.4)
+        for idle, asked in ((0.0, True), (time.monotonic() + 60, False)):
+            with patch.object(model_gate.PLACES, "last_success", idle), patch.object(model_gate, "warm") as warm, patch.object(main, "booking_intent", side_effect=ValueError) as ask:
+                asyncio.run(run())
+            self.assertEqual((warm.called, ask.called), (asked, asked))
 
 
 class PlainRequestCallTests(RealCallCase):

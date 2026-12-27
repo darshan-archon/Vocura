@@ -134,7 +134,7 @@ async def lifespan(app):
         except psycopg.Error:
             logging.exception("First hospital sync failed")
     # Every job below loops forever and must run in one API process at a time (leader.py).
-    jobs = [recover_calls, pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, one_word.monitor(request_handoff), delivery_worker]
+    jobs = [recover_calls, pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, one_word.monitor(request_handoff), delivery_worker, models.keep_awake]
     if hospital_link.connected():
         jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
     threading.Thread(target=models.warm, daemon=True).start()
