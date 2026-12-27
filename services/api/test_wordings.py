@@ -10,6 +10,7 @@ import heard
 import main
 from reception import planner, wordings
 from test_real_calls import RealCallCase
+from test_reception_event import DOB
 from test_urgent_words import WARNINGS
 
 DATA = json.loads(Path(__file__).with_name("test_wordings.json").read_text(encoding="utf8"))
@@ -169,6 +170,7 @@ class PhoneCallTests(RealCallCase):
         import heard
         for text, right in (("I need to book an apartment.", "I need to book an appointment."), ("cancel my apartment", "cancel my appointment"),
                             ("I want an apartment tomorrow", "I want an appointment tomorrow"), ("book an ointment", "book an appointment"),
+                            ("What are the visiting har?", "What are the visiting hours?"),
                             ("can I reschedule my apartment to Monday", "can I reschedule my appointment to Monday"),
                             ("apartment book karna hai", "appointment book karna hai"), ("मुझे अपार्टमेंट बुक करना है", "मुझे अपॉइंटमेंट बुक करना है")):
             self.assertEqual(heard.repair(text), right)
@@ -186,6 +188,46 @@ class PhoneCallTests(RealCallCase):
                 said = self.say(text)
                 self.assertNotRegex(str(said), "staff member|स्टाफ")
                 self.finished()
+
+    def as_new(self, name="Asha Verma", born=DOB):
+        self.begin()
+        self.say("I need an eye appointment")
+        self.say(" ".join(self.phone))
+        self.say("yes")
+        self.say("new patient")
+        self.say("my name is " + name)
+        self.say("yes")
+        return self.say(born)
+
+    def test_new_patient_who_already_has_a_record(self):
+        reply = self.as_new()
+        self.assertIn("The patient already has a record.", reply)
+        self.assertNotIn("staff member", reply)
+        self.assertEqual(self.one("SELECT his_patient FROM calls WHERE id=%s")[0], self.patient)
+        self.assertNotIn(self.hospital.patients[self.patient]["mrn"], reply.replace(" ", ""))
+        self.say("the earliest")
+        self.say("yes confirm")
+        self.assertEqual(len(self.made()), 1)
+
+    def test_a_locked_or_failed_date_check_is_not_got_round(self):
+        from unittest.mock import patch
+        import hospital_link
+        real = hospital_link.request
+        def locked(method, path, **rest):
+            if path.endswith("/verify"):
+                raise hospital_link.Refused("locked")
+            return real(method, path, **rest)
+        with patch.object(hospital_link, "request", locked):
+            self.assertIn("staff member", self.as_new())
+        self.assertIsNone(self.one("SELECT his_patient FROM calls WHERE id=%s")[0])
+        self.finished()
+        self.begin()
+        self.say("I need an eye appointment")
+        self.say(" ".join(self.phone))
+        self.say("yes")
+        self.say("3 april 1985")
+        self.assertIn("staff member", self.say("new patient"))
+        self.assertIsNone(self.one("SELECT his_patient FROM calls WHERE id=%s")[0])
 
     def test_the_model_is_kept_awake_only_when_idle(self):
         import asyncio, time

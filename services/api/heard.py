@@ -29,6 +29,7 @@ WORDS = [(_word(pattern), right) for pattern, right in (
     (r"(?:बाक|बेग|बैक)(?= कहीं रख)", "बैग"), (r"मेडिकल (?:लॉ|ला|का) (?=सर्टिफ)", "मेडिकल "),
     (r"blood (?:to )?(?:bunk|blank|pank|banks?)", "blood bank"),
     (r"(?<=\bmy )recipe", "receipt"),
+    (r"(?<=\bvisiting )(?:har|hour|our|ours|hers)(?=\W*$)", "hours"),
     # The first real phone call, 27 December: "I need to book an apartment." Only where the caller books, moves or cancels it.
     (r"((?:book|schedule|reschedule|cancel) (?:an?|my|the|another) )(?:apartment|department|ointment)s?", r"\1appointment"),
     (r"((?:make|need|want|change|move|postpone) (?:an?|my|another) )apartments?(?! (?:number|building|key|address))", r"\1appointment"),

@@ -969,10 +969,26 @@ def converse(db, call_turn, words, language, handoff, row):
         made = hospital_link.request("POST", "/patients", key=call_turn.turn_id, json={
             "full_name": name, "date_of_birth": said.isoformat(), "phone": phone, "language": language[:2]})
         if not made["created"]:
-            # A matching record already exists. Registration cannot bypass a
-            # failed DOB check, expose a record number or issue a new grant.
-            save(db, call, stage="failed")
-            return handoff(db, call, "Existing registration needs verification")
+            # The number, name and date of birth are those of a record that exists: the caller only did not know, or took up
+            # "say new patient". The usual date check decides, with the hospital's own lock. Registration cannot get round a
+            # check that failed on this call, and the record number is not read out.
+            failed = db.execute("SELECT 1 FROM call_events WHERE call_id=%s AND kind='hospital.verification_failed'", (call,)).fetchone()
+            try:
+                known = not failed and hospital_link.request("POST", f"/patients/{made['id']}/verify",
+                                                             json={"date_of_birth": said.isoformat()})["verified"]
+            except hospital_link.Refused as refused:
+                if refused.error != "locked":
+                    raise
+                known = False
+            if not known:
+                save(db, call, stage="failed")
+                return handoff(db, call, "Existing registration needs verification")
+            lead = "The patient already has a record."
+            reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)
+            if reply is READY:
+                save(db, call, intro=lead)
+                return READY
+            return lead + " " + reply
         audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=True)
         save(db, call, patient=made["id"])
         lead = "The patient is now registered. " + \

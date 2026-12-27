@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# phone.sh setup|on|open|address|status|close: the Exotel phone line of the lab (project vocura-v2s), used by Phone.cmd. In WSL as root.
+# phone.sh setup|on|open|address|fresh|status|close: the Exotel phone line of the lab (project vocura-v2s), used by Phone.cmd. In WSL as root.
 # "on" listens on this PC only. "open" makes a temporary public address, and only after the word OPEN is typed.
 set -uo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"; F=/root/vocura-v2s.env; T=vocura-v2s-phone-tunnel; G=vocura-v2s-exotel-inbound-1
@@ -38,6 +38,15 @@ case "${1:-}" in
     running $T || { echo "The address could not be opened. The reason:"; docker logs $T 2>&1 | tail -2; exit 1; }
     address;;
   address) address;;
+  fresh)   # a caller whom no staff member answered goes back to staff for 2 hours. Between test calls that is in the way
+    docker exec -i vocura-v2s-api-1 python -B - <<'PY'
+import psycopg
+with psycopg.connect() as db:
+    n = db.execute("""UPDATE handoffs SET resolved_by='test',resolution='Test call',resolved_at=now()
+        WHERE resolved_at IS NULL AND ended_at IS NOT NULL AND call_id IN (SELECT id FROM calls WHERE closed_at IS NOT NULL AND NOT seeded)""").rowcount
+print(f"{n} unanswered staff requests of finished calls are closed. The next call starts normally.")
+PY
+    ;;
   close) close; bash "$S/v2s.sh" phone-off >/tmp/phone-off.log 2>&1; running $G && { tail -3 /tmp/phone-off.log; exit 1; }; echo "Phone program: stopped.";;
   status)
     [ -n "$(value EXOTEL_ACCOUNT_SID)" ] && echo "Exotel account: saved" || echo "Exotel account: not saved (choose 1)"
