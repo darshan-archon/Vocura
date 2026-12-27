@@ -11,6 +11,19 @@ from local_speech import LocalRecognizer, IndicHindi, _load_mixed
 
 
 class MixedStartupTests(TestCase):
+    def test_mixed_encoder_alignment_preserves_input_and_short_latency(self):
+        for size,lead,tail in [(47999,0,7680),(48000,2560,25600)]:
+            decoder=MixedSpeech.__new__(MixedSpeech)
+            decoder.model=Mock()
+            decoder.model.is_ready.return_value=False
+            audio=np.ones(size,np.float32)
+            decoder.transcribe(audio)
+            stream=decoder.model.create_stream.return_value
+            rate,samples=stream.accept_waveform.call_args.args
+            self.assertEqual(rate,16000)
+            np.testing.assert_array_equal(samples,np.pad(audio,(lead,tail)))
+            stream.input_finished.assert_called_once()
+
     def test_low_contention_speech_threads(self):
         from hinglish import speech_threads
         for setting,expected in (("1",1),("2",2),("4",2),("",2)):
@@ -115,7 +128,11 @@ class MixedTests(TestCase):
         rec.public_turn=lambda:True
         self.models["en"].detect_language.return_value=("hi",.96,[])
         with patch.object(rec,"_samples",return_value=np.zeros(96000,np.float32)):
-            for phrase in ("पार्किंग का शुल्क कितना है","शुल्क कितना है","थार्मेसी की कितनी बजाव प्राप्त होती है",
+            for phrase in ("गाड़ी की पार्किंग कहाँ है","कैंटीन कहाँ पर आती है","हारमेसी की कितनी बजाव प्राप्त होती है",
+                           "दवा की दुकान दोपहर से तक खुलती है","हारमेसी कितनी बजावो रही हैं",
+                           "रिसेप्शन के लिए विजिटर पार्किंग लोकेशन कहाँ है",
+                           "कैं्टींग कब खुलती है","पार्किंग कितने समय में खुलता है","अस्पताल में दवा की दुकान किधर है",
+                           "पार्किंग का शुल्क कितना है","शुल्क कितना है","थार्मेसी की कितनी बजाव प्राप्त होती है",
                            "फ़ार्मेसी की कितनी बजाव प्राप्त होती है",
                            "फ़ार्मेसी की बात पर आप फ़ार्मेसी की कितनी बजा प्राप्त होती है"):
                 self.hi.transcribe.return_value=phrase

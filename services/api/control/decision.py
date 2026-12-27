@@ -128,7 +128,8 @@ def resolve(db,turn,version,state,stage):
             # A literal first greeting needs no provider. Keep the existing
             # call-history decision, including its independent safety checks.
             and not stage and not offered and not tool
-            and re.fullmatch(r"(hello|hi|hey|namaste|नमस्ते|हेलो|हैलो|हलो)(?: \1){0,2}",raw)):
+            and re.fullmatch(r"(hello|hi|hey|namaste|नमस्ते)(?: \1){0,2}|"
+                             r"(?:(?:हैल|हैो) )?(?:हेलो|हैलो|हलो)(?: (?:हेलो|हैलो|हलो)){0,2}",raw)):
         return make(Act.READ,"call_history",reference=references.Request("greet"))
     from control import recall
     reference = None if turn.late else recall.resolve(raw,rows)
@@ -154,6 +155,13 @@ def resolve(db,turn,version,state,stage):
     if (not stage and not offered and not turn.late and not turn.interrupted and not turn.typed
             and not turn.language_uncertain and public_dialogue.unclear_hours(raw)):
         return make(Act.CLARIFY,"facility_hours",ambiguous=("hours",))
+    if (rows and not stage and not offered and not tool and not turn.late and not turn.interrupted
+            and not turn.typed and not turn.language_uncertain and public_dialogue.unresolved_hours(raw)):
+        return make(Act.CLARIFY,"unknown_facility",ambiguous=("facility",))
+    if (not stage and not offered and not tool and not turn.late and not turn.interrupted
+            and not turn.language_uncertain and public_dialogue.parking_question(raw)
+            and not public_dialogue.facility(raw)):
+        return make(Act.CLARIFY,"parking_question",ambiguous=("parking_detail",))
     if rows and not stage and not offered and not turn.late and recall.unclear_revisit(raw):
         return make(Act.CLARIFY,"uncertain_revisit",ambiguous=("topic",))
     if not turn.late and not turn.interrupted and public_dialogue.retail_question(raw):

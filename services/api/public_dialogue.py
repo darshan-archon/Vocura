@@ -91,9 +91,9 @@ PARK = re.compile(r"(?:(?:hospital|हॉस्पिटल|अस्पता�
 # A closed grammar for a *single* public directory lookup. Match on the
 # original surface, never on a leftover fragment from a longer sentence.
 AMENITIES = {
-    "pharmacy": "pharmacy|फार्मेसी|फ़ार्मेसी|फ़ॉार्मेसी|फॉार्मेसी|दवा की दुकान|दवाई की दुकान|दवाइयों की दुकान|medical store|मेडिकल स्टोर|dawa ki dukan",
+    "pharmacy": "pharmacy|फार्मेसी|फ़ार्मेसी|फ़ॉार्मेसी|फॉार्मेसी|फ़ॉर्मेसी|फॉर्मेसी|दवा की दुकान|दवाई की दुकान|दवाइयों की दुकान|medical store|मेडिकल स्टोर|dawa ki dukan",
     "canteen": "canteen|cafeteria|कैंटीन|कैटीन|कैं्टीन|कैफेटेरिया|कैन्टीन",
-    "parking": "parking|parking lot|car park|पार्किंग|visitor parking|विज़िटर पार्किंग|विजिटर पार्किंग",
+    "parking": "parking|parking lot|car park|पार्किंग|गाड़ी की पार्किंग|visitor parking|विज़िटर पार्किंग|विजिटर पार्किंग",
     "facilities": "toilet|toilets|restroom|restrooms|bathroom|bathrooms|washroom|washrooms|drinking water|टॉयलेट|बाथरूम|शौचालय|पीने का पानी",
     "lifts": "lift|lifts|elevator|elevators|लिफ्ट|लिफ़्ट",
     "accessibility": "wheelchair ramp|wheelchair accessible entrance|step free entrance",
@@ -106,7 +106,7 @@ _FIND=re.compile(r"(?:(?:अस्पताल|हॉस्पिटल|hospital
                  r"(?:कहाँ|कहां|किधर|कैसे)(?: से)? (?:पहुँच|पहुंच) (?:सकती|सकता|सकते) (?:है|हैं|हूँ|हूं)|"
                  r"(?:की|का) (?:location|लोकेशन|स्थिति)(?: की)? जानकारी (?:लेने|पाने) के लिए किसकी मदद मिलेगी|"
                  r"(?:की|ka|ki) (?:location|लोकेशन) (?:क्या है|कहाँ है|kya hai|batao|बताइए|बताओ))")
-_HOURS=re.compile(r"(.+?) (?:(?:कब|कितने बजे|कितने समय में|कितनी देर में|कब तक|कितने बजे तक|kab|kitne baje|kab tak) "
+_HOURS=re.compile(r"(.+?) (?:(?:का समय )?(?:कब|कितने बजे|कितने समय में|कितनी देर में|कब तक|कितने बजे तक|kab|kitne baje|kab tak) "
                   r"(?:(?:बंद|खुली|खुला|open|close|band|khuli|ओपन|क्लोज) )?"
                   r"(?:होती|होता|खुलती|खुलता|रहती|रहता|hoti|hota|rehti|khulti|khulta) (?:है|hai)|"
                   r"(?:के|की) (?:खुलने|खुले रहने|खुले करने|खुलने और बंद होने) (?:की अवधि|का समय) (?:क्या|कितनी|कितना) है|"
@@ -154,7 +154,29 @@ def retail_question(raw):
 # question. Never infer a specific time, symptom, or transaction from it.
 _HOURS_FRAGMENT = frozenset(
     "का की के क्या कितनी कितने कितना खुली खुला खुलने खुलता खुलती बंद थी था है हैं "
-    "होती होता बजे बजा बजाव बजावों समय कब से तक पास क्योंकि टाइम प्राप्त timings hours open close".split())
+    "होती होता बजे बजा बजाव बजावों बजावू बजावो रही सुबह दोपहर शाम समय कब से तक पास क्योंकि टाइम प्राप्त timings hours open close".split())
+
+
+def unresolved_hours(raw):
+    """No default to OPD when the spoken subject of a clock question is unknown."""
+    if facility(raw) or len(raw)>100 or set(raw.split()) & {
+            "ओपीडी","क्लिनिक","अस्पताल","हॉस्पिटल","अपॉइंटमेंट","बुक","डॉक्टर","रद्द"}:
+        return False
+    return bool(re.fullmatch(
+        r"(?:[ऀ-ॿ]+ ){1,6}(?:कब|कितने|कितनी|कितना) (?:समय में |बज[ऀ-ॿ]* )?"
+        r"(?:खुलती|खुलता|खुली|खुला|बंद होता|बंद होती) है",raw))
+
+
+def parking_question(raw):
+    """An incomplete public enquiry cannot supply an appointment action.
+    Unknown qualifiers are retained for the independent safety screen.
+    """
+    if set(raw.split()) & {"book","appointment","schedule","cancel","reschedule","बुक","अपॉइंटमेंट","रद्द"}:
+        return False
+    return bool(len(raw)<=100 and re.fullmatch(
+        r"(?:[ऀ-ॿa-z]+ ){0,6}(?:पार्किंग|पार्क इन|parking) "
+        r"(?:(?:की )?(?:लोकेशन|location)(?: कहाँ है)?|कितना है|"
+        r"(?:में )?कितना (?:रात्रि |रात का )?(?:चार्ज|शुल्क) (?:होता )?है)",raw))
 
 
 def unclear_hours(raw):
@@ -162,8 +184,8 @@ def unclear_hours(raw):
         return False
     # A distorted onset is useful only to ask for clarification. It
     # must not grant a lookup, trigger a transaction or rewrite the turn.
-    if raw.startswith("थार्मेसी "):
-        raw="फार्मेसी "+raw[len("थार्मेसी "):]
+    raw=re.sub(r"^[थह]ार्?मेसी ", "फार्मेसी ",raw)
+    raw=re.sub(r"^कैं?्?टीं?ग ", "कैंटीन ",raw)
     for alias,place in _PLACES.items():
         if place not in {"pharmacy","canteen"} or not raw.startswith(alias+" "):
             continue
@@ -179,11 +201,12 @@ def unclear_hours(raw):
         tokens=set(tail)
         # A clock cue plus a question can survive even when the opening
         # or closing verb was lost. Never use a quantity alone as a time.
-        clock=tokens & {"बजे","बजा","बजाव","बजावों","समय","टाइम","timings","hours"}
+        clock=tokens & {"बजे","बजा","बजाव","बजावों","बजावू","बजावो","समय","टाइम","timings","hours"}
         question=tokens & {"कब","कितनी","कितने","कितना","क्या"}
         action=tokens & {"खुली","खुला","खुलने","खुलता","खुलती","बंद","open","close"}
         if (2<=len(tail)<=14 and tokens<=_HOURS_FRAGMENT
-                and ((clock and question) or (action and (question or clock)))):
+                and ((clock and question) or (action and (question or clock))
+                       or (action and {"से","तक"}<=tokens and tokens & {"सुबह","दोपहर","शाम"}))):
             return place
     return None
 

@@ -1,0 +1,619 @@
+{
+  "base": "1f405ba",
+  "scope": "Offline public facility questions. Recorded greeting, generated/synthesized turns. Durations include early holds. Caller scripts in tests/browser/failed_dialogues.json.",
+  "initial": {
+    "waves": [
+      115.7,
+      295.6,
+      402.6,
+      522.7,
+      648.8,
+      780.5
+    ],
+    "cases": [
+      {
+        "case": 0,
+        "lang": "hi",
+        "first_audio_s": [
+          3.933,
+          1.813,
+          3.028,
+          10.897
+        ],
+        "result": "closed",
+        "greeting_s": 2.521
+      },
+      {
+        "case": 1,
+        "lang": "mix",
+        "first_audio_s": [
+          2.621
+        ],
+        "result": "missing_reply",
+        "greeting_s": 2.559
+      },
+      {
+        "case": 2,
+        "lang": "en",
+        "first_audio_s": [
+          3.044,
+          4.911,
+          2.987,
+          2.327
+        ],
+        "result": "closed",
+        "greeting_s": 5.675
+      },
+      {
+        "case": 3,
+        "lang": "hi",
+        "first_audio_s": [
+          1.914,
+          5.345,
+          8.209,
+          5.954
+        ],
+        "result": "closed",
+        "greeting_s": 1.156
+      },
+      {
+        "case": 4,
+        "lang": "mix",
+        "first_audio_s": [
+          11.264,
+          13.933,
+          6.284,
+          5.301
+        ],
+        "result": "AssertionError",
+        "greeting_s": 1.105
+      },
+      {
+        "case": 5,
+        "lang": "hi",
+        "first_audio_s": [
+          4.116
+        ],
+        "result": "transferred",
+        "greeting_s": 1.061
+      },
+      {
+        "case": 6,
+        "lang": "mix",
+        "first_audio_s": [
+          2.213,
+          1.661,
+          1.785,
+          10.256
+        ],
+        "result": "closed",
+        "greeting_s": 3.213
+      },
+      {
+        "case": 7,
+        "lang": "hi",
+        "first_audio_s": [
+          1.957
+        ],
+        "result": "missing_reply",
+        "greeting_s": 4.19
+      },
+      {
+        "case": 8,
+        "lang": "mix",
+        "first_audio_s": [
+          8.356
+        ],
+        "result": "missing_reply",
+        "greeting_s": 3.68
+      },
+      {
+        "case": 9,
+        "lang": "mix",
+        "first_audio_s": [
+          2.607
+        ],
+        "result": "missing_reply",
+        "greeting_s": 4.129
+      },
+      {
+        "case": 10,
+        "lang": "hi",
+        "first_audio_s": [
+          2.324,
+          2.183,
+          2.414
+        ],
+        "result": "missing_reply",
+        "greeting_s": 4.842
+      },
+      {
+        "case": 11,
+        "lang": "mix",
+        "first_audio_s": [
+          2.993
+        ],
+        "result": "missing_reply",
+        "greeting_s": 4.695
+      },
+      {
+        "case": 12,
+        "lang": "hi",
+        "first_audio_s": [
+          1.412,
+          1.591,
+          2.385,
+          3.897
+        ],
+        "result": "closed",
+        "greeting_s": 5.52
+      },
+      {
+        "case": 13,
+        "lang": "mix",
+        "first_audio_s": [
+          3.911,
+          1.659,
+          1.559,
+          12.706
+        ],
+        "result": "closed",
+        "greeting_s": 6.63
+      },
+      {
+        "case": 14,
+        "lang": "hi",
+        "first_audio_s": [
+          1.845,
+          2.185,
+          2.836,
+          12.383
+        ],
+        "result": "closed",
+        "greeting_s": 5.906
+      },
+      {
+        "case": 15,
+        "lang": "en",
+        "first_audio_s": [
+          4.934,
+          3.572,
+          5.334,
+          4.537
+        ],
+        "result": "closed",
+        "greeting_s": 6.059
+      },
+      {
+        "case": 16,
+        "lang": "hi",
+        "first_audio_s": [
+          1.625,
+          1.737,
+          4.322,
+          1.991
+        ],
+        "result": "closed",
+        "greeting_s": 3.993
+      },
+      {
+        "case": 17,
+        "lang": "mix",
+        "first_audio_s": [
+          2.804,
+          13.282,
+          1.469,
+          4.173
+        ],
+        "result": "transferred",
+        "greeting_s": 3.908
+      }
+    ],
+    "first_audio": {
+      "n": 53,
+      "median_s": 2.993,
+      "p95_s": 12.706,
+      "max_s": 13.933
+    },
+    "handoffs": "2",
+    "interrupted": 6
+  },
+  "replay": {
+    "waves": [
+      108.7,
+      251.8,
+      397.4,
+      508.4,
+      644.5,
+      775.5
+    ],
+    "cases": [
+      {
+        "case": 0,
+        "lang": "hi",
+        "first_audio_s": [
+          1.564,
+          1.758,
+          2.212,
+          11.149
+        ],
+        "result": "closed",
+        "greeting_s": 2.804
+      },
+      {
+        "case": 1,
+        "lang": "mix",
+        "first_audio_s": [
+          2.693,
+          1.581,
+          1.319,
+          1.893
+        ],
+        "result": "closed",
+        "greeting_s": 2.908
+      },
+      {
+        "case": 2,
+        "lang": "en",
+        "first_audio_s": [
+          2.371,
+          4.62,
+          1.901,
+          1.968
+        ],
+        "result": "closed",
+        "greeting_s": 7.228
+      },
+      {
+        "case": 3,
+        "lang": "hi",
+        "first_audio_s": [
+          2.066,
+          2.455,
+          2.325,
+          8.552
+        ],
+        "result": "repeat_close",
+        "greeting_s": 1.321
+      },
+      {
+        "case": 4,
+        "lang": "mix",
+        "first_audio_s": [
+          7.892,
+          6.891,
+          10.637,
+          4.366
+        ],
+        "result": "closed",
+        "greeting_s": 1.314
+      },
+      {
+        "case": 5,
+        "lang": "hi",
+        "first_audio_s": [
+          3.955,
+          1.855
+        ],
+        "result": "missing_reply",
+        "greeting_s": 1.182
+      },
+      {
+        "case": 6,
+        "lang": "mix",
+        "first_audio_s": [
+          2.353,
+          1.5,
+          1.325,
+          11.054
+        ],
+        "result": "closed",
+        "greeting_s": 2.346
+      },
+      {
+        "case": 7,
+        "lang": "hi",
+        "first_audio_s": [
+          1.785,
+          1.765,
+          2.05,
+          2.866
+        ],
+        "result": "closed",
+        "greeting_s": 2.35
+      },
+      {
+        "case": 8,
+        "lang": "mix",
+        "first_audio_s": [
+          15.558,
+          11.476,
+          6.712,
+          3.961
+        ],
+        "result": "AssertionError",
+        "greeting_s": 2.252
+      },
+      {
+        "case": 9,
+        "lang": "mix",
+        "first_audio_s": [
+          4.061,
+          2.137,
+          1.903,
+          1.76
+        ],
+        "result": "closed",
+        "greeting_s": 5.592
+      },
+      {
+        "case": 10,
+        "lang": "hi",
+        "first_audio_s": [
+          2.128,
+          1.962,
+          3.178,
+          2.242
+        ],
+        "result": "closed",
+        "greeting_s": 5.5
+      },
+      {
+        "case": 11,
+        "lang": "mix",
+        "first_audio_s": [
+          2.253,
+          8.468,
+          1.529,
+          3.523
+        ],
+        "result": "closed",
+        "greeting_s": 5.925
+      },
+      {
+        "case": 12,
+        "lang": "hi",
+        "first_audio_s": [
+          3.523,
+          1.928,
+          4.764,
+          2.429
+        ],
+        "result": "closed",
+        "greeting_s": 5.246
+      },
+      {
+        "case": 13,
+        "lang": "mix",
+        "first_audio_s": [
+          4.24,
+          1.777,
+          11.118,
+          6.137
+        ],
+        "result": "closed",
+        "greeting_s": 5.659
+      },
+      {
+        "case": 14,
+        "lang": "hi",
+        "first_audio_s": [
+          3.313,
+          12.224,
+          3.879,
+          4.522
+        ],
+        "result": "closed",
+        "greeting_s": 5.364
+      },
+      {
+        "case": 15,
+        "lang": "en",
+        "first_audio_s": [
+          2.422,
+          4.772,
+          14.377,
+          5.147
+        ],
+        "result": "closed",
+        "greeting_s": 3.881
+      },
+      {
+        "case": 16,
+        "lang": "hi",
+        "first_audio_s": [
+          1.406,
+          1.666,
+          3.117,
+          6.635
+        ],
+        "result": "closed",
+        "greeting_s": 1.034
+      },
+      {
+        "case": 17,
+        "lang": "mix",
+        "first_audio_s": [
+          1.95,
+          9.008,
+          10.723,
+          4.707
+        ],
+        "result": "closed",
+        "greeting_s": 1.042
+      }
+    ],
+    "first_audio": {
+      "n": 70,
+      "median_s": 2.7795,
+      "p95_s": 11.476,
+      "max_s": 15.558
+    },
+    "handoffs": "0",
+    "interrupted": 1
+  },
+  "paired": {
+    "faster": 28,
+    "before": {
+      "n": 53,
+      "median_s": 2.993,
+      "p95_s": 12.706,
+      "max_s": 13.933
+    },
+    "after": {
+      "n": 53,
+      "median_s": 3.313,
+      "p95_s": 12.224,
+      "max_s": 15.558
+    }
+  },
+  "development_alignment": {
+    "words": 1939,
+    "errors": 820,
+    "empty": 0,
+    "latin": 759,
+    "matched_latin": 243
+  },
+  "focus": [
+    {
+      "waves": [
+        135.7
+      ],
+      "cases": [
+        {
+          "case": 3,
+          "lang": "hi",
+          "first_audio_s": [
+            2.124,
+            2.158,
+            2.234,
+            2.842
+          ],
+          "result": "closed",
+          "greeting_s": 3.016
+        },
+        {
+          "case": 5,
+          "lang": "hi",
+          "first_audio_s": [
+            4.251,
+            1.633,
+            1.544,
+            8.534
+          ],
+          "result": "repeat_close",
+          "greeting_s": 2.859
+        },
+        {
+          "case": 8,
+          "lang": "mix",
+          "first_audio_s": [
+            17.725,
+            11.143,
+            4.212,
+            3.641
+          ],
+          "result": "closed",
+          "greeting_s": 2.997
+        }
+      ],
+      "first_audio": {
+        "n": 12,
+        "median_s": 3.2415000000000003,
+        "p95_s": 17.725,
+        "max_s": 17.725
+      },
+      "handoffs": "0",
+      "interrupted": 0
+    },
+    {
+      "waves": [
+        109
+      ],
+      "cases": [
+        {
+          "case": 3,
+          "lang": "hi",
+          "first_audio_s": [
+            2.048,
+            1.892,
+            2.701,
+            2.99
+          ],
+          "result": "closed",
+          "greeting_s": 1.592
+        },
+        {
+          "case": 5,
+          "lang": "hi",
+          "first_audio_s": [
+            4.033,
+            1.56,
+            2.877,
+            8.828
+          ],
+          "result": "closed",
+          "greeting_s": 1.622
+        },
+        {
+          "case": 8,
+          "lang": "mix",
+          "first_audio_s": [
+            7.807,
+            9.761,
+            4.808,
+            3.345
+          ],
+          "result": "closed",
+          "greeting_s": 1.703
+        }
+      ],
+      "first_audio": {
+        "n": 12,
+        "median_s": 3.1675000000000004,
+        "p95_s": 9.761,
+        "max_s": 9.761
+      },
+      "handoffs": "0",
+      "interrupted": 0
+    }
+  ],
+  "recorded": [
+    {
+      "group": "en",
+      "clips": 16,
+      "words": 147,
+      "errors": 4,
+      "empty": 0,
+      "latin": 147,
+      "matched_latin": 143,
+      "wer": 0.0272,
+      "concurrent_median_ms": 1195,
+      "concurrent_max_ms": 5524
+    },
+    {
+      "group": "hi",
+      "clips": 24,
+      "words": 520,
+      "errors": 79,
+      "empty": 0,
+      "latin": 0,
+      "matched_latin": 0,
+      "wer": 0.1519,
+      "concurrent_median_ms": 7100.5,
+      "concurrent_max_ms": 24839
+    },
+    {
+      "group": "mix",
+      "clips": 24,
+      "words": 1939,
+      "errors": 820,
+      "empty": 0,
+      "latin": 759,
+      "matched_latin": 243,
+      "wer": 0.4229,
+      "concurrent_median_ms": 11467,
+      "concurrent_max_ms": 35490
+    }
+  ]
+}

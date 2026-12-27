@@ -2357,7 +2357,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             and not turn.language_uncertain and not turn_limited.get()
             and orchestrator.enabled() and choice and choice.stage in (None,"done")
             and choice.origin=="controller" and turn.text==original_utterance and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"
-            and steps.closing_after_visit(db,turn.call_id,turn.text)):
+            and (steps.closing_after_visit(db,turn.call_id,turn.text)
+                 or steps.repeated_farewell(db,turn.call_id,turn.text))):
         dialogue_state.record(screen="other",screened_by="closed_answer",social="bye",
                               visit_closing=True,exact_policy=True,author="backend")
         return orchestrator.say("bye",language)
@@ -2413,6 +2414,20 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         dialogue_state.record(exact_policy=True,author="backend")
         return ("क्या आप कैंटीन के बारे में पूछ रहे हैं या किसी से बात करना चाहते हैं?"
                 if language=="hi-IN" else "Are you asking about the canteen, or would you like to speak with staff?")
+    if (choice and choice.origin=="unknown_facility" and not paused and not reason
+            and not review and not continuing and not hearing_check and not turn_limited.get()
+            and dialogue_state.snapshot().get("screen") in ("book","other")):
+        dialogue_state.aside(mode="clarify")
+        dialogue_state.record(exact_policy=True,author="backend")
+        return ("आप किस जगह का समय पूछ रहे हैं?" if language=="hi-IN"
+                else "Which place would you like the hours for?")
+    if (choice and choice.origin=="parking_question" and not paused and not reason
+            and not review and not continuing and not hearing_check and not turn_limited.get()
+            and dialogue_state.snapshot().get("screen") in ("book","other")):
+        dialogue_state.aside("parking",mode="clarify")
+        dialogue_state.record(exact_policy=True,author="backend")
+        return ("आप पार्किंग का रास्ता पूछ रहे हैं या उसका शुल्क?"
+                if language=="hi-IN" else "Do you need directions to parking or the parking fee?")
     if (choice and choice.origin=="uncertain_revisit" and not paused and not reason
             and not review and not continuing and not hearing_check and not turn_limited.get()):
         dialogue_state.record(exact_policy=True,author="backend")

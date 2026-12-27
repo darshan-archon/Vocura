@@ -100,6 +100,15 @@ async def run(lang):
         hello=await greeting()
         if not 6400<=len(hello)<=96000:
             raise ValueError("Unexpected greeting duration")
+    prefix=[]
+    case=os.getenv("VOCURA_REPLAY_CASE")
+    if case:
+        from pathlib import Path
+        rows=json.loads(Path(__file__).with_name("failed_dialogues.json").read_text(encoding="utf8"))
+        if not (live and hybrid and os.getenv("STT_PROVIDER")=="local" and case.isdecimal()
+                and int(case)<len(rows) and rows[int(case)]["lang"]==lang):
+            raise ValueError("Invalid offline failure replay")
+        prefix=rows[int(case)]["q"]
     history=[]
     clips={} if live or hybrid else {k:audio(voice,k) for k in (first,follow,redirect,repair)}
     async with httpx.AsyncClient(base_url="http://api:8000", timeout=20) as client:
@@ -129,8 +138,8 @@ async def run(lang):
                     # before audio. Never retry a delivered or failed turn.
                     for attempt in range(2):
                         try:
-                            question=await improvise(lang,history)
-                            if any(q.casefold()==question.casefold() for q,_ in history):
+                            question=prefix[n] if n<len(prefix) else await improvise(lang,history)
+                            if n>=len(prefix) and any(q.casefold()==question.casefold() for q,_ in history):
                                 raise ValueError("Duplicate synthetic question")
                             break
                         except ValueError:
@@ -179,4 +188,4 @@ async def run(lang):
             await c.close()
 
 if __name__=="__main__":
-    asyncio.run(run(sys.argv[1]))
+    asyncio.run(asyncio.wait_for(run(sys.argv[1]),240))

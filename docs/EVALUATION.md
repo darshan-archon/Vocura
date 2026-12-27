@@ -962,3 +962,5 @@ Final isolated voice booking passed through registration, Friday morning offer, 
 [Offline recovery](OFFLINE_RECOVERY.md) · Partial. Final 3/3 concurrent synthetic booking and rescheduling pairs, 9/12 across development runs. 1/3 improvised calls closed. 64 human clips tested separately. Final 102 focused API checks per engine and 28 voice checks passed. Live volunteer conversations and sustained latency still open.
 
 [Offline delivery and recognition](DIALOGUE_DELIVERY.md) · Partial. Final focused confirmation closed 3/3 with zero transfers. Four earlier two-wave runs closed 9/24 across development versions. 205 API checks per engine and 83 voice tests. No demonstrated offline WER reduction or live volunteer coverage.
+
+[Sustained recovery](SUSTAINED_RECOVERY.md) · Partial. Initial 9/18, replay 15/18 including 12/15 historical cases, then focused 2/3 and 3/3. No single all-pass sustained run. Mixed WER 820/1939 (42.29%) on 24 reused clips. Paired median first audio regressed to 3.313 s. API 209 per mode, worker 84 passed. Live volunteer calls unverified.

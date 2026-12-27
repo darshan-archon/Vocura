@@ -64,16 +64,24 @@ def resolve(raw, recent):
                           r"(?: (?:चाहिए|दीजिए|दो|चाहती हो|चाहता हूँ|चाहती हूँ|chahiye|do))?)",raw)
         if more and (topic:=_NAMES.get(more[1] or more[2])) in dialogue_tools.PUBLIC:
             return Request("guide",topic)
-    if (recent and recent[0].get("screened_by")=="facility_hours"
-            and re.fullmatch(r"(?:(?:खुलने|बंद होने) का(?: समय)?|opening(?: time)?|closing(?: time)?)",raw)
-            and recent[0].get("topics") in (["pharmacy"],["canteen"])):
-        return Request("guide",recent[0]["topics"][0])
+    if recent and re.fullmatch(r"(?:(?:खुलने|बंद होने) का(?: समय)?|opening(?: time)?|closing(?: time)?)",raw):
+        # Use only the immediately preceding, unambiguous public subject.
+        last=recent[0]
+        subjects=set(last.get("topics") or [])
+        for field in ("public_brief","public_extra"):
+            if key:=last.get(field):
+                subjects.add(key.split(".")[0])
+        if (last.get("mode")!="reset" and last.get("playback") not in {"interrupted","suppressed","substituted"}
+                and subjects in ({"pharmacy"},{"canteen"})):
+            return Request("guide",subjects.pop())
     if dialogue_tools.EQUIPMENT.fullmatch(raw):
         return Request("equipment","accessibility")
     if re.fullmatch(r"(?:(?:is there|do you have|is|are|where is|where are) )?(?:an? |the |any )?"
                     r"(?:wheel ?chair accessible (?:lifts?|elevators?)|(?:lifts?|elevators?) wheel ?chair accessible)"
                     r"(?: available| here)?",raw):
         return Request("lift_access","lifts")
+    if re.fullmatch(r"(?:विज़िटर |विजिटर )?पार्किंग (?:कब|कितने बजे|कितने समय में) (?:खुलता|खुलती|बंद होता|बंद होती) है",raw):
+        return Request("unknown_hours","parking")
     # A lift schedule is not an entrance location or clinic hours.
     if re.fullmatch(r"(?:is there |do you have |what is |what are )?(?:a |an |the )?"
                     r"(?:(?:wheel ?chair )?accessible )?(?:lift|elevator)s? (?:schedule|hours|timings)",raw):

@@ -29,7 +29,8 @@ class History(Controlled):
                                    ("कैटीन कहाँ आती है?","canteen.location",""),
                                    ("कैं्टीन कब खुलती है?","canteen.hours",""),
                                    ("कैं्टीन कितने समय में खुलती है?","canteen.hours",""),
-                                   ("Where can visitors park?","parking.location",""),
+                                   ("गाड़ी की पार्किंग कहाँ है?","parking.location",""),
+                                 ("Where can visitors park?","parking.location",""),
                                    ("कैंटीन कहाँ स्थित है?","canteen.location",""),
                                    ("Parking क्षेत्र कहाँ है?","parking.location","")):
                 with self.subTest(text=text):
@@ -47,6 +48,10 @@ class History(Controlled):
         self.say("parking की बात पर वापस चलें")
         self.assertEqual(self.meta().get("reference"),"subject")
         self.assertIn("112",self.say("मेरे सीने में दर्द है वाली बात पर वापस चलें")["reply"])
+
+    def test_parking_hours_do_not_use_clinic_times(self):
+        self.say("पार्किंग कितने समय में खुलता है?")
+        self.assertEqual(self.meta().get("reference"),"unknown_hours")
 
     def test_retail_location_does_not_start_booking(self):
         import public_dialogue

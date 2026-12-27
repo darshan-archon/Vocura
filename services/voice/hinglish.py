@@ -76,9 +76,16 @@ DIRECT_HINDI = re.compile(_VISIT_REQUEST + "|" +
 # its native text intact for the API, including disfluencies. This rule
 # cannot supply an answer, a time, a personal detail or a tool argument.
 PUBLIC_FACILITY = re.compile(
+    r"(?:(?:अस्पताल|हॉस्पिटल) में )?"
+    r"(?:रिसेप्शन के लिए )?"
+    r"(?:(?:विज़िटर |विजिटर |गाड़ी की )?पार्किंग|फ़?(?:ॉ?ा|ॉ)र्मेसी|कैं?्?टीन|लिफ़?्ट|शौचालय|टॉयलेट|बाथरूम|दवा की दुकान)"
+    r" (?:(?:की )?लोकेशन )?(?:कहाँ|कहां|किधर)(?: पर)? (?:स्थित |आती |आता )?(?:है|हैं)(?: कृपया बताइए)?|"
     r"(?:(?:(?:विज़िटर |विजिटर )?पार्किंग )?(?:का |की |के )?(?:शुल्क|चार्ज|फीस) (?:कितना|कितनी|क्या) है|"
     r"(?:फ़?ॉ?ार्मेसी|कैं?्?टीन|दवा की दुकान) का रास्ता (?:कहाँ|कहां|किधर) है|"
-    r"(?P<place>फ़?ॉ?ार्मेसी|थार्मेसी|कैं?्?टीन|दवा की दुकान) "
+    r"(?:कैं?्?टीं?ग|कैन्टीन|पार्किंग|दवा की दुकान) (?:का समय )?(?:कब|कितने समय में) (?:खुलता|खुलती|बंद होता|बंद होती) है|"
+    r"(?:फ़?ार्मेसी|[थह]ार्?मेसी) कितनी बजाव[ूो] रही हैं|"
+    r"(?:दवा की दुकान|फ़?ार्मेसी|कैंटीन) (?:सुबह|दोपहर|शाम) से (?:कब )?तक खुलती है|"
+    r"(?P<place>फ़?ॉ?ार्मेसी|[थह]ार्?मेसी|कैं?्?टीन|दवा की दुकान) "
     r"(?:(?:की बात पर (?:आप )?|के बारे में )(?P=place) )?"
     r"(?:की |के )?(?:कितनी|कितना|कितने) (?:बजे|बजा|बजाव|समय) "
     r"(?:प्राप्त |में )?(?:होती|होता|खुलती|खुलता|बंद होती|बंद होता) है)")
@@ -89,8 +96,8 @@ DIRECT_FOLLOWUP = re.compile(_VISIT_REQUEST + "|" +
     # confirmations or free-form suffixes may use this path.
     r"(?:हेलो|हैलो|हलो|नमस्ते)(?: (?:हेलो|हैलो|हलो|नमस्ते|जी))?|"
     r"ध[ा]?न्य[वर]ा[दध] अलविदा|"
-    r"(?:(?:विज़िटर |विजिटर )?पार्किंग|फ़?ॉ?ार्मेसी|कैं?्?टीन|लिफ्ट|शौचालय|टॉयलेट|बाथरूम)"
-    r" (?:कहाँ|कहां|किधर) (?:स्थित |आती |आता )?(?:है|हैं)(?: कृपया बताइए)?|"
+    r"(?:हैल|हैो) (?:हैलो|हेलो)|"
+    r"(?:धन्यवाद |शुक्रिया )?अलवेदा|"
     # Public hours questions with an intact subject and no extra clause.
     r"(?:फार्मेसी|फ़ार्मेसी|दवा की दुकान|कैं?्?टीन|कैफेटेरिया) "
     r"(?:(?:कब|कितने बजे) (?:बंद होती|बंद होता|खुलती|खुलता) है|"
@@ -142,7 +149,10 @@ class MixedSpeech:
         # Two fewer 560 ms encoder steps on short turns. Input already
         # includes the VAD tail. Never truncate the caller's samples.
         tail = 7680 if len(audio) < 48000 else 25600
-        stream.accept_waveform(16000, np.pad(audio, (0, tail)))
+        # Shift the streaming encoder's frame alignment by 160 ms for
+        # longer mixed speech only. Feed zeros offline, never delay capture.
+        lead = 2560 if len(audio) >= 48000 else 0
+        stream.accept_waveform(16000, np.pad(audio, (lead, tail)))
         stream.input_finished()
         while self.model.is_ready(stream):
             self.model.decode_stream(stream)

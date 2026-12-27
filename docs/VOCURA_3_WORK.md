@@ -256,3 +256,7 @@ Combined claim for pharmacy clarification, offline scheduling recovery, tests/br
 Combined claim · services/api playback, services/voice bilingual recognition and delivery, tests/browser and tests/evidence. Investigating offline recovery after 476752e.
 
 [Offline delivery and recognition](DIALOGUE_DELIVERY.md) · Partial. Final focused confirmation closed 3/3 with zero transfers. Four earlier two-wave runs closed 9/24 across development versions. 205 API checks per engine and 83 voice tests. No demonstrated offline WER reduction or live volunteer coverage.
+
+Combined claim · 1f405ba sustained call failure replay, worker startup and speech timing, bilingual evaluation in services/voice and tests. Synthetic isolated hospital only.
+
+[Sustained recovery](SUSTAINED_RECOVERY.md) · Partial. Initial 9/18, replay 15/18 including 12/15 historical cases, then focused 2/3 and 3/3. No single all-pass sustained run. Mixed WER 820/1939 (42.29%) on 24 reused clips. Paired median first audio regressed to 3.313 s. API 209 per mode, worker 84 passed. Live volunteer calls unverified.

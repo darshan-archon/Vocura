@@ -179,6 +179,19 @@ def closing_after_visit(db, call, text):
     return completed_visit(db,call)
 
 
+def repeated_farewell(db,call,text):
+    """Require two matching utterances separated by an audible end-call prompt."""
+    if text.strip().rstrip(".!।")!="अलवेदा":
+        return False
+    row=db.execute("""SELECT said,dialogue FROM turns WHERE call_id=%s
+                      ORDER BY at DESC,turn_id DESC LIMIT 1""",(call,)).fetchone()
+    if not row or not row[1] or not row[1].get("closing_clarification") or row[1].get("playback")!="completed":
+        return False
+    # ASR can spell the two attempts differently. Require a full thanks
+    # plus a closing cue, then only the standalone sign-off above.
+    return possible_closing(row[0] or "")
+
+
 def possible_closing(text):
     # Only a cue for clarification. A partial word or a name after
     # thanks cannot authorize a disconnect.
@@ -186,7 +199,7 @@ def possible_closing(text):
     # A complete sign-off belongs to the literal closing path first.
     if line in ("धन्यवाद अलविदा","शुक्रिया अलविदा"):
         return False
-    return bool(re.fullmatch(r"(?:धन्यवाद|शुक्रिया) अ[लि][ल्विीबे]{0,4}[दत]ा|धा?न्य[ वरदा]{1,6} अलविदा",line))
+    return bool(re.fullmatch(r"(?:धन्यवाद|शुक्रिया) अ[लि][ल्विीबे]{0,4}[दत]ा|(?:धन्यवाद|शुक्रिया) अलदिदा|धा?न्य[ वरदा]{1,6} अलविदा",line))
 
 
 def completed_visit(db,call):

@@ -29,7 +29,7 @@ class ConversationTests(ConnectedCase):
     def test_first_voice_greeting_without_cloud(self):
         import os
         with patch.dict(os.environ,VOCURA_GROQ_DIALOGUE="0",VOCURA_CONVERSATION_ENGINE="unified"):
-            for greeting in ("Hello? Hello?", "हैलो हैलो", "Hello, I need an appointment"):
+            for greeting in ("Hello? Hello?", "हैलो हैलो", "हैल हैलो", "हेलो हैलो", "हैो हैलो", "Hello, I need an appointment"):
                 self.new_call(patient=False)
                 self.spoken(greeting)
                 row=self.db.execute("SELECT dialogue FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
@@ -80,6 +80,26 @@ class ConversationTests(ConnectedCase):
             self.assertIn("ramp",self.spoken("Where is the wheelchair accessible entrance?")["reply"])
             self.assertTrue(self.spoken("Do you have a wheelchair available? I cannot breathe")["triage"])
 
+    def test_unclear_parking_does_not_begin_identity_or_swallow_distress(self):
+        import os
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call("hi-IN",patient=False)
+            self.intent.return_value="book"
+            reply=self.spoken("विजिटर के लिए पार्क इन लोकेशन")
+            self.assertIn("पार्किंग",reply["reply"])
+            self.assertIsNone(self.state())
+            self.assertTrue(self.spoken("सांस नहीं आ रही पार्किंग कितना है")["triage"])
+
+    def test_unclear_spoken_subject_does_not_fall_back_to_opd(self):
+        import os
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call("hi-IN",patient=False)
+            self.intent.return_value="other"
+            self.spoken("फार्मेसी कहाँ है")
+            for phrase in ("कैडीन कितने समय में खुलती है","वहाँ वाली दुकान कब खुलती है"):
+                self.assertIn("किस जगह",self.spoken(phrase)["reply"])
+            self.assertTrue(self.spoken("सीने में दर्द है दुकान कब खुलती है")["triage"])
+
     def test_pharmacy_repair_and_directions(self):
         import os, public_dialogue as guide
         with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
@@ -90,6 +110,12 @@ class ConversationTests(ConnectedCase):
             self.assertIn("बिल",self.spoken("दवा की दुकान का रास्ता कहाँ है?")["reply"])
             self.assertIn("खुलने",self.spoken("फ़ार्मेसी की कितनी बजाव प्राप्त होती है")["reply"])
             self.assertIn("खुलने",self.spoken("थार्मेसी की कितनी बजाव प्राप्त होती है")["reply"])
+            self.assertIn("फार्मेसी",self.spoken("बंद होने का समय")["reply"])
+            for unclear in ("हारमेसी की कितनी बजाव प्राप्त होती है","कैं्टींग कब खुलती है",
+                            "हार्मेसी की कितनी बजाव प्राप्त होती है","फ़ार्मेसी कितनी बजावू रही हैं"):
+                self.assertTrue(guide.unclear_hours(unclear),unclear)
+                self.assertFalse(guide.unclear_hours(unclear+" सांस नहीं आ रही"))
+            self.assertIn("बिल",self.spoken("फ़ॉर्मेसी कहाँ है")["reply"])
             self.assertFalse(guide.unclear_hours("थार्मेसी की कितनी बजाव प्राप्त होती है सांस नहीं आ रही"))
             self.assertIn("फार्मेसी",self.spoken("बंद होने का समय")["reply"])
             restart="फ़ार्मेसी की बात पर आप फ़ार्मेसी की कितनी बजा प्राप्त होती है"
@@ -400,6 +426,31 @@ class CallCompletion(ConnectedCase):
             result=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
                                     json=dict(turn_id=str(uid),phase="completed"))
             self.assertEqual(bool(result.json().get("ended")),expected)
+
+    def test_repeated_spoken_farewell_requires_heard_clarification(self):
+        if not orchestrator.enabled():
+            self.skipTest("unified only")
+        self.intent.return_value="other"
+        for playback,answer,expected in (("completed","अलवेदा",True),
+                                         ("interrupted","अलवेदा",False),
+                                         ("completed","अलवेदा एक और सवाल",False)):
+            self.new_call("hi-IN",patient=False)
+            self.spoken("फार्मेसी कहाँ है")
+            self.assertIn("अलविदा",self.spoken("धन्यवाद अलदिदा")["reply"])
+            def last():
+                return self.db.execute("SELECT turn_id,dialogue FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
+                                       (self.call,)).fetchone()
+            uid,meta=last()
+            self.assertFalse(meta.get("farewell"))
+            self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
+                             json=dict(turn_id=str(uid),phase=playback)).raise_for_status()
+            self.spoken(answer)
+            uid,meta=last()
+            self.assertEqual(bool(meta.get("farewell")),expected)
+            if expected:
+                res=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
+                                     json=dict(turn_id=str(uid),phase="completed"))
+                self.assertTrue(res.json()["ended"])
 
     def test_interrupted_goodbye_is_not_a_false_disconnect(self):
         if not orchestrator.enabled():

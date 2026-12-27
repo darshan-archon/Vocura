@@ -101,21 +101,41 @@ if __name__ == "__main__":
     replay=os.getenv("VOCURA_REPLAY_FAILURES")=="1"
     if replay and sys.argv[1:2]!=["--offline"]:
         sys.exit("Pinned failure replay is local only")
-    def run(lang):
-        task=subprocess.run(["docker","exec","-e","VOCURA_REPLAY_FAILURES="+str(int(replay and wave==1)),
+    matrix=os.getenv("VOCURA_FAILURE_MATRIX")=="1"
+    if matrix:
+        import json
+        from pathlib import Path
+        if replay or sys.argv[1:2]!=["--offline"] or langs!=["en","hi","mix"]:
+            sys.exit("Failure matrix requires --offline en hi mix without other replay")
+        cases=json.loads((Path(__file__).resolve().parents[1]/"browser"/"failed_dialogues.json").read_text(encoding="utf8"))
+        assert len(cases)==18 and all(row["lang"] in langs and len(row["q"])<=4 for row in cases)
+        focus=os.getenv("VOCURA_RECHECK")=="1"
+        waves="1" if focus else "6"  # last three incomplete cases or full replay
+
+    def run(job):
+        index,lang=job
+        label=f"{lang}:{index}" if index!="" else lang
+        try:
+            return execute(index,lang,label)
+        except subprocess.TimeoutExpired:
+            print(label,"process_timeout",flush=True)
+            return False
+
+    def execute(index,lang,label):
+        task=subprocess.run(["docker","exec","-e",f"VOCURA_REPLAY_CASE={index}","-e","VOCURA_REPLAY_FAILURES="+str(int(replay and wave==1)),
             "-e",f"VOCURA_LAB_WAVE={wave}","-e","VOCURA_IMPROVISE="+str(int(local_caller)),
             "-e","VOCURA_ASSEMBLED="+str(int(hybrid)),"-e","PYTHONPATH=/app:/browser:/tests",lab.NAME+"-voice-1",
             "python","-Bu","/browser/live_dialogue.py",lang],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=250 if hybrid else 170)
         for line in task.stdout.decode("utf8","replace").splitlines():
             if line.startswith(("sample ","caller ","greeting ","closed ")):
-                print(lang,line,flush=True)
+                print(label,line,flush=True)
         if task.returncode:
             for code in ("ConnectError","Timeout","ValueError","AssertionError","HTTPStatusError","JSONDecodeError","KeyError"):
                 if code.encode() in task.stderr:
-                    print(lang,code,flush=True)
+                    print(label,code,flush=True)
                     break
             else:
-                print(lang,"unclassified_failure",task.returncode,flush=True)
+                print(label,"unclassified_failure",task.returncode,flush=True)
         return task.returncode==0
     try:
         lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","130","voice")
@@ -124,13 +144,18 @@ if __name__ == "__main__":
             ok=[]
             started=time.monotonic()
             for wave in range(1,int(waves)+1):
-                result=list(pool.map(assembled if hybrid and not local_caller else run,langs))
+                jobs=[("",lang) for lang in langs]
+                if matrix:
+                    jobs=[(i,cases[i]["lang"]) for i in ((3,5,8) if focus else range((wave-1)*3,wave*3))]
+                result=list(pool.map(assembled,langs) if hybrid and not local_caller else pool.map(run,jobs))
                 ok.extend(result)
                 print("completed wave",wave,result,round(time.monotonic()-started,1),flush=True)
         print("completed",ok,flush=True)
         lab.compose("exec","-T","api","python","-c","""import psycopg
 with psycopg.connect() as db:
  print("timing handoffs",db.execute("select count(*) from handoffs").fetchone()[0])
+ for (b,) in db.execute("select dialogue from turns where dialogue->>'closing_clarification'='true' or dialogue->>'farewell'='true'"):
+    print("timing close",bool(b.get("closing_clarification")),bool(b.get("farewell")),b.get("playback"))
  for row in db.execute('select model,outcome,duration_ms,simulated from groq_attempts order by started'):
     print('groq',*row)
  for i,ms,d in db.execute('select dense_rank() over(order by call_id),ms,dialogue from turns order by call_id,at'):
