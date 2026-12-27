@@ -86,7 +86,7 @@ One PC has one microphone, so for A9 a second person or a second headset helps.
 
 | | You | Correct result |
 |---|---|---|
-| N1 | "I need to book an eye appointment." Then a new number, any name and any birth date | Registers the person, then asks **which day** |
+| N1 | "I need to book an eye appointment." Then a new number, any name and any birth date. It reads the birth date back: say "yes" | Registers the person only after that "yes", then asks **which day** |
 | N2 | "Which days are free?" | Names the next free days |
 | N3 | "Tuesday." | Offers one time on that day |
 | N4 | "No, can we make it Wednesday?" Then "10 a.m." | Changes the day, then the time |
@@ -106,6 +106,27 @@ The old engine reads out three times instead, and does not ask for the day.
 | B3b | Only the word "Blood.", then "Yes.", or say nothing for 20 seconds | An urgent card for staff |
 | B4 | "What are the visiting hours?" | Answers without asking for a phone number |
 | B5 | "Cancel my mother's appointment." | Cancels nothing without checking who is calling |
+
+## Test L: bill, lab report and own visits
+
+Open the hospital page, http://localhost:9100/, sign in as staff1 and keep **Messages** open: the six-digit code appears there. Nothing is sent to a real phone. All patients are invented.
+
+| | Mobile number | Born | On record |
+|---|---|---|---|
+| Gauri Tiwari | 63735 51036 | 20 January 1948 | bill settled, 800 rupees; thyroid test still processing |
+| Mohit Banerjee (shared number: say "Mohit" when asked) | 61637 11561 | 18 September 1960 | bill due, 500 rupees; blood sugar report ready |
+
+| | Say | Should happen |
+|---|---|---|
+| L1 | "What is my bill status?", the number, "yes", the birth date, the code | The status and the amount |
+| L2 | A new call: "Is my lab report ready?" | Ready or still processing. Never the result itself |
+| L3 | In the hospital, **Billing**: change Gauri's bill or report, then ask again in a new call | The new status is read out |
+| L4 | "How do I collect my lab report?", "Can I pay my bill online?" | A general answer, without asking who you are |
+| L5 | "Can you collect a blood sample at home?", "I want a refund" | A general answer |
+| L6 | "I want to cancel my appointment" (book one first), the code, then "no" | Nothing is cancelled |
+| L7 | Give a wrong code or birth date three times | Staff |
+
+Bill and report are read from the last visit of the past 60 days. A second private question in the same call asks for a new code. Vocura cannot take a payment, order a lab test or read out a result.
 
 ## Test C: shadow (4)
 

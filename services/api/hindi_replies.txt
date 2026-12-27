@@ -302,6 +302,8 @@ Yes. | जी हाँ।
 Yes, I am here. | जी, मैं यहाँ हूँ।
 Was the number correct? | क्या नंबर सही था?
 Was the name correct? | क्या नाम सही था?
+Was the date of birth correct? | क्या जन्म तिथि सही थी?
+I have the date of birth as {born}. | मैंने जन्म तिथि {born} लिखी है।
 I need this to check the patient record. | मरीज का रिकॉर्ड जाँचने के लिए यह जानकारी चाहिए।
 I will check availability for {day} in the morning after verification. | पहचान की पुष्टि के बाद मैं {day} की सुबह की उपलब्धता देखूँगी।
 I will check availability for {day} in the afternoon after verification. | पहचान की पुष्टि के बाद मैं {day} की दोपहर की उपलब्धता देखूँगी।

@@ -189,6 +189,9 @@ class HeardTests(PlanCase):
     def test_a_price_is_the_fee(self):
         self.at("offer")
         self.assertRegex(self.say("and how much would I pay"), "(?i)fee.*Say yes confirm to book")
+        reply = self.say("How much do I have to pay?")
+        self.assertIn("fee", reply)
+        self.assertNotIn("confirmed information", reply)
         self.assertEqual(self.asked, [])
 
     def test_a_question_besides_the_answer_still_gets_a_plan(self):

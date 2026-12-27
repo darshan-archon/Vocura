@@ -153,8 +153,8 @@ async function turn(text){
   return (await response.json()).reply
 }
 async function register(hi=false){
-  const lines=hi?['Book an appointment with Dr Anil Rao',phone,'हाँ','मेरा नाम रोहन शर्मा है','हाँ','14 April 1985','नहीं']
-    :['Book an appointment with Dr Anil Rao',phone,'yes','Rohan Sharma','yes','14 April 1985','no']
+  const lines=hi?['Book an appointment with Dr Anil Rao',phone,'हाँ','मेरा नाम रोहन शर्मा है','हाँ','14 April 1985','हाँ','नहीं']
+    :['Book an appointment with Dr Anil Rao',phone,'yes','Rohan Sharma','yes','14 April 1985','yes','no']
   for(const line of lines)await turn(line)
   assert.ok(!(await progress()).offer,'The typed offer should have been declined')
 }
@@ -305,7 +305,7 @@ try{
     // Somebody the hospital has never seen. All is spoken but the name, which a computer voice does not say well.
     const en=text=>synth(text,'en_US-lessac-medium')
     const lines=[['I need to book an eye appointment.',/mobile number/i],[phone.split('').join(', ')+'.',/is that right/i],
-      ['Yes, that is right.',/full name/i],['Fourteenth of April, nineteen eighty five.',/which day/i],['Which days are free?',/next days? with/i],
+      ['Yes, that is right.',/full name/i],['Fourteenth of April, nineteen eighty five.',/14 April 1985[^]*right/i],['Yes, that is right.',/which day/i],['Which days are free?',/next days? with/i],
       ['Tuesday, please.',/Tuesday[^]*confirm to book/i],['No, no, can we make it Wednesday?',/Wednesday[^]*confirm to book/i],
       ['Yes, book it.',/is confirmed/i]].map(([text,want])=>[en(text),want])
     await start()
@@ -356,7 +356,7 @@ with psycopg.connect(dbname=os.environ.get('HOSPITAL_DB','hospital')) as db:
  print(next((m[0] for m in found if m),''))
 `,phone]).trim()
     await start()
-    for(const line of ['I need an eye appointment on Wednesday',phone,'yes','Rohan Verma','yes','14 April 1985','yes confirm'])await turn(line)
+    for(const line of ['I need an eye appointment on Wednesday',phone,'yes','Rohan Verma','yes','14 April 1985','yes','yes confirm'])await turn(line)
     await finished(0)
     try{
       assert.equal(held(),1,'The visit to move should be there: '+await lastReply())

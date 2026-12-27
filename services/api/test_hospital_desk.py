@@ -99,6 +99,14 @@ class ParsingTests(unittest.TestCase):
 
     def test_directions_are_not_account_requests(self):
         self.assertIsNone(hospital_desk.purpose_of("where do i pay my bill"))
+        for general in ("how do i collect my lab report", "how can i get my reports", "can i pay my bill online", "how do i pay my bill",
+                        "can i talk to the billing department", "lab report kaise milegi", "bill kahan bharna hai", "रिपोर्ट कैसे मिलेगी", "बिल कैसे भरें"):
+            self.assertIsNone(hospital_desk.purpose_of(general), general)
+        for own, purpose in (("is my lab report ready", "report"), ("how much is my bill", "bill"), ("mera bill kitna hai", "bill"),
+                             ("मेरी रिपोर्ट आ गई क्या", "report"), ("when will my blood test results come", "report"),
+                             ("how can i get my report status", "report"), ("मेरा बिल कितना है", "bill"),
+                             ("how do i pay my bill and cancel my appointment", "cancel")):
+            self.assertEqual(hospital_desk.purpose_of(own), purpose, own)
         self.assertEqual(hospital_desk.purpose_of("bill status"), "bill")
         self.assertEqual(hospital_desk.purpose_of("i want to reschedule my appointment"), "reschedule")
 
@@ -1011,7 +1019,9 @@ class VoiceJourneyTests(ConnectedCase):
                                 "What is the patient's full name?")
         self.assertEqual(self.turn("my name is meera joshi"), "I have the name as Meera Joshi. Is that right?")
         self.assertEqual(self.turn("yes"), "What is the patient's date of birth?")
-        offer = self.turn("14 august 1992")
+        self.assertEqual(self.turn("14 august 1992"), "I have the date of birth as 14 August 1992. Is that right?")
+        self.assertFalse([p for p in self.hospital.patients.values() if p["phone"] == phone])
+        offer = self.turn("yes")
         registered = next(p for p in self.hospital.patients.values() if p["phone"] == phone)
         self.assertEqual((registered["full_name"], registered["registered_via"]), ("Meera Joshi", "voice reception"))
         self.assertTrue(offer.startswith(f"The patient is now registered. The patient number is {' '.join(registered['mrn'])}. "
@@ -1029,9 +1039,10 @@ class VoiceJourneyTests(ConnectedCase):
         self.turn("my name is meera joshi")
         self.turn("yes")
         key = str(uuid4())
-        reply = self.turn("14 august 1992", key)
+        self.turn("14 august 1992")
+        reply = self.turn("yes", key)
         self.assertIn("now registered", reply)
-        self.assertEqual(self.turn("14 august 1992", key), reply)
+        self.assertEqual(self.turn("yes", key), reply)
         self.assertEqual(len([p for p in self.hospital.patients.values() if p["phone"] == phone]), 2)
         self.assertNotEqual(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0], existing)
 
@@ -1492,7 +1503,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.identify(phone, ask="I am a new patient and I want an eye appointment")
         self.turn("Kabir Sethi")
         self.turn("yes")
-        offer = self.turn("1 january 1990")
+        self.assertIn("1 January 1990", self.turn("1 january 1990"))
+        offer = self.turn("yes")
         self.assertIn("Which doctor would you like in Ophthalmology", offer)
         self.assertIn("Ophthalmology with", self.turn("earliest"))
 

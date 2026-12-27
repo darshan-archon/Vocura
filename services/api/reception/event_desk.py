@@ -806,7 +806,7 @@ class EventTurn:
 
     def unread(self, asked, known):
         """The questions of this turn that no known subject covers."""
-        left = [part for part in asked if not self.subjects(part)]
+        left = [part for part in asked if not self.subjects(part) and not (self.natural and set(planner.also(part)) & set(known))]
         if not self.natural or not known:
             return left
         if len(known) == 1 and wordings.pages(self.turn.text) == known:
@@ -831,7 +831,7 @@ class EventTurn:
             return self.desk.decline(self.db, self.turn, previous), "", "objection"
         if meaning == "stop" and supported and not offered:
             return self.desk.stop(self.db, self.turn, previous), "", "reset"
-        if meaning == "correct" and supported and question in ("confirm_phone", "confirm_name"):
+        if meaning == "correct" and supported and question in planner.CONFIRM:
             return "", self.desk.ask_afresh(self.db, self.call), "workflow"
         if meaning == "correct" or meaning == "none" and offered and not answered:
             line = planner.line("unknown" if question == "phone" else "unclear", question, self.language, again)
@@ -1064,7 +1064,7 @@ def listen(db, turn, language, at, desk, own_answer):
     proposals = _with_doctor(db, turn, desk, before, proposals, at.astimezone(orchestrator.ZoneInfo("Asia/Kolkata")).date())
     if natural:
         proposals = _natural(turn, before, proposals)
-    if desk.identity(db, turn.call_id)[0] in ("dob", "new_dob") and extract.birthday_like(turn.text):
+    if desk.identity(db, turn.call_id)[0] in ("dob", "new_dob", "confirm_dob") and extract.birthday_like(turn.text):
         proposals = [p for p in proposals if p.get("key") != "day"]
     if natural and answer.asks(turn.text) and (service := set(wordings.better(turn.text, desk.mentions(turn.text))) & desk.SERVICES):
         kinds = {p["kind"] for p in proposals}

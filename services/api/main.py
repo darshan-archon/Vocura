@@ -1294,7 +1294,7 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
                         hospital_desk.save(db, call, phone=corrected, failures=0)
                         return f"I heard {hospital_desk.grouped(corrected)}. Is that right?"
             if conversation.ALREADY.fullmatch(raw):
-                if row[0] in ("confirm_phone", "confirm_name"):
+                if row[0] in ("confirm_phone", "confirm_name", "confirm_dob"):
                     return "I heard you. I need your confirmation. " + question
                 if row[0] == "phone" and question != hospital_desk.ASK_PHONE_AGAIN:
                     return question
@@ -1335,7 +1335,7 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
                     return conversation.preference_reply(selected, period) + " " + question
             # A real patient's name can be identical to a doctor's. Never
             # treat a person's name answer as a change of clinic.
-            selecting = row[0] in ("phone", "confirm_phone", "dob", "new_dob")
+            selecting = row[0] in ("phone", "confirm_phone", "dob", "new_dob", "confirm_dob")
             if selecting and conversation.NO_NAME.fullmatch(raw):
                 return "You can say any doctor or ask for the list. " + question
             if doctors or (selecting and not any(ch.isdigit() for ch in raw)):
@@ -1543,7 +1543,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 "I have not sent a cancellation request.")
     if (not paused and turn.interrupted and not turn.typed
             and (words in CONFIRM or hospital_desk.agreed(words)
-                 or any(hospital_desk.readback_yes(stage, words) for stage in ("confirm_phone","confirm_name"))
+                 or any(hospital_desk.readback_yes(stage, words) for stage in ("confirm_phone","confirm_name","confirm_dob"))
                  or any(hospital_desk.change_consent(stage, words) for stage in ("move","cancel"))
                  or words in {"yes confirm to cancel", "confirm to cancel"})):
         # A caller responding before the prompt finished may be acknowledging
@@ -1553,7 +1553,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
             question = hospital_desk.turn(db, turn, "repeat", language, request_handoff)
             return "I stopped speaking. " + question
-        if event and EVENT_DESK.identity(db, turn.call_id)[0] in ("confirm_phone", "confirm_name"):
+        if event and EVENT_DESK.identity(db, turn.call_id)[0] in ("confirm_phone", "confirm_name", "confirm_dob"):
             return hospital_desk.say_again(db, turn.call_id)  # "I heard 98100 22334. Is that right?"
         return conversation.INTERRUPTED
     if not paused and turn_limited.get():
@@ -1753,7 +1753,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                         and hospital_desk.agreed(words)):
                     dialogue_state.aside("listen")
                     return desk_dialogue.say("how")
-                if ctx.active and ctx.field in {"confirm_name", "confirm_phone"} and (
+                if ctx.active and ctx.field in {"confirm_name", "confirm_phone", "confirm_dob"} and (
                         hospital_desk.confirms_identity(ctx.field, words)
                         and (dialogue_state.ordinary(ctx.mode) or not previous.endswith(
                             ("Is that right?", hospital_desk.REASK[ctx.field], conversation.INTERRUPTED,
@@ -2628,7 +2628,7 @@ def voice_controls(db, call, reply, triage, *, recovering=None):
     # A superseded reply must not re-enable digit mode for a later field.
     digits = stage in ("phone","dob","new_dob","code") or (
         recovering in (None, latest) and reply.endswith((VERIFY,) + hospital_desk.DIGIT_PROMPTS))
-    confirm = offered or stage in ("confirm_phone","confirm_name","move","cancel")
+    confirm = offered or stage in ("confirm_phone","confirm_name","confirm_dob","move","cancel")
     controls = {"language":language, "pending_offer":bool(confirm and not paused and not triage),
                 "awaiting_digits":bool(digits and not paused), "triage":bool(triage)}
     if controls["awaiting_digits"] and dialogue_state.ordinary(dialogue_state.last_mode(db, call)):
@@ -3180,7 +3180,7 @@ def voice_transfer(call: UUID, x_service_token: str = Header()):
         # Never treat the first yes after worker replacement as consent
         # to a question that was playing before the interruption.
         ordinary = dialogue_state.ordinary(dialogue_state.last_mode(db, call))
-        if active and not state["phase"] and (offered or stage in ("cancel", "move", "confirm_phone", "confirm_name")):
+        if active and not state["phase"] and (offered or stage in ("cancel", "move", "confirm_phone", "confirm_name", "confirm_dob")):
             state["reviewFirst"] = True
             if offered:
                 question = "Say repeat to hear the current offer before confirming."

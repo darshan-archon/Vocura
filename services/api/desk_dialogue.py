@@ -90,7 +90,7 @@ def say(*keys):
     return " ".join(LINES[key] for key in keys if key)
 
 
-FIELDS = frozenset({"phone", "confirm_phone", "name", "confirm_name", "who", "dob", "new_dob", "code"})
+FIELDS = frozenset({"phone", "confirm_phone", "name", "confirm_name", "who", "dob", "new_dob", "confirm_dob", "code"})
 STOPPED = {"declined", "declined_book"}
 
 
@@ -134,7 +134,7 @@ def topic_of(reply):
         return "departments"
     if reply.endswith(tuple(hospital_desk.REASK.values()) + (hospital_desk.ASK_PHONE,)):
         return "requested_field"
-    if reply.startswith("I heard ") or reply.startswith("I have the name as "):
+    if reply.startswith("I heard ") or reply.startswith(("I have the name as ", "I have the date of birth as ")):
         return "readback"
     if valid_question(reply):
         return "clarifying"
@@ -492,7 +492,7 @@ def stop_draft(db, call, ctx, *, declined=False):
 def reason(ctx):
     if ctx.field in {"dob", "who"}:
         return "dob" if ctx.field == "dob" else "lookup"
-    if ctx.field in {"name", "confirm_name", "new_dob"}:
+    if ctx.field in {"name", "confirm_name", "new_dob", "confirm_dob"}:
         return "name"
     if ctx.field == "code":
         return "code"
@@ -578,6 +578,8 @@ def response(db, turn, ctx, move, previous, handoff):
             if ctx.last == "repeat":
                 return say("type" if ctx.web else "voice")
             return say("missing", "repeat")
+        if ctx.field == "confirm_dob":
+            return hospital_desk.REASK[ctx.field]
         if ctx.field in {"confirm_name", "confirm_phone"}:
             return say("namecheck" if ctx.field == "confirm_name" else "got") + " " + hospital_desk.REASK[ctx.field]
         return say("step", "desk") if ctx.active else say("specify")

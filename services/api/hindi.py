@@ -236,6 +236,9 @@ def localize(reply):
                         if date:
                             day,month,number,time,period = date.groups()
                             value = f"{VALUES.get(day,day)}, {int(number)} {VALUES.get(month,month)}, {VALUES[period]} {time} बजे"
+                    elif field == "born":
+                        number, month, year = value.split(" ")
+                        value = f"{number} {VALUES.get(month, month)} {year}"
                     elif field in {"second", "third"}:
                         time, _, period = value.partition(" ")
                         value = f"{VALUES.get(period, period)} {time} बजे"

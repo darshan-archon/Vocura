@@ -50,8 +50,8 @@ def known(ask, lang="en", dob="{dob_en}", book=None):
 def new(ask, name, dob, lang="en", book=None):
     """Ask, give a number the hospital does not know, register the name and date of birth, accept the offer."""
     if lang == "hi":
-        return [ask, "{phone_words_hi}", YES_HI, name, YES_HI, dob, book or BOOK_HI]
-    return [ask, "{phone_words}", YES_EN, name, YES_EN, dob, book or BOOK_EN]
+        return [ask, "{phone_words_hi}", YES_HI, name, YES_HI, dob, YES_HI, book or BOOK_HI]
+    return [ask, "{phone_words}", YES_EN, name, YES_EN, dob, YES_EN, book or BOOK_EN]
 
 
 NEW, KNOWN, CHANGE, SENSITIVE, VERIFY = ("New patient registration and booking", "Returning patient booking",
@@ -69,7 +69,7 @@ SCENARIOS = [
     S("NP-03", NEW, "hi", "new", new("मुझे बच्चों के डॉक्टर को दिखाना है।", "सिया गुप्ता।", "5 जून 2018", lang="hi"),
       registered=True, booked="child", contains=[(-1, CONFIRMED)]),
     S("NP-04", NEW, "en", "new", ["I want to register as a new patient and book a general medicine appointment.", "{phone_words}", YES_EN,
-                                  "Arjun Bhatia.", "No, that's wrong.", "My name is Arjun Bhatia.", YES_EN, "14th August 1979.", BOOK_EN],
+                                  "Arjun Bhatia.", "No, that's wrong.", "My name is Arjun Bhatia.", YES_EN, "14th August 1979.", YES_EN, BOOK_EN],
       registered=True, booked="general"),
     S("NP-05", NEW, "hi", "new", new("मुझे परसों हड्डी के डॉक्टर से मिलना है।", "मेरा नाम कविता रेड्डी है।", "9 मार्च 1968", lang="hi"),
       registered=True, booked="bone"),

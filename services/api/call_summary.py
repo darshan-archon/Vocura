@@ -21,7 +21,7 @@ WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "U
        "Needs staff assistance": "Needed a person", "Voice booking switched off": "Booking by phone was switched off"}
 STEP = {"phone": "Giving their mobile number", "confirm_phone": "Checking their mobile number", "dob": "Giving their date of birth",
         "who": "Saying who the patient is", "name": "Giving their name", "confirm_name": "Checking their name",
-        "new_dob": "Registering as a new patient", "code": "Reading out the code we texted",
+        "new_dob": "Registering as a new patient", "confirm_dob": "Checking their date of birth", "code": "Reading out the code we texted",
         "move": "Choosing a new time for the visit", "cancel": "Confirming the cancellation"}
 CHOOSING = {"department": "Choosing a department", "doctor": "Choosing a doctor"}
 SMALL_TALK = {"hello", "hi", "hey", "yes", "no", "ok", "okay", "thanks", "thank", "you", "bye", "namaste", "नमस्ते", "हाँ", "हां", "नहीं"}

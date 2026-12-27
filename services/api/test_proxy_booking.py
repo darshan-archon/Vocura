@@ -238,7 +238,8 @@ class NewPersonTests(ProxyCase):
         self.assertIn("full name", self.say("yes"))
         self.assertIn(name, self.say(name))
         self.assertIn("date of birth", self.say("yes"))
-        return self.say(born)
+        self.assertIn("date of birth as 3 May 2015", self.say(born))
+        return self.say("yes")
 
     def arrive(self, text, relative=False):
         self.begin(known=False)
@@ -324,7 +325,8 @@ class NewPersonTests(ProxyCase):
         self.begin("hi-IN", known=False)
         self.say("मुझे आँखों के डॉक्टर का अपॉइंटमेंट चाहिए")
         self.say(" ".join(self.phone)); self.say("हाँ"); self.say("अमित शर्मा"); self.say("हाँ")
-        self.assertIn("आप किस दिन आना चाहेंगे?", self.say("तीन मई दो हज़ार"))
+        self.assertIn("3 मई 2000", self.say("तीन मई दो हज़ार"))
+        self.assertIn("आप किस दिन आना चाहेंगे?", self.say("हाँ"))
         self.say("बुधवार")
         self.assertIsNotNone(self.one("SELECT offered FROM calls WHERE id=%s")[0], self.last)
         self.say("हाँ, पक्का कर दीजिए")

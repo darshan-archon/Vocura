@@ -37,6 +37,8 @@ OTHER_WORDS = {
         "Did I get the name right? Please say yes or no.", "क्या मैंने नाम सही सुना? कृपया हाँ या नहीं कहें।"),
     "Was the number correct? Say yes or no.": (
         "Did I get the number right? Please say yes or no.", "क्या मैंने नंबर सही सुना? कृपया हाँ या नहीं कहें।"),
+    "Was the date of birth correct? Say yes or no.": (
+        "Did I get the date of birth right? Please say yes or no.", "क्या मैंने जन्मतिथि सही सुनी? कृपया हाँ या नहीं कहें।"),
     "How can I help you today?": (
         "I can help with appointments and questions about the hospital. What do you need?",
         "मैं अपॉइंटमेंट और अस्पताल की जानकारी में मदद कर सकती हूँ। आपको क्या चाहिए?"),
@@ -89,10 +91,11 @@ QUESTIONS = {
     "phone": "the patient's mobile number", "confirm_phone": "is the number you read back right",
     "who": "the patient's first name", "dob": "the patient's date of birth", "new_dob": "the patient's date of birth",
     "name": "the new patient's full name", "confirm_name": "is the name you read back right",
+    "confirm_dob": "is the date of birth you read back right",
     "code": "the six digit code from the text message",
     "offer": "will they take the appointment time you offered", "start": "how you can help",
 }
-CONFIRM = ("confirm_phone", "confirm_name")
+CONFIRM = ("confirm_phone", "confirm_name", "confirm_dob")
 ALWAYS = ("none", "wait", "stop", "staff", "offtopic", "unclear")
 FOR_DETAIL = ("unknown", "someone_else", "why", "already_said", "refuse", "change_request")
 
@@ -405,6 +408,7 @@ def line(meaning, question, language, again=False):
 
 DETAIL = {"phone": ("mobile number", "मोबाइल नंबर"), "confirm_phone": ("mobile number", "मोबाइल नंबर"),
           "who": ("first name", "पहला नाम"), "dob": ("date of birth", "जन्मतिथि"), "new_dob": ("date of birth", "जन्मतिथि"),
+          "confirm_dob": ("date of birth", "जन्मतिथि"),
           "name": ("full name", "पूरा नाम"), "confirm_name": ("full name", "पूरा नाम"), "code": ("code", "कोड")}
 
 

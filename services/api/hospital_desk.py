@@ -3,7 +3,7 @@
 The receptionist asks for the mobile number registered with the hospital, reads it back, and asks for the
 patient's date of birth, which the hospital checks. A family sharing a number is asked who the call is about, by
 first name; names on file are never read out. A caller with no record is registered by voice (full name read back,
-date of birth), and hears the new patient number. Bill and report status and cancelling need a six-digit code sent
+date of birth read back), and hears the new patient number. Bill and report status and cancelling need a six-digit code sent
 by SMS to the number on file. Three failed dates of birth or codes hand the call to staff.
 
 Once identified, the same call can book (the offer flow in main.py continues), hear its next appointment, move it
@@ -469,8 +469,15 @@ def read_back(db, call, words, heard):
 
 def say_again(db, call):
     """The detail that is waiting for a yes, read out once more."""
-    stage, phone, name = db.execute("SELECT stage,phone,name FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    stage, phone, name, born = db.execute("SELECT stage,phone,name,born FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    if stage == "confirm_dob":
+        return born_back(born)
     return (f"I heard {grouped(phone)}." if stage == "confirm_phone" else f"I have the name as {name}.") + " Is that right?"
+
+
+def born_back(born):
+    """A new patient's date of birth, read back: a wrong one would lock them out of their own record at the next call."""
+    return f"I have the date of birth as {born.day} {born:%B %Y}. Is that right?"
 
 
 def ask_afresh(db, call):
@@ -482,6 +489,9 @@ def ask_afresh(db, call):
     if stage == "confirm_name":
         save(db, call, stage="name", name=None, failures=0)
         return "Please say the full name again."
+    if stage == "confirm_dob":
+        save(db, call, stage="new_dob", born=None, failures=0)
+        return ASK_DOB_AGAIN
     return REASK.get(stage)
 
 
@@ -502,14 +512,14 @@ def forget_patient(db, call):
 def close_identity(db, call):
     """Stop asking who the patient is, and forget what was heard for it. Nothing that was verified changes."""
     db.execute("""UPDATE hospital_sessions SET stage='done',phone=NULL,candidates=NULL,name=NULL,born=NULL,failures=0,updated_at=now()
-        WHERE call_id=%s AND stage IN ('phone','confirm_phone','who','dob','name','confirm_name','new_dob')""", (call,))
+        WHERE call_id=%s AND stage IN ('phone','confirm_phone','who','dob','name','confirm_name','new_dob','confirm_dob')""", (call,))
 
 
 def restart_identity(db, call, purpose=None, request=None):
     """Ask for the phone number again if a record was being chosen for someone else, or for another `purpose`. Returns for
     what, or None."""
     row = db.execute("""SELECT purpose,request,stage FROM hospital_sessions WHERE call_id=%s
-        AND stage IN ('phone','confirm_phone','who','dob','name','confirm_name','new_dob')""", (call,)).fetchone()
+        AND stage IN ('phone','confirm_phone','who','dob','name','confirm_name','new_dob','confirm_dob')""", (call,)).fetchone()
     if not row:
         return None
     changed = purpose not in (None, row[0])
@@ -628,6 +638,12 @@ def pending_change(db, call):
         AND stage IN ('move','cancel')""", (call,)).fetchone())
 
 
+# Asked in general ("how do I collect my lab report", "can I pay my bill online"): the hospital guide answers, without an identity check.
+HOW_TO = re.compile(r"\bhow (?:do|can|could|should|would|will|to)(?: i| we)? (?:get|collect|receive|pick up|download|pay|settle)\b(?!.*\bstatus\b)"
+                    r"|\bcan (?:i|we) pay\b|\b(?:talk|speak) (?:to|with) (?:the |your |someone in |somebody in )*billing\b"
+                    r"|\b(?:bill|reports?)\b.*\b(?:kaise|kahan?|kidhar)\b|(?:बिल|रिपोर्ट).*कैसे (?:मिल|ले|भर|जमा|दे|चुका)")
+
+
 def purpose_of(words):
     if re.match(r"(?:where|how do i get|which floor|which counter)\b", words) or re.search(r"कहाँ|कहां|किधर", words):
         return None  # directions ("where do I pay my bill") are for the hospital guide
@@ -637,6 +653,8 @@ def purpose_of(words):
         return "reschedule"
     if CHECK.search(words):
         return "check"
+    if HOW_TO.search(words):
+        return None
     if REPORT.search(words):
         return "report"
     if BILL.search(words):
@@ -677,7 +695,8 @@ def confirms_identity(stage, words):
 
 def readback_yes(stage, words):
     """Acknowledge a specific readback only. Never booking or cancellation consent."""
-    subject = {"confirm_phone": r"(?:mobile |phone )?number", "confirm_name": r"(?:full )?name"}.get(stage)
+    subject = {"confirm_phone": r"(?:mobile |phone )?number", "confirm_name": r"(?:full )?name",
+               "confirm_dob": r"(?:date of birth|birth ?da(?:te|y))"}.get(stage)
     return bool(subject and re.fullmatch(
         rf"(?:(?:yes|yeah|correct) )?(?:that's|thats|that is|this is) my {subject}(?: yes)?", words))
 
@@ -700,6 +719,8 @@ def plain_answer(db, call, words, heard=""):
         return bool(re.fullmatch(r"(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|\s)+", words)) or bool(phone_piece(words))
     if stage == "move" and doctor_choice.plain(doctor_choice.catalogue(db), words):
         return True
+    if stage == "confirm_dob":
+        return agreed(words) or bool(NO.fullmatch(words)) or date_of_birth(words) is not None
     if stage in ("confirm_name", "move", "cancel"):
         return agreed(words) or bool(NO.fullmatch(words))
     if stage == "name":
@@ -778,6 +799,7 @@ REASK = {
     "who": ASK_WHO, "name": ASK_NAME, "code": ASK_CODE,
     "confirm_name": "Was the name correct? Say yes or no.",
     "confirm_phone": "Was the number correct? Say yes or no.",
+    "confirm_dob": "Was the date of birth correct? Say yes or no.",
 }
 
 
@@ -966,6 +988,20 @@ def converse(db, call_turn, words, language, handoff, row):
         said = date_of_birth(words)
         if not said:
             return clarify(db, call, failures, handoff, ASK_DOB_AGAIN)
+        save(db, call, stage="confirm_dob", born=said, failures=0)
+        return born_back(said)
+    if stage == "confirm_dob":
+        if NO.fullmatch(words):
+            return ask_afresh(db, call)
+        said = date_of_birth(words)
+        if said and said != born:
+            save(db, call, born=said, failures=0)
+            return born_back(said)
+        if said:
+            return clarify(db, call, failures, handoff, "That matches what I heard. " + REASK["confirm_dob"])
+        if not confirms_identity(stage, words):
+            return clarify(db, call, failures, handoff, REASK["confirm_dob"])
+        said = born
         made = hospital_link.request("POST", "/patients", key=call_turn.turn_id, json={
             "full_name": name, "date_of_birth": said.isoformat(), "phone": phone, "language": language[:2]})
         if not made["created"]:
@@ -983,6 +1019,7 @@ def converse(db, call_turn, words, language, handoff, row):
             if not known:
                 save(db, call, stage="failed")
                 return handoff(db, call, "Existing registration needs verification")
+            save(db, call, born=None)
             lead = "The patient already has a record."
             reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)
             if reply is READY:
@@ -990,7 +1027,7 @@ def converse(db, call_turn, words, language, handoff, row):
                 return READY
             return lead + " " + reply
         audit.record(db, call, "hospital.registered", mrn=made["mrn"], created=True)
-        save(db, call, patient=made["id"])
+        save(db, call, patient=made["id"], born=None)
         lead = "The patient is now registered. " + \
             f"The patient number is {spaced(made['mrn'])}. Please keep this number."
         reply = identified(db, call_turn, words, language, handoff, purpose, made["id"], name.split()[0], greet=False)

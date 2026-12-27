@@ -210,7 +210,50 @@ class PhoneCallTests(RealCallCase):
         self.say("new patient")
         self.say("my name is " + name)
         self.say("yes")
-        return self.say(born)
+        self.say(born)
+        return self.say("yes")
+
+    def registering(self, language="en-IN"):
+        self.begin(language, known=False)
+        for text in (("मुझे आँखों के डॉक्टर का अपॉइंटमेंट चाहिए", " ".join(self.phone), "हाँ", "अमित शर्मा", "हाँ") if language == "hi-IN" else
+                     ("I need an eye appointment", " ".join(self.phone), "yes", "my name is Asha Verma", "yes")):
+            self.say(text)
+
+    def registered(self):
+        return [p["date_of_birth"] for p in self.hospital.patients.values() if p["phone"] == self.phone]
+
+    def test_a_new_patients_date_of_birth_is_read_back(self):
+        """On 27 December a real phone call registered 1954 where 1955 was on the script, and nobody heard it."""
+        from redact import spoken_back
+        self.registering()
+        self.assertEqual(self.say("14 april 1954"), "I have the date of birth as 14 April 1954. Is that right?")
+        self.assertNotIn("1954", spoken_back(self.last))
+        self.assertEqual(self.registered(), [])
+        self.assertIn("14 April 1954", self.say("yes", interrupted=True))
+        self.assertEqual(self.registered(), [])
+        self.assertIn("14 April 1955", self.say("no, 14 april 1955"))
+        self.assertEqual(self.registered(), [])
+        self.assertIn("now registered", self.say("yes"))
+        self.assertEqual([str(d) for d in self.registered()], ["1955-04-14"])
+        self.assertIsNone(self.one("SELECT born FROM hospital_sessions WHERE call_id=%s")[0])
+        self.finished()
+        self.registering()
+        self.say("3 march 1960")
+        self.assertIn("day, month and year", self.say("no"))
+        self.say("2 march 1960")
+        self.assertIn("date of birth", self.say("repeat"))
+        self.assertEqual(self.registered(), [])
+        self.say("yes that's right")
+        self.assertEqual([str(d) for d in self.registered()], ["1960-03-02"])
+
+    def test_the_date_is_read_back_in_hindi_and_an_emergency_goes_first(self):
+        from redact import spoken_back
+        self.registering("hi-IN")
+        self.assertEqual(self.say("14 अप्रैल 1955"), "मैंने जन्म तिथि 14 अप्रैल 1955 लिखी है। क्या यह सही है?")
+        self.assertNotIn("1955", spoken_back(self.last))
+        self.say("मेरे सीने में बहुत दर्द है")
+        self.assertEqual(self.one("SELECT reason FROM handoffs WHERE call_id=%s")[0], "Urgency or distress")
+        self.assertEqual(self.registered(), [])
 
     def test_new_patient_who_already_has_a_record(self):
         reply = self.as_new()
