@@ -1,5 +1,7 @@
 # Evaluation, traceability and acceptance index
 
+[4.0 integration evidence](V4.md#verification-record) · Local candidate only. Voice and handoff include gateway simulation, local LiveKit audio and two concurrent simulated carrier admissions. Booking, verification, safety and memory include 1,699 reported API tests per engine, 83 hospital, synthetic restore and 100 replacement races. Mobile and notifications include Chrome, authenticated desk receipts and simulated delivery. Physical phones, external providers and public connectivity remain unverified. This evidence does not upgrade any human-call or deployment requirement to passed.
+
 [Local mixed recognition and completed visits](VOCURA_3_VOICE_RECHECK.md) · 544/1,215 edits, 44.77% WER on the reused sample. 206 API checks per mode and 175 worker tests passed. Across five development runs, 9/15 full booking and move pairs passed and 19/21 attempted closings passed. Timing spikes, mixed recognition and spontaneous human calls remain unresolved.
 
 Combined · [Mixed speech, farewells and Groq quota](VOCURA_3_WINDOWED.md). Local WER 682 to 553 edits on the same 1,215 words. Final offline wave verified English and Hindi pairs. Mixed move matched the proposal but closure failed. 112 selected API tests per mode and 157 selected worker tests passed. Live volunteer and cloud-load evidence outstanding.

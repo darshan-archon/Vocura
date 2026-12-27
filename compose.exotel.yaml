@@ -1,0 +1,26 @@
+services:
+  exotel:
+    build:
+      context: ./services/voice
+      dockerfile: Dockerfile.exotel
+    ports: ["127.0.0.1:${EXOTEL_PORT:-8091}:8090"]
+    volumes: ["exotel-replay:/state"]
+    environment:
+      EXOTEL_ACCOUNT_SID: ${EXOTEL_ACCOUNT_SID:?Required}
+      EXOTEL_STREAM_SECRET: ${EXOTEL_STREAM_SECRET:?Dedicated random secret}
+      EXOTEL_PUBLIC_HOST: ${EXOTEL_PUBLIC_HOST:-}
+      PHONE_LANGUAGE: ${EXOTEL_LANGUAGE:-en-IN}
+      EXOTEL_REPLAY_PATH: /state/replay.db
+      LIVEKIT_URL: ws://livekit:7880
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Configure Vocura}
+    depends_on:
+      api: {condition: service_healthy}
+      voice: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8090/health',timeout=5)"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+    restart: "on-failure:4"
+volumes:
+  exotel-replay:

@@ -207,7 +207,10 @@ def preference(db,call,req,hi):
     if hi:
         labels=dict(zip([*memory.DAYS,*memory.PERIODS],"सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार सुबह दोपहर शाम".split()))
         return f"आपने {labels[value]} बताया था। यह आपकी पसंद थी, बुकिंग की पुष्टि नहीं।"
-    return f"You mentioned {value.capitalize()} as a preference. That doesn't confirm an appointment."
+    if field=="period":
+        dialogue_state.record(preference_subject=subject,expects="preference")
+    label=value+"s" if value in memory.PERIODS else value.capitalize()
+    return f"You mentioned {label} as a preference. That doesn't confirm an appointment."
 
 
 def answer(db,turn,choice,language):
@@ -247,7 +250,7 @@ def answer(db,turn,choice,language):
                    "मैं लिफ्ट में व्हीलचेयर की सुविधा की पुष्टि नहीं कर सकती। आने से पहले रिसेप्शन से पूछ सकते हैं।")
     if req.action=="equipment":
         dialogue_state.aside("accessibility",mode="public",author="backend")
-        return say(dialogue_tools.NO_INVENTORY+" Reception can check for you.",
+        return say(dialogue_tools.NO_INVENTORY+" Please ask at outpatient reception.",
                    "मेरे पास व्हीलचेयर की उपलब्धता की पक्की जानकारी नहीं है। रिसेप्शन से पूछ सकते हैं।")
     if req.action=="unknown_hours":
         dialogue_state.aside(req.topic,mode="public",author="backend")

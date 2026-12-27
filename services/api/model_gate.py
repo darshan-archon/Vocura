@@ -273,7 +273,55 @@ def remaining():
     return None if end is None else end - time.monotonic()
 
 
+_remote_retry_at=0.0
+
+
+def remote_config():
+    host=os.getenv("VOCURA_GPU_URL","").rstrip("/")
+    token=os.getenv("VOCURA_GPU_TOKEN","")
+    if (os.getenv("VOCURA_ENV")=="development" and os.getenv("VOCURA_SYNTHETIC_GPU")=="1"
+            and re.fullmatch(r"https://[a-z0-9.-]+",host) and len(token)>=32):
+        return host,{"Authorization":"Bearer "+token}
+    return None
+
+
+def remote_status():
+    config=remote_config()
+    if not config:
+        return "disabled"
+    url,headers=config
+    try:
+        r=httpx.get(url+"/health",headers=headers,timeout=3,follow_redirects=False)
+        if r.status_code==200 and r.json().get("model")==model() and r.json().get("loaded") is True:
+            return "ready"
+    except (ValueError,AttributeError,httpx.HTTPError):
+        pass
+    return "unavailable"
+
+
 def post(body, timeout, verify, work):
+    # The experimental endpoint is opt-in for synthetic traffic only.
+    # Never forward speculative streaming jobs or replay a hospital tool.
+    global _remote_retry_at
+    config=remote_config()
+    if (config and work is None and body.get("model")==model() and timeout>=1.5
+            and time.monotonic()>=_remote_retry_at):
+        start=time.monotonic()
+        url,headers=config
+        try:
+            r=httpx.post(url+"/api/chat",json={**body,"stream":False},headers=headers,
+                         timeout=min(timeout*.55,5),follow_redirects=False)
+            r.raise_for_status()
+            value=r.json()
+            if (value["model"]==model() and value["done"] is True and
+                    isinstance(value["message"]["content"],str) and value["message"]["content"].strip()):
+                return r
+        except (httpx.HTTPError,ValueError,KeyError,TypeError):
+            pass
+        _remote_retry_at=time.monotonic()+30
+        timeout-=time.monotonic()-start
+        if timeout<MIN_USEFUL:
+            raise httpx.ReadTimeout("Remote inference budget exhausted")
     url = os.environ["OLLAMA_URL"] + "/api/chat"
     if work is None:
         return httpx.post(url, json=body, timeout=timeout, verify=verify)

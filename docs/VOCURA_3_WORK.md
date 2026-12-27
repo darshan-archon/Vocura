@@ -260,3 +260,7 @@ Combined claim · services/api playback, services/voice bilingual recognition an
 Combined claim · 1f405ba sustained call failure replay, worker startup and speech timing, bilingual evaluation in services/voice and tests. Synthetic isolated hospital only.
 
 [Sustained recovery](SUSTAINED_RECOVERY.md) · Partial. Initial 9/18, replay 15/18 including 12/15 historical cases, then focused 2/3 and 3/3. No single all-pass sustained run. Mixed WER 820/1939 (42.29%) on 24 reused clips. Paired median first audio regressed to 3.313 s. API 209 per mode, worker 84 passed. Live volunteer calls unverified.
+
+V4 integration claim on vocura/4.0-integration from ae70bb8. Exotel and phone tests, web/identity and alerts, API/schema, Compose and ops. Plan and release criteria in V4.md. Existing incomplete evidence excluded.
+
+4.0 local handoff · [Runbook and verification](V4.md). API rerun clean in both modes, 272 voice including one skip, 23 gateway and 51 selected phone checks, 83 hospital, restore and replacement races, packaged Chrome lab and real local LiveKit tone exchange. External acceptance pending. Existing user evidence left alone.

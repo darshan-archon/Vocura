@@ -1,5 +1,7 @@
 # Vocura
 
+[4.0 integration candidate, local setup and validation](docs/V4.md) · Optional Exotel, Google sign-in, installable web app, staff push and demo deployment.
+
 Vocura answers a hospital's phone. A caller speaks English or Hindi, in their own words, and gets their appointment
 booked, moved or cancelled, their question answered, or a member of staff. Staff see every call on one desk as it
 happens. Made for CodeRed'26, problem statement 1.

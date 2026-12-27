@@ -4,6 +4,8 @@ import {Brand, Icon} from '../ui/Icons'
 import {useOrbState} from '../useOrbState'
 import {transferText, STAFF_ON, STAFF_WAIT} from '../orbState'
 import VoiceTrace from './VoiceTrace'
+import {Account} from './Account'
+import {VisitUpdates} from './VisitUpdates'
 import VisitSlip, {type Progress} from './VisitSlip'
 import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identify'
 import Assistance from './Assistance'
@@ -435,6 +437,8 @@ export default function Patient() {
     <header className="pt-top">
       <Brand sub={hospitalName || (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception')}/>
       <div className="pt-tools">
+        {!active && <Account hi={lang==='hi'}/>}
+        {progress && (active || showRecap) && closure==='idle' && <VisitUpdates progress={progress} hi={lang==='hi'}/>}
         <TextSize label={t.textSize} sizes={t.sizes}/>
         <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
           {[['en-IN', 'English'], ['hi-IN', 'हिन्दी']].map(([value, label]) =>

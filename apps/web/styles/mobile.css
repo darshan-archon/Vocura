@@ -1,0 +1,36 @@
+.v4-entry,.v4-head button{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ min-height:44px;min-width:44px;padding:7px 12px;color:var(--brand-ink);background:var(--brand-soft);
+ border:1px solid var(--line);border-radius:14px;font-weight:650;cursor:pointer;position:relative}
+.v4-entry:hover,.v4-head button:hover{background:var(--brand-wash)}
+.v4-entry b{background:var(--brand);color:white;border-radius:20px;padding:0 7px}
+.v4-panel{box-sizing:border-box;margin:auto;padding:24px;width:min(430px,94vw);max-height:85dvh;overflow:auto;
+ overscroll-behavior:contain;color:var(--ink);background:var(--surface);border:1px solid var(--line);
+ border-radius:24px;box-shadow:0 20px 70px #14213d29;overflow-wrap:anywhere;text-align:left}
+.v4-panel[open]{display:grid;gap:16px}
+.v4-panel::backdrop{background:#14213d60}
+.v4-head,.v4-panel article{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.v4-head h2,.v4-panel p{margin:0}
+.v4-head button{font-size:24px}
+.v4-panel p,.v4-panel time{color:var(--ink-2);line-height:1.45}
+.v4-panel summary{padding:12px 0;color:var(--brand-ink);cursor:pointer;font-weight:650}
+.v4-panel article,.v4-empty{padding:14px;background:var(--paper);border-radius:14px}
+.v4-panel .btn{min-height:44px;justify-content:center}
+.v4-panel details .btn{margin-top:12px}
+@media(max-width:1023px){
+ .v4-entry span{display:none}
+ .v4-entry{padding:6px}
+ .v4-entry b{position:absolute;right:-5px;top:-7px;font-size:13px}
+ .appbar,.pt-top{padding-top:max(10px,env(safe-area-inset-top))}
+ .pt-tools{gap:6px}
+ input,textarea,select{font-size:max(16px,1em)}
+}
+@media(max-width:620px){
+ .v4-panel{margin:auto auto 0;width:100%;max-width:100%;padding:20px 18px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
+ .appbar{gap:6px}
+ .pt-top:has(.v4-entry){position:relative}
+ .pt-tools .v4-account{position:absolute;top:max(8px,env(safe-area-inset-top));right:14px}
+ .pt-top:has(.v4-entry)>:first-child{max-width:calc(100% - 54px)}
+}
+@media print{.v4-entry,.v4-panel{display:none!important}}
+
+.v4-pref{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink-2)}

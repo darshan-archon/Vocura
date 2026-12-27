@@ -178,6 +178,8 @@ async def lifespan(app):
             logging.exception("First hospital sync failed")
     # Every job below loops forever and must run in one API process at a time (leader.py).
     jobs = [recover_calls, pager.worker, retention.worker, reminder_worker, run_demo_delivery, triage.monitor, delivery_worker]
+    if v4.push_key():
+        jobs.append(v4.worker)
     if hospital_link.connected():
         jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
     threading.Thread(target=keep_warm, daemon=True).start()
@@ -2158,10 +2160,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if (choice and choice.origin=="call_history" and not paused and not continuing and not reason
             and not review and not turn_limited.get() and not turn.language_uncertain):
         from control import recall
-        if os.getenv("VOCURA_SCREEN_EVERY_ANSWER")=="1":
+        guide = choice.reference.action=="guide"
+        if guide or os.getenv("VOCURA_SCREEN_EVERY_ANSWER")=="1":
             alert=urgent_screen(db,turn,words,False,None)
             if alert is not None:
                 return alert
+        # During return verification route a complete public question through
+        # the ordinary guide without consuming a verification attempt.
+        if guide and natural.facility_question(words) and db.execute(
+                "SELECT 1 FROM return_sessions WHERE call_id=%s AND access_id IS NULL",
+                (turn.call_id,)).fetchone():
+            return answer_question(db,turn,language)
         with runtime_trace.measure("recall"):
             return recall.answer(db,turn,choice,language)
     if (choice and choice.origin == "navigation" and not paused and not continuing and not reason
@@ -4292,6 +4301,10 @@ def appointment_history(reference: str):
         rows = db.execute("""SELECT old_slot,new_slot FROM appointment_changes WHERE ref=%s
             ORDER BY changed_at,turn_id""",(reference,)).fetchall()
     return [{"previous":str(old),"current":str(new)} for old,new in rows]
+
+
+import v4
+v4.mount(app,operator)
 
 
 @app.get("/api/staff/session")

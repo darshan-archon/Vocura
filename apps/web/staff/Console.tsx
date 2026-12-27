@@ -2,6 +2,7 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import {Brand, Icon, type IconName} from '../ui/Icons'
 import {checkSession, personName, installStaffFetch, storeCredentials, storedCredentials, type Operator} from '../lib/auth'
 import {StaffProvider, useLive, type Handoff} from './data'
+import {Inbox} from './Inbox'
 import {useUrgentAlerts} from './alerts'
 import {usePoll} from './poll'
 import SignIn from './SignIn'
@@ -170,6 +171,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
         </a>)}
       </nav>
       <div className="appbar-right">
+        <Inbox key={user.username} revision={unassigned(handoffs).map(h=>[h.call,h.attempt,h.urgency].join('/')).sort().join('|')}/>
         <p className={'conn' + (queueStatus || callsUnavailable || live !== 'live' ? ' bad' : linked?.tone === 'bad' ? ' bad' : linked?.tone === 'off' ? ' off' : '')} role="status" title={linked?.more}>
           <i className="conn-dot" aria-hidden="true"/>
           <span className="conn-text">{queueStatus || live !== 'live' ? 'Reconnecting…' : callsUnavailable ? 'Can’t see live calls' : linked?.tone === 'bad' ? linked.text : linked?.tone === 'ok' ? 'Hospital records connected' : linked ? linked.text : 'Connected'}</span></p>

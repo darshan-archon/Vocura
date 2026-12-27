@@ -1,0 +1,20 @@
+# Synthetic data only. Pair with explicit -f compose.yaml. No development override.
+services:
+  api:
+    environment:
+      DEV_NO_PASSWORD: "0"
+      VOCURA_SYNTHETIC_GPU: "0"
+      VOCURA_GPU_TOKEN: ""
+      VOCURA_GPU_URL: ""
+      VOCURA_DEMO_NO_SMS: "0"
+      VOCURA_CONTROL: "on"
+      PUBLIC_LIVEKIT_URL: wss://${VOCURA_DEMO_HOST:?Public hostname required}/media
+  hospital:
+    environment:
+      VOCURA_DEMO_NO_SMS: "0"
+  livekit:
+    command: ["--config","/rtc.yaml","--node-ip","${VOCURA_PUBLIC_IP:?Public ICE IP required}"]
+    ports: !override
+      - "127.0.0.1:7880:7880"
+      - "${VOCURA_BIND_IP:?LAN interface IP}:7881:7881/tcp"
+      - "${VOCURA_BIND_IP:?LAN interface IP}:7882:7882/udp"

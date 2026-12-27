@@ -1,5 +1,9 @@
 # Integration contract
 
+## 4.0 opt-in surface
+
+See [configuration, grants and tests](V4.md). Both gateways use the existing phone admission API, with separate origins and carrier auth. A browser Google session identifies a visitor only. The staff ticket continues to authorize desk events and device registration. The approved patient verification path is unchanged. A push, a read receipt, a staff claim and an established audio link are four different events.
+
 ## Combined V3 local candidate
 
 Release the API, worker and web client together. The changes below are exercised in isolated tests. The local Compose stack has not been redeployed.

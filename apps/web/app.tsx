@@ -25,5 +25,11 @@ function App() {
   const path = location.pathname.replace(/\/+$/, '') || '/'
   return path === '/staff' || path === '/wall' ? <Suspense fallback={<div className="boot" role="status"><Brand/>Opening desk…</div>}><Staff wall={path === '/wall'}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
 }
+import './styles/mobile.css'
+if ('serviceWorker' in navigator && window.isSecureContext)
+  void navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>console.warn('Push unavailable'))
+navigator.serviceWorker?.addEventListener('message', event => {
+  if(location.pathname==='/staff' && event.data?.type==='vocura-desk')location.hash='live'
+})
 applyTextSize(savedTextSize())
 createRoot(document.getElementById('root')!).render(<App/>)

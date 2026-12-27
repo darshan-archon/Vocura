@@ -130,6 +130,9 @@ def resolve(db,turn,version,state,stage):
             and not stage and not offered and not tool
             and re.fullmatch(r"(hello|hi|hey|namaste|नमस्ते)(?: \1){0,2}|"
                              r"(?:(?:हैल|हैो) )?(?:हेलो|हैलो|हलो)(?: (?:हेलो|हैलो|हलो)){0,2}",raw)):
+        # A greeting cannot discard the existing re-verification choice.
+        if main.resume.pending(db,turn.call_id):
+            return make(Act.WORKFLOW,"controller")
         return make(Act.READ,"call_history",reference=references.Request("greet"))
     from control import recall
     reference = None if turn.late else recall.resolve(raw,rows)

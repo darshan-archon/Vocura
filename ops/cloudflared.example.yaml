@@ -1,0 +1,13 @@
+# Replace these three values. Keep the credentials outside the repository.
+tunnel: REPLACE_UUID
+credentials-file: C:/Users/REPLACE/.cloudflared/REPLACE_UUID.json
+ingress:
+  - hostname: reception.example.com
+    path: ^/phone/(media|resolve)$
+    service: http://127.0.0.1:8091
+  - hostname: reception.example.com
+    path: ^/(api/.*|media/.*|assets/.*|staff|wall|sw\.js|manifest\.webmanifest|icon(192|512)\.png|touch\.png|vocura\.svg)?$
+    service: http://127.0.0.1:5173
+    originRequest:
+      httpHostHeader: localhost
+  - service: http_status:404

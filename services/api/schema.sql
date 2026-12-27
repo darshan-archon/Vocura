@@ -840,3 +840,22 @@ ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_part smallint;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_period text;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_choices bigint[];
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_reference text;
+
+-- V4 additive desk receipts. No patient or appointment copies.
+CREATE TABLE IF NOT EXISTS desk_seen (
+    username text REFERENCES staff_accounts(username) ON DELETE CASCADE,
+    call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+    event_key text NOT NULL,
+    PRIMARY KEY(username,call_id)
+);
+CREATE TABLE IF NOT EXISTS desk_devices (
+    digest text PRIMARY KEY REFERENCES desk_sessions(digest) ON DELETE CASCADE,
+    endpoint text UNIQUE NOT NULL, subscription jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS desk_dispatch (
+    digest text REFERENCES desk_devices(digest) ON DELETE CASCADE,
+    call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+    event_key text NOT NULL, tries int NOT NULL DEFAULT 0,
+    next_try timestamptz NOT NULL DEFAULT now(), sent_at timestamptz,
+    PRIMARY KEY(digest,call_id,event_key)
+);
