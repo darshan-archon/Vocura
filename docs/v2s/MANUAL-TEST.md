@@ -138,7 +138,7 @@ Free plan: 100 requests in 24 hours, 10 a minute. Only sentences that our rules 
 Tried with a pretend phone call only, never with a real one. The browser call does not need any of this. Do not use `Start-Exotel.ps1`: it acts on the original installation.
 
 **Once, on Exotel's side**
-1. Finish the KYC check. Exotel's [guide](https://support.exotel.com/support/solutions/articles/3000132268-quick-guide-to-get-started-with-exotel-streaming-services) says live voice needs it, and that you ask for the Voicebot by email: hello@exotel.com, subject "Enable Stream/Voicebot Applet for (your account SID)". Whether a trial account gets it is not stated.
+1. The team's account already has the Voicebot in the flow "Vocura Inbound" (seen on 27 December), so nothing needs enabling. On another account, ask hello@exotel.com and finish the KYC check: [guide](https://support.exotel.com/support/solutions/articles/3000132268-quick-guide-to-get-started-with-exotel-streaming-services).
 2. On a trial account, verify the phone you will call from.
 
 **Each time**
@@ -146,7 +146,7 @@ Tried with a pretend phone call only, never with a real one. The browser call do
 2. Open `Phone.cmd`. Press **1** the first time and type the account SID.
 3. Press **2**. The phone program runs, on this PC only.
 4. Press **3** and type OPEN. This makes a public internet address for the phone program. The staff and hospital pages stay private. The address, with its password, goes to the clipboard. The first time downloads Cloudflare's tunnel program.
-5. In Exotel: App Bazaar, your flow, **Voicebot**. Paste the address, 8 kHz audio, connect it to Hangup, save. Choose that flow for your ExoPhone.
+5. In Exotel: Manage, App Bazaar, Installed Apps, Vocura Inbound, **Voicebot**. Replace the whole old address, leave both boxes empty (record, encrypt DTMF), save. Under Manage, ExoPhones, the number must point to Vocura Inbound. This takes the number away from the PC that used it before.
 6. Call the ExoPhone. Use an invented patient. The call shows on the staff page.
 7. Press **5** when you finish. It closes the address and stops the phone program. The next address is a new one, so step 5 must be repeated.
 
