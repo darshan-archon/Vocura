@@ -56,24 +56,27 @@ def protected(text, original):
 
 # Direct Hindi greetings and time requests are already complete. Preserve
 # them without a second model. No consent, credentials or slot selection.
-DIRECT_HINDI = re.compile(
+# A caller may clarify the intended operation several turns after the
+# opening. Share the exact language boundary, never a fuzzy command.
+_VISIT_REQUEST = (
+    r"(?:(?:मुझे |मेरा |मेरी |मुझे अपनी )?(?:जनरल मेडिसि?न (?:में |का |की )?)?"
+    r"अ?पॉ(?:इ?ं्?ट(?:्ट)?|इन्ट)मे{1,2}ं?ट (?:चाहि(?:ए|ये)|बुक करन[ाी] है|"
+    r"र[िी] ?शेड्यूल करन[ाी] है|का समय बदलना है|की तारीख बदलनी है))"
+)
+DIRECT_HINDI = re.compile(_VISIT_REQUEST + "|" +
     r"(?:नमस्ते|नमस्कार|हैलो|हेलो)(?: जी| हैलो| हेलो)?|"
     r"(?:आज|कल) (?:सुबह|दोपहर|शाम)(?: में)?(?: चाहिए)?|"
     r"(?:जी )?(?:फिर से बोलिए|फिर से बताइए|दोबारा बताइए)|"
-    # A complete Hindi scheduling request already has a usable reading.
-    # Do not send symptoms, qualifications or fragments down this shortcut.
-    r"(?:(?:मुझे |मेरा |मेरी |मुझे अपनी )?(?:जनरल मेडिसि?न (?:में |का |की )?)?"
-    r"अ?पॉ(?:इ?ं्?ट(?:्ट)?|इन्ट)मे{1,2}ं?ट (?:चाहि(?:ए|ये)|बुक करन[ाी] है|"
-    r"र[िी] ?शेड्यूल करन[ाी] है|का समय बदलना है|की तारीख बदलनी है))|"
     r"मुझे (?:सांस|साँस) नहीं आ रही है|मेरे सीने में दर्द है")
 
 
-# Whole spoken roster references and read-only requests only. A complete
-# Hindi reading can skip the expensive language probe, never server checks.
-DIRECT_FOLLOWUP = re.compile(
+# Whole public requests only. A complete Hindi reading can skip the
+# language probe, never server checks, identity or confirmation.
+DIRECT_FOLLOWUP = re.compile(_VISIT_REQUEST + "|" +
     # Short, fully accounted public turns. No numbers, modifiers,
     # confirmations or free-form suffixes may use this path.
     r"(?:हेलो|हैलो|हलो|नमस्ते)(?: (?:हेलो|हैलो|हलो|नमस्ते|जी))?|"
+    r"ध[ा]?न्य[वर]ा[दध] अलविदा|"
     r"(?:(?:विज़िटर |विजिटर )?पार्किंग|फार्मेसी|फ़ार्मेसी|कैंटीन|लिफ्ट|शौचालय|टॉयलेट|बाथरूम)"
     r" (?:कहाँ|कहां|किधर) (?:है|हैं)(?: कृपया बताइए)?|"
     r"(?:(?:प्लीज|प्लीज़) )?(?:पहला|पहले|दूसरा|दूसरे|तीसरा|तीसरे|फ़?र्सस?्ट|फ़?र्सट|सेकंड|थर्ड)"

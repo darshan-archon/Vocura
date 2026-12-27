@@ -151,6 +151,9 @@ def resolve(db,turn,version,state,stage):
                 (not (rows[0].get("public_brief") or rows[0].get("public_greeting"))
                  or not public_dialogue.candidate(text)))):
             return make(Act.READ,"call_history",reference=references.Request("guide",facility.split(".")[0]))
+    if (not stage and not offered and not turn.late and not turn.interrupted and not turn.typed
+            and not turn.language_uncertain and public_dialogue.unclear_hours(raw)):
+        return make(Act.CLARIFY,"facility_hours",ambiguous=("hours",))
     if rows and not stage and not offered and not turn.late and recall.unclear_revisit(raw):
         return make(Act.CLARIFY,"uncertain_revisit",ambiguous=("topic",))
     if not turn.late and not turn.interrupted and public_dialogue.retail_question(raw):
@@ -159,6 +162,8 @@ def resolve(db,turn,version,state,stage):
     # instruction to start a new booking. Free-speech safety still runs.
     if not stage and not offered and not turn.typed and not turn.late and not turn.interrupted:
         import natural
+        if not turn.language_uncertain and steps.ambiguous_booking(raw):
+            return make(Act.CLARIFY,"unclear_visit_action",ambiguous=("action",))
         action=re.fullmatch(rf"(?:मेरा|मेरी|अपना|अपनी) (?:{natural.SPOKEN_APPOINTMENT}|appointment) "
                             r"([a-zऀ-ॿ]+) (?:करना|करनी) है",raw)
         if (action and action[1] not in {"बुक","book","move","cancel","reschedule","schedule","confirm",

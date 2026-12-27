@@ -71,6 +71,9 @@ class History(Controlled):
             self.assertEqual(public_dialogue.facility(question.lower()),"pharmacy.hours")
             self.assertIsNone(public_dialogue.facility(question.lower()+" सांस नहीं आ रही"))
         self.assertIsNone(public_dialogue.facility("pharmacy की फीस कितनी है"))
+        for question in ("what are the cafeterias operating hours","what are the cafeteria's opening hours"):
+            self.assertEqual(public_dialogue.facility(question),"canteen.hours")
+            self.assertIsNone(public_dialogue.facility(question+" i collapsed"))
 
     def test_name_in_food_question_is_not_a_visit_request(self):
         self.say("Where is the canteen?")

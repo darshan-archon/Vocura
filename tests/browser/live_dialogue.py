@@ -3,6 +3,10 @@ import asyncio, json, os, sys, re
 import httpx
 from direct_calls import Caller, audio, emit, load_voice, model_directory
 
+ANSWER=(r"(?is)^\s*(?!(?:one moment|just a second,? please|bear with me|एक पल|बस एक सेकंड|ज़रा रुकिए)[.।\s]*$)"
+        r"[a-zऀ-ॿ].{19,}")
+
+
 async def improvise(lang,history):
     """Local caller only. No patient fixtures or arbitrary operator text."""
     style={"en":"English", "hi":"natural Hindi in Devanagari","mix":"casual Hinglish with English nouns written in Devanagari"}[lang]
@@ -44,7 +48,14 @@ async def improvise(lang,history):
 
 
 async def run(lang):
-    if os.getenv("LIVEKIT_API_KEY")!="recovery" or os.getenv("STT_PROVIDER")!="sarvam" or os.getenv("TEST_STAFF_LOGIN")!="trial1":
+    if os.getenv("STT_PROVIDER")=="local":
+        if (os.getenv("VOCURA_IMPROVISE")!="1" or os.getenv("VOCURA_ASSEMBLED")!="1"
+                or os.getenv("VOCURA_FREE_STT_SECONDS")!="0"
+                or any(v for k,v in os.environ.items() if k.startswith(("SARVAM_API_KEY","VOCURA_FREE_STT_KEY","GROQ_API_KEY")))):
+            raise RuntimeError("Expected local assembled caller without provider keys")
+    elif os.getenv("STT_PROVIDER")!="sarvam":
+        raise RuntimeError("Unexpected speech provider")
+    if os.getenv("LIVEKIT_API_KEY")!="recovery" or os.getenv("TEST_STAFF_LOGIN")!="trial1":
         raise RuntimeError("Wrong stack")
     hi=lang!="en"
     voice=load_voice(model_directory()/("hi_IN-pratham-medium.onnx" if hi else "en_US-lessac-medium.onnx"))
@@ -99,7 +110,9 @@ async def run(lang):
                     clips[question]=audio(voice,question)
                 await asyncio.sleep(.8)
                 c.synthetic_captions.clear()
-                reply=await emit(c,clips[question],r"(?i)(?:[a-zऀ-ॿ].{19,})",timeout=22)
+                # A complete holding message is long enough to pass a
+                # length-only check. Do not interrupt it with the next turn.
+                reply=await emit(c,clips[question],ANSWER,timeout=22)
                 print("sample",n,round(c.reply_start-c.input_end,3),str(c.synthetic_captions)[-110:],reply.strip()[:195],flush=True)
                 state=await client.post(f"/api/calls/{c.call}/transfer",json={"secret":c.close_secret})
                 state.raise_for_status()

@@ -64,6 +64,10 @@ def resolve(raw, recent):
                           r"(?: (?:चाहिए|दीजिए|दो|चाहती हो|चाहता हूँ|चाहती हूँ|chahiye|do))?)",raw)
         if more and (topic:=_NAMES.get(more[1] or more[2])) in dialogue_tools.PUBLIC:
             return Request("guide",topic)
+    if (recent and recent[0].get("screened_by")=="facility_hours"
+            and re.fullmatch(r"(?:(?:खुलने|बंद होने) का(?: समय)?|opening(?: time)?|closing(?: time)?)",raw)
+            and recent[0].get("topics") in (["pharmacy"],["canteen"])):
+        return Request("guide",recent[0]["topics"][0])
     if recent and _FOLLOW.fullmatch(raw):
         last=recent[0]
         topics=set(last.get("topics") or [])

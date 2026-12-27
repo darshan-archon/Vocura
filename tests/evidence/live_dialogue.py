@@ -72,12 +72,21 @@ def assembled(lang):
 
 if __name__ == "__main__":
     langs=sys.argv[2:]
-    if (sys.argv[1:2]!=["--free-demo"] or not 1<=len(langs)<=3 or
-        not set(langs)<={"en","hi","mix"} or not all(os.getenv(k) for k in ("SARVAM_API_KEY","GROQ_API_KEY"))):
-        sys.exit("Requires --free-demo, languages and configured local keys")
-    lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
-    lab.OVERLAY=lab.OVERLAY.replace('VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"').replace(
-        "STT_PROVIDER: local","STT_PROVIDER: sarvam\n      SARVAM_API_KEY: ${SARVAM_API_KEY:?}\n      SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}").replace(
+    if not __debug__ or not 1<=len(langs)<=3 or not set(langs)<={"en","hi","mix"}:
+        sys.exit("Expected one to three lab languages")
+    if sys.argv[1:2]==["--offline"]:
+        for key in list(lab.ENV):
+            if any(token in key for token in ("SARVAM","FREE_STT_KEY","GROQ")):
+                del lab.ENV[key]
+        lab.ENV["LOCAL_HINDI_MODEL"]="indic"
+        os.environ.update(VOCURA_ASSEMBLED="1",VOCURA_IMPROVISE="1")
+    elif sys.argv[1:2]==["--free-demo"] and all(os.getenv(k) for k in ("SARVAM_API_KEY","GROQ_API_KEY")):
+        lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
+        lab.OVERLAY=lab.OVERLAY.replace('VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"').replace(
+            "STT_PROVIDER: local","STT_PROVIDER: sarvam\n      SARVAM_API_KEY: ${SARVAM_API_KEY:?}\n      SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}")
+    else:
+        sys.exit("Use --offline or --free-demo with configured keys")
+    lab.OVERLAY=lab.OVERLAY.replace(
         'VOCURA_VOICE_IDLE: "3"',f'VOCURA_VOICE_IDLE: "{len(langs)}"')
     # Use the local caller model to keep Groq quota for reception. A
     # recorded greeting and verified disconnect still bookend this run.

@@ -248,3 +248,7 @@ Combined claim for greeting latency, mixed endpoint replay and isolated Groq vis
 Combined claim for Groq quota handling, conversation follow-ups, offline turn latency and sustained call validation in services/api, services/voice and tests.
 
 [Conversation and quota load](DIALOGUE_LOAD.md) · Partial. 314 API tests per mode and 181 worker checks before the final Hindi location adjustment. Last cloud run closed 4/6. Offline pairs 2/3 and 1/3 in separate development runs. Spontaneous volunteer calls and reliable tail latency remain open.
+
+Combined claim for pharmacy clarification, offline scheduling recovery, tests/browser and tests/evidence concurrent replays and API checks.
+
+[Offline recovery](OFFLINE_RECOVERY.md) · Partial. Final 3/3 concurrent synthetic booking and rescheduling pairs, 9/12 across development runs. 1/3 improvised calls closed. 64 human clips tested separately. Final 102 focused API checks per engine and 28 voice checks passed. Live volunteer conversations and sustained latency still open.

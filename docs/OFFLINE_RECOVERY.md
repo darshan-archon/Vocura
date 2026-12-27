@@ -1,0 +1,38 @@
+# Combined · offline booking and public question recovery
+
+Base 51616ff. See [sanitized event results](../tests/evidence/offline_recovery.json). Development runs on a shared Docker desktop, synthetic isolated hospital, no external provider requests or real patient records.
+
+## What changed
+
+* Both pharmacy failures from the previous public test were replayed through the API. The previous directions change now has a full endpoint check. A scrambled hours query with an identified canteen or pharmacy, opening or closing words and only allowlisted time fragments asks which time the caller means. The short answer resolves only against that latest delivered clarification. The backend looks up approved facility information. Other words, quantities, symptoms, medication or requests for staff do not qualify. Active workflows, interruptions, late input and language uncertainty are excluded. An explicit distress suffix still reached escalation in the test.
+* An ambiguous English booking sound in a complete department request asks what action is intended, without collecting a number. Hindi and mixed callers can restate a lost action. The disposable caller now responds to a request for clarification instead of sending an identifier without being asked. A distorted ordinal repeats a pending roster without picking a doctor. After a confirmed visit only, a variant of thanks followed by an exact Hindi goodbye can close the call. Negations and additional speech do not qualify. No changes to consent, verification, database constraints, model weights or production thread settings.
+* In eligible public Hindi turns the speech worker can keep a complete native request to book or change a visit, including after a clarification. It avoids an extra language probe. This optimization never grants permission and does not cover yes/no, personal identifiers or fragments.
+* The local test now runs the second wave after a failed pair and returns a failure if either wave failed. Provider runs still stop early. A separate offline mode can generate facility questions using local Qwen2.5 3B without cloud keys.
+
+## Verification
+
+The first API pass ran python -B tests/v3_lab.py history, 324 checks per engine. After the roster and contextual follow-up work, test_reception_dialogue and test_call_history passed 64 per engine. After the closing change these modules plus test_booking_check and test_urgent_screen passed 101 per engine. Counts overlap. Final voice unittest modules test_hinglish, test_names and test_decode_ahead passed 28 checks. The API fixtures control model output. They do not prove a live model will always behave correctly.
+
+## Offline hospital journeys
+
+Run python -B tests/evidence/visit_load.py --offline 2 on the prepared demo host. Each wave launches three parallel callers, each booking then reconnecting to move the same appointment. The caller uses a DataHive greeting and Piper speech with typed synthetic verification. The lab checks the original reference, proposed time, receipts, disconnects and the independent hospital row. First audio can include a filler. Latencies below include only matched replies.
+
+The first two-wave run finished 4/6 pairs, both English and both Hindi. Zero handoffs. Out of 52 matched responses median 2.963 s, p95 11.732 s and maximum 20.031 s. The slow Hindi confirmation had a recorded 18.173 s speech recognition interval and 367 ms API time. The first mixed caller had unmatched audio at 13.135 s on doctor selection, no booking. The second had unmatched audio after 4.007 s on goodbye, original booking retained. Those failures motivated the roster and closing changes. This was a development run while work continued, with other tests sharing CPU. Do not treat as a controlled baseline.
+
+For a second development run use VOCURA_DECODER_THREADS=1 and --offline 1. Two of three pairs passed. All three bookings closed. Hindi needed a second readback and mixed required a repeated consent. English and Hindi moved. Mixed speech lost the prefix of reschedule, so the caller entered a new request without a proposal to move. The original booking was retained. 31 matched replies, median 2.605 s, p95 10.770 s, max 10.843 s. An unmatched Hindi readback at 5.514 s is excluded. After this we made a possessive Hindi schedule request ambiguous on voice, accepted a bounded broken Hindi repeat only at move readback, and tested the backend reschedule purpose after clarification. The first test incorrectly expected the stage name move in the purpose column. Fixed that expectation to reschedule. Final focused API rerun passed 102 per mode including the cafeteria fix below.
+
+Final fresh run with VOCURA_DECODER_THREADS=1 and --offline 1, without parallel test suites. 3/3 passed, six disconnects and three confirmed moves, no handoffs. Mixed needed explicit repeated booking consent. The move verb was understood without clarification, so the lost-prefix repair is proven at the API only. 34 matched replies median 2.319 s, p95 6.311 s, max 7.222 s. Total across development runs 9/12 pairs. Different machine loads, utterances and code revisions preclude attributing latency differences to a single change or declaring sustained readiness. Keep the production thread setting unchanged.
+
+## Improvised test calls
+
+Run python -B tests/evidence/live_dialogue.py --offline en hi mix. Local Qwen2.5 3B generates new questions within a goal list, with synthetic room history. This is a stress test, not natural volunteer speech. The caller used a recorded greeting and synthesized questions. The mixed goal can generate Hindi instead. No handoffs. Only Hindi passed closing. English timed out despite a completed goodbye recorded by the API. Mixed failed an assertion after the first pharmacy answer and the subsequent turn was interrupted. Across nine matched questions, first audio median 4.399 s, maximum 8.655 s. Closing alone is not a quality pass. A Hindi question was mistranscribed, and the English cafeteria hours question was answered as unknown despite an available source. An English hold caption had passed the caller's length check. Afterwards we handled possessive facility hours in the public parser and excluded isolated holding captions in the harness. Three caption assertions passed separately. No subsequent improvised media retest.
+
+## Real human speech
+
+64 recorded clips, recognition only. First 16 per language synchronized, followed by the remainder. English 4 errors / 147 reference words (2.72%), Hindi 89 / 520 (17.12%), mixed 844 / 1939 (43.53%). Raw timings reflect different clip lengths and competing CPU activity. These were not spontaneous hospital transactions. Do not compare these different corpora or infer improvement against cloud WER. First setup omitted LOCAL_HINDI_MODEL=indic, so that attempt failed before decoding. Successful PowerShell command from the repository root follows.
+
+```powershell
+docker run --rm --network none -e LOCAL_HINDI_MODEL=indic -e OMP_NUM_THREADS=2 -e SPEECH_MODELS=/models -e VOCURA_LOCAL_HINGLISH=1 -e PYTHONPATH=/app:/tests -v "${PWD}/.runtime/speech-models:/models:ro" -v "${PWD}/services/voice:/app:ro" -v "${PWD}/tests:/tests:ro" -v "${PWD}/.runtime/voices:/fixtures:ro" --entrypoint python vocura-voice:latest -B /tests/evidence/human_load.py
+```
+
+The Hindi and mixed audio is under .runtime/voices/sample. Indian English comes from the four local L2-ARCTIC speaker archives under .runtime/voices. The assembled callers use .runtime/voices/datahive/hi_000004.mp3. No audio, names, credentials or full transcripts are included in the results. Still need supervised, consented human booking and rescheduling through real microphones. No production capacity or clinical safety claim.

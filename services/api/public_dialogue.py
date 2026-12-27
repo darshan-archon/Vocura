@@ -115,6 +115,7 @@ _PRICE=re.compile(r"(.+?) (?:का|की|के|ka|ki|ke) (?:fees?|शुल�
 
 _LOCATION=re.compile(r"(?:where (?:is|are|can (?:i|we) find)|is there|do you have) (?:a |an |the )?"
                      r"(?:hospital |visitor |public )?(.+?)(?: located| nearby| here| at the hospital)?")
+_OPERATING_HOURS=re.compile(r"(?:what are |what're )?(?:the )?(.+?)(?:'s|s)? (?:operating |opening |business )?hours")
 _EN_HOURS=re.compile(r"what time does (?:the )?(.+?) (?:open|close)")
 
 
@@ -148,6 +149,27 @@ def retail_question(raw):
     return bool(_RETAIL.fullmatch(raw))
 
 
+# A decoder can scramble tense and word order around an opening-time
+# question. Never infer a specific time, symptom, or transaction from it.
+_HOURS_FRAGMENT = frozenset(
+    "का की के क्या कितनी कितने कितना खुली खुला खुलने खुलता खुलती बंद थी था है हैं "
+    "होती होता बजे बजावों समय कब से तक पास क्योंकि टाइम timings hours open close".split())
+
+
+def unclear_hours(raw):
+    if len(raw)>120 or facility(raw):
+        return False
+    for alias,place in _PLACES.items():
+        if place not in {"pharmacy","canteen"} or not raw.startswith(alias+" "):
+            continue
+        tail=raw[len(alias)+1:].split()
+        if (2<=len(tail)<=14 and set(tail)<=_HOURS_FRAGMENT
+                and set(tail)&{"खुली","खुला","खुलने","खुलता","खुलती","बंद","open","close"}
+                and set(tail)&{"कब","कितनी","कितने","कितना","बजे","समय","टाइम","timings","hours"}):
+            return place
+    return None
+
+
 def facility(raw):
     raw=raw.removesuffix(" कृपया बताइए")
     if _ACCESS_PARKING.fullmatch(raw):
@@ -163,7 +185,7 @@ def facility(raw):
             return "canteen.alternative"
         if place:=_PLACES.get(m[1]):
             return place+".details"
-    for pattern,attribute in ((_FIND,"location"),(_LOCATION,"location"),(_HOURS,"hours"),(_EN_HOURS,"hours"),(_PRICE,"charge")):
+    for pattern,attribute in ((_FIND,"location"),(_LOCATION,"location"),(_HOURS,"hours"),(_EN_HOURS,"hours"),(_OPERATING_HOURS,"hours"),(_PRICE,"charge")):
         m=pattern.fullmatch(raw)
         if not m:
             continue

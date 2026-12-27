@@ -174,7 +174,7 @@ def closing_after_visit(db, call, text):
     Never close from an approximate match to a single word or a sentence.
     """
     line=" ".join(re.sub(r"[.!,;।]", " ", text).split())
-    if not re.fullmatch(r"(?:धन्यवाद|शुक्रिया) अल्?व[िे]?[दत]ा?|ध[ा]?न्य[वर]ाद अलविदा",line):
+    if not re.fullmatch(r"(?:धन्यवाद|शुक्रिया) अल्?व[िे]?[दत]ा?|ध[ा]?न्य[वर]ा[दध] अलविदा",line):
         return False
     return completed_visit(db,call)
 
@@ -193,13 +193,32 @@ def completed_visit(db,call):
         AND changed_to IS NOT NULL AND cancelled IS NOT TRUE)""",(call,call)).fetchone()[0])
 
 
+def ambiguous_booking(raw):
+    # Acoustic confusion between "book a" and "bokeh". Never turn it
+    # into intent, verification or consent. Only a complete service name.
+    # An ASR can drop the prefix of "reschedule". A possessive plus
+    # schedule does not tell us whether this is an existing appointment.
+    return bool(re.fullmatch(
+        rf"(?:(?:please |could you |can you )?(?:bokeh|booker) (?:a )?{_SERVICE} appointment|"
+        rf"(?:मुझे )?(?:मेरा|मेरी|अपनी|अपना) (?:{natural.SPOKEN_APPOINTMENT}|appointment) "
+        r"(?:शेड्यूल|schedule) करन[ाी] है)",raw))
+
+
+def proposal_repeat(raw):
+    import conversation
+    # Broken word boundary in Hindi "dobara". Only the verified move
+    # readback uses this variant. A number alone is never a repeat.
+    return bool(conversation.REPEAT.fullmatch(raw) or
+                re.fullmatch(r"दो बाह (?:बताइए|बताइये|बोलिए)",raw))
+
+
 def scheduling_fields(raw, stage):
     """A booking form expressed in speech. Never a confirmation or a tool grant."""
     import conversation
     if stage == "move":
         # Replaying a verified proposal never implies accepting it. The
         # linked desk still checks the session, target and caller proof.
-        return bool(conversation.REPEAT.fullmatch(raw))
+        return proposal_repeat(raw)
     if stage in ("dob","new_dob"):
         # The parser can extract a date from a sentence. Require the whole
         # input to be one date before treating it as a structured field.

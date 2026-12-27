@@ -114,11 +114,15 @@ if __name__=="__main__":
     try:
         lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","150","voice")
         time.sleep(5)
+        all_pairs=[]
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
             for wave in range(1,int(sys.argv[2])+1):
                 results=list(pool.map(trial,("en","hi","mix"),[wave]*3))
                 print("completed",wave,results,flush=True)
-                if not all(results):
+                all_pairs.extend(results)
+                # Keep measuring independent synthetic callers after a failed
+                # pair offline. Still stop provider-backed runs to limit spend.
+                if not all(results) and (not offline or groq_local):
                     break
         lab.compose("exec","-T","api","python","-c","""import psycopg
 with psycopg.connect() as db:
@@ -136,7 +140,8 @@ with psycopg.connect() as db:
         print("timing spans",i,ms,[(s["name"],s["offset_ms"],s["ms"]) for s in d.get("runtime",{}).get("spans",[])])
     print('timing',i,ms,d.get('channel'),d.get('runtime',{}).get('spent',{}).get('model'),d.get('provider'),d.get('screened_by'),d.get('language'),(d.get('decision') or {}).get('origin'),d.get('playback'))
 """)
-        if not all(results):
+        print("pairs",sum(all_pairs),len(all_pairs),flush=True)
+        if not all(all_pairs):
             sys.exit(1)
     finally:
         lab.compose("down","--timeout","8",check=False)

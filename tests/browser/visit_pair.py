@@ -62,9 +62,13 @@ async def run(lang,wave):
                 await c.hear("help|मदद|सहायता",timeout=75)
                 await speak("recorded",hello,"help|मदद|सहायता")
                 if moving:
-                    await speak("change",tr("I need to reschedule my appointment.","मुझे अपनी अपॉइंटमेंट का समय बदलना है।","मेरा अपॉइंटमेंट रीशेड्यूल करना है।"),"phone|mobile|नंबर|मोबाइल")
+                    response=await speak("change",tr("I need to reschedule my appointment.","मुझे अपनी अपॉइंटमेंट का समय बदलना है।","मेरा अपॉइंटमेंट रीशेड्यूल करना है।"),"phone|mobile|नंबर|मोबाइल|book, reschedule or cancel|समय बदलना चाहते")
+                    if re.search("book, reschedule or cancel|समय बदलना चाहते",response,re.I):
+                        await speak("clarify_move",tr("Reschedule my appointment.","मुझे अपनी अपॉइंटमेंट का समय बदलना है।"),"phone|mobile|नंबर|मोबाइल")
                 else:
-                    await speak("book",tr("Please book a general medicine appointment.","मुझे जनरल मेडिसिन में अपॉइंटमेंट चाहिए।","जनरल मेडिसिन में अपॉइंटमेंट बुक करना है।"),"phone|mobile|मोबाइल|नंबर")
+                    response=await speak("book",tr("Please book a general medicine appointment.","मुझे जनरल मेडिसिन में अपॉइंटमेंट चाहिए।","जनरल मेडिसिन में अपॉइंटमेंट बुक करना है।"),"phone|mobile|मोबाइल|नंबर|book, reschedule or cancel|समय बदलना चाहते")
+                    if re.search("book, reschedule or cancel|समय बदलना चाहते",response,re.I):
+                        await speak("clarify_book",tr("Book an appointment.","मुझे अपॉइंटमेंट चाहिए।"),"phone|mobile|नंबर|मोबाइल")
                     await speak("purpose",tr("Why do you need my number?","मोबाइल नंबर क्यों चाहिए?","फोन नंबर क्यों चाहिए?"),"record|patient|रिकॉर्ड|मरीज|मरीज़|पहचान|बुकिंग")
                 line=await typed("phone",phone)
                 assert "".join(i for i in line if i.isdigit())==phone,"readback"

@@ -958,3 +958,5 @@ Final isolated voice booking passed through registration, Friday morning offer, 
 [Provider replay and conversation repairs](PROVIDER_REPLAY.md) · Partial, language and latency (05–07), booking, moving and safe handoff checks. 282 API checks per engine. All three concurrent pairs passed in both the Sarvam and offline trials. Matched public speech 202/1,215 edits on Saaras REST, local baseline 544/1,215. Provider throttling, spontaneous human booking calls and sustained load remain open.
 
 [Conversation and quota load](DIALOGUE_LOAD.md) · Partial. 314 API tests per mode and 181 worker checks before the final Hindi location adjustment. Last cloud run closed 4/6. Offline pairs 2/3 and 1/3 in separate development runs. Spontaneous volunteer calls and reliable tail latency remain open.
+
+[Offline recovery](OFFLINE_RECOVERY.md) · Partial. Final 3/3 concurrent synthetic booking and rescheduling pairs, 9/12 across development runs. 1/3 improvised calls closed. 64 human clips tested separately. Final 102 focused API checks per engine and 28 voice checks passed. Live volunteer conversations and sustained latency still open.

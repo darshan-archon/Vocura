@@ -43,6 +43,49 @@ class ConversationTests(ConnectedCase):
         self.assertEqual(self.state(),before)
         self.assertIn("Is that right",self.spoken("43210")["reply"])
 
+    def test_ambiguous_service_audio_requires_new_intent(self):
+        import os, steps
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call(patient=False)
+            self.intent.return_value="other"
+            heard="Please Bokeh general medicine appointment"
+            self.assertIn("reschedule",self.spoken(heard)["reply"])
+            self.assertIsNone(self.state())
+            self.assertFalse(steps.ambiguous_booking(heard.lower()+" i cannot breathe"))
+            self.assertTrue(self.spoken("book an appointment")["awaiting_digits"])
+
+    def test_pharmacy_repair_and_directions(self):
+        import os, public_dialogue as guide
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call("hi-IN",patient=False)
+            self.intent.return_value="other"
+            broken="Pharmacy की खुली थी क्योंकि कितनी बजावों के पास थी"
+            self.assertIn("बंद",self.spoken(broken)["reply"])
+            self.assertIn("फार्मेसी",self.spoken("बंद होने का समय")["reply"])
+            self.assertIn("बिल",self.spoken("दवा की दुकान कहाँ से पहुँच सकती है?")["reply"])
+            self.assertIsNone(self.state())
+            self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s",(self.call,)).fetchone())
+            for extra in (" दवा कितनी लूँ"," i cannot breathe"," 10 mg"," नहीं"," staff"):
+                self.assertFalse(guide.unclear_hours(broken.lower()+extra))
+            self.assertIn("112",self.spoken(broken+" सांस नहीं आ रही")["reply"])
+
+    def test_dropped_reschedule_prefix_requires_clear_action(self):
+        import os, steps
+        with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
+            self.new_call("hi-IN",patient=False)
+            self.intent.return_value="other"
+            result=self.spoken("मेरा अपॉइंटमेंट शेड्यूल करना है")
+            self.assertIn("समय बदलना",result["reply"])
+            self.assertFalse(result["awaiting_digits"])
+            self.assertIsNone(self.state())
+            self.assertTrue(self.spoken("मुझे अपनी अपॉइंटमेंट का समय बदलना है")["awaiting_digits"])
+            self.assertEqual(self.db.execute("SELECT purpose FROM hospital_sessions WHERE call_id=%s",
+                                             (self.call,)).fetchone(),("reschedule",))
+        self.assertTrue(steps.scheduling_fields("दो बाह बताइए","move"))
+        for phrase in ("दो", "दो बाह बताइए नहीं", "दो बाह बताइए सांस नहीं आ रही"):
+            self.assertFalse(steps.scheduling_fields(phrase,"move"))
+        self.assertFalse(steps.scheduling_fields("दो बाह बताइए","phone"))
+
     def test_unknown_spoken_operation_cannot_start_identity_collection(self):
         import os
         with patch.dict(os.environ,VOCURA_CONVERSATION_ENGINE="unified"):
@@ -315,6 +358,10 @@ class CallCompletion(ConnectedCase):
         self.assertIn("अनिल राव",answer["reply"])
         self.assertEqual(self.db.execute("SELECT offered,paused FROM calls WHERE id=%s",
                                         (self.call,)).fetchone(),(None,False))
+        repair=self.spoken("फ़र्स्ट वाल एक डॉक्टर प्लीज़")
+        self.assertFalse(repair["triage"])
+        self.assertIn("अनिल राव",repair["reply"])
+        self.assertIsNone(self.db.execute("SELECT offered FROM calls WHERE id=%s",(self.call,)).fetchone()[0])
         reply=self.spoken("हस वाले डॉक्टर प्लीज़")
         self.assertFalse(reply["triage"])
         self.assertIn("अनिल राव",reply["reply"])

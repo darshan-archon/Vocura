@@ -117,15 +117,17 @@ class MixedTests(TestCase):
         self.models["en"].detect_language.return_value=("hi",.96,[])
         with patch.object(rec,"_samples",return_value=self.samples):
             for phrase in ("फ़र्स्ट वाले डॉक्टर प्लीज़","दूसरा डॉक्टर","दोबारा बताइए",
-                           "फ़ोन नंबर क्यों चाहिए","धन्यवाद अलविदा"):
+                           "फ़ोन नंबर क्यों चाहिए","धन्यवाद अलविदा",
+                           "मुझे अपनी अपॉइंटमेंट का समय बदलना है","मुझे अपॉइंटमेंट चाहिए","धन्यराध अलविदा"):
                 self.hi.transcribe.return_value=phrase
                 self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
             self.models["en"].detect_language.assert_not_called()
-            for phrase in ("हाँ पक्का","पहला डॉक्टर नहीं","दोबारा बताइए सांस नहीं आ रही"):
+            for phrase in ("हाँ पक्का","पहला डॉक्टर नहीं","दोबारा बताइए सांस नहीं आ रही",
+                           "मुझे अपॉइंटमेंट चाहिए सांस नहीं आ रही","मेरा अपॉइंटमेंट विशेल करना है","धन्यराध अलविदा नहीं"):
                 self.hi.transcribe.return_value=phrase
                 self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
-            self.assertEqual(self.models["en"].detect_language.call_count,3)
-            self.assertEqual(self.hi.transcribe.call_count,8)
+            self.assertEqual(self.models["en"].detect_language.call_count,6)
+            self.assertEqual(self.hi.transcribe.call_count,14)
 
     def test_late_privacy_change_discards_bilingual_reading(self):
         rec = LocalRecognizer("en-IN", self.models)

@@ -2095,6 +2095,17 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         dialogue_state.record(screen="other",screened_by="capabilities")
         return desk_dialogue.say("help")
     decision_now=decision.current.get()
+    if (decision_now and decision_now.origin=="facility_hours" and not continuing and not paused
+            and not reason and not review and not offered and not hearing_check and not turn_limited.get()
+            and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"):
+        import public_dialogue
+        if place:=public_dialogue.unclear_hours(surface(turn.text)):
+            dialogue_state.aside(place,mode="clarify")
+            dialogue_state.record(exact_policy=True,screen="other",screened_by="facility_hours")
+            if language=="hi-IN":
+                label="फार्मेसी" if place=="pharmacy" else "कैंटीन"
+                return f"आप {label} के खुलने का समय पूछ रहे हैं या बंद होने का?"
+            return f"Do you mean the {place}’s opening or closing time?"
     if (decision_now and decision_now.origin=="already_reception" and not continuing and not paused
             and reason in (None,"Caller requested staff") and not review and not turn.language_uncertain
             and handoff_recovery.correction_request(surface(turn.text))):
@@ -2358,7 +2369,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             and not turn.late and not turn.interrupted and not turn.language_uncertain and not turn_limited.get()
             and orchestrator.enabled() and choice
             and os.getenv("VOCURA_SCREEN_EVERY_ANSWER")!="1"
-            and ((choice.origin=="controller" and
+            and ((choice.origin=="unclear_visit_action" and choice.stage is None
+                  and not turn.typed and turn.text==original_utterance and steps.ambiguous_booking(surface(turn.text)))
+                 or (choice.origin=="controller" and
                   (steps.scheduling_fields(surface(turn.text),choice.stage)
                    or (choice.stage is None and turn.text==original_utterance
                        and re.fullmatch(r"(?:hello|hi|नमस्ते|नमस्कार|हेलो|हैलो)(?: जी| ji)?[.!।]*",
@@ -2449,7 +2462,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if (choice.stage=="move" and choice.origin=="controller" and settled and not reason
                 and not offered and not turn.late and not turn.interrupted and not turn.language_uncertain
                 and not turn_limited.get() and turn.text==original_utterance
-                and conversation.REPEAT.fullmatch(surface(turn.text))
+                and steps.proposal_repeat(surface(turn.text))
                 and hospital_desk.pending_change(db,turn.call_id)):
             return hospital_desk.turn(db, turn, "repeat", language, request_handoff)
         if reason=="Caller requested staff":

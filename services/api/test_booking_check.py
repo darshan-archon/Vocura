@@ -324,10 +324,10 @@ class FarewellTests(ConnectedCase):
     def test_after_visit_closing_requires_two_anchors(self):
         import steps
         self.booked_call()
-        for unsafe in ("धन्यवाद अलविता?", "अलविता", "धन्यवाद अलविता नहीं",
+        for unsafe in ("धन्यवाद अलविता?", "अलविता", "धन्यवाद अलविता नहीं", "धन्यराध अलविदा नहीं", "धन्यराध अलविता",
                        "धन्यवाद अलविता सीने में दर्द", "धन्यवाद अगली तारीख"):
             self.assertFalse(steps.closing_after_visit(self.db,self.call,unsafe))
-        for line in ("धन्यवाद अल्विता", "धन्यवाद अलवेदा", "धन्यराद अलविदा", "धन्यवाद अलविद"):
+        for line in ("धन्यवाद अल्विता", "धन्यवाद अलवेदा", "धन्यराद अलविदा", "धन्यराध अलविदा", "धन्यवाद अलविद"):
             self.assertTrue(steps.closing_after_visit(self.db,self.call,line))
         uid=str(uuid4())
         self.turn("धन्यवाद अलविता",uid)

@@ -114,7 +114,7 @@ def uncertain_ordinal(words):
     # Hindi ASR sometimes loses the initial consonant of an English ordinal.
     # A near match is grounds to repeat the roster, never to choose a doctor.
     return (position(words) is None and re.fullmatch(
-        r"(?:प्लीज )?(?:[क-ह]?र्सस?्ट|[फह]स(?:्ट)?|सेक[ंन]ड|थरड) वाल[ेा] (?:डॉक्टर|doctor)(?: प्लीज)?",
+        r"(?:प्लीज )?(?:[क-ह]?र्सस?्ट|[फह]स(?:्ट)?|सेक[ंन]ड|थरड) (?:वाल[ेा]|वाल एक) (?:डॉक्टर|doctor)(?: प्लीज)?",
         natural.spelling(words)) is not None)
 
 
