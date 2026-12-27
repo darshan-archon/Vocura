@@ -94,14 +94,14 @@ AMENITIES = {
     "pharmacy": "pharmacy|फार्मेसी|फ़ार्मेसी|दवा की दुकान|दवाई की दुकान|दवाइयों की दुकान|medical store|मेडिकल स्टोर|dawa ki dukan",
     "canteen": "canteen|cafeteria|कैंटीन|कैफेटेरिया|कैन्टीन",
     "parking": "parking|parking lot|car park|पार्किंग|visitor parking|विज़िटर पार्किंग|विजिटर पार्किंग",
-    "facilities": "toilet|toilets|restroom|washroom|washrooms|drinking water|टॉयलेट|शौचालय|पीने का पानी",
+    "facilities": "toilet|toilets|restroom|restrooms|bathroom|bathrooms|washroom|washrooms|drinking water|टॉयलेट|बाथरूम|शौचालय|पीने का पानी",
     "lifts": "lift|lifts|elevator|elevators|लिफ्ट|लिफ़्ट",
     "accessibility": "wheelchair ramp|wheelchair accessible entrance|step free entrance",
 
 }
 _PLACES={alias:key for key,values in AMENITIES.items() for alias in values.split("|")}
 _FIND=re.compile(r"(?:(?:अस्पताल|हॉस्पिटल|hospital) (?:में|mein|me) )?(.+?) "
-                 r"(?:(?:कहाँ|कहां|kahan|kahaan|kidhar|किधर) (?:है|hai|मिलेगी|मिलेगा|होगी)|"
+                 r"(?:(?:कहाँ|कहां|kahan|kahaan|kidhar|किधर) (?:है|हैं|hai|hain|मिलेगी|मिलेगा|होगी)|"
                  r"(?:की|ka|ki) (?:location|लोकेशन) (?:क्या है|कहाँ है|kya hai|batao|बताइए|बताओ))")
 _HOURS=re.compile(r"(.+?) (?:(?:कब|कितने बजे|कब तक|कितने बजे तक|kab|kitne baje|kab tak) "
                   r"(?:(?:बंद|खुली|खुला|open|close|band|khuli|ओपन|क्लोज) )?"
@@ -119,7 +119,21 @@ _WHICH=re.compile(r"(?:कौन ?स[ीा]|kaun ?s[ai]|koun ?s[ai]) (.+?) (?:
 _CAFES={"cafe","café","कैफे","कैफ़े"}
 
 
+# A shop noun can contain a workflow verb ("book store"). Only a
+# complete amenity enquiry belongs here, never a clause of a longer turn.
+_RETAIL = re.compile(
+    r"(?:(?:is there|do you have|where is|where can i find) (?:a |an |the )?|"
+    r"(?:क्या |kya )?(?:(?:यहाँ|यहां|yahan|yahaan|hospital में|अस्पताल में) )?)"
+    r"(?:(?:book|gift|flower|stationery|बुक|गिफ्ट|किताब|किताबों की|फूलों की) ?(?:shop|store|स्टोर|शॉप|दुकान))"
+    r"(?: here| nearby| at the hospital| located| (?:कहाँ |कहां |kahan )?(?:है|hai)(?: क्या| kya)?)?")
+
+
+def retail_question(raw):
+    return bool(_RETAIL.fullmatch(raw))
+
+
 def facility(raw):
+    raw=raw.removesuffix(" कृपया बताइए")
     if PICKUP.fullmatch(raw):
         return "pharmacy.location"
     if PARK.fullmatch(raw):
@@ -134,7 +148,7 @@ def facility(raw):
         if not m:
             continue
         name=m[1].removeprefix("सार्वजनिक ")
-        if name in ("parking स्थल","पार्किंग स्थल"):
+        if name in ("parking स्थल","पार्किंग स्थल","parking क्षेत्र","पार्किंग क्षेत्र","parking area","पार्किंग एरिया"):
             name="parking"
         if place:=_PLACES.get(name):
             if place=="accessibility" and attribute=="location":
@@ -150,7 +164,12 @@ def _question(text):
     raw=staff_question(text) or surface(text)
     # Whole utterances only. A medicine name, dose, symptom or extra clause
     # must stay in the original safety pipeline.
-    if (key:=facility(raw)) and key in FACTS and key.split(".")[0] in {"parking","pharmacy","canteen"}:
+    key=facility(raw)
+    if key=="facilities.location" and re.search("[ऀ-ॿ]",raw):
+        # Preserve the actual facility the caller named. The two approved
+        # directions share a location, but their follow-up topics differ.
+        return ("पानी" if "पानी" in raw or "water" in raw else "शौचालय")+" कहाँ है"
+    if key in FACTS and key.split(".")[0] in {"parking","pharmacy","canteen"}:
         place,attribute=key.split(".")
         closing=bool(set(raw.split()) & {"बंद","band","close","तक","tak","क्लोज"})
         if re.search("[ऀ-ॿ]",raw):

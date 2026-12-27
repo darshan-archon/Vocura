@@ -71,9 +71,12 @@ with psycopg.connect(dbname='hospital') as db:
 
 
 if __name__=="__main__":
-    offline=sys.argv[1:2]==["--offline"]
+    groq_local=sys.argv[1:2]==["--groq-local"]
+    offline=sys.argv[1:2]==["--offline"] or groq_local
+    if groq_local and not os.getenv("GROQ_API_KEY"):
+        sys.exit("Local recognition with live dialogue requires GROQ_API_KEY")
     if offline and (not __debug__ or sys.argv[2:] not in (["1"],["2"])):
-        sys.exit("Use --offline 1 or --offline 2")
+        sys.exit("Use --offline or --groq-local with 1 or 2 waves")
     if not offline and (not __debug__ or sys.argv[1:2]!=["--free-demo"] or sys.argv[2:] not in (["1"],["2"])
             or not all(os.getenv(k) for k in ("SARVAM_API_KEY","GROQ_API_KEY"))):
         sys.exit("Explicit free demo required")
@@ -91,9 +94,14 @@ if __name__=="__main__":
                 'VOCURA_DECODER_THREADS: "1"\n      OMP_NUM_THREADS: "1"\n      OPENBLAS_NUM_THREADS: "1"')
             print("trial local speech single thread per session",flush=True)
         for key in list(lab.ENV):
-            if "GROQ" in key or "SARVAM" in key:
+            if "SARVAM" in key or "FREE_STT_KEY" in key or ("GROQ" in key and not (groq_local and key=="GROQ_API_KEY")):
                 del lab.ENV[key]
-        print("groq offline, local speech only",flush=True)
+        if groq_local:
+            lab.CMD[-2:-2]=["-f","compose.groq-demo.yaml"]
+            lab.OVERLAY=lab.OVERLAY.replace('VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"')
+            print("groq live requested, local speech only",flush=True)
+        else:
+            print("groq offline, local speech only",flush=True)
     lab.OVERLAY=lab.OVERLAY.replace('DEV_NO_PASSWORD: "0"','DEV_NO_PASSWORD: "1"\n      VOCURA_ENV: development').replace(
         "image: vocura-hospital:latest","image: vocura-hospital:latest\n    environment:\n      VOCURA_ENV: development")
     if not offline:

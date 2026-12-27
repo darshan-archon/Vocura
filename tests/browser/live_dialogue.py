@@ -52,7 +52,7 @@ async def run(lang):
         if not 6400<=len(hello)<=96000:
             raise ValueError("Unexpected greeting duration")
     history=[]
-    clips={} if live else {k:audio(voice,k) for k in (first,follow,redirect,repair)}
+    clips={} if live or hybrid else {k:audio(voice,k) for k in (first,follow,redirect,repair)}
     async with httpx.AsyncClient(base_url="http://api:8000", timeout=20) as client:
         c=Caller(client,"hi-IN" if hi else "en-IN")
         c.synthetic_captions=[]
@@ -65,7 +65,7 @@ async def run(lang):
             question=first
             turns=2 if os.getenv("VOCURA_SHORT_PROBE")=="1" else 4
             for n in range(turns):
-                if hybrid:
+                if hybrid and not live:
                     # Only facility tags leave the disposable room for the caller generator.
                     previous=history[-1][1].lower() if history else ""
                     tags=[key for key,rx in [("parking","park|पार्क"),("pharmacy","pharm|फार्म|दवा"),("canteen","canteen|cafeteria|कैंटीन"),("location","floor|lobby|भूतल|लॉबी"),("hours","a.m|p.m|बजे"),("unknown","verified|पक्की|confirm|पुष्टि")] if re.search(rx,previous)]

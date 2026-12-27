@@ -2,7 +2,22 @@
 VOCURA_ASSEMBLED=1 opts in to a public DataHive greeting and Groq synthetic caller. No real identities or production database.
 """
 import os, sys, subprocess, concurrent.futures, time
+import threading
 import worker_trial as lab
+
+# The caller generator shares the account with the receptionist. Space
+# synthetic questions before sending audio, outside measured response time.
+_generation_lock=threading.Lock()
+_next_question=0.0
+
+
+def pace_generator():
+    global _next_question
+    with _generation_lock:
+        now=time.monotonic()
+        due=max(now,_next_question)
+        _next_question=due+5
+    time.sleep(due-now)
 
 # Pinned first successful improvised questions for a paired regression run.
 REPLAY={"en":["Where is the hospital canteen located?","Is there a parking lot nearby?","Where can I find the pharmacy?","Is there a wheelchair accessible entrance?"],"hi":["फ़ार्मेसी कहाँ है?","टॉयलेट कहाँ है?","पार्किंग स्थल कहाँ है?","क्लिनिक का पता क्या है?"],"mix":["पार्किंग कहाँ है?","टॉयलेट कहाँ है?","कौनसी कैफे है?","सार्वजनिक लिफ्ट कहाँ है?"]}
@@ -38,6 +53,7 @@ def assembled(lang):
             payload={"model":"openai/gpt-oss-20b","messages":[{"role":"user","content":prompt}],
                      "temperature":0.65,"reasoning_effort":"low","max_completion_tokens":450}
             try:
+                pace_generator()
                 req=urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",data=json.dumps(payload).encode(),
                     headers={"User-Agent":"VocuraDemo/1.0","Content-Type":"application/json","Authorization":"Bearer "+os.environ["GROQ_API_KEY"]})
                 with urllib.request.urlopen(req,timeout=10) as res:
@@ -63,11 +79,16 @@ if __name__ == "__main__":
     lab.OVERLAY=lab.OVERLAY.replace('VOCURA_GROQ_ENABLED: "false"', 'VOCURA_GROQ_ENABLED: "true"').replace(
         "STT_PROVIDER: local","STT_PROVIDER: sarvam\n      SARVAM_API_KEY: ${SARVAM_API_KEY:?}\n      SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}").replace(
         'VOCURA_VOICE_IDLE: "3"',f'VOCURA_VOICE_IDLE: "{len(langs)}"')
+    # Use the local caller model to keep Groq quota for reception. A
+    # recorded greeting and verified disconnect still bookend this run.
+    local_caller=os.getenv("VOCURA_IMPROVISE")=="1"
+    hybrid=os.getenv("VOCURA_ASSEMBLED")=="1"
     def run(lang):
-        task=subprocess.run(["docker","exec","-e","VOCURA_IMPROVISE="+str(int(os.getenv("VOCURA_IMPROVISE")=="1")),"-e","PYTHONPATH=/app:/browser",lab.NAME+"-voice-1",
-            "python","-Bu","/browser/live_dialogue.py",lang],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=170)
+        task=subprocess.run(["docker","exec","-e","VOCURA_IMPROVISE="+str(int(local_caller)),
+            "-e","VOCURA_ASSEMBLED="+str(int(hybrid)),"-e","PYTHONPATH=/app:/browser:/tests",lab.NAME+"-voice-1",
+            "python","-Bu","/browser/live_dialogue.py",lang],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=250 if hybrid else 170)
         for line in task.stdout.decode("utf8","replace").splitlines():
-            if line.startswith(("sample ","caller ")):
+            if line.startswith(("sample ","caller ","greeting ","closed ")):
                 print(lang,line,flush=True)
         if task.returncode:
             for code in ("ConnectError","Timeout","ValueError","AssertionError","HTTPStatusError"):
@@ -78,7 +99,7 @@ if __name__ == "__main__":
         lab.compose("up","-d","--no-build","--pull","never","--wait","--wait-timeout","130","voice")
         time.sleep(4)
         with concurrent.futures.ThreadPoolExecutor(len(langs)) as pool:
-            ok=list(pool.map(assembled if os.getenv("VOCURA_ASSEMBLED")=="1" else run,langs))
+            ok=list(pool.map(assembled if hybrid and not local_caller else run,langs))
         print("completed",ok,flush=True)
         lab.compose("exec","-T","api","python","-c","""import psycopg
 with psycopg.connect() as db:

@@ -125,7 +125,9 @@ def resolve(db,turn,version,state,stage):
     if language_repair:
         return make(Act.CLARIFY,"language_repair",ambiguous=("language",))
     if (version==0 and not turn.typed and not turn.interrupted and not turn.late
-            and not stage and not offered and not tool and public_dialogue.enabled()
+            # A literal first greeting needs no provider. Keep the existing
+            # call-history decision, including its independent safety checks.
+            and not stage and not offered and not tool
             and re.fullmatch(r"(hello|hi|hey|namaste|नमस्ते|हेलो|हैलो|हलो)(?: \1){0,2}",raw)):
         return make(Act.READ,"call_history",reference=references.Request("greet"))
     from control import recall
@@ -146,6 +148,10 @@ def resolve(db,turn,version,state,stage):
                 (not (rows[0].get("public_brief") or rows[0].get("public_greeting"))
                  or not public_dialogue.candidate(text)))):
             return make(Act.READ,"call_history",reference=references.Request("guide",facility.split(".")[0]))
+    if rows and not stage and not offered and not turn.late and recall.unclear_revisit(raw):
+        return make(Act.CLARIFY,"uncertain_revisit",ambiguous=("topic",))
+    if not turn.late and not turn.interrupted and public_dialogue.retail_question(raw):
+        return make(Act.READ,"call_history",reference=references.Request("unverified_amenity"))
     if not offered and main.department_guide.directory_question(text,""):
         return make(Act.CLARIFY,"directory_help",ambiguous=("service",))
     if (tool in {"move","cancel"} and stage==tool and not turn.interrupted

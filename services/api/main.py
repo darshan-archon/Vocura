@@ -2378,6 +2378,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     urgent = None if review or settled else urgent_screen(db, turn, words, paused, None)
     if urgent is not None:
         return urgent
+    if (choice and choice.origin=="uncertain_revisit" and not paused and not reason
+            and not review and not continuing and not hearing_check and not turn_limited.get()):
+        dialogue_state.record(exact_policy=True,author="backend")
+        return ("आप किस पिछली बात पर लौटना चाहते हैं? विषय या सवाल फिर से बताइए।"
+                if language=="hi-IN" else "Which earlier topic did you mean? Could you repeat the question?")
     if unclear_end and steps.completed_visit(db,turn.call_id):
         dialogue_state.record(exact_policy=True,author="backend",closing_clarification=True)
         return ("कॉल समाप्त करने के लिए अलविदा कहें। या बताइए, और क्या मदद चाहिए?"

@@ -16,6 +16,38 @@ class History(Controlled):
     def meta(self):
         return self.db.execute("SELECT dialogue FROM turns WHERE call_id=%s AND turn_id=%s",(self.call,self.last)).fetchone()[0]
 
+    def test_spoken_location_variants_are_whole_questions(self):
+        import public_dialogue as public
+        with patch.dict(os.environ,VOCURA_GROQ_DIALOGUE="1"):
+            for text,key,focus in (("सार्वजनिक शौचालय कहाँ हैं?","facilities.location","toilets"),
+                                   ("drinking water कहाँ है?","facilities.location","water"),
+                                   ("bathroom कहाँ है? कृपया बताइए।","facilities.location","toilets"),
+                                   ("Parking क्षेत्र कहाँ है?","parking.location","")):
+                with self.subTest(text=text):
+                    brief=public.project(text,[dict(public_greeting=True)],1)
+                    self.assertIsNotNone(brief)
+                    self.assertEqual((brief.concept,brief.facility),(key,focus))
+                    self.assertIsNone(public.project(text+" I cannot breathe",[],0))
+                    self.assertIsNone(public.project(text+" मेरा नंबर 12345",[],0))
+
+    def test_unclear_return_does_not_assume_a_new_directory_request(self):
+        self.say("Where is parking?")
+        self.say("Where is the pharmacy?")
+        self.say("Dr. Arjun Mehta की बात पर वापस कहाँ रखा जाए?")
+        self.assertEqual(self.meta()["decision"]["origin"],"uncertain_revisit")
+        self.say("parking की बात पर वापस चलें")
+        self.assertEqual(self.meta().get("reference"),"subject")
+        self.assertIn("112",self.say("मेरे सीने में दर्द है वाली बात पर वापस चलें")["reply"])
+
+    def test_retail_location_does_not_start_booking(self):
+        import public_dialogue
+        for question in ("क्या यहाँ book store है?", "Where is the bookstore?", "gift shop कहाँ है?"):
+            self.say(question)
+            self.assertEqual(self.meta().get("reference"),"unverified_amenity")
+            self.assertFalse(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s",(self.call,)).fetchone())
+        for text in ("book me an appointment","i collapsed at the book store","book store and a doctor"):
+            self.assertFalse(public_dialogue.retail_question(text))
+
     def test_public_long_call(self):
         self.say("Where can I park?")
         self.assertIn("parking",self.meta().get("topics",[]))

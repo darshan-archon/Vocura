@@ -240,3 +240,7 @@ Combined claim for speech decoding, completed-visit closings, scheduling and lat
 Combined claim for uncertain speech repair, isolated voice-worker startup, repeated appointment calls and paired recognition evidence in services/api, services/voice and tests.
 
 [Speech repair and multilingual appointments](VOICE_REPAIR.md) · Partial. 210 checks per API mode and 176 voice checks passed. Last three-caller replay passed Hindi and Hinglish with one mixed confirmation rephrase. English failed before the subsequent API fix. No WER gain demonstrated. Tail latency and spontaneous calls remain open.
+
+Combined claim for greeting latency, mixed endpoint replay and isolated Groq visit testing in services/api, services/voice and tests.
+
+[Provider replay and conversation repairs](PROVIDER_REPLAY.md) · Partial, language and latency (05–07), booking, moving and safe handoff checks. 282 API checks per engine. All three concurrent pairs passed in both the Sarvam and offline trials. Matched public speech 202/1,215 edits on Saaras REST, local baseline 544/1,215. Provider throttling, spontaneous human booking calls and sustained load remain open.

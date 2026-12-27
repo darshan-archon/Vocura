@@ -72,10 +72,10 @@ def resolve(raw, recent):
     if m:
         cue = m[1]
     else:
-        m = re.fullmatch(r"(.+?) (?:पर वापस (?:चलें|चलो|चल|चले|जाओ)|pe wapas (?:chalo|jao))",raw)
+        m = re.fullmatch(r"(.+?) (?:पर वापस (?:चलें|चलो|चल|चले|जाओ|जाएँ|चलिये|चलिए)|pe wapas (?:chalo|jao))",raw)
         if not m:
             return None
-        cue = m[1].removesuffix(" wali baat").removesuffix(" वाली बात").removesuffix(" wale").replace("वाले सवाल","सवाल")
+        cue = m[1].removesuffix(" wali baat").removesuffix(" वाली बात").removesuffix(" की बात").removesuffix(" wale").replace("वाले सवाल","सवाल")
         if not _NUMBER.fullmatch(cue):
             cue=cue.removeprefix("पहले ").removeprefix("pehle ")
     if hit := _NUMBER.fullmatch(cue):
@@ -89,6 +89,13 @@ def resolve(raw, recent):
     key=_NAMES.get(cue.removesuffix(" question"))
     if key:
         return Request("subject",key)
+
+
+def unclear_revisit(raw):
+    # Known topics were resolved first. A new, ungrounded name in a
+    # request to revisit something is not a directory instruction.
+    return bool(re.fullmatch(
+        r".{1,80} (?:(?:की बात|वाली बात) पर वापस(?: .{1,32})?|wali baat pe wapas(?: .{1,32})?)",raw))
 
 
 def options(db,call):
@@ -182,6 +189,10 @@ def answer(db,turn,choice,language):
             return say("We discussed "+", ".join(f"{k} on turn {v}" for k,v in pairs)+". Which part should we revisit?",
                        "हमने "+", ".join(f"{k} (सवाल {v})" for k,v in pairs)+" पर बात की थी। किस पर वापस चलें?")
         return say("We can go back to a question or an appointment detail. Which one?", "किस सवाल या जानकारी पर वापस चलें?")
+    if req.action=="unverified_amenity":
+        dialogue_state.aside(mode="public",author="backend")
+        return say("I don’t have confirmed information about that shop. You can ask staff to check.",
+                   "मेरे पास उस दुकान की पक्की जानकारी नहीं है। आप स्टाफ से पूछ सकते हैं।")
     if req.action=="alternative":
         dialogue_state.aside("canteen",mode="public",author="guide")
         facts=dialogue_tools.read(db,turn,language,["canteen"])

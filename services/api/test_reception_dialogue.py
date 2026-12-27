@@ -26,6 +26,23 @@ class ConversationTests(ConnectedCase):
             FROM hospital_sessions h JOIN calls c ON c.id=h.call_id WHERE h.call_id=%s""",
             (self.call,)).fetchone()
 
+    def test_first_voice_greeting_without_cloud(self):
+        import os
+        with patch.dict(os.environ,VOCURA_GROQ_DIALOGUE="0",VOCURA_CONVERSATION_ENGINE="unified"):
+            for greeting in ("Hello? Hello?", "हैलो हैलो", "Hello, I need an appointment"):
+                self.new_call(patient=False)
+                self.spoken(greeting)
+                row=self.db.execute("SELECT dialogue FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1",
+                                    (self.call,)).fetchone()[0]
+                self.assertEqual(bool(row.get("public_greeting")), "appointment" not in greeting)
+
+    def test_retail_question_preserves_partial_phone(self):
+        self.spoken("98765")
+        before=self.state()
+        self.assertIn("shop",self.spoken("Is there a book store here?")["reply"])
+        self.assertEqual(self.state(),before)
+        self.assertIn("Is that right",self.spoken("43210")["reply"])
+
     def test_clipped_purpose_question_preserves_verification(self):
         reply = self.spoken("What do you need my number?")["reply"]
         self.assertIn("record", reply.lower())
