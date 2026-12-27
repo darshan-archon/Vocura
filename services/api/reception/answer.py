@@ -16,7 +16,7 @@ GLOSS = {  # what a subject covers, where its name alone does not say it
     "government_schemes": "state health cards", "home_collection": "blood or samples taken at the patient's home",
     "imaging": "X-ray, scans", "lab_hours": "when tests are done", "late_arrival": "coming after the appointed time",
     "lost_property": "things left behind", "luggage": "leaving bags or belongings somewhere safe", "medical_certificate": "note for work or school",
-    "missed_visit": "not having come", "online_consultation": "seeing a doctor remotely, by video or phone",
+    "medicine_refill": "getting more of a prescribed medicine", "missed_visit": "not having come", "online_consultation": "seeing a doctor remotely, by video or phone",
     "phone_charging": "power for a phone or laptop", "queue": "waiting time", "records_copy": "copies of old reports or files",
     "report_collection": "getting test results", "walk_in": "coming without an appointment", "wifi": "internet"}
 

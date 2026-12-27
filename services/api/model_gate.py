@@ -40,6 +40,16 @@ BREAKER_FAILURES = int(os.environ.get("MODEL_BREAKER_FAILURES", "3"))
 BREAKER_SECONDS = float(os.environ.get("MODEL_BREAKER_SECONDS", "15"))
 KEEP_ALIVE = os.environ.get("MODEL_KEEP_ALIVE", "24h")  # Ollama unloads an idle model after 5 minutes by default
 SCREEN, GUIDE = 0, 1  # lower is served first
+# Empty: Ollama decides. A smaller context (MODEL_NUM_CTX) lets the whole model fit on a 4 GB graphics card (MODEL_NUM_GPU=99).
+# Every request must send the same values: Ollama reloads the model, for 10 to 25 seconds, whenever they change.
+OPTIONS = {name: int(os.environ[key]) for name, key in (("num_ctx", "MODEL_NUM_CTX"), ("num_gpu", "MODEL_NUM_GPU")) if os.environ.get(key)}
+
+
+def fits(messages, answer):
+    """False if these messages might not fit in the context. Ollama would then drop part of them without a word."""
+    text = "".join(message["content"] for message in messages)
+    wide = sum(ord(letter) > 127 for letter in text)
+    return "num_ctx" not in OPTIONS or (len(text) - wide) / 3 + wide + answer <= OPTIONS["num_ctx"]
 MIN_USEFUL = 0.3  # seconds: less budget than this is not worth a request
 
 
@@ -261,7 +271,7 @@ def warm(model="qwen3.5:4b"):
     """Load the model when the API starts, so the first caller is not the one who waits for it to load."""
     try:
         with httpx.Client(timeout=120) as client:
-            client.post(os.environ["OLLAMA_URL"] + "/api/chat", json={"model": model, "messages": [],
+            client.post(os.environ["OLLAMA_URL"] + "/api/chat", json={"model": model, "messages": [], "options": OPTIONS,
                                                                      "keep_alive": KEEP_ALIVE})
     except (httpx.HTTPError, KeyError):
         pass  # the first real request reports the model as unavailable, as before

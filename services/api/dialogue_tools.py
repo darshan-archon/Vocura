@@ -22,7 +22,7 @@ referral_papers report_collection billing_process""".split())
 SERVICES = frozenset("""wifi help_desk lost_property luggage phone_charging baby_room lab_hours home_collection
 imaging blood_bank vaccination health_checkup room_types admission attendant_stay discharge
 refunds duplicate_receipt government_schemes records_copy medical_certificate feedback online_consultation walk_in
-late_arrival missed_visit queue public_holidays smoking photography""".split())
+late_arrival missed_visit queue public_holidays smoking photography medicine_refill""".split())
 PUBLIC |= SERVICES | {"emergency_department"}  # found by fewer_alarms.py only
 ACTS = frozenset("""why next help decline anonymous pause decide frustrated family type
 departments offtopic unknown person alternatives explain progress guide orient recap""".lower().split())
@@ -263,7 +263,7 @@ TERMS = {
     "lifts": r"lifts?|elevators?|upstairs|stairs|लिफ्ट",
     "accessibility": r"wheelchairs?|step free|ramps?|व्हीलचेयर",
     "companions": r"companions?|accompany|come (?:along )?with|go in with|साथ (?:आ|जा|चल)\S*|(?:ke |mere |mere bhi )?saath (?:aa|aana|ja|jana|chal)\w*",
-    "payment_methods": r"payment options|digital payments?|online payments?|upi|credit card|debit card|how (?:do|can|could|would) (?:we|i) pay|payment methods|paying|bhugtan|भुगतान",
+    "payment_methods": r"payment options|pay (?:my |the |our |a )?bills? (?:online|by \w+|with \w+)|digital payments?|online payments?|upi|credit card|debit card|how (?:do|can|could|would) (?:we|i) pay|payment methods|paying|bhugtan|भुगतान",
     "insurance": r"insurance|cashless|बीमा",
     "consultation_fee": r"consultation (?:cost|fees?|charges?)|(?:cost|how much|fees?) (?:\w+ ){0,4}consultation|फीस",
     "arrival": r"arriv(?:e|al|ing)|how early|(?:get|be|reach|come) (?:there |here )?early|कितनी देर पहले|kitni der pehle",
@@ -300,6 +300,9 @@ MORE_TERMS = {
     "missed_visit": r"(?:what (?:if|happens if)|if) (?:i|we) (?:miss|don t come|do not come|can t come)\b.{0,25}|miss(?:ed|ing) (?:an|the|my) appointment (?:fee|charge)|(?:appointment|अपॉइंटमेंट) (?:chhoot|chhut|miss ho|छूट|मिस हो) \S+",
     "queue": r"(?:my|our) turn|मेरी (?:बारी|बा(?= ))|(?:waiting|wait) times?|how long (?:is the|will i|will we|do i|do we|would i) (?:have to |need to )?(?:wait|queue)|token (?:number|system)|kitna (?:intezaar|intezar|wait)|(?:टोकन|कितना (?:इंतज़ार|इंतजार))",
     "public_holidays": r"(?:public|national|bank|gazetted) holidays?|(?:open|closed) on (?:diwali|holi|christmas|eid|republic day|independence day|new year\w*|holidays?)|(?:सार्वजनिक|राष्ट्रीय|सरकारी) छुट्टी|(?:दिवाली|होली|ईद|त्योहार) (?:पर|को|के दिन) (?:खुला|बंद|ओपीडी)\S*",
+    "report_collection": r"how (?:do|can|should|to)(?: i| we)? (?:collect|get|receive|pick up) (?:my |the |our )?(?:(?:lab|blood|test) )*reports?|(?:lab |blood |test )?report kaise (?:mil|le)\w*|(?:लैब |जाँच की |जांच की )?रिपोर्ट कैसे (?:मिल|ले)\S*",
+    "billing_process": r"(?:talk|speak) (?:to|with) (?:the |your |someone in )*billing(?: department| counter| desk| team)?|bill (?:kahan|kaise) (?:bhar|pay|jama)\w*|बिल कैसे (?:भर|जमा|चुका)\S*",
+    "medicine_refill": r"(?:(?:medicines?|medication|prescription|tablets?|dawai|dawa) (?:ka |ki )?)?refill(?:s|ed)?|(?:दवा|दवाई|दवाइयों) (?:का |की )?(?:रिफिल|रीफिल)|(?:रिफिल|रीफिल)",
     "smoking": r"smoking (?:area|zone|room|allowed)|(?:can|may|where can) (?:i|we) smoke|(?:धूम्रपान|सिगरेट) (?:की|पी|करने|कर) \S+",
     "photography": r"(?:take|taking|click) (?:a |any )?(?:photos?|pictures?|videos?|selfies?)|photography|(?:फोटो|फ़ोटो|वीडियो)(?: (?:या|और) (?:फोटो|फ़ोटो|वीडियो))? (?:ले|खींच|बना)\S*",
 }
@@ -339,7 +342,7 @@ RELATED_TO_LAST = re.compile(
     r"(?:और )?(?:पास |वह )?(?:कहाँ|कहां|कब) (?:है|मिलेगा|खुलता है|मिलेगी))")
 
 
-BRINGS = {"lost_property", "refunds", "admission", "government_schemes", "records_copy", "vaccination", "duplicate_receipt", "attendant_stay"}
+BRINGS = {"lost_property", "refunds", "admission", "government_schemes", "records_copy", "vaccination", "duplicate_receipt", "attendant_stay", "medicine_refill"}
 
 
 def mentions(raw):

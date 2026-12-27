@@ -218,6 +218,17 @@ def same_thing(part):
     return set(re.findall(r"[^\W\d_](?:[\w'\u0900-\u097f])*", part.lower())) <= SAME_THING
 
 
+# A page that is near the question but does not answer it: the price of a test is not the consultation fee.
+BESIDE = {"consultation_fee": re.compile(r"\b(?:tests?|scans?|mri|ct|x ?-?rays?|ultrasound|sonography|surgery|operation|rooms?|beds?|medicines?|tablets?|vaccin\w*|dawai|dawa|kamra)\b|"
+                                         r"टेस्ट|जाँच|जांच|स्कैन|एमआरआई|एक्स ?-?रे|अल्ट्रासाउंड|सर्जरी|ऑपरेशन|कमर|दवा|टीक", re.I),
+          "pharmacy": re.compile(r"\bdeliver\w*|\b(?:send|courier|bring)\b.*\b(?:home|house)\b|डिलीवर|डिलिवर|घर (?:पर |तक )?(?:भेज|पहुँचा|पहुंचा)|ghar (?:par |pe |tak )?(?:bhej|pahuncha)\w*", re.I)}
+
+
+def answering(topics, text):
+    """These subjects without the pages that would only seem to answer."""
+    return [topic for topic in topics if not (topic in BESIDE and BESIDE[topic].search(text) and not re.search("consult|फीस|fees", text, re.I))]
+
+
 def also(text):
     """The subjects that these words ask about, beyond the desk's own list."""
     return [topic for topic, pattern in ALSO if pattern.search(text.lower())]

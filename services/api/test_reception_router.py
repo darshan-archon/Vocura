@@ -372,6 +372,8 @@ class Gate:
     """Stands in for model_gate, whose queue, budget and breaker stay the authority for the local model."""
     SCREEN, GUIDE = 0, 1
     Busy, Unavailable = Busy, Unavailable
+    OPTIONS = {}
+    fits = staticmethod(lambda messages, answer: True)
 
     def __init__(self, *script):
         self.script, self.calls, self.budgets, self.warmed = list(script), [], [], []

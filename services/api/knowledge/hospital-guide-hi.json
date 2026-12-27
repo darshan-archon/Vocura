@@ -280,7 +280,7 @@
     {
       "document_id": "HOSP-GUIDE-SERVICES-hi",
       "title": "अस्पताल मार्गदर्शिका: सेवाएँ और आम सवाल",
-      "version": 2,
+      "version": 3,
       "status": "approved_demo",
       "lang": "hi",
       "category": "visit",
@@ -407,6 +407,12 @@
           "fact_key": "records_copy",
           "search_terms": "copy medical records file old office मेडिकल रिकॉर्ड फाइल कॉपी",
           "passage": "मेडिकल रिकॉर्ड की कॉपी के लिए ब्लॉक ए के भूतल पर रिकॉर्ड कार्यालय जाएँ। फोटो पहचान पत्र और मरीज़ का हस्ताक्षर किया हुआ अनुरोध ज़रूरी है।"
+        },
+        {
+          "heading": "दवा दोबारा लेना",
+          "fact_key": "medicine_refill",
+          "search_terms": "medicine refill prescription again दवा रिफिल पर्चा",
+          "passage": "दवा दोबारा लेने के लिए अपना पर्चा अस्पताल की फार्मेसी में लाएँ। नया पर्चा चाहिए, तो डॉक्टर से मिलना होगा। वह मुलाकात मैं बुक कर सकती हूँ।"
         },
         {
           "heading": "मेडिकल सर्टिफिकेट",

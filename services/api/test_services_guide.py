@@ -36,6 +36,7 @@ ASKED = {  # topic -> questions in English, romanized Hindi and Hindi
     "missed_visit": ("What happens if I miss my appointment?", "Appointment miss ho jaye to?", "अपॉइंटमेंट छूट जाए तो क्या होगा?"),
     "queue": ("How long will I have to wait?", "Kitna wait karna padega?", "कितना इंतज़ार करना पड़ेगा?"),
     "public_holidays": ("Are you open on Diwali?", "Public holiday par khula hai kya?", "क्या राष्ट्रीय छुट्टी पर ओपीडी खुली है?"),
+    "medicine_refill": ("I need a medicine refill", "Dawai ka refill chahiye", "मुझे दवा की रिफिल चाहिए"),
     "smoking": ("Is there a smoking area?", "Smoking allowed hai kya?", "क्या धूम्रपान की जगह है?"),
     "photography": ("Can I take photos in the ward?", "Kya photography kar sakte hain?", "क्या फोटो ले सकते हैं?"),
 }

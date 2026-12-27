@@ -1442,22 +1442,23 @@ def free_speech(db, turn, text, ctx, words, raw, intent, previous):
 
 
 def without_alarm(db, turn, offered, event, language, previous):
-    """The reply to one of the two sentences of fewer_alarms.py, or None: then every usual rule reads the turn."""
+    """The reply to one of the sentences of fewer_alarms.py, or None: then every usual rule reads the turn."""
     topics = fewer_alarms.about_the_place(turn.text)
     unclear = offered and fewer_alarms.UNHEARD not in previous and fewer_alarms.unclear_confirm(turn.text)
-    if not (topics or unclear) or not fewer_alarms.calm(db, turn):
+    plain = fewer_alarms.plain_service(turn.text)
+    if not (topics or plain or unclear) or not fewer_alarms.calm(db, turn):
         return None
     if unclear:
         return fewer_alarms.UNHEARD + " " + conversation.repeat_selection(db, turn.call_id, offered)
-    topics = list(dict.fromkeys([*topics[:-1], *(t for t in dialogue_tools.mentions(turn.text) if "public_holidays" not in topics),
-                                 fewer_alarms.TOPIC]))[-3:]
+    topics = plain or list(dict.fromkeys([*topics[:-1], *(t for t in dialogue_tools.mentions(turn.text) if "public_holidays" not in topics),
+                                          fewer_alarms.TOPIC]))[-3:]
     answers = dialogue_tools.read(db, turn, language, topics)
     if dialogue_tools.knowledge.ABSTAIN in answers:
         return None
     dialogue_state.aside(*topics, mode="public", author="guide")
     going_on = (conversation.repeat_selection(db, turn.call_id, offered) if offered else event and event.carry_on()
                 or EVENT_DESK.question(db, turn.call_id))
-    return " ".join(filter(None, [*answers, going_on]))
+    return " ".join(filter(None, [*answers, plain and fewer_alarms.IF_URGENT, going_on]))
 
 
 def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False, continuing=False):
@@ -2752,7 +2753,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         rest = emergency and (one_word.answer(turn.text) or ("", ""))[1]
         event = event_desk.listen(db, turn.model_copy(update={"text": rest}) if rest else turn, state[2], received, EVENT_DESK,
                                   own_answer=lambda: emergency and not rest or bool(
-            fewer_alarms.ON and fewer_alarms.about_the_place(turn.text)) or bool(
+            fewer_alarms.ON and (fewer_alarms.about_the_place(turn.text) or fewer_alarms.plain_service(turn.text))) or bool(
             stage and stage[0] in desk_dialogue.FIELDS
             and answers_open_question(db, turn, normalize_turn(turn.text), None)))
         if event:

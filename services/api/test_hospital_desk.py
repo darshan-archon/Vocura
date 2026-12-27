@@ -102,6 +102,11 @@ class ParsingTests(unittest.TestCase):
         for general in ("how do i collect my lab report", "how can i get my reports", "can i pay my bill online", "how do i pay my bill",
                         "can i talk to the billing department", "lab report kaise milegi", "bill kahan bharna hai", "रिपोर्ट कैसे मिलेगी", "बिल कैसे भरें"):
             self.assertIsNone(hospital_desk.purpose_of(general), general)
+        import dialogue_tools
+        for general, topic in (("How do I collect my lab report?", "report_collection"), ("lab report kaise milegi", "report_collection"),
+                               ("रिपोर्ट कैसे मिलेगी", "report_collection"), ("Can I talk to the billing department?", "billing_process"),
+                               ("बिल कैसे भरें", "billing_process"), ("Can I pay my bill online?", "payment_methods")):
+            self.assertEqual(dialogue_tools.mentions(general), [topic], general)
         for own, purpose in (("is my lab report ready", "report"), ("how much is my bill", "bill"), ("mera bill kitna hai", "bill"),
                              ("मेरी रिपोर्ट आ गई क्या", "report"), ("when will my blood test results come", "report"),
                              ("how can i get my report status", "report"), ("मेरा बिल कितना है", "bill"),

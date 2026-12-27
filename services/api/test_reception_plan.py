@@ -186,6 +186,15 @@ class HeardTests(PlanCase):
         self.assertRegex(self.say("could you repeat it again please"), r"I heard [\d ,]+\. Is that right\?")
         self.assertEqual(self.stage(), "confirm_phone")
 
+    def test_the_price_of_something_else_is_not_the_fee(self):
+        for topic, texts in (("consultation_fee", ("How much is a blood test?", "how much does an MRI cost", "एमआरआई कितने का है", "how much is the operation")),
+                             ("pharmacy", ("Do you do home delivery of medicines?", "can you send medicines to my home", "दवा घर पर भेजते हैं क्या"))):
+            for text in texts:
+                self.assertEqual(planner.answering([topic, "parking"], text), ["parking"], text)
+        for text in ("how much is the consultation", "how much would I pay", "कितना लगेगा", "how much is the consultation with a test"):
+            self.assertEqual(planner.answering(["consultation_fee"], text), ["consultation_fee"], text)
+        self.assertEqual(planner.answering(["pharmacy"], "where can I buy medicines"), ["pharmacy"])
+
     def test_a_price_is_the_fee(self):
         self.at("offer")
         self.assertRegex(self.say("and how much would I pay"), "(?i)fee.*Say yes confirm to book")

@@ -24,8 +24,26 @@ class ModelsTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, OLLAMA_URL="http://model"))
         self.enterContext(patch.object(model_gate, "BREAKER", model_gate.Breaker()))
+        self.enterContext(patch.object(model_gate, "OPTIONS", {}))
         self.addCleanup(models.dialogue.cache_clear)
         models.dialogue.cache_clear()
+
+    def test_every_request_names_the_same_context_or_the_model_is_loaded_again(self):
+        with patch.object(model_gate, "OPTIONS", {"num_ctx": 2048, "num_gpu": 99}), patch.object(httpx, "post", return_value=said({"intent": "other"})) as post:
+            main.booking_intent("Good morning")
+            sent = post.call_args.kwargs["json"]["options"]
+            self.assertEqual((sent["num_ctx"], sent["num_gpu"]), (2048, 99))
+            with patch.object(httpx.Client, "post") as warmed:
+                model_gate.warm()
+            self.assertEqual(warmed.call_args.kwargs["json"]["options"], {"num_ctx": 2048, "num_gpu": 99})
+
+    def test_words_that_may_not_fit_are_never_cut_short_in_silence(self):
+        with patch.object(model_gate, "OPTIONS", {"num_ctx": 2048, "num_gpu": 99}), patch.object(httpx, "post", return_value=said({"intent": "other"})) as post:
+            with self.assertRaises(ValueError):  # as with any failed screen, the caller goes to staff
+                main.booking_intent("मुझे सीने में दर्द है " * 130)
+            post.assert_not_called()
+            main.booking_intent("मुझे अस्पताल के बारे में कुछ पूछना है " * 20)
+            post.assert_called_once()
 
     def test_the_safety_screen_is_sent_exactly_as_before_and_goes_first(self):
         with patch.object(model_gate, "chat", return_value=said({"intent": "staff"})) as chat:

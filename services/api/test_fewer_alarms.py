@@ -41,6 +41,49 @@ emergency department kahan hai jaldi batao|emergency ward kahan hai papa gir gay
 ALERT = [text.strip() for line in ALERT.split("\n") for text in line.split("|")]
 EVERY = [text for texts in PLACE.values() for text in texts]
 
+PLAIN = {  # planned admission and a sample at home: topic -> sentences
+    "admission": """I need admission for surgery|I need to be admitted for an operation|How do I get admission for a planned surgery?
+I want to get admitted for my surgery|surgery ke liye admission chahiye|operation ke liye bharti kaise hote hain|मुझे सर्जरी के लिए भर्ती होना है|ऑपरेशन के लिए भर्ती कैसे होते हैं?""",
+    "home_collection": """Can you collect a blood sample at home?|Can you take a blood sample from my house|Do you have home blood sample collection?|Is home blood collection available?
+ghar se khoon ka sample le sakte hain kya|kya ghar par blood test ho sakta hai|क्या घर से खून का सैंपल ले सकते हैं?|खून की जाँच घर पर हो सकती है क्या|क्या आप घर आकर ब्लड सैंपल लेते हैं"""}
+PLAIN = {topic: [text.strip() for text in texts.replace("\n", "|").split("|")] for topic, texts in PLAIN.items()}
+NOT_PLAIN = """I need admission|I need urgent admission for surgery|I need admission for surgery now|I need admission for surgery today|I need emergency surgery
+My father needs admission for surgery|I need admission for surgery, he is bleeding|I need admission after surgery|I had surgery and need admission|I need admission for surgery. It hurts.
+my surgery wound is bleeding|Can you collect a blood sample at home, I feel faint|I am bleeding at home|there is blood at home|he lost blood at home
+Can you take a blood sample at home now|mujhe abhi surgery ke liye admission chahiye|surgery ke baad khoon aa raha hai|ghar par khoon nikal raha hai|ghar se khoon ka sample jaldi le lo
+मुझे तुरंत सर्जरी के लिए भर्ती होना है|पापा को सर्जरी के लिए भर्ती होना है|सर्जरी के बाद खून आ रहा है|घर पर खून बह रहा है|घर में खून ही खून है|खून बह रहा है घर से सैंपल ले सकते हैं|मुझे भर्ती होना है
+I don't need admission for surgery|मुझे सर्जरी के लिए भर्ती नहीं होना है"""
+NOT_PLAIN = [text.strip() for text in NOT_PLAIN.replace("\n", "|").split("|")]
+
+
+class PlainServiceTests(unittest.TestCase):
+    def test_the_whole_request_fits(self):
+        for topic, texts in PLAIN.items():
+            for text in texts:
+                with self.subTest(text):
+                    self.assertEqual(fewer_alarms.plain_service(text), [topic])
+
+    def test_anything_else_does_not(self):
+        for text in NOT_PLAIN:
+            with self.subTest(text):
+                self.assertEqual(fewer_alarms.plain_service(text), [])
+
+    def test_no_warning_beside_it_is_swallowed(self):
+        for warning in (text for texts in WARNINGS.values() for text in texts):
+            for plain in (text for texts in PLAIN.values() for text in texts):
+                for both in (f"{plain} {warning}", f"{warning} {plain}", f"{warning}, {plain}", f"{plain} और {warning}", f"{plain} and {warning}"):
+                    self.assertFalse(fewer_alarms.plain_service(both), both)
+
+    def test_no_urgent_sentence_of_the_other_tests_fits(self):
+        """Only sentences that other tests already use as questions about these two services may fit."""
+        for path in Path(__file__).parent.glob("test_*.py"):
+            if path.name in ("test_fewer_alarms.py", "test_services_guide.py", "test_wordings.py"):
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    for text in node.value.replace("\n", "|").split("|"):
+                        self.assertFalse(fewer_alarms.plain_service(text), f"{path.name}: {text}")
+
 
 class ClosedTests(unittest.TestCase):
     def test_the_whole_question_fits(self):
@@ -104,6 +147,32 @@ class OnACallTests(RealCallCase):
                         self.assertNotIn("पुष्टि नहीं हो सकी", reply)
                         self.assertIsNone(self.alerted())
                         self.finished()
+
+    def test_the_plain_services_are_answered_without_an_alarm(self):
+        with patch.object(main, "booking_intent", side_effect=AssertionError("asked the model")):
+            for texts, want in ((PLAIN["admission"], "admission desk|भर्ती डेस्क|एडमिशन"), (PLAIN["home_collection"], "10 kilomet|10 किलो")):
+                for text in texts:
+                    with self.subTest(text):
+                        self.begin("hi-IN" if text[0] > "z" else "en-IN")
+                        reply = self.say(text)
+                        self.assertRegex(reply, want)
+                        self.assertRegex(reply, "say emergency|इमरजेंसी कहिए")
+                        self.assertIsNone(self.alerted())
+                        self.finished()
+
+    def test_beside_anything_else_the_usual_screen_decides(self):
+        with patch.object(main, "booking_intent", return_value="staff"):
+            for text in NOT_PLAIN:
+                with self.subTest(text):
+                    self.begin("hi-IN" if text[0] > "z" else "en-IN")
+                    self.say(text)
+                    self.assertIsNotNone(self.alerted())
+                    self.finished()
+            self.begin()
+            self.say("What dosage should I take?")
+            self.say("no")
+            self.say("I need admission for surgery")
+            self.assertIsNotNone(self.alerted())
 
     def test_the_question_of_the_real_call(self):
         self.begin()

@@ -99,7 +99,9 @@ class OllamaLocal:
             gate.warm(model)
             return "", 0
         body = {"model": model, "think": False, "stream": False, "messages": list(request.messages),
-                "options": {"temperature": 0, "num_predict": request.max_tokens}}
+                "options": {"temperature": 0, "num_predict": request.max_tokens, **gate.OPTIONS}}
+        if not gate.fits(request.messages, request.max_tokens):
+            raise Failed("bad_response")
         if request.schema is not None:
             body["format"] = request.schema
         budget = contextlib.nullcontext()

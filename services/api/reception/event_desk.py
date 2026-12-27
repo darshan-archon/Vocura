@@ -660,6 +660,14 @@ class EventTurn:
                                                      "any", "any") for ahead in (1, 2))), [])
         return self.offer_first(found) or planner.line("other_day", "offer", self.language)
 
+    def over_the_greeting(self, asked):
+        """A few words heard over the greeting that ask for nothing: most likely a television or other people. The safety
+        screen has passed them. The question is asked again at once, without a second model request or an apology."""
+        return (self.turn.interrupted and not asked and not answer.asks(self.turn.text) and len(self.turn.text.split()) <= 6
+                and not re.search(r"\b(?:i|i'm|we|my|me|need|want|help|book|doctor|staff|please|hindi|english|appointment|mujhe|mera|meri|chahiye)\b|"
+                                  r"मुझे|मेर|हम|मैं|चाहिए|डॉक्टर|मदद|बात", self.turn.text, re.I)
+                and not self.db.execute("SELECT 1 FROM turns WHERE call_id=%s AND turn_id<>%s LIMIT 1", (self.call, self.turn.turn_id)).fetchone())
+
     def free(self, wanted, day, period, after, refused=None):
         clinic = self.desk.department(self.db, wanted)
         if clinic is None:
@@ -695,6 +703,7 @@ class EventTurn:
     def converse(self, raw, question, offered, previous):
         """The reply to screened words that no rule could read. The plan only names what they mean and what they ask."""
         text, known, asked = self.turn.text, self.subjects(raw) or planner.also(self.turn.text), planner.parts(self.turn.text)
+        known = planner.answering(known, text) if self.natural else known
         if self.natural and question in ("start", "offer") and (first := self.desk.unfinished(self.db, self.turn)):
             if both := self.subjects(f"{first} {raw}"):  # "I want to ... make a complaint"
                 known, asked, raw = both, [], f"{first} {raw}"
@@ -709,6 +718,8 @@ class EventTurn:
             plan = planner.Plan("none")
         elif not known and (plain := planner.heard(question, self.turn.text)):
             plan = planner.Plan(plain)
+        elif self.natural and question == "start" and not known and self.over_the_greeting(asked):
+            return self.desk.HOW_CAN_I_HELP
         else:
             asking = bool(asked) or self.turn.text.rstrip().endswith("?")
             plan, proposals = self.hosted(question, answer.asks(self.turn.text), previous)
@@ -718,7 +729,7 @@ class EventTurn:
                 # A question that no subject answers: the caller hears that it is not known, and what the desk can do.
                 asked, plan = asked or [self.turn.text], planner.Plan("help" if question == "start" else "none")
             if plan is None and (plan := self.plan(question, asking)) and self.natural and plan.topics:
-                likely = self.desk.likely(self.db, self.language, raw, plan.topics)
+                likely = planner.answering(self.desk.likely(self.db, self.language, raw, plan.topics), text)
                 plan = planner.Plan("help" if not likely and question == "start" and plan.meaning == "none" else plan.meaning, likely)
                 asked = asked or ([] if likely else [text])
         failed = plan is None

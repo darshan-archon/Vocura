@@ -280,7 +280,7 @@
     {
       "document_id": "HOSP-GUIDE-SERVICES-en",
       "title": "Hospital Guide: Services and Everyday Questions",
-      "version": 2,
+      "version": 3,
       "status": "approved_demo",
       "lang": "en",
       "category": "visit",
@@ -407,6 +407,12 @@
           "fact_key": "records_copy",
           "search_terms": "copy medical records file old office मेडिकल रिकॉर्ड फाइल कॉपी",
           "passage": "Ask for copies of medical records at the records office on the ground floor of Block A. A photo ID and a signed request from the patient are needed."
+        },
+        {
+          "heading": "Medicine refills",
+          "fact_key": "medicine_refill",
+          "search_terms": "medicine refill prescription again दवा रिफिल पर्चा",
+          "passage": "For a refill, bring your prescription to the hospital pharmacy. If you need a new prescription, a doctor has to see you, and I can book that visit."
         },
         {
           "heading": "Medical certificates",

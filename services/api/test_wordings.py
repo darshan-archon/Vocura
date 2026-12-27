@@ -222,6 +222,18 @@ class PhoneCallTests(RealCallCase):
     def registered(self):
         return [p["date_of_birth"] for p in self.hospital.patients.values() if p["phone"] == self.phone]
 
+    def test_other_sound_over_the_greeting(self):
+        from reception import event_desk
+        with patch.object(event_desk.EventTurn, "plan", side_effect=AssertionError("a second model request")):
+            self.begin()
+            self.assertEqual(self.say("Big master from Capcom", interrupted=True), "How can I help you today?")
+            self.assertIsNone(self.one("SELECT 1 FROM handoffs WHERE call_id=%s"))
+        self.assertIn("mobile number", self.say("I need an eye appointment"))
+        self.begin()  # words that ask for something are heard as ever, and a warning comes first
+        self.assertIn("mobile number", self.say("I need an eye appointment", interrupted=True))
+        self.begin()
+        self.assertIn("112", self.say("chest pain", interrupted=True))
+
     def test_a_new_patients_date_of_birth_is_read_back(self):
         """On 27 December a real phone call registered 1954 where 1955 was on the script, and nobody heard it."""
         from redact import spoken_back

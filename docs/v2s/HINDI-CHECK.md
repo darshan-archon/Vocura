@@ -55,3 +55,4 @@ Write a better sentence in the last column, or leave it empty if it is good. The
 | 32 | I did not hear a clear answer. If someone needs urgent help, say emergency. | मैंने साफ़ जवाब नहीं सुना। अगर किसी को तुरंत मदद चाहिए, तो इमरजेंसी कहिए। | |
 | 33 | Thank you for calling. Take care. | कॉल करने के लिए धन्यवाद। अपना ध्यान रखिए। | |
 | 34 | I have put the booking aside. Say book an appointment when you want to go on. | मैंने बुकिंग अभी रोक दी है। जब आगे बढ़ना हो, तो कहिए अपॉइंटमेंट बुक करना है। | |
+| 35 | For a refill, bring your prescription to the hospital pharmacy. If you need a new prescription, a doctor has to see you, and I can book that visit. | दवा दोबारा लेने के लिए अपना पर्चा अस्पताल की फार्मेसी में लाएँ। नया पर्चा चाहिए, तो डॉक्टर से मिलना होगा। वह मुलाकात मैं बुक कर सकती हूँ। | |

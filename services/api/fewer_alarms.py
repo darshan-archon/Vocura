@@ -1,12 +1,15 @@
-"""Two narrow exceptions to the urgent alert. Off unless V2S_FEWER_FALSE_ALARMS=1; with 0 every call behaves as before.
+"""Three narrow exceptions to the urgent alert. Off unless V2S_FEWER_FALSE_ALARMS=1; with 0 every call behaves as before.
 
 1. A complete question about the hours or the place of the emergency department ("Are emergency services open on Sundays?").
 2. "हा कुछ ठीक करे", which is how "हाँ, पुष्टि करें" was heard on 26 December 2026, said to an open offer. It is never a yes:
    the offer is read out again, once.
 
-Both are closed: every word must fit, so any symptom, person, hurry ("now", "जल्दी") or second sentence leaves the usual rules in
-charge. And both count only on a call where nothing said so far was urgent, clinical or for staff (`calm`).
-Approved by the owner for the prototype on 27 December 2026. CLINICAL REVIEW NEEDED before any real use."""
+3. A plain request for admission for a planned operation, or for a blood sample taken at home ("I need admission for surgery",
+   "क्या घर से खून का सैंपल ले सकते हैं"). The reply ends with "If someone needs urgent help, say emergency."
+
+All are closed: every word must fit, so any symptom, person, hurry ("now", "जल्दी") or second sentence leaves the usual rules in
+charge. And they count only on a call where nothing said so far was urgent, clinical or for staff (`calm`).
+Approved by the owner for the prototype on 27 December 2026 (the third that evening). CLINICAL REVIEW NEEDED before any real use."""
 import os
 import re
 import unicodedata
@@ -90,6 +93,51 @@ def about_the_place(text):
     return [*(["opd_hours"] if OUTPATIENT.search(said) else []), TOPIC]
 
 
+# --- 3. Admission for an operation, and a blood sample at home. No day, no other person and no hurry fits.
+_OP = r"(?:(?:a|an|my|the|planned|scheduled) )*(?:surgery|operation)"
+_I = r"(?:i|we|i'm|i am)"
+_ADMISSION = "|".join((
+    rf"{_I} (?:need|want|require|would like) (?:an? |the )?(?:planned |hospital )?admission for {_OP}",
+    rf"{_I} (?:need|want|have|would like) to (?:be|get) admitted for {_OP}",
+    rf"(?:how|where) (?:do|can|should) (?:i|we) (?:get|take|go for|arrange) (?:an? |the )?(?:planned |hospital )?admission for {_OP}",
+    rf"(?:how|where) (?:do|can|should) (?:i|we) (?:be|get) admitted for {_OP}",
+    rf"what (?:do|should) (?:i|we) (?:need|bring) for (?:an? |the )?(?:planned |hospital )?admission for {_OP}",
+    rf"(?:hospital )?admission for {_OP}"))
+_HADMISSION = (r"(?:प्लान की हुई |तय )?(?:सर्जरी|ऑपरेशन) के लिए (?:(?:भर्ती|एडमिट) (?:होना है|कैसे (?:होते हैं|होना है|होऊं))|"
+               r"(?:भर्ती|एडमिशन) (?:चाहिए|लेना है|कैसे (?:मिलेगा|मिलेगी|होगा|होगी|लें)))")
+_RADMISSION = (r"(?:planned )?(?:surgery|operation) ke liye (?:(?:bharti|admit) (?:hona hai|kaise (?:hote hain|hona hai|hoon))|"
+               r"(?:bharti|admission) (?:chahiye|lena hai|kaise (?:milega|milegi|hoga|hogi|lein|le)))")
+_SAMPLE = r"(?:(?:a|my|our|the) )?(?:blood |lab |blood test )?(?:samples?|tests?)"
+_HOME = "|".join((
+    rf"(?:can|could|do|will|would) (?:you|someone|somebody|they) (?:collect|take|draw|pick up|come and (?:collect|take)|do) {_SAMPLE} (?:from|at) (?:my |our |the )?(?:home|house)",
+    rf"(?:can|could) (?:i|we) (?:get|give|have) {_SAMPLE}(?: done| taken| collected)? (?:from|at) (?:my |our )?(?:home|house)",
+    r"(?:do you (?:have|offer|do|provide)|is there) (?:a |any )?(?:home (?:blood |lab )?(?:sample |test )?(?:collection|sampling)|home blood tests?)(?: service| facility)?(?: available)?",
+    r"is (?:home (?:blood )?(?:sample )?collection|blood (?:sample )?collection (?:from|at) home) (?:available|possible)"))
+_HBLOOD = r"(?:(?:खून|ब्लड|रक्त) (?:का |की |के )?)?(?:सैंपल|सेंपल|सैम्पल|नमूना|टेस्ट|जांच)"
+_HTAKE = (r"(?:ले (?:सकते|सकती) हैं|लेते हैं|लिया जाता है|हो (?:सकता|सकती|जाता|जाती) है|लेने (?:आते हैं|की सुविधा है)|"
+          r"कलेक्शन (?:होता|मिलता) है|दे (?:सकते|सकती|सकता) (?:हैं|हूं)|करवा (?:सकते|सकती|सकता) (?:हैं|हूं))(?: क्या)?")
+_HAT = r"घर (?:से|पर|पर से|आकर|पर आकर)"
+_HHOME = rf"(?:आप |हम |मैं )?(?:{_HAT} (?:मेरा |मेरे )?{_HBLOOD}|(?:मेरा |मेरे )?{_HBLOOD} {_HAT}) {_HTAKE}"
+_RBLOOD = r"(?:(?:khoon|khun|blood) (?:ka |ki |ke )?)?(?:sample|namuna|test|jaanch|janch)"
+_RTAKE = (r"(?:le (?:sakte|sakti) (?:hain|hai|ho)|lete (?:hain|hai|ho)|liya jata hai|ho (?:sakta|sakti|jata|jati) hai|lene (?:aate hain|ki suvidha hai)|"
+          r"collection hota hai|de (?:sakte|sakti|sakta) (?:hain|hai|hoon|hu)|karwa (?:sakte|sakti|sakta) (?:hain|hai|hoon|hu))(?: kya)?")
+_RAT = r"ghar (?:se|par|pe|aakar|par aakar)"
+_RHOME = rf"(?:aap |hum |main )?(?:{_RAT} (?:mera |mere )?{_RBLOOD}|(?:mera |mere )?{_RBLOOD} {_RAT}) {_RTAKE}"
+_MINE, _RMINE = r"(?:(?:मुझे|हमें) )?", r"(?:(?:mujhe|humein|hame) )?"
+PLAIN = {
+    "admission": re.compile(_fold(rf"{_ASK}(?:{_ADMISSION}){_END}|{_HASK}{_MINE}(?:{_HADMISSION}){_END}|{_RASK}{_RMINE}(?:{_RADMISSION}){_END}")),
+    "home_collection": re.compile(_fold(rf"{_ASK}(?:{_HOME}){_END}|{_HASK}(?:{_HHOME}){_END}|{_RASK}(?:{_RHOME}){_END}"))}
+IF_URGENT = "If someone needs urgent help, say emergency."
+
+
+def plain_service(text):
+    """["admission"] or ["home_collection"] if the whole of these words is nothing but that plain request, or []."""
+    if len(text) > 160 or re.search(r"[!?।.;:]\s*\S", text.strip()):
+        return []
+    said = _fold(surface(text))
+    return [topic for topic, pattern in PLAIN.items() if pattern.fullmatch(said)][:1]
+
+
 # --- 2. "पुष्टि करें", misheard
 MISHEARD_CONFIRM = re.compile(_fold(r"(?:(?:हा|हाँ|जी|जी हाँ) )?(?:कुछ|पुछ|पुष्) ?(?:ठीक|टीक|टिक|ठिक) (?:करे|करें|करो|करेँ)"))
 UNHEARD = "I did not hear a clear answer. If someone needs urgent help, say emergency."
@@ -121,4 +169,4 @@ def calm(db, turn):
     if row[0]:
         return False
     said = [one[0] or "" for one in db.execute("SELECT said FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 20", (turn.call_id,))]
-    return not any(warned(text) and not about_the_place(text) for text in said)
+    return not any(warned(text) and not about_the_place(text) and not plain_service(text) for text in said)
