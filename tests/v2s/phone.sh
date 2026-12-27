@@ -3,6 +3,7 @@
 # "on" listens on this PC only. "open" makes a temporary public address, and only after the word OPEN is typed.
 set -uo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"; F=/root/vocura-v2s.env; T=vocura-v2s-phone-tunnel; G=vocura-v2s-exotel-inbound-1
+IN=vocura-v2s-phone-in OUT=vocura-v2s-phone-out   # the lab has no way out. Only the tunnel gets one, and it can reach only the phone program
 value() { sed -n "s/^$1=//p" "$F" | tail -1; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
 host() { docker logs --since "$(docker inspect -f '{{.State.StartedAt}}' $T)" $T 2>&1 | grep -oE '[a-z0-9-]+\.trycloudflare\.com' | grep -v '^api\.' | tail -1; }
@@ -12,7 +13,7 @@ address() {   # with its password, so only to the clipboard, never on the screen
   printf 'wss://vocura:%s@%s/phone/media' "$(value EXOTEL_STREAM_SECRET)" "$h" | /mnt/c/Windows/System32/clip.exe \
     && echo "The address is on the clipboard. Paste it into the Voicebot of Exotel. It holds a password: paste it nowhere else."
 }
-close() { running $T && docker stop $T >/dev/null; docker rm $T >/dev/null 2>&1; ! running $T && echo "Public address: closed."; }
+close() { running $T && docker stop $T >/dev/null; docker rm $T >/dev/null 2>&1; docker network disconnect -f $IN $G >/dev/null 2>&1; docker network rm $IN $OUT >/dev/null 2>&1; ! running $T && echo "Public address: closed."; }
 case "${1:-}" in
   setup)
     read -rp "Exotel account SID (Exotel dashboard, API settings): " sid
@@ -29,9 +30,13 @@ case "${1:-}" in
     echo "This makes a temporary public address on the internet for the phone program (not for the staff or hospital pages)."
     read -rp "Type OPEN to go on: " word; [ "$word" = OPEN ] || { echo "Nothing was opened."; exit 1; }
     close >/dev/null
-    docker run -d --name $T --network "container:$G" --cap-drop ALL --security-opt no-new-privileges cloudflare/cloudflared:latest \
-      tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8090 >/dev/null || exit 1
-    for n in $(seq 30); do [ -n "$(host)" ] && break; sleep 1; done; address;;
+    docker network create --internal $IN >/dev/null && docker network create $OUT >/dev/null && docker network connect --alias phone $IN $G || exit 1
+    docker create --name $T --network $OUT --cap-drop ALL --security-opt no-new-privileges cloudflare/cloudflared:latest \
+      tunnel --no-autoupdate --protocol http2 --url http://phone:8090 >/dev/null || exit 1
+    docker network connect $IN $T && docker start $T >/dev/null || exit 1
+    for n in $(seq 40); do [ -n "$(host)" ] || ! running $T && break; sleep 1; done
+    running $T || { echo "The address could not be opened. The reason:"; docker logs $T 2>&1 | tail -2; exit 1; }
+    address;;
   address) address;;
   close) close; bash "$S/v2s.sh" phone-off >/tmp/phone-off.log 2>&1; running $G && { tail -3 /tmp/phone-off.log; exit 1; }; echo "Phone program: stopped.";;
   status)
