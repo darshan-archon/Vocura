@@ -875,3 +875,28 @@ CREATE TABLE IF NOT EXISTS account_devices (
     subscription jsonb NOT NULL, language text NOT NULL DEFAULT 'en',
     seen jsonb, cursor bigint, tries int NOT NULL DEFAULT 0, checked_at timestamptz NOT NULL DEFAULT '-infinity'
 );
+
+-- Signing in with a mobile number and date of birth instead of Google (account.py). Only a digest of the session is kept.
+CREATE TABLE IF NOT EXISTS account_sessions (
+    digest text PRIMARY KEY, subject uuid NOT NULL, expires_at timestamptz NOT NULL
+);
+
+-- WhatsApp (whatsapp.py). The number is proved by WhatsApp itself; the patient is matched once with a date of birth, which
+-- is not kept. `seen` is what this person has been told about their visits. A person not heard from for 30 days is removed.
+CREATE TABLE IF NOT EXISTS whatsapp_people (
+    phone text PRIMARY KEY, his_patient bigint, mrn text, language text NOT NULL DEFAULT 'en',
+    heard_at timestamptz NOT NULL DEFAULT now(), seen jsonb, cursor bigint, tries int NOT NULL DEFAULT 0,
+    checked_at timestamptz NOT NULL DEFAULT '-infinity'
+);
+-- What a typed "1" or "yes" stands for, where WhatsApp shows no buttons (whatsapp.py, numbered).
+ALTER TABLE whatsapp_people ADD COLUMN IF NOT EXISTS choices jsonb;
+-- Notices already given: a visit about to start ("soon<visit>"), and the place in line ("line<visit>": in, next).
+ALTER TABLE whatsapp_people ADD COLUMN IF NOT EXISTS told jsonb NOT NULL DEFAULT '{}';
+-- Visits whose patient wants to hear when an earlier time with the same doctor opens.
+CREATE TABLE IF NOT EXISTS whatsapp_watches (
+    his_appointment bigint PRIMARY KEY, phone text NOT NULL REFERENCES whatsapp_people(phone) ON DELETE CASCADE,
+    clinic text NOT NULL, slot bigint NOT NULL, starts timestamp NOT NULL, offered bigint[] NOT NULL DEFAULT '{}',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Messages already taken in: WhatsApp delivers one again when an answer is slow. The id only, never the words.
+CREATE TABLE IF NOT EXISTS whatsapp_inbox (id text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());

@@ -184,6 +184,8 @@ async def lifespan(app):
         jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
         if v4.push_key():
             jobs.append(account.worker)
+        if whatsapp.ready():
+            jobs.append(whatsapp.worker)
     threading.Thread(target=keep_warm, daemon=True).start()
     config = restricted_groq.configured()
     budget = Budget.load(config) if config else None
@@ -4315,6 +4317,8 @@ import v4
 v4.mount(app,operator)
 import account
 account.mount(app)
+import whatsapp
+whatsapp.mount(app)
 
 
 @app.get("/api/staff/session")

@@ -52,36 +52,39 @@ export function Visits({patient, upcoming, past, lang, onAsk, children}: {childr
   const [all, setAll] = useState(false)
   const [next, ...later] = upcoming
   const visits = [...past].sort((a, b) => b.starts.localeCompare(a.starts))
-  return <>
-    <p className="ac-for">{t.visitsOf} <b>{patient.name}</b><span>{t.mrn} <span className="ref">{patient.mrn}</span></span></p>
+  return <div className="ac-cols">
+    <div className="ac-col">
     {next ? <Next visit={next} lang={lang} onAsk={onAsk}/> :
       <section className="ac-none"><div><h3>{t.noNext}</h3><p>{t.noNextText}</p></div>
         <button type="button" className="btn primary" onClick={() => onAsk(t.bookSay)}><Icon name="phone"/>{t.book}</button></section>}
     {children}
+    </div>
+    <div className="ac-col">
     {later.length > 0 && <section aria-labelledby="ac-later"><h3 id="ac-later">{t.later}</h3>
       <ul className="ac-list">{later.map(visit => <Row key={visit.id} visit={visit} lang={lang} time/>)}</ul></section>}
     <section aria-labelledby="ac-past"><h3 id="ac-past">{t.past}</h3>
       {visits.length ? <ul className="ac-list">{(all ? visits : visits.slice(0, FEW)).map(visit => <Row key={visit.id} visit={visit} lang={lang}/>)}</ul> : <p className="ac-quiet">{t.noPast}</p>}
       {visits.length > FEW && <button type="button" className="ac-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t.fewer : t.all(visits.length)}</button>}
     </section>
-  </>
+    </div>
+  </div>
 }
 
 const SEX: Record<Lang, Record<string, string>> = {en: {F: 'Female', M: 'Male'}, hi: {F: 'महिला', M: 'पुरुष'}}
 
-export function Details({patient, lang, onUnlink}: {patient: Patient, lang: Lang, onUnlink: () => Promise<void>}) {
+export function Details({patient, lang, onUnlink}: {patient: Patient, lang: Lang, onUnlink?: () => Promise<void>}) {
   const t = A[lang]
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   const rows = [[t.name, patient.name], [t.mrn, patient.mrn], [t.age, patient.age != null && t.years(patient.age)],
     [t.sex, patient.sex && (SEX[lang][patient.sex] ?? patient.sex)], [t.mobile, patient.phone],
     [t.registered, patient.registered_via && (/voice/i.test(patient.registered_via) ? t.byVoice : t.atHospital)]].filter(([, value]) => value)
-  return <section aria-labelledby="ac-details"><h3 id="ac-details">{t.details}</h3>
+  return <details className="ac-more"><summary>{t.more}<Icon name="down"/></summary>
     <dl className="ac-details">{rows.map(([label, value]) => <div key={String(label)}><dt>{label}</dt><dd className="num">{value}</dd></div>)}</dl>
     <p className="ac-small">{t.wrongDetails}</p>
-    {sure ? <div className="ac-sure" role="group" aria-label={t.unlink}><p>{t.unlinkSure}</p>
+    {!onUnlink ? null : sure ? <div className="ac-sure" role="group" aria-label={t.unlink}><p>{t.unlinkSure}</p>
       <button type="button" className="btn sm" disabled={busy} onClick={() => { setBusy(true); void onUnlink().finally(() => { setBusy(false); setSure(false) }) }}>{t.unlinkYes}</button>
       <button type="button" className="btn sm" autoFocus onClick={() => setSure(false)}>{t.keep}</button></div> :
       <button type="button" className="ac-link" onClick={() => setSure(true)}>{t.unlink}</button>}
-  </section>
+  </details>
 }

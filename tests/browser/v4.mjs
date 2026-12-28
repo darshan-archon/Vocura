@@ -15,10 +15,10 @@ try{
   }
   for(const width of [320,390,768,1440]){
     await p.setViewportSize({width,height:800})
-    await p.getByRole('button',{name:'My account'}).click()
-    await p.getByText('Google sign-in is unavailable.').waitFor()
+    await p.getByRole('button',{name:'My visits',exact:true}).click()
+    await p.locator('#my-visits').waitFor()
+    assert.equal(await p.getByRole('button',{name:'Continue with Google'}).count(),0)
     await check('patient '+width)
-    await p.keyboard.press('Escape')
   }
   await p.route('**/api/account/config',route=>route.fulfill({json:{
     google:{url:'https://example.supabase.co',publishable:'sb_publishable_synthetic_test_only'}
@@ -29,7 +29,6 @@ try{
   await p.getByText('Sign-in failed. Please try again.').waitFor()
   await p.getByRole('button',{name:'Continue with Google'}).waitFor()
   assert.equal(new URL(p.url()).search,'')
-  await p.getByRole('button',{name:'Close',exact:true}).click()
   await p.goto('/staff')
   await p.locator('input[name=username]').fill('trial1')
   await p.locator('input[type=password]').fill(process.env.VOCURA_TEST_SECRET)

@@ -12,12 +12,20 @@ Set-Location $PSScriptRoot
 if (!(Get-Command docker -ErrorAction SilentlyContinue)) { $env:Path += ";$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin" }
 function Invoke-Docker { & docker @args; if ($LASTEXITCODE) { throw 'Docker reported a problem. Is Docker Desktop running?' } }
 
+# The Exotel number, when it is running, has to join the same call server as the voice service.
+function Move-Exotel($Server) {
+    if (!(docker ps -q --filter 'name=^vocura-exotel-1$')) { return }
+    $env:EXOTEL_LIVEKIT_URL = $Server
+    Invoke-Docker compose --env-file .env -f compose.yaml -f compose.override.yaml -f compose.exotel.yaml up -d --no-deps --wait exotel
+}
+
 $base = @('compose', '--env-file', '.env', '--env-file', '.env.groq.local')
 $files = @('-f', 'compose.yaml', '-f', 'compose.override.yaml', '-f', 'compose.groq-demo.yaml', '-f', 'compose.demo-no-sms.yaml')
 foreach ($name in 'VOCURA_GPU_URL', 'VOCURA_SYNTHETIC_GPU', 'VOCURA_GPU_TOKEN') { Remove-Item "env:$name" -ErrorAction SilentlyContinue }
 if ($Stop) {
     Invoke-Docker @base @files -f compose.phone-test.yaml rm -sf tunnel web-public
     Invoke-Docker @base @files up -d --no-deps --wait api voice
+    Move-Exotel 'ws://livekit:7880'
     Write-Output 'The public link is closed. Vocura runs on this computer only: http://127.0.0.1:5173'
     return
 }
@@ -33,6 +41,7 @@ if ($GpuLink) {
 } else { $env:VOCURA_SYNTHETIC_GPU = '0' }
 $files += @('-f', 'compose.phone-test.yaml')
 Invoke-Docker @base @files up -d --no-deps --build --wait api voice web-public
+Move-Exotel ((Invoke-Docker exec vocura-voice-1 printenv LIVEKIT_URL).Trim())
 Invoke-Docker @base @files up -d --no-deps --force-recreate tunnel
 $link = $null
 for ($i = 0; $i -lt 40 -and !$link; $i++) {

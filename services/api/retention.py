@@ -53,6 +53,10 @@ def sweep(db, keep_days=None):
         WHERE handed_back_at < now()-make_interval(days=>%s)
         AND episode ?| ARRAY['summary','resolution','context','claim_session']""",(keep_days,))
     db.execute("DELETE FROM account_checks WHERE until<now()")
+    db.execute("""WITH over AS (DELETE FROM account_sessions WHERE expires_at<now() RETURNING subject)
+        DELETE FROM account_patients p USING over WHERE p.subject=over.subject""")
+    db.execute("DELETE FROM whatsapp_people WHERE heard_at<now()-interval '30 days'")
+    db.execute("DELETE FROM whatsapp_inbox WHERE at<now()-interval '2 days'")
     return len(old)
 
 

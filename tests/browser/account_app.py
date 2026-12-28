@@ -14,12 +14,16 @@ os.environ.update(SUPABASE_URL="https://example.supabase.co", SUPABASE_PUBLISHAB
                   VAPID_CONTACT="mailto:dev@example.com", VAPID_PRIVATE_KEY=enc(key.private_numbers().private_value.to_bytes(32, "big")),
                   VAPID_PUBLIC_KEY=enc(key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)))
 
+import account  # noqa: E402
 import v4  # noqa: E402
+import whatsapp  # noqa: E402
 from main import app  # noqa: E402
 
 
 def visitor(authorization: str = Header("")):
     kind, _, subject = authorization.partition("synthetic-session-")        # a new visitor for each walk through
+    if authorization.startswith("Bearer phone-"):
+        return account.phone_visitor(authorization.removeprefix("Bearer "))
     if kind != "Bearer ":
         raise HTTPException(401)
     return {"subject": str(UUID(subject)), "email": "asha.patient@example.com", "name": "Asha Kulkarni",
@@ -27,3 +31,4 @@ def visitor(authorization: str = Header("")):
 
 
 app.dependency_overrides[v4.visitor] = visitor
+whatsapp.number = lambda: "15550100199"        # a number for the page to show; nothing is ever sent

@@ -115,6 +115,8 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS status_at timestamptz;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS tries integer NOT NULL DEFAULT 0;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS next_try timestamptz NOT NULL DEFAULT now();
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS handed_over_at timestamptz;
+-- The same news in one plain SMS (160 letters), for a company that charges by the part (sms.py). Booking news only.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS short text;
 CREATE INDEX IF NOT EXISTS messages_to_send ON messages(id) WHERE status='queued' AND handed_over_at IS NULL;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'messages'::regclass AND conname = 'messages_status_check') THEN

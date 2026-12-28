@@ -6,7 +6,8 @@ import {Failed, type Send} from './api'
 import {A} from './copy'
 
 // Once per account: which patient is this? The same two details the receptionist asks for, then a code to their phone.
-export function LinkRecord({send, lang, demo, onLinked, onAsk}: {send: Send, lang: Lang, demo: boolean, onLinked: () => void, onAsk: (text: string) => void}) {
+// `open` is the same form for somebody who is not signed in at all: these two details are then the sign-in.
+export function LinkRecord({send, lang, demo, onLinked, onAsk, open}: {send: Send, lang: Lang, demo: boolean, onLinked: () => void, onAsk?: (text: string) => void, open?: boolean}) {
   const t = A[lang]
   const [phone, setPhone] = useState('')
   const [born, setBorn] = useState('')
@@ -36,7 +37,7 @@ export function LinkRecord({send, lang, demo, onLinked, onAsk}: {send: Send, lan
   }
   return <>
     <form ref={form} className="ac-link-form" onSubmit={event => void submit(event)} noValidate>
-      <div><h3>{step === 'code' ? t.code : t.link}</h3><p>{step === 'code' ? t.codeText : t.linkText}</p></div>
+      {(!open || step === 'code') && <div className="ac-link-head"><h3>{step === 'code' ? t.code : t.link}</h3><p>{step === 'code' ? t.codeText : t.linkText}</p></div>}
       {step === 'details' ? <>
         <label className="field"><span>{t.phone}</span>
           <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={16} placeholder={t.phoneHint} value={phone} onChange={e => setPhone(e.target.value)}/></label>
@@ -47,9 +48,9 @@ export function LinkRecord({send, lang, demo, onLinked, onAsk}: {send: Send, lan
       {problem && <p className="notice bad" role="alert"><Icon name="alert"/>{problem}</p>}
       <button className="btn primary" disabled={busy || (step === 'code' && code.length !== 6)}>{busy ? t.finding : step === 'code' ? t.confirm : t.find}</button>
       {step === 'code' && <button type="button" className="ac-link" onClick={() => { setStep('details'); setProblem('') }}>{t.back}</button>}
-      {demo && step === 'details' && <p className="ac-small">{t.demo}</p>}
+      {demo && !open && step === 'details' && <p className="ac-small">{t.demo}</p>}
     </form>
-    <div className="ac-new"><div><b>{t.newHere}</b><p>{t.newHereText}</p></div>
-      <button type="button" className="btn sm" onClick={() => onAsk('')}><Icon name="phone"/>{t.call}</button></div>
+    {onAsk && <div className="ac-new"><div><b>{t.newHere}</b><p>{t.newHereText}</p></div>
+      <button type="button" className="btn sm" onClick={() => onAsk('')}><Icon name="phone"/>{t.call}</button></div>}
   </>
 }

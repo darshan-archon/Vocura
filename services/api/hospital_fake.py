@@ -155,7 +155,7 @@ class Hospital:
             return self.reply(200, found)
         if parts[0] == "patients" and parts[-1] == "appointments":
             patient = int(parts[1])
-            rows = sorted((a for a in self.appointments.values() if a["patient_id"] == patient and a["status"] == "booked"
+            rows = sorted((a for a in self.appointments.values() if a["patient_id"] == patient and a["status"] in ("booked", "arrived")
                            and self.slots[a["slot_id"]]["starts"] >= now), key=lambda a: self.slots[a["slot_id"]]["starts"])
             return self.reply(200, [self.view(a["id"]) for a in rows])
         if parts[0] == "appointments" and len(parts)==4 and parts[2]=="receipt":

@@ -54,7 +54,11 @@ def verify_google(token,issuer):
 
 def visitor(authorization:str=Header("")):
     """The signed-in Google user, checked with Supabase on every request so that a revoked session stops at once.
-    It says who holds the Google account, never which patient they are (account.py)."""
+    It says who holds the Google account, never which patient they are (account.py). A visitor who signed in with their
+    mobile number instead brings a session of Vocura's own."""
+    if authorization.startswith("Bearer phone-") and len(authorization)<200:
+        import account
+        return account.phone_visitor(authorization[7:])
     cfg=project()
     if not cfg:
         raise HTTPException(503,"Google sign-in unavailable")
@@ -135,7 +139,8 @@ def mount(app,operator):
     @app.get("/api/account/config")
     def config(response:Response):
         response.headers["Cache-Control"]="no-store"
-        return {"google":project()}
+        import hospital_link, permission, whatsapp
+        return {"google":project(),"phone":hospital_link.connected(),"demo":permission.demo_enabled(),"whatsapp":whatsapp.number()}
 
     @app.get("/api/account/me")
     def identity(response:Response,user=Depends(visitor)):

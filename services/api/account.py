@@ -6,16 +6,21 @@ date of birth) and then a code sent to the mobile number on that record. The loc
 under exactly the rule the receptionist follows (permission.synthetic_hospital); a match made that way stops counting
 as soon as that rule no longer holds.
 
+Somebody without a Google account signs in with those same two details (POST /api/account/phone). They get a random
+session of their own, which counts exactly as a Google one does from there on, and the same code is asked for.
+
 Vocura keeps the match and nothing else. The visits are read from the hospital each time they are shown, and nothing can
 be booked, moved or cancelled from here: that stays with reception, which verifies the caller itself.
 """
 import asyncio
+import hashlib
 import hmac
 import logging
 import os
 import secrets
 from datetime import date, datetime, timedelta
 from typing import Literal
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -40,6 +45,9 @@ class Match(BaseModel):
     phone: str = Field(min_length=10, max_length=20, repr=False)
     date_of_birth: date = Field(repr=False)
     language: Literal["en", "hi"] = "en"
+
+
+PHONE_DAYS = 30         # how long a phone sign-in, and the notices it asked for, may last
 
 
 class Code(BaseModel):
@@ -95,7 +103,89 @@ def shown(entry):
     return visit
 
 
+def phone_visitor(token):
+    """Whoever holds a session made by signing in with a mobile number (v4.visitor hands these over)."""
+    with psycopg.connect() as db:
+        row = db.execute("SELECT subject::text FROM account_sessions WHERE digest=%s AND expires_at>now()",
+                         (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
+    if not row:
+        raise HTTPException(401)
+    return {"subject": row[0], "email": None, "name": None, "picture": None, "phone": True}
+
+
+def look_up(subject, data):
+    """Find the one patient with this number and date of birth. The demo keeps the match at once; otherwise a code goes
+    to the number on the record, and the answer is the same whether or not anybody matched."""
+    demo = permission.synthetic_hospital()
+    try:
+        found = hospital_link.send("POST", "/patients/identify", origin=SOURCE, json={
+            "phone": data.phone, "date_of_birth": data.date_of_birth.isoformat()})["patients"]
+        patient = found[0]["id"] if len(found) == 1 else None       # twins on one number: reception tells them apart
+        mrn = number_of(patient) if patient else None
+    except hospital_link.Refused as refused:
+        if refused.error == "locked":
+            raise HTTPException(429, "Too many tries", headers={"Retry-After": "900"}) from None
+        raise HTTPException(422, "Check the mobile number") from None
+    except NO_ANSWER:
+        raise unavailable() from None
+    if demo:
+        if not mrn:
+            return {"state": "no_match"}
+        with psycopg.connect() as db:
+            keep(db, subject, patient, mrn, "demo")
+        return {"state": "linked"}
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    if mrn:
+        name = os.environ.get("HOSPITAL_NAME_HI" if data.language == "hi" else "HOSPITAL_NAME") or ""
+        body = (f"{name}: अपने ऑनलाइन खाते में रिकॉर्ड जोड़ने का कोड {code} है। यह कोड किसी को न बताएँ।" if data.language == "hi"
+                else f"{name}: your code to add your record to your online account is {code}. Do not share it with anyone.")
+        try:
+            hospital_link.send("POST", "/messages", origin=SOURCE,
+                               json={"patient_id": patient, "kind": "verification", "body": body.strip(": ")})
+        except hospital_link.Refused:
+            patient = mrn = None            # too many codes today: said the same way as no match
+        except NO_ANSWER:
+            raise unavailable() from None
+    with psycopg.connect() as db:
+        db.execute("DELETE FROM account_checks WHERE until<now()")
+        db.execute("""INSERT INTO account_checks(subject,his_patient,mrn,digest,until) VALUES (%s,%s,%s,%s,now()+interval '10 minutes')
+            ON CONFLICT (subject) DO UPDATE SET his_patient=excluded.his_patient,mrn=excluded.mrn,digest=excluded.digest,
+            until=excluded.until,failures=0""", (subject, patient, mrn, code_hash(subject, patient, code) if mrn else None))
+    # The same answer whether or not anybody matched: this must not tell a stranger who is a patient here.
+    return {"state": "code"}
+
 def mount(app):
+    @app.post("/api/account/phone")
+    def by_phone(data: Match, request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        if not hospital_link.connected():
+            raise HTTPException(503, "No hospital records are connected")
+        address = limits.client_address(request)
+        with psycopg.connect() as db:
+            # The hospital counts wrong tries per number as well; this stops one address from trying many numbers.
+            allowed = not address or limits.hit(db, limits.digest("account-phone", address),
+                                                30 if limits.private(address) else 10, 900)
+        if not allowed:
+            raise HTTPException(429, "Too many tries", headers={"Retry-After": "900"})
+        subject, token = str(uuid4()), "phone-" + secrets.token_urlsafe(32)
+        answer = look_up(subject, data)
+        if answer["state"] == "no_match":
+            return answer
+        with psycopg.connect() as db:
+            db.execute("""INSERT INTO account_sessions(digest,subject,expires_at) VALUES (%s,%s,now()+%s)""",
+                       (hashlib.sha256(token.encode()).hexdigest(), subject,
+                        timedelta(days=PHONE_DAYS) if answer["state"] == "linked" else timedelta(minutes=15)))
+        return {**answer, "token": token}
+
+    @app.delete("/api/account/session")
+    def sign_out(user=Depends(v4.visitor)):
+        """Leaving a phone sign-in ends all of it. A Google session is ended with Google, and its match stays."""
+        if user.get("phone"):
+            with psycopg.connect() as db:
+                for table in ("account_sessions", "account_checks", "account_patients"):
+                    db.execute(f"DELETE FROM {table} WHERE subject=%s", (user["subject"],))
+        return {"ok": True}
+
     @app.get("/api/account/record")
     def record(response: Response, user=Depends(v4.visitor)):
         response.headers["Cache-Control"] = "no-store"
@@ -134,43 +224,7 @@ def mount(app):
                 allowed = limits.hit(db, limits.digest("account-address", address), 30, 900) and allowed
         if not allowed:
             raise HTTPException(429, "Too many tries", headers={"Retry-After": "900"})
-        demo = permission.synthetic_hospital()
-        try:
-            found = hospital_link.send("POST", "/patients/identify", origin=SOURCE, json={
-                "phone": data.phone, "date_of_birth": data.date_of_birth.isoformat()})["patients"]
-            patient = found[0]["id"] if len(found) == 1 else None       # twins on one number: reception tells them apart
-            mrn = number_of(patient) if patient else None
-        except hospital_link.Refused as refused:
-            if refused.error == "locked":
-                raise HTTPException(429, "Too many tries", headers={"Retry-After": "900"}) from None
-            raise HTTPException(422, "Check the mobile number") from None
-        except NO_ANSWER:
-            raise unavailable() from None
-        if demo:
-            if not mrn:
-                return {"state": "no_match"}
-            with psycopg.connect() as db:
-                keep(db, subject, patient, mrn, "demo")
-            return {"state": "linked"}
-        code = f"{secrets.randbelow(10 ** 6):06d}"
-        if mrn:
-            name = os.environ.get("HOSPITAL_NAME_HI" if data.language == "hi" else "HOSPITAL_NAME") or ""
-            body = (f"{name}: अपने ऑनलाइन खाते में रिकॉर्ड जोड़ने का कोड {code} है। यह कोड किसी को न बताएँ।" if data.language == "hi"
-                    else f"{name}: your code to add your record to your online account is {code}. Do not share it with anyone.")
-            try:
-                hospital_link.send("POST", "/messages", origin=SOURCE,
-                                   json={"patient_id": patient, "kind": "verification", "body": body.strip(": ")})
-            except hospital_link.Refused:
-                patient = mrn = None            # too many codes today: said the same way as no match
-            except NO_ANSWER:
-                raise unavailable() from None
-        with psycopg.connect() as db:
-            db.execute("DELETE FROM account_checks WHERE until<now()")
-            db.execute("""INSERT INTO account_checks(subject,his_patient,mrn,digest,until) VALUES (%s,%s,%s,%s,now()+interval '10 minutes')
-                ON CONFLICT (subject) DO UPDATE SET his_patient=excluded.his_patient,mrn=excluded.mrn,digest=excluded.digest,
-                until=excluded.until,failures=0""", (subject, patient, mrn, code_hash(subject, patient, code) if mrn else None))
-        # The same answer whether or not anybody matched: this must not tell a stranger who is a patient here.
-        return {"state": "code"}
+        return look_up(subject, data)
 
     @app.post("/api/account/record/code")
     def confirm(data: Code, user=Depends(v4.visitor)):
@@ -185,6 +239,7 @@ def mount(app):
                 db.execute("UPDATE account_checks SET failures=failures+1 WHERE subject=%s", (subject,))
                 return {"state": "wrong"}
             keep(db, subject, patient, mrn, "code")
+            db.execute("UPDATE account_sessions SET expires_at=now()+%s WHERE subject=%s", (timedelta(days=PHONE_DAYS), subject))
         return {"state": "linked"}
 
     @app.delete("/api/account/record")

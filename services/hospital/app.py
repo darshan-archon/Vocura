@@ -208,10 +208,10 @@ def when(starts, language):
     return starts.strftime("%a %d %b, %I:%M %p").replace(" 0", " ")
 
 
-def send(db, patient_id, kind, body, source):
+def send(db, patient_id, kind, body, source, short=None):
     phone = db.execute("SELECT phone FROM patients WHERE id=%s", (patient_id,)).fetchone()[0]
-    return db.execute("INSERT INTO messages(patient_id,phone,kind,body,source) VALUES (%s,%s,%s,%s,%s) RETURNING id",
-                      (patient_id, phone, kind, body, source)).fetchone()[0]
+    return db.execute("INSERT INTO messages(patient_id,phone,kind,body,source,short) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                      (patient_id, phone, kind, body, source, short)).fetchone()[0]
 
 
 def notify(db, appointment_id, kind, source):
@@ -235,7 +235,7 @@ def notify(db, appointment_id, kind, source):
                             f"({department}) is now {time}, and your earlier time has been released.",
                 "cancelled": f"your appointment with {doctor} ({department}) on {time} is cancelled."}[kind]
         body = f"{hospital_name()}: {text} Ref {a['reference']}."
-    send(db, a["patient_id"], kind, body, source)
+    send(db, a["patient_id"], kind, body, source, sms.short(hospital_name(), kind, a))
 
 
 def set_slot(db, slot_id, status, appointment_id=None):

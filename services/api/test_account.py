@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 import account
+import retention
 import v4
 from test_hospital_link import ConnectedCase
 
@@ -23,11 +24,11 @@ class AccountTests(ConnectedCase):
     def setUp(self):
         super().setUp()
         self.hospital.failures.clear()
-        self.db.execute("TRUNCATE account_patients, account_checks, account_devices, rate_counters")
+        self.db.execute("TRUNCATE account_patients, account_checks, account_devices, account_sessions, rate_counters")
         self.subject = str(uuid4())
         self.client.app.dependency_overrides[v4.visitor] = lambda: {
             "subject": self.subject, "email": "a@example.com", "name": "A", "picture": None}
-        self.addCleanup(self.client.app.dependency_overrides.pop, v4.visitor)
+        self.addCleanup(self.client.app.dependency_overrides.pop, v4.visitor, None)
         self.phone = "97" + str(uuid4().int)[:8]
         self.patient = self.hospital.register("Asha Verma", "1985-04-02", self.phone)
         self.synthetic(False)
@@ -87,6 +88,45 @@ class AccountTests(ConnectedCase):
         for _ in range(5):
             self.assertEqual(self.client.post("/api/account/record/code", json={"code": "123456"}).json(), {"state": "wrong"})
         self.assertEqual(self.client.post("/api/account/record/code", json={"code": "123456"}).json(), {"state": "expired"})
+
+    def by_phone(self, born="1985-04-02", phone=None):
+        self.client.app.dependency_overrides.pop(v4.visitor, None)
+        return self.client.post("/api/account/phone", json={"phone": phone or self.phone, "date_of_birth": born})
+
+    def test_a_mobile_number_and_date_of_birth_open_the_record_without_google(self):
+        visit = self.book()
+        self.synthetic(True)
+        self.assertEqual(self.by_phone(born="1999-09-09").json(), {"state": "no_match"})
+        made = self.by_phone().json()
+        self.assertEqual(made["state"], "linked")
+        mine = {"Authorization": "Bearer " + made["token"]}
+        seen = self.client.get("/api/account/record", headers=mine).json()
+        self.assertEqual((seen["patient"]["name"], [v["id"] for v in seen["upcoming"]]), ("Asha Verma", [visit]))
+        self.assertNotIn(made["token"], str(self.db.execute("SELECT * FROM account_sessions").fetchall()))
+        self.assertEqual(self.client.get("/api/account/record", headers={"Authorization": "Bearer phone-" + "x" * 43}).status_code, 401)
+        self.client.delete("/api/account/session", headers=mine).raise_for_status()
+        self.assertEqual(self.client.get("/api/account/record", headers=mine).status_code, 401)
+        self.assertFalse(self.db.execute("SELECT 1 FROM account_patients").fetchone())
+
+    def test_outside_the_demo_a_phone_sign_in_shows_nothing_before_the_code(self):
+        wrong, right = self.by_phone(born="1999-09-09").json(), self.by_phone().json()
+        self.assertEqual((wrong["state"], right["state"], set(wrong)), ("code", "code", set(right)))
+        mine = {"Authorization": "Bearer " + right["token"]}
+        self.assertFalse(self.client.get("/api/account/record", headers=mine).json()["linked"])
+        code = re.search(r"\d{6}", self.sent()[-1]["body"])[0]
+        other = {"Authorization": "Bearer " + wrong["token"]}
+        self.assertEqual(self.client.post("/api/account/record/code", json={"code": code}, headers=other).json(), {"state": "wrong"})
+        self.assertEqual(self.client.post("/api/account/record/code", json={"code": code}, headers=mine).json(), {"state": "linked"})
+        self.assertTrue(self.client.get("/api/account/record", headers=mine).json()["linked"])
+        self.db.execute("UPDATE account_sessions SET expires_at=now()-interval '1 minute'")
+        self.assertEqual(self.client.get("/api/account/record", headers=mine).status_code, 401)
+        retention.sweep(self.db)
+        self.assertFalse(self.db.execute("SELECT 1 FROM account_patients").fetchone())
+
+    def test_one_address_cannot_try_many_numbers(self):
+        with patch("account.limits.client_address", return_value="49.36.1.9"):
+            answers = [self.by_phone(phone="96" + str(uuid4().int)[:8]).status_code for _ in range(11)]
+        self.assertEqual(answers, [200] * 10 + [429])
 
     def test_tries_are_limited(self):
         answers = [self.match(born="1999-09-09", phone="96" + str(uuid4().int)[:8]).status_code for _ in range(7)]

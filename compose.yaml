@@ -99,6 +99,13 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_CONTACT: ${VAPID_CONTACT:-}
+      # WhatsApp for patients (docs/WHATSAPP.md). Empty: off, and nothing about it is shown.
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_SANDBOX_KEY: ${WHATSAPP_SANDBOX_KEY:-}
+      WHATSAPP_WAHA_KEY: ${WHATSAPP_WAHA_KEY:-}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       PUBLIC_LIVEKIT_URL: ${PUBLIC_LIVEKIT_URL:-}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
@@ -174,6 +181,10 @@ services:
       # Empty: texts stay on the Messages screen. Set to the hospital's SMS company to really send them (docs/OPERATIONS.md).
       SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
       SMS_GATEWAY_TOKEN: ${SMS_GATEWAY_TOKEN:-}
+      # Or Fast2SMS, for booking texts only and only to the numbers listed here, a few a day (docs/FAST2SMS.md).
+      FAST2SMS_KEY: ${FAST2SMS_KEY:-}
+      FAST2SMS_NUMBERS: ${FAST2SMS_NUMBERS:-}
+      FAST2SMS_DAILY: ${FAST2SMS_DAILY:-5}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
       DEMO_SHOW_CODES: ${DEMO_SHOW_CODES:-0}

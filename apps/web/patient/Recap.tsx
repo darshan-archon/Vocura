@@ -3,6 +3,7 @@ import {Icon} from '../ui/Icons'
 import Conversation, {type Line} from './Conversation'
 import VisitSlip, {type Progress} from './VisitSlip'
 import {T, type Lang} from './copy'
+import {WhatsAppLink} from './account/WhatsApp'
 
 export type CallRecap = {asked: string[], staff: 'spoke' | 'done' | 'asked' | null, unclear?: boolean}
 
@@ -28,6 +29,7 @@ export default function Recap({lang, progress, recap, lines, headline, helper, s
       {recap && recap.asked.length > 0 && <div className="recap-asked"><span>{t.asked}</span><ul>{recap.asked.map(a => <li key={a}>{a}</li>)}</ul></div>}
       {recap?.staff && <p className="recap-staff"><Icon name="person"/>{recap.staff === 'asked' ? t.staffAsked : t.staffSpoke}</p>}
       <div className="recap-actions">
+        {kept && <WhatsAppLink lang={lang}/>}
         {lines.length > 0 && <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="text"/>{t.read}</button>}
         <button type="button" className="btn quiet" onClick={onClear}><Icon name="x"/>{t.hide}</button>
       </div>

@@ -4,7 +4,8 @@ import {Brand, Icon} from '../ui/Icons'
 import {useOrbState} from '../useOrbState'
 import {transferText, STAFF_ON, STAFF_WAIT} from '../orbState'
 import VoiceTrace from './VoiceTrace'
-import {Account} from './Account'
+import Account from './Account'
+import {InstallGuide} from './account/InstallGuide'
 import {VisitUpdates} from './VisitUpdates'
 import VisitSlip, {type Progress} from './VisitSlip'
 import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identify'
@@ -96,6 +97,7 @@ export default function Patient() {
   const [recap, setRecap] = useState<CallRecap | null>(null)
   const [picker, setPicker] = useState<HTMLDivElement | null>(null)
   const [controls, setControls] = useState<HTMLDivElement | null>(null)
+  const [accountPlace, setAccountPlace] = useState<HTMLElement | null>(null)
   const [sky, setSky] = useState(skyNow)
   const [caption, setCaption] = useState<{text: string, who: string, final?: boolean} | null>(null)
   const [guide, setGuide] = useState<Guide | null>(null)
@@ -437,7 +439,7 @@ export default function Patient() {
     <header className="pt-top">
       <Brand sub={hospitalName || (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception')}/>
       <div className="pt-tools">
-        {!active && <Account lang={lang} onAsk={ask}/>}
+        {!active && <span className="ac-place" ref={setAccountPlace}/>}
         {progress && (active || showRecap) && closure==='idle' && <VisitUpdates progress={progress} hi={lang==='hi'}/>}
         <TextSize label={t.textSize} sizes={t.sizes}/>
         <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
@@ -509,7 +511,9 @@ export default function Patient() {
       <div className="pt-home">
         {/* Without a hospital system, callers identify themselves on this page. With one, they do it by voice. */}
         {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
+        <Account lang={lang} onAsk={ask} header={accountPlace}/>
         <Welcome lang={lang} guide={guide} onAsk={ask}/>
+        <InstallGuide lang={lang}/>
       </div>
     </main>}
   </div>

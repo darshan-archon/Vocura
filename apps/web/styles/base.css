@@ -38,11 +38,11 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
-.btn.primary:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+.btn.primary:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); color: #fff; }
 .btn.go { background: var(--scrub); border-color: var(--scrub); color: #fff; }
-.btn.go:hover:not(:disabled) { background: var(--scrub-ink); border-color: var(--scrub-ink); }
+.btn.go:hover:not(:disabled) { background: var(--scrub-ink); border-color: var(--scrub-ink); color: #fff; }
 .btn.danger { background: var(--sindoor); border-color: var(--sindoor); color: #fff; }
-.btn.danger:hover:not(:disabled) { background: var(--sindoor-ink); border-color: var(--sindoor-ink); }
+.btn.danger:hover:not(:disabled) { background: var(--sindoor-ink); border-color: var(--sindoor-ink); color: #fff; }
 .btn.quiet { border-color: transparent; background: transparent; }
 .btn.quiet:hover:not(:disabled) { background: var(--sunk); border-color: transparent; }
 .btn.sm { min-height: 32px; padding: 0 11px; font-size: var(--t-xs); }
