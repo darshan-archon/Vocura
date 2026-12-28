@@ -1,7 +1,32 @@
 /* The desk's pages, in the order of the links on the left. */
 
 /* ---------- home ---------- */
-.live-view .lede.is-waiting { color: var(--marigold-ink); font-weight: 600; }
+.home-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px 40px; padding: 30px 34px; border-radius: 26px; color: #fff; position: relative; overflow: hidden;
+  background: radial-gradient(120% 160% at 100% 0%, #4f76f2 0%, transparent 52%), linear-gradient(115deg, var(--brand) 20%, var(--brand-hover)); box-shadow: 0 18px 40px -22px #2141b8cc; }
+.home-hero h1 { font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem); font-weight: 700; letter-spacing: -.015em; line-height: 1.12; outline: none; }
+.home-hero h1:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+.home-hero .lede { margin-top: 10px; font-size: var(--t-lg); line-height: 1.45; max-width: 46ch; text-wrap: pretty; }
+.home-hero .btn.danger { margin-top: 18px; box-shadow: 0 0 0 2px #fff; }
+.lines { display: grid; gap: 4px; padding-left: 36px; border-left: 1px solid #ffffff3d; }
+.lines-now { font-size: var(--t-lg); font-weight: 600; }
+.lines-now b { font-size: 2.6rem; font-weight: 700; line-height: 1; letter-spacing: -.02em; margin-right: 2px; }
+.line-marks { list-style: none; margin: 8px 0 8px; padding: 0; display: flex; gap: 7px; }
+.line-marks li { width: 34px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 3px; background: #ffffff24; color: #ffffffb8; transition: background .3s; }
+.line-marks li svg.i { width: 16px; height: 16px; }
+.line-marks li.on { background: #fff; }
+.line-marks li.on i { width: 4px; height: 20px; border-radius: 3px; background: var(--brand); animation: voice 1.1s ease-in-out infinite; }
+.line-marks li.on i:nth-child(2) { height: 28px; animation-delay: -.45s; } .line-marks li.on i:nth-child(3) { animation-delay: -.8s; }
+.line-marks li.keep { background: none; box-shadow: inset 0 0 0 1.5px #ffffff80; }
+.line-marks li.keep.on { background: #fff; box-shadow: none; } .line-marks li.keep.on i { background: var(--sindoor); }
+.line-marks li:nth-last-child(1 of :not(.keep)) { margin-right: 8px; }
+.lines-wait { font-weight: 600; }
+.lines-more { font-size: var(--t-xs); }
+.lines.is-full .lines-wait { justify-self: start; padding: 2px 11px; border-radius: var(--r-pill); background: #fff; color: var(--brand-ink); }
+.home-hero .muted, .home-hero p[role=status] { color: inherit; }
+@media (prefers-reduced-motion: reduce) { .line-marks li.on i { animation: none; } }
+@media (max-width: 1080px) { .home-hero { grid-template-columns: minmax(0, 1fr); padding: 24px 22px; border-radius: 22px; } .lines { padding: 18px 0 0; border-left: 0; border-top: 1px solid #ffffff3d; } }
+@media (max-width: 480px) { .line-marks { gap: 5px; } .line-marks li { flex: 1 1 0; width: auto; } }
+@media (min-width: 1100px) and (min-height: 820px) { .live-top > .col:last-child { position: sticky; top: 24px; } }
 .glance { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .glance a { height: 100%; display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; background: var(--surface); box-shadow: var(--lift); color: var(--ink); text-decoration: none; }
 .glance a:hover { box-shadow: var(--lift-hover); }
@@ -31,7 +56,6 @@
 .need-group h3 { font-size: var(--t-md); font-weight: 650; }
 .need-group > ul, .hlist, .calllist, .cb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .need-group > .btn { justify-self: start; }
-.line-wait { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 14px; border-radius: 14px; background: var(--marigold-wash); color: var(--marigold-ink); font-weight: 600; }
 .quiet-line { display: flex; gap: 10px; align-items: flex-start; color: var(--ink-2); }
 .quiet-line svg.i { margin-top: 2px; color: var(--brand); }
 
@@ -83,7 +107,7 @@
 /* call back, and calls that ended early */
 .cb, .writeups li[data-call] { padding: 14px 18px; border-radius: 16px; background: var(--sunk); }
 .cb { display: grid; gap: 4px; }
-.cb.is-due { background: var(--marigold-wash); }
+.cb.is-due { background: var(--brand-soft); }
 .cb.is-urgent { background: var(--sindoor-wash); }
 .cb-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cb-top b { font-size: var(--t-md); }

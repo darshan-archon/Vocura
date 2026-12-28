@@ -1,6 +1,55 @@
 # Concurrent calls and safety screening
 
-> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+## Many callers at the same moment (28 December 2026)
+
+What was asked: if many people ring together, is everyone served, does it slow down, and can two people get the same time?
+
+`tests/together.py` sends a crowd of invented callers, all at once, each making a whole booking with the same doctor. One more
+caller reports an emergency three seconds in. It ran on a throwaway stack with the real local model (`qwen2.5:3b`, one laptop).
+The callers typed; this does not measure many spoken or phone calls at once.
+
+**Plain requests** ("I want to book with Dr Rao"):
+
+| Lines | Callers at once | Booked | Same time given twice | Reply, middle / slowest | Longest wait in line | Emergency reached staff |
+|---|---|---|---|---|---|---|
+| 6 | 12 | 12 | 0 | 0.4 s / 1.1 s | 3.7 s | under 0.2 s |
+| 6 | 20 | 20 | 0 | 0.4 s / 1.1 s | 7.9 s | under 0.2 s |
+| 60 | 40 | 40 | 0 | 1.9 s / 9.3 s | none | 0.2 s |
+
+**Rambling speech** ("Isha from my office recommended Dr Rao, I was hoping you could fit me in"), which the model must read, with
+4 seconds of thinking time between sentences:
+
+| Callers at once | Before: sent to staff unread | After: booked | After: sent to staff unread | After: reply, middle / slowest |
+|---|---|---|---|---|
+| 3 | 2 | 3 | 0 | 0.3 s / 8.6 s |
+| 6 | 1 to 2 | 6 | 0 | 0.4 s / 12.5 s |
+| 8 | 2 | 7 | 1 | 0.4 s / 14.1 s |
+
+These are single runs of each crowd after the change, so read them as a direction, not a guarantee. The before and after runs used
+the same sentences.
+
+What changed:
+
+* A sentence keeps one place in the model queue for everything it needs asked (`model_gate.spoke_at`). Before, its second question
+  went to the back, behind callers who had only just spoken, and ran out of time.
+* The last safety look at a sentence always has a place in the turn's allowance. Before, a harmless sentence with a name in it could
+  use up its three questions and go to staff unread. No safety check was removed or loosened.
+* "Book me with Dr Rao, the first free time" now starts the booking even if that doctor was talked about earlier. It used to repeat
+  the free time for ever.
+
+How it holds together:
+
+* **Lines.** `MAX_ACTIVE_CALLS` conversations at once. The next callers wait in line, hear their place, and can ask to be called back.
+* **Emergencies.** Urgent words are recognised without the model, go to the front, and have `URGENT_RESERVE_LINES` extra lines.
+* **One time, one patient.** The hospital database refuses a second booking for a taken time; the second caller is offered another.
+* **The desk sees it.** Home shows the lines in use, who is waiting and the most at once today (`/api/staff/line`).
+
+The limit is the model: this laptop answers about 1.5 short questions a second. A second model server on the same laptop gave
+nothing (1.0 to 1.3 a second together). To grow, put the model on a machine with a proper graphics card and raise the lines.
+
+Run it again: see the top of `tests/together.py`. It refuses to run on anything but a throwaway stack.
+
+> **Everything below is a historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
 
 The earlier [42 of 60 result](DOCTOR_CHOICE.md) counted calls with the reason **Safety screening unavailable**. Those were HTTP turns on different calls with a one-second model stand-in. There were 25 distinct prompts. A staff request, an urgent page, acknowledgement and a working audio connection remain separate outcomes.
 

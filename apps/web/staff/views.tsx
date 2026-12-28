@@ -49,8 +49,10 @@ export const endedRecently = (items: Handoff[] | null) => unfinished(items).filt
 
 export function EndedReviews() {
   const {handoffs, resolve} = useLive()
-  const gone = unfinished(handoffs).sort(order)
+  // They have hung up, so nobody is holding on: the newest first, where the chance of reaching them is best.
+  const gone = unfinished(handoffs).sort((a, b) => (b.history[0]?.at ?? '').localeCompare(a.history[0]?.at ?? ''))
   const recent = gone.filter(recently), older = gone.filter(item => !recently(item))
+  const hidden = recent.slice(3).filter(item => item.urgency === 'Urgent').length
   const [all, setAll] = useState(false)
   const [busy, setBusy] = useState(false)
   if (!gone.length) return null
@@ -62,7 +64,7 @@ export function EndedReviews() {
     <h3>Calls that ended before staff answered</h3>
     {recent.length > 0 && <>
       <ul>{(all ? recent : recent.slice(0, 3)).map(item => <WriteUp key={item.call} item={item}/>)}</ul>
-      {recent.length > 3 && <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all ' + recent.length}</button>}</>}
+      {recent.length > 3 && <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show ' + (recent.length - 3) + ' more' + (hidden ? ', ' + hidden + ' of them possible emergencies' : '')}</button>}</>}
     {older.length > 0 && <details className="older"><summary>{older.length} from before today</summary>
       <ul>{older.map(item => <WriteUp key={item.call} item={item}/>)}</ul>
       <button className="btn sm" disabled={busy} onClick={() => void closeOlder()}>{busy ? 'Clearing…' : 'Clear all ' + older.length}</button></details>}

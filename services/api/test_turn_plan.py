@@ -38,6 +38,15 @@ class Reading(unittest.TestCase):
         self.assertTrue({"pharmacy", "payment_methods"} <= subjects, goals)
         self.assertTrue(subjects & {"documents", "followup_papers"}, goals)
 
+    def test_the_time_wanted_with_a_booking_is_not_a_question(self):
+        """After the doctor was talked about, this was answered with their next free time again and again, and never booked."""
+        said = {"listed": [1], "listed_names": ["Dr Anil Rao"]}
+        for text in ("please book me with Dr Anil Rao, the first free time", "please book me with Dr Anil Rao, the earliest one",
+                     "डॉ अनिल राव के साथ बुक कर दीजिए, सबसे पहला समय"):
+            self.assertEqual(kinds(text, said)[0], [("book", "appointment")], text)
+        for text in ("book me with Dr Anil Rao, when is he free?", "is he free on Friday, and please book me"):
+            self.assertIn(("availability", "ref"), kinds(text, said)[0], text)
+
     def test_bring_anything_is_a_documents_question(self):
         goals, _ = kinds("Wait, do I need to bring anything?")
         self.assertIn(("info", "documents"), goals)

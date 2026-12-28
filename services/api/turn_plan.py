@@ -1157,6 +1157,10 @@ def read_words(text, catalogue, context):
     if any(g.kind == "directory" and g.subject not in {"dept:?"} for g in goals):
         goals = [g for g in goals if g.subject != "dept:?"]
     goals = drop_all_when_named(goals)
+    if any(g.kind == "book" for g in goals) and "?" not in text \
+            and not any(ASKING.search(surface(part)) for part in re.split(r"[,.;।]", text)):
+        # "book me with Dr Rao, the first free time": when they want to come, not a question about when the doctor is free
+        goals = [g for g in goals if not (g.kind == "availability" and g.subject == "ref")]
     if any(g.kind == "book" for g in goals) and not ASKING.search(surface(text)):
         # "I have a rash on my arm, I want to see a doctor" asks for a visit, not for a list of who works there
         goals = [g for g in goals if not (g.kind == "directory" and g.subject.startswith("dept:"))]

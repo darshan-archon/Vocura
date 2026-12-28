@@ -1537,9 +1537,9 @@ def urgent_screen(db, turn, words, paused, review):
                 and not dialogue_state.snapshot().get("administrative_frame")
                 and (left := orchestrator.unread_part(db, turn.text))):
             alone = screening_text(normalize_turn(left))
-            choice=decision.current.get()
             def residual_screen():
-                token=model_gate.residual_check.set(bool(choice and choice.brief))
+                # The last safety look of a turn. Without it a harmless sentence with a name in it went to staff unread.
+                token=model_gate.residual_check.set(True)
                 try:
                     return booking_intent(alone)
                 finally:
@@ -4416,12 +4416,9 @@ def revoke_session(x_desk_ticket: str = Header()):
 
 @app.get("/api/staff/line", dependencies=[Depends(operator)])
 def line_waiting():
-    """Browser callers waiting for a free line (call_queue.py), and the longest wait so far in seconds."""
+    """Lines in use, callers waiting for a free one (call_queue.py), and the longest wait so far in seconds."""
     with psycopg.connect() as db:
-        waiting, longest = db.execute("""SELECT count(*), coalesce(extract(epoch FROM max(now()-enqueued_at)), 0)::int
-            FROM call_queue WHERE state='waiting' AND heartbeat_at > now() - make_interval(secs => %s)""",
-            (call_queue.HEARTBEAT,)).fetchone()
-    return {"waiting": waiting, "longestSeconds": longest}
+        return call_queue.lines(db)
 
 
 @app.get("/api/staff/active-calls", dependencies=[Depends(operator)])

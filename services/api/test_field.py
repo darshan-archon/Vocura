@@ -1,6 +1,9 @@
 """Read plans, trust boundaries, per-turn evidence and real orchestrator regressions."""
+import contextvars
 import json
 import os
+import threading
+import time
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -41,6 +44,39 @@ class Boundary(TestCase):
             gate.waiting = [(0,0),(0,1)]
             self.assertFalse(gate.acquire(timeout=0))
             self.assertEqual(gate.queued(),2)
+
+    def test_a_caller_half_way_through_goes_before_a_newer_one(self):
+        """Each sentence may ask two or three things. They keep the sentence's place, they do not start again at the back."""
+        gate, order, ready = model_gate.Places(1), [], threading.Barrier(3)
+        gate.acquire()
+
+        def ask(name, spoke, delay):
+            model_gate.spoke_at.set(spoke)
+            ready.wait(5)
+            time.sleep(delay)
+            gate.acquire(timeout=5)
+            order.append(name)
+            gate.release()
+        threads = [threading.Thread(target=contextvars.copy_context().run, args=(ask, *who))
+                   for who in (("newer caller", 20.0, 0), ("older caller, second question", 10.0, .1))]
+        for thread in threads:
+            thread.start()
+        ready.wait(5)
+        deadline = time.monotonic() + 5
+        while gate.queued() < 2 and time.monotonic() < deadline:
+            time.sleep(.01)
+        gate.release()
+        for thread in threads:
+            thread.join(5)
+        self.assertEqual(order, ["older caller, second question", "newer caller"])
+
+    def test_everything_a_turn_asks_has_one_place(self):
+        with model_gate.turn_budget(5):
+            began = model_gate.spoke_at.get()
+            with model_gate.turn_budget(1):
+                self.assertEqual(model_gate.spoke_at.get(), began)
+            self.assertEqual(model_gate.spoke_at.get(), began)
+        self.assertIsNone(model_gate.spoke_at.get())
 
     def test_distinct_relatives(self):
         self.assertEqual(reception_memory.preferences("my older sister prefers mornings and younger sister evenings"),

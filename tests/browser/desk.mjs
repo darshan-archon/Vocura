@@ -81,6 +81,7 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
     {call: callA, language: 'hi-IN', stage: 'Booking confirmation', patient: sunita, brief: {wanted: 'Asking about visiting hours. Wants to book a visit.',
       did: [{text: 'Answered 1 question', kind: 'done'}], now: 'Deciding on Dr Anil Rao, Fri 18 Dec, 9:30 am'}}]))
   await page.route('**/api/staff/desk/link?brief=1', route => json(route, {connected: true, enabled: true, problem: null, demo: true}))
+  await page.route('**/api/staff/line', route => json(route, {lines: 6, reserve: 2, inUse: 6, waiting: 2, urgentWaiting: 0, longestSeconds: 41, mostToday: 6}))
   await page.route('**/api/staff/pager', route => json(route, {configured: true}))
   await page.route('**/api/staff/fast-answers', route => json(route, {ready: 34, used: 120, unsure: 0}))
   await page.route('**/api/staff/desk/day*', route => {
@@ -185,6 +186,12 @@ try {
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.hlist .hcard.urgent')
     await page.locator('.glance').getByText('visit booked', {exact: true}).waitFor()
+    // Many people at once: the lines in use, those kept for emergencies, and who is waiting for one.
+    await page.locator('.lines').getByText('6 of 6 lines in use').waitFor()
+    assert.equal(await page.locator('.line-marks li.on').count(), 6, 'a mark per call')
+    assert.equal(await page.locator('.line-marks li.keep').count(), 2, 'the lines kept for emergencies')
+    await page.locator('.lines').getByText('2 callers waiting for a line, longest 41 sec').waitFor()
+    await page.locator('.lines').getByText('Most at once today: 6').waitFor()
     // Each finished call is one plain line on the home page; the bars nobody could read are gone.
     await page.locator('.latest').getByText('Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am').waitFor()
     assert.equal(await page.locator('.day-strip').count(), 0, 'no bar strips')
@@ -515,6 +522,25 @@ try {
     await page.goto(base + 'staff#live')
     await page.reload()
     await page.getByRole('region', {name: 'Calls that ended before staff answered'}).locator(`[data-call="${gone}"]`).waitFor()
+    await page.close()
+  }
+
+  // Calls that ended: the newest first, because nobody is holding on, and the rest behind one button that says what is there.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    const left = [[18000, 'Urgent'], [14000, 'Urgent'], [9000, 'Routine'], [5000, 'Routine'], [600, 'Routine']].map(([seconds, urgency], i) => ({
+      ...handoffs(null)[1], call: `eeeeeeee-0000-4000-8000-00000000000${i}`, urgency, number: '98******2' + i,
+      brief: {wanted: 'Wanted to move their visit.', did: [], now: null}, history: [{kind: 'requested', at: ago(seconds), detail: {}}]}))
+    await page.route('**/api/staff/handoffs', route => route.fulfill({json: left}))
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    const cards = page.locator('.writeups li[data-call]')
+    await cards.first().waitFor()
+    const order = () => cards.evaluateAll(all => all.map(card => card.dataset.call.slice(-1)).join(''))
+    assert.equal(await order(), '432', 'the newest ended call is on top')
+    if (shots) { await page.setViewportSize({width: 1440, height: 2300}); await page.waitForTimeout(400); await page.screenshot({path: shots + '/home-top.png'}) }
+    await page.getByRole('button', {name: 'Show 2 more, 2 of them possible emergencies'}).click()
+    assert.equal(await order(), '43210')
     await page.close()
   }
 

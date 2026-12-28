@@ -142,6 +142,26 @@ def check(db, call):
     return {"waiting": True, **place(db, call)}
 
 
+def lines(db):
+    """The phone lines as the desk shows them: how many are in use, who waits for one, and the most at once today.
+
+    A call the caller never closed counts until its limit, so a lost connection does not hold a line in the picture."""
+    waiting_now, urgent, longest = db.execute("""SELECT count(*), count(*) FILTER (WHERE priority=0),
+            coalesce(extract(epoch FROM max(now()-enqueued_at)), 0)::int
+        FROM call_queue WHERE state='waiting' AND heartbeat_at > now() - make_interval(secs => %s)""",
+        (HEARTBEAT_PHONE,)).fetchone()
+    most = db.execute("""WITH talk AS (
+            SELECT opened_at AS began, CASE WHEN closed_at IS NOT NULL THEN least(closed_at, opened_at + interval '2 hours')
+                WHEN call_live(c) THEN now() ELSE opened_at + interval '15 minutes' END AS ended
+            FROM calls c WHERE opened_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+              AND NOT EXISTS (SELECT 1 FROM call_queue q WHERE q.call_id=c.id AND q.admitted_at IS NULL)),
+        steps AS (SELECT began AS at, 1 AS change FROM talk UNION ALL SELECT ended, -1 FROM talk WHERE ended <= now())
+        SELECT coalesce(max(together), 0) FROM (SELECT sum(change) OVER (ORDER BY at, change) AS together FROM steps) s""").fetchone()[0]
+    in_use = busy(db)[0]
+    return {"lines": limits()[0], "reserve": urgent_reserve(), "inUse": in_use, "waiting": waiting_now,
+            "urgentWaiting": urgent, "longestSeconds": longest, "mostToday": max(int(most), in_use)}
+
+
 def stats(db):
     """For /internal/metrics: who is waiting now, and how long admitted callers waited in the last hour."""
     row = db.execute("""SELECT count(*) FILTER (WHERE state='waiting'),

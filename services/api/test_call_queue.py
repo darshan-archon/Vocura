@@ -2,6 +2,7 @@
 import os
 from unittest.mock import patch
 
+import call_queue
 import calls
 from test_escalation import ReceptionApiCase
 
@@ -164,12 +165,24 @@ class CallQueueTests(ReceptionApiCase):
                                  ([gone["call"], slow["call"]],)).fetchone()[0]
         self.assertEqual(closed, 2)
 
+    def test_the_most_at_once_counts_calls_that_overlapped(self):
+        """Two that overlapped and one after them is two at once, and a lost connection stops counting."""
+        self.db.execute("UPDATE calls SET opened_at=now()-interval '2 days', closed_at=now()-interval '2 days'")
+        start = "date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'"
+        span = f"least(now() - {start}, interval '1 hour')"
+        for begin, end in ((.1, .3), (.2, .4), (.5, .6)):
+            self.db.execute(f"""INSERT INTO calls(id, opened_at, closed_at)
+                VALUES (gen_random_uuid(), {start} + {span} * %s, {start} + {span} * %s)""", (begin, end))
+        seen = call_queue.lines(self.db)
+        self.assertEqual((seen["mostToday"], seen["inUse"]), (2, 0))
+
     def test_leaving_the_line_and_what_staff_see(self):
         self.dial()
         waiting, leaving = self.dial().json(), self.dial().json()
         self.end(leaving)
         self.assertEqual(self.ask(waiting)["position"], 1)
         line = self.client.get("/api/staff/line", auth=(os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"]))
-        self.assertEqual(line.json()["waiting"], 1)
+        self.assertEqual({key: line.json()[key] for key in ("waiting", "urgentWaiting", "lines", "reserve", "inUse")},
+                         {"waiting": 1, "urgentWaiting": 0, "lines": 1, "reserve": 2, "inUse": 1})
         shown = {row["call"] for row in calls.history(self.db)}
         self.assertNotIn(leaving["call"], shown)  # never reached reception: not a call on the Calls page

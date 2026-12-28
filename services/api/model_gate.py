@@ -8,8 +8,10 @@ a limit, a burst of callers queues inside Ollama and every reply waits on all th
     while successful completions keep freeing places. A stalled model gets no extra queue time.
     Each inference has MODEL_TIMEOUT_SECONDS (default 8) or the remaining turn budget, whichever is shorter.
   * Priority. When requests wait, the safety screen (SCREEN: is this urgent or clinical?) is served before a hospital
-    guide lookup (GUIDE: which approved passage answers this?), then first come, first served. Under load the screen
-    keeps its place; a guide question that cannot get one in time is answered "I could not verify that" instead.
+    guide lookup (GUIDE: which approved passage answers this?), then the caller who spoke first. A sentence can need two
+    or three questions: each keeps the place of the sentence, so a caller who is half way is finished before a newer one
+    starts, instead of running out of time behind them. Under load the screen keeps its place;
+    a guide question that cannot get one in time is answered "I could not verify that" instead.
   * Turn budget. One caller turn may ask the model more than once (screen, then guide). `turn_budget()` caps the total
     (MODEL_TURN_SECONDS, default 14 including dispatch), so a caller is never left in silence for two full timeouts.
   * Breaker. After MODEL_BREAKER_FAILURES (default 3) failures in a row (refused, timed out, 429, 5xx), the model is treated as
@@ -125,7 +127,7 @@ class Places:
     def __init__(self, size):
         self.size, self.used = size, 0
         self.limit = max(1, int(os.getenv("MODEL_QUEUE_LIMIT", "16")))
-        self.waiting = []  # heap of (priority, ticket)
+        self.waiting = []  # heap of (priority, when this caller's turn began, ticket)
         self.tickets = itertools.count()
         self.cond = threading.Condition()
         self.last_success = 0.0
@@ -150,7 +152,7 @@ class Places:
             # Optional phrasing may use idle capacity, never queue behind other callers or take the last place a
             # safety screen could need. Work done ahead of time does not count: it gives way.
             busy = self.used - len(self.jobs)
-            if priority == DRAFT and (busy >= max(1, self.size - 1) or any(p < AHEAD for p, _ in self.waiting)):
+            if priority == DRAFT and (busy >= max(1, self.size - 1) or any(w[0] < AHEAD for w in self.waiting)):
                 return False
             if work is None and self.used >= self.size and self.jobs:
                 self.jobs.pop(0).stop = True
@@ -159,9 +161,9 @@ class Places:
             limit = self.limit if priority == SCREEN else max(1, self.limit - 1)
             if len(self.waiting) >= limit:
                 return False
-            mine = (priority, next(self.tickets))
-            heapq.heappush(self.waiting, mine)
             began = time.monotonic()
+            mine = (priority, spoke_at.get() or began, next(self.tickets))
+            heapq.heappush(self.waiting, mine)
             deadline = None if timeout is None else began + timeout
             try:
                 while not (self.used < self.size and self.waiting[0] == mine):
@@ -251,6 +253,7 @@ class Breaker:
 PLACES = Places(max(1, int(os.environ.get("MODEL_CONCURRENCY", "1"))))
 BREAKER = Breaker()
 deadline = contextvars.ContextVar("model_deadline", default=None)
+spoke_at = contextvars.ContextVar("model_turn_began", default=None)  # the place in the queue of everything one turn asks
 _stats_lock = threading.Lock()
 STATS = {"shared": 0, "requests": 0, "answered": 0, "busy": 0, "failed": 0, "fast_failed": 0}
 WAITS = deque(maxlen=500)  # seconds each recent request waited for a place
@@ -274,9 +277,11 @@ def count_shared():
 def turn_budget(seconds=None):
     """All model requests inside share one time budget (one caller turn)."""
     token = deadline.set(time.monotonic() + (TURN_SECONDS if seconds is None else seconds))
+    place = spoke_at.set(spoke_at.get() or time.monotonic())
     try:
         yield
     finally:
+        spoke_at.reset(place)
         deadline.reset(token)
 
 
@@ -406,7 +411,7 @@ def chat(body, verify=True, priority=SCREEN):
         timeout = TIMEOUT if left is None else min(TIMEOUT, left)
         started = time.monotonic()
         if (budget := allowance.get()) is not None:
-            if residual_check.get() and work is None and not PLACES.queued():
+            if residual_check.get() and work is None:       # whoever else is waiting: this caller's words must be read too
                 budget.reserve(screen_request,residual=True)
             else:
                 budget.reserve(screen_request)

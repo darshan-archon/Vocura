@@ -26,9 +26,8 @@ export default function Live({desk, checkins, refreshCheckins, urgent, urgentCou
   const today = usePoll<DayBook>(connected ? '/api/staff/desk/day' : null, 20000)
   const next = usePoll<DayBook>(connected ? '/api/staff/desk/day?day=' + shiftDay(todayIST(), 1) : null, 60000)
   const phone = usePoll<History>('/api/staff/calls?day=' + todayIST(), 15000)
-  const line = usePoll<{waiting: number, longestSeconds: number}>('/api/staff/line', 5000)
+  const line = usePoll<Line>('/api/staff/line', 5000)
   const back = usePoll<CallbackRequest[]>('/api/staff/callbacks', 5000)
-  const inLine = line.data?.waiting ?? 0
   // The queue and the media list arrive independently. A handoff wins even if
   // the media list still says the automated receptionist is talking.
   const active = (handoffs ?? []).filter(item => !item.ended)
@@ -61,9 +60,10 @@ export default function Live({desk, checkins, refreshCheckins, urgent, urgentCou
     target?.focus({preventScroll:true})
   }
   return <div className="view live-view">
-    <header className="view-head shift-head">
-      <div><h1>{hello()}, {personName(user.username)}</h1><p className={'lede' + (waiting ? ' is-waiting' : '')}>{sentence}</p></div>
-      {urgent && (urgent === hiddenUrgent || urgentCount > 1) && <button className="btn danger" onClick={showUrgent}><Icon name="alert"/>{some(urgentCount, 'urgent caller')}: show</button>}
+    <header className="home-hero">
+      <div className="hero-say"><h1>{hello()}, {personName(user.username)}</h1><p className="lede">{sentence}</p>
+        {urgent && (urgent === hiddenUrgent || urgentCount > 1) && <button className="btn danger" onClick={showUrgent}><Icon name="alert"/>{some(urgentCount, 'urgent caller')}: show</button>}</div>
+      {line.data?.lines ? <Lines line={line.data}/> : null}
     </header>
 
     <Glance calls={phone.data?.today ?? null} book={today.data}/>
@@ -81,7 +81,6 @@ export default function Live({desk, checkins, refreshCheckins, urgent, urgentCou
       </div>
       <div className="col">
         <Panel title="On the phone now" count={callsUnavailable ? null : other?.length || null}>
-          {inLine > 0 && <p className="line-wait" role="status"><Icon name="clock"/>{inLine} waiting for a free line, longest {Math.max(1, Math.round((line.data?.longestSeconds ?? 0) / 60))} min</p>}
           <CallList calls={other} withStaff={active.length}/>
         </Panel>
         <Panel title="Latest calls" aside={<a href="#calls">See all calls</a>}>
@@ -95,6 +94,21 @@ export default function Live({desk, checkins, refreshCheckins, urgent, urgentCou
   </div>
 }
 
+type Line = {lines: number, reserve: number, inUse: number, waiting: number, urgentWaiting: number, longestSeconds: number, mostToday: number}
+
+// How many people the receptionist is talking to at this moment, one mark per phone line. The extra lines are only for emergencies.
+function Lines({line}: {line: Line}) {
+  const {lines, reserve, inUse, waiting, longestSeconds, mostToday} = line
+  const wait = longestSeconds < 60 ? longestSeconds + ' sec' : Math.round(longestSeconds / 60) + ' min'
+  return <section className={'lines' + (inUse >= lines ? ' is-full' : '')} aria-label="Phone lines">
+    <p className="lines-now"><b className="num">{inUse}</b> of {lines} lines in use</p>
+    {lines + reserve <= 16 && <ul className="line-marks" aria-hidden="true">{Array.from({length: lines + reserve}, (_, i) =>
+      <li key={i} className={(i < inUse ? 'on' : '') + (i >= lines ? ' keep' : '')}>{i < inUse ? <><i/><i/><i/></> : <Icon name={i >= lines ? 'alert' : 'phone'}/>}</li>)}</ul>}
+    <p className="lines-wait" role="status">{waiting ? some(waiting, 'caller') + ' waiting for a line, longest ' + wait : 'Nobody is waiting for a line'}</p>
+    <p className="lines-more">{reserve > 0 && some(reserve, 'more line') + ' kept for emergencies. '}Most at once today: {mostToday}</p>
+  </section>
+}
+
 type Totals = {calls: number, byVocura: number, booked: number, toStaff: number}
 type History = {calls: CallItem[], today: Totals | null}
 
@@ -105,7 +119,7 @@ function Glance({calls, book}: {calls: Totals | null, book: DayBook | null}) {
     ['calls', 'phone', 'blue', calls && calls.calls, calls?.calls === 1 ? 'call today' : 'calls today', calls ? calls.toStaff + ' passed to a person' : ''],
     ['calls', 'cal', 'green', calls && calls.booked, calls?.booked === 1 ? 'visit booked' : 'visits booked', 'by phone, today'],
     ...(book ? [['appointments', 'people', 'plum', day.booked, day.booked === 1 ? 'patient today' : 'patients today', day.seen + ' seen, ' + day.arrived + ' waiting'],
-      ['appointments', 'clock', 'amber', day.open, day.open === 1 ? 'free time left' : 'free times left', 'with any doctor, today']] as [string, IconName, string, number, string, string][] : []),
+      ['appointments', 'clock', 'amber', day.open, day.open === 1 ? 'free time left' : 'free times left', 'any doctor, today']] as [string, IconName, string, number, string, string][] : []),
   ]
   return <ul className="glance">{items.map(([to, icon, tone, n, label, more]) => <li key={label}><a href={'#' + to} className={'g-' + tone}>
     <span className="glance-icon" aria-hidden="true"><Icon name={icon}/></span>
