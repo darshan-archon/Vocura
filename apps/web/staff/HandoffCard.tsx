@@ -105,6 +105,7 @@ export default function HandoffCard({item, compact, phones = null, record}: {ite
       <div className="hcard-known"><CallBrief brief={item.brief} now={false}/>
         {said.length > 0 ? <ol className="hcard-said" aria-label="What they last said">{said.map((line, i) => <li key={i} lang={script(line)}>“{line}”</li>)}</ol>
           : urgent && <p>Nothing they said could be shown. Ask the caller directly.</p>}</div>
+      {item.number && !item.ended && <p className="hcard-number"><Icon name="phone"/>Number <span className="num">{item.number.slice(0, 2)}•• ••{item.number.slice(-2)}</span> is saved in case the line drops</p>}
       {acceptable && <div className="hcard-acts">
         <button className={'btn ' + (urgent ? 'danger lg' : 'primary')} disabled={busy} onClick={() => void accept(item.call)}><Icon name="phone"/>Accept and talk</button>
         {busy && <span className="muted">{joining === item.call ? 'Connecting to caller…' : 'You are on another call. Ask another desk to answer.'}</span>}

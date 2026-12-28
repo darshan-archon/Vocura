@@ -62,7 +62,7 @@ function CallbackRow({item, done}: {item: CallbackRequest, done: () => void}) {
       {!item.phone ? <button className="btn sm" disabled={busy} onClick={() => void run('attempts', {result: 'read', note: ''})}><Icon name="check"/>Mark as read</button>
         : !item.owner ? !item.canMessage && <button className="btn sm" disabled={busy} onClick={() => void run('claim')}><Icon name="phone"/>I'll call back</button>
         : mine ? <>
-          {item.phone && <a className={'btn sm' + (item.canMessage && !answers.length ? '' : ' primary')} href={'tel:' + item.phone}><Icon name="phone"/>Call</a>}
+          {item.phone && <a className={'btn sm' + (item.canMessage && !answers.length ? '' : ' primary')} href={'tel:+91' + item.phone.slice(-10)}><Icon name="phone"/>Call</a>}
           {RESULTS.map(([result, label]) => <button key={result} className="btn sm" disabled={busy} onClick={() => void run('attempts', {result, note: ''})}>{label}</button>)}
         </> : null}
       {item.call && <button className="linkish" onClick={() => setTimeline(item.call!)}>Read the call</button>}

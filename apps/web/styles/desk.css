@@ -438,3 +438,8 @@
 .link-band a { color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .link-band.hot { background: var(--sindoor-wash); color: var(--sindoor-ink); }
 @media (max-width: 900px) { .fu-list li { grid-template-columns: minmax(0, 1fr); } .fu-acts { justify-content: flex-start; } }
+
+/* a caller’s number, kept for a call back */
+.hcard-number, p.ring-back { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: var(--t-sm); }
+.hcard-number svg.i, p.ring-back svg.i { flex: none; width: 16px; height: 16px; }
+.ring-back { margin-bottom: 16px; }

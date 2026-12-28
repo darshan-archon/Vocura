@@ -10,7 +10,7 @@ import type {Desk} from './Console'
 type Kind = 'reminder' | 'after-visit' | 'missed-visit'
 type Message = {id: number, kind: Kind, reference: string, patient: number, name: string, mrn: string, language: string, visitAt: string,
   doctor: string, department: string, body: string, status: 'waiting' | 'sent' | 'skipped' | 'expired', dueAt?: string,
-  decidedBy: string | null, decidedAt: string | null, problem: string | null}
+  decidedBy: string | null, decidedAt: string | null, problem: string | null, onWhatsapp?: boolean}
 type Rule = {kind: Kind, paused: boolean, changedBy: string | null, changedAt: string | null}
 
 const KIND: Record<Kind, {title: string, when: string}> = {
@@ -22,19 +22,20 @@ const KINDS = Object.keys(KIND) as Kind[]
 const when = (at: string) => slotDate(at) === todayIST() ? 'Today, ' + slotTime(at) : slotFull(at)
 
 type Tab = 'due' | 'sent'
-export default function Messages({desk}: {desk: Desk}) {
+export default function Messages({desk, whatsapp}: {desk: Desk, whatsapp: boolean}) {
   const [tab, setTab] = useState<Tab>('due')
   if (desk.link && !desk.link.connected) return <VisitDesk/>
   return <div className="view messages-view">
-    <header className="view-head"><div><h1>Messages</h1><p className="lede">Reminders and follow-ups go out by themselves. In this demo they are recorded, not sent to a real phone.</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Choose which messages go out</a></header>
+    <header className="view-head"><div><h1>Messages</h1><p className="lede">{whatsapp ? 'Messages go out by themselves. Patients linked on WhatsApp get them there; for everyone else this demo only records them.'
+      : 'Reminders and follow-ups go out by themselves. In this demo they are recorded, not sent to a real phone.'}</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Choose which messages go out</a></header>
     <DeskTabs<Tab> label="Messages" items={[['due', 'Going out'], ['sent', 'Sent']]} selected={tab} onSelect={setTab}/>
     <div id="desk-tab-content" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0}>
-      {tab === 'due' ? <Due/> : <Sent/>}
+      {tab === 'due' ? <Due whatsapp={whatsapp}/> : <Sent/>}
     </div>
   </div>
 }
 
-function Due() {
+function Due({whatsapp}: {whatsapp: boolean}) {
   const due = usePoll<Message[]>('/api/staff/outreach?view=due', 10000)
   const rules = usePoll<Rule[]>('/api/staff/outreach/rules', 15000).data
   const paused = new Set((rules ?? []).filter(r => r.paused).map(r => r.kind))
@@ -45,16 +46,16 @@ function Due() {
       : !list.length ? <Empty icon="check" title="Nothing waiting to go out">Reminders line up here the day before a visit.</Empty>
       : <section className="panel flush"><table className="table msg-table">
         <thead><tr><th scope="col">Goes out</th><th scope="col">Patient</th><th scope="col">Message</th><th scope="col">Visit</th><th scope="col"><span className="sr">Actions</span></th></tr></thead>
-        <tbody>{list.map(m => <DueRow key={m.id} item={m} paused={paused.has(m.kind)}/>)}</tbody>
+        <tbody>{list.map(m => <DueRow key={m.id} item={m} paused={paused.has(m.kind)} whatsapp={whatsapp && Boolean(m.onWhatsapp)}/>)}</tbody>
       </table></section>}
   </>
 }
 
-function DueRow({item, paused}: {item: Message, paused: boolean}) {
+function DueRow({item, paused, whatsapp}: {item: Message, paused: boolean, whatsapp: boolean}) {
   const [open, setOpen] = useState(false)
   return <>
     <tr className={open ? 'open' : ''}>
-      <td className="num">{paused ? <span className="tag wait">Paused in Settings</span> : item.dueAt ? <><b>{when(item.dueAt)}</b><small className="sub">Goes out by itself</small></> : ''}</td>
+      <td className="num">{paused ? <span className="tag wait">Paused in Settings</span> : item.dueAt ? <><b>{when(item.dueAt)}</b><small className="sub">Goes out by itself{whatsapp ? ', on WhatsApp' : ''}</small></> : ''}</td>
       <td><Person who={{name: item.name, mrn: item.mrn}}/></td>
       <td>{KIND[item.kind].title}<small className="sub"><Lang code={item.language}/></small></td>
       <td><span className="num">{slotFull(item.visitAt)}</span><small className="sub">{item.doctor}, {item.department}</small></td>
@@ -74,7 +75,7 @@ function Sent() {
   return <section className="panel">
     {sms.error ? <p className="notice warn"><Icon name="alert"/>{sms.error}</p> : sms.data === null ? <p className="muted">Loading…</p>
       : sms.data.length ? <ul className="smslog">{sms.data.map(m => <li key={m.id}>
-        <div className="smslog-top">{m.patient ? <Person who={m.patient}/> : <span className="muted">Patient</span>}<span className="tag noDot">{SMS_KIND[m.kind] ?? m.kind}</span><time className="muted">{stamp(m.at)}</time></div>
+        <div className="smslog-top">{m.patient ? <Person who={m.patient}/> : <span className="muted">Patient</span>}<span className="tag noDot">{SMS_KIND[m.kind] ?? m.kind}</span>{m.whatsapp && <span className="tag live noDot"><Icon name="check"/>Sent on WhatsApp</span>}<time className="muted">{stamp(m.at)}</time></div>
         <p className="sms small">{m.body}</p></li>)}</ul>
       : <Empty icon="send" title="Nothing sent yet"/>}
   </section>

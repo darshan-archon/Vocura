@@ -611,9 +611,9 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
         if not clinic:
             raise HTTPException(422,"Unknown clinic")
         intake.clinic = clinic[0]
-        db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language,channel)
-            VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s,%s)""",
-            (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language,intake.channel))
+        db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language,channel,line_number)
+            VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language,intake.channel,callbacks.line_digits(intake.caller)))
         if admission:
             db.execute("UPDATE calls SET admission_digest=%s,admission_body=%s,browser_seen=now() WHERE id=%s",
                        (admission,payload,call))
@@ -4315,7 +4315,7 @@ def call_timeline(call: UUID, user=Depends(operator)):
 
 
 def callback_numbers(ids):
-    """The number each caller gave, middle hidden, so staff know whether they can be rung."""
+    """The number to ring each caller on, middle hidden, so staff know whether they can be rung."""
     with psycopg.connect() as db:
         found = {call: callbacks.number_for(db, call) for call in ids}
     return {call: phone[:2] + "******" + phone[-2:] for call, phone in found.items() if phone}
@@ -4341,9 +4341,32 @@ def call_history(day: date | None = None, page: int = 1, user=Depends(operator))
 def call_transcript(call: UUID, user=Depends(operator)):
     with psycopg.connect() as db:
         body = calls.transcript(db, call)
-    if body is None:
-        raise HTTPException(404)
+        if body is None:
+            raise HTTPException(404)
+        # Offered once the call is over, unless the home page already has a card for this caller.
+        number = callbacks.number_for(db, call) if body["endedAt"] and not on_the_list(db, call) else None
+    body["number"] = number and number[:2] + "******" + number[-2:]
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
+def on_the_list(db, call):
+    """Whether this caller already waits on the home page, for staff to answer or to ring back."""
+    return bool(db.execute("""SELECT 1 FROM handoffs WHERE call_id=%s AND resolved_at IS NULL UNION ALL
+        SELECT 1 FROM callback_requests WHERE call_id=%s AND state IN ('queued','assigned','attempted')""", (call, call)).fetchone())
+
+
+@app.post("/api/staff/calls/{call}/callback")
+def ring_back(call: UUID, user=Depends(operator)):
+    """Staff will ring this caller of an earlier call: it goes on the call-back list as theirs."""
+    with psycopg.connect() as db:
+        row = db.execute("SELECT closed_at IS NOT NULL FROM calls WHERE id=%s FOR UPDATE", (call,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        if not row[0]:
+            raise HTTPException(409, "They are still on the line")
+        if on_the_list(db, call):
+            raise HTTPException(409, "This caller is already on the home page")
+        return {"id": callbacks.promise(db, call, user["username"])}
 
 
 @app.get("/api/staff/fast-answers")
@@ -4783,7 +4806,7 @@ async def handoffs(request: Request, user=Depends(operator)):
     who = await asyncio.to_thread(callers.names, [item["call"] for item in result])
     said = await asyncio.to_thread(recent_lines, [item["call"] for item in result])
     brief = await asyncio.to_thread(call_summary.briefs, [item["call"] for item in result])
-    numbers = await asyncio.to_thread(callback_numbers, [item["call"] for item in result if item["ended"]])
+    numbers = await asyncio.to_thread(callback_numbers, [item["call"] for item in result])
     for item in result:
         item["number"] = numbers.get(item["call"])
         item["canMessage"] = item["ended"] and whatsapp.ready()

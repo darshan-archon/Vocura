@@ -578,6 +578,7 @@ Sure. | ज़रूर।
 What mobile number should they call you on? | वे आपको किस मोबाइल नंबर पर फ़ोन करें?
 Sorry, I need all ten digits. | माफ़ कीजिए, मुझे पूरे दस अंक चाहिए।
 I have passed it on to our staff. | मैंने यह बात हमारे स्टाफ़ तक पहुँचा दी है।
+I have passed it on, and our staff will call you on the number you are calling from. | मैंने यह बात पहुँचा दी है। आप जिस नंबर से बात कर रहे हैं, हमारा स्टाफ़ उसी पर फ़ोन करेगा।
 I have passed it on, and our staff will call you on that number. | मैंने यह बात पहुँचा दी है। हमारा स्टाफ़ आपको इसी नंबर पर फ़ोन करेगा।
 That's fine. | कोई बात नहीं।
 I have passed on what you told me, without a number. | मैंने आपकी बात बिना नंबर के आगे पहुँचा दी है।

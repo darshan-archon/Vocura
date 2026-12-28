@@ -122,6 +122,9 @@ def answer(db, turn, words, ctx, language):
         if prior.get("pass_on") == NOTE:
             leave(db, turn.call_id, language)
             return done("Thank you. I have passed it on to our staff." + MORE)
+        if line := callbacks.line_number(db, turn.call_id):     # a phone caller: we know the number, and they can still give another
+            leave(db, turn.call_id, language, line)
+            return done("Sure. I have passed it on, and our staff will call you on the number you are calling from." + MORE, "pass_on_done")
         return done("Sure. " + ASK_NUMBER, "pass_on_number")
     asked_twice = prior.get("pass_on") == "again"
     if refused or asked_twice or hospital_desk.NO_PHONE.search(words):

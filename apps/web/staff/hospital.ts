@@ -7,7 +7,7 @@ export type Slot = {id: number, starts: string, status: 'open' | 'booked' | 'blo
 export type Doctor = {id: number, code: string, name: string, room: string, department: string, department_code: string, slots: Slot[]}
 export type DayBook = {day: string, now: string, doctors: Doctor[]}
 export type Today = {booked_by_voice: number, booked_at_desk: number, registered_by_voice: number, messages_by_voice: number}
-export type Sms = {id: number, at: string, kind: string, body: string, source: string, patient: Card | null}
+export type Sms = {id: number, at: string, kind: string, body: string, source: string, patient: Card | null, whatsapp?: boolean}
 export type FrontDesk = {id: number, at: string, actor: string, action: string, detail: string, words: string, patient: Card | null}
 
 // What each state of a booked slot means at the desk, in the words the front office uses.

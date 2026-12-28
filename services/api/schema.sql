@@ -377,6 +377,9 @@ ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_by text REFERENCES staff_a
 ALTER TABLE followups ADD COLUMN IF NOT EXISTS closed_at timestamptz;
 
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'web' CHECK(channel IN ('web','phone'));
+-- The number a phone caller rang from, as the phone network gave it: ten digits, kept for a day so that staff can ring back
+-- a caller who was cut off (callbacks.number_for, retention.py). It says nothing about who the patient is.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS line_number text;
 
 CREATE TABLE IF NOT EXISTS call_events (
     seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1007,6 +1010,10 @@ CREATE TABLE IF NOT EXISTS whatsapp_follows (
     checked_at timestamptz NOT NULL DEFAULT '-infinity', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (phone, his_patient)
 );
 -- Calls already looked at for that, and numbers that sent STOP (a digest, never the number).
+-- Messages of the desk that also went out on WhatsApp (visit_messages.py): 'sent' or why not, and when news of a visit was told.
+ALTER TABLE outreach ADD COLUMN IF NOT EXISTS whatsapp text;
+CREATE TABLE IF NOT EXISTS whatsapp_told (patient bigint NOT NULL, at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS whatsapp_told_patient ON whatsapp_told (patient, at);
 CREATE TABLE IF NOT EXISTS whatsapp_calls (call_id uuid PRIMARY KEY REFERENCES calls ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS whatsapp_quiet (who text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
 -- How a patient feels after a visit, asked on WhatsApp (checkins.py). `state` is what is known, `needs` why staff should look,

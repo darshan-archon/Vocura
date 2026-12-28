@@ -20,6 +20,7 @@ import hospital_link
 import outreach
 import pager
 import permission
+import visit_messages
 
 # What hospital staff did in their own system, in the desk's words.
 HOSPITAL_ACTIONS = {"book": "Booked", "register": "Registered", "cancel": "Cancelled", "arrive": "Checked in",
@@ -72,7 +73,9 @@ def mount(app: FastAPI, operator):
 
     @app.get("/api/staff/desk/messages")
     def messages(patient: int | None = None, user=Depends(operator)):
-        return hospital(lambda: hospital_link.read("/messages", patient=patient, limit=80))
+        found = hospital(lambda: hospital_link.read("/messages", patient=patient, limit=80))
+        with psycopg.connect() as db:
+            return visit_messages.mark(db, found)
 
     @app.get("/api/staff/desk/activity")
     def hospital_activity(user=Depends(operator)):

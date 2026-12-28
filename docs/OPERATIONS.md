@@ -177,6 +177,10 @@ These are on by default. Each is covered by tests; none is a measured capacity f
   staff at once (the same handoff as urgent words on a call) and the receptionist opens by saying the hospital staff
   have been alerted to join, to stay on the line, and to dial 112 now in an emergency. Waiting is never described as
   a promise of medical help.
+- **A phone caller's number is saved when the call starts**, from the phone network, so a caller who is cut off can be rung
+  even if they never gave a number. Staff see it with the middle hidden on the live card, on the card of a call that ended
+  early, and as **Call back** in the details of any finished call. It is deleted a day after the call. A withheld or foreign
+  number is not saved. It is only a number to ring: it never identifies the patient.
 - **Call-back requests** (`/api/staff/callbacks`). A waiting caller can leave a mobile number instead of waiting; staff
   can also add one. Each request has one owner at a time and moves queued → assigned → attempted → completed,
   unreachable or cancelled. Only "reached" completes it; a note never does. No answer, busy or a left message counts

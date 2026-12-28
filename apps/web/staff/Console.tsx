@@ -244,7 +244,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       {view.id === 'departments' && <Departments key={query.toString()} desk={desk} query={query}/>}
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
       {view.id === 'followups' && <Followups desk={desk} list={checkins.data} error={checkins.error} refresh={checkins.refresh}/>}
-      {view.id === 'messages' && <Messages desk={desk}/>}
+      {view.id === 'messages' && <Messages desk={desk} whatsapp={Boolean(checkins.data?.ready)}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}
       </Safe>
     </main>

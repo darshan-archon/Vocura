@@ -52,6 +52,7 @@ import leader
 import limits
 import redact
 import routing
+import visit_messages
 
 GRAPH = "https://graph.facebook.com/v24.0/"
 SANDBOX = "https://waba-sandbox.360dialog.io/v1/"
@@ -1032,6 +1033,8 @@ def tell_next():
             db.execute("INSERT INTO whatsapp_people(phone,language) VALUES (%s,%s) ON CONFLICT DO NOTHING", (phone, lang))    # so that a reply is heard
         news = numbered(db, phone, news, lang, fresh=False) if news else news
         taken = all([send(phone, one) for one in news])
+        if taken and news:
+            db.execute("INSERT INTO whatsapp_told(patient) VALUES (%s)", (patient,))     # for the desk's Messages page
         if taken or tries >= 2:
             told(db, phone, visits, patient if outside else None)
             db.execute(f"UPDATE {table} SET cursor=%s, told=told||%s WHERE phone=%s AND his_patient=%s", (cursor, Jsonb(marks), phone, patient))
@@ -1075,7 +1078,7 @@ async def worker():
     while True:
         busy = False
         try:
-            busy = await asyncio.to_thread(after_call) or await asyncio.to_thread(tell_next) or await asyncio.to_thread(checkins.step)
+            busy = await asyncio.to_thread(after_call) or await asyncio.to_thread(tell_next) or await asyncio.to_thread(checkins.step) or await asyncio.to_thread(visit_messages.step)
             if not busy:
                 await asyncio.to_thread(offer_next)
             leader.passed(worker)

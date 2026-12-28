@@ -58,6 +58,65 @@ class CallbackTests(ReceptionApiCase):
         self.assertIn("called them back", story()["did"][-1]["text"])
         self.assertFalse(story()["next"]["todo"])
 
+    def dial(self, caller):
+        """A call over the phone line, as the bridge reports it."""
+        answer = self.client.post("/api/calls", headers={"X-Service-Token": os.environ["SERVICE_TOKEN"]},
+                                  json={"channel": "phone", "language": "en-IN", "caller": caller})
+        self.assertEqual(answer.status_code, 200, answer.text)
+        self.call = answer.json()["call"]
+        return lambda: self.client.post(f"/api/calls/{self.call}/end", json={"secret": answer.json()["close_secret"]}).raise_for_status()
+
+    def card(self):
+        return next(h for h in self.client.get("/api/staff/handoffs", auth=self.desk).json() if h["call"] == self.call)
+
+    def test_an_urgent_phone_caller_who_is_cut_off_can_be_rung_though_they_gave_no_number(self):
+        hang_up = self.dial("+919876500047")
+        self.turn("I have severe chest pain and cannot breathe")
+        self.assertEqual((self.card()["urgency"], self.card()["number"]), ("Urgent", "98******47"))       # while they are on the line
+        hang_up()
+        self.assertEqual((self.card()["ended"], self.card()["number"]), (True, "98******47"))
+        self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.desk,
+                         json={"note": "Calling them back", "call_back": True}).raise_for_status()
+        row = next(i for i in self.client.get("/api/staff/callbacks", auth=self.desk).json() if i["call"] == self.call)
+        self.assertEqual((row["phone"], row["urgent"], row["owner"]), ("9876500047", True, self.desk[0]))
+        said = str(self.db.execute("SELECT array_agg(data::text) FROM call_events WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertNotIn("9876500047", said)
+
+    def test_the_number_they_ring_from_comes_before_one_they_said_and_only_the_phone_line_may_give_it(self):
+        self.db.execute("INSERT INTO hospital_sessions(call_id, stage, purpose, phone) VALUES (%s,'done','book','9876500021')", (self.call,))
+        self.assertEqual(callbacks.number_for(self.db, self.call), "9876500021")
+        self.db.execute("UPDATE calls SET line_number='9876500047' WHERE id=%s", (self.call,))
+        self.assertEqual(callbacks.number_for(self.db, self.call), "9876500047")
+        self.assertEqual(self.client.post("/api/calls", json={"caller": "9876500047"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/calls", json={"channel": "phone", "caller": "9876500047"}).status_code, 403)
+
+    def test_what_the_phone_network_sends_as_a_number(self):
+        for given, kept in (("+919876500047", "9876500047"), ("09876500047", "9876500047"), ("02227500047", "2227500047"),
+                            ("anonymous", None), ("", None), ("+14155550147", None), ("1800123456", None)):
+            self.assertEqual(callbacks.line_digits(given), kept, given)
+
+    def test_a_landline_and_any_finished_call_can_be_rung_back_once(self):
+        hang_up = self.dial("02227500047")
+        path = f"/api/staff/calls/{self.call}/callback"
+        self.assertEqual(self.client.post(path, auth=self.desk).status_code, 409)          # still talking
+        read = lambda: self.client.get(f"/api/staff/calls/{self.call}/transcript", auth=self.desk).json()["number"]
+        self.assertIsNone(read())
+        hang_up()
+        self.assertEqual(read(), "22******47")
+        self.assertEqual(self.client.post(path).status_code, 401)
+        self.client.post(path, auth=self.desk).raise_for_status()
+        self.assertEqual(self.client.post(path, auth=self.other).status_code, 409)
+        self.assertIsNone(read())
+        row = next(i for i in self.client.get("/api/staff/callbacks", auth=self.desk).json() if i["call"] == self.call)
+        self.assertEqual(row["phone"], "2227500047")
+
+    def test_the_calling_number_is_kept_for_a_day(self):
+        self.dial("9876500047")()
+        for age, kept in (("20 hours", "9876500047"), ("25 hours", None)):
+            self.db.execute("UPDATE calls SET closed_at=now()-%s::interval WHERE id=%s", (age, self.call))
+            retention.sweep(self.db)
+            self.assertEqual(callbacks.line_number(self.db, self.call), kept)
+
     def test_a_missed_caller_keeps_only_their_number_until_staff_ring_them(self):
         self.db.execute("INSERT INTO handoffs(call_id, reason, ended_at) VALUES (%s,'Caller requested staff', now())", (self.call,))
         self.db.execute("UPDATE calls SET opened_at=now()-interval '4 hours', closed_at=now()-interval '3 hours' WHERE id=%s", (self.call,))

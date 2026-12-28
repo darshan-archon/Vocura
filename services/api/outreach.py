@@ -9,7 +9,7 @@ Nothing waits for approval: the texts are fixed and generic, which keeps them in
 Messages are not sent between 9 pm and 8 am; they wait for the morning. Staff can pause a kind (a holiday, a strike)
 or stop one message. Just before sending, the visit is read again from the hospital: a message whose visit moved, was
 cancelled or changed state is expired instead of sent. The SMS goes out through the hospital system under an
-idempotency key, so a retry sends it once.
+idempotency key, so a retry sends it once. Patients linked on WhatsApp get it there as well (visit_messages.py).
 
 Two separate facts are kept per message. `status` says what Vocura did: waiting, sent (the hospital system accepted it
 for sending), skipped, expired, or failed (the hospital refused it, or MAX_ATTEMPTS hand-overs failed; each failed
@@ -246,15 +246,17 @@ worker.every = 60
 
 def listing(db, view, patient=None):
     """Messages still to go ("due", soonest first, each with the time it goes) or recently sent or stopped."""
+    import checkins
     due = view == "due"
     rows = db.execute(f"""SELECT id, kind, reference, patient, patient_name, mrn, language, visit_at, doctor, department,
-            body, status, drafted_at AT TIME ZONE 'Asia/Kolkata', decided_by, decided_at, problem, delivery, attempts
+            body, status, drafted_at AT TIME ZONE 'Asia/Kolkata', decided_by, decided_at, problem, delivery, attempts,
+            kind<>'after-visit' AND EXISTS (SELECT 1 FROM {checkins.KNOWN} w WHERE w.his_patient=outreach.patient AND w.mrn=outreach.mrn)
         FROM outreach
         WHERE {"status='waiting'" if due else "status<>'waiting' AND decided_at>now()-interval '7 days'"}
           AND (%(patient)s::bigint IS NULL OR patient=%(patient)s)
         ORDER BY {"visit_at, id" if due else "decided_at DESC, id DESC"} LIMIT 400""", {"patient": patient}).fetchall()
     keys = ("id", "kind", "reference", "patient", "name", "mrn", "language", "visitAt", "doctor", "department", "body",
-            "status", "draftedAt", "decidedBy", "decidedAt", "problem", "delivery", "attempts")
+            "status", "draftedAt", "decidedBy", "decidedAt", "problem", "delivery", "attempts", "onWhatsapp")
     items = [dict(zip(keys, row)) for row in rows]
     for item in items:
         if due:

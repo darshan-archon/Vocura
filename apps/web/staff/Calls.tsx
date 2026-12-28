@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState} from 'react'
 import {Icon} from '../ui/Icons'
 import {clock, dayName, duration, shiftDay, stamp, todayIST} from '../lib/time'
 import type {Caller, Did} from './data'
-import {usePoll} from './poll'
+import {act, usePoll} from './poll'
 import {personName} from '../lib/auth'
 import {script} from '../patient/Conversation'
 import {DeskTabs, DidList, Empty, Lang, Panel, Person, Safe} from './parts'
@@ -19,7 +19,7 @@ type Line = {at: string, who: 'caller' | 'vocura' | 'step', text: string, englis
 // Said only when the caller may not have heard the line; a line that played normally needs no note.
 const audioStatus: {[state: string]: string | undefined} = {interrupted: 'The caller spoke over this', suppressed: 'The caller did not hear this'}
 type Transcript = {call: string, at: string | null, endedAt: string | null, language: 'en' | 'hi', channel: string | null, patient?: Caller,
-  recorded: boolean, lines: Line[], notes?: Note[], actions?: Action[], summary?: Summary}
+  recorded: boolean, lines: Line[], notes?: Note[], actions?: Action[], summary?: Summary, number?: string | null}
 type Note = {person: string, items: {what: string, value: string, replaced: boolean}[]}
 type Action = {tool: string, state: string, at: string}
 type Summary = {wanted: string, did: Did[], now?: string | null, next: {text: string, todo: boolean}}
@@ -157,6 +157,22 @@ function Actions({actions}: {actions?: Action[]}) {
   </section>
 }
 
+// The number is kept for a day after a phone call, so a caller who was cut off can be rung. It then waits on the home page.
+function RingBack({call, number, done}: {call: string, number?: string | null, done: () => void}) {
+  const [state, setState] = useState<'' | 'saving' | 'listed'>('')
+  const [error, setError] = useState('')
+  async function add() {
+    setState('saving'); setError('')
+    try { await act('/api/staff/calls/' + call + '/callback', {}); setState('listed'); done() }
+    catch (e) { setState(''); setError((e as Error).message) }
+  }
+  if (state === 'listed') return <p className="ring-back" role="status"><Icon name="check"/>On your list. <a href="#live">Call them from Home</a></p>
+  if (!number) return error ? <p className="why" role="alert"><Icon name="alert"/>{error}</p> : null
+  return <div className="ring-back"><button className="btn sm" disabled={state === 'saving'} onClick={() => void add()}>
+    <Icon name="phone"/>Call back <span className="num">{number.slice(0, 2)}•• ••{number.slice(-2)}</span></button>
+    {error && <p className="why" role="alert"><Icon name="alert"/>{error}</p>}</div>
+}
+
 // What the call was about and what came of it. The words themselves stay folded unless somebody came to read them.
 export function CallStory({call, words = false}: {call: string, words?: boolean}) {
   const found = usePoll<Transcript>('/api/staff/calls/' + call + '/transcript', 5000)
@@ -169,6 +185,7 @@ export function CallStory({call, words = false}: {call: string, words?: boolean}
         <span className="muted">{t.at ? clock(t.at) : ''}{t.at && t.endedAt ? ', ' + duration(Math.round((Date.parse(t.endedAt) - Date.parse(t.at)) / 1000)) : t.endedAt ? '' : ', still on the line'}</span>
         <Lang code={t.language}/>
       </div>
+      <RingBack key={call} call={call} number={t.number} done={found.refresh}/>
       {t.summary && <dl className="call-sum">
         <div><dt>Why they called</dt><dd>{t.summary.wanted}</dd></div>
         <div><dt>What happened</dt><dd><DidList items={t.summary.did}/></dd></div>

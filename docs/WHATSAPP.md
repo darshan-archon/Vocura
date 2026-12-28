@@ -93,6 +93,17 @@ write back in their own words. The answer shows on the same card within a few se
 
 Tested against a stand-in for WhatsApp, not yet with an answer from a real phone.
 
+## The desk's messages
+
+The **Messages** page of the desk reaches linked patients on WhatsApp too, and says which ones did.
+
+- The day-before reminder and the missed-visit message go out as WhatsApp messages, between 8 am and 9 pm, once each.
+- Confirmations, moves and cancellations were already sent as news. After a completed visit the check-in below is sent.
+- Just before sending, the visit is read again. If it moved or was cancelled, nothing goes.
+- One-time codes and the welcome text stay out of WhatsApp.
+- **Patients who never used WhatsApp with us are not written to**, because a number in the records may be somebody else's.
+- Pausing a kind in Settings stops it here as well.
+
 ## After a visit
 
 When staff press **Mark as seen** on a patient's record, or the hospital system completes the visit, WhatsApp asks the

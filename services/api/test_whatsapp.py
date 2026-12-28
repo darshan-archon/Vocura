@@ -12,6 +12,8 @@ import httpx
 
 import checkins
 import hospital_link
+import outreach
+import visit_messages
 import whatsapp
 from test_hospital_link import ConnectedCase
 
@@ -23,7 +25,7 @@ class WhatsAppTests(ConnectedCase):
     def setUp(self):
         super().setUp()
         self.hospital.failures.clear()
-        self.db.execute("TRUNCATE whatsapp_people, whatsapp_follows, whatsapp_calls, whatsapp_quiet, whatsapp_watches, whatsapp_inbox, rate_counters, day_requests, checkins, outreach CASCADE")
+        self.db.execute("TRUNCATE whatsapp_people, whatsapp_follows, whatsapp_calls, whatsapp_quiet, whatsapp_watches, whatsapp_inbox, rate_counters, day_requests, checkins, outreach, whatsapp_told CASCADE")
         self.enterContext(patch.dict(os.environ, SETTINGS))
         self.staff = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         self.out, self.status = [], 200
@@ -875,3 +877,87 @@ class WhatsAppTests(ConnectedCase):
                     self.assertLessEqual(len(said), 20, (lang, key))
                 if key in ("ask", *checkins.FEELS, "concern", "desk", "urgent", "late"):
                     self.assertIn("112", said, (lang, key))
+
+    # ---------------------------------------------------------------- the desk's messages (visit_messages.py)
+
+    def note(self, visit, kind, patient=None):
+        """A message of the desk that the hospital system has already taken."""
+        who, starts = patient or self.patient, self.hospital.view(visit)["starts"]
+        self.hospital.messages.append({"patient_id": who, "kind": outreach.HOSPITAL_KIND[kind], "body": "x", "status": "queued"})
+        return self.db.execute("""INSERT INTO outreach(kind,appointment,reference,patient,patient_name,mrn,language,visit_at,doctor,department,body,
+                status,decided_at,hospital_message) VALUES (%s,%s,'r',%s,'Asha Verma',%s,'en',%s,'Dr','x','x','sent',now(),%s) RETURNING id""",
+            (kind, visit, who, self.hospital.patients[who]["mrn"], starts, len(self.hospital.messages))).fetchone()[0]
+
+    def go(self, hour=10):
+        self.sent.clear()
+        visit_messages.last["look"] = 0.0
+        at = datetime.now().replace(hour=hour, minute=0)
+        with patch("outreach.now", return_value=at), patch.object(visit_messages.time, "monotonic", return_value=1000.0):
+            while visit_messages.step():
+                pass
+        return self.shown()
+
+    def result(self, number):
+        return self.db.execute("SELECT whatsapp FROM outreach WHERE id=%s", (number,)).fetchone()[0]
+
+    def test_a_reminder_goes_to_whatsapp_once_and_not_at_night(self):
+        self.start_waha()
+        self.addCleanup(self.tidy)
+        visit = self.book()
+        number = self.note(visit, "reminder")
+        self.assertEqual((self.go(), self.result(number)), ([], None))              # nobody we know on WhatsApp
+        self.called(visit=visit)
+        self.carry()
+        self.assertEqual(self.go(hour=22), [])
+        self.assertEqual(self.go(hour=7), [])
+        said = " ".join(self.go())
+        for words in ("Your visit is tomorrow at", "For Asha", self.hospital.view(visit)["doctor"], "Change or cancel"):
+            self.assertIn(words, said)
+        for private in (self.hospital.view(visit)["department"], "Verma"):
+            self.assertNotIn(private, said)
+        self.assertEqual({m["chatId"] for m in self.sent}, {f"91{self.phone}@c.us"})
+        self.assertEqual((self.result(number), self.go()), ("sent", []))
+        listed = self.client.get("/api/staff/desk/messages", auth=self.staff).json()
+        self.assertTrue(next(m for m in listed if m["kind"] == "reminder")["whatsapp"])
+
+    def test_a_reminder_for_a_visit_that_changed_or_after_stop_stays_away(self):
+        self.start_waha()
+        self.addCleanup(self.tidy)
+        visit = self.book()
+        self.called(visit=visit)
+        self.carry()
+        number = self.note(visit, "reminder")
+        self.hospital.cancel(visit, datetime.now())
+        self.assertEqual((self.go(), self.result(number)), ([], "The visit has changed since"))
+        other = self.note(self.book(), "reminder")
+        self.waha("stop")
+        self.assertEqual((self.go(), self.result(other)), ([], None))
+
+    def test_a_missed_visit_is_told_and_an_after_visit_message_is_left_to_the_check_in(self):
+        self.start_waha()
+        self.addCleanup(self.tidy)
+        visit = self.book()
+        self.called(visit=visit)
+        self.carry()
+        self.hospital.appointments[visit]["status"] = "no-show"
+        missed, after = self.note(visit, "missed-visit"), self.note(visit, "after-visit")
+        said = self.go()
+        self.assertEqual(len(said), 1)
+        self.assertIn("We missed you today", said[0])
+        self.assertEqual((self.result(missed), self.result(after)), ("sent", None))
+        self.db.execute("UPDATE outreach SET whatsapp=NULL, decided_at=now()-interval '13 hours'")
+        self.assertEqual(self.go(), [])
+
+    def test_the_messages_page_says_what_reached_whatsapp(self):
+        self.start_waha()
+        self.addCleanup(self.tidy)
+        visit = self.book()
+        self.hospital.messages.append({"patient_id": self.patient, "kind": "confirmation", "body": "x", "status": "queued"})
+        def confirmed():
+            return next(m for m in self.client.get("/api/staff/desk/messages", params={"patient": self.patient}, auth=self.staff).json()
+                        if m["kind"] == "confirmation")["whatsapp"]
+        self.assertFalse(confirmed())
+        self.called(visit=visit)
+        self.carry()
+        self.assertTrue(confirmed())
+        self.assertEqual(set(visit_messages.T["en"]), set(visit_messages.T["hi"]))

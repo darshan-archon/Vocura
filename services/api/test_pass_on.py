@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import model_gate
 import pass_on
+from hindi import localize
 from test_hospital_link import ConnectedCase
 
 GUARD = "Your parking guard shouted at my son."
@@ -31,6 +32,17 @@ class PassOn(ConnectedCase):
         self.assertIn("I heard 9 8 2 0 0, 1 1 1 2 2.", self.turn("98200 11122"))
         self.assertEqual(self.listed(), [("9820011122", GUARD, "queued")])
         self.turn("sorry, it is 98200 11123")                    # put right after the read-back
+        self.assertEqual(self.listed(), [("9820011123", GUARD, "queued")])
+
+    def test_a_phone_caller_is_not_asked_for_the_number_they_are_calling_from(self):
+        self.db.execute("UPDATE calls SET channel='phone', line_number='9820011144' WHERE id=%s", (self.call,))
+        self.turn(GUARD)
+        said = self.turn("yes")
+        self.assertIn("on the number you are calling from", said)
+        self.assertNotIn(pass_on.ASK_NUMBER, said)
+        self.assertRegex(localize(said), "जिस नंबर से बात कर रहे हैं")
+        self.assertEqual(self.listed(), [("9820011144", GUARD, "queued")])
+        self.turn("actually call me on 98200 11123")             # another number is still taken
         self.assertEqual(self.listed(), [("9820011123", GUARD, "queued")])
 
     def test_the_number_is_hidden_in_the_transcript(self):

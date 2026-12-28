@@ -44,6 +44,22 @@ def phone_digits(value):
     return digits if len(digits) == 10 and digits[0] in "6789" else None
 
 
+def line_digits(value):
+    """The ten digits of the Indian number a phone call came from, a landline too, else None (withheld, or from abroad)."""
+    digits = re.sub(r"\D", "", value or "")
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    return digits if len(digits) == 10 and digits[0] in "23456789" else None
+
+
+def line_number(db, call_id):
+    """The number this phone call came from, while it is kept, else None."""
+    row = db.execute("SELECT line_number FROM calls WHERE id=%s", (call_id,)).fetchone()
+    return row and row[0]
+
+
 def event(db, request_id, action, by=None, result=None, note=None):
     db.execute("INSERT INTO callback_events(request_id, by, action, result, note) VALUES (%s,%s,%s,%s,%s)",
                (request_id, by, action, result, note))
@@ -56,6 +72,8 @@ def event(db, request_id, action, by=None, result=None, note=None):
 def request(db, call_id, phone, source="queue", language="en-IN", reason="", urgent=False):
     """Open a request (or return the call's open one). Returns its id."""
     digits = phone_digits(phone)
+    if not digits and call_id and line_digits(phone) == line_number(db, call_id):
+        digits = line_digits(phone)         # they rang from a landline
     if not digits:
         raise HTTPException(422, "A 10-digit mobile number is needed for a call back")
     row = db.execute("""INSERT INTO callback_requests(call_id, source, phone, language, reason, urgent)
@@ -69,7 +87,10 @@ def request(db, call_id, phone, source="queue", language="en-IN", reason="", urg
 
 
 def number_for(db, call_id):
-    """The mobile number the caller gave on this call, while it is still kept (retention.py), else None."""
+    """The number to ring this caller on, while it is kept (retention.py), else None: the one they rang from, which cannot be
+    misheard and is there even if they were cut off at once, else the mobile number they gave."""
+    if line := line_number(db, call_id):
+        return line
     row = db.execute("SELECT phone FROM hospital_sessions WHERE call_id=%s", (call_id,)).fetchone()
     return phone_digits(row and row[0])
 
@@ -81,7 +102,7 @@ def promise(db, call_id, user, phone=None):
         raise HTTPException(422, "What number should we call them on?")
     language, urgent = db.execute("""SELECT c.language, h.triage_at IS NOT NULL FROM calls c LEFT JOIN handoffs h ON h.call_id=c.id
         WHERE c.id=%s""", (call_id,)).fetchone()
-    said = call_summary.briefs([call_id], db)[str(call_id)]["wanted"]
+    said = call_summary.briefs([call_id], db)[str(call_id)]["wanted"] or ""
     request_id = request(db, call_id, digits, "staff", language, said, urgent)
     db.execute("UPDATE callback_requests SET phone=%s, urgent=urgent OR %s WHERE id=%s", (digits, urgent, request_id))
     claim(db, request_id, user)

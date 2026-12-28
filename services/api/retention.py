@@ -48,6 +48,9 @@ def sweep(db, keep_days=None):
         FROM calls c WHERE s.call_id=c.id AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET admission_digest=NULL,admission_body=NULL,browser_seen=NULL
         WHERE admission_digest IS NOT NULL AND closed_at<now()-interval '2 hours'""")
+    # The number a phone call came from: long enough for staff to ring back the same day. An open call-back request has its own.
+    db.execute("""UPDATE calls SET line_number=NULL WHERE line_number IS NOT NULL
+        AND coalesce(closed_at,opened_at)<now()-interval '1 day'""")
     db.execute("""UPDATE calls SET device_digest=NULL WHERE device_digest IS NOT NULL
         AND coalesce(closed_at,opened_at)<now()-interval '2 hours'""")
     db.execute("""UPDATE handoff_archive SET episode=episode - ARRAY['summary','resolution','context','claim_session']
@@ -66,6 +69,7 @@ def sweep(db, keep_days=None):
     db.execute("DELETE FROM whatsapp_follows WHERE created_at<now()-interval '30 days'")
     db.execute("UPDATE checkins SET said='[]' WHERE said<>'[]' AND answered_at < now() - make_interval(days => %s)", (keep_days,))
     db.execute("DELETE FROM checkins WHERE created_at<now()-interval '30 days'")
+    db.execute("DELETE FROM whatsapp_told WHERE at<now()-interval '30 days'")
     db.execute("DELETE FROM whatsapp_calls WHERE at<now()-interval '1 day'")
     db.execute("DELETE FROM whatsapp_inbox WHERE at<now()-interval '2 days'")
     return len(old)

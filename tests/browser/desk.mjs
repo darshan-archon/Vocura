@@ -29,7 +29,7 @@ function handoffs(takenBy) {
   return [
     {call: urgent, reason: 'Chest pain and breathlessness', urgency: 'Urgent', level: 1, levelName: 'Possible emergency', state: takenBy ? 'Staff accepted' : 'Queued',
       owner: takenBy, context: {}, summary: 'Caller says his father has chest pain since morning.', canAccept: !takenBy,
-      canResolve: false, patient: ramesh, phonesAfter: 60, brief: {wanted: 'Has not said what they need yet.', did: [], now: 'Waiting for staff to pick up'}, lastSaid: ['(date of birth)', '(date of birth)', 'My father has chest pain since morning.', 'He is breathing fast.'],
+      canResolve: false, patient: ramesh, number: '98******18', phonesAfter: 60, brief: {wanted: 'Has not said what they need yet.', did: [], now: 'Waiting for staff to pick up'}, lastSaid: ['(date of birth)', '(date of birth)', 'My father has chest pain since morning.', 'He is breathing fast.'],
       history: [{kind: 'requested', at: ago(40), detail: {}}, {kind: 'alerted', at: ago(39), detail: {desks: '3'}},
         ...(takenBy ? [{kind: 'accepted', at: ago(20), detail: {by: takenBy}}] : [])]},
     {call: gone, reason: 'Caller hung up', urgency: 'Urgent', state: 'Waiting for staff', owner: null, context: {}, summary: '',
@@ -44,7 +44,7 @@ const day = (date, now) => ({day: date, now, doctors: [{id: 1, code: 'AR', name:
     {id: 13, starts: date + 'T10:00', status: 'blocked', appointment: null}]}]})
 const message = {id: 7, kind: 'reminder', reference: 'APT-501', patient: 311, name: sunita.name, mrn: sunita.mrn, language: 'en-IN',
   visitAt: '2026-12-18T09:30', doctor: 'Dr Anil Rao', department: 'General Medicine', status: 'waiting', dueAt: ago(-3600),
-  body: 'Nivara Hospital: Reminder: your appointment with Dr Anil Rao is tomorrow at 9:30 am.', decidedBy: null, decidedAt: null, problem: null}
+  body: 'Nivara Hospital: Reminder: your appointment with Dr Anil Rao is tomorrow at 9:30 am.', decidedBy: null, decidedAt: null, problem: null, onWhatsapp: true}
 const rules = paused => ['reminder', 'after-visit', 'missed-visit'].map(kind => ({kind, paused: paused.includes(kind), changedBy: null, changedAt: null}))
 const callItem = {call: callA, at: ago(600), seconds: 74, live: false, language: 'en', channel: 'web', patient: sunita,
   asked: 'Book a general medicine visit', summary: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', todo: false, wanted: 'Wanted to book a visit.',
@@ -52,7 +52,7 @@ const callItem = {call: callA, at: ago(600), seconds: 74, live: false, language:
   turns: 3, instant: 1, ms: 900}
 const history = {calls: [callItem], unanswered: [{call: callA, at: ago(500), said: 'Is there an ATM?'}],
   today: {calls: 1, byVocura: 1, booked: 1, answered: 0, toStaff: 0, urgent: 0, unanswered: 1, hindi: 0, answerMs: 900, byHour: [{hour: 9, calls: 1}]}}
-const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en', channel: 'web', patient: sunita, recorded: true,
+const transcript = {number: '98******45', call: callA, at: ago(600), endedAt: ago(526), language: 'en', channel: 'web', patient: sunita, recorded: true,
   summary: {wanted: 'Wanted to book a visit.', did: [{text: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', kind: 'done'}],
     next: {text: 'They come in on Fri 18 Dec, 9:30 am. A reminder goes out the day before.', todo: false}}, lines: [
   {at: ago(598), who: 'caller', text: 'I want to see a general medicine doctor.'},
@@ -64,7 +64,7 @@ const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en'
 async function desk(browser, username, {width = 1280, scale = 1, takenBy = null} = {}) {
   const page = await browser.newPage({viewport: {width, height: 860}, deviceScaleFactor: scale})
   page.setDefaultTimeout(6000)
-  const claimed = [], read = [], paused = [], notes = [], taken = []
+  const claimed = [], read = [], paused = [], notes = [], taken = [], rung = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
   await page.addInitScript(name => sessionStorage.setItem('vocura.console.ticket','fixture-ticket'), username)
   await page.route('**/api/**', route => json(route, []))
@@ -98,9 +98,13 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
   await page.route(url => url.pathname === '/api/staff/calls', route =>
     json(route, new URL(route.request().url()).searchParams.has('page') ? history : {
       ...history, calls:[{...callItem, live:true, seconds:null, outcome:'Still on the line'}, callItem]}))
-  await page.route('**/api/staff/calls/*/transcript', route => json(route, transcript))
+  await page.route('**/api/staff/calls/*/transcript', route => json(route, {...transcript, number: rung.length ? null : transcript.number}))
+  await page.route('**/api/staff/calls/*/callback', route => { rung.push(1); return json(route, {id: 9}) })
   await page.route(url => url.pathname === '/api/staff/outreach', route =>
     json(route, new URL(route.request().url()).searchParams.get('view') === 'due' ? [message] : []))
+  await page.route('**/api/staff/desk/messages*', route => json(route, [
+    {id: 2, at: ago(600), kind: 'reminder', body: 'Your visit is tomorrow.', source: 'voice reception', patient: sunita, whatsapp: true},
+    {id: 1, at: ago(900), kind: 'confirmation', body: 'Your visit is confirmed.', source: 'voice reception', patient: ramesh, whatsapp: false}]))
   await page.route('**/api/staff/outreach/rules', route => {
     if (route.request().method() === 'PUT') {
       const {kind, paused: pause} = route.request().postDataJSON()
@@ -188,6 +192,7 @@ try {
     await band.getByText('Ramesh Iyer').waitFor()
     await band.getByText('MRN 2410118').waitFor()
     await band.getByText('Chest pain and breathlessness').waitFor()
+    await band.getByText('Number 98•• ••18 is saved in case the line drops').waitFor()
     await band.getByRole('button', {name: 'Accept and talk'}).waitFor()
     await page.getByText('My father has chest pain since morning.').first().waitFor()
     await page.getByRole('list', {name: 'Who has been alerted'}).first().getByText('Shown on every desk').waitFor()
@@ -279,6 +284,9 @@ try {
     if (shots) await page.screenshot({path: shots + '/desk-calls-list.png', fullPage: true})
     await line.getByRole('button').click()
     // The written summary comes first: what they wanted, what happened, what is next.
+    if (shots) await page.screenshot({path: shots + '/desk-ring-back.png'})
+    await page.getByRole('button', {name: 'Call back 98•• ••45'}).click()        // the number a phone caller rang from
+    await page.getByText('On your list.').waitFor()
     const sum = page.locator('.transcript .call-sum')
     await sum.getByText('Wanted to book a visit.').waitFor()
     await sum.getByText('Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am').waitFor()
@@ -324,7 +332,11 @@ try {
     await due.getByText('MRN 2410311').waitFor()
     assert.equal(await page.getByRole('button', {name: /Approve/}).count(), 0, 'nothing to approve')
     for (const name of ['Send now', 'Stop']) assert.equal(await page.getByRole('button', {name}).count(), 0, 'no ' + name + ': messages go out by themselves')
-    await due.getByText('Goes out by itself').waitFor()
+    await due.getByText('Goes out by itself, on WhatsApp').waitFor()
+    await page.getByRole('tab', {name: 'Sent'}).click()
+    await page.locator('.smslog li').filter({hasText: 'Your visit is tomorrow.'}).getByText('Sent on WhatsApp').waitFor()
+    assert.equal(await page.getByText('Sent on WhatsApp').count(), 1)
+    if (shots) await page.screenshot({path: shots + '/desk-messages.png', fullPage: true})
     assert.equal(await page.getByRole('switch').count(), 0, 'the on/off switches live in Settings')
     await nav.getByRole('link', {name: 'Settings'}).click()
     await page.getByRole('heading', {name: 'Is everything working?'}).waitFor()
