@@ -3,6 +3,7 @@ import asyncio
 import time
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from livekit.agents import APIConnectionError, APIStatusError, tts
 
@@ -82,6 +83,54 @@ class SpareVoice(unittest.TestCase):
         for voice in voices:
             line.failed(voice, APIStatusError("out of credit", status_code=402))
         self.assertTrue(all(status.available for status in line.adapter._status))
+
+    def two(self, between, gap):
+        """Two failures to connect with something in between: is the speech service taken for lost?"""
+        voices = [Cloud() for _ in range(4)]
+        line = spare_voice.Line(SimpleNamespace(_status=[SimpleNamespace(available=True) for _ in range(5)]), voices)
+        with patch.object(spare_voice.time, "monotonic", side_effect=[100, 100 + gap]):
+            line.failed(voices[0], APIConnectionError("slow"))
+            between(line, voices)
+            line.failed(voices[2], APIConnectionError("slow"))
+        return not line.adapter._status[0].available
+
+    def test_two_blips_in_one_call_are_not_a_lost_line(self):
+        # 28 December: one at 11:11:20 and one at 11:11:51, with four good replies between them. A working voice was set aside.
+        self.assertTrue(self.two(lambda *_: None, 3))
+        self.assertFalse(self.two(lambda *_: None, 31))
+        self.assertFalse(self.two(lambda line, voices: voices[1].emit("metrics_collected", None), 3))
+        self.assertFalse(self.two(lambda line, voices: line.failed(voices[1], APIStatusError("x", status_code=402)), 3))
+
+    def test_a_used_up_key_is_asked_once_in_a_call(self):
+        async def run():
+            first, used, last = Cloud(APIConnectionError("blip")), Cloud(APIStatusError("out", status_code=402)), Cloud()
+            other = Cloud()         # the earlier voice of the used-up key
+            cloud = [first, used, other, last]
+            voice = tts.FallbackAdapter([*cloud, spare_voice.SpareVoice("en-IN")], max_retry_per_tts=0)
+            voice.line = spare_voice.Line(voice, cloud, lambda part: [used, other])
+            heard = [await seconds(voice) for _ in range(4)]
+            await asyncio.sleep(.1)
+            asked = used.asked, other.asked
+            await voice.aclose()
+            left = [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and "after" in repr(t.get_coro())]
+            return heard, asked, left
+        heard, asked, left = asyncio.run(run())
+        self.assertEqual([round(s, 1) for s in heard], [1.0] * 4)
+        self.assertEqual(asked, (1, 0))
+        self.assertEqual(left, [])
+
+    def test_the_recording_coming_back_is_not_what_the_caller_said(self):
+        for text, rest in (("Sorry, my sound is not working for a moment.", ""), ("My sound is not working for a second.", ""),
+                           ("Please see your screen for my answer.", ""), ("मेरा जवाब आपकी स्क्रीन पर लिखा है।", ""),
+                           ("My answer is written on your screen. I have chest pain.", "I have chest pain."),
+                           ("I want to book an appointment.",) * 2, ("I have lost my voice.",) * 2, ("Hello.",) * 2,
+                           ("In an emergency, please call one one two.",) * 2, ("Please call one one two.",) * 2):
+            with self.subTest(text=text):
+                self.assertEqual(spare_voice.without_echo(text), rest)
+
+    def test_the_recording_does_not_sound_like_a_symptom(self):
+        for line in spare_voice.WORDS.values():
+            self.assertNotRegex(line, r"lost my voice|आवाज़ चली")
 
 
 if __name__ == "__main__":

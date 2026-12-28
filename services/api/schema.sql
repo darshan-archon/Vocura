@@ -859,3 +859,19 @@ CREATE TABLE IF NOT EXISTS desk_dispatch (
     next_try timestamptz NOT NULL DEFAULT now(), sent_at timestamptz,
     PRIMARY KEY(digest,call_id,event_key)
 );
+
+-- Which hospital patient a signed-in Google account has proved to be (account.py). The match only: no name, address,
+-- number typed, visit or token is kept here.
+CREATE TABLE IF NOT EXISTS account_patients (
+    subject uuid PRIMARY KEY, his_patient bigint NOT NULL, mrn text NOT NULL,
+    checked text NOT NULL CHECK (checked IN ('code','demo')), linked_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS account_checks (
+    subject uuid PRIMARY KEY, his_patient bigint, mrn text, digest text, until timestamptz NOT NULL,
+    failures int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS account_devices (
+    endpoint text PRIMARY KEY, subject uuid NOT NULL REFERENCES account_patients(subject) ON DELETE CASCADE,
+    subscription jsonb NOT NULL, language text NOT NULL DEFAULT 'en',
+    seen jsonb, cursor bigint, tries int NOT NULL DEFAULT 0, checked_at timestamptz NOT NULL DEFAULT '-infinity'
+);

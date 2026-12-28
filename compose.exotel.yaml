@@ -11,7 +11,7 @@ services:
       EXOTEL_PUBLIC_HOST: ${EXOTEL_PUBLIC_HOST:-}
       PHONE_LANGUAGE: ${EXOTEL_LANGUAGE:-en-IN}
       EXOTEL_REPLAY_PATH: /state/replay.db
-      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_URL: ${EXOTEL_LIVEKIT_URL:-ws://livekit:7880}
       SERVICE_TOKEN: ${SERVICE_TOKEN:?Configure Vocura}
     depends_on:
       api: {condition: service_healthy}

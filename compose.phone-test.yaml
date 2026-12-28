@@ -1,0 +1,24 @@
+# Optional: a temporary public link, so the site opens on a phone on any network. Start-Phone-Test.ps1 runs it.
+# Made-up patients only. The address is random, new on every start, and gone when the "tunnel" container stops.
+# Staff pages need a real password through this link; on this computer nothing changes.
+services:
+  api:
+    environment:
+      TRUSTED_PROXIES: web,web-public
+  web-public:
+    build: ./apps/web
+    security_opt: [no-new-privileges:true]
+    environment:
+      VOCURA_PUBLIC: "1"
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:5173/"]
+      interval: 10s
+      timeout: 5s
+      retries: 4
+    depends_on: [api]
+  tunnel:
+    image: cloudflare/cloudflared:latest@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4   # 2026.12.2
+    security_opt: [no-new-privileges:true]
+    command: ["tunnel","--no-autoupdate","--url","http://web-public:5173","--http-host-header","localhost"]
+    depends_on:
+      web-public: {condition: service_healthy}

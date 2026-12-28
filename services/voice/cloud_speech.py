@@ -96,6 +96,7 @@ class BothLanguages:
 def speech(language, names=(), keys=None):
     """(recogniser, speech, voices, ears) for one call."""
     keys = sarvam_keys.in_order(keys or sarvam_keys.configured())
+    ready = sarvam_keys.rested(keys)
     listeners = [sarvam.STTRealtime(language="hi-IN", mode="codemix", model="saaras:v4", stream_type="fast", api_key=key,
                                     keyterms=None, vad_min_silence_ms=300) for key in keys]
     newer = [sarvam.TTS(target_language_code=language, model="bulbul:v4-flash", speaker=VOICES[language], api_key=key,
@@ -118,7 +119,16 @@ def speech(language, names=(), keys=None):
     recogniser.on("stt_availability_changed", lambda event: noted(event, event.stt))
     # No second try with the same key: the next one is tried at once. The last voice is a recording that needs no network.
     spare = spare_voice.SpareVoice(language)
-    voice = tts.FallbackAdapter([*newer, *earlier, spare], max_retry_per_tts=0)
-    voice.line = spare_voice.Line(voice, [*newer, *earlier])
+    # Both voices of the keys that work come before any voice of a key that has just failed: otherwise one slow moment on
+    # a good key means waiting for every used-up key to refuse first.
+    cloud = [part for good in (True, False) for voices in (newer, earlier) for part in voices if (owner[id(part)] in ready) is good]
+    voice = tts.FallbackAdapter([*cloud, spare], max_retry_per_tts=0)
+
+    def spent(part):
+        key = owner[id(part)]
+        sarvam_keys.note(key, False)
+        return [other for other in cloud if owner[id(other)] == key]
+
+    voice.line = spare_voice.Line(voice, cloud, spent)
     voice.on("tts_availability_changed", lambda event: noted(event, event.tts))
     return recogniser, voice, Voices(newer, earlier, spare), BothLanguages(listeners,names)

@@ -29,7 +29,7 @@ try{
   await p.getByText('Sign-in failed. Please try again.').waitFor()
   await p.getByRole('button',{name:'Continue with Google'}).waitFor()
   assert.equal(new URL(p.url()).search,'')
-  await p.getByRole('button',{name:'Return to reception'}).click()
+  await p.getByRole('button',{name:'Close',exact:true}).click()
   await p.goto('/staff')
   await p.locator('input[name=username]').fill('trial1')
   await p.locator('input[type=password]').fill(process.env.VOCURA_TEST_SECRET)

@@ -981,7 +981,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call("hi-IN", patient=False)
         self.spoken("मुझे सिर में दर्द है कल अपॉइंटमेंट बुक करनी है")
-        self.assertIn("पहले पाँच अंक", self.spoken("9987766")["reply"])
+        self.assertIn("आखिरी 3", self.spoken("9987766")["reply"])       # kept; the number said again replaces it
         self.assertIn("आखिरी 5", self.spoken("99887")["reply"])
         heard = self.spoken("76655")
         self.assertIn("क्या यह सही", heard["reply"])
@@ -995,8 +995,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.turn_full("I want to book an appointment")
         asked = self.turn_full(phone[:4] + phone[5:])
-        self.assertEqual(asked["reply"], f"I heard {' '.join(phone[:4] + phone[5:])}. That is not a ten digit mobile number. "
-                                         "Please say the first five digits, then wait for me.")
+        self.assertEqual(asked["reply"], f"I heard {' '.join(phone[:4] + phone[5:])}. "
+                                         "I got 9 digits. Please say the last digit.")
         self.assertTrue(asked["awaiting_digits"])
         self.assertEqual(self.turn(say_digits(phone)), f"I heard {hospital_desk.grouped(phone)}. Is that right?")
 

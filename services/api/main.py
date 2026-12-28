@@ -182,6 +182,8 @@ async def lifespan(app):
         jobs.append(v4.worker)
     if hospital_link.connected():
         jobs += [hospital_link.follow, outreach.worker, day_wait.worker]
+        if v4.push_key():
+            jobs.append(account.worker)
     threading.Thread(target=keep_warm, daemon=True).start()
     config = restricted_groq.configured()
     budget = Budget.load(config) if config else None
@@ -223,6 +225,12 @@ if os.environ.get("DEV_NO_PASSWORD") == "1" and os.environ.get("VOCURA_ENV") != 
 DEV_NO_PASSWORD = os.environ.get("DEV_NO_PASSWORD") == "1"
 
 
+def no_password(request: Request):
+    """Passwords are off on this computer only. The website copy behind the public link (compose.phone-test.yaml) marks
+    every request it passes on, whatever the visitor sent, and those always need a real staff password."""
+    return DEV_NO_PASSWORD and "x-vocura-public" not in request.headers
+
+
 def operator(request: Request, auth: HTTPBasicCredentials | None = Depends(basic)):
     ticket = request.headers.get("x-desk-ticket")
     if ticket:
@@ -233,7 +241,7 @@ def operator(request: Request, auth: HTTPBasicCredentials | None = Depends(basic
         if row:
             return {"username":row[0],"role":row[1]}
         raise HTTPException(401)
-    if DEV_NO_PASSWORD:
+    if no_password(request):
         name = auth.username if auth else os.environ.get("RECEPTION_LOGIN", "")
         with psycopg.connect() as db:
             row = db.execute("SELECT role FROM staff_accounts WHERE username=%s AND active", (name,)).fetchone()
@@ -254,9 +262,9 @@ def operator(request: Request, auth: HTTPBasicCredentials | None = Depends(basic
 
 
 @app.get("/api/staff/sign-in-options")
-def sign_in_options():
+def sign_in_options(request: Request):
     """What the console sign-in screen offers. Account names are listed only when passwords are switched off locally."""
-    if not DEV_NO_PASSWORD:
+    if not no_password(request):
         return {"passwordRequired": True, "accounts": []}
     with psycopg.connect() as db:
         rows = db.execute("SELECT username FROM staff_accounts WHERE active ORDER BY username").fetchall()
@@ -4305,6 +4313,8 @@ def appointment_history(reference: str):
 
 import v4
 v4.mount(app,operator)
+import account
+account.mount(app)
 
 
 @app.get("/api/staff/session")

@@ -26,6 +26,7 @@ function App() {
   return path === '/staff' || path === '/wall' ? <Suspense fallback={<div className="boot" role="status"><Brand/>Opening desk…</div>}><Staff wall={path === '/wall'}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
 }
 import './styles/mobile.css'
+import './styles/account.css'
 if ('serviceWorker' in navigator && window.isSecureContext)
   void navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>console.warn('Push unavailable'))
 navigator.serviceWorker?.addEventListener('message', event => {

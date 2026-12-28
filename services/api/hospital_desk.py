@@ -50,7 +50,9 @@ ASK_DOB_AGAIN = "Please say the date of birth as day, month and year, for exampl
 ASK_YEAR = "And which year?"
 ASK_CODE = "Please say the code, one digit at a time."
 ASK_CALL_BACK = "What mobile number should they call you on?"      # pass_on.py
-PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 7)}
+# Callers pause wherever they like: every digit heard so far is kept until ten are there, and all ten are read back.
+PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 9)} | {
+    9: "I got 9 digits. Please say the last digit."}
 WAIT_FOR_DIGITS = "Of course. Take your time."
 DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, ASK_CODE, ASK_CALL_BACK,
                  *PARTIAL_PHONE.values())
@@ -96,7 +98,7 @@ LOOKUP = re.compile(r"\b(?:am i (?:already )?registered|find my (?:patient )?rec
 # "नहीं, गलत है". Every word must come from these lists, so a correction ("no, it's 98765 43210") is neither.
 YES_WORDS = frozenset("""yes yeah yep yup correct right ok okay sure exactly absolutely perfect fine confirm confirmed
     haan haa ha han ji sahi theek thik bilkul हाँ हां जी सही ठीक बिल्कुल बिलकुल हा""".split())
-NO_WORDS = frozenset("no nope wrong not incorrect nahi nahin galat mat नहीं नही गलत ना मत".split())
+NO_WORDS = frozenset("no nope nah wrong not incorrect nahi nahin galat mat नहीं नही गलत ना मत".split())
 FILLER_WORDS = frozenset("""that that's thats is it it's its this one the number name all good go ahead please
     book do as same i think hai है हैं वो यह ये सब कर करें कीजिए दीजिए दें दो करो बुक kar karo kijiye dijiye de do""".split())
 # These say what to do with a visit. With a no they are still a no ("no, leave it as it is"). With a yes they are not a
@@ -156,6 +158,7 @@ PHONE_LEAD = re.compile(r"^(?:i said|i just said|मैंने कहा|maine
                         r"(?:मेरा )?(?:फोन |मोबाइल )?नंबर(?: है)?|(?:mera )?(?:phone |mobile )?number hai) ")
 
 
+FILLERS = frozenset("and then so ok okay yes yeah uh um er haan ji aur phir और फिर जी हां हाँ".split())
 REMAINDER = re.compile(r"(?:(?:the )?rest (?:is|are)|(?:the )?remaining digits are|baaki|baki|बाकी) (.+)")
 
 
@@ -572,7 +575,7 @@ NOW_DOING = {"reschedule": "Sure, I can help you move the visit. ", "cancel": "S
 def plain_answer(db, call, words, heard=""):
     """True for a digits, date, yes/no or name-only answer to the question just asked: nothing in it needs screening.
     Any other free speech still goes through the intent model."""
-    row = db.execute("SELECT stage FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    row = db.execute("SELECT stage,phone FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
     stage = row and row[0]
     if NEW_REQUEST.fullmatch(words) or NO_PHONE.fullmatch(words) or readback_yes(stage, words):
         return True
@@ -582,7 +585,7 @@ def plain_answer(db, call, words, heard=""):
         return bool(phone_piece(continuation[1], continuation=True))
     if stage in ("phone", "confirm_phone"):
         return (bool(phone_number(words)) or agreed(words) or bool(answer_words(words))
-                or (stage == "phone" and 3 <= len(phone_piece(words)) <= 9))
+                or (stage == "phone" and (1 if row[1] else 3) <= len(phone_piece(words)) <= 9))
     if stage in ("dob", "new_dob"):
         if date_of_birth(words) is not None or spoken_time.only_a_date(words) or with_year(db, call, words):
             return True
@@ -647,7 +650,7 @@ def turn(db, call_turn, words, language, handoff):
                     and db.execute("""SELECT updated_at>now()-interval '60 seconds' FROM hospital_sessions
                         WHERE call_id=%s""",(call,)).fetchone()[0]):
                 return PARTIAL_PHONE[len(row[2])]
-            return heard + REASK[row[0]]
+            return heard + reask(db, call, row[0])
         try:
             return converse(db, call_turn, words, language, handoff, row)
         except hospital_link.NotSent:
@@ -705,6 +708,23 @@ REASK = {
     "confirm_name": "Was the name correct? Say yes or no.",
     "confirm_phone": "Was the number correct? Say yes or no.",
 }
+
+
+def reask(db, call, stage):
+    """The open question again. Digits already given are kept, so only the rest of the number is asked for."""
+    if stage == "phone":
+        row = db.execute("""SELECT length(phone) FROM hospital_sessions
+            WHERE call_id=%s AND stage='phone' AND updated_at>now()-interval '60 seconds'""", (call,)).fetchone()
+        if row and row[0] in PARTIAL_PHONE:
+            return PARTIAL_PHONE[row[0]]
+    return REASK[stage]
+
+
+def keep_digits(db, call, held):
+    """Fewer than ten digits so far: keep them and ask for the rest. From seven on, one may have been lost in the middle,
+    so the caller hears which ones they are."""
+    save(db, call, phone=held)
+    return (f"I heard {spaced(held)}. " if len(held) >= 7 else "") + PARTIAL_PHONE[len(held)]
 
 
 def look_up(db, call, phone, purpose, handoff):
@@ -885,28 +905,38 @@ def converse(db, call_turn, words, language, handoff, row):
         continuation = REMAINDER.fullmatch(words)
         number = None if continuation else phone_number(words)
         piece = phone_piece(continuation[1], continuation=True) if continuation else phone_piece(words)
+        kept = False
         if not number and phone:
             # A caller may pause after the first group. Only join a bare
             # continuation on this locked call, never two complete numbers.
             fresh = db.execute("""SELECT updated_at > now()-interval '60 seconds'
                 FROM hospital_sessions WHERE call_id=%s""", (call,)).fetchone()[0]
-            if fresh and piece == phone and PHONE_LEAD.match(natural.spelling(words)):
+            again = bool(PHONE_LEAD.match(natural.spelling(words)))         # "my number is ..." starts over
+            if fresh and piece == phone and again:
                 # Explicit restatement, not five new digits. Do not extend expiry.
                 return PARTIAL_PHONE[len(phone)]
-            if (fresh and piece and len(phone + piece) == 10
-                    and not PHONE_LEAD.match(natural.spelling(words))):
-                number = phone + piece
+            if not piece and not digits(words):
+                kept = fresh                    # nothing about the number was said: it is not thrown away
             else:
+                piece = piece or phone_piece(" ".join(w for w in words.split() if w not in FILLERS))
+                if fresh and piece and not again:
+                    if number := phone_number(phone + piece):
+                        kept = False
+                    elif len(phone + piece) in PARTIAL_PHONE:
+                        return keep_digits(db, call, phone + piece)
+            if not number and not kept:
                 save(db, call, phone=None)
-        elif not number and not continuation and len(piece) in PARTIAL_PHONE and piece[0] in "6789":
-            save(db, call, phone=piece)
-            return PARTIAL_PHONE[len(piece)]
+        if not number and not kept and not continuation and len(piece) in PARTIAL_PHONE and piece[0] in "6789":
+            return keep_digits(db, call, piece)
         if not number:
             if misses(db, call) and NO.fullmatch(words):        # no other number to try
                 save(db, call, stage="failed", born=None)
                 return handoff(db, call, "Patient record not matched")
             if failures >= 2:
                 return handoff(db, call, "Patient verification failed")
+            if kept:                                            # without extending the digits' sixty seconds
+                db.execute("UPDATE hospital_sessions SET failures=%s WHERE call_id=%s", (failures + 1, call))
+                return PARTIAL_PHONE[len(phone)]
             save(db, call, failures=failures + 1)
             heard = piece or digits(words)
             if 6 <= len(heard) <= 13:  # a digit lost or doubled on the way: say what was heard

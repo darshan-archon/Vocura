@@ -17,6 +17,9 @@ from pydantic import BaseModel, Field
 import leader
 
 
+PHOTO=re.compile(r"https://lh[0-9]+\.googleusercontent\.com/[\w./=-]{1,900}")
+
+
 def project():
     url=os.getenv("SUPABASE_URL","").rstrip("/")
     key=os.getenv("SUPABASE_PUBLISHABLE_KEY","")
@@ -47,6 +50,35 @@ def verify_google(token,issuer):
         raise HTTPException(503,"Sign-in temporarily unavailable") from None
     except (jwt.PyJWTError,ValueError,TypeError,AttributeError):
         raise HTTPException(401) from None
+
+
+def visitor(authorization:str=Header("")):
+    """The signed-in Google user, checked with Supabase on every request so that a revoked session stops at once.
+    It says who holds the Google account, never which patient they are (account.py)."""
+    cfg=project()
+    if not cfg:
+        raise HTTPException(503,"Google sign-in unavailable")
+    if not authorization.startswith("Bearer ") or len(authorization)>8192:
+        raise HTTPException(401)
+    issuer=cfg["url"]+"/auth/v1"
+    subject=verify_google(authorization[7:],issuer)
+    try:
+        info=httpx.get(issuer+"/user",headers={"apikey":cfg["publishable"],
+            "Authorization":authorization},timeout=4,follow_redirects=False)
+        if info.status_code in (401,403):
+            raise HTTPException(401)
+        info.raise_for_status()
+        record=info.json()
+        if (record["id"]!=subject or not record.get("email_confirmed_at")
+                or record["app_metadata"]["provider"]!="google"):
+            raise HTTPException(403)
+        shown=record.get("user_metadata") or {}
+        name,picture=shown.get("full_name") or shown.get("name"),shown.get("avatar_url") or shown.get("picture")
+    except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
+        raise HTTPException(503,"Sign-in temporarily unavailable") from None
+    return {"subject":subject,"email":record.get("email"),
+            "name":name[:80] if isinstance(name,str) else None,
+            "picture":picture if isinstance(picture,str) and PHOTO.fullmatch(picture) else None}
 
 
 def push_key():
@@ -84,6 +116,14 @@ class Device(BaseModel):
     keys: Keys
 
 
+def check_device(device):
+    from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, EllipticCurvePublicKey
+    try:
+        EllipticCurvePublicKey.from_encoded_point(SECP256R1(),base64.urlsafe_b64decode(device.keys.p256dh+"="))
+    except ValueError:
+        raise HTTPException(422,"Invalid subscription") from None
+
+
 ACTIVE="""SELECT h.call_id,coalesce(h.attempt,h.call_id)::text ||
         CASE WHEN h.triage_at IS NULL THEN '-desk' ELSE '-urgent' END AS event_key,
         h.requested_at,h.triage_at IS NOT NULL AS urgent
@@ -98,28 +138,9 @@ def mount(app,operator):
         return {"google":project()}
 
     @app.get("/api/account/me")
-    def identity(response:Response,authorization:str=Header("")):
+    def identity(response:Response,user=Depends(visitor)):
         response.headers["Cache-Control"]="no-store"
-        cfg=project()
-        if not cfg:
-            raise HTTPException(503,"Google sign-in unavailable")
-        if not authorization.startswith("Bearer ") or len(authorization)>8192:
-            raise HTTPException(401)
-        issuer=cfg["url"]+"/auth/v1"
-        subject=verify_google(authorization[7:],issuer)
-        try:
-            info=httpx.get(issuer+"/user",headers={"apikey":cfg["publishable"],
-                "Authorization":authorization},timeout=4,follow_redirects=False)
-            if info.status_code in (401,403):
-                raise HTTPException(401)
-            info.raise_for_status()
-            record=info.json()
-            if (record["id"]!=subject or not record.get("email_confirmed_at")
-                    or record["app_metadata"]["provider"]!="google"):
-                raise HTTPException(403)
-        except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
-            raise HTTPException(503,"Sign-in temporarily unavailable") from None
-        return {"role":"visitor","email":record.get("email"),"verifiedPatient":False}
+        return {"role":"visitor","email":user["email"],"name":user["name"],"picture":user["picture"],"verifiedPatient":False}
 
     @app.get("/api/staff/notices")
     def notices(response:Response,user=Depends(operator),x_desk_ticket:str=Header("")):
@@ -156,11 +177,7 @@ def mount(app,operator):
     def link(device:Device,user=Depends(operator),x_desk_ticket:str=Header()):
         if not push_key():
             raise HTTPException(503)
-        from cryptography.hazmat.primitives.asymmetric.ec import SECP256R1, EllipticCurvePublicKey
-        try:
-            EllipticCurvePublicKey.from_encoded_point(SECP256R1(),base64.urlsafe_b64decode(device.keys.p256dh+"="))
-        except ValueError:
-            raise HTTPException(422,"Invalid subscription") from None
+        check_device(device)
         ticket=digest(x_desk_ticket)
         with psycopg.connect() as db:
             if not db.execute("SELECT 1 FROM desk_sessions WHERE digest=%s AND username=%s AND expires_at>now() FOR SHARE",
@@ -183,7 +200,7 @@ def digest(ticket):
     return hashlib.sha256(ticket.encode()).hexdigest()
 
 
-def deliver(subscription):
+def deliver(subscription,data="desk",ttl=45):
     from pywebpush import webpush, WebPushException
     import requests
     # No redirects to arbitrary hosts. No caller detail, action URL or identifier.
@@ -192,7 +209,7 @@ def deliver(subscription):
             return super().post(*args,**kwargs,allow_redirects=False)
     try:
         with Direct() as client:
-            response=webpush(subscription_info=subscription,data="desk",ttl=45,timeout=4,
+            response=webpush(subscription_info=subscription,data=data,ttl=ttl,timeout=4,
                 vapid_private_key=os.environ["VAPID_PRIVATE_KEY"],
                 vapid_claims={"sub":os.environ["VAPID_CONTACT"]},requests_session=client)
         return response.status_code

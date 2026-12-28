@@ -334,6 +334,7 @@ Say a name, first doctor, second doctor, or earliest. | नाम बताए�
 I did not catch the doctor. | मुझे डॉक्टर का नाम समझ नहीं आया।
 
 I got {count} digits. | मुझे {count} अंक सुनाई दिए।
+Please say the last digit. | कृपया आखिरी अंक बोलें।
 Please say the last {remaining} digits. | कृपया आखिरी {remaining} अंक बोलें।
 I need the name first, then the date of birth. | पहले नाम बताइए, फिर मैं जन्म तिथि पूछूँगी।
 

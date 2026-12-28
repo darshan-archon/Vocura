@@ -71,6 +71,13 @@ EXACT = re.compile(
     r"earlier visit is booked|is this about \w+(?:, \w+)* or \w+|(?!you\b)\w+ will see Dr|you will see [^.]+\.(?: [^.]+\.)*? you will see|"
     r"six digit code|parent or guardian|your reference|patient number is|could not confirm|say speak to staff)\b|"
     r"^(?:Sure, I can (?:help|look)[^.]*\. |Okay, for [^.]+\. )?I heard [\d, ]+\.|^I got \d digits|\bI have the name as |^Of course\. Take your time", re.I)
+# The question for a number or a name, asked again. Its rewording failed `faithful` nearly every time, so the caller
+# waited up to 1.5 seconds and then heard this same line.
+ASKED_AGAIN = re.compile(
+    r"(?:Yes, I am here\. |I have (?:your appointment request|your request for [^.]+)\. I need this to check the patient record\. |"
+    r"Thank you\. I heard [^.]+\. )?(?:Please say the ten digit mobile number, one digit at a time\.|"
+    r"What mobile number should I use for the patient\?|Please say the first name and the last name together\.|"
+    r"Was the (?:number|name) correct\? Say yes or no\.)")
 # Commands an older, menu-style desk asked callers to speak. A person never says these.
 PLAIN = [
     (re.compile(r"(\w[\w &]*?) with (Dr [^.]+?) has an appointment on "), r"\2 in \1 can see you on "),
@@ -292,7 +299,7 @@ def speak(talk, caller, draft, seconds=BUDGET):
     if (draft == hospital_desk.ASK_PHONE or draft.endswith(hospital_desk.ASK_DOB)
             or draft.endswith("Say yes to move it, or name another day.")):
         return notes, "exact"
-    if EXACT.search(draft) or "The offered time is " in draft:
+    if EXACT.search(draft) or ASKED_AGAIN.fullmatch(draft) or "The offered time is " in draft:
         return notes, "exact"
     if os.getenv("VOCURA_SPEAK", "model") != "model":
         return notes, "draft"

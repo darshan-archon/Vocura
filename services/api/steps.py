@@ -600,6 +600,13 @@ NOT_SURE = ("What is the problem you'd like to see a doctor about? If you're not
             "आपको क्या तकलीफ़ है? पक्का न हो तो पहले जनरल मेडिसिन में दिखाना ठीक रहता है।")
 
 
+def ask(db, call, step, hindi):
+    """The question that is open. Part of a mobile number may already be here: then only the rest is asked for."""
+    if step in {"phone", "phone_private"} and (rest := hospital_desk.reask(db, call, "phone")) != hospital_desk.REASK["phone"]:
+        return rest
+    return ASK[step][bool(hindi)]
+
+
 def draft(step, meaning, language):
     index = language == "hi-IN"
     lead = (UNKNOWN.get(step) if meaning == "unknown" else WHY.get(step) if meaning in {"why", "confused"} else LEAD.get(meaning))
@@ -737,6 +744,36 @@ def moves_the_other(db, call, text, raw):
     return Heard("move my appointment" + (f" with {who[0]}" if who and who[0] else "") + (f" to {day:%A}" if day else "") + (f" {period}" if period else "") + (f" {clock[1]} {clock[0]:%I:%M %p}" if clock and hasattr(clock[0], "strftime") else ""))
 
 
+# Said before the request itself. Only these: any other word beside it, "pain" for one, still goes to the safety screen.
+LEADS_IN = hospital_desk.YES_WORDS | frozenset("hello hi please so well hmm um accha achha acha अच्छा हेलो हैलो नमस्ते तो".split())
+
+
+def asks_to_book_again(text):
+    """Nothing but "I want an appointment", said again while we are already making one."""
+    said = surface(text).split()
+    while said and said[0] in LEADS_IN:
+        said.pop(0)
+    said = " ".join(said)
+    # in a sentence of both languages the English word arrives in Hindi letters
+    return bool(conversation.BOOK_AGAIN.fullmatch(said) or conversation.BOOK_AGAIN.fullmatch(said.replace("अपॉइंटमेंट", "appointment")))
+
+
+
+NOT_THEM = re.compile(r"\b(?:except|besides|avoid|without|other than|instead of|rather than|anyone but|about)\b|के अलावा|छोड़कर|बारे में", re.I)
+
+
+def the_one_named(menu, text):
+    """The one doctor on the list they were just read whom they name, in a sentence the line garbled ("bed you fix Kavita
+    Iyer"). This only gets that doctor's times read out, with the name in it: booking one still needs a yes."""
+    raw = surface(text)
+    found = doctor_choice.named(menu, natural.fold(raw))
+    if (len(found) != 1 or "?" in text or len(raw.split()) > 12 or turn_plan.ASKING.search(raw) or RANKS.search(text)
+            or TURNS_AWAY.search(text) or NOT_THEM.search(raw)
+            or hospital_desk.NO_WORDS.union({"don't", "dont"}).intersection(raw.split())):
+        return None
+    return found[0]
+
+
 def plain(db, turn, words, ctx, offered, step, value, language):
     """Answers that need no model: True for the workflow's own readers, a reply, or None."""
     call, text = turn.call_id, turn.text
@@ -752,9 +789,9 @@ def plain(db, turn, words, ctx, offered, step, value, language):
             return True                 # the workflow reads the times or the doctors out again
         # "hello?" part-way through means "are you there?": say so and ask the open question again
         if step in hospital_desk.REASK:
-            return "Yes, I am here. " + hospital_desk.REASK[step]
+            return "Yes, I am here. " + hospital_desk.reask(db, call, step)
         if step in ASK:
-            return ("Yes, I am here. ", "जी, मैं यहाँ हूँ। ")[language == "hi-IN"] + ASK[step][language == "hi-IN"]
+            return ("Yes, I am here. ", "जी, मैं यहाँ हूँ। ")[language == "hi-IN"] + ask(db, call, step, language == "hi-IN")
         return True
     if conversation.REPEAT.fullmatch(raw):          # "I didn't get that" is not an answer to the open question
         if step == "relation":
@@ -803,7 +840,11 @@ def plain(db, turn, words, ctx, offered, step, value, language):
             return another_time(db, call, "preference", text, None)
         return None
     if step == "doctor":
-        return doctor_choice.plain(doctor_choice.pending_menu(db, call), words) or None
+        menu = doctor_choice.pending_menu(db, call)
+        if doctor_choice.plain(menu, words):
+            return True
+        row = the_one_named(menu, text)
+        return book_with(row, True, text) if row else None
     if step == "department":
         rows = doctor_choice.catalogue(db)
         named = natural.mentioned_clinics(rows, natural.fold(raw))
@@ -828,6 +869,9 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     if step in {"move", "cancel"}:
         return bool(refused or hospital_desk.plain_answer(db, call, words, text) or hospital_desk.change_consent(step, words)
                     or any(natural.when(raw, datetime.now(INDIA).date())) or count) or None
+    if step == "phone" and asks_to_book_again(text):
+        import main
+        return main.direct_response(db, call, "i want an appointment", None)
     if step in {"phone", "phone_private"} and (refused or hospital_desk.agreed(words)):
         return None
     if hospital_desk.plain_answer(db, call, words, text):
@@ -952,7 +996,11 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         if hospital_desk.date_of_birth(text):
             return readback(step, value)    # they are one answer ahead: a date is neither a yes nor a no to a number
         if meaning in {"correction", "no"} and not only_names_someone(db, text, step):
-            return corrected(db, call, step, text) or Heard("no")
+            if fixed := corrected(db, call, step, text):
+                return fixed
+            if len(words.split()) == 1 and hospital_desk.answer_words(words) != "no":
+                return readback(step, value)    # "अच्छा" is "I see": one such word does not throw away what they gave us
+            return Heard("no")
         who = patient_named(db, [text]) if step == "confirm_phone" else None
         if who:                         # they moved on to the name: it is kept, and only the number is still open
             return f"Okay, for {who}. {readback(step, value)}"
@@ -1052,6 +1100,10 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         note_preference(db, call, text, answering=True)
     state.aside("listen", mode="pause" if meaning == "wait" else "workflow", author="model")
     state.record(suspended=False, open_step=None if meaning == "stop" else step)
+    if step in {"phone", "phone_private"} and meaning not in {"wait", "stop", "preference"}:
+        rest = ask(db, call, step, hindi)
+        if rest != ASK[step][hindi]:        # they have given part of the number: the model does not know that
+            return rest
     if not hindi and safe_line(line, value, text) and on_step(line, step, meaning, text, lines) and not said_again(line, lines):
         state.record(voiced="listen")
         return line
@@ -1430,12 +1482,11 @@ def say_again(db, turn, offered, previous, language):
     ctx = desk_dialogue.context(db, turn.call_id, previous, language, offered)
     step = current(db, turn, ctx, offered, previous)
     if step and step[0] in {"confirm_phone", "confirm_name"}:
-        import main
-        return main.direct_response(db, turn.call_id, "please repeat", None)    # the number itself: they may not have heard it
+        return readback(*step)          # the number or the name itself: they spoke before they had heard all of it
     if step and step[0] in ASK:
         state.aside("listen", mode="workflow", author="orchestrator")
         state.record(orchestrator="say_again", open_step=step[0], expects="preference" if step[0] == "when" else "")
-        return ASK[step[0]][language == "hi-IN"]
+        return ask(db, turn.call_id, step[0], language == "hi-IN")
     last = (state.recent(db, turn.call_id)[:1] or [{}])[0]
     if last.get("mode") == "public" and last.get("author") == "orchestrator" and previous:
         state.aside("listen", mode="public", author="orchestrator")

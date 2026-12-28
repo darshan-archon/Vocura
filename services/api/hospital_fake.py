@@ -220,7 +220,9 @@ class Hospital:
             patient = int(parts[1])
             if patient not in self.patients:
                 return self.reply(404, {"error": "unknown_patient"})
-            return self.reply(200, {**self.card(patient), "appointments": [], "messages": []})
+            return self.reply(200, {**self.card(patient), "messages": [], "appointments": [
+                {"appointment": self.view(a["id"]), "bill": None, "lab": []} for a in reversed(list(self.appointments.values()))
+                if a["patient_id"] == patient]})
         return self.reply(404, {"error": "not_found"})
 
     def card(self, patient):

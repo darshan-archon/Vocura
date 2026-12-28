@@ -20,6 +20,7 @@ from livekit.plugins import sarvam, silero
 import pauses
 from cloud_speech import without_hints
 import sarvam_keys
+import spare_voice
 from media_trace import MediaTrace
 from room_roles import room_role
 from outcome import FALLBACK, deliver_turn, read_late
@@ -900,6 +901,11 @@ class Receptionist(Agent):
                 self.session.say(REPEAT[int(self.hindi)], allow_interruptions=True)
                 raise StopResponse()
             text = said
+        spare = getattr(self.speaker, "spare", None)
+        if text and isinstance(getattr(spare, "asked", None), float) and time.monotonic() - spare.asked < spare_voice.ECHO:
+            text = spare_voice.without_echo(text)       # our own recording, picked up by the caller's phone
+            if not text:
+                raise StopResponse()
         body = {"call_id": self.room.name, "turn_id": str(uuid4()), "text": text}
         self.trace.begin(body["turn_id"], body["text"] or "", getattr(new_message, "metrics", None))
         if self.recognizer is not None:

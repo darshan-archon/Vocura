@@ -437,7 +437,7 @@ export default function Patient() {
     <header className="pt-top">
       <Brand sub={hospitalName || (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception')}/>
       <div className="pt-tools">
-        {!active && <Account hi={lang==='hi'}/>}
+        {!active && <Account lang={lang} onAsk={ask}/>}
         {progress && (active || showRecap) && closure==='idle' && <VisitUpdates progress={progress} hi={lang==='hi'}/>}
         <TextSize label={t.textSize} sizes={t.sizes}/>
         <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
