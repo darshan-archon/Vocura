@@ -26,13 +26,13 @@ const moment = (instant: string) => {
   return (day === todayIST() ? '' : day === shiftDay(todayIST(), 1) ? 'tomorrow, ' : slotDay(at) + ', ') + slotTime(at)
 }
 
+// The first tab of the Messages page.
 export default function Followups({desk, list, error, refresh}: {desk: Desk, list: Checkins | null, error: string, refresh: () => void}) {
   const items = list?.items ?? []
   const needs = needing(list), rest = items.filter(item => !item.attention)
   const count = (states: Checkin['state'][]) => rest.filter(item => states.includes(item.state)).length
   const asked = count(['asked']), better = count(['better']), waiting = count(['waiting'])
-  return <div className="view followups">
-    <header className="view-head"><div><h1>Follow-ups</h1><p className="lede">How patients feel after their visit, asked on WhatsApp.</p></div></header>
+  return <div className="followups">
     {error && <p className="notice warn" role="status"><Icon name="refresh"/>{error}</p>}
     {!list ? !error && <p className="muted" role="status">Loading follow-ups…</p>
       : !list.ready && !items.length ? <Empty icon="send" title="WhatsApp is not set up here">Once it is, patients are asked how they feel after a visit.</Empty>
@@ -129,7 +129,7 @@ export function MarkSeen({visit, name, later, done}: {visit: number, name: strin
     {checkin === undefined ? <button className="btn sm" disabled={busy} onClick={() => void run(async () => {
         setCheckin((await act<{checkin: number | null}>('/api/staff/desk/visits/' + visit + '/seen', {})).checkin); done()
       })}><Icon name="check"/>{busy ? 'Saving…' : later ? 'Demo: mark as seen now' : 'Mark as seen'}</button>
-      : sent ? <p role="status"><Icon name="check"/>WhatsApp has asked {first} how they feel. The answer shows in <a href="#followups">Follow-ups</a>.</p>
+      : sent ? <p role="status"><Icon name="check"/>WhatsApp has asked {first} how they feel. The answer shows in <a href="#messages?tab=followups">Follow-ups</a>.</p>
       : checkin ? <><p role="status"><Icon name="check"/>Seen. WhatsApp asks {first} how they feel tomorrow at 10 am.</p>
         <button className="btn sm primary" disabled={busy} onClick={() => void run(async () => {
           const answer = await act<{sent: boolean, why: string | null}>('/api/staff/checkins/' + checkin + '/ask', {})

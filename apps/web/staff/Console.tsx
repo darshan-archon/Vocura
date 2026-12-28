@@ -14,8 +14,8 @@ import Live from './Live'
 import Appointments from './Appointments'
 import Departments from './Departments'
 import Calls from './Calls'
-import Messages from './Messages'
-import Followups, {needing, pressing, type Checkins} from './Followups'
+import Messages, {messageTab} from './Messages'
+import {needing, pressing, type Checkins} from './Followups'
 import Patients, {PatientDrawer} from './Patients'
 import Settings from './Settings'
 import Wall from './Wall'
@@ -37,7 +37,6 @@ const VIEWS: View[] = [
   {id: 'appointments', label: 'Appointments', icon: 'cal', group: 'hospital', tone: 't-appts'},
   {id: 'departments', label: 'Departments', icon: 'stetho', group: 'hospital', tone: 't-depts'},
   {id: 'patients', label: 'Patients', icon: 'people', group: 'hospital', tone: 't-people'},
-  {id: 'followups', label: 'Follow-ups', icon: 'text', group: 'desk', tone: 't-follow'},
   {id: 'messages', label: 'Messages', icon: 'send', group: 'desk', tone: 't-msgs'},
   {id: 'settings', label: 'Settings', icon: 'sliders', group: 'desk', tone: 't-settings'},
 ]
@@ -49,7 +48,7 @@ function useClock() {
   return now
 }
 // Old bookmarks keep working.
-const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', visits: 'messages', 'callback-desk': 'live',
+const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', visits: 'messages', followups: 'messages', 'callback-desk': 'live',
   records: 'patients', verify: 'patients', registry: 'patients', link: 'settings', coverage: 'settings', guides: 'settings'}
 function resolve(hash: string) {
   const [id, query = ''] = hash.split('?')
@@ -188,7 +187,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
           <Icon name={item.icon}/><span className="appnav-label">{item.label}</span>
           {item.id === 'live' && people > 0 && <span className={'count num ' + (alerts.waiting.length ? 'hot' : 'warm')}>
             {people}<span className="sr"> waiting for staff</span></span>}
-          {item.id === 'followups' && unwell.length > 0 && <span className={'count num ' + (unwell.some(pressing) ? 'hot' : 'warm')}>
+          {item.id === 'messages' && unwell.length > 0 && <span className={'count num ' + (unwell.some(pressing) ? 'hot' : 'warm')}>
             {unwell.length}<span className="sr"> need someone</span></span>}
         </a>)}
       </nav>
@@ -235,16 +234,15 @@ function Console({onSignOut}: {onSignOut: () => void}) {
             : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? personName(first_urgent.owner) + ' has taken this call.' : 'Another desk is answering.'}</p>}
         </div>
       </section>}
-      {unwell.length > 0 && view.id !== 'live' && view.id !== 'followups' && <p className={'link-band' + (unwell.some(pressing) ? ' hot' : '')} role="status"><Icon name="alert"/>
-        <span><b>{unwell.length === 1 ? unwell[0].name + ' needs someone after their visit.' : unwell.length + ' patients need someone after their visit.'}</b> <a href="#followups">Open Follow-ups</a></span></p>}
+      {unwell.length > 0 && view.id !== 'live' && !(view.id === 'messages' && messageTab(query) === 'followups') && <p className={'link-band' + (unwell.some(pressing) ? ' hot' : '')} role="status"><Icon name="alert"/>
+        <span><b>{unwell.length === 1 ? unwell[0].name + ' needs someone after their visit.' : unwell.length + ' patients need someone after their visit.'}</b> <a href="#messages?tab=followups">Open Follow-ups</a></span></p>}
       <Safe key={view.id}>
       {view.id === 'live' && <Live desk={desk} checkins={needing(checkins.data)} checkinsKnown={checkins.data !== null} refreshCheckins={checkins.refresh} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk} query={query}/>}
       {view.id === 'departments' && <Departments key={query.toString()} desk={desk} query={query}/>}
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
-      {view.id === 'followups' && <Followups desk={desk} list={checkins.data} error={checkins.error} refresh={checkins.refresh}/>}
-      {view.id === 'messages' && <Messages desk={desk} whatsapp={Boolean(checkins.data?.ready)}/>}
+      {view.id === 'messages' && <Messages desk={desk} query={query} checkins={checkins.data} error={checkins.error} refresh={checkins.refresh}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}
       </Safe>
     </main>

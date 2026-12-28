@@ -5,6 +5,7 @@ import {act, usePoll} from './poll'
 import {SMS_KIND, type Sms} from './hospital'
 import {DeskTabs, Empty, Lang, Note, Panel, Person} from './parts'
 import {VisitDesk} from './desk'
+import Followups, {needing, pressing, type Checkins} from './Followups'
 import type {Desk} from './Console'
 
 type Kind = 'reminder' | 'after-visit' | 'missed-visit'
@@ -21,16 +22,28 @@ const KIND: Record<Kind, {title: string, when: string}> = {
 const KINDS = Object.keys(KIND) as Kind[]
 const when = (at: string) => slotDate(at) === todayIST() ? 'Today, ' + slotTime(at) : slotFull(at)
 
-type Tab = 'due' | 'sent'
-export default function Messages({desk, whatsapp}: {desk: Desk, whatsapp: boolean}) {
-  const [tab, setTab] = useState<Tab>('due')
+// Everything between the desk and a patient outside a call: how they feel after a visit, what goes out next, what went out.
+export type Tab = 'followups' | 'due' | 'sent'
+const TABS: Record<Tab, string> = {followups: 'Follow-ups', due: 'Going out', sent: 'Sent'}
+export const messageTab = (query: URLSearchParams): Tab => (Object.keys(TABS) as Tab[]).find(tab => tab === query.get('tab')) ?? 'followups'
+
+export default function Messages({desk, query, checkins, error, refresh}: {desk: Desk, query: URLSearchParams, checkins: Checkins | null, error: string, refresh: () => void}) {
+  const tab = messageTab(query), whatsapp = Boolean(checkins?.ready)
+  const needs = needing(checkins).filter(item => !item.owner)
+  const about: Record<Tab, string> = {
+    followups: 'How patients feel after their visit, asked on WhatsApp.',
+    due: 'Reminders and follow-ups that go out next. They go by themselves.',
+    sent: whatsapp ? 'What went out. In this demo, only patients linked on WhatsApp receive it.' : 'What went out. In this demo it is recorded, not sent to a real phone.',
+  }
   if (desk.link && !desk.link.connected) return <VisitDesk/>
   return <div className="view messages-view">
-    <header className="view-head"><div><h1>Messages</h1><p className="lede">{whatsapp ? 'Messages go out by themselves. Patients linked on WhatsApp get them there; for everyone else this demo only records them.'
-      : 'Reminders and follow-ups go out by themselves. In this demo they are recorded, not sent to a real phone.'}</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Choose which messages go out</a></header>
-    <DeskTabs<Tab> label="Messages" items={[['due', 'Going out'], ['sent', 'Sent']]} selected={tab} onSelect={setTab}/>
+    <header className="view-head"><div><h1>Messages</h1><p className="lede">{about[tab]}</p></div><a className="btn sm" href="#settings"><Icon name="sliders"/>Choose which messages go out</a></header>
+    <DeskTabs<Tab> label="Messages" selected={tab} onSelect={to => desk.go('messages', 'tab=' + to)} items={[
+      ['followups', TABS.followups, needs.length > 0 && <span className={'count num ' + (needs.some(pressing) ? 'hot' : 'warm')}>{needs.length}<span className="sr"> need someone</span></span>],
+      ['due', TABS.due], ['sent', TABS.sent]]}/>
     <div id="desk-tab-content" role="tabpanel" aria-labelledby={'tab-' + tab} tabIndex={0}>
-      {tab === 'due' ? <Due whatsapp={whatsapp}/> : <Sent/>}
+      {tab === 'followups' ? <Followups desk={desk} list={checkins} error={error} refresh={refresh}/>
+        : tab === 'due' ? <Due whatsapp={whatsapp}/> : <Sent/>}
     </div>
   </div>
 }

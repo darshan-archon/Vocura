@@ -115,7 +115,7 @@ export function Note({value}: {value: {ok: boolean, text: string} | null}) {
 }
 
 export function DeskTabs<T extends string>({label, items, selected, onSelect}: {
-  label: string, items: [T, string][], selected: T, onSelect: (tab: T) => void
+  label: string, items: [T, string, React.ReactNode?][], selected: T, onSelect: (tab: T) => void
 }) {
   function move(e: React.KeyboardEvent<HTMLDivElement>) {
     const current = items.findIndex(([id]) => id === selected)
@@ -127,8 +127,8 @@ export function DeskTabs<T extends string>({label, items, selected, onSelect}: {
     onSelect(items[index][0])
   }
   return <div className="tabs" role="tablist" aria-label={label} onKeyDown={move}>
-    {items.map(([id, text]) => <button key={id} id={'tab-' + id} role="tab" aria-selected={selected === id}
+    {items.map(([id, text, extra]) => <button key={id} id={'tab-' + id} role="tab" aria-selected={selected === id}
       aria-controls="desk-tab-content" tabIndex={selected === id ? 0 : -1} className={selected === id ? 'on' : ''}
-      onClick={() => onSelect(id)}>{text}</button>)}
+      onClick={() => onSelect(id)}>{text}{extra}</button>)}
   </div>
 }

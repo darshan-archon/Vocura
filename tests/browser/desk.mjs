@@ -180,7 +180,7 @@ try {
   // Any member of staff: every page, the urgent caller to accept, call controls, the history and messages.
   {
     const {page, claimed, read, paused, notes, taken, nav} = await desk(browser, 'mira.demo')
-    for (const name of ['Home', 'Calls', 'Appointments', 'Departments', 'Patients', 'Follow-ups', 'Messages', 'Settings'])
+    for (const name of ['Home', 'Calls', 'Appointments', 'Departments', 'Patients', 'Messages', 'Settings'])
       assert.equal(await nav.getByRole('link', {name}).count(), 1, 'menu has ' + name)
     assert.equal(await nav.getByRole('link', {name: 'Hospital link'}).count(), 0, 'no Hospital link')
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
@@ -334,8 +334,10 @@ try {
     // Follow-ups: whoever feels worse comes first, here and on the home page, until somebody takes them.
     const worse = page.locator('.cb').filter({hasText: 'Sunita Rao'})
     await page.locator('.link-band').getByText('Sunita Rao needs someone after their visit.').waitFor()
-    await nav.getByRole('link', {name: 'Follow-ups'}).click()
-    await page.getByRole('heading', {level: 1, name: 'Follow-ups'}).waitFor()
+    await nav.getByRole('link', {name: 'Messages'}).click()
+    assert.equal(await nav.getByRole('link', {name: 'Follow-ups'}).count(), 0, 'follow-ups live inside Messages')
+    await page.locator('[role=tab][aria-selected=true]', {hasText: 'Follow-ups'}).waitFor()
+    assert.equal(await page.locator('.link-band').count(), 0, 'not said twice on its own page')
     for (const text of ['Feels worse', '“The pain is back since last night”', 'Booked the same doctor again: Fri, 18 Dec, 4:30 pm']) await worse.getByText(text).waitFor()
     for (const [name, text] of [['Imran Shaikh', 'No answer yet'], ['Leela Menon', 'Feels better'], ['Farah Khan', 'Not asked yet']])
       await page.locator('.fu-list li').filter({hasText: name}).getByText(text).waitFor()
@@ -358,6 +360,7 @@ try {
 
     // Messages go out on their own; staff can send one early or pause a kind.
     await nav.getByRole('link', {name: 'Messages'}).click()
+    await page.getByRole('tab', {name: 'Going out'}).click()
     const due = page.locator('.msg-table tbody tr').filter({hasText: 'Sunita Patel'})
     await due.getByText('MRN 2410311').waitFor()
     assert.equal(await page.getByRole('button', {name: /Approve/}).count(), 0, 'nothing to approve')
@@ -403,7 +406,7 @@ try {
     assert.equal(await details.count(), 0, 'reading the call closes the patient details')
     await page.locator('.transcript').getByText('Your appointment is confirmed.').waitFor()
 
-    for (const [old, now] of [['overview', 'Home'], ['coverage', 'Settings'], ['followups', 'Follow-ups'], ['visits', 'Messages'],
+    for (const [old, now] of [['overview', 'Home'], ['coverage', 'Settings'], ['followups', 'Messages'], ['visits', 'Messages'],
       ['link', 'Settings'], ['verify', 'Patients']]) {
       await page.goto(base + 'staff#' + old)
       await nav.locator('a[aria-current="page"]', {hasText: now}).waitFor()

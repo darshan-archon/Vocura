@@ -110,7 +110,7 @@ When staff press **Mark as seen** on a patient's record, or the hospital system 
 patient the next morning at 10: better, the same, or worse? **Ask now** sends it at once.
 
 - *Better* is noted. *The same* offers a follow-up visit or a person. *Worse* puts the patient on the desk's home page and
-  Follow-ups page within a few seconds, with a sound. The reply gives 112 and never medical advice.
+  Messages page, under Follow-ups, within a few seconds, with a sound. The reply gives 112 and never medical advice.
 - Patients can write in their own words. Emergency wording is checked first, by the same rules as a call. The local model
   then sorts the rest; if it fails, staff get the message to read.
 - They can book the same doctor from the chat: free times come from the hospital, and nothing is booked before a yes.
