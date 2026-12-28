@@ -153,7 +153,8 @@ These are on by default. Each is covered by tests; none is a measured capacity f
   `hospital_app`) that owns only its own database and is not a superuser. A one-shot `db-setup` service creates them at
   every `docker compose up` (services/db/setup.sh). Their passwords are `VOCURA_DB_PASSWORD` and `HOSPITAL_DB_PASSWORD`
   in `.env`; Configure.ps1 adds them to an existing `.env`. Scripts that read both databases run in the `tools` service:
-  `docker compose run --rm tools seed_calls.py`.
+  `docker compose run --rm tools seed_calls.py`. Demo follow-ups on the Messages page: the same with
+  `seed_followups.py`. They use numbers no phone can have, so nothing is ever sent; `--remove` takes them out.
 - **Backups.** The `backup` service dumps both databases at start-up and then every `BACKUP_EVERY_HOURS` (24) into
   `./backups`, keeping the newest `BACKUP_KEEP` (14). Check that the newest backups restore:
   `docker compose exec backup sh /setup/backup.sh verify`. Dumps are not encrypted: keep the folder on an encrypted disk
