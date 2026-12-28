@@ -65,10 +65,13 @@ def sweep(db, keep_days=None):
     db.execute("DELETE FROM account_checks WHERE until<now()")
     db.execute("""WITH over AS (DELETE FROM account_sessions WHERE expires_at<now() RETURNING subject)
         DELETE FROM account_patients p USING over WHERE p.subject=over.subject""")
-    db.execute("DELETE FROM whatsapp_people WHERE heard_at<now()-interval '30 days'")
-    db.execute("DELETE FROM whatsapp_follows WHERE created_at<now()-interval '30 days'")
+    # Someone who is still to be reminded of a check-up months ahead stays known until then.
+    expecting = " AND NOT EXISTS (SELECT 1 FROM checkins c WHERE c.phone=p.phone AND c.state='waiting')"
+    db.execute("DELETE FROM whatsapp_people p WHERE heard_at<now()-interval '30 days'" + expecting)
+    db.execute("DELETE FROM whatsapp_follows p WHERE created_at<now()-interval '30 days'" + expecting)
+    db.execute("UPDATE whatsapp_people SET again=NULL WHERE (again->>'at')::float<extract(epoch FROM now())-172800")
     db.execute("UPDATE checkins SET said='[]' WHERE said<>'[]' AND answered_at < now() - make_interval(days => %s)", (keep_days,))
-    db.execute("DELETE FROM checkins WHERE created_at<now()-interval '30 days'")
+    db.execute("DELETE FROM checkins WHERE state<>'waiting' AND greatest(created_at,asked_at)<now()-interval '30 days'")
     db.execute("DELETE FROM whatsapp_told WHERE at<now()-interval '30 days'")
     db.execute("DELETE FROM whatsapp_calls WHERE at<now()-interval '1 day'")
     db.execute("DELETE FROM whatsapp_inbox WHERE at<now()-interval '2 days'")

@@ -86,6 +86,60 @@ class CompletionTests(HospitalCase):
         self.assertEqual(self.client.post("/api/v1/appointments/99999999/complete").status_code, 404)
 
 
+class CareTests(HospitalCase):
+    def visit(self, days=0):
+        """A visit that is over, `days` ago."""
+        slot, (patient, _) = self.open_slot(-1), self.patient()
+        visit = self.book(slot["id"], patient).json()["id"]
+        self.db.execute("UPDATE appointments SET status='completed' WHERE id=%s", (visit,))
+        self.db.execute("UPDATE slots SET starts=(now() AT TIME ZONE 'Asia/Kolkata')::date-%s+time '00:00'+%s*interval '1 second' WHERE id=%s",
+                        (days, slot["id"] % 80000, slot["id"]))
+        return visit, patient, slot
+
+    def care(self, patient):
+        return self.client.get("/api/v1/patients/care", params={"ids": str(patient)}).json()
+
+    def test_a_report_is_listed_when_it_is_ready_and_never_its_result(self):
+        visit, patient, _ = self.visit()
+        path, test = f"/api/v1/appointments/{visit}/lab", {"test": "Lipid profile"}
+        self.assertEqual(self.client.post(path, json={"test": "Anything", "status": "processing"}).status_code, 422)
+        self.client.post(path, json={**test, "status": "processing"})
+        self.assertEqual(self.care(patient), [])
+        for _ in range(2):
+            self.assertEqual(self.client.post(path, json={**test, "status": "ready for collection"}).status_code, 200)
+        found = self.care(patient)
+        self.assertEqual([(i["kind"], i["label"], i["appointment_id"]) for i in found], [("report", "Lipid profile", visit)])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM lab_orders WHERE appointment_id=%s", (visit,)).fetchone()[0], 1)
+        self.db.execute("UPDATE lab_orders SET updated_at=now()-interval '3 days' WHERE appointment_id=%s", (visit,))
+        self.assertEqual(self.care(patient), [])
+
+    def test_a_date_to_be_seen_again_is_the_doctors_and_can_be_changed_or_taken_back(self):
+        visit, patient, _ = self.visit()
+        path = f"/api/v1/appointments/{visit}/recalls"
+        due = lambda days: (datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=days)).isoformat()
+        for wrong in ({"kind": "vaccine", "topic": "diabetes", "due": due(9)}, {"kind": "return", "topic": "visit", "due": due(0)},
+                      {"kind": "return", "topic": "visit", "due": due(9), "every_months": 3}):
+            self.assertEqual(self.client.post(path, json=wrong).status_code, 422, wrong)
+        self.client.post(path, json={"kind": "return", "topic": "visit", "due": due(9)})
+        made = self.client.post(path, json={"kind": "return", "topic": "visit", "due": due(14)}).json()
+        self.assertEqual([(i["id"], i["due"]) for i in self.care(patient)], [(made["id"], due(14))])
+        self.assertEqual(self.client.get(f"/api/v1/patients/{patient}").json()["care"][0]["label"], "Follow-up visit")
+        self.assertEqual(self.client.post(f"/api/v1/recalls/{made['id'][7:]}/cancel").status_code, 200)
+        self.assertEqual(self.care(patient), [])
+        booked = self.book(self.open_slot(-1)["id"], patient).json()["id"]
+        self.assertEqual(self.client.post(f"/api/v1/appointments/{booked}/recalls", json={"kind": "return", "topic": "visit", "due": due(9)}).status_code, 409)
+
+    def test_a_regular_check_up_moves_on_once_they_came_and_a_single_one_ends(self):
+        from app import months_on, next_due
+        day = date(2027, 1, 31)
+        self.assertEqual([months_on(day, n) for n in (1, 3, 12)], [date(2027, 2, 28), date(2027, 4, 30), date(2028, 1, 31)])
+        self.assertEqual(next_due(day, 3, None, date(2027, 2, 5)), day)
+        self.assertEqual(next_due(day, 3, None, date(2027, 2, 20)), date(2027, 4, 30))       # nobody came: the next one is still due
+        self.assertEqual(next_due(day, 3, date(2027, 1, 10), date(2027, 1, 11)), date(2027, 4, 30))
+        self.assertIsNone(next_due(day, None, date(2027, 1, 10), date(2027, 1, 11)))
+        self.assertIsNone(next_due(day, None, None, date(2027, 2, 20)))
+
+
 class AccessTests(HospitalCase):
     def test_local_sms_skip_cannot_be_enabled_with_an_external_source(self):
         from unittest.mock import patch

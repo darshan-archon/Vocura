@@ -485,7 +485,7 @@
 
 /* follow-ups after a visit */
 .fu-list { list-style: none; margin: 0; padding: 0; }
-.fu-list li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) auto; align-items: center; gap: 6px 20px; padding: 14px 4px; }
+.fu-list li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) 216px; align-items: center; gap: 6px 20px; padding: 14px 4px; }
 .fu-list li + li { border-top: 1px solid var(--line); }
 .fu-who { display: grid; justify-items: start; gap: 2px; min-width: 0; }
 .fu-who small { color: var(--ink-3); font-size: var(--t-xs); }
@@ -499,6 +499,22 @@
 .link-band a { color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .link-band.hot { background: var(--sindoor-wash); color: var(--sindoor-ink); }
 @media (max-width: 900px) { .fu-list li { grid-template-columns: minmax(0, 1fr); } .fu-acts { justify-content: flex-start; } }
+
+/* what follows a finished visit, on the patient's record */
+.fu-kind { font-weight: 630; color: var(--ink); }
+.care-list { list-style: none; margin: 0; padding: 0; }
+.care-list li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 4px; }
+.care-list li + li { border-top: 1px solid var(--line); }
+.care-list li > svg.i { color: var(--brand); }
+.care-list b { display: block; font-weight: 630; }
+.care-list small { color: var(--ink-3); font-size: var(--t-xs); }
+.care-form { display: grid; justify-items: start; gap: 14px; margin-bottom: 16px; padding: 16px; border-radius: 16px; background: var(--sunk); }
+.care-form .seg, .care-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.care-form .btn[aria-pressed=true] { background: var(--brand-wash); color: var(--brand); border-color: currentColor; }
+.care-fields { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; }
+.care-fields .field { flex: 1 1 180px; min-width: 0; }
+.care-note { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; color: var(--scrub-ink); font-size: var(--t-sm); }
+.care-note svg.i { flex: none; margin-top: 2px; }
 
 /* a caller’s number, kept for a call back */
 .hcard-number, p.ring-back { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: var(--t-sm); }

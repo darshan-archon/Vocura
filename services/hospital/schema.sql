@@ -50,6 +50,16 @@ CREATE TABLE IF NOT EXISTS lab_orders (
     status text NOT NULL CHECK (status IN ('processing', 'ready for collection')),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- When a patient should be seen again, as the doctor asked: to come back once, a regular check-up of a long-term condition
+-- (every so many months), or a vaccination. The date is always the doctor's, never worked out here. Nothing else refers to
+-- this table: dropping it takes the feature out.
+CREATE TABLE IF NOT EXISTS recalls (
+    id bigserial PRIMARY KEY, appointment_id bigint NOT NULL REFERENCES appointments,
+    kind text NOT NULL CHECK (kind IN ('return', 'long-term', 'vaccine')), topic text NOT NULL,
+    due date NOT NULL, every_months int CHECK (every_months BETWEEN 1 AND 24), cancelled_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_recall_per_topic ON recalls (appointment_id, kind, topic) WHERE cancelled_at IS NULL;
 -- Outgoing SMS. Shown on the Messages screen; nothing reaches a phone network without an SMS gateway.
 CREATE TABLE IF NOT EXISTS messages (
     id bigserial PRIMARY KEY, patient_id bigint REFERENCES patients, phone text NOT NULL,

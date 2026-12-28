@@ -29,6 +29,7 @@ import leader
 
 INDIA = ZoneInfo("Asia/Kolkata")
 KINDS = ("reminder", "after-visit", "missed-visit")
+CARE = ("report", "return", "long-term", "vaccine")      # WhatsApp only (checkins.py); they are paused in the same place
 HOSPITAL_KIND = {"reminder": "reminder", "after-visit": "follow-up", "missed-visit": "no-show"}
 VISIT_STATE = {"reminder": "booked", "after-visit": "completed", "missed-visit": "no-show"}
 
@@ -270,4 +271,4 @@ def listing(db, view, patient=None):
 def rules(db):
     return [{"kind": k, "paused": p, "changedBy": by, "changedAt": at.isoformat() if at else None}
             for k, p, by, at in db.execute("""SELECT kind, paused, changed_by, changed_at FROM outreach_rules
-                ORDER BY array_position(%s::text[], kind)""", (list(KINDS),))]
+                ORDER BY array_position(%s::text[], kind)""", (list(KINDS + CARE),))]

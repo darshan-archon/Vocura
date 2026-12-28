@@ -97,7 +97,10 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
   await page.route('**/api/staff/desk/callers*', route => json(route, {[callA]: sunita, [urgent]: ramesh}))
   await page.route('**/api/staff/desk/patients/311', route => json(route, {...sunita, sex: 'F', age: 34, phone: '••••••2345',
     appointments: [{appointment: {id: 501, reference: 'APT-501', status: 'booked', visit_type: 'new', source: 'voice reception',
-      starts: '2026-12-18T09:30', doctor: 'Dr Anil Rao', department: 'General Medicine', room: 'A-04', token: null}, bill: null, lab: []}],
+      starts: '2026-12-18T09:30', doctor: 'Dr Anil Rao', department: 'General Medicine', room: 'A-04', token: null}, bill: null, lab: []},
+      {appointment: {id: 490, reference: 'APT-490', status: 'completed', visit_type: 'new', source: 'front desk', starts: '2026-12-02T09:30', doctor: 'Dr Anil Rao',
+        department: 'General Medicine', room: 'A-04', token: 4}, bill: null, lab: [{test: 'Lipid profile', status: 'processing'}]}],
+    care: [{id: 'recall-3', kind: 'long-term', label: 'Diabetes check-up', due: '2027-03-01', every_months: 3, doctor: 'Dr Anil Rao'}], onWhatsapp: true,
     messages: [], calls: [callItem], due: [{id: 7, kind: 'reminder', dueAt: ago(-3600), visitAt: '2026-12-18T09:30'}]}))
   await page.route(url => url.pathname === '/api/staff/calls', route =>
     json(route, new URL(route.request().url()).searchParams.has('page') ? history : {
@@ -135,7 +138,10 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
       said: [{at: ago(60), words: 'The pain is back since last night'}], bookedFor: '2026-12-18T16:30:00', owner: taken.includes('21') ? username : null},
     {...saw, id: 22, patient: 312, name: 'Imran Shaikh', mrn: '2410312', phone: '98******46', state: 'asked'},
     {...saw, id: 23, patient: 313, name: 'Leela Menon', mrn: '2410313', phone: '98******47', state: 'better', answeredAt: ago(300)},
-    {...saw, id: 24, patient: 314, name: 'Farah Khan', mrn: '2410314', phone: '98******48', state: 'waiting', askedAt: null}]}))
+    {...saw, id: 24, patient: 314, name: 'Farah Khan', mrn: '2410314', phone: '98******48', state: 'waiting', askedAt: null},
+    {...saw, id: 25, patient: 315, name: 'Kiran Joshi', mrn: '2410315', phone: '98******49', state: 'asked', kind: 'report', label: 'Lipid profile', careOn: '2026-12-16'},
+    {...saw, id: 26, patient: 316, name: 'Meera Nair', mrn: '2410316', phone: '98******50', state: 'waiting', askedAt: null, kind: 'vaccine', label: 'MMR vaccine', careOn: '2026-12-24'}]}))
+  await page.route('**/api/staff/desk/visits/490/*', route => { taken.push(route.request().url().split('/').at(-1) + ' ' + JSON.stringify(route.request().postDataJSON())); return json(route, {}) })
   await page.route('**/api/staff/checkins/*/*', route => { const [id, what] = route.request().url().split('/').slice(-2)
     taken.push(id, what); return json(route, {ok: true, sent: true, why: null}) })
   await page.route('**/api/staff/desk/visits/501/seen', route => { taken.push('seen'); return json(route, {seen: true, checkin: 24}) })
@@ -338,7 +344,7 @@ try {
     assert.equal(await nav.getByRole('link', {name: 'Follow-ups'}).count(), 0, 'follow-ups live inside Messages')
     await page.locator('[role=tab][aria-selected=true]', {hasText: 'Follow-ups'}).waitFor()
     assert.equal(await page.locator('.link-band').count(), 0, 'not said twice on its own page')
-    for (const text of ['Feels worse', '“The pain is back since last night”', 'Booked the same doctor again: Fri, 18 Dec, 4:30 pm']) await worse.getByText(text).waitFor()
+    for (const text of ['Feels worse', '“The pain is back since last night”', 'Booked with the doctor: Fri, 18 Dec, 4:30 pm']) await worse.getByText(text).waitFor()
     for (const [name, text] of [['Imran Shaikh', 'No answer yet'], ['Leela Menon', 'Feels better'], ['Farah Khan', 'Not asked yet']])
       await page.locator('.fu-list li').filter({hasText: name}).getByText(text).waitFor()
     if (shots) await page.screenshot({path: shots + '/desk-followups.png', fullPage: true})
@@ -352,6 +358,19 @@ try {
     await worse.getByRole('button', {name: 'Done'}).click()
     assert.deepEqual(taken, ['24', 'ask', '21', 'take', '21', 'done'])
     await page.goto(base + 'staff#patients?id=311')
+    // What follows a finished visit: a report that is ready, and the doctor's date to be seen again.
+    const after = page.getByRole('region', {name: 'After the visit'})
+    await after.getByText('every 3 months').waitFor()
+    await after.getByRole('button', {name: 'Mark as ready'}).click()
+    await after.getByText('WhatsApp will tell the patient').waitFor()
+    await after.getByRole('button', {name: 'See them again'}).click()
+    await after.getByRole('button', {name: 'Vaccination'}).click()
+    await after.getByRole('button', {name: '2 weeks'}).click()
+    if (shots) await page.screenshot({path: shots + '/desk-care.png', fullPage: true})
+    await after.getByRole('button', {name: 'Save reminder'}).click()
+    await after.getByText('Saved.').waitFor()
+    assert.ok(taken.includes('lab {"test":"Lipid profile","ready":true}'), String(taken))
+    assert.ok(taken.some(t => /^recalls \{"kind":"vaccine","topic":"mmr","due":"20\d\d-\d\d-\d\d","every_months":null\}$/.test(t)), String(taken))
     await page.getByRole('button', {name: /mark as seen/i}).click()
     await page.getByText('Seen. WhatsApp asks Sunita how they feel in 3 days.').waitFor()
     if (shots) await page.screenshot({path: shots + '/desk-seen.png', fullPage: true})

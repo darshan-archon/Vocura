@@ -175,6 +175,15 @@ class Hospital:
                 return self.reply(409, {"error": "not_changeable"})
             visit["status"] = "completed"
             return self.reply(200, self.view(visit["id"]))
+        if parts[0] == "appointments" and parts[-1] == "recalls":
+            return self.reply(201, self.due_again(int(parts[1]), body["kind"], date.fromisoformat(body["due"]), body["topic"]))
+        if parts[0] == "appointments" and parts[-1] == "lab":
+            if body["status"] == "ready for collection":
+                self.due_again(int(parts[1]), "report", now.date(), body["test"])
+            return self.reply(200, body)
+        if parts[0] == "recalls":
+            self.cared = [item for item in self.cared if item["id"] != "recall-" + parts[1]]
+            return self.reply(200, {"cancelled": True})
         if parts[0] == "appointments" and parts[-1] == "status":
             return self.reply(200, {"appointment": self.view(int(parts[1])), "bill": None, "lab": []})
         if parts[0] == "patients" and parts[-1] == "queue":
@@ -217,6 +226,9 @@ class Hospital:
             q = query["q"].lower()
             return self.reply(200, [self.card(p["id"]) for p in self.patients.values()
                                     if q in p["full_name"].lower() or q == p["mrn"] or p["phone"].endswith(q)])
+        if path == "/patients/care":
+            wanted = {int(i) for i in query["ids"].split(",")}
+            return self.reply(200, [item for item in self.cared if item["patient_id"] in wanted])
         if path == "/patients/names":
             self.name_lists = getattr(self, "name_lists", 0) + 1
             wanted = {int(i) for i in query["ids"].split(",")}
@@ -230,6 +242,18 @@ class Hospital:
                 {"appointment": self.view(a["id"]), "bill": None, "lab": []} for a in reversed(list(self.appointments.values()))
                 if a["patient_id"] == patient]})
         return self.reply(404, {"error": "not_found"})
+
+    cared, cares = (), 0
+
+    def due_again(self, visit, kind, due, label):
+        """A report that is ready, or a date to be seen again, as the hospital lists them (/patients/care)."""
+        seen = self.view(visit)
+        self.cares += 1
+        item = {"id": f"{'lab' if kind == 'report' else 'recall'}-{self.cares}", "kind": kind, "label": label, "label_hi": label + " (हिंदी)",
+                "due": due.isoformat(), "every_months": None, "appointment_id": visit, "patient": self.patients[seen["patient_id"]]["full_name"],
+                "mrn": self.patients[seen["patient_id"]]["mrn"], **{k: seen[k] for k in ("starts", "patient_id", "doctor_id", "doctor", "doctor_hi")}}
+        self.cared = [*self.cared, item]
+        return item
 
     def card(self, patient):
         p = self.patients[patient]

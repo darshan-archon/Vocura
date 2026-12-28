@@ -4,7 +4,7 @@ import hmac
 import json
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -306,7 +306,7 @@ class WhatsAppTests(ConnectedCase):
         self.assertEqual(self.carry(), [])                                  # still talking
         self.db.execute("UPDATE calls SET closed_at=now() WHERE id=%s", (call,))
         said, poll = self.carry()
-        for words in ("Nivara Hospital reception", "visit is confirmed", "For Asha", f"APT-{visit}", "Send STOP"):
+        for words in ("Nivara Hospital reception", "visit is confirmed", "For Asha", f"APT-{visit}", "send STOP"):
             self.assertIn(words, said)
         for words in (f"APT-{old}", "Verma", "1985", self.hospital.view(visit)["department"]):
             self.assertNotIn(words, said)
@@ -340,7 +340,8 @@ class WhatsAppTests(ConnectedCase):
         self.assertIn("is cancelled", self.carry()[0])
         self.db.execute("DELETE FROM whatsapp_follows")
         self.called(target=visit, change_ref=f"APT-{visit}", cancelled=True, language="hi-IN")       # the first they hear from here
-        self.assertIn("रद्द हो गई", self.carry()[0])
+        self.assertIn("is cancelled", self.carry()[0])                       # English, until they choose
+        self.assertIn("रद्द हो गई", " ".join(self.tap("हिंदी में पढ़ें")))
 
     def test_two_patients_on_one_phone_are_both_followed(self):
         self.start_waha()
@@ -414,7 +415,7 @@ class WhatsAppTests(ConnectedCase):
         self.assertTrue(listed["canMessage"])
         self.assertEqual(self.write(call).status_code, 200)
         said, poll = self.shown()
-        for words in ("Nivara Hospital reception", "call 112 now", "Send STOP"):
+        for words in ("Nivara Hospital reception", "call 112 now", "send STOP"):
             self.assertIn(words, said + poll)
         for private in ("Asha", "Verma", "distress", self.phone):
             self.assertNotIn(private, said + poll)
@@ -734,7 +735,7 @@ class WhatsAppTests(ConnectedCase):
         answer, said = self.ask_now(number)
         self.assertEqual(answer, {"sent": True, "why": None})
         doctor = self.hospital.view(visit)["doctor"]
-        for words in ("Hello Asha", "Nivara Hospital", doctor, "How are you feeling", "call 112", "Send STOP", "😟 Worse"):
+        for words in ("Dear Asha", "Nivara Hospital", doctor, "How are you feeling", "call 112", "send STOP", "Worse"):
             self.assertIn(words, " ".join(said))
         for private in ("Verma", "1985", self.phone, self.hospital.view(visit)["department"]):
             self.assertNotIn(private, " ".join(said))
@@ -752,16 +753,16 @@ class WhatsAppTests(ConnectedCase):
         self.assertEqual((len(times), "Other times" in times[-1]), (7, True))
         before = len(self.hospital.appointments)
         sure = " ".join(self.tap(times[0]))
-        self.assertIn("Book this follow-up visit for Asha?", sure)
+        self.assertIn("Book this visit for Asha?", sure)
         self.assertEqual(len(self.hospital.appointments), before)            # a time is not yet a yes
         question = next(m for m in self.sent if "poll" in m)
         booked = " ".join(self.tap("Yes, book it"))
-        self.assertIn("follow-up visit is booked", booked)
+        self.assertIn("visit is booked", booked)
         self.assertNotIn(self.hospital.view(visit)["department"], booked)
         new = self.hospital.appointments[max(self.hospital.appointments)]
         self.assertEqual((len(self.hospital.appointments), new["patient_id"], new["visit_type"], self.hospital.view(new["id"])["doctor"]),
                          (before + 1, self.patient, "follow-up", doctor))
-        self.assertIn("already have this follow-up", " ".join(self.tap("Yes, book it", poll=question)))
+        self.assertIn("already have this visit", " ".join(self.tap("Yes, book it", poll=question)))
         self.assertEqual(len(self.hospital.appointments), before + 1)
         self.assertEqual(self.followup()["bookedFor"], self.hospital.view(new["id"])["starts"])
         self.assertEqual(self.carry(), [])                                   # they know about it already
@@ -859,16 +860,175 @@ class WhatsAppTests(ConnectedCase):
         self.tap("1. ")
         before = len(self.hospital.appointments)
         self.hospital.timeout_after_write = True
-        self.assertIn("follow-up visit is booked", " ".join(self.tap("Yes, book it")))
+        self.assertIn("visit is booked", " ".join(self.tap("Yes, book it")))
         self.assertEqual(len(self.hospital.appointments), before + 1)
 
     def test_a_check_in_in_hindi(self):
         _, number = self.visited("hi-IN")
+        self.waha("Hindi")
         self.assertIn("तबीयत कैसी है", " ".join(self.ask_now(number)[1]))
         self.assertIn("112", " ".join(self.tap("खराब")))
         self.assertIn("समय खाली हैं", " ".join(self.tap("फिर दिखाना है")))
         self.tap("1. ")
         self.assertIn("बुक हो गई है", " ".join(self.waha("हाँ")))
+
+    # ---------------------------------------------------------------- their language
+
+    def test_messages_start_in_english_and_one_tap_turns_them_all_to_hindi(self):
+        visit, number = self.visited("hi-IN")
+        said = " ".join(self.ask_now(number)[1])
+        self.assertIn("How are you feeling", said)
+        self.assertIn("हिंदी में पढ़ें", said)
+        self.assertEqual(self.followup()["language"], "en")
+        question = next(m for m in self.sent if "poll" in m)
+        said = " ".join(self.tap("हिंदी में पढ़ें"))
+        for words in ("अब से हम आपको हिंदी में", "तबीयत कैसी है", "और खराब"):
+            self.assertIn(words, said)
+        self.assertNotIn("Read in English", said)
+        self.assertEqual(self.followup()["language"], "hi")
+        self.assertIn("112", " ".join(self.tap("और खराब")))                   # the translated message can be answered
+        self.assertEqual(self.followup()["state"], "worse")
+        self.hospital.move(self.book(), next(s["id"] for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1), datetime.now())
+        said = " ".join(self.carry())
+        self.assertIn("आपकी विज़िट पक्की है", said)                               # and so is everything later
+        self.assertNotIn("Read in English", said)
+        said = " ".join(self.waha("english"))
+        self.assertIn("write to you in English from now on", said)
+        self.assertIn("English", " ".join(self.shown()))
+        self.assertIn("अब से", " ".join(self.tap("हिंदी", poll=question)))          # an earlier offer still works
+        self.assertEqual(self.db.execute("SELECT language,language_set,again FROM whatsapp_people WHERE phone=%s", ("91" + self.phone,)).fetchall(), [("hi", True, None)])
+
+    def test_a_language_is_offered_until_chosen_and_an_old_message_is_not_repeated(self):
+        visit = self.book()
+        self.start_waha()
+        self.addCleanup(self.tidy)
+        self.called(visit=visit)
+        self.assertIn("हिंदी में पढ़ें", " ".join(self.carry()))
+        self.db.execute("UPDATE whatsapp_people SET again=jsonb_set(again,'{at}','1')")
+        self.assertEqual(self.tap("हिंदी में पढ़ें"), [whatsapp.T["hi"]["switched"]])
+
+    # ---------------------------------------------------------------- reports, and being seen again
+
+    def look_out(self, hour=11):
+        """What goes out by itself about care."""
+        self.sent.clear()
+        checkins.last.update(look=0.0, care=0.0)
+        self.db.execute("UPDATE checkins SET due_at=now()-interval '1 minute' WHERE state='waiting' AND kind<>'feeling' AND due_at<now()+interval '1 day'")
+        with patch("outreach.now", return_value=datetime.now().replace(hour=hour)), patch.object(checkins.time, "monotonic", return_value=1000.0):
+            while checkins.step():
+                pass
+        return self.shown()
+
+    def care_item(self, kind):
+        return next(i for i in self.client.get("/api/staff/checkins", auth=self.staff).json()["items"] if i["kind"] == kind)
+
+    def test_a_ready_report_is_told_once_without_its_name_or_result_and_can_be_discussed(self):
+        visit, _ = self.visited()
+        path = f"/api/staff/desk/visits/{visit}/lab"
+        self.assertEqual(self.client.post(path, json={"test": "Lipid profile", "ready": False}).status_code, 401)
+        self.assertEqual(self.client.post(path, json={"test": "Lipid profile", "ready": False}, auth=self.staff).status_code, 200)
+        self.assertEqual(self.look_out(), [])
+        self.client.post(path, json={"test": "Lipid profile", "ready": True}, auth=self.staff)
+        self.assertEqual(self.look_out(hour=22), [])                         # not at night
+        said = " ".join(self.look_out())
+        for words in ("Dear Asha", "Your lab report is ready", "result is not shown", "Book a visit", "Talk to staff", "हिंदी में पढ़ें", "112"):
+            self.assertIn(words, said)
+        self.assertNotIn("Lipid", said)                                      # they have not given the date of birth
+        self.assertNotIn("Verma", said)
+        question = next(m for m in self.sent if "poll" in m)
+        self.assertEqual(self.look_out(), [])
+        self.assertEqual((self.care_item("report")["state"], self.care_item("report")["label"]), ("asked", "Lipid profile"))
+        self.assertIn("are free", " ".join(self.tap("Book a visit", poll=question)))
+        self.tap("1. ")
+        self.assertIn("visit is booked", " ".join(self.tap("Yes, book it")))
+        self.assertTrue(self.care_item("report")["bookedFor"])
+
+    def test_the_test_is_named_to_someone_who_gave_the_date_of_birth(self):
+        visit, _ = self.visited()
+        self.waha("Hi reception")
+        self.waha("02/04/1985")
+        self.client.post(f"/api/staff/desk/visits/{visit}/lab", json={"test": "Lipid profile", "ready": True}, auth=self.staff)
+        self.assertIn("Lipid profile", " ".join(self.look_out()))
+        self.assertIn("Lipid profile (हिंदी)", " ".join(self.tap("हिंदी में पढ़ें")))
+
+    def test_someone_asked_to_come_back_is_reminded_with_times_near_the_date(self):
+        visit, _ = self.visited()
+        days = sorted({s["starts"].date() for s in self.hospital.slots.values() if s["doctor_id"] == 1 and s["status"] == "open" and s["starts"].date() > date.today() + timedelta(days=1)})
+        due = days[-1]
+        made = self.client.post(f"/api/staff/desk/visits/{visit}/recalls", json={"kind": "return", "topic": "visit", "due": due.isoformat()}, auth=self.staff)
+        self.assertEqual(made.status_code, 200, made.text)
+        checkins.last.update(look=0.0, care=0.0)
+        checkins.step()
+        self.assertEqual(self.db.execute("""SELECT (care_on-(due_at AT TIME ZONE 'Asia/Kolkata')::date), extract(hour FROM due_at AT TIME ZONE 'Asia/Kolkata')::int
+            FROM checkins WHERE kind='return'""").fetchone(), (3, 10))
+        self.db.execute("UPDATE checkins SET due_at=now() WHERE kind='return'")
+        self.db.execute("UPDATE outreach_rules SET paused=true WHERE kind='return'")
+        self.assertEqual(self.look_out(), [])                                # switched off in Settings
+        self.db.execute("UPDATE outreach_rules SET paused=false")
+        said = " ".join(self.look_out())
+        for words in ("asked to see you again around", f"{due.day} {due:%b}", "Talk to staff"):
+            self.assertIn(words, said)
+        first = next(m for m in self.sent if "poll" in m)["poll"]["options"][0]
+        wanted = {f"{d:%a} {d.day} {d:%b}" for d in days if d >= due - checkins.NEAR}
+        self.assertTrue(any(day in first for day in wanted), (first, wanted))
+        self.tap(first)
+        self.assertIn("visit is booked", " ".join(self.tap("Yes, book it")))
+        self.assertEqual(self.look_out(), [])
+
+    def test_nobody_with_a_visit_or_a_cancelled_reminder_is_reminded(self):
+        visit, _ = self.visited()
+        soon = (date.today() + timedelta(days=2)).isoformat()
+        add = lambda kind, topic: self.client.post(f"/api/staff/desk/visits/{visit}/recalls", json={"kind": kind, "topic": topic, "due": soon}, auth=self.staff).json()
+        number = add("vaccine", "mmr")["id"].partition("-")[2]
+        checkins.last.update(look=0.0, care=0.0)
+        with patch("outreach.now", return_value=datetime.now().replace(hour=23)):
+            checkins.step()
+        self.assertEqual(self.client.post(f"/api/staff/desk/recalls/{number}/cancel", auth=self.staff).status_code, 200)
+        self.assertEqual(self.look_out(), [])
+        self.assertEqual(self.db.execute("SELECT state FROM checkins WHERE kind='vaccine'").fetchone()[0], "skipped")
+        self.book()
+        add("long-term", "diabetes")
+        self.assertEqual(self.look_out(), [])
+        self.assertIn("already have a visit", self.care_item("long-term")["problem"])
+
+    def test_a_check_up_and_a_vaccination_name_no_condition_and_stop_is_kept(self):
+        visit, _ = self.visited()
+        soon = date.today() + timedelta(days=2)
+        self.hospital.due_again(visit, "long-term", soon, "Diabetes check-up")
+        self.hospital.due_again(visit, "vaccine", soon, "MMR vaccine")
+        said = " ".join(self.look_out())
+        for words in ("regular check-up is due", "vaccination is due for Asha"):
+            self.assertIn(words, said)
+        for words in ("Diabetes", "MMR"):
+            self.assertNotIn(words, said)
+        self.assertIn("will call you on this number", " ".join(self.tap("Talk to staff")))
+        self.assertEqual(len([i for i in self.client.get("/api/staff/checkins", auth=self.staff).json()["items"] if i["attention"]]), 1)
+        self.waha("stop")
+        self.hospital.due_again(visit, "report", date.today(), "Lipid profile")
+        self.assertEqual(self.look_out(), [])
+
+    def test_words_after_a_reminder_are_screened_and_say_nothing_about_a_feeling(self):
+        visit, _ = self.visited()
+        self.hospital.due_again(visit, "report", date.today(), "Lipid profile")
+        self.look_out()
+        self.model.return_value = ("better", True, "nothing")
+        self.waha("I am better but what does the report say")
+        self.assertEqual((self.care_item("report")["state"], self.care_item("report")["needs"]), ("wrote", "concern"))
+        self.assertIn("call 112 now", " ".join(self.waha("I have severe chest pain and cannot breathe")))
+        self.assertEqual(self.care_item("report")["needs"], "urgent")
+
+    def test_a_reminder_months_ahead_keeps_the_person_known(self):
+        import retention
+        visit, _ = self.visited()
+        self.hospital.due_again(visit, "long-term", date.today() + timedelta(days=90), "Diabetes check-up")
+        self.look_out()
+        for column, table in (("heard_at", "whatsapp_people"), ("created_at", "whatsapp_follows"), ("created_at", "checkins")):
+            self.db.execute(f"UPDATE {table} SET {column}=now()-interval '60 days'")
+        retention.sweep(self.db)
+        self.assertEqual(self.db.execute("SELECT (SELECT count(*) FROM whatsapp_follows),(SELECT count(*) FROM checkins)").fetchone(), (1, 2))
+        self.db.execute("DELETE FROM checkins")
+        retention.sweep(self.db)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM whatsapp_follows").fetchone()[0], 0)
 
     def test_the_words_of_a_check_in_say_the_same_in_both_languages(self):
         self.assertEqual(set(checkins.T["en"]), set(checkins.T["hi"]))
@@ -877,7 +1037,7 @@ class WhatsAppTests(ConnectedCase):
                 self.assertEqual(set(re.findall(r"{\w+}", said)), set(re.findall(r"{\w+}", checkins.T["en"][key])), key)
                 if key.startswith("b_"):
                     self.assertLessEqual(len(said), 20, (lang, key))
-                if key in ("ask", *checkins.FEELS, "concern", "desk", "urgent", "late"):
+                if key in ("ask", *outreach.CARE, *checkins.FEELS, "concern", "desk", "urgent", "late"):
                     self.assertIn("112", said, (lang, key))
 
     # ---------------------------------------------------------------- the desk's messages (visit_messages.py)
@@ -944,7 +1104,7 @@ class WhatsAppTests(ConnectedCase):
         self.hospital.appointments[visit]["status"] = "no-show"
         missed, after = self.note(visit, "missed-visit"), self.note(visit, "after-visit")
         said = self.go()
-        self.assertEqual(len(said), 1)
+        self.assertEqual(len(said), 2)                                       # the message, and the choice of a language
         self.assertIn("We missed you today", said[0])
         self.assertEqual((self.result(missed), self.result(after)), ("sent", None))
         self.db.execute("UPDATE outreach SET whatsapp=NULL, decided_at=now()-interval '13 hours'")

@@ -105,6 +105,9 @@ Reads for the staff desk (Vocura's `/api/staff/desk/*` passes them on, signed-in
 | `GET /messages?patient=` | The SMS log; phone numbers masked |
 | `GET /activity` | What hospital staff did in the hospital system (check-in, seen, missed, blocked slots), with the patient |
 | `GET /patients/names?ids=1,2,3` | Name and MRN of up to 500 patients in one request, for a list of calls |
+| `GET /patients/care?ids=1,2,3` | For up to 200 patients: lab reports that became ready in the last two days (never the result), and dates to be seen again |
+| `POST /appointments/{id}/recalls`, `POST /recalls/{id}/cancel` | Note the date the doctor of a finished visit wants to see the patient again (come back, long-term check-up, vaccination), or take it back |
+| `POST /appointments/{id}/lab` | Record a lab test of a finished visit as processing or ready. Refused when a hospital is connected: its own lab says this |
 | `GET /patients?q=`, `GET /patients/{id}` | Find a patient by name, MRN or last four phone digits; one patient's visits, bills and reports |
 | `GET /departments/overview?day=` | Per doctor: the day's booked, waiting, seen, missed and blocked times, free times left, Vocura's share, the next 7 days' fill and the next free time |
 | `GET /departments/history?days=&until=` | Per department, day by day over the last 7 to 60 days: times on offer, visits booked, seen, missed, cancelled, booked by voice and new visits. Counts only |

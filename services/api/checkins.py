@@ -9,6 +9,11 @@ once. Words are screened like a caller's: the urgent rules first, then the safet
 said and want. When the model cannot be asked, staff read the words. Nothing here gives medical advice; it says who has been
 told, and to call 112 in an emergency.
 
+Four more messages go to the same people, each once: a lab report is ready (never the result), the doctor asked to see them
+again, a regular check-up is due, or a vaccination is due. The hospital says whose and when; the dates are the doctor's and
+nothing here works out a medical interval. What each is about is named only to a number that has given the date of birth.
+Nobody who already has a visit with that doctor is reminded. They share everything below: taps, words, booking, the desk.
+
 The patient can book the same doctor again from the chat. The times are the hospital's free ones, a booking is made only by
 saying yes to one named time, and it is for the patient of that visit. The date of birth is not asked for: these messages
 name the first name, the doctor and the time, and open nothing else in the record."""
@@ -16,18 +21,21 @@ import hashlib
 import json
 import re
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from typing import Literal
 
 import httpx
 import psycopg
 from fastapi import Depends, HTTPException
 from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field
 
 import account
 import day_wait
 import hospital_link
 import model_gate
 import natural
+import outreach
 import redact
 import routing
 import spoken_time
@@ -41,15 +49,26 @@ LISTENS = "interval '3 days'"                           # words typed this long 
 A_DAY = 10                                              # check-ins to one number in a day
 SHOWN, AHEAD = 6, timedelta(days=21)                    # the hospital takes bookings three weeks ahead
 EVERY = 15                                              # seconds between two looks for a check-in that is due
-last = {"look": 0.0}
+EARLY = {"return": 3, "long-term": 7, "vaccine": 7}      # days before the date that its message goes out
+NEAR = timedelta(days=2)                                # times are offered from this long before the date
+CARE_A_DAY = 4                                          # of the messages about care to one number in a day
+CARE_EVERY, ELSEWHERE = 30, 900                         # seconds between questions to the hospital; and once it has said it keeps none
+last = {"look": 0.0, "care": 0.0}
 
 T = {
     "en": {
-        "ask": "Hello {name}, this is {hospital} reception. Thank you for visiting {doctor}.\n\n*How are you feeling after your visit?*\n\n"
-               "Tap an answer, or write to us in your own words. In an emergency, call 112.",
-        "b_better": "😊 Better", "b_same": "😐 About the same", "b_worse": "😟 Worse",
+        "ask": "Dear {name},\n\nThank you for visiting {doctor} at {hospital}.\n\n*How are you feeling after your visit?*\n\n"
+               "Please choose an answer below, or reply in your own words. In an emergency, call 112.",
+        "report": "Dear {name},\n\n*Your lab report is ready* at {hospital}.{about}\n\nTo protect your privacy, the result is not shown in this message. "
+                  "You can collect the report from reception, or book a visit with {doctor} to discuss it.\n\nIn an emergency, call 112.",
+        "return": "Dear {name},\n\n{doctor} at {hospital} asked to see you again around *{day}*.\n\nIn an emergency, call 112.",
+        "long-term": "Dear {name},\n\n*Your regular check-up is due* around {day}, with {doctor} at {hospital}.{about}\n\nIn an emergency, call 112.",
+        "vaccine": "Hello,\n\n*A vaccination is due for {name}* around {day}, with {doctor} at {hospital}.{about}\n\nIn an emergency, call 112.",
+        "about": "\n\nFor: {label}", "offer": "These times are available. Please choose one, and we will ask you to confirm it.",
+        "none": "No time can be booked here at the moment. Our staff will be glad to help.", "b_visit": "Book a visit",
+        "b_better": "Better", "b_same": "About the same", "b_worse": "Worse",
         "b_again": "Book a follow-up", "b_desk": "Talk to staff",
-        "better": "We're glad to hear that. 😊\n\nIf anything changes, write to us here. In an emergency, call 112.",
+        "better": "We're glad to hear that.\n\nIf anything changes, write to us here. In an emergency, call 112.",
         "same": "Thank you for telling us. Would you like to see {doctor} again, or talk to our staff?\n\nIf it gets worse, write to us here. In an emergency, call 112.",
         "worse": "We're sorry to hear that. Our staff have been told, and can see your answer now.\n\n"
                  "*If it is severe or getting worse quickly, call 112 now.*\n\nYou can also write what is wrong, or book {doctor} again.",
@@ -60,18 +79,25 @@ T = {
         "late": "That question is no longer open. If you need us, call reception. In an emergency, call 112.",
         "free": "These times with {doctor} are free. Which one suits you?", "b_pick": "See the times", "b_more": "Other times",
         "full": "{doctor} has no free time on {day}. These are the nearest ones.", "nomore": "{doctor} has no more free times in the next three weeks.",
-        "sure": "Book this follow-up visit for {name}?\n\n🩺 {doctor}\n📅 *{at}*", "b_yes": "Yes, book it", "b_no": "No, don't book",
-        "booked": "✅ *Your follow-up visit is booked*\n\n{visit}\n\nTo change or cancel it, send \"Hi reception\".",
-        "already": "You already have this follow-up visit with us.\n\n{visit}\n\nTo change or cancel it, send \"Hi reception\".",
+        "sure": "Book this visit for {name}?\n\n🩺 {doctor}\n📅 *{at}*", "b_yes": "Yes, book it", "b_no": "No, don't book",
+        "booked": "✅ *Your visit is booked*\n\n{visit}\n\nTo change or cancel it, send \"Hi reception\".",
+        "already": "You already have this visit booked with us.\n\n{visit}\n\nTo change or cancel it, send \"Hi reception\".",
         "taken": "Someone has just taken that time. Here are the others.", "clash": "{name} already has another visit at that time. Here are the others.",
         "nobook": "Nothing was booked. Is there anything else we can help with?",
     },
     "hi": {
-        "ask": "नमस्ते {name}, यह {hospital} का रिसेप्शन है। {doctor} को दिखाने आने के लिए धन्यवाद।\n\n*दिखाने के बाद अब तबीयत कैसी है?*\n\n"
-               "जवाब दबाएँ, या अपने शब्दों में लिखें। आपातकाल में 112 पर कॉल करें।",
-        "b_better": "😊 पहले से बेहतर", "b_same": "😐 वैसी ही", "b_worse": "😟 और खराब",
+        "ask": "नमस्ते {name} जी,\n\n{hospital} में {doctor} को दिखाने आने के लिए धन्यवाद।\n\n*दिखाने के बाद अब आपकी तबीयत कैसी है?*\n\n"
+               "कृपया नीचे से जवाब चुनें, या अपने शब्दों में लिखें। आपातकाल में 112 पर कॉल करें।",
+        "report": "नमस्ते {name} जी,\n\n{hospital} में *आपकी लैब रिपोर्ट तैयार है*।{about}\n\nआपकी निजता के लिए इस संदेश में नतीजा नहीं दिखाया गया है। "
+                  "आप रिसेप्शन से रिपोर्ट ले सकते हैं, या उस पर बात करने के लिए {doctor} के साथ विज़िट बुक कर सकते हैं।\n\nआपातकाल में 112 पर कॉल करें।",
+        "return": "नमस्ते {name} जी,\n\n{hospital} में {doctor} ने आपको *{day}* के आसपास फिर दिखाने के लिए कहा था।\n\nआपातकाल में 112 पर कॉल करें।",
+        "long-term": "नमस्ते {name} जी,\n\n{hospital} में {doctor} के साथ *आपकी नियमित जाँच का समय* {day} के आसपास है।{about}\n\nआपातकाल में 112 पर कॉल करें।",
+        "vaccine": "नमस्ते,\n\n{hospital} में {doctor} के पास {day} के आसपास *{name} को टीका लगवाना है*।{about}\n\nआपातकाल में 112 पर कॉल करें।",
+        "about": "\n\nविषय: {label}", "offer": "ये समय उपलब्ध हैं। कृपया एक चुनें। बुक करने से पहले हम आपसे पुष्टि लेंगे।",
+        "none": "अभी यहाँ कोई समय बुक नहीं हो सकता। हमारा स्टाफ़ आपकी मदद करेगा।", "b_visit": "विज़िट बुक करें",
+        "b_better": "पहले से बेहतर", "b_same": "वैसी ही", "b_worse": "और खराब",
         "b_again": "फिर दिखाना है", "b_desk": "स्टाफ़ से बात",
-        "better": "यह जानकर अच्छा लगा। 😊\n\nकुछ भी बदले तो यहाँ लिखें। आपातकाल में 112 पर कॉल करें।",
+        "better": "यह जानकर अच्छा लगा।\n\nकुछ भी बदले तो यहाँ लिखें। आपातकाल में 112 पर कॉल करें।",
         "same": "बताने के लिए धन्यवाद। क्या {doctor} को फिर दिखाना है, या हमारे स्टाफ़ से बात करनी है?\n\nतबीयत बिगड़े तो यहाँ लिखें। आपातकाल में 112 पर कॉल करें।",
         "worse": "यह सुनकर दुख हुआ। हमारे स्टाफ़ को बता दिया गया है और वे आपका जवाब अभी देख सकते हैं।\n\n"
                  "*तकलीफ़ तेज़ हो या जल्दी बढ़ रही हो तो अभी 112 पर कॉल करें।*\n\nक्या तकलीफ़ है, यह लिख सकते हैं, या {doctor} के साथ फिर समय ले सकते हैं।",
@@ -82,22 +108,22 @@ T = {
         "late": "वह सवाल अब बंद हो चुका है। ज़रूरत हो तो रिसेप्शन को कॉल करें। आपातकाल में 112 पर कॉल करें।",
         "free": "{doctor} के ये समय खाली हैं। कौन-सा ठीक रहेगा?", "b_pick": "समय देखें", "b_more": "दूसरे समय",
         "full": "{day} को {doctor} के पास कोई समय खाली नहीं है। सबसे पास के समय ये हैं।", "nomore": "अगले तीन हफ़्तों में {doctor} के पास और कोई समय खाली नहीं है।",
-        "sure": "{name} के लिए यह फ़ॉलो-अप विज़िट बुक करें?\n\n🩺 {doctor}\n📅 *{at}*", "b_yes": "हाँ, बुक करें", "b_no": "नहीं, रहने दें",
-        "booked": "✅ *आपकी फ़ॉलो-अप विज़िट बुक हो गई है*\n\n{visit}\n\nबदलने या रद्द करने के लिए \"नमस्ते रिसेप्शन\" लिखें।",
-        "already": "यह फ़ॉलो-अप विज़िट पहले से बुक है।\n\n{visit}\n\nबदलने या रद्द करने के लिए \"नमस्ते रिसेप्शन\" लिखें।",
+        "sure": "{name} के लिए यह विज़िट बुक करें?\n\n🩺 {doctor}\n📅 *{at}*", "b_yes": "हाँ, बुक करें", "b_no": "नहीं, रहने दें",
+        "booked": "✅ *आपकी विज़िट बुक हो गई है*\n\n{visit}\n\nबदलने या रद्द करने के लिए \"नमस्ते रिसेप्शन\" लिखें।",
+        "already": "यह विज़िट पहले से बुक है।\n\n{visit}\n\nबदलने या रद्द करने के लिए \"नमस्ते रिसेप्शन\" लिखें।",
         "taken": "वह समय अभी किसी और ने ले लिया। बाकी समय ये हैं।", "clash": "उस समय {name} की एक और विज़िट पहले से है। बाकी समय ये हैं।",
         "nobook": "कुछ बुक नहीं किया गया। क्या हम और कोई मदद कर सकते हैं?",
     },
 }
 COLUMNS = ("id", "appointment", "patient", "patient_name", "mrn", "phone", "language", "doctor_id", "doctor", "doctor_hi", "visit_at",
-           "state", "needs", "closed_at", "booked")
+           "state", "needs", "closed_at", "booked", "kind", "source", "label", "label_hi", "care_on")
 
 
 # ------------------------------------------------------------------ whom to ask, and when
 
 # Everyone who already hears from us on WhatsApp: by date of birth, or since a call that settled a visit.
 KNOWN = """(SELECT phone,his_patient,mrn,language,0 AS place FROM whatsapp_people WHERE his_patient IS NOT NULL
-    UNION ALL SELECT phone,his_patient,mrn,language,1 FROM whatsapp_follows)"""
+    UNION ALL SELECT phone,his_patient,mrn,coalesce((SELECT p.language FROM whatsapp_people p WHERE p.phone=f.phone),'en'),1 FROM whatsapp_follows f)"""
 A_FEW_DAYS_ON = f"""((date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') + interval '{AFTER} days {MORNING} hours') AT TIME ZONE 'Asia/Kolkata')"""
 
 
@@ -108,6 +134,58 @@ def plan(db):
         FROM outreach o JOIN {KNOWN} w ON w.his_patient=o.patient AND w.mrn=o.mrn
         WHERE o.kind='after-visit' AND o.drafted_at>now()-interval '1 day' ORDER BY o.appointment, w.place
         ON CONFLICT (appointment) DO NOTHING""").rowcount
+
+
+def known(db, patient):
+    """Whether this patient already hears from us on WhatsApp."""
+    return bool(db.execute(f"SELECT 1 FROM {KNOWN} w WHERE his_patient=%s LIMIT 1", (patient,)).fetchone())
+
+
+def care(db):
+    """Note every report that has become ready and everybody due to be seen again, among the patients we know."""
+    people = {row[0]: row[1:] for row in db.execute(f"SELECT DISTINCT ON (his_patient) his_patient,mrn,phone,language FROM {KNOWN} w ORDER BY his_patient, place")}
+    ids = sorted(people)
+    for some in (ids[i:i + 200] for i in range(0, len(ids), 200)):
+        found = hospital_link.read("/patients/care", SOURCE, ids=",".join(map(str, some)))
+        for item in found:
+            mrn, phone, language = people[item["patient_id"]]
+            if item["mrn"] != mrn:                      # the record system was set up again
+                continue
+            due = datetime.fromisoformat(item["due"])
+            at = due - timedelta(days=EARLY[item["kind"]]) + timedelta(hours=MORNING) if item["kind"] in EARLY else outreach.now().replace(tzinfo=None)
+            db.execute("""INSERT INTO checkins(kind,source,label,label_hi,care_on,patient,patient_name,mrn,phone,language,doctor_id,doctor,doctor_hi,visit_at,due_at)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (source) DO NOTHING""",
+                       (item["kind"], about(item), item["label"], item["label_hi"], due.date(), item["patient_id"], item["patient"], mrn, phone, language,
+                        item["doctor_id"], item["doctor"], item["doctor_hi"], item["starts"], at.replace(tzinfo=outreach.INDIA)))
+        db.execute("""UPDATE checkins SET state='skipped', problem='No longer due' WHERE kind<>'feeling' AND state='waiting' AND patient=ANY(%s)
+            AND NOT source=ANY(%s)""", (some, [about(item) for item in found]))
+
+
+def about(item):
+    return f"{item['id']}:{item['due']}"
+
+
+def care_message(db, row):
+    """(what to say in a language, None), or (None, why nothing is to be said)."""
+    import whatsapp
+    item = next((i for i in hospital_link.read("/patients/care", SOURCE, ids=str(row["patient"])) if about(i) == row["source"]), None)
+    if not item or item["mrn"] != row["mrn"]:
+        return None, "The hospital no longer has this as due"
+    if row["kind"] != "report" and any(v["doctor_id"] == item["doctor_id"] for v in whatsapp.upcoming(row["patient"])):
+        return None, "They already have a visit with this doctor"
+    proved = db.execute("SELECT 1 FROM whatsapp_people WHERE phone=%s AND his_patient=%s", (row["phone"], row["patient"])).fetchone()
+
+    def make(lang):
+        t, label = T[lang], item["label_hi" if lang == "hi" else "label"]
+        day = whatsapp.when(datetime.combine(row["care_on"], datetime.min.time()), lang).rpartition(",")[0]
+        body = t[row["kind"]].format(name=first_name(row), hospital=whatsapp.hospital_name(lang), doctor=whatsapp.local(item, "doctor", lang), day=day,
+                                     about=t["about"].format(label=label) if proved else "")
+        if row["kind"] == "report":
+            said = [whatsapp.buttons(body, (f"again:{row['id']}", t["b_visit"]), (f"desk:{row['id']}", t["b_desk"]))]
+        else:
+            said = times(db, row, lang, intro=body)
+        return [*said, whatsapp.text(whatsapp.T[lang]["stranger"])]
+    return make, None
 
 
 def seen(db, appointment):
@@ -136,35 +214,52 @@ def ask(db, number, by="Vocura"):
     row = find(db, "id=%s AND state IN ('waiting','failed')", (number,))
     if not row:
         raise HTTPException(409, "They were already asked, or this was stopped")
+    if row["kind"] != "feeling":
+        make, why = care_message(db, row)
+        why = why or whatsapp.unwelcome(db, row["phone"], "en", "whatsapp-care", CARE_A_DAY)
+        if not why and not whatsapp.post(db, row["phone"], make):
+            why = "WhatsApp did not take the message"
+        db.execute("""UPDATE checkins SET state=%s, problem=%s, asked_at=CASE WHEN %s THEN now() END, asked_by=%s, language=%s WHERE id=%s""",
+                   ("failed" if why else "asked", why, not why, None if why else by, whatsapp.tongue(db, row["phone"]), number))
+        return why
     visit = hospital_link.read(f"/appointments/{row['appointment']}/status", SOURCE)["appointment"]
     if visit["status"] != "completed" or visit["patient_id"] != row["patient"] or account.number_of(row["patient"]) != row["mrn"]:
         why = "The hospital no longer has this visit as completed"
     else:
-        phone, lang = row["phone"], row["language"]
-        why = whatsapp.unwelcome(db, phone, lang, "whatsapp-checkin", A_DAY)
-        if not why:
+        def make(lang):
             t = T[lang]
             asked = t["ask"].format(name=first_name(row), hospital=whatsapp.hospital_name(lang), doctor=whatsapp.local(visit, "doctor", lang))
-            message = whatsapp.buttons(asked + "\n\n" + whatsapp.T[lang]["stranger"], *((f"{one}:{number}", t["b_" + one]) for one in FEELS))
-            if not all([whatsapp.send(phone, one) for one in whatsapp.numbered(db, phone, [message], lang, fresh=False)]):
-                why = "WhatsApp did not take the message"
+            return [whatsapp.buttons(asked + "\n\n" + whatsapp.T[lang]["stranger"], *((f"{one}:{number}", t["b_" + one]) for one in FEELS))]
+        why = whatsapp.unwelcome(db, row["phone"], "en", "whatsapp-checkin", A_DAY)
+        if not why and not whatsapp.post(db, row["phone"], make):
+            why = "WhatsApp did not take the message"
     if why:
         db.execute("UPDATE checkins SET state='failed', problem=%s WHERE id=%s", (why, number))
     else:
-        db.execute("""UPDATE checkins SET state='asked', problem=NULL, asked_at=now(), asked_by=%s, doctor_id=%s, doctor=%s, doctor_hi=%s
-            WHERE id=%s""", (by, visit["doctor_id"], visit["doctor"], visit.get("doctor_hi"), number))
+        db.execute("""UPDATE checkins SET state='asked', problem=NULL, asked_at=now(), asked_by=%s, doctor_id=%s, doctor=%s, doctor_hi=%s, language=%s
+            WHERE id=%s""", (by, visit["doctor_id"], visit["doctor"], visit.get("doctor_hi"), whatsapp.tongue(db, row["phone"]), number))
     return why
 
 
 def step():
-    """Note new visits, and send one check-in that is due. True when one was handled. Staff can pause after-visit messages."""
+    """Note new visits, reports and reminders, and send one message that is due. True when one was handled. Staff can pause
+    each kind. Those about care do not go out at night."""
     if last["look"] > time.monotonic() - EVERY:
         return False
     with psycopg.connect(connect_timeout=3) as db:
         plan(db)
         db.commit()
-        row = db.execute("""SELECT id FROM checkins WHERE state='waiting' AND due_at<=now()
-            AND NOT EXISTS (SELECT 1 FROM outreach_rules WHERE kind='after-visit' AND paused) ORDER BY due_at,id LIMIT 1""").fetchone()
+        if last["care"] <= time.monotonic():
+            last["care"] = time.monotonic() + CARE_EVERY
+            try:
+                care(db)
+            except hospital_link.Refused:       # a hospital system that keeps no such list
+                last["care"] = time.monotonic() + ELSEWHERE
+            db.commit()
+        day = outreach.QUIET[1] <= outreach.now().hour < outreach.QUIET[0]
+        row = db.execute("""SELECT id FROM checkins c WHERE state='waiting' AND due_at<=now() AND (kind='feeling' OR %s) AND NOT EXISTS (
+            SELECT 1 FROM outreach_rules r WHERE r.kind=CASE WHEN c.kind='feeling' THEN 'after-visit' ELSE c.kind END AND r.paused)
+            ORDER BY due_at,id LIMIT 1""", (day,)).fetchone()
         if not row:
             last["look"] = time.monotonic()
             return False
@@ -226,7 +321,8 @@ def doctor_of(row, lang):
 
 
 def note(db, row, state, needs, words=None):
-    """Keep what they said. Something staff should see opens it again, even after it was closed, and never drops in rank."""
+    """Keep what they said. How they feel is an answer only to the question about it. Something staff should see opens it again, even after it was closed, and never drops in rank."""
+    state = state if row["kind"] == "feeling" or state == "urgent" else None
     open_now = row["needs"] if not row["closed_at"] else None
     if needs and open_now:
         needs = max(needs, open_now, key=RANK.index)
@@ -310,18 +406,18 @@ def heard(db, row, words, lang):
 EVENING = re.compile(r"\bevening\b|\bsh?aa?m\b|शाम", re.I)
 
 
-def free(db, clinic, day=None, period=None, skip=0, want=None, evening=False):
+def free(db, clinic, day=None, period=None, skip=0, want=None, evening=False, since=None):
     """Free times with this doctor from the working copy; the hospital has the last word. Without a day, the first two of
     each half day, so that the list is not one morning."""
     import whatsapp
     rows = db.execute("""SELECT his_id, starts FROM (SELECT s.his_id, s.starts, row_number() OVER (
               PARTITION BY s.starts::date, extract(hour FROM s.starts)<12 ORDER BY s.starts) AS nth
             FROM slots s JOIN clinics c ON c.id=s.clinic WHERE s.clinic=%(clinic)s AND c.active AND s.his_status='open' AND s.his_id IS NOT NULL
-              AND s.starts>%(soon)s AND s.starts::date<=%(last)s AND (%(day)s::date IS NULL OR s.starts::date=%(day)s)
+              AND s.starts>%(soon)s AND s.starts::date<=%(last)s AND (%(since)s::date IS NULL OR s.starts::date>=%(since)s) AND (%(day)s::date IS NULL OR s.starts::date=%(day)s)
               AND (%(period)s::text IS NULL OR (extract(hour FROM s.starts)<12)=(%(period)s='morning'))
               AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.clinic=s.clinic AND b.starts=s.starts AND b.cancelled_at IS NULL)) x
         WHERE nth<=CASE WHEN %(day)s::date IS NULL THEN 2 ELSE 200 END ORDER BY starts OFFSET %(skip)s LIMIT %(limit)s""",
-                      {"clinic": clinic, "soon": whatsapp.now() + day_wait.SOON, "last": whatsapp.now().date() + AHEAD, "day": day,
+                      {"clinic": clinic, "soon": whatsapp.now() + day_wait.SOON, "last": whatsapp.now().date() + AHEAD, "day": day, "since": since,
                        "period": period, "skip": skip, "limit": 200 if day else SHOWN}).fetchall()
     if evening and any(at.hour >= 16 for _, at in rows):
         rows = [r for r in rows if r[1].hour >= 16]
@@ -331,25 +427,34 @@ def free(db, clinic, day=None, period=None, skip=0, want=None, evening=False):
     return rows[:SHOWN]
 
 
-def times(db, row, lang, words="", skip=0, lead="free"):
-    """Free times to tap. `words` may name a day, part of the day or a clock time."""
+def times(db, row, lang, words="", skip=0, lead="free", intro=None):
+    """Free times to tap, near the date the doctor named, if there is one. `words` may name a day, part of the day or a clock
+    time. `intro`: a message that brings them, instead of `lead`."""
     import whatsapp
     if (visit := standing(row)):
         return [whatsapp.text(T[lang]["already"].format(visit=shown(visit, lang)))]
     t, doctor = T[lang], doctor_of(row, lang)
     day, period = natural.when(words, whatsapp.now().date()) if words else (None, None)
     clinic = whatsapp.clinic_of(db, row)
-    found = free(db, clinic, day, period, skip, spoken_time.clock(words) if words else None, bool(EVENING.search(words)))
+    found = free(db, clinic, day, period, skip, spoken_time.clock(words) if words else None, bool(EVENING.search(words)),
+                 row["care_on"] - NEAR if row["care_on"] and row["kind"] != "report" and not day else None)
+    found = found or (free(db, clinic, skip=skip) if row["care_on"] and not day else [])
     body = t[lead].format(doctor=doctor, name=first_name(row))
     if not found and day:
         body = t["full"].format(doctor=doctor, day=whatsapp.when(datetime.combine(day, datetime.min.time()), lang).rpartition(",")[0])
         found = free(db, clinic)
+    if intro:
+        body = intro + "\n\n" + t["offer" if found else "none"]
+    if not found and intro:
+        return [whatsapp.buttons(body, (f"desk:{row['id']}", t["b_desk"]))]
     if not found:
         return [whatsapp.buttons(t["nomore"].format(doctor=doctor), (f"desk:{row['id']}", t["b_desk"]))]
     following = 0 if day else skip + SHOWN
     rows = [(f"at:{row['id']}:{slot}", whatsapp.when(at, lang), None) for slot, at in found]
     if day or len(found) == SHOWN:
         rows.append((f"again:{row['id']}:{following}", t["b_more"], None))
+    if intro:
+        rows.append((f"desk:{row['id']}", t["b_desk"], None))
     return [whatsapp.pick_list(body, t["b_pick"], rows)]
 
 
@@ -416,16 +521,29 @@ def make(row, slot, key):
 def listing(db, user):
     """The last week, what needs a person first. A number is shown whole only to the one who took it."""
     rows = db.execute("""SELECT id, appointment, patient, patient_name, mrn, phone, language, doctor, visit_at, state, needs, said, problem, due_at,
-            asked_at, answered_at, booked_for, owner, closed_at, closed_by, needs IS NOT NULL AND closed_at IS NULL FROM checkins
-        WHERE state<>'skipped' AND greatest(created_at,asked_at,answered_at)>now()-interval '7 days'
+            asked_at, answered_at, booked_for, owner, closed_at, closed_by, kind, label, care_on, needs IS NOT NULL AND closed_at IS NULL FROM checkins
+        WHERE state<>'skipped' AND CASE WHEN state='waiting' THEN due_at<now()+interval '14 days'
+            ELSE greatest(created_at,asked_at,answered_at)>now()-interval '7 days' END
         ORDER BY needs IS NOT NULL AND closed_at IS NULL DESC, array_position(%s::text[],needs) DESC, coalesce(answered_at,asked_at,due_at) DESC, id DESC
         LIMIT 200""", (list(RANK),)).fetchall()
     keys = ("id", "appointment", "patient", "name", "mrn", "phone", "language", "doctor", "visitAt", "state", "needs", "said", "problem", "dueAt",
-            "askedAt", "answeredAt", "bookedFor", "owner", "closedAt", "closedBy", "attention")
+            "askedAt", "answeredAt", "bookedFor", "owner", "closedAt", "closedBy", "kind", "label", "careOn", "attention")
     items = [{k: v.isoformat() if hasattr(v, "isoformat") else v for k, v in zip(keys, row)} for row in rows]
     for item in items:
         item["phone"] = item["phone"][-10:] if item["owner"] == user and item["attention"] else item["phone"][-10:-8] + "******" + item["phone"][-2:]
     return items
+
+
+class Recall(BaseModel):
+    kind: Literal["return", "long-term", "vaccine"]
+    topic: str = Field(max_length=30)
+    due: date
+    every_months: int | None = Field(None, ge=1, le=24)
+
+
+class Lab(BaseModel):
+    test: str = Field(max_length=60)
+    ready: bool
 
 
 def mount(app, operator):
@@ -449,6 +567,26 @@ def mount(app, operator):
         with psycopg.connect() as db:
             return {"seen": True, "checkin": hospital(lambda: seen(db, appointment)) if whatsapp.ready() else hospital(
                 lambda: hospital_link.send("POST", f"/appointments/{appointment}/complete", origin="desk") and None)}
+
+    def tell_hospital(path, body=None):
+        """Something staff note in the hospital system; the message that follows is planned at the next look."""
+        done = hospital(lambda: hospital_link.send("POST", path, origin="desk", json=body or {}))
+        last["care"] = 0.0
+        return done
+
+    @app.post("/api/staff/desk/visits/{appointment}/recalls")
+    def see_again(appointment: int, recall: Recall, user=Depends(operator)):
+        """The doctor of this finished visit wants to see them again: the date is the doctor's."""
+        return tell_hospital(f"/appointments/{appointment}/recalls", recall.model_dump(mode="json"))
+
+    @app.post("/api/staff/desk/recalls/{recall}/cancel")
+    def not_again(recall: int, user=Depends(operator)):
+        return tell_hospital(f"/recalls/{recall}/cancel")
+
+    @app.post("/api/staff/desk/visits/{appointment}/lab")
+    def lab(appointment: int, body: Lab, user=Depends(operator)):
+        """A lab test of this visit is ordered, or its report has come. The result is not kept here."""
+        return tell_hospital(f"/appointments/{appointment}/lab", {"test": body.test, "status": "ready for collection" if body.ready else "processing"})
 
     @app.post("/api/staff/checkins/{number}/ask")
     def ask_now(number: int, user=Depends(operator)):

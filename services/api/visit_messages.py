@@ -21,12 +21,12 @@ last = {"look": 0.0}
 
 T = {
     "en": {"tomorrow": "⏰ *Your visit is tomorrow at {time}*", "today": "⏰ *Your visit is today at {time}*",
-           "missed": "*We missed you today*\n\n👤 For {name}\n{doctor}, {time}\n\nCall reception and we'll find you a new time."},
+           "missed": "*We missed you today*\n\n👤 For {name}\n{doctor}, {time}\n\nPlease call reception and we will arrange a new time for you."},
     "hi": {"tomorrow": "⏰ *कल {time} आपकी विज़िट है*", "today": "⏰ *आज {time} आपकी विज़िट है*",
-           "missed": "*आज आपकी विज़िट छूट गई*\n\n👤 {name} के लिए\n{doctor}, {time}\n\nरिसेप्शन को कॉल करें, हम नया समय खोज देंगे।"},
+           "missed": "*आज आपकी विज़िट छूट गई*\n\n👤 {name} के लिए\n{doctor}, {time}\n\nकृपया रिसेप्शन को कॉल करें। हम आपके लिए नया समय तय कर देंगे।"},
 }
 # A reminder is of no use once the two-hour one is about to go; a missed visit is told the same day.
-DUE = f"""SELECT o.id,o.kind,o.appointment,o.patient,o.patient_name,w.phone,w.language,o.visit_at,w.place=1 FROM outreach o
+DUE = f"""SELECT o.id,o.kind,o.appointment,o.patient,o.patient_name,w.phone,o.visit_at,w.place=1 FROM outreach o
     JOIN {checkins.KNOWN} w ON w.his_patient=o.patient AND w.mrn=o.mrn
     WHERE o.status='sent' AND o.whatsapp IS NULL AND (o.kind='reminder' AND o.visit_at>(now() AT TIME ZONE 'Asia/Kolkata')+interval '3 hours'
       OR o.kind='missed-visit' AND o.decided_at>now()-interval '12 hours') ORDER BY o.decided_at,o.id,w.place LIMIT 1 FOR UPDATE OF o"""
@@ -53,10 +53,10 @@ def step():
     return True
 
 
-def tell(db, at, kind, appointment, patient, name, phone, lang, visit_at, outside):
+def tell(db, at, kind, appointment, patient, name, phone, visit_at, outside):
     """'sent', or why it was not. `outside`: a number that has not given the date of birth."""
     import whatsapp
-    first, t = name.split(" ")[0], T[lang]
+    first = name.split(" ")[0]
     if kind == "reminder":
         visit = next((v for v in whatsapp.upcoming(patient) if v["id"] == appointment and v["status"] == "booked"), None)
     else:
@@ -64,19 +64,18 @@ def tell(db, at, kind, appointment, patient, name, phone, lang, visit_at, outsid
         visit = visit if visit["status"] == "no-show" else None
     if not visit or datetime.fromisoformat(visit["starts"]) != visit_at:
         return "The visit has changed since"
-    said_time = whatsapp.clock(visit_at, lang)
-    if kind == "missed-visit":
-        news = [whatsapp.text(t["missed"].format(name=first, doctor=whatsapp.local(visit, "doctor", lang), time=said_time))]
-    else:
+
+    def make(lang):
+        t, said_time = T[lang], whatsapp.clock(visit_at, lang)
+        if kind == "missed-visit":
+            return [whatsapp.text(t["missed"].format(name=first, doctor=whatsapp.local(visit, "doctor", lang), time=said_time))]
         title = t["today" if visit_at.date() == at.date() else "tomorrow"].format(time=said_time)
         shown = {**visit, "department": None, "department_hi": None} if outside else visit
         news = [whatsapp.card(shown, lang, title)]
-        if outside:
-            news = whatsapp.outward(news, patient, first, lang, False)
-    if why := whatsapp.unwelcome(db, phone, lang, "whatsapp-visits", A_DAY):
+        return whatsapp.outward(news, patient, first, lang, False) if outside else news
+    if why := whatsapp.unwelcome(db, phone, "en", "whatsapp-visits", A_DAY):
         return why
-    sent = all([whatsapp.send(phone, one) for one in whatsapp.numbered(db, phone, news, lang, fresh=False)])
-    return "sent" if sent else "WhatsApp did not take the message"
+    return "sent" if whatsapp.post(db, phone, make) else "WhatsApp did not take the message"
 
 
 def mark(db, messages):

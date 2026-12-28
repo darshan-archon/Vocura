@@ -1,4 +1,5 @@
-"""Demo follow-ups for the Messages page: fictional patients, asked on WhatsApp a few days after a visit how they feel.
+"""Demo follow-ups for the Messages page: fictional patients, asked on WhatsApp a few days after a visit how they feel, told
+that a report is ready, or reminded that they are due back.
 
 Each one belongs to a visit the hospital system really has as completed, by one of its fictional seed patients, so the
 name, MRN, doctor and time all agree with the record. "Coming back" is shown only when that visit is in the book.
@@ -14,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
-from checkins import AFTER, MORNING
+from checkins import AFTER, EARLY, MORNING
 from seed_calls import hospital_db
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -36,6 +37,18 @@ STORIES = (
     ("Ophthalmology", False, "asked", None),
 )
 
+# kind, topic at the hospital, label, department, days from today to the date, repeats every so many months, what became of it
+CARE = (
+    ("report", None, "Thyroid profile", "General Medicine", 0, None, "asked"),
+    ("report", None, "Lipid profile", "General Medicine", 0, None, "asked"),
+    ("return", "visit", "Follow-up visit", "Orthopaedics", 9, None, "waiting"),
+    ("return", "visit", "Follow-up visit", "Dermatology", 2, None, "asked"),
+    ("long-term", "diabetes", "Diabetes check-up", "General Medicine", 12, 3, "waiting"),
+    ("long-term", "blood-pressure", "Blood pressure check-up", "General Medicine", 5, 6, "asked"),
+    ("vaccine", "mmr", "MMR vaccine", "Paediatrics", 10, None, "waiting"),
+    ("vaccine", "typhoid", "Typhoid vaccine", "Paediatrics", 6, None, "asked"),
+)
+
 
 def visits(taken):
     """Completed visits of the last six days, newest first."""
@@ -53,6 +66,10 @@ def visits(taken):
 
 
 def remove(db):
+    ours = [int(source.split(":")[0].split("-")[1]) for (source,) in db.execute(
+        "SELECT source FROM checkins WHERE phone LIKE %s AND source LIKE 'recall-%%'", (DEMO + "%",))]
+    with hospital_db() as hospital:
+        hospital.execute("UPDATE recalls SET cancelled_at=now() WHERE id=ANY(%s) AND cancelled_at IS NULL", (ours,))
     return db.execute("DELETE FROM checkins WHERE phone LIKE %s", (DEMO + "%",)).rowcount
 
 
@@ -78,6 +95,36 @@ def seed(db):
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                    (visit["id"], visit["patient"], visit["name"], visit["mrn"], f"{DEMO}{100 + number}", visit["language"], visit["doctor_id"],
                     visit["doctor"], visit["doctor_hi"], visit["at"], state, due, asked, asked and "Vocura", answered, visit["next"], visit["next_at"]))
+        added += 1
+    return added + care(db, book, names, now)
+
+
+def care(db, book, names, now):
+    """Reports and reminders. The dates to be seen again are also noted at the hospital, so that the record says the same."""
+    added = 0
+    for number, (kind, topic, label, department, days, every, state) in enumerate(CARE):
+        visit = next((v for v in book if v["department"] == department and not v["next"] and v["name"] not in names), None)
+        if not visit:
+            print(f"No visit fits: {kind}, {department}")
+            continue
+        names.add(visit["name"])
+        due = now.date() + timedelta(days=days)
+        with hospital_db() as hospital:
+            if kind == "report":
+                known = hospital.execute("SELECT id,test FROM lab_orders WHERE appointment_id=%s ORDER BY id LIMIT 1", (visit["id"],)).fetchone()
+                item, label = known or hospital.execute("""INSERT INTO lab_orders(appointment_id,test,status) VALUES (%s,%s,'ready for collection')
+                    RETURNING id,test""", (visit["id"], label)).fetchone()
+                hospital.execute("UPDATE lab_orders SET status='ready for collection', updated_at=now() WHERE id=%s", (item,))
+            else:
+                item = hospital.execute("""INSERT INTO recalls(appointment_id,kind,topic,due,every_months) VALUES (%s,%s,%s,%s,%s)
+                    ON CONFLICT (appointment_id,kind,topic) WHERE cancelled_at IS NULL DO UPDATE SET due=excluded.due RETURNING id""",
+                                        (visit["id"], kind, topic, due, every)).fetchone()[0]
+        early = datetime.combine(due - timedelta(days=EARLY.get(kind, 1)), time(MORNING), INDIA)
+        sent = None if state == "waiting" else min(early, now - timedelta(hours=2))
+        db.execute("""INSERT INTO checkins(kind,source,label,label_hi,care_on,patient,patient_name,mrn,phone,language,doctor_id,doctor,doctor_hi,
+                visit_at,state,due_at,asked_at,asked_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'en',%s,%s,%s,%s,%s,%s,%s,%s)""",
+                   (kind, f"{'lab' if kind == 'report' else 'recall'}-{item}:{due}", label, label, due, visit["patient"], visit["name"], visit["mrn"],
+                    f"{DEMO}{200 + number}", visit["doctor_id"], visit["doctor"], visit["doctor_hi"], visit["at"], state, early, sent, sent and "Vocura"))
         added += 1
     return added
 

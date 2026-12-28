@@ -8,7 +8,7 @@ import {VisitDesk} from './desk'
 import Followups, {needing, pressing, type Checkins} from './Followups'
 import type {Desk} from './Console'
 
-type Kind = 'reminder' | 'after-visit' | 'missed-visit'
+type Kind = 'reminder' | 'after-visit' | 'missed-visit' | 'report' | 'return' | 'long-term' | 'vaccine'
 type Message = {id: number, kind: Kind, reference: string, patient: number, name: string, mrn: string, language: string, visitAt: string,
   doctor: string, department: string, body: string, status: 'waiting' | 'sent' | 'skipped' | 'expired', dueAt?: string,
   decidedBy: string | null, decidedAt: string | null, problem: string | null, onWhatsapp?: boolean}
@@ -18,6 +18,10 @@ const KIND: Record<Kind, {title: string, when: string}> = {
   reminder: {title: 'Reminder', when: 'The day before the visit: what to bring and where to go.'},
   'after-visit': {title: 'After the visit', when: 'Once the doctor has seen them.'},
   'missed-visit': {title: 'Missed visit', when: 'Asks them to call for a new time.'},
+  report: {title: 'Report is ready', when: 'When a lab report comes in. Never the result.'},
+  return: {title: 'Come back', when: 'Three days before the date the doctor gave, with free times.'},
+  'long-term': {title: 'Regular check-up', when: 'A week before a long-term check-up is due.'},
+  vaccine: {title: 'Vaccination', when: 'A week before a vaccination is due.'},
 }
 const KINDS = Object.keys(KIND) as Kind[]
 const when = (at: string) => slotDate(at) === todayIST() ? 'Today, ' + slotTime(at) : slotFull(at)
@@ -31,7 +35,7 @@ export default function Messages({desk, query, checkins, error, refresh}: {desk:
   const tab = messageTab(query), whatsapp = Boolean(checkins?.ready)
   const needs = needing(checkins).filter(item => !item.owner)
   const about: Record<Tab, string> = {
-    followups: 'How patients feel after their visit, asked on WhatsApp.',
+    followups: 'Staying in touch after a visit, on WhatsApp.',
     due: 'Reminders and follow-ups that go out next. They go by themselves.',
     sent: whatsapp ? 'What went out. In this demo, only patients linked on WhatsApp receive it.' : 'What went out. In this demo it is recorded, not sent to a real phone.',
   }
@@ -102,7 +106,7 @@ export function MessageSwitches() {
     try { rules.setData(await act<Rule[]>('/api/staff/outreach/rules', {kind, paused}, 'PUT')); setNote({ok: true, text: KIND[kind].title + (paused ? ' messages are paused.' : ' messages go out again.')}) }
     catch (e) { setNote({ok: false, text: (e as Error).message}) }
   }
-  return <Panel title="Texts to patients">
+  return <Panel title="Messages to patients">
     <ul className="rules">{KINDS.map(kind => {
       const rule = rules.data?.find(r => r.kind === kind)
       return <li key={kind}>

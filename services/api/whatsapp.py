@@ -20,7 +20,11 @@ over and over.
 Staff can also write to a caller whose call was cut off (ask_after): is this an emergency, shall we ring, are you all right?
 It names no patient and no symptom. A tapped or typed answer goes to the desk's call-back list, and changes nothing else.
 
-After a visit one more message asks how the patient feels, and can book the same doctor again (checkins.py).
+After a visit one more message asks how the patient feels, and can book the same doctor again. Others say that a report is
+ready, or that a visit, a check-up or a vaccination is due (checkins.py).
+
+Messages start in English and offer Hindi. One tap says the same message again in Hindi, and every later one is in Hindi
+until the person asks for English (post, speak).
 
 Every fact is read from the hospital when it is shown, and a visit is moved or cancelled only by pressing a button that
 names it, then "yes". What a button asks for is checked against the visits of the matched patient each time. Typed words
@@ -64,6 +68,8 @@ SOURCE = "messages"
 WINDOW = "interval '23 hours 55 minutes'"       # WhatsApp takes free messages for 24 hours after the patient's last one
 SETTINGS = "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"
 STOP = {"stop", "unsubscribe", "बंद", "बंद करो", "बंद करें"}
+LANGUAGES = {"hindi": "hi", "हिंदी": "hi", "हिन्दी": "hi", "english": "en", "अंग्रेज़ी": "en", "अंग्रेजी": "en", "इंग्लिश": "en"}
+AGAIN = 2 * 86400                               # seconds for which the last message can be read in the other language
 HELP = {"callme": "call_me", "callyou": "will_call", "fine": "fine"}      # answers to ask_after, as the desk keeps them
 CHECKS_A_DAY = 4                                # times a day that staff may write to one number about cut-off calls
 FEW = 9
@@ -76,6 +82,8 @@ known = {"number": None, "until": 0.0}
 
 T = {
     "en": {
+        "offer": "Would you like to receive our messages in Hindi?\nक्या आप हमारे संदेश हिंदी में पाना चाहेंगे?", "b_other": "हिंदी में पढ़ें", "other_language": "हिंदी",
+        "switched": "Thank you. We will write to you in English from now on.\n\nTo change this at any time, reply HINDI.",
         "hello": "Hello, this is {hospital} reception.\n\nTo show the right visits, please send the *patient's date of birth*, like 25/08/1990.\n\n"
                  "I'll then message you here about that patient's visits. Send STOP at any time to end this.",
         "born": "I couldn't read that as a date of birth. Please send it like 25/08/1990.",
@@ -87,7 +95,7 @@ T = {
         "limit": "I can message you first for 24 hours after your last message. Send \"Hi reception\" any time to start again.",
         "always": "I'll message you here when anything about them changes.",
         "called": "Hello, this is {hospital} reception. Here is what we arranged on your call.", "for": "For {name}",
-        "stranger": "Not meant for you? Send STOP and we won't write again.", "b_open": "Change or cancel",
+        "stranger": "If this message is not meant for you, please send STOP and we will not write again.", "b_open": "Change or cancel",
         "menu": "What would you like to do?", "emergency": "Emergency? Call 112.", "choose": "Choose",
         "visits": "My visits", "queue": "My place in line", "earlier": "Get an earlier time", "cancel": "Cancel a visit",
         "other": "Another patient", "stop": "Stop messages",
@@ -121,6 +129,8 @@ T = {
         "late": "Our staff have already closed this request. If you still need help, call reception. In an emergency, call 112.",
     },
     "hi": {
+        "offer": "क्या आप हमारे संदेश अंग्रेज़ी में पाना चाहेंगे?\nWould you like to receive our messages in English?", "b_other": "Read in English", "other_language": "English",
+        "switched": "धन्यवाद। अब से हम आपको हिंदी में संदेश भेजेंगे।\n\nइसे कभी भी बदलने के लिए ENGLISH लिखें।",
         "hello": "नमस्ते, यह {hospital} का रिसेप्शन है।\n\nसही विज़िट दिखाने के लिए *मरीज की जन्मतिथि* भेजें, जैसे 25/08/1990।\n\n"
                  "इसके बाद मैं उस मरीज की विज़िट के बारे में यहाँ संदेश भेजूँगी। बंद करने के लिए कभी भी STOP लिखें।",
         "born": "यह जन्मतिथि समझ नहीं आई। इस तरह भेजें: 25/08/1990।",
@@ -132,7 +142,7 @@ T = {
         "limit": "आपके आखिरी संदेश के 24 घंटे बाद तक मैं खुद संदेश भेज सकती हूँ। फिर शुरू करने के लिए कभी भी \"नमस्ते रिसेप्शन\" लिखें।",
         "always": "इनमें कुछ भी बदलते ही मैं यहाँ संदेश भेजूँगी।",
         "called": "नमस्ते, यह {hospital} का रिसेप्शन है। आपकी कॉल पर यह तय हुआ।", "for": "{name} के लिए",
-        "stranger": "यह आपके लिए नहीं है? STOP लिखें, हम फिर नहीं लिखेंगे।", "b_open": "बदलें या रद्द करें",
+        "stranger": "यदि यह संदेश आपके लिए नहीं है, तो कृपया STOP लिखें। हम फिर नहीं लिखेंगे।", "b_open": "बदलें या रद्द करें",
         "menu": "आप क्या करना चाहेंगे?", "emergency": "आपातकाल? 112 पर कॉल करें।", "choose": "चुनें",
         "visits": "मेरी विज़िट", "queue": "कतार में मेरा नंबर", "earlier": "पहले का समय", "cancel": "विज़िट रद्द करें",
         "other": "दूसरा मरीज", "stop": "संदेश बंद करें",
@@ -330,18 +340,19 @@ def numbered(db, phone, messages, lang, fresh=True):
     typed = {} if fresh else before
     count = max((int(k) for k in typed if k.isdigit()), default=0)
     asking = [m["interactive"] for m in messages if m.get("interactive")]
+    several = sum(any(not b["reply"]["id"].startswith("lang:") for b in i["action"].get("buttons", [])) for i in asking) > 1     # offering a language is no visit
     body = "\n\n".join(m["interactive"]["body"]["text"] if m.get("interactive") else m["text"]["body"] for m in messages)
     rows = {}
     for inside in asking:
         for one in [b["reply"] for b in inside["action"].get("buttons", [])] + [r for s in inside["action"].get("sections", []) for r in s["rows"]]:
             # Several visits at once: one "Cancel visit", which then asks for which visit.
-            key = one["id"].partition(":")[0] if len(asking) > 1 and one["id"].startswith(("earlier:", "cancel:")) else one["id"]
+            key = one["id"].partition(":")[0] if several and one["id"].startswith(("earlier:", "cancel:")) else one["id"]
             rows[key] = one["title"] + (f", {one['description']}" if one.get("description") else "")
     said = [text(body)]
     if rows:
         agree = len(asking) == 1 and any(key.startswith(("gone:", "move:", "book:")) for key in rows) and "yes" not in typed
         options, lines = {}, []
-        for key, title in sorted(rows.items(), key=lambda r: r[0] == "menu"):
+        for key, title in sorted(rows.items(), key=lambda r: (r[0] == "menu") + 2 * r[0].startswith("lang:")):
             if agree:
                 word = "no" if key.startswith(("keep", "nobook:")) else "yes"
             else:
@@ -360,6 +371,34 @@ def numbered(db, phone, messages, lang, fresh=True):
         polls = [*polls, [poll["id"], options]][-POLLS:]
     db.execute("UPDATE whatsapp_people SET choices=%s WHERE phone=%s", (Jsonb({**typed, "polls": polls}), phone))
     return said
+
+
+def tongue(db, phone):
+    """The language this number is written to: English until they choose Hindi or write in it."""
+    row = db.execute("SELECT language FROM whatsapp_people WHERE phone=%s", (phone,)).fetchone()
+    return row[0] if row else "en"
+
+
+def post(db, phone, make):
+    """Send what `make(language)` says. Until they have chosen a language, the other one is offered with it, and the same
+    message is kept in that language for when they tap. True when WhatsApp took it all."""
+    lang, settled = db.execute("SELECT language,language_set FROM whatsapp_people WHERE phone=%s", (phone,)).fetchone()
+    messages, other = list(make(lang)), "en" if lang == "hi" else "hi"
+    again = None
+    if not settled:
+        messages.append(buttons(T[lang]["offer"], ("lang:" + other, T[lang]["b_other"])))
+        again = Jsonb({"at": time.time(), "language": other, "messages": make(other)})
+    db.execute("UPDATE whatsapp_people SET again=%s WHERE phone=%s", (again, phone))
+    return all([send(phone, one) for one in numbered(db, phone, messages, lang, fresh=False)])
+
+
+def speak(db, phone, lang, patient):
+    """They chose a language. The last message is said again in it, or the menu, if there is nothing to say again."""
+    again = db.execute("SELECT again FROM whatsapp_people WHERE phone=%s", (phone,)).fetchone()[0] or {}
+    db.execute("UPDATE whatsapp_people SET language=%s, language_set=true, again=NULL WHERE phone=%s", (lang, phone))
+    db.execute("UPDATE checkins SET language=%s WHERE phone=%s", (lang, phone))
+    fits = again.get("language") == lang and again["at"] > time.time() - AGAIN
+    return [text(T[lang]["switched"]), *(again["messages"] if fits else [menu(lang)] if patient else [])]
 
 
 def chosen(db, phone, words):
@@ -419,7 +458,8 @@ def described(visit, lang, full=True):
 
 def menu(lang):
     t = T[lang]
-    return pick_list(t["menu"], t["choose"], [(key, t[key], None) for key in ("visits", "queue", "earlier", "cancel", "other", "stop")], t["emergency"])
+    return pick_list(t["menu"], t["choose"], [(key, t[key], None) for key in ("visits", "queue", "earlier", "cancel", "other", "stop")]
+                     + [("lang:" + ("en" if lang == "hi" else "hi"), t["other_language"], None)], t["emergency"])
 
 
 def card(visit, lang, title=""):
@@ -493,9 +533,9 @@ def answer(db, phone, asked, words, key):
     """The replies to one message. `asked` is what a pressed button stands for."""
     hindi = bool(re.search(r"[\u0900-\u097f]", words))
     row = db.execute("""INSERT INTO whatsapp_people(phone,language) VALUES (%s,%s) ON CONFLICT (phone) DO UPDATE SET heard_at=now()
-        RETURNING his_patient,mrn,language""", (phone, "hi" if hindi else "en")).fetchone()
-    patient, mrn, lang = row
-    if hindi and lang != "hi" and not asked:
+        RETURNING his_patient,mrn,language,language_set""", (phone, "hi" if hindi else "en")).fetchone()
+    patient, mrn, lang, settled = row
+    if hindi and lang != "hi" and not asked and not settled:
         lang = "hi"
         db.execute("UPDATE whatsapp_people SET language='hi' WHERE phone=%s", (phone,))
     t = T[lang]
@@ -505,6 +545,9 @@ def answer(db, phone, asked, words, key):
         db.execute("INSERT INTO whatsapp_quiet(who) VALUES (%s) ON CONFLICT DO NOTHING", (limits.digest("whatsapp-quiet", phone),))
         return [text(t["stopped"])]
     db.execute("DELETE FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", phone),))
+    wanted = asked[5:] if (asked or "").startswith("lang:") else LANGUAGES.get(words.strip().strip(".!।").lower())
+    if wanted in T:
+        return speak(db, phone, wanted, patient)
     if replies := helped(db, phone, asked, words, lang) or checkins.reply(db, phone, asked, words, lang, key):
         return replies
     if asked and asked.startswith("open:"):                 # from a message sent after a call: whose visits, and by whose leave
@@ -887,12 +930,12 @@ def after_call():
     if not waha():
         return False
     with psycopg.connect(connect_timeout=3) as db:
-        row = db.execute(f"""SELECT c.id, CASE WHEN c.language='hi-IN' THEN 'hi' ELSE 'en' END FROM calls c
+        row = db.execute(f"""SELECT c.id FROM calls c
             WHERE c.closed_at>now()-interval '10 minutes' AND {SETTLED}
               AND NOT EXISTS (SELECT 1 FROM whatsapp_calls w WHERE w.call_id=c.id) ORDER BY c.closed_at LIMIT 1""").fetchone()
         if not row:
             return False
-        call, lang = row
+        call = row[0]
         settled = {}                                    # patient -> {visit: the time it had before the call, None for a new one}
         for patient, visit in db.execute("""SELECT his_patient,his_appointment FROM bookings
                 WHERE call_id=%s AND cancelled_at IS NULL AND his_patient IS NOT NULL AND his_appointment IS NOT NULL""", (call,)).fetchall():
@@ -919,9 +962,9 @@ def after_call():
             # Everything else they have booked is old news.
             seen = {str(v["id"]): v["starts"] for v in upcoming(patient) if str(v["id"]) not in visits}
             seen |= {visit: before for visit, before in visits.items() if before}
-            db.execute("""INSERT INTO whatsapp_follows(phone,his_patient,mrn,language,seen) VALUES (%s,%s,%s,%s,%s)
-                ON CONFLICT (phone,his_patient) DO UPDATE SET mrn=excluded.mrn, language=excluded.language, seen=excluded.seen,
-                    told='{}', tries=0, checked_at='-infinity', created_at=now()""", (phone, patient, mrn, lang, Jsonb(seen)))
+            db.execute("""INSERT INTO whatsapp_follows(phone,his_patient,mrn,seen) VALUES (%s,%s,%s,%s)
+                ON CONFLICT (phone,his_patient) DO UPDATE SET mrn=excluded.mrn, seen=excluded.seen,
+                    told='{}', tries=0, checked_at='-infinity', created_at=now()""", (phone, patient, mrn, Jsonb(seen)))
         db.execute("INSERT INTO whatsapp_calls(call_id) VALUES (%s) ON CONFLICT DO NOTHING", (call,))
     return True
 
@@ -934,6 +977,8 @@ def ask_after(db, request_id):
     phone, lang = "91" + digits, "hi" if language == "hi-IN" else "en"
     if why := unwelcome(db, phone, lang, "whatsapp-check", CHECKS_A_DAY):
         return why + ". Call them"
+    known_as, settled = db.execute("SELECT language,language_set FROM whatsapp_people WHERE phone=%s", (phone,)).fetchone()
+    lang = known_as if settled else lang            # this one alone starts in the language of the call: it may be urgent
     t = T[lang]
     ask_them = buttons(t["cut"].format(hospital=hospital_name(lang)) + "\n\n" + t["stranger"], *((f"{kind}:{request_id}", t["b_" + kind]) for kind in HELP))
     if not all([send(phone, one) for one in numbered(db, phone, [ask_them], lang, fresh=False)]):
@@ -1006,10 +1051,10 @@ def tell_next():
         lock(db, phone)
         table = "whatsapp_follows" if outside else "whatsapp_people"
         row = db.execute(f"""UPDATE {table} SET checked_at=now() WHERE phone=%s AND his_patient=%s
-            RETURNING mrn,language,seen,tries,told""", (phone, patient)).fetchone()
+            RETURNING mrn,seen,tries,told""", (phone, patient)).fetchone()
         if not row:
             return True
-        mrn, lang, seen, tries, before = row
+        mrn, seen, tries, before = row
         first = outside and "hello" not in before
         try:
             found = hospital_link.read("/patients/names", SOURCE, ids=str(patient))
@@ -1017,9 +1062,13 @@ def tell_next():
                 return True
             visits = upcoming(patient)
             shown = [{**v, "department": None, "department_hi": None} for v in visits] if outside else visits
-            news = differences(seen, shown, now(), lang) if seen is not None else []
-            today, marks = today_news(patient, seen or {}, shown, before, lang)
-            news += today
+
+            def make(lang):
+                today, marks[lang] = today_news(patient, seen or {}, shown, before, lang)
+                news = (differences(seen, shown, now(), lang) if seen is not None else []) + today
+                return outward(news, patient, found[0]["name"].split(" ")[0], lang, first) if outside and news else news
+            marks = {}
+            news, marks = make("en"), marks["en"]
         except (hospital_link.Refused, hospital_link.Unreachable, hospital_link.Disabled):
             return True                                 # asked again in a little while
         if outside and news:
@@ -1029,10 +1078,12 @@ def tell_next():
                     return True
             except (httpx.HTTPError, ValueError):
                 pass                                    # sending finds out
-            news, marks = outward(news, patient, found[0]["name"].split(" ")[0], lang, first), {**marks, "hello": "1"}
-            db.execute("INSERT INTO whatsapp_people(phone,language) VALUES (%s,%s) ON CONFLICT DO NOTHING", (phone, lang))    # so that a reply is heard
-        news = numbered(db, phone, news, lang, fresh=False) if news else news
-        taken = all([send(phone, one) for one in news])
+            marks = {**marks, "hello": "1"}
+            db.execute("INSERT INTO whatsapp_people(phone) VALUES (%s) ON CONFLICT DO NOTHING", (phone,))    # so that a reply is heard
+        try:
+            taken = not news or post(db, phone, make)
+        except (hospital_link.Refused, hospital_link.Unreachable, hospital_link.Disabled):
+            return True
         if taken and news:
             db.execute("INSERT INTO whatsapp_told(patient) VALUES (%s)", (patient,))     # for the desk's Messages page
         if taken or tries >= 2:

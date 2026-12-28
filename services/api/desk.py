@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 import callers
 import calls
+import checkins
 import day_wait
 import departments
 import hospital_link
@@ -25,7 +26,7 @@ import visit_messages
 # What hospital staff did in their own system, in the desk's words.
 HOSPITAL_ACTIONS = {"book": "Booked", "register": "Registered", "cancel": "Cancelled", "arrive": "Checked in",
                     "complete": "Completed the visit of", "no-show": "Marked a missed visit for", "block": "Blocked a slot",
-                    "unblock": "Opened a slot", "bill": "Updated the bill of", "lab": "Updated a lab order",
+                    "unblock": "Opened a slot", "bill": "Updated the bill of", "lab": "Updated a lab order", "recall": "Set a reminder for",
                     "integration on": "Switched Vocura on", "integration off": "Switched Vocura off"}
 
 
@@ -44,7 +45,7 @@ def hospital(read):
 
 
 class Pause(BaseModel):
-    kind: Literal["reminder", "after-visit", "missed-visit"]
+    kind: Literal["reminder", "after-visit", "missed-visit", "report", "return", "long-term", "vaccine"]
     paused: bool
 
 
@@ -92,6 +93,7 @@ def mount(app: FastAPI, operator):
         with psycopg.connect() as db:
             found["calls"] = calls.history(db, patient=patient, limit=10)
             found["due"] = outreach.listing(db, "due", patient=patient)
+            found["onWhatsapp"] = checkins.known(db, patient)
         return found
 
     @app.get("/api/staff/desk/callers")

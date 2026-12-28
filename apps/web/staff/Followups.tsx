@@ -12,12 +12,17 @@ import type {Desk} from './Console'
 export type Checkin = {id: number, patient: number, name: string, mrn: string, phone: string, language: string, doctor: string, visitAt: string,
   state: 'waiting' | 'failed' | 'asked' | 'wrote' | 'better' | 'same' | 'worse' | 'urgent', needs: 'staff' | 'concern' | 'worse' | 'urgent' | null,
   said: {at: string, words: string}[], problem: string | null, dueAt: string, askedAt: string | null, answeredAt: string | null,
-  bookedFor: string | null, owner: string | null, closedAt: string | null, closedBy: string | null, attention: boolean}
+  bookedFor: string | null, kind?: 'feeling' | 'report' | 'return' | 'long-term' | 'vaccine', label?: string | null, careOn?: string | null, owner: string | null, closedAt: string | null, closedBy: string | null, attention: boolean}
 export type Checkins = {items: Checkin[], ready: boolean}
 
 const NEEDS = {urgent: 'May be an emergency', worse: 'Feels worse', concern: 'Still has a problem', staff: 'Wants to talk to staff'}
 const STATE: Record<Checkin['state'], [string, string]> = {waiting: ['Not asked yet', ''], failed: ['Not sent', 'alert'], asked: ['No answer yet', 'wait'],
   wrote: ['Wrote to us', 'ai'], better: ['Feels better', 'live'], same: ['About the same', 'wait'], worse: ['Feels worse', 'alert'], urgent: ['May be an emergency', 'alert']}
+
+// The other messages after a visit: what each is called, in a row and on a card.
+const CARE = {report: 'Report ready', return: 'Come back', 'long-term': 'Check-up due', vaccine: 'Vaccination due'}
+const cared = (item: Checkin) => item.kind && item.kind !== 'feeling' ? CARE[item.kind] : null
+const reason = (item: Checkin) => item.kind === 'report' ? item.label + ', ' + item.doctor : item.label + ', ' + slotDay(item.careOn!) + ', ' + item.doctor
 
 export const needing = (list: Checkins | null) => (list?.items ?? []).filter(item => item.attention)
 export const pressing = (item: Checkin) => item.needs === 'urgent' || item.needs === 'worse'
@@ -30,12 +35,13 @@ const moment = (instant: string) => {
 export default function Followups({desk, list, error, refresh}: {desk: Desk, list: Checkins | null, error: string, refresh: () => void}) {
   const items = list?.items ?? []
   const needs = needing(list), rest = items.filter(item => !item.attention)
-  const count = (states: Checkin['state'][]) => rest.filter(item => states.includes(item.state)).length
+  const feeling = rest.filter(item => !cared(item)), care = rest.filter(cared)
+  const count = (states: Checkin['state'][]) => feeling.filter(item => states.includes(item.state)).length
   const asked = count(['asked']), better = count(['better']), waiting = count(['waiting'])
   return <div className="followups">
     {error && <p className="notice warn" role="status"><Icon name="refresh"/>{error}</p>}
     {!list ? !error && <p className="muted" role="status">Loading follow-ups…</p>
-      : !list.ready && !items.length ? <Empty icon="send" title="WhatsApp is not set up here">Once it is, patients are asked how they feel after a visit.</Empty>
+      : !list.ready && !items.length ? <Empty icon="send" title="WhatsApp is not set up here">Once it is, patients hear from us after a visit.</Empty>
       : !items.length ? <Empty icon="check" title="No follow-ups yet">When a visit is marked as seen, its patient shows up here.</Empty>
       : <>
         <ul className="daysum" aria-label="The last seven days">
@@ -45,8 +51,10 @@ export default function Followups({desk, list, error, refresh}: {desk: Desk, lis
           {waiting > 0 && <li><b className="num">{waiting}</b> to be asked</li>}
         </ul>
         {needs.length > 0 && <Panel title="Needs you"><CheckinCards items={needs} desk={desk} refresh={refresh}/></Panel>}
-        {rest.length > 0 && <Panel title={needs.length ? 'Everyone else' : 'After their visit'}>
-          <ul className="fu-list">{rest.map(item => <Row key={item.id} item={item} desk={desk} refresh={refresh}/>)}</ul></Panel>}
+        {care.length > 0 && <Panel title="Reports and reminders" count={care.length}>
+          <ul className="fu-list">{care.map(item => <Row key={item.id} item={item} desk={desk} refresh={refresh}/>)}</ul></Panel>}
+        {feeling.length > 0 && <Panel title="How they feel" count={feeling.length}>
+          <ul className="fu-list">{feeling.map(item => <Row key={item.id} item={item} desk={desk} refresh={refresh}/>)}</ul></Panel>}
       </>}
   </div>
 }
@@ -83,8 +91,8 @@ function Card({item, desk, refresh}: {item: Checkin, desk: Desk, refresh: () => 
       <span className={'tag ' + (item.needs === 'urgent' ? 'urgent' : item.needs === 'worse' ? 'alert' : 'wait')}>{NEEDS[item.needs!]}</span><Lang code={item.language}/></div>
     {said.length > 0 && <ul className="cb-answer" aria-label="What they wrote">{said.map(line => <li key={line.at}>
       <Icon name="text"/><span><b>“{line.words}”</b> <small className="num">{when(line.at)}</small></span></li>)}</ul>}
-    <p className="cb-meta">Saw {item.doctor}, {slotFull(item.visitAt)}.{item.answeredAt ? ' Answered ' + moment(item.answeredAt) + '.' : ''}{item.state === 'better' ? ' Says they feel better.' : ''}</p>
-    {item.bookedFor && <p className="cb-sent"><Icon name="cal"/>Booked the same doctor again: {slotFull(item.bookedFor)}</p>}
+    <p className="cb-meta">{cared(item) ? cared(item) + ': ' + reason(item) + '.' : 'Saw ' + item.doctor + ', ' + slotFull(item.visitAt) + '.'}{item.answeredAt ? ' Answered ' + moment(item.answeredAt) + '.' : ''}{item.state === 'better' ? ' Says they feel better.' : ''}</p>
+    {item.bookedFor && <p className="cb-sent"><Icon name="cal"/>Booked with the doctor: {slotFull(item.bookedFor)}</p>}
     <div className="cb-acts">
       {!item.owner ? <button className="btn sm primary" disabled={busy} onClick={() => void run('take')}><Icon name="take"/>I’ll take this</button>
         : mine ? <><a className="btn sm primary" href={'tel:+91' + item.phone}><Icon name="phone"/>Call {item.phone}</a>
@@ -97,19 +105,20 @@ function Card({item, desk, refresh}: {item: Checkin, desk: Desk, refresh: () => 
 
 function Row({item, desk, refresh}: {item: Checkin, desk: Desk, refresh: () => void}) {
   const {busy, error, run} = useAct(item, refresh)
-  const [label, tone] = STATE[item.state]
+  const care = cared(item)
+  const [label, tone] = !care ? STATE[item.state] : item.bookedFor ? ['Booked', 'live'] : item.state === 'asked' ? ['Sent', 'ai'] : item.state === 'waiting' ? ['Going out', ''] : STATE[item.state]
   const words = item.said.at(-1)?.words
   const open = item.state === 'waiting' || item.state === 'failed'
-  const line = item.state === 'waiting' ? 'WhatsApp asks them ' + moment(item.dueAt) : item.state === 'failed' ? item.problem + '.'
-    : item.state === 'asked' ? 'Asked ' + moment(item.askedAt!) : words ? '“' + words + '”' : 'Answered ' + moment(item.answeredAt ?? item.askedAt!)
+  const line = item.state === 'waiting' ? (care ? '' : 'WhatsApp asks them ') + moment(item.dueAt) : item.state === 'failed' ? item.problem + '.'
+    : item.state === 'asked' ? (care ? '' : 'Asked ') + moment(item.askedAt!) : words ? '“' + words + '”' : 'Answered ' + moment(item.answeredAt ?? item.askedAt!)
   return <li>
-    <div className="fu-who"><Name item={item} desk={desk}/><small>{item.doctor}, {slotFull(item.visitAt)}</small></div>
-    <div className="fu-what"><span className={'tag ' + tone}>{label}</span><span>{line}</span>
+    <div className="fu-who"><Name item={item} desk={desk}/><small>{care ? reason(item) : item.doctor + ', ' + slotFull(item.visitAt)}</small></div>
+    <div className="fu-what">{care && <b className="fu-kind">{care}</b>}<span className={'tag ' + tone}>{label}</span><span>{line}</span>
       {item.bookedFor && <span className="fu-booked"><Icon name="cal"/>Coming back {slotFull(item.bookedFor)}</span>}
       {item.closedBy && item.needs && <span className="muted">{personName(item.closedBy)} looked after this</span>}
       {error && item.state !== 'failed' && <span className="why" role="alert">{error}</span>}</div>
-    {open && <div className="fu-acts"><button className="btn sm primary" disabled={busy} onClick={() => void run('ask')}><Icon name="send"/>{busy ? 'Sending…' : item.state === 'failed' ? 'Try again' : 'Ask now'}</button>
-      <button className="btn quiet sm" disabled={busy} onClick={() => void run('stop')}>Don’t ask</button></div>}
+    {open && <div className="fu-acts"><button className="btn sm primary" disabled={busy} onClick={() => void run('ask')}><Icon name="send"/>{busy ? 'Sending…' : item.state === 'failed' ? 'Try again' : care ? 'Send now' : 'Ask now'}</button>
+      <button className="btn quiet sm" disabled={busy} onClick={() => void run('stop')}>{care ? 'Don’t send' : 'Don’t ask'}</button></div>}
   </li>
 }
 

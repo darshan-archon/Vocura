@@ -104,6 +104,35 @@ The **Messages** page of the desk reaches linked patients on WhatsApp too, and s
 - **Patients who never used WhatsApp with us are not written to**, because a number in the records may be somebody else's.
 - Pausing a kind in Settings stops it here as well.
 
+## Language
+
+Messages start in **English**. Each one asks whether the patient would like Hindi, and the option is a tap. The same message
+then comes again in Hindi, and every later one is in Hindi. Typing *English* or *Hindi*, or the last line of the menu,
+changes it at any time. The spoken language of a call does not decide it, with one exception: the message to a caller whose
+call was cut off starts in the language of that call, because it may be urgent.
+
+## Reports and reminders
+
+Four more messages follow a visit. Each goes once, between 8 am and 9 pm, only to patients we already write to on WhatsApp.
+
+| Message | When | What it offers |
+|---|---|---|
+| Report is ready | when the hospital has a lab report as ready | book the doctor, or talk to staff |
+| Come back | three days before the date the doctor gave | free times near that date |
+| Regular check-up | a week before; can repeat every few months | free times near that date |
+| Vaccination | a week before | free times near that date |
+
+- **A result is never sent**, and the message says so. The test, condition or vaccine is named only to a number that has
+  given the patient's date of birth.
+- The dates are the doctor's. Staff enter them on the patient's record, under **After the visit**. Nothing here works out
+  when a check-up or a vaccine is due.
+- Nobody who already has a visit with that doctor is reminded. A visit is booked only after a yes to one named time.
+- The hospital system keeps the dates (`recalls`). A person who is due months ahead stays linked until then.
+- Each kind has its own switch in Settings. STOP ends all of them.
+- To see one at once: mark a report as ready on the record of a linked patient, or press **Send now** under Follow-ups.
+
+Tested against a stand-in for WhatsApp, not yet with an answer from a real phone.
+
 ## After a visit
 
 When staff press **Mark as seen** on a patient's record, or the hospital system completes the visit, WhatsApp asks the

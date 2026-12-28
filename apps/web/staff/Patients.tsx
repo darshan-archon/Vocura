@@ -7,12 +7,13 @@ import {DeskTabs, Empty, Panel, Person} from './parts'
 import {Registry, Verify} from './desk'
 import {TONE, type CallItem} from './Calls'
 import {MarkSeen} from './Followups'
+import {Care, type Again} from './Care'
 import type {Desk} from './Console'
 
 type Booked = {appointment: {id: number, reference: string, status: string, visit_type: string, source: string, starts: string, doctor: string,
   department: string, room: string, token: number | null}, bill: {status: string, amount?: number} | null, lab: {test?: string, status: string}[]}
 type Due = {id: number, kind: string, dueAt: string, visitAt: string}
-type Record = Card & {registered_via?: string, appointments: Booked[], messages: Sms[], calls: CallItem[], due: Due[]}
+type Record = Card & {registered_via?: string, appointments: Booked[], messages: Sms[], calls: CallItem[], due: Due[], care?: Again[], onWhatsapp?: boolean}
 
 const SEX: {[k: string]: string} = {M: 'Male', F: 'Female', O: 'Other'}
 const FOLLOW: {[k: string]: string} = {reminder: 'Reminder', 'after-visit': 'After-visit message', 'missed-visit': 'Missed-visit message'}
@@ -148,6 +149,7 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
           <b>{ready.length ? ready.length + ' ready to collect' : testing ? 'Not ready yet' : 'None waiting'}</b></div></li>
       </ul>
     </section>
+    <Care visits={r.appointments} care={r.care ?? []} onWhatsapp={r.onWhatsapp} refresh={record.refresh}/>
     <Panel title="History"><Journey r={r} later={coming.slice(1)} desk={desk}/></Panel>
   </div>
 }

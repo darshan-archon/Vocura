@@ -1026,6 +1026,22 @@ CREATE TABLE IF NOT EXISTS checkins (
     due_at timestamptz NOT NULL, asked_at timestamptz, asked_by text, answered_at timestamptz,
     booked bigint, booked_for timestamp, owner text, closed_at timestamptz, closed_by text, created_at timestamptz NOT NULL DEFAULT now()
 );
+-- The other messages after a visit are kept here too: a report that is ready, and a visit, check-up or vaccination that is due.
+-- They have no `appointment`; `source` is the hospital's own id for each, with its date, so that each is sent once. Only
+-- additions: an earlier release still runs on this table, and leaves these rows alone or marks them as not sent.
+ALTER TABLE checkins ALTER COLUMN appointment DROP NOT NULL;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'feeling' CHECK (kind IN ('feeling','report','return','long-term','vaccine'));
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS source text UNIQUE;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS label text;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS label_hi text;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS care_on date;
+-- The language a person chose with a tap, and their last message in the other one until then.
+ALTER TABLE whatsapp_people ADD COLUMN IF NOT EXISTS language_set boolean NOT NULL DEFAULT false;
+ALTER TABLE whatsapp_people ADD COLUMN IF NOT EXISTS again jsonb;
+ALTER TABLE outreach_rules DROP CONSTRAINT IF EXISTS outreach_rules_kind_check;
+ALTER TABLE outreach_rules ADD CONSTRAINT outreach_rules_kind_check
+    CHECK (kind IN ('reminder','after-visit','missed-visit','report','return','long-term','vaccine'));
+INSERT INTO outreach_rules(kind) VALUES ('report'),('return'),('long-term'),('vaccine') ON CONFLICT DO NOTHING;
 CREATE INDEX IF NOT EXISTS checkins_phone ON checkins (phone);
 CREATE INDEX IF NOT EXISTS checkins_due ON checkins (due_at) WHERE state='waiting';
 -- Messages already taken in: WhatsApp delivers one again when an answer is slow. The id only, never the words.

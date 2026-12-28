@@ -3,6 +3,7 @@
 Vocura is one such connected system. It sees only what this API returns, the same way it would work with any
 hospital's software, and it can be switched off on the Integrations screen."""
 import asyncio
+import calendar
 import hashlib
 import hmac
 import json
@@ -27,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 import simulate
 import sms
 import source as his
-from seed import extend_slots, seed
+from seed import TESTS, extend_slots, seed
 
 INDIA = ZoneInfo("Asia/Kolkata")
 DATABASE = os.environ.get("HOSPITAL_DB", "hospital")
@@ -478,6 +479,10 @@ ACTIONS = [
     ("GET", r"/patients", "Searched patients"),
     ("GET", r"/patients/\d+/queue", "Read a patient's place in the queue"),
     ("GET", r"/patients/names", "Read patient names for a staff list"),
+    ("GET", r"/patients/care", "Read which reports are ready and who is due back"),
+    ("POST", r"/appointments/\d+/recalls", "Note when a patient should be seen again"),
+    ("POST", r"/recalls/\d+/cancel", "Take back a reminder to be seen again"),
+    ("POST", r"/appointments/\d+/lab", "Record a lab test"),
     ("GET", r"/patients/\d+", "Read a patient's record"),
 ]
 SOURCES = ("call", "messages", "sync", "desk")
@@ -848,6 +853,117 @@ def complete_appointment(appointment_id: int):
         return appointment(db, appointment_id)
 
 
+# ------------------------------------------------------------------ after the visit: lab reports, and being seen again
+
+TOPICS = {
+    "return": {"visit": ("Follow-up visit", "फ़ॉलो-अप विज़िट")},
+    "long-term": {"diabetes": ("Diabetes check-up", "डायबिटीज़ की जाँच"), "blood-pressure": ("Blood pressure check-up", "ब्लड प्रेशर की जाँच"),
+                  "thyroid": ("Thyroid check-up", "थायरॉइड की जाँच"), "heart": ("Heart check-up", "हृदय की जाँच"),
+                  "asthma": ("Asthma check-up", "अस्थमा की जाँच")},
+    "vaccine": {"mmr": ("MMR vaccine", "एमएमआर का टीका"), "dtp": ("DTP vaccine", "डीटीपी का टीका"), "polio": ("Polio vaccine", "पोलियो का टीका"),
+                "typhoid": ("Typhoid vaccine", "टाइफ़ॉइड का टीका"), "hepatitis-b": ("Hepatitis B vaccine", "हेपेटाइटिस बी का टीका"),
+                "flu": ("Flu vaccine", "फ़्लू का टीका")},
+}
+CAME_EARLY, OVERDUE = timedelta(days=30), timedelta(days=7)     # seen this long before the date counts; still due this long after it
+
+
+def months_on(day, months):
+    year, month = divmod(day.year * 12 + day.month - 1 + months, 12)
+    return day.replace(year=year, month=month + 1, day=min(day.day, calendar.monthrange(year, month + 1)[1]))
+
+
+def next_due(due, every, seen, today):
+    """The date a recall is now about, or None when it is over. `seen`: their latest later visit with that doctor."""
+    first, turns = due, 0
+    while due < today - OVERDUE or (seen and seen >= due - CAME_EARLY):
+        if not every:
+            return None
+        turns += 1
+        due = months_on(first, turns * every)       # from the first date, so that the 31st does not drift
+    return due
+
+
+def care_of(db, patients):
+    """Reports that became ready in the last two days, and everybody due to be seen again."""
+    visit = """a.id, s.starts, p.id, p.full_name, p.mrn, d.id, d.name, d.name_hi FROM {} x JOIN appointments a ON a.id=x.appointment_id
+        JOIN slots s ON s.id=a.slot_id JOIN patients p ON p.id=a.patient_id JOIN doctors d ON d.id=s.doctor_id WHERE a.patient_id=ANY(%s)"""
+    keys = ("appointment_id", "starts", "patient_id", "patient", "mrn", "doctor_id", "doctor", "doctor_hi")
+    found = [{"id": f"lab-{number}", "kind": "report", "label": test, "label_hi": test, "due": ready.astimezone(INDIA).date(), "every_months": None,
+              **dict(zip(keys, row))} for number, test, ready, *row in db.execute(
+        f"""SELECT x.id, x.test, x.updated_at, {visit.format("lab_orders")}
+            AND x.status='ready for collection' AND x.updated_at>now()-interval '2 days' ORDER BY x.id""", (patients,)).fetchall()]
+    for number, kind, topic, due, every, seen, *row in db.execute(
+            f"""SELECT x.id, x.kind, x.topic, x.due, x.every_months, (SELECT max(t.starts)::date FROM appointments b JOIN slots t ON t.id=b.slot_id
+                    WHERE b.patient_id=a.patient_id AND t.doctor_id=s.doctor_id AND b.status='completed' AND t.starts>s.starts), {visit.format("recalls")}
+                AND x.cancelled_at IS NULL ORDER BY x.due, x.id""", (patients,)).fetchall():
+        due = next_due(due, every, seen, now().date())
+        if due:
+            label, label_hi = TOPICS[kind].get(topic, (topic, topic))
+            found.append({"id": f"recall-{number}", "kind": kind, "label": label, "label_hi": label_hi, "due": due, "every_months": every, **dict(zip(keys, row))})
+    return found
+
+
+class Recall(BaseModel):
+    kind: Literal["return", "long-term", "vaccine"]
+    topic: str = Field(max_length=30)
+    due: date
+    every_months: int | None = Field(None, ge=1, le=24)
+
+
+@api.post("/appointments/{appointment_id}/recalls", status_code=201)
+def add_recall(appointment_id: int, body: Recall):
+    """The doctor of a finished visit wants to see them again. The same one asked again only changes its date."""
+    if body.topic not in TOPICS[body.kind] or (body.every_months and body.kind != "long-term"):
+        raise ApiError(422, "unknown_topic")
+    if not now().date() < body.due <= now().date() + timedelta(days=731):
+        raise ApiError(422, "date_out_of_range")
+    with connect() as db:
+        row = db.execute("SELECT status, patient_id FROM appointments WHERE id=%s", (appointment_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "unknown_appointment")
+        if row[0] != "completed":
+            raise ApiError(409, "visit_not_finished")
+        number = db.execute("""INSERT INTO recalls(appointment_id,kind,topic,due,every_months) VALUES (%s,%s,%s,%s,%s)
+            ON CONFLICT (appointment_id,kind,topic) WHERE cancelled_at IS NULL DO UPDATE SET due=excluded.due, every_months=excluded.every_months
+            RETURNING id""", (appointment_id, body.kind, body.topic, body.due, body.every_months)).fetchone()[0]
+        db.execute("INSERT INTO desk_activity(actor,action,detail) VALUES ('reception desk','recall',%s)", (f"APT-{appointment_id}",))
+        return next(item for item in care_of(db, [row[1]]) if item["id"] == f"recall-{number}")
+
+
+@api.post("/recalls/{recall_id}/cancel")
+def cancel_recall(recall_id: int):
+    with connect() as db:
+        if not db.execute("UPDATE recalls SET cancelled_at=coalesce(cancelled_at,now()) WHERE id=%s RETURNING 1", (recall_id,)).fetchone():
+            raise ApiError(404, "unknown_recall")
+    return {"cancelled": True}
+
+
+class Lab(BaseModel):
+    test: str = Field(max_length=60)
+    status: Literal["processing", "ready for collection"]
+
+
+@api.post("/appointments/{appointment_id}/lab")
+def set_lab(appointment_id: int, body: Lab):
+    """A lab test of this visit is ordered, or its report is ready. Never the result. A connected hospital's own lab says this."""
+    if his.active():
+        raise ApiError(409, "reports_are_kept_in_the_hospital_system")
+    with connect() as db:
+        row = db.execute("SELECT status FROM appointments WHERE id=%s FOR UPDATE", (appointment_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "unknown_appointment")
+        if row[0] != "completed":
+            raise ApiError(409, "visit_not_finished")
+        known = db.execute("SELECT status FROM lab_orders WHERE appointment_id=%s AND test=%s", (appointment_id, body.test)).fetchone()
+        if known and known[0] != body.status:
+            db.execute("UPDATE lab_orders SET status=%s, updated_at=now() WHERE appointment_id=%s AND test=%s", (body.status, appointment_id, body.test))
+        elif not known:
+            if body.test not in TESTS:
+                raise ApiError(422, "unknown_test")
+            db.execute("INSERT INTO lab_orders(appointment_id,test,status) VALUES (%s,%s,%s)", (appointment_id, body.test, body.status))
+    return {"test": body.test, "status": body.status}
+
+
 @api.get("/appointments/{appointment_id}/receipt/{action}")
 def change_receipt(appointment_id: int, action: Literal["cancel","reschedule"],
                    key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=128)):
@@ -1177,6 +1293,19 @@ def patient_names(ids: str = Query(pattern=r"^\d+(,\d+)*$", max_length=6500)):
     return [{"id": i, "name": name, "mrn": mrn} for i, name, mrn in rows]
 
 
+@api.get("/patients/care")
+def patient_care(ids: str = Query(pattern=r"^\d{1,12}(,\d{1,12})*$", max_length=2600)):
+    """For up to 200 patients: whose report has just become ready (never the result), and who is due to be seen again."""
+    wanted = [int(i) for i in ids.split(",")]
+    if len(wanted) > 200:
+        raise ApiError(422, "too_many_or_too_long")
+    if his.active():
+        for patient in wanted:
+            read_again(patient, needed=False)
+    with connect() as db:
+        return care_of(db, wanted)
+
+
 @api.get("/patients/{patient_id}")
 def patient_record(patient_id: int):
     read_again(patient_id, needed=False)
@@ -1187,7 +1316,8 @@ def patient_record(patient_id: int):
             raise ApiError(404, "unknown_patient")
         ids = db.execute("""SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.patient_id=%s
             ORDER BY s.starts DESC LIMIT 12""", (patient_id,)).fetchall()
-    return {**card(*row[:7]), "registered_via": row[7], "appointments": [appointment_status(i) for (i,) in ids],
+        care = [item for item in care_of(db, [patient_id]) if item["kind"] != "report"]
+    return {**card(*row[:7]), "registered_via": row[7], "care": care, "appointments": [appointment_status(i) for (i,) in ids],
             "messages": sent_messages(limit=12, patient=patient_id)}
 
 
