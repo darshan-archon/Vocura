@@ -60,8 +60,31 @@ first sound of the reply. One run each, on one laptop, through a local LiveKit s
 | 9 and an emergency, after | 9 | 0 | 1.5 s / 3.7 s | 3 waited in line, 101 to 104 s; the emergency had a line in 3.5 s while all 6 were busy |
 
 What changed: notes about speech keys that ran out of credit now survive a restart and are written by one call at a time, and
-`VOCURA_VOICE_IDLE=6` keeps a voice process ready for every line. Not measured: phone (Exotel) calls together, Hindi crowds, noisy lines,
-LiveKit Cloud with a crowd.
+`VOCURA_VOICE_IDLE=6` keeps a voice process ready for every line. Not measured: phone (Exotel) calls together, noisy lines, LiveKit Cloud
+with a crowd.
+
+### Hindi callers at the same moment (29 December 2026)
+
+38 different Hindi and romanized Hindi conversations, typed, 6 at a time, on a throwaway stack with 6 lines and the real local model.
+They were read by hand, to find wrong answers rather than to count bookings.
+
+| Crowd | Turns | Reply, middle / 95% / slowest |
+|---|---|---|
+| 18 conversations, before the last fixes | 101 | 0.3 s / 7.0 s / 9.0 s |
+| the same 18, after | 101 | 0.1 s / 1.6 s / 3.2 s |
+| the other 20, after | 100 | 0.1 s / 2.1 s / 4.8 s |
+
+Spoken Hindi, through the real recogniser and voice:
+
+| Callers at once | Booked | What happened |
+|---|---|---|
+| 6 and an emergency, before | 0 | the recogniser wrote "हाँ जी" as "हाजी", which was not taken as a yes; one more caller's number was misheard. The emergency was recognised in 1.3 s |
+| 4, after | 1 | the other three never got past the number: the test's numbers had five zeros in a row and were heard with six. They were refused, not guessed, and passed to staff |
+
+So the spoken "yes" is fixed and tested, but a whole spoken Hindi crowd that books has **not** been shown: the speech credit was kept
+for the demo. Still wrong, and left for a clinician to decide because the safety check causes it: "कोई भी समय चलेगा", "मुझे दिखाना था",
+"वहाँ ऑटो मिल जाता है?" and "हिंदी में बात कीजिए" were at times taken as urgent or clinical, and "सीने में दर्द नहीं है, बस जाँच करानी है"
+always goes to clinical staff.
 
 Run it again: see the top of `tests/together.py`. It refuses to run on anything but a throwaway stack.
 

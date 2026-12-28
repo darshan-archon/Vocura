@@ -49,6 +49,23 @@ class DayWaitTests(ConnectedCase):
             self.assertNotIn("इस उत्तर", hindi.localize(reply))
         self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
 
+    def test_evening_and_after_three_are_kept_when_the_day_is_full(self):
+        """"After five on Thursday" with Thursday full was offered noon the next day, without a word about it."""
+        day = self.wanted_day(4)
+        self.fill(day)
+        for said in ("in the evening", "after 3 pm"):
+            with self.subTest(said):
+                self.db.execute("UPDATE calls SET offered=NULL")        # the caller before is not holding the only 4 pm
+                self.db.execute("DELETE FROM slot_holds")
+                self.new_call()
+                reply = self.turn(f"Book an appointment with Dr Anil Rao on {day:%A} {said}")
+                self.assertIn(f"has no free time on {day:%A %B %d}", reply)
+                offered = self.db.execute("SELECT offered FROM calls WHERE id=%s", (self.call,)).fetchone()[0]
+                self.assertGreater(offered.date(), day)
+                self.assertEqual(offered.hour, 16)
+                self.assertNotIn("There is no free time after", reply)
+                self.assertNotIn("इस उत्तर", hindi.localize(reply))
+
     def ask_and_book(self, day):
         self.new_call()
         self.assertIn("Which doctor", self.turn(f"Book a general medicine appointment for {day:%A}"))

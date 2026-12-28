@@ -50,10 +50,12 @@ LANGUAGE_HI = {"english": "अंग्रेज़ी", "hindi": "हिंद�
 
 # Plain ways of asking that need no model. Anything else about the doctor is Qwen's to place.
 PLAIN = [(name, re.compile(r"(?<![\w\u0900-\u097f])(?:" + words + r")(?![\w\u0900-\u097f])")) for name, words in (
+    ("fee", r"fees?|(?<!in )charges?|(?:kitn\w+|कितन\S+) (?:paise|paisa|rupay\w*|rupees|पैसे|पैसा|रुपये|रुपए)|फीस|फ़ीस|शुल्क"),
     ("treats", r"treats?|treating|checks?|check up|speciali[sz]\w*|special(?:i)?ty|handles?|deals? with|looks? after|"
                r"(?:kya|kis\w*|kaunsi\w*) (?:\w+ ){0,3}(?:dekht\w+|ilaa?j)|(?:क्या|किस\S*|कौन सी) (?:\S+ ){0,3}(?:देखत\S+|इलाज)|इलाज"),
     ("languages", r"(?:which|what) languages?|(?:speaks?|talks?) (?:in )?(?:hindi|english|marathi|tamil|telugu|bengali|kannada|"
-                  r"malayalam|gujarati|punjabi|urdu)"),
+                  r"malayalam|gujarati|punjabi|urdu)|bhasha\w*|भाषा\S*|"
+                  r"(?:हिंदी|हिन्दी|अंग्रेज़ी|अंग्रेजी|इंग्लिश|मराठी|तमिल|तेलुगु|बंगाली|कन्नड़|मलयालम|गुजराती|पंजाबी|उर्दू) (?:में )?(?:बोल|बात|समझ)\S*"),
     ("qualification", r"qualifications?|qualified|degrees?|studied"),
     ("days", r"(?:which|what) days?|timings?|kis din|kaun se din|किस दिन|कौन से दिन"),
     ("department", r"(?:which|what) (?:department|dept|clinic|field)|what (?:kind|type|sort) of (?:doctor|dr|specialist)|"

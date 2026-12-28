@@ -180,12 +180,20 @@ AUTOMATED = re.compile(
     r"|\b(?:aap|tum) (?:insaan|insan|robot|machine|computer|asli) (?:ho|hain|hai)\b"
     r"|(?:आप|तुम) (?:कोई )?(?:असली )?(?:इंसान|रोबोट|मशीन|कंप्यूटर|कम्प्यूटर)\s*(?:हो|हैं|है)"
     r"|(?:इंसान|रोबोट|मशीन|कंप्यूटर) से बात कर (?:रहा|रही) (?:हूँ|हूं)")
+# "Who's speaking?" Only as a whole sentence: nothing else said with it may be passed over.
+WHO_IS_IT = re.compile(
+    r"(?:(?:hello|hi|hey|sorry|ji|haan|हेलो|हैलो|नमस्ते|जी|हाँ|अच्छा) )*(?:"
+    r"who(?: is|'s) (?:this|that|speaking|talking|there|it)|who are you|who am i (?:speaking|talking) (?:to|with)|may i know who(?: is|'s) speaking|"
+    r"(?:aap |tum |yeh |ye )?kaun (?:bol|baat kar) (?:rah[eai]|raha) (?:hain|hai|ho)|(?:aap|tum) kaun (?:hain|hai|ho)|"
+    r"(?:आप |तुम |ये |यह )?कौन (?:बोल|बात कर) (?:रहे|रही|रहा) (?:हैं|है|हो)|(?:आप|तुम) कौन (?:हैं|है|हो))(?: please| जी| ji)?")
 ASKS_FOR_STAFF = re.compile(r"\b(?:want|need|connect|transfer|put me|let me|give me|(?:can|could|may) i (?:speak|talk))\b"
                             r"|बात (?:कराओ|कराइए|कराएँ|करवाइए|करनी है|करना है)|\bbaat (?:karao|karni|karna)\b")
 
 
 def asks_if_automated(text):
     text = " ".join(unicodedata.normalize("NFKC", text).casefold().replace("’", "'").split())
+    if WHO_IS_IT.fullmatch(" ".join(re.sub(r"[^\w'\s\u0900-\u097f]", " ", text).split())):
+        return True
     return bool(AUTOMATED.search(text)) and not ASKS_FOR_STAFF.search(text)
 
 

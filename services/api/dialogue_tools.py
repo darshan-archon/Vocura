@@ -192,7 +192,7 @@ def draft(schema, prompt, text, tokens):
     remaining = model_gate.remaining()
     budget = DRAFT_SECONDS if remaining is None else min(remaining, DRAFT_SECONDS)
     with model_gate.turn_budget(budget):
-        result = model_gate.chat(verify=knowledge.ollama_tls(), priority=model_gate.DRAFT, body={
+        result = model_gate.chat(verify=knowledge.ollama_tls(), priority=model_gate.GUIDE, body={
             "model": model(), "think": False, "stream": False, "format": schema,
             "options": {"temperature": 0, "num_predict": tokens},
             "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": text}]})

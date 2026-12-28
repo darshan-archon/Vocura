@@ -97,6 +97,37 @@ class NextVisitTests(ConnectedCase):
         self.assertIn("is confirmed", reply)
         self.assertEqual(self.visits(), [(self.asha, 3), (self.asha, 1)])
 
+    def test_two_people_asked_for_are_both_looked_after(self):
+        """"My wife and I both need to see him": the first was booked and the other was forgotten."""
+        for language, opening, yes, asked in (
+                ("en-IN", "My wife and I both need to see Dr Neha Shah", "yes", "the other visit too"),
+                ("hi-IN", "मुझे और मेरी पत्नी दोनों को डॉक्टर नेहा शाह को दिखाना है", "हाँ", "दूसरा अपॉइंटमेंट भी")):
+            with self.subTest(language):
+                self.family()
+                self.hindi = language == "hi-IN"
+                self.new_call(language, patient=False)
+                for text in (opening, self.phone, "yes", "2 April 1985"):
+                    self.say(text)
+                self.assertIn(asked, self.say("yes confirm"))
+                self.assertEqual(len(self.visits()), 1)
+                self.say(yes)
+                self.assertEqual(hospital_desk.session(self.db, self.call)[0], "phone")     # only started: whose it is comes next
+                self.assertEqual(self.db.execute("SELECT c.clinician FROM calls k JOIN clinics c ON c.id=k.clinic WHERE k.id=%s",
+                                                 (self.call,)).fetchone()[0], "Dr Neha Shah")
+                self.assertEqual(len(self.visits()), 1)
+
+    def test_a_no_to_the_other_visit_starts_nothing(self):
+        self.new_call(patient=False)
+        for text in ("My wife and I both need to see Dr Neha Shah", self.phone, "yes", "2 April 1985", "yes confirm"):
+            self.say(text)
+        self.turn("no thank you")
+        self.assertFalse(more_visits.under_way(self.db, self.call))
+        self.assertEqual(len(self.visits()), 1)
+
+    def test_one_patient_is_not_asked_about_another(self):
+        for text in ("मुझे और दर्द हो रहा है", "both my eyes are dry", "दोनों आँखों में जलन है", "I am coming with my wife"):
+            self.assertFalse(more_visits.TWO_PEOPLE.search(more_visits.surface(text)), text)
+
     def test_a_son_who_is_new_is_registered_and_gets_his_own_visit(self):
         self.both()
         self.assertEqual(self.hospital.patients[self.rohan]["full_name"], "Rohan Verma")

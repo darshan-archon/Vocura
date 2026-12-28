@@ -2,11 +2,15 @@
 import re
 
 import natural
+import spoken_time
 import waitlist
 
 
 ANY = re.compile(r"\b(?:earliest|soonest|first available|next available|any (?:dr|one)|whoever|koi bhi|jo bhi)\b"
-                 r"|कोई भी|सबसे पहले|पहला खाली|जल्दी से जल्दी")
+                 r"|कोई भी|सबसे पहले|पहला खाली|जल्दी से जल्दी"
+                 # the answer to our own "or whoever has the first free time?"; "जो पहले मिले थे" is a doctor met before
+                 r"|\b(?:jo|jinka) (?:bhi )?(?:samay |time )?pehle (?:mil\w*|khali|free|ho\w*)\b(?! th)"
+                 r"|(?:जो|जिनका) (?:भी )?(?:समय |टाइम )?पहले (?:मिल\S*|खाली|फ्री|फ़्री|हो\S*)(?= |$)(?! थ)")
 SWITCH = re.compile(r"\b(?:(?:another|different|other|other available|dusra|dusre|doosra|doosre|aur) dr"
                     r"|change (?:the |my )?dr|switch (?:the |my )?dr|dr (?:badal\w*|change)|someone else|who else)\b"
                     r"|दूसर[ाे] (?:डॉ|डॉक्टर)|(?:डॉक्टर|डॉ) बदल|किसी और डॉक्टर")
@@ -14,7 +18,8 @@ MENU = re.compile(r"(?:please )?(?:which doctors|which drs|list doctors|show doc
                   r"kaun se doctor|कौन से डॉक्टर|डॉक्टर के नाम)(?: please)?")
 EXTRA = set(natural.spelling("another different other change switch someone else who instead dusra dusre doosra doosre "
                              "aur badal do badlo koi bhi jo sabse pehle earliest whoever free first "
-                             "दूसरा दूसरे कोई भी बदलें बदल दो सबसे पहले खाली किसी और").split())
+                             "दूसरा दूसरे कोई भी बदलें बदल दो सबसे पहले खाली किसी और "
+                             "jinka samay mile milen mil jaye jaaye ho hon hain जो जिनका समय टाइम मिले मिलें मिल जाए जाएँ फ्री हो हों हैं").split())
 
 
 def catalogue(db):
@@ -76,12 +81,14 @@ def plain(rows, words):
     return set(text.split()) <= natural.ROUTINE_VOCAB | EXTRA
 
 
-def earliest(db, rows, day, period):
+def earliest(db, rows, day, period, want=None):
+    """Whoever is free first; with "after 4" or "in the evening" (`want`), whoever is free first then."""
+    want = want if want and want[1] != "at" else None
     for wanted in ((day, period), (None, period), (None, "any")):
-        free = [(slots[0], index) for index, row in enumerate(rows)
-                for slots in [waitlist.choices(db, row[0], *wanted, limit=1)] if slots]
+        free = [(not spoken_time.meets(slots[0], want), slots[0], index) for index, row in enumerate(rows)
+                for slots in [spoken_time.near(waitlist.choices(db, row[0], *wanted, limit=400 if want else 1), want, 1)] if slots]
         if free:
-            return rows[min(free)[1]]
+            return rows[min(free)[2]]
     return rows[0]
 
 
@@ -148,7 +155,7 @@ def position(words):
     return INDEX[match[1]] if match else None
 
 
-def resolve(db, rows, words, clinic, state, day, period, *, availability=False):
+def resolve(db, rows, words, clinic, state, day, period, *, availability=False, want=None):
     """Return a clinic and selection state. A pending state's clinic only scopes the list of choices."""
     text = natural.fold(words)
     current = next((r for r in rows if r[0] == clinic), None)
@@ -182,9 +189,9 @@ def resolve(db, rows, words, clinic, state, day, period, *, availability=False):
     if SWITCH.search(text) or MENU.fullmatch(words):
         return group[0][0], "doctor"
     if ANY.search(text) or availability:
-        return earliest(db, group, day, period)[0], "any"
+        return earliest(db, group, day, period, want)[0], "any"
     if matches:
         return group[0][0], "doctor" if len(group) > 1 else "named"
     if state == "any":
-        return earliest(db, group, day, period)[0], "any"
+        return earliest(db, group, day, period, want)[0], "any"
     return clinic, state or "department"

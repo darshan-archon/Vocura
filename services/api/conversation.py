@@ -8,7 +8,7 @@ from natural import spelling
 
 
 REPEAT = re.compile(
-    r"(?:please )?(?:what do you need again|what did you need|repeat(?: that| the options| the offer)?|say that again|what did you say|"
+    r"(?:(?:what|sorry|kya|क्या|हाँ|हैं|माफ़ कीजिए|माफ कीजिए) )?(?:please )?(?:what do you need again|what did you need|repeat(?: that| the options| the offer)?|say that again|what did you say|"
     r"(?:can|could) you (?:please )?(?:repeat(?: that)?|say that again)|i (?:missed|didn't hear) that|"
     r"could you say that more slowly|say that again slowly|sorry (?:what was that|can you repeat that)|"
     r"pardon(?: me)?|sorry what(?: was that again)?|(?:sorry )?i (?:didn't|did not) (?:catch|get|hear|understand|follow) (?:that|it|you)|one more time|"

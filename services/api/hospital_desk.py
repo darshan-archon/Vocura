@@ -649,7 +649,7 @@ def turn(db, call_turn, words, language, handoff):
     if switch:
         asked = "reschedule"
     if asked == "book" and patient and more_visits.settled(db, call):
-        return more_visits.start(db, call_turn, other=True)         # "register my son as a new patient"
+        return more_visits.start(db, call_turn, other=True, words=call_turn.text)         # "register my son as a new patient"
     if asked and asked != "book" and more_visits.under_way(db, call):
         import booking_check
         if asked == "check" and row and row[0] in REASK and (line := booking_check.visit(db, call)):

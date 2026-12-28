@@ -92,7 +92,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from livekit import api
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from psycopg.types.json import Jsonb
 from routing import asks_if_automated, handoff_reason, without_refusals
 from accounts import LOCKED, authenticate, bootstrap
@@ -109,7 +109,7 @@ from record_status import StatusUpdate, record_update, status_for_visit
 from safety import ADMIN_COMMANDS, DENIAL, DISTRESS, HUMAN, MORE_FLAGS, RED_FLAGS, UNHEARD, screening_text, wants_a_person
 from speech_rules import KEEP_VISIT, uncertain_warning, DENIED_ONLY, surface
 from hindi import UNRESOLVED_MOVE, clean, localize, normalize_turn, unclear_schedule
-from speech_rules import BROKEN_SPEECH, review_only
+from speech_rules import BROKEN_SPEECH, review_only, spoken_yes
 from active_calls import active_calls
 
 
@@ -1003,6 +1003,8 @@ class Turn(BaseModel):
     turn_id: UUID
     text: str = Field(min_length=1, max_length=3000)
 
+    _yes = field_validator("text")(spoken_yes)
+
 
 class PhoneSpeechLoss(BaseModel):
     model_config = {"extra":"forbid"}
@@ -1758,8 +1760,9 @@ def select_doctor(db, call, words, *, availability=False, said=None):
         asked_period = spoken_time.period(exact) or asked_period
     day, period = asked_day or day, asked_period or period
     rows = doctor_choice.catalogue(db)
-    clinic, state = doctor_choice.resolve(db, rows, words, clinic, state, day, period, availability=availability)
     waitlist.want(db, call, said or words)
+    clinic, state = doctor_choice.resolve(db, rows, words, clinic, state, day, period, availability=availability,
+                                          want=waitlist.wanted(db, call))
     db.execute("""UPDATE calls SET clinic=%s, doctor_choice=%s, preferred_date=%s, period=%s, slots_asked=true,
         offered=NULL, slot_choices=NULL, offer_expires_at=NULL, wants_day=NULL WHERE id=%s""",
         (clinic, state, day, period, call))
@@ -3347,6 +3350,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         existing = None                 # they are arranging the next one
     elif existing and connected and hospital_desk.another_visit(db, owner, turn.text):
         return more_visits.start(db, turn)
+    elif existing and connected and more_visits.ASK_SECOND in previous and steps.only_agrees(turn.text):
+        return more_visits.start(db, turn, other=True)
     if existing and existing[1]:
         return "This appointment was cancelled."
     if existing:
@@ -3496,7 +3501,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             waiting = wanted and day_wait.add(db, turn.call_id, ref, wanted, period)
             return confirmed_reply(db, ref, language) + (
                 f" You are also on the waiting list for {spoken_day(wanted)}. "
-                "If a time opens that day, I will move your appointment and send you a text." if waiting else "")
+                "If a time opens that day, I will move your appointment and send you a text." if waiting else "") + more_visits.second_to_ask(db, turn.call_id)
         patient = linked or db.execute("""INSERT INTO demo_patients(origin_call) VALUES (%s)
             ON CONFLICT(origin_call) DO UPDATE SET origin_call=excluded.origin_call RETURNING patient_no""",
             (owner,)).fetchone()[0]
@@ -3555,9 +3560,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if not slots and (day or period != "any"):
         # Nothing on the asked day or time of day: offer the nearest free time, the same time of day first, as a
         # receptionist would, and keep the waitlist for a caller who only wants what they asked for.
-        nearest = waitlist.to_offer(db, turn.call_id, clinic, None, period, limit=1) or waitlist.to_offer(db, turn.call_id, clinic, None, "any", limit=1)
-        later = connected and day and ([s for s in waitlist.to_offer(db, turn.call_id, clinic, None, period, limit=80) if s.date() > day][:1]
-                                       or [s for s in waitlist.to_offer(db, turn.call_id, clinic, None, "any", limit=80) if s.date() > day][:1])
+        # "After five" and "in the evening" still hold on the other days, and are said to be missed when they are.
+        want = waitlist.wanted(db, turn.call_id)
+        any_day = [waitlist.to_offer(db, turn.call_id, clinic, None, part, limit=400) for part in (period, "any")]
+        nearest = next((near for near in (spoken_time.near(free, want, 1) for free in any_day) if near), [])
+        later = connected and day and next((near for near in (spoken_time.near([s for s in free if s.date() > day], want, 1)
+                                                              for free in any_day) if near), None)
         if later:
             # The day the caller wanted is full: book the first free time after it as a backup and wait for their day.
             nearest = waitlist.secure(turn.call_id, clinic, later) or later
@@ -3565,6 +3573,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 wants_day=%s WHERE id=%s""", (nearest[0], nearest, day, turn.call_id))
             return (f"{doctor} has no free time on {spoken_day(day)}{'' if period == 'any' else ' ' + period}. "
                     + waitlist.same_day_elsewhere(db, turn.call_id, clinic, day, period)
+                    + ("" if spoken_time.meets(nearest[0], want) else spoken_time.missed(nearest[0], want))
                     + f"The next free time after that is {spoken(nearest[0])}. "
                     + conversation.offer_terms(db, turn.call_id) + "Say yes confirm to book.")
         if nearest:

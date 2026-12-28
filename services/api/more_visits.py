@@ -65,18 +65,37 @@ def spoken_of(db, call):
         "SELECT said FROM turns WHERE call_id=%s AND said<>''", (call,)).fetchall()), set())
 
 
-def start(db, turn, *, other=False):
+# "मुझे और मेरी पत्नी दोनों को दिखाना है", "my wife and I both need to see him": two people, in so many words.
+TWO_PEOPLE = re.compile(r"\b(?:me|myself|i) and my \w+|\bmy \w+ and (?:me|i|myself)\b|\bboth of us\b|(?:हम|हमें|\bhum|\bhumein|\bhume) (?:दोनों|dono)|"
+                        r"(?:मुझे|मैं|मुझको|mujhe|\bmain) (?:और|aur) (?:मेर[ीेा]|mer[iea])(?= )", re.I)
+ASK_SECOND = "You asked for two people. Shall I arrange the other visit too?"
+
+
+def two_people(db, call):
+    """The caller's own sentence that asked for two people, else ""."""
+    return next((said for (said,) in db.execute("SELECT said FROM turns WHERE call_id=%s AND said<>'' ORDER BY at", (call,)).fetchall()
+                 if TWO_PEOPLE.search(surface(said))), "")
+
+
+def second_to_ask(db, call):
+    """After the first of two visits is booked, the other is not forgotten. Only asked once, and a yes only starts it."""
+    return " " + ASK_SECOND if len(booked(db, call)) == 1 and two_people(db, call) else ""
+
+
+def start(db, turn, *, other=False, words=""):
     """The first question for a next visit."""
     import main
     call = turn.call_id
     last = booked(db, call)[-1]
     said = heard.get() or turn.text
+    if other and not words:
+        said = two_people(db, call) or said     # the doctor they both wanted
     question = hospital_desk.begin(db, call, "book", said)
     db.execute("""UPDATE calls SET offered=NULL, slot_choices=NULL, offer_expires_at=NULL, wants_day=NULL, preferred_date=NULL,
         period='any', wanted_time=NULL, clinic='general', doctor_choice=NULL, intake_reason=NULL, slots_asked=false WHERE id=%s""", (call,))
     # The turn may have been shortened to "book an appointment" for the workflow by now: the doctor is in their own words.
     named = natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(turn.text))
-    main.select_doctor(db, call, main.clean(turn.text if named else said))
+    main.select_doctor(db, call, main.clean(turn.text if named and (words or not other) else said))
     if other or relations(said) - spoken_of(db, call):
         return SAME_NUMBER_HINT + question
     hospital_desk.save(db, call, stage="whose")

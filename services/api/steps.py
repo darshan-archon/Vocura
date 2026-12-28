@@ -800,6 +800,41 @@ def the_one_named(menu, text):
     return found[0]
 
 
+def turns_to(db, call, text):
+    """The other doctor they name while a time is on offer ("no, with Dr Iyer"), or None. The small model often calls
+    that "no preference", and the doctor was lost. Their times are only read out: booking still needs a yes."""
+    raw = LEADING_NO.sub("", surface(text) + " ").strip()
+    found = doctor_choice.named(doctor_choice.catalogue(db), natural.fold(raw))
+    if (len(found) != 1 or "?" in text or len(raw.split()) > 14 or turn_plan.ASKING.search(raw) or RANKS.search(raw)
+            or NOT_THEM.search(raw) or NEGATES.search(raw)):
+        return None
+    mine = db.execute("SELECT clinic FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    return found[0] if found[0][0] != mine else None
+
+
+ANOTHER_TIME = re.compile(r"\b(?:another|other|different) (?:time|day|slot|date)s?\b|"
+                          r"\b(?:koi (?:aur|dusra|doosra)|aur koi|dusra|doosra) (?:time|samay|waqt|din|slot)\b|"
+                          r"(?:कोई (?:और|दूसरा)|और कोई|दूसरा|दूसरे) (?:समय|टाइम|वक़्त|वक्त|दिन|स्लॉट)", re.I)
+
+
+def time_before_doctor(db, call, text, language):
+    """They were asked which doctor and said when instead: "in the evening", "some other time". What they said settles
+    it, whatever the model makes of it: whoever is free then, or the question of when. None = neither was said."""
+    raw = LEADING_NO.sub("", surface(text) + " ").strip()
+    if ("?" in text or len(raw.split()) > 8 or turn_plan.ASKING.search(raw) or turn_plan.SUFFERING.search(raw)
+            or NEGATES.search(raw) or TURNS_AWAY.search(raw)
+            or natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(raw))):
+        return None
+    if any(day_and_time(raw)) or spoken_time.clock(raw):
+        note_preference(db, call, raw, answering=True)
+        return Heard("earliest")
+    if ANOTHER_TIME.search(raw):
+        state.aside("listen", mode="workflow", author="backend")
+        state.record(suspended=False, open_step="doctor")
+        return ASK["when"][language == "hi-IN"]
+    return None
+
+
 def plain(db, turn, words, ctx, offered, step, value, language):
     """Answers that need no model: True for the workflow's own readers, a reply, or None."""
     call, text = turn.call_id, turn.text
@@ -828,6 +863,8 @@ def plain(db, turn, words, ctx, offered, step, value, language):
         return told
     if step == "offer" and takes_the_first(db, call, text, offered) and not turn.interrupted:
         return Heard("yes confirm")     # "Shall I book the first one?" "The first one, please."
+    if step == "offer" and FIRST_ONE.fullmatch(raw) and not turn.interrupted:
+        return conversation.repeat_selection(db, call, offered)     # "whichever is first": the first of the times just read out
     if step == "offer" and (seen := the_other_visit(db, turn, raw, offered)):
         return seen
     if step == "offer" and (moves := moves_the_other(db, call, text, raw)):
@@ -870,7 +907,9 @@ def plain(db, turn, words, ctx, offered, step, value, language):
         if doctor_choice.plain(menu, words):
             return True
         row = the_one_named(menu, text)
-        return book_with(row, True, text) if row else None
+        if row:
+            return book_with(row, True, text)
+        return time_before_doctor(db, call, text, language)
     if step == "department":
         rows = doctor_choice.catalogue(db)
         named = natural.mentioned_clinics(rows, natural.fold(raw))
@@ -997,7 +1036,7 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         state.record(listen_error=type(exc).__name__)
         return None
     state.record(heard_as=meaning, step=step, author="model")
-    if meaning in {"talk", "unknown", "confused", "wait"} and asks_the_guide(text):
+    if meaning in {"talk", "unknown", "confused", "wait"} and (asks_the_guide(text) or turn_plan.HOW_LONG.search(surface(text))):
         state.record(heard_as="question")
         return None                     # it names something the guide answers: "I can check that for you" is no answer
     if meaning == "no_preference" and TURNS_AWAY.search(text) and not NO_MATTER.search(text):
@@ -1080,8 +1119,9 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
         pick = doctor_wanted(db, call, text)
         if pick:
             return Heard(pick)
-        if meaning == "no_preference" or meaning == "yes" and agrees(text, hedged=True):
-            return Heard("earliest")
+        if (meaning == "no_preference" or meaning == "yes" and agrees(text, hedged=True)
+                or only_agrees(text) and not turn.interrupted):     # a bare "yes", whatever the model called it: a time is
+            return Heard("earliest")                                # offered, and booking it needs a yes of its own
         if RANKS.search(text):          # the desk never ranks its doctors
             state.record(open_step=step)
             return ("मैं डॉक्टरों की तुलना नहीं कर सकती, सभी यहाँ मरीज़ देखते हैं। " if hindi else
@@ -1393,6 +1433,11 @@ def option_named(db, call, text):
     return ("option one", "option two", "option three")[index] if choices and 0 < index < len(choices) else None
 
 
+# Of the times on offer. "Whoever is free first" is about the doctors, and goes to the listener.
+FIRST_ONE = re.compile(r"(?:(?:हाँ|जी|haan|ji|ok|okay|ठीक है) )*(?:jo (?:bhi )?(?:sabse )?pehle (?:mile|ho|khali ho)|"
+                       r"जो (?:भी )?(?:सबसे )?पहले (?:मिले|मिल जाए|हो|खाली हो))")
+
+
 def takes_the_first(db, call, text, offered):
     """"Shall I book the first one?" "The first one, please.": a full yes when the first of several is what is on offer."""
     choices = db.execute("SELECT slot_choices FROM calls WHERE id=%s", (call,)).fetchone()[0]
@@ -1446,6 +1491,9 @@ def offered_answer(db, turn, meaning, offered, ctx, language):
     call, text = turn.call_id, turn.text
     asked_day, asked_period = natural.when(surface(text), datetime.now(INDIA).date())
     clock = spoken_time.clock(text)
+    if meaning not in {"stop", "refuse", "question", "repeat", "cancel_visit"} and turns_to(db, call, text):
+        meaning = "other_doctor"        # the name they said counts for more than the model's label
+        clock = None
     if meaning == "no_preference" and (asked_day or asked_period or clock or EVENING.search(text)):
         meaning = "preference"          # they named a day or a time, whatever the model called it
         if not (clock and clock[1] == "at"):

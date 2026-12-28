@@ -7,9 +7,12 @@ import re
 from unittest import mock
 from uuid import uuid4
 
+import conversation
 import doctor_facts
+import hindi_voice
 import hospital_desk
 import orchestrator
+import routing
 import steps
 import turn_plan as tp
 from test_hospital_link import SERVICE, ConnectedCase
@@ -36,6 +39,92 @@ class Case(ConnectedCase):
     def stage(self):
         row = hospital_desk.session(self.db, self.call)
         return row[0] if row else None
+
+
+class WhatTheyCharge(Case):
+    def test_a_doctors_fee_is_answered_with_the_fee(self):
+        """From a crowd of Hindi callers: "what is Dr Iyer's fee?" was told who Dr Iyer is."""
+        for text in ("डॉक्टर कविता अय्यर की फीस कितनी है?", "Dr Kavita Iyer ki fees kitni hai?", "What is Dr Kavita Iyer's fee?",
+                     "How much does Dr Kavita Iyer charge?", "डॉक्टर कविता अय्यर कितने पैसे लेती हैं?"):
+            with self.subTest(text):
+                self.new_call(patient=False)
+                self.assertIn("500", self.say(text))
+                self.assertIsNone(self.stage())         # asking the price is not asking for a visit
+
+    def test_the_doctor_asked_about_is_still_the_one_meant(self):
+        self.new_call(patient=False)
+        self.say("What is Dr Kavita Iyer's fee?")
+        self.assertIn("Kavita Iyer", self.say("When is she free?"))
+
+    def test_in_charge_is_not_a_price(self):
+        self.assertNotEqual(doctor_facts.plain("is dr rao in charge"), "fee")
+        self.assertNotEqual(doctor_facts.plain("how much experience does dr rao have"), "fee")
+
+
+class HindiCrowd(Case):
+    """Sentences of a crowd of Hindi callers that were answered with something else."""
+    def read(self, text, context=None):
+        return tp.read_words(text, orchestrator.catalogue(self.db), context or {})
+
+    def test_a_department_we_do_not_have_is_known_in_either_spelling(self):
+        """"दाँत" was not known where "दांत" was, and the model alone named the ENT doctor."""
+        for text, code in (("दाँत के डॉक्टर हैं क्या?", "dentistry"), ("दांत के डॉक्टर हैं क्या?", "dentistry"),
+                           ("दाँतों के डॉक्टर कब आते हैं?", "dentistry"), ("क्या डेंटिस्ट हैं?", "dentistry"),
+                           ("कैंसर के डॉक्टर हैं क्या?", "oncology"), ("दिमाग के डॉक्टर हैं?", "neurology")):
+            with self.subTest(text):
+                self.assertEqual([g.subject for g in self.read(text).goals], ["unknown:" + code])
+        self.new_call(patient=False)
+        self.assertNotIn("Bose", self.say("दाँत के डॉक्टर हैं क्या?"))
+
+    def test_are_they_here_today_is_about_the_doctors_just_named(self):
+        rows = orchestrator.catalogue(self.db)
+        eyes = [r[0] for r in rows if r[3] == "eye"]
+        for text in ("आज मिल जाएँगे?", "aaj mil jayenge?", "are they available today?"):
+            with self.subTest(text):
+                goals = self.read(text, {"listed": eyes}).goals
+                self.assertEqual([g.kind for g in goals], ["availability"])
+                self.assertTrue(goals[0].day)
+
+    def test_how_long_is_not_how_much(self):
+        for text in ("कितना समय लगेगा?", "kitna time lagega?", "कितनी देर लगेगी?"):
+            with self.subTest(text):
+                self.assertNotIn("consultation_fee", [g.subject for g in self.read(text).goals])
+        self.assertIn("consultation_fee", [g.subject for g in self.read("कितना समय लगेगा और कितने पैसे लगेंगे?").goals])
+        for text in ("कितना लगेगा?", "कितने पैसे लगेंगे?", "how much will it cost?"):
+            with self.subTest(text):
+                self.assertEqual([g.subject for g in self.read(text).goals], ["consultation_fee"])
+
+    def test_a_price_we_do_not_have_is_said_not_to_be_known(self):
+        """"एक्स रे कितने का है?" was "sorry, I didn't understand"."""
+        read = self.read("एक्स रे कितने का है?")
+        goals, rejected = tp.validate({"g": [["info", "consultation_fee", "cost"]]}, {})
+        plan = tp.merge(read, goals, rejected, "एक्स रे कितने का है?")
+        self.assertEqual([(g.kind, g.subject) for g in plan.goals], [("info", "unknown:asked_for")])
+        plan = tp.merge(self.read("कुछ और"), goals, [], "कुछ और")
+        self.assertEqual(plan.goals, [])            # not a question about a price or how long
+
+    def test_which_languages_the_doctor_speaks(self):
+        for text in ("वो कौन सी भाषा बोलती हैं?", "क्या वो हिंदी बोलती हैं?", "wo kaun si bhasha bolti hain?", "which language does she speak?"):
+            with self.subTest(text):
+                self.assertEqual(doctor_facts.plain(text.casefold()), "languages")
+
+    def test_who_is_speaking(self):
+        for text in ("हेलो, आप कौन बोल रहे हैं?", "Who is this?", "Who's speaking please?", "aap kaun bol rahe hain?"):
+            with self.subTest(text):
+                self.new_call(patient=False)
+                self.assertIn("virtual receptionist", self.say(text))
+        for text in ("आप कौन से डॉक्टर हैं", "who is this painkiller for", "who are you, my father collapsed"):
+            with self.subTest(text):
+                self.assertFalse(routing.asks_if_automated(text))
+
+    def test_what_say_that_again(self):
+        for text in ("क्या? फिर से बोलिए", "sorry, say that again", "kya? phir se boliye"):
+            with self.subTest(text):
+                self.assertTrue(conversation.REPEAT.fullmatch(" ".join(re.sub(r"[?,.।]", " ", text.casefold()).split())))
+
+    def test_tomorrow_is_said_as_people_say_it(self):
+        self.assertEqual(hindi_voice.spoken("डॉ अनिल राव के पास कल को कोई समय खाली नहीं है।"), "डॉ अनिल राव के पास कल कोई समय खाली नहीं है।")
+        self.assertIn("शुक्रवार को", hindi_voice.spoken("डॉ अनिल राव के पास शुक्रवार को कोई समय खाली नहीं है।"))
 
 
 class TheCallThatFailed(Case):

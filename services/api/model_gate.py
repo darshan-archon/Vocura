@@ -8,7 +8,7 @@ a limit, a burst of callers queues inside Ollama and every reply waits on all th
     while successful completions keep freeing places. A stalled model gets no extra queue time.
     Each inference has MODEL_TIMEOUT_SECONDS (default 8) or the remaining turn budget, whichever is shorter.
   * Priority. When requests wait, the safety screen (SCREEN: is this urgent or clinical?) is served before a hospital
-    guide lookup (GUIDE: which approved passage answers this?), then the caller who spoke first. A sentence can need two
+    guide lookup or the reading of what the caller wants (GUIDE), then the caller who spoke first. A sentence can need two
     or three questions: each keeps the place of the sentence, so a caller who is half way is finished before a newer one
     starts, instead of running out of time behind them. Under load the screen keeps its place;
     a guide question that cannot get one in time is answered "I could not verify that" instead.
@@ -44,7 +44,7 @@ TURN_SECONDS = float(os.environ.get("MODEL_TURN_SECONDS", "14"))
 BREAKER_FAILURES = int(os.environ.get("MODEL_BREAKER_FAILURES", "3"))
 BREAKER_SECONDS = float(os.environ.get("MODEL_BREAKER_SECONDS", "15"))
 KEEP_ALIVE = os.environ.get("MODEL_KEEP_ALIVE", "24h")  # Ollama unloads an idle model after 5 minutes by default
-SCREEN, GUIDE, DRAFT, AHEAD = 0, 1, 2, 3  # lower is served first; AHEAD is ahead.py working before anyone waits
+SCREEN, GUIDE, DRAFT, AHEAD = 0, 1, 2, 3  # lower is served first; DRAFT is wording only, refused when anyone else is here; AHEAD is ahead.py working before anyone waits
 # Empty: Ollama decides. A smaller context (MODEL_NUM_CTX) lets the whole model fit on a 4 GB graphics card (MODEL_NUM_GPU=99).
 # Every request must send the same values: Ollama reloads the model, for 10 to 25 seconds, whenever they change.
 OPTIONS = {name: int(os.environ[key]) for name, key in (("num_ctx", "MODEL_NUM_CTX"), ("num_gpu", "MODEL_NUM_GPU")) if os.environ.get(key)}

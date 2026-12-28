@@ -55,7 +55,7 @@ known = None        # the departments last learnt
 
 
 def whole(pattern):
-    return re.compile(rf"(?<![\w\u0900-\u097f])(?:{pattern})(?![\w\u0900-\u097f])")
+    return re.compile(rf"(?<![\w\u0900-\u097f])(?:{turn_plan.either_mark(pattern)})(?![\w\u0900-\u097f])")
 
 
 def familiar(name):

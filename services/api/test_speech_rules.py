@@ -4,8 +4,16 @@ import unittest
 
 from hindi import normalize_turn
 from routing import handoff_reason
-from speech_rules import review_only
+from speech_rules import review_only, spoken_yes
 from test_escalation import ReceptionApiCase
+
+
+class RunTogetherYes(unittest.TestCase):
+    def test_only_a_yes_is_rewritten(self):
+        for said, meant in (("हाजी।", "हाँ जी।"), ("हाँजी सही है", "हाँ जी सही है"), ("haanji", "haan ji"), ("हाजी, हाजी", "हाँ जी, हाँ जी")):
+            self.assertEqual(spoken_yes(said), meant)
+        for said in ("हाजी अली", "मेरा नाम हाजी मोहम्मद है", "हाजी नहीं", "हाजी सीने में दर्द है", "यस", "shanji"):
+            self.assertEqual(spoken_yes(said), said)
 
 
 class MultilingualRequests(unittest.TestCase):

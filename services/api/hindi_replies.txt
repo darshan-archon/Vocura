@@ -19,6 +19,8 @@ General medicine has an appointment on {slot} India time. | जनरल मे�
 Say yes confirm to book this slot. | क्या मैं यह समय बुक कर दूँ?
 Please confirm the offered time by saying yes confirm, or say cancel. | समय की पुष्टि के लिए कहें, हाँ पुष्टि करें। समय नहीं चाहिए तो कहें, रद्द करें।
 Your appointment is booked. | आपका अपॉइंटमेंट बुक है।
+You asked for two people. | आपने दो लोगों के लिए कहा था।
+Shall I arrange the other visit too? | क्या दूसरा अपॉइंटमेंट भी कर दूँ?
 I can help book the next available general medicine appointment. | मैं जनरल मेडिसिन में अगला उपलब्ध समय बुक कर सकती हूँ।
 Would you like a slot? | समय लेने के लिए कहें, अगला अपॉइंटमेंट बुक करें।
 There are no available slots. | अभी कोई समय उपलब्ध नहीं है।
@@ -587,6 +589,8 @@ Another caller is deciding on that time. | वह समय अभी किस�
 If you prefer {day}, {doctor} is free in the afternoon. | अगर आपको {day} ही चाहिए, तो {doctor} उस दिन दोपहर में खाली हैं।
 If you prefer {day}, {doctor} is free in the morning. | अगर आपको {day} ही चाहिए, तो {doctor} उस दिन सुबह खाली हैं।
 {second} is not free. | {second} का समय खाली नहीं है।
+There is no free time after {second} that day. | उस दिन {second} के बाद कोई समय खाली नहीं है।
+There is no free time before {second} that day. | उस दिन {second} से पहले कोई समय खाली नहीं है।
 There is no free time then. | उस समय कोई जगह खाली नहीं है।
 And which year? | और कौन सा साल?
 There is nothing near {second} on {day}. | {day} को {second} के आसपास कोई समय खाली नहीं है।

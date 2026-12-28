@@ -9,6 +9,7 @@ from uuid import uuid4
 import httpx
 
 import dialogue_state as state
+import hospital_link
 import model_gate
 import steps
 from test_hospital_link import SERVICE, ConnectedCase
@@ -74,6 +75,129 @@ class WrongModel(ConnectedCase):
                 reply = self.turn(text)
                 self.assertIn(self.db.execute("SELECT clinic FROM calls WHERE id=%s", (self.call,)).fetchone()[0], ("h-shah", "h-mehta"))
                 self.assertIn("Ophthalmology", reply)
+
+    def test_naming_another_doctor_during_an_offer_offers_that_doctor(self):
+        """From a crowd of Hindi callers: the model heard "no preference", and the doctor they named was lost."""
+        for text in ("नहीं डॉक्टर कविता अय्यर के साथ कर दो", "nahi, Dr Kavita Iyer ke saath kar do", "No, make it with Dr Kavita Iyer"):
+            for heard in ("no_preference", "no", "other_day", "talk", "unknown", "preference", "yes"):
+                with self.subTest(text=text, heard=heard):
+                    self.nobody_else_is_choosing()
+                    self.new_call()
+                    self.turn("Book an appointment with Dr Anil Rao")
+                    self.assertIsNotNone(self.offered()[1])
+                    self.hears(heard)
+                    self.assertIn("Kavita Iyer", self.turn(text))
+                    clinic, offered = self.db.execute("SELECT clinic, offered FROM calls WHERE id=%s", (self.call,)).fetchone()
+                    self.assertEqual(clinic, "h-iyer")
+                    self.assertIsNotNone(offered)
+                    self.assertEqual(self.booked(), 0)      # hearing a new time is not agreeing to it
+
+    def test_turning_a_doctor_down_or_asking_about_them_does_not_switch(self):
+        for text in ("डॉक्टर कविता अय्यर नहीं", "Not Dr Kavita Iyer please", "anyone but Dr Kavita Iyer", "क्या डॉक्टर कविता अय्यर अच्छी हैं?"):
+            with self.subTest(text=text):
+                self.nobody_else_is_choosing()
+                self.new_call()
+                self.turn("Book an appointment with Dr Anil Rao")
+                self.hears("no_preference")
+                self.turn(text)
+                self.assertEqual(self.db.execute("SELECT clinic FROM calls WHERE id=%s", (self.call,)).fetchone()[0], "h-rao")
+                self.assertEqual(self.booked(), 0)
+
+    def at_the_choice_of_doctor(self):
+        self.nobody_else_is_choosing()
+        self.new_call()
+        self.assertIn("Which doctor would you like", self.turn("Book an ophthalmology appointment"))
+
+    def test_a_time_said_at_the_choice_of_doctor_is_looked_up(self):
+        """"In the evening" says when, so whoever is free then is offered. The model called it another doctor."""
+        for text, period in (("शाम को", "afternoon"), ("shaam ko", "afternoon"), ("in the evening please", "afternoon"),
+                             ("नहीं, सुबह", "morning"), ("tomorrow morning", "morning")):
+            for heard in ("other_doctor", "preference", "unknown"):
+                with self.subTest(text=text, heard=heard):
+                    self.at_the_choice_of_doctor()
+                    self.hears(heard)
+                    self.turn(text)
+                    kept, offered = self.db.execute("SELECT period, offered FROM calls WHERE id=%s", (self.call,)).fetchone()
+                    self.assertEqual(kept, period)
+                    self.assertIsNotNone(offered)
+                    self.assertEqual(self.booked(), 0)
+
+    def test_evening_is_not_noon(self):
+        """"In the evening" was kept as "afternoon", so noon was offered, with a doctor who has no evening hours."""
+        import doctor_choice
+        import spoken_time
+        import waitlist
+        self.nobody_else_is_choosing()
+        self.new_call()
+        rows = [r for r in doctor_choice.catalogue(self.db) if r[1] == "Ophthalmology"]
+        self.assertEqual(len(rows), 2)
+        # The first doctor's only time from 4 pm that day is taken off the hospital's list.
+        day, four = self.db.execute("""SELECT starts::date, his_id FROM slots WHERE clinic=%s AND starts::time='16:00'
+            AND starts > localtimestamp ORDER BY starts DESC LIMIT 1""", (rows[0][0],)).fetchone()
+        self.hospital.set_slot(four, "blocked")
+        hospital_link.step()
+        self.addCleanup(hospital_link.step)
+        self.addCleanup(self.hospital.set_slot, four, "open")
+        for text in ("शाम को", "shaam ko", "in the evening"):
+            with self.subTest(text):
+                self.assertIsNone(waitlist.want(self.db, self.call, text))      # not a clock time they named
+                want = waitlist.wanted(self.db, self.call)
+                self.assertEqual(doctor_choice.earliest(self.db, rows, day, "afternoon", want)[0], rows[1][0])
+                first = spoken_time.near(waitlist.choices(self.db, rows[1][0], day, "any", 400), want)[0]
+                self.assertEqual(f"{first:%H:%M}", "16:00")
+                earlier = waitlist.choices(self.db, rows[0][0], day, "any", 400)
+                self.assertIn("no free time after 04:00 PM", spoken_time.missed(earlier[0], want))      # never passed off as evening
+        for text in ("शाम नहीं, सुबह", "in the afternoon", "सुबह"):
+            with self.subTest(text):
+                waitlist.want(self.db, self.call, text)
+                self.assertIsNone(waitlist.wanted(self.db, self.call))
+
+    def test_what_is_said_when_there_is_no_evening_time_has_hindi(self):
+        import hindi
+        for line in ("There is no free time after 04:00 PM that day.", "There is no free time before 10:00 AM that day."):
+            said = hindi.localize(line)
+            self.assertRegex(said, "कोई समय खाली नहीं है")
+            self.assertNotRegex(said, "[A-Za-z]")
+
+    def test_an_illness_since_yesterday_is_not_a_day_to_come(self):
+        for text in ("कल से बुखार है", "I have had fever since yesterday evening"):
+            with self.subTest(text=text):
+                self.at_the_choice_of_doctor()
+                self.hears("unknown")
+                self.turn(text)
+                self.assertIsNone(self.db.execute("SELECT preferred_date FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
+
+    def test_another_time_at_the_choice_of_doctor_asks_when(self):
+        for text, language, wanted in (("नहीं, कोई और समय बताइए", "hi-IN", "समय ठीक रहेगा"), ("no, a different time please", "en-IN", "Which day or time")):
+            with self.subTest(text=text):
+                self.at_the_choice_of_doctor()
+                self.db.execute("UPDATE calls SET language=%s WHERE id=%s", (language, self.call))
+                self.hears("other_doctor")
+                self.assertIn(wanted, self.turn(text))
+                self.turn("शाम को" if language == "hi-IN" else "in the evening")
+                self.assertIsNotNone(self.offered()[1])
+
+    def test_whoever_is_first_needs_no_model(self):
+        self.listener.side_effect = model_gate.Unavailable("busy")
+        for text in ("जो पहले मिले", "जो भी पहले खाली हों", "jo pehle mile", "jo bhi pehle free ho", "जिनका समय पहले मिले"):
+            with self.subTest(text=text):
+                self.at_the_choice_of_doctor()
+                self.turn(text)
+                self.assertIsNotNone(self.offered()[1])
+        for text in ("वो डॉक्टर जो पहले मिले थे", "wo doctor jo pehle mile the"):
+            with self.subTest(text=text):           # the one they met before, whom we do not know
+                self.at_the_choice_of_doctor()
+                self.turn(text)
+                self.assertIsNone(self.offered())
+
+    def test_a_bare_yes_at_the_choice_of_doctor_is_whoever_is_free_first(self):
+        for text in ("हाँ", "haan ji", "yes please"):
+            with self.subTest(text=text):
+                self.at_the_choice_of_doctor()
+                self.hears("preference")
+                self.turn(text)
+                self.assertIsNotNone(self.offered()[1])
+                self.assertEqual(self.booked(), 0)
 
     def test_whose_name_is_answered(self):
         self.number()
@@ -370,6 +494,44 @@ class WrongModel(ConnectedCase):
         self.assertEqual(self.offered(), held)
         self.assertEqual(self.booked(), 0)
         self.assertEqual(len(re.findall(r"\d+:\d\d [AP]M", reply)), 1)
+
+    def test_whichever_is_first_keeps_the_day_they_asked_for(self):
+        """The model took "jo pehle mile" for "wait a moment"; it is the first of the times just read out."""
+        for text in ("jo pehle mile", "जो पहले मिले", "हाँ जो पहले मिले"):
+            with self.subTest(text=text):
+                self.offer()
+                held = self.offered()
+                self.hears("wait")
+                self.assertRegex(self.turn(text), r"\d+:\d\d [AP]M")
+                self.assertEqual((self.offered(), self.booked()), (held, 0))
+
+    def test_a_run_together_hindi_yes_books(self):
+        """The recogniser wrote "हाँ जी" as "हाजी": six spoken Hindi callers said yes again and again and none was booked."""
+        self.listener.side_effect = model_gate.Unavailable("busy")
+        for text in ("हाजी।", "हाँजी", "हांजी, बुक कर दीजिए", "haanji"):
+            with self.subTest(text=text):
+                self.nobody_else_is_choosing()
+                self.offer()
+                self.assertIn("confirmed", self.turn(text))
+                self.assertEqual(self.booked(), 1)
+        for text in ("हाजी नहीं", "हाजी, सही नहीं है", "हाजी मोहम्मद", "हाजी रुकिए"):
+            with self.subTest(text=text):
+                self.nobody_else_is_choosing()
+                self.offer()
+                self.turn(text)
+                self.assertEqual(self.booked(), 0)
+
+    def test_an_interrupted_run_together_yes_does_not_book(self):
+        self.offer()
+        self.client.post("/internal/turn", headers=SERVICE, json={"call_id": str(self.call), "turn_id": str(uuid4()),
+                                                                  "text": "हाजी", "interrupted": True}).raise_for_status()
+        self.assertEqual(self.booked(), 0)
+
+    def test_how_long_it_takes_is_a_question(self):
+        self.offer()
+        self.hears("wait", "Take your time.")
+        self.assertNotIn("Take your time", self.turn("कितना समय लगेगा?"))
+        self.assertEqual(self.booked(), 0)
 
     def test_letting_go_uses_the_models_own_words_only_when_they_are_true(self):
         own = "Alright, I won't book it. Is there anything else I can help with?"

@@ -1228,7 +1228,7 @@ def which_fact(db, plan, rows, memo):
         text, left = goal.attrs.get("asked", ""), goal.attrs.get("left") or []
         fact = doctor_facts.plain(text)
         found = resolve_rows(goal, rows, memo)
-        if left and fact not in {"department", "days", "languages", "qualification", "unfinished"} and found:
+        if left and fact not in {"fee", "department", "days", "languages", "qualification", "unfinished"} and found:
             fact = doctor_facts.read(db, text, found[0][2])
         goal.attrs["fact"] = fact or "who"
         state.record(asked_about=goal.attrs["fact"])
@@ -1238,6 +1238,7 @@ def which_fact(db, plan, rows, memo):
         elif fact == "times":
             goal.kind, goal.prop = "availability", "availability"
         elif fact == "fee":
+            remember_listing(found[:1], memo)       # "when is she free?" still means the doctor whose fee was asked
             goal.kind, goal.subject, goal.prop, goal.ref = "info", "consultation_fee", "cost", ""
         elif fact == "gender" and goal.subject.startswith("doctor:"):
             goal.prop = "gender"

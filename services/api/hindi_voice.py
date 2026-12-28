@@ -45,6 +45,7 @@ def spoken(text, draft="", talk=""):
         day = now + timedelta(days=ahead)
         text = re.sub(rf"{DAYS[day.weekday()]}, {day.day} {MONTHS[day.month - 1]},? ?", word + " ", text)
     text = re.sub(r"([^\s,]+वार), (\d+ [^\s,]+), (?=सुबह|दोपहर|शाम|रात)", r"\1 \2 को ", text)
+    text = re.sub(r"(?<!\S)(आज|कल) को (?=कोई |उस |सुबह|दोपहर|शाम|रात)", r"\1 ", text)       # "सोमवार को", but "कल", never "कल को"
     for rough, everyday in EVERYDAY:
         text = re.sub(rough, everyday, text)
     text = re.sub(r"बजे पर\b", "बजे", text)

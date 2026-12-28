@@ -227,6 +227,26 @@ class CallerControlTests(ConnectedCase):
         self.assertTrue(gate.acquire(priority=model_gate.DRAFT, blocking=False))
         gate.release()
 
+    def test_what_a_caller_wants_is_read_on_a_busy_line_too(self):
+        """Six Hindi callers at once: the question "what do they want?" was refused as soon as one other caller had a
+        place at the model, and the caller heard "I didn't catch part of that". It has to wait its turn instead."""
+        import threading
+        import dialogue_tools
+        import pass_on
+        import turn_plan
+        answer = httpx.Response(200, json={"message": {"content": '{"kind": "other"}'}}, request=httpx.Request("POST", "http://model"))
+        for ask in (lambda: turn_plan.ask_model("kal subah Dr Rao ke saath time chahiye", {}),
+                    lambda: dialogue_tools.draft({"type": "object"}, "p", "t", 10), lambda: pass_on.sorted_by_model("hello")):
+            for size in (1, 2):
+                gate = model_gate.Places(size)
+                with self.subTest(size=size), patch("model_gate.PLACES", gate), patch("model_gate.BREAKER", model_gate.Breaker()), patch("model_gate.post", return_value=answer) as post, \
+                        patch.dict("os.environ", OLLAMA_URL="http://model"):
+                    for _ in range(size):
+                        self.assertTrue(gate.acquire(priority=model_gate.SCREEN))
+                    threading.Timer(.2, gate.release).start()
+                    self.assertTrue(ask())
+                    post.assert_called_once()
+
     def test_hindi_pause_on_ctc_variants_does_not_consume_a_number(self):
         self.spoken("book an appointment")
         self.spoken("98765")

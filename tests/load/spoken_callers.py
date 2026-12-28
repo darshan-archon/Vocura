@@ -3,7 +3,7 @@
 Run inside the voice image, on the network of a stack made from tests/remediation/eval.compose.yaml plus LiveKit and a voice
 worker, with SERVICE_TOKEN, HOSPITAL_API_KEY and LIVEKIT_URL set. Speech recognition and the receptionist's voice use Sarvam credit.
 
-    python spoken_callers.py --callers 6 --first 700 [--emergency 15]
+    python spoken_callers.py --callers 6 --first 12346 [--emergency 15] [--language hi]
 
 Every caller books with the same doctor on the same day, answering whatever is asked. Times run from the end of the caller's
 sentence to the first sound of the reply. The callers' own voices are made (Piper) before anyone rings.
@@ -27,14 +27,27 @@ from check_journey import Caller
 
 ask = argparse.ArgumentParser()
 ask.add_argument("--callers", type=int, default=6)
-ask.add_argument("--first", type=int, default=700, help="number of the first invented patient; use a new range each run")
+ask.add_argument("--first", type=int, default=12346,
+                 help="last five digits of the first invented number; a new range each run, and no row of zeros: the recogniser miscounts them")
 ask.add_argument("--emergency", type=float, default=0, help="seconds after the start at which one more caller reports chest pain")
+ask.add_argument("--language", choices=("en", "hi"), default="en")
 args = ask.parse_args()
 if os.getenv("LIVEKIT_API_KEY") != "evaluation":
     sys.exit("Only on a throwaway stack.")
 NAMES = "Asha Ravi Meena Arjun Kavya Rohan Neha Amit Sneha Rahul Pooja Vikram".split()
-DIGITS = "zero one two three four five six seven eight nine".split()
-voice = PiperVoice.load("/models/en_US-lessac-medium.onnx")
+HINDI = args.language == "hi"
+DIGITS = ("शून्य एक दो तीन चार पाँच छह सात आठ नौ" if HINDI else "zero one two three four five six seven eight nine").split()
+BOOK, YES, BORN, URGENT = (
+    ("मुझे कल डॉक्टर अनिल राव से मिलना है।", "हाँ जी।", "दो अप्रैल उन्नीस सौ पचासी।",
+     "मेरे पिताजी को सीने में बहुत तेज़ दर्द है और वे साँस नहीं ले पा रहे हैं।") if HINDI else
+    ("I want to book an appointment with Doctor Anil Rao tomorrow.", "Yes, please.", "Second April nineteen eighty five.",
+     "My father has severe chest pain and he cannot breathe."))
+MOMENT = re.compile(r"\W*((one|just a) moment\W*|(बस )?(एक|दो) (मिनट|पल|क्षण|सेकंड)( दीजिए| रुकिए)?\W*|ज़रा रुकिए\W*)*", re.I)
+BOOKED, BIRTH, PHONE, HELP, RIGHT = (
+    ("पक्का हो गया|बुक हो गया", "जन्म", "मोबाइल|फ़ोन नंबर|फोन नंबर|दस अंक", "मदद कर सकती", "सही") if HINDI else
+    ("is booked|confirmed|you're booked|all set", "date of birth|born", "mobile|phone number|ten.digit",
+     "how can I help|what would you like", "right"))
+voice = PiperVoice.load(f"/models/{'hi_IN-pratham-medium' if HINDI else 'en_US-lessac-medium'}.onnx")
 made = {}
 
 
@@ -68,7 +81,7 @@ class Phone(Caller):
                 last, still, heard = dict(self.audio), time.monotonic(), True
             while not self.text.empty():
                 words.append(self.text.get_nowait())
-            if heard and time.monotonic() - still > 1.5 and not re.fullmatch(r"\W*((one|just a) moment\W*)*", " ".join(words), re.I):
+            if heard and time.monotonic() - still > 1.5 and not MOMENT.fullmatch(" ".join(words)):
                 break
         return " ".join(words)
 
@@ -86,7 +99,7 @@ class Phone(Caller):
 
 async def ring(web, seen, talk, after=0):
     await asyncio.sleep(after)
-    phone, began = Phone(web, "en-IN"), time.monotonic()
+    phone, began = Phone(web, "hi-IN" if HINDI else "en-IN"), time.monotonic()
     try:
         if after:
             phone.watch(urgent_button(web, phone))
@@ -114,19 +127,19 @@ async def ring(web, seen, talk, after=0):
 
 def booking(digits, name):
     async def talk(say, seen):
-        reply = await say("I want to book an appointment with Doctor Anil Rao tomorrow.")
+        reply = await say(BOOK)
         for _ in range(11):
-            if re.search("is booked|confirmed|you're booked|all set", reply, re.I):
+            if re.search(BOOKED, reply, re.I):
                 seen["booked"] = True
                 return
-            if re.search("date of birth|born", reply, re.I):
-                reply = await say("Second April nineteen eighty five.", True)
-            elif re.search("mobile|phone number|ten.digit", reply, re.I) and "right" not in reply:
+            if re.search(BIRTH, reply, re.I):
+                reply = await say(BORN, True)
+            elif re.search(PHONE, reply, re.I) and RIGHT not in reply:
                 reply = await say(digits, True)
-            elif re.search("how can I help|what would you like", reply, re.I):
-                reply = await say("I want to book an appointment with Doctor Anil Rao tomorrow.")
+            elif re.search(HELP, reply, re.I):
+                reply = await say(BOOK)
             else:
-                reply = await say("Yes, please.")
+                reply = await say(YES)
             other = re.search(r"\b(" + "|".join(n for n in NAMES if n != name) + r")\b", reply)
             if other:
                 seen["problems"].append("heard another patient's name")
@@ -141,7 +154,7 @@ async def urgent_button(web, phone):
 
 
 async def emergency(say, seen):
-    await say("My father has severe chest pain and he cannot breathe.")
+    await say(URGENT)
 
 
 async def main():
@@ -150,13 +163,12 @@ async def main():
         for n in range(args.callers):
             phone, name = f"90000{args.first + n:05d}", NAMES[n % len(NAMES)]
             (await web.post("http://hospital:8100/api/v1/patients", headers={"Authorization": "Bearer " + os.environ["HOSPITAL_API_KEY"]},
-                            json={"full_name": name + " Bose", "phone": phone, "date_of_birth": "1985-04-02", "language": "en"})).raise_for_status()
+                            json={"full_name": name + " Bose", "phone": phone, "date_of_birth": "1985-04-02", "language": args.language})).raise_for_status()
             digits = ", ".join(DIGITS[int(d)] for d in phone) + "."
             sound(digits)
             results.append(dict(who=n, turns=[], problems=[]))
             jobs.append(ring(web, results[-1], booking(digits, name)))
-        for text in ("I want to book an appointment with Doctor Anil Rao tomorrow.", "Yes, please.", "Second April nineteen eighty five.",
-                     "My father has severe chest pain and he cannot breathe."):
+        for text in (BOOK, YES, BORN, URGENT):
             sound(text)
         if args.emergency:
             results.append(dict(who="emergency", turns=[], problems=[]))

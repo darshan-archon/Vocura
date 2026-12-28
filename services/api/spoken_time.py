@@ -320,8 +320,17 @@ def close(slots, want, minutes=90):
     return any(_apart(s, want[0]) <= minutes for s in slots)
 
 
+FROM_EVENING = time(16)
+
+
+def meets(slot, want):
+    return not want or (slot.time() >= want[0] if want[1] == "after" else slot.time() <= want[0] if want[1] == "before" else True)
+
+
 def missed(slot, want):
-    """A caller who named an exact time and is offered another is told so first."""
+    """A caller who named a time and is offered another is told so first."""
+    if not meets(slot, want):
+        return f"There is no free time {want[1]} {want[0]:%I:%M %p} that day. "
     return f"{want[0]:%I:%M %p} is not free. " if want and want[1] == "at" and slot.time() != want[0] else ""
 
 

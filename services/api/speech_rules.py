@@ -14,6 +14,22 @@ def surface(text):
                             for c in text).split())
 
 
+# The recogniser writes a spoken "हाँ जी" as one word, and at times as "हाजी". Six spoken Hindi callers in a row said yes
+# to a time and none was booked. Read as yes only when nothing else, or only more agreement, is said with it: "हाजी" is
+# also a title before a name.
+JI = r"(?:हाजी|हाजि|हांजी|हाँजी|हा जी|हान जी|haanji|hanji|haaji|haan ?jee)"
+JI_ALONE = re.compile(rf"\s*{JI}(?P<rest>(?:[\s,।.!]+(?:{JI}|हाँ|हां|जी|haan|ji|सही|ठीक|है|हैं|बिल्कुल|बिलकुल|बुक|कर|दो|दीजिए|दीजिये|दें|कीजिए|"
+                      r"sahi|theek|thik|hai|bilkul|book|kar|do|dijiye|kijiye|yes|ok|okay))*[\s,।.!]*)", re.I)
+
+
+def spoken_yes(text):
+    """The caller's words with a run-together "हाँ जी" written as the two words it is."""
+    found = JI_ALONE.fullmatch(unicodedata.normalize("NFC", text))
+    if not found:
+        return text
+    return re.sub(JI, lambda m: "haan ji" if m[0].isascii() else "हाँ जी", unicodedata.normalize("NFC", text), flags=re.I)
+
+
 # Whole utterances only. An extra word voids the exception, including a symptom,
 # a third-party report, an instruction or a denial followed by a second cue.
 COUGH = r"(?:cough(?:s|ing)?|खांसी|खाँसी|खाँसना|खांसना|kha+nsi|khasi)"

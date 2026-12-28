@@ -61,7 +61,7 @@ def sorted_by_model(text):
     import knowledge
     try:
         with runtime_trace.measure("remark.model"):
-            result = model_gate.chat(verify=knowledge.ollama_tls(), priority=model_gate.DRAFT, body={
+            result = model_gate.chat(verify=knowledge.ollama_tls(), priority=model_gate.GUIDE, body={
                 "model": model_gate.model(), "think": False, "stream": False, "format": kinds,
                 "options": {"temperature": 0, "num_predict": 20},
                 "messages": [{"role": "system", "content": SORT},

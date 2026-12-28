@@ -1,5 +1,6 @@
 """Appointment inventory shared by the web, voice and offer delivery worker."""
 import logging
+import re
 from datetime import date
 from uuid import uuid4
 
@@ -128,13 +129,19 @@ def to_offer(db, call, clinic, day, period, limit=3, excluded=()):
     return choices(db, clinic, day, period, limit, excluded)
 
 
+EVENING = re.compile(r"\bevenings?\b|\bshaam\b|\bafter work\b|शाम", re.I)
+
+
 def want(db, call, text):
-    """Keep the clock time the caller names ("at 4 pm", "after 11"). A new "in the morning" without one lets it go."""
+    """Keep the clock time the caller names ("at 4 pm", "after 11"). A new "in the morning" without one lets it go.
+    "In the evening" is kept as from 4 pm: the schedule only knows morning and afternoon, so evening began at noon."""
     asked = spoken_time.clock(text)
     if asked:
         db.execute("UPDATE calls SET wanted_time=%s WHERE id=%s", (spoken_time.note(asked), call))
-    elif natural.when(text, date.today())[1]:
-        db.execute("UPDATE calls SET wanted_time=NULL WHERE id=%s", (call,))
+    elif period := natural.when(text, date.today())[1]:
+        evening = period == "afternoon" and EVENING.search(natural.set_aside(text)[0])
+        db.execute("UPDATE calls SET wanted_time=%s WHERE id=%s",
+                   (spoken_time.note((spoken_time.FROM_EVENING, "after")) if evening else None, call))
     return asked
 
 
@@ -166,7 +173,8 @@ def same_day_elsewhere(db, call, clinic, day, period="any"):
         return f"If you prefer {day.strftime('%A %B %d')}, {doctor} is free in the {'afternoon' if period == 'morning' else 'morning'}. "
     for other, name in db.execute("""SELECT o.id, o.clinician FROM clinics o JOIN clinics k ON k.department=o.department
             WHERE k.id=%s AND o.id<>k.id AND o.active AND o.source=k.source ORDER BY o.his_doctor""", (clinic,)).fetchall():
-        if to_offer(db, call, other, day, period, 1):
+        want = wanted(db, call)
+        if any(spoken_time.meets(s, want) for s in to_offer(db, call, other, day, period, 100 if want else 1)):
             return f"If you prefer {day.strftime('%A %B %d')}, {name} is free then. "
     return ""
 

@@ -135,7 +135,7 @@ PROPERTY = {
              r"kab|kitne baje|baje|band|khulti|khulta|कब|बजे|खुल\S*|बंद",
     "cost": r"how much|cost|costs|fee|fees|charge|charges|charged|price|paid|chargeable|free of charge|"
             r"kitna|kitni|kitne ka|(?:kitne|कितने) (?:paise|rupaye|rupees|पैसे|रुपये|रुपए)|kharch\w*|"
-            r"कितनी|कितना|फ्री|मुफ्त|शुल्क|खर्च[\u0900-\u097f]*",
+            r"कितनी|कितना|कितने (?:का|की)|फ्री|मुफ्त|शुल्क|खर्च[\u0900-\u097f]*",
     "payment": r"pay|paying|payment|upi|(?:debit |credit )?(?<!mediclaim )(?<!insurance )(?<!health )(?<!ayushman )(?<!aadhaar )(?<!aadhar )(?<!id )(?<!pan )(?<!tpa )(?<!ration )cards?|cash(?!less)|(?:do you |is it |are they |is )?accept(?:ed|s)?|"
                r"paytm|gpay|google pay|phonepe|पेमेंट|भुगतान|कार्ड|यूपीआई|नकद|कैश",
     "documents": r"bring|carry|documents?|papers|लाना|लेकर|लाएं",
@@ -148,7 +148,7 @@ AVAILABLE = re.compile(
     r"(?<![\wऀ-ॿ])(?:available|availability|free|work(?:s|ing)?|in on|sees?|come|comes|coming|"
     r"tomorrow|today|kal|aaj|parson|slots?|openings?|morning|afternoon|evening|"
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|"
-    r"aayenge|ayenge|milenge|baithte|khali|khaali|mil sakt[aei]|मिल सकत[ाेी]|milengi|milegi|milega|baithti|आएंगे|आएँगे|आयेंगे|आएंगी|आएँगी|मिलेंगे|मिलेंगी|मिलेगी|मिलेगा|बैठते|बैठती|कल|आज|खाली|उपलब्ध)(?![\wऀ-ॿ])")
+    r"aayenge|ayenge|milenge|baithte|khali|khaali|mil sakt[aei]|mil ja\w*ng[ei]|मिल सकत[ाेी]|मिल जा\S*ग[ेी]|milengi|milegi|milega|baithti|आएंगे|आएँगे|आयेंगे|आएंगी|आएँगी|मिलेंगे|मिलेंगी|मिलेगी|मिलेगा|बैठते|बैठती|कल|आज|खाली|उपलब्ध)(?![\wऀ-ॿ])")
 SPECIALTY = {
     "skin": r"dermatolog\w*|skin|twacha|त्वचा|स्किन",
     "bone": r"orthop(?:a)?edic\w*|ortho|bones?|haddi|हड्डी|joints?",
@@ -407,10 +407,10 @@ def social(text):
 # Departments the hospital does not run: the caller hears that plainly, with the departments that do exist.
 NOT_OFFERED = {
     "cardiology": r"cardio\w*|heart (?:specialist|doctor|surgeon)|दिल के डॉक्टर|हृदय रोग|dil ke doctor",
-    "neurology": r"neuro\w*|brain (?:specialist|doctor)|nerve specialist",
-    "gynaecology": r"gyn\w*|obstetric\w*|women'?s doctor|lady doctor for pregnancy|स्त्री रोग|maternity",
-    "oncology": r"oncolog\w*|cancer (?:specialist|doctor)",
-    "dentistry": r"dentist\w*|dental|teeth doctor|दांत के डॉक्टर|daant",
+    "neurology": r"neuro\w*|brain (?:specialist|doctor)|nerve specialist|न्यूरो\S*|(?:दिमाग|दिमाग़|नसों) के डॉक्टर",
+    "gynaecology": r"gyn\w*|obstetric\w*|women'?s doctor|lady doctor for pregnancy|स्त्री रोग|महिला रोग|maternity",
+    "oncology": r"oncolog\w*|cancer (?:specialist|doctor)|cancer ke doctor|कैंसर (?:के|का|वाले) डॉक्टर|कैंसर विशेषज्ञ",
+    "dentistry": r"dentist\w*|dental|teeth doctor|(?:दांत|दांतों) (?:के|का|वाले) डॉक्टर|डेंटिस्ट|डेंटल|दंत \S+|daant",
     "psychiatry": r"psychiatr\w*|psycholog\w*|mental health (?:doctor|specialist)|counsell?or",
     "urology": r"urolog\w*",
     "nephrology": r"nephrolog\w*|kidneys?(?: (?:specialist|doctor|department|problem|issue|trouble)s?)?|गुर्दे?|किडनी",
@@ -419,7 +419,15 @@ NOT_OFFERED = {
     "endocrinology": r"endocrinolog\w*|diabetes specialist|thyroid specialist|sugar specialist",
     "physiotherapy": r"physio\w*",
 }
-NOT_OFFERED_RX = {k: re.compile(rf"(?<![\wऀ-ॿ])(?:{v})(?![\wऀ-ॿ])") for k, v in NOT_OFFERED.items()}
+
+
+def either_mark(pattern):
+    """दांत and दाँत are one word written two ways; the recogniser uses both. "Is there a दाँत doctor?" was read by
+    the model alone, and it named the ENT doctor."""
+    return re.sub("[ंँ]", "[ंँ]", pattern)
+
+
+NOT_OFFERED_RX = {k: re.compile(rf"(?<![\wऀ-ॿ])(?:{either_mark(v)})(?![\wऀ-ॿ])") for k, v in NOT_OFFERED.items()}
 SUFFERING = re.compile(r"(?<![\wऀ-ॿ])(?:pain|painful|ache|aches|aching|hurts?|hurting|sore|swelling|swollen|itch\w*|"
                        r"rash|rashes|fever|unwell|sick|ill|injur\w*|fell|bleeding|vomit\w*|cough\w*|cold|dizzy|"
                        r"stiff|dard|bukhar|takleef|chot|khujli|soojan|दर्द|बुखार|तकलीफ|चोट|खांसी|उल्टी|खुजली|सूजन|दाने)(?![\wऀ-ॿ])")
@@ -680,7 +688,7 @@ def clause_reading(text, catalogue):
             subjects.remove("companions")
         if not subjects:
             subjects.append("documents")
-    if services and (HOW_LONG.search(raw) or not tools.COST.search(raw)):
+    if HOW_LONG.search(raw) and not PROPERTY_RX["cost"].search(HOW_LONG.sub(" ", raw)) or services and not tools.COST.search(raw):
         props.discard("cost")               # "कितना समय लगता है", "kitna wait karna padega": how long, not how much money
     if "public_holidays" in subjects and not doctors:
         subjects, depts = [s for s in subjects if s != "opd_hours"], []     # the holiday page covers every clinic
@@ -1275,10 +1283,12 @@ def model_message(text, context):
 
 
 def ask_model(text, context):
-    """One Qwen call for the whole turn. Raises on any transport or format failure."""
+    """One Qwen call for the whole turn. Raises on any transport or format failure.
+    It waits its turn behind the screens. As a DRAFT it was refused as soon as one other caller had a place at the
+    model, so what a caller wanted was understood on a quiet line and lost on a busy one."""
     import knowledge
     import model_gate
-    result = model_gate.chat(verify=knowledge.ollama_tls(), priority=model_gate.DRAFT, body={
+    result = model_gate.chat(verify=knowledge.ollama_tls(), priority=model_gate.GUIDE, body={
         "model": model_gate.model(), "think": False, "stream": False, "format": SCHEMA,
         "options": {"temperature": 0, "num_predict": 120},
         "messages": [{"role": "system", "content": PLAN_POLICY},
@@ -1507,6 +1517,10 @@ def merge(words_plan, goals, rejected, text="", booking=False):
             if w.ref and (not twin.ref or twin.ref == "pronoun"):
                 twin.ref = w.ref
             twin.day, twin.period = w.day or twin.day, w.period or twin.period
+    if (not merged and any(r.startswith("ungrounded ") for r in rejected)
+            and (PROPERTY_RX["cost"].search(surface(text)) or HOW_LONG.search(surface(text)))):
+        # "एक्स रे कितने का है?": a clear question the hospital has no answer to is not "I didn't understand you"
+        merged = [Goal("info", "unknown:asked_for", "info", origin="model")]
     other = [g for g in merged if g.kind == "other"]
     merged = [g for g in merged if g.kind != "other"] or other
     if not re.search(r"\b(?:not|no|except)\b|नहीं|\bnahi", surface(text)):
