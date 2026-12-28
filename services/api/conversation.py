@@ -121,8 +121,11 @@ def booking_time(raw):
     return None
 
 
-def preference_reply(day, period):
-    """Read back the saved preference, never imply that an opening exists."""
+def preference_reply(day, period, want=None):
+    """Read back the saved preference, never imply that an opening exists. `want` is the clock time they named, if any."""
+    if day and want and want[1] == "at":
+        return (f"I have noted {day:%A %B %d} at {want[0]:%I:%M %p}. "
+                "I will check it as soon as I have the patient's details.")
     part = period if period in ("morning", "afternoon") else ""
     if day:
         when = day.strftime("%A %B %d")

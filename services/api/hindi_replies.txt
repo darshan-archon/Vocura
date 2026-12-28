@@ -323,6 +323,8 @@ I will check availability for {day} in the afternoon after verification. | प�
 I will check availability for {day} after verification. | पहचान की पुष्टि के बाद मैं {day} की उपलब्धता देखूँगी।
 I will check morning availability after verification. | पहचान की पुष्टि के बाद मैं सुबह की उपलब्धता देखूँगी।
 I will check afternoon availability after verification. | पहचान की पुष्टि के बाद मैं दोपहर की उपलब्धता देखूँगी।
+I have noted {slot}. | मैंने {slot} का समय नोट कर लिया है।
+I will check it as soon as I have the patient's details. | मरीज़ की जानकारी मिलते ही मैं इसे देखूँगी।
 I will check that time after verification. | पहचान की पुष्टि के बाद मैं उस समय की उपलब्धता देखूँगी।
 We can choose a doctor after verification. | पहचान की पुष्टि के बाद डॉक्टर चुन सकते हैं।
 I will check that choice after verification. | पहचान की पुष्टि के बाद मैं आपकी पसंद के अनुसार देखूँगी।

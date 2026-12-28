@@ -149,7 +149,8 @@ export const SLIP = {
 // The free-times card: what the caller can choose from while Vocura offers times. Public facts only.
 export const TIMES = {
   en: {
-    title: 'Free times', onOffer: 'On offer',
+    title: 'Free times', onOffer: 'On offer', picked: 'Your choice',
+    noted: 'We have your time. Answer the questions, then reception will offer it to you.',
     hint: 'Say yes to book the first time. Or say, or tap, the one that suits you.',
     hintOne: 'Say yes to book the time on offer, or ask for another day.',
     browse: 'Say or tap the time that suits you.',
@@ -158,7 +159,8 @@ export const TIMES = {
     none: 'No free times in the next three weeks. Ask for staff and they will help.',
   },
   hi: {
-    title: 'खाली समय', onOffer: 'प्रस्तावित',
+    title: 'खाली समय', onOffer: 'प्रस्तावित', picked: 'आपकी पसंद',
+    noted: 'आपका समय नोट हो गया है। सवालों के जवाब दें, फिर रिसेप्शन यही समय देगा।',
     hint: 'पहला समय बुक करने के लिए हाँ कहें। या जो समय ठीक लगे वह बोलें या दबाएँ।',
     hintOne: 'प्रस्तावित समय बुक करने के लिए हाँ कहें, या कोई दूसरा दिन माँगें।',
     browse: 'जो समय ठीक लगे वह बोलें या दबाएँ।',

@@ -839,7 +839,13 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     """Answers that need no model: True for the workflow's own readers, a reply, or None."""
     call, text = turn.call_id, turn.text
     raw = surface(text)
-    count = len(hospital_desk.digits(natural.spelling(words)))
+    if step in TAKES_A_TIME and ctx.purpose == "book" and spoken_time.names_a_visit(text, datetime.now(INDIA).date()):
+        # a time tapped on the page, or said, while we ask for a detail: the time they want, never an answer to the question
+        note_preference(db, call, text, answering=True)
+        state.aside("listen", mode="workflow", author="backend")
+        state.record(suspended=False, open_step=step)
+        return noted(db, turn, step, language)
+    count = len(hospital_desk.figures(natural.spelling(words)))
     refused = bool(hospital_desk.NO.fullmatch(words)) or words in {"no", "no thanks"}
     if step in {"move", "cancel"} and hospital_desk.session(db, call)[9] is None:       # "Which one do you mean?"
         if turn_plan.social(text) == "greet":
@@ -1193,6 +1199,7 @@ WHOSE = re.compile(r"\b(?:my name|mine|whose|mera naam|kiska)\b|मेरा न
 OF_THE_PATIENT = ("The patient's own name, please, as it should be on the record.", "मरीज़ का अपना नाम बताइए, जैसा रिकॉर्ड में लिखना है।")
 # what is being asked for while a booking is set up, before any time has been offered
 DETAILS = frozenset({"phone", "phone_private", "dob", "new_dob", "name", "who", "whose", "confirm_phone", "confirm_name"})
+TAKES_A_TIME = DETAILS | {"code", "relation"}
 
 
 def keep_preference(db, turn, step, language):
@@ -1230,7 +1237,7 @@ def noted(db, turn, step, language):
         lead = f"Okay, I'll look in {at[0]}. "
     if any(day_and_time(turn.text)):        # with what was kept before: "tomorrow", then "in the afternoon"
         lead = conversation.preference_reply(*db.execute("SELECT preferred_date, period FROM calls WHERE id=%s",
-                                                         (turn.call_id,)).fetchone()) + " "
+                                                         (turn.call_id,)).fetchone(), waitlist.wanted(db, turn.call_id)) + " "
     question = main.direct_response(db, turn.call_id, raw, None, current_question=True)
     return lead + question if question else draft(step, "preference", language)
 

@@ -16,6 +16,7 @@ import reception_memory
 import reception_public as reception
 import natural
 import resume
+import waitlist
 from knowledge import answer_question
 from speech_rules import surface
 
@@ -749,7 +750,7 @@ def response(db, turn, ctx, move, previous, handoff):
             FROM calls c LEFT JOIN clinics d ON d.id=c.clinic WHERE c.id=%s""", (call,)).fetchone()
         head = f"I have your request for {department}." if department else "I have your appointment request."
         if day or period in {"morning", "afternoon"}:
-            return head + " " + conversation.preference_reply(day, period)
+            return head + " " + conversation.preference_reply(day, period, waitlist.wanted(db, call))
         return head + " " + (say("step") if department else say("optional"))
     if move == "orient":
         return say("where", "alternative") if ctx.active and ctx.purpose == "book" else say("help")

@@ -286,6 +286,24 @@ def only_a_date(text):
     return bool(m and not m[3]) and all(w in _AROUND for w in (plain[:m.start()] + " " + plain[m.end():]).split())
 
 
+# Words that can stand around a time without adding anything to it. A digit, a name or a symptom is never one of them.
+_BESIDE_A_TIME = frozenset(map(_fold, """i i'd i'll we we'd like want need would prefer can could take have book choose pick please yes ok okay
+the a an at on for by around about is it's its it that this one slot time appointment works fine good best better me us my then and
+monday tuesday wednesday thursday friday saturday sunday today tomorrow morning afternoon evening noon
+mujhe hume chahiye ka ki ko ke wala din aaj kal subah dopahar shaam baje theek thik hai rahega chalega ji haan
+somvar mangalvar budhvar guruvar shukravar shanivar ravivar
+सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार आज कल सुबह दोपहर शाम को का की के बजे समय दिन मुझे हमें चाहिए वाला है ठीक रहेगा
+चलेगा जी हाँ हां कर दीजिए दो बुक स्लॉट अपॉइंटमेंट""".split()))
+
+
+def names_a_visit(text, today):
+    """"Tuesday 29 December at 11:30 AM", "11:30 please": a time for a visit and nothing else, as a time tapped on the page
+    is. Its figures are never a phone number, a date of birth, a code or a name, whichever question is open."""
+    if "?" in text or not clock(text) or _BIRTH.search(_fold(text)) or outside_booking_window(text, today):
+        return False
+    return all(w in _BESIDE_A_TIME for w in re.findall(r"[^\s,.!।;]+", _fold(strip(text))))
+
+
 # ------------------------------------------------------------------ the time wanted, kept with the call
 def note(want):
     return f"{want[1]} {want[0]:%H:%M}" if want else None

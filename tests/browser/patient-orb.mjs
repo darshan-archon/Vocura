@@ -176,6 +176,15 @@ try {
     assert.equal(await call.locator('.slip-offer').count(), 1, 'the slip shows the time on offer too')
     if (shots) await call.screenshot({path: shots + '/caller-times-1440.png'})
 
+    // A time picked before the caller's details are taken stays on the screen, marked, until reception offers it.
+    for (const [lang, choice, hint] of [['en', 'Your choice', /We have your time/], ['hi', 'आपकी पसंद', /नोट हो गया/]]) {
+      await call.evaluate(p => window.show(p), {times: {...base, slots, offer: null, options: [], noted: slots[3]}, progress: {...progress, offer: null}, lang})
+      await call.locator('.times small', {hasText: choice}).waitFor()
+      assert.equal(await call.locator('.times button.on').count(), 1)
+      assert.match(await call.locator('.times-hint').textContent(), hint)
+      if (shots && lang === 'en') await call.screenshot({path: shots + '/caller-noted.png'})
+    }
+
     // Reception that has not said it takes taps: the same times as plain text, and no word of tapping.
     for (const lang of ['en', 'hi']) {
       await call.evaluate(p => window.show(p), {times: {...base, slots, offer: slots[0], options: slots.slice(0, 3)}, progress, lang, taps: false})

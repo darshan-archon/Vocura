@@ -177,6 +177,13 @@ def phone_piece(words, *, continuation=False):
     return "".join(PHONE_WORDS.get(t, t) for t in text)
 
 
+def figures(words):
+    """The digits that can belong to a number or a code: "can I come at 11:30" and "the 29th of December" hold none."""
+    if phone_piece(words) or number_in(words)[0]:
+        return digits(words)
+    return digits(spoken_time.strip(words))
+
+
 def garbled_phone(words):
     """Mostly digit words with one or two the recognizer got wrong. Ask again: the missing digit is never guessed."""
     tokens = PHONE_LEAD.sub("", natural.spelling(words).strip()).split()
@@ -970,7 +977,7 @@ def converse(db, call_turn, words, language, handoff, row):
             if fresh and piece == phone and again:
                 # Explicit restatement, not five new digits. Do not extend expiry.
                 return PARTIAL_PHONE[len(phone)]
-            if not piece and not digits(words):
+            if not piece and not figures(words):
                 kept = fresh                    # nothing about the number was said: it is not thrown away
             else:
                 piece = piece or phone_piece(" ".join(w for w in words.split() if w not in FILLERS))
@@ -993,7 +1000,7 @@ def converse(db, call_turn, words, language, handoff, row):
                 db.execute("UPDATE hospital_sessions SET failures=%s WHERE call_id=%s", (failures + 1, call))
                 return PARTIAL_PHONE[len(phone)]
             save(db, call, failures=failures + 1)
-            heard = piece or digits(words)
+            heard = piece or figures(words)
             if 6 <= len(heard) <= 13:  # a digit lost or doubled on the way: say what was heard
                 return f"I heard {spaced(heard)}. {NOT_TEN}"
             if agreed(words):

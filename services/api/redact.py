@@ -7,7 +7,10 @@ number keeps its last four digits, a six digit number is a code, a date with a y
 patient numbers (MRN) and booking references stay, because staff need them to find the record.
 """
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
+import spoken_time
 from hospital_desk import ASK_CODE, ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, MONTHS, NEW_OR_NOT, NOT_TEN, PARTIAL_PHONE
 from hospital_desk import PHONE_WORDS, SPEAK_PHONE, TYPE_PHONE, WAIT_FOR_DIGITS
 from returning import VERIFY
@@ -118,6 +121,8 @@ def redact(said, asked=""):
     if not text:
         return ""
     asked = asked or ""
+    if spoken_time.names_a_visit(text, datetime.now(ZoneInfo("Asia/Kolkata")).date()):
+        return text                     # "Tuesday 29 December at 11:30 AM": the time they want, whatever we had asked
     if (READBACK.match(asked) and "Is that right?" in asked
             and re.search(r"(?i)\b(?:digits|number|i meant)\b", text)):
         return "(phone number)"

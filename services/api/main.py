@@ -2040,7 +2040,7 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
                     selected, period = db.execute("""UPDATE calls SET preferred_date=coalesce(%s,preferred_date),
                         period=coalesce(%s,period) WHERE id=%s RETURNING preferred_date,period""",
                         (day, period, call)).fetchone()
-                    return conversation.preference_reply(selected, period) + " " + question
+                    return conversation.preference_reply(selected, period, waitlist.wanted(db, call)) + " " + question
             # A real patient's name can be identical to a doctor's. Never
             # treat a person's name answer as a change of clinic.
             selecting = row[0] in ("phone", "confirm_phone", "dob", "new_dob")
@@ -4570,9 +4570,15 @@ def free_times(db, call, offer):
                     AND w.starts=s.starts)""", (clinic,others)).fetchall()}
             options.extend(s for s in dict.fromkeys(others) if s in available)
         slots = list(dict.fromkeys(options + slots))[:max(6,len(options))]
+    # The time they picked while their details are being taken: it stays on the screen, marked, until it is offered.
+    noted, want = None, waitlist.wanted(db, call)
+    if not offer and day and not full and want and want[1] == "at":
+        noted = next((s for s in waitlist.choices(db, clinic, day, "any", limit=400) if s == datetime.combine(day, want[0])), None)
+        if noted and noted not in slots:
+            slots = sorted([*slots[:5], noted])
     return {"department": department, "doctor": doctor, "location": location, "day": day and day.isoformat(),
             "full": full, "slots": [iso(s) for s in slots], "offer": iso(offer),
-            "options": [iso(s) for s in options],
+            "options": [iso(s) for s in options], "noted": iso(noted),
             "waitingFor": wants and wants.isoformat()}
 
 
