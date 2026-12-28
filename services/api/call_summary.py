@@ -152,6 +152,10 @@ def calling_back(events):
         return "Called back, could not reach them", "quiet", None
     if last == "cancelled":
         return "The call back was cancelled", "quiet", None
+    if last == "answered":
+        return "They answered our WhatsApp message", "open", "Read their answer. It is on the home page."
+    if last == "messaged" and data.get("result") == "sent":
+        return f"{who} sent them a WhatsApp message", "open", "Call them if they do not answer."
     if last == "attempted":
         return "Called back, no answer yet", "open", "Try calling them again."
     if not number:

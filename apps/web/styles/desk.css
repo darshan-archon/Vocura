@@ -89,8 +89,14 @@
 .cb-top b { font-size: var(--t-md); }
 .cb-why { font-size: var(--t-md); font-weight: 600; line-height: 1.4; }
 .cb-meta { color: var(--ink-3); font-size: var(--t-xs); }
+.cb-answer { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.cb-answer li { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: var(--t-md); line-height: 1.4; overflow-wrap: anywhere; }
+.cb-answer small { color: var(--ink-3); }
+.cb-answer svg.i, .cb-sent svg.i { flex: none; margin-top: 2px; }
+.cb-sent { display: flex; gap: 8px; color: var(--ink-2); font-size: var(--t-sm); }
 .cb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-.writeup-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.writeup-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.writeup-acts .inline-form { flex: 1 1 100%; margin: 0 0 4px; }
 .writeup-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .inline-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .inline-form .field { flex: 1 1 240px; }

@@ -78,3 +78,17 @@ later change to that patient's visits follows: moved, cancelled, a reminder two 
 
 Meta's API and the sandbox do not allow this without approved templates, so there the patient still writes first.
 
+## When a call is cut off
+
+A caller who hung up, or lost the line, before staff answered stays on the desk's home page. **Message on WhatsApp** writes to
+them: it gives 112 first, then asks whether to call, whether they will call, or whether they are fine now. They can also
+write back in their own words. The answer shows on the same card within a few seconds, and only staff close it.
+
+- It goes to the number given on the call. If there was none, staff type it in.
+- It names the hospital, but no patient and nothing about why they called: a phone may be shared, or the number misheard.
+- Words that sound like an emergency are answered with "call 112 now" and mark the card urgent. Other words get 112 as well.
+- At most 4 a day to one number, and never to one that sent STOP. The card then says why nothing was sent.
+- With Meta's API or the sandbox, only people who wrote in the last 24 hours can be written to.
+- Where WhatsApp is not set up, the desk keeps its old "Call back" button.
+
+Tested against a stand-in for WhatsApp, not yet with an answer from a real phone.

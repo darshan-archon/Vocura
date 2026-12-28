@@ -8,7 +8,8 @@ States, and the only ways between them:
        └──────────────────┴─────────────────┴──cancel──> cancelled               (the caller withdrew, or staff closed it)
 
 A try that does not reach the caller (no answer, busy, a message left) counts, and the next try is due after a growing
-wait (BACKOFF). A note is only a note: it never changes the state, so writing "called, no answer" cannot close a request.
+wait (BACKOFF). Staff can also write to them on WhatsApp (whatsapp.ask_after). The message and the answer are on the trail, and neither
+closes the request: only staff do. A note is only a note: it never changes the state, so writing "called, no answer" cannot close a request.
 Every change is a row in callback_events (who, when, what, the note), and an audit event on the call it came from.
 
 The phone number is kept only while the request is open, and is cleared when it closes. Nothing here promises the caller
@@ -145,6 +146,22 @@ def attempt(db, request_id, user, result, note=None):
                         closing, result, closing, request_id))
     event(db, request_id, after if closing else "attempted", by=user, result=result, note=note)
     return {"state": after, "attempts": attempts}
+
+
+def messaged(db, request_id, user, failed=None):
+    """Staff wrote to this caller on WhatsApp, or tried to and `failed` says why not."""
+    event(db, request_id, "messaged", by=user, result="failed" if failed else "sent", note=failed)
+
+
+def just_messaged(db, request_id):
+    return bool(db.execute("""SELECT 1 FROM callback_events WHERE request_id=%s AND action='messaged' AND result='sent'
+        AND at > now() - interval '5 minutes'""", (request_id,)).fetchone())
+
+
+def answered(db, request_id, result, words=None, urgent=False):
+    """What the caller answered on WhatsApp: call_me, will_call, fine or wrote (their own words). It is due for staff now."""
+    db.execute("UPDATE callback_requests SET next_attempt_at=now(), urgent=urgent OR %s WHERE id=%s", (urgent, request_id))
+    event(db, request_id, "answered", result=result, note=words)
 
 
 def add_note(db, request_id, user, note):

@@ -19,6 +19,7 @@ try {
   await page.route('**/api/**', route => {
     const url = route.request().url()
     return route.fulfill({json: url.endsWith('/session') ? {username: 'desk', role: 'receptionist'}
+      : url.includes('/api/staff/notices') ? {items: []}
       : url.endsWith('/api/staff/handoffs') ? [waiting('aaaaaaaa'), waiting('bbbbbbbb')]
       : /\/api\/staff\/calls(\?|$)/.test(url) ? {calls: [], next: null} : []})
   })
@@ -113,7 +114,8 @@ try {
       const url = route.request().url()
       if (url.includes('/api/staff/events')) return route.fulfill({contentType: 'text/event-stream', body: ': open\n\n'})
       return route.fulfill({json: url.endsWith('/session') ? {username: 'desk', role: 'receptionist'}
-        : url.endsWith('/api/staff/handoffs') ? [waiting(journeyCall), waiting('ffffffff')]
+        : url.includes('/api/staff/notices') ? {items: []}
+      : url.endsWith('/api/staff/handoffs') ? [waiting(journeyCall), waiting('ffffffff')]
         : url.endsWith(journeyCall + '/transcript') ? {...told(journeyCall), actions: states.map(state => ({tool: 'book', state, at})), notes: [{person: 'mother', items: [
             {what: 'goal', value: 'Wants an appointment', replaced: true}, {what: 'department', value: 'Ophthalmology', replaced: false},
             {what: 'doctor', value: 'Dr Venkatanarasimharajuvaripeta Subramaniam-Krishnamoorthy', replaced: false}]}]}

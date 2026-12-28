@@ -68,6 +68,7 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
   await page.addInitScript(name => sessionStorage.setItem('vocura.console.ticket','fixture-ticket'), username)
   await page.route('**/api/**', route => json(route, []))
+  await page.route('**/api/staff/notices*', route => json(route, {items: []}))
   await page.route('**/api/staff/session', route => json(route, {username, role: 'receptionist'}))
   await page.route('**/api/staff/events*', route => route.fulfill({status: 200, contentType: 'text/event-stream', body: ': open\n\n'}))
   await page.route('**/api/staff/handoffs', route => json(route, handoffs(takenBy)))
@@ -86,7 +87,7 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
   await page.route('**/api/staff/desk/departments/history*', route => json(route, {from: '2026-12-03', until: '2026-12-16',
     departments: [['general', 'General Medicine'], ['eye', 'Ophthalmology']].map(([code, name], k) => ({code, name, days: Array.from({length: 14}, (_, i) => ({
       day: '2026-12-' + String(3 + i).padStart(2, '0'), slots: 20, booked: 10 + k + (i % 4), seen: 9 + (i % 3), missed: 1, cancelled: 0, by_voice: 2, new_visits: 3}))}))}))
-  await page.route('**/api/staff/desk/departments*', route => json(route, departments))
+  await page.route('**/api/staff/desk/departments*', route => json(route, {...departments, day: new URL(route.request().url()).searchParams.get('day') ?? departments.day}))
   await page.route('**/api/staff/desk/doctors/*/day*', route => json(route, doctorDay))
   await page.route('**/api/staff/desk/waiting/*/end', route => { ended.push(route.request().url().split('/').at(-2)); return json(route, {ended: true}) })
   await page.route('**/api/staff/desk/callers*', route => json(route, {[callA]: sunita, [urgent]: ramesh}))
@@ -109,9 +110,18 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
   })
   await page.route(url => url.pathname === '/api/staff/callbacks', route => json(route, [{id: 4, call: null, source: 'queue', phone: '+919812345621',
     language: 'en-IN', reason: '', urgent: false, state: 'queued', owner: null, attempts: 0, nextAttemptAt: null, createdAt: '2026-05-04T09:40:00+05:30', due: true},
+    // Where WhatsApp is set up: one not written to yet, one waiting for an answer, one who answered.
+    {id: 6, call: null, source: 'staff', phone: '+919812345633', language: 'en-IN', reason: 'Line went dead', urgent: true, state: 'assigned', owner: username, attempts: 0,
+      nextAttemptAt: null, createdAt: '2026-05-04T09:41:00+05:30', due: true, canMessage: true, trail: []},
+    {id: 7, call: null, source: 'staff', phone: '+919812345644', language: 'en-IN', reason: 'Asked for staff', urgent: false, state: 'assigned', owner: username, attempts: 0,
+      nextAttemptAt: null, createdAt: '2026-05-04T09:42:00+05:30', due: true, canMessage: true, trail: [{at: ago(60), action: 'messaged', result: 'sent', note: null}]},
+    {id: 8, call: null, source: 'staff', phone: '+919812345655', language: 'en-IN', reason: 'Asked for staff', urgent: true, state: 'assigned', owner: username, attempts: 0,
+      nextAttemptAt: null, createdAt: '2026-05-04T09:43:00+05:30', due: true, canMessage: true, trail: [{at: ago(60), action: 'messaged', result: 'sent', note: null},
+        {at: ago(20), action: 'answered', result: 'call_me', note: null}, {at: ago(10), action: 'answered', result: 'wrote', note: 'I am at home'}]},
     {id: 5, call: null, source: 'handoff', phone: null, language: 'en-IN', reason: 'Dr Rao was so kind to my mother', urgent: false, state: 'queued', owner: null, attempts: 0,
       nextAttemptAt: null, createdAt: '2026-05-04T09:45:00+05:30', due: true}]))
   await page.route('**/api/staff/callbacks/*/attempts', route => { read.push(route.request().postDataJSON().result); return json(route, {state: 'completed', attempts: 1}) })
+  await page.route('**/api/staff/callbacks/*/message', route => { claimed.push('message ' + route.request().url().split('/').at(-2)); return json(route, {sent: true, why: null}) })
   await page.route('**/api/staff/callbacks/*/claim', route => { claimed.push(route.request().url().split('/').at(-2)); return json(route, {owner: username}) })
   await page.route('**/api/staff/calls/*/supervision', route => json(route, {detail: 'Someone else is already on this call'}, 409))
   await page.route('**/api/staff/calls/*/timeline', route => json(route, {call: route.request().url().split('/').at(-2),
@@ -223,12 +233,24 @@ try {
     for (let i = 0; i < 20 && !claimed.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4'])
     // Something a caller asked us to pass on, with no number: staff read it, nobody is rung.
-    const message = page.locator('.cb').nth(1)
+    const message = page.locator('.cb').filter({hasText: 'Dr Rao was so kind'})
     await message.getByText('Dr Rao was so kind to my mother').waitFor()
     assert.equal(await message.getByRole('button', {name: "I'll call back"}).count(), 0)
     await message.getByRole('button', {name: 'Mark as read'}).click()
     for (let i = 0; i < 20 && !read.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(read, ['read'])
+    // Writing to a caller on WhatsApp, waiting for the answer, and the answer itself.
+    const cut = page.locator('.cb').filter({hasText: 'Line went dead'})
+    await cut.getByRole('button', {name: 'Message on WhatsApp'}).click()
+    for (let i = 0; i < 20 && claimed.length < 2; i++) await page.waitForTimeout(100)
+    assert.deepEqual(claimed, ['4', 'message 6'])
+    const sent = page.locator('.cb').filter({hasText: 'WhatsApp sent at'})
+    assert.equal(await sent.count(), 1)
+    assert.equal(await sent.getByRole('button', {name: 'Message on WhatsApp'}).count(), 0, 'not sent twice')
+    const answer = page.getByRole('list', {name: 'Their answer on WhatsApp'})
+    await answer.getByText('Wants you to call now').waitFor()
+    await answer.getByText('“I am at home”').waitFor()
+    if (shots) await page.locator('.needs').screenshot({path: shots + '/whatsapp-answers.png'})
     await page.getByRole('heading', {name: /^Doctors (today|tomorrow)|^Tomorrow/}).waitFor()
     assert.equal(await page.getByText('OPD day').count(), 0, 'no OPD day ribbon')
     if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})

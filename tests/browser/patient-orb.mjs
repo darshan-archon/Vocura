@@ -165,6 +165,8 @@ try {
     const times = call.getByRole('region', {name: 'Free times'})
     await times.waitFor()
     assert.match(await times.textContent(), /Dr Neha Shah, Ophthalmology, First floor, Block B/)
+    assert.equal(await times.locator('h3').count(), 1, 'the times on offer first')
+    await times.getByRole('button', {name: /More times/}).click()
     assert.equal(await times.locator('h3').count(), 2, 'grouped by day')
     assert.deepEqual(await times.locator('li small').allTextContents(), ['On offer'])
     await times.getByRole('button', {name: /11:30/}).click()
@@ -178,7 +180,7 @@ try {
     for (const lang of ['en', 'hi']) {
       await call.evaluate(p => window.show(p), {times: {...base, slots, offer: slots[0], options: slots.slice(0, 3)}, progress, lang, taps: false})
       await call.locator('.times span.slot').first().waitFor()
-      assert.equal(await call.locator('.times button').count(), 0, 'a tap that nobody hears is not offered')
+      assert.equal(await call.locator('.times li button').count(), 0, 'a tap that nobody hears is not offered')
       assert.doesNotMatch(await call.locator('.times').textContent(), /\btap\b|दबाएँ/)
     }
 

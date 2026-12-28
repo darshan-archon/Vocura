@@ -28,7 +28,7 @@ const session = {'X-Desk-Session': crypto.randomUUID()}
 export const alertKey = (item: Handoff) => [item.call,item.urgency,item.attempt].join('/')
 export type Handoff = {attempt?: string, confirmed?: boolean, waiting?: boolean, call: string, reason: string, state: string, urgency: string, level?: number, levelName?: string, summary: string, owner: string | null,
   context: Record<string, string>, canAccept: boolean, canResolve: boolean, history: HandoffEvent[], ended?: boolean,
-  patient?: Caller, brief?: Brief | null, number?: string | null, lastSaid?: string[], repeatAfter?: number, phonesAfter?: number}
+  patient?: Caller, brief?: Brief | null, number?: string | null, canMessage?: boolean, lastSaid?: string[], repeatAfter?: number, phonesAfter?: number}
 export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean, patient?: Caller, brief?: Brief | null}
 export type Mode = 'listen' | 'join' | 'takeover'
 export type Connection = {playback?: boolean, attempt?: string, call: string | null, mode: Mode | 'handoff' | null, state: string, microphone: boolean | null, joined: boolean}
@@ -81,7 +81,7 @@ type Live = {
   leave: () => void
   toggleMicrophone: () => Promise<void>
   handback: (call: string) => Promise<void>
-  resolve: (call: string, note: string, callBack?: {phone?: string}) => Promise<'saved' | 'number' | 'failed'>
+  resolve: (call: string, note: string, callBack?: {phone?: string, message?: boolean}) => Promise<'saved' | 'number' | 'failed'>
   clearError: () => void
   clearConnection: () => void
   stageOf: (item: Handoff) => string
@@ -374,9 +374,9 @@ export function StaffProvider({user, onSignedOut, children}: {user: Operator, on
     else { setError(''); setConnection(c => ({...c, state: 'Returned to Vocura'})) }
   }, [])
 
-  const resolve = useCallback(async (call: string, note: string, callBack?: {phone?: string}) => {
+  const resolve = useCallback(async (call: string, note: string, callBack?: {phone?: string, message?: boolean}) => {
     try {
-      const res = await fetch('/api/staff/handoffs/' + call + '/resolve', {method: 'POST', signal: AbortSignal.timeout(10000), headers: {...session, 'Content-Type': 'application/json'}, body: JSON.stringify({note, ...(callBack && {call_back: true, ...callBack})})})
+      const res = await fetch('/api/staff/handoffs/' + call + '/resolve', {method: 'POST', signal: AbortSignal.timeout(callBack?.message ? 30000 : 10000), headers: {...session, 'Content-Type': 'application/json'}, body: JSON.stringify({note, ...(callBack && {call_back: true, ...callBack})})})
       if (res.status === 422 && callBack) return 'number'       // nobody gave a number on the call, so ask for one
       if (!res.ok) throw Error()
       if (connection.call === call && connection.attempt) savedAttempt.current = connection.attempt

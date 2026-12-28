@@ -24,6 +24,7 @@ class WhatsAppTests(ConnectedCase):
         self.hospital.failures.clear()
         self.db.execute("TRUNCATE whatsapp_people, whatsapp_follows, whatsapp_calls, whatsapp_quiet, whatsapp_watches, whatsapp_inbox, rate_counters, day_requests CASCADE")
         self.enterContext(patch.dict(os.environ, SETTINGS))
+        self.staff = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         self.out, self.status = [], 200
 
         def answers(request):
@@ -386,6 +387,91 @@ class WhatsAppTests(ConnectedCase):
             self.called(visit=self.book())
             sent += bool(self.carry())
         self.assertEqual(sent, whatsapp.CALLS_A_DAY)
+
+    def cut_off(self, phone=None, urgent=True, language="en-IN"):
+        """An urgent call that ended before staff answered."""
+        self.db.execute("TRUNCATE callback_requests CASCADE")
+        call = self.called(phone=phone or self.phone, language=language)
+        self.db.execute("INSERT INTO handoffs(call_id,reason,ended_at,triage_at) VALUES (%s,'Urgency or distress',now(),%s)",
+                        (call, datetime.now() if urgent else None))
+        return call
+
+    def write(self, call, **more):
+        self.sent.clear()
+        return self.client.post(f"/api/staff/handoffs/{call}/resolve", auth=self.staff,
+                                json={"note": "Writing to them on WhatsApp", "call_back": True, "message": True, **more})
+
+    def on_desk(self):
+        return self.client.get("/api/staff/callbacks", auth=self.staff).json()[0]
+
+    def test_staff_write_to_a_caller_whose_call_was_cut_off(self):
+        self.start_waha()
+        call = self.cut_off()
+        listed = next(h for h in self.client.get("/api/staff/handoffs", auth=self.staff).json() if h["call"] == str(call))
+        self.assertTrue(listed["canMessage"])
+        self.assertEqual(self.write(call).status_code, 200)
+        said, poll = self.shown()
+        for words in ("Nivara Hospital reception", "call 112 now", "Send STOP"):
+            self.assertIn(words, said + poll)
+        for private in ("Asha", "Verma", "distress", self.phone):
+            self.assertNotIn(private, said + poll)
+        self.assertEqual({m["chatId"] for m in self.sent}, {f"91{self.phone}@c.us"})
+        row = self.on_desk()
+        self.assertEqual((row["urgent"], row["state"], row["trail"][-1]["action"], row["trail"][-1]["result"]), (True, "assigned", "messaged", "sent"))
+        self.assertEqual(self.client.post(f"/api/staff/callbacks/{row['id']}/message", auth=self.staff).json(), {"sent": True, "why": None})
+        self.assertEqual(len(self.sent), 2)                                 # pressed twice, sent once
+        first = next(m for m in self.sent if "poll" in m)
+        self.assertIn("will call you on this number", self.tap("Please call me", poll=first)[0])
+        self.assertIn("staff have your message", self.waha("I am at home, my son is with me")[0])
+        self.assertIn("call 112 now", self.waha("he is not breathing")[0])
+        trail = [(e["result"], e["note"]) for e in self.on_desk()["trail"] if e["action"] == "answered"]
+        self.assertEqual(trail, [("call_me", None), ("wrote", "I am at home, my son is with me"), ("wrote", "he is not breathing")])
+        self.assertEqual(self.on_desk()["state"], "assigned")               # only staff close it
+        self.assertNotIn("breathing", str(self.db.execute("SELECT data FROM call_events WHERE call_id=%s", (call,)).fetchall()))
+        self.assertIn("date of birth", self.waha("Hi reception")[0])        # their visits are still a separate matter
+        self.assertIn("connected to Asha", self.waha("02/04/1985")[0])
+        self.client.post(f"/api/staff/callbacks/{row['id']}/attempts", json={"result": "reached"}, auth=self.staff)
+        self.assertIn("already closed", self.tap("fine", poll=first)[0])
+        self.assertIn("What would you like", self.waha("thanks")[0])        # and words go to the menu again
+
+    def test_a_message_that_cannot_go_out_leaves_the_caller_on_the_list(self):
+        self.start_waha()
+        self.exists = False
+        self.assertEqual(self.write(self.cut_off()).status_code, 200)
+        self.assertEqual((self.sent, self.on_desk()["trail"][-1]["result"]), ([], "failed"))
+        self.assertIn("not on WhatsApp", self.on_desk()["trail"][-1]["note"])
+        self.exists = True
+        again = f"/api/staff/callbacks/{self.on_desk()['id']}/message"
+        self.assertTrue(self.client.post(again, auth=self.staff).json()["sent"])
+        self.waha("stop")
+        self.write(self.cut_off())
+        self.assertIn("asked us not to", self.on_desk()["trail"][-1]["note"])
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.client.post(again).status_code, 401)
+
+    def test_a_caller_who_gave_no_number_is_written_to_at_the_one_staff_type(self):
+        self.start_waha()
+        call = self.cut_off(language="hi-IN")
+        self.db.execute("UPDATE hospital_sessions SET phone=NULL WHERE call_id=%s", (call,))
+        self.assertEqual(self.write(call).status_code, 422)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.write(call, phone=self.phone).status_code, 200)
+        self.assertIn("112 पर कॉल करें", self.shown()[0])
+        stranger = self.tap("कॉल करें", chat="919000000009@c.us", poll=next(m for m in self.sent if "poll" in m))
+        self.assertEqual(stranger, [])                                      # a poll counts only from the phone it went to
+        self.assertEqual([e for e in self.on_desk()["trail"] if e["action"] == "answered"], [])
+
+    def test_meta_lets_staff_write_only_to_people_who_wrote_today(self):
+        call = self.cut_off()
+        self.sent = []
+        self.write(call)
+        self.assertEqual(self.out, [])
+        self.assertIn("wrote to us today", self.on_desk()["trail"][-1]["note"])
+        self.linked()
+        self.out.clear()
+        self.assertTrue(self.client.post(f"/api/staff/callbacks/{self.on_desk()['id']}/message", auth=self.staff).json()["sent"])
+        (_, choices), = self.read()
+        self.assertIn("staff have your answer", self.says(press=choices["I'm fine now"])[0][0])
 
     def test_the_page_says_where_the_news_is_going(self):
         self.start_waha()

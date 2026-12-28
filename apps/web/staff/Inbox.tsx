@@ -32,7 +32,7 @@ export function Inbox({revision}:{revision:string}){
     return ()=>{seq.current++;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
   },[load,revision])
   const [routine,setRoutine]=useSetting('vocura.notices.routine',true)
-  const visible=data?.items.filter(item=>routine||item.urgent)??[]
+  const visible=data?.items?.filter(item=>routine||item.urgent)??[]
   const unread=visible.filter(item=>!item.read).length
   const available='serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
   async function update(id?:string){

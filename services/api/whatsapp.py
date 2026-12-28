@@ -17,6 +17,9 @@ news goes to the number confirmed on that call, if the hospital has the patient 
 still takes the date of birth. STOP is remembered, by a digest of the number, and calls cannot make it write to one number
 over and over.
 
+Staff can also write to a caller whose call was cut off (ask_after): is this an emergency, shall we ring, are you all right?
+It names no patient and no symptom. A tapped or typed answer goes to the desk's call-back list, and changes nothing else.
+
 Every fact is read from the hospital when it is shown, and a visit is moved or cancelled only by pressing a button that
 names it, then "yes". What a button asks for is checked against the visits of the matched patient each time. Typed words
 never change anything: they bring up the choices. No number, name or message is ever written to a log."""
@@ -39,10 +42,13 @@ from fastapi import BackgroundTasks, HTTPException, Request, Response
 from psycopg.types.json import Jsonb
 
 import account
+import callbacks
 import day_wait
 import hospital_link
 import leader
 import limits
+import redact
+import routing
 
 GRAPH = "https://graph.facebook.com/v24.0/"
 SANDBOX = "https://waba-sandbox.360dialog.io/v1/"
@@ -54,6 +60,8 @@ SOURCE = "messages"
 WINDOW = "interval '23 hours 55 minutes'"       # WhatsApp takes free messages for 24 hours after the patient's last one
 SETTINGS = "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"
 STOP = {"stop", "unsubscribe", "बंद", "बंद करो", "बंद करें"}
+HELP = {"callme": "call_me", "callyou": "will_call", "fine": "fine"}      # answers to ask_after, as the desk keeps them
+CHECKS_A_DAY = 4                                # times a day that staff may write to one number about cut-off calls
 FEW = 9
 SHOWN = 3
 POLLS = 20                                      # how many earlier polls can still be tapped
@@ -98,6 +106,15 @@ T = {
         "tap": "Tap to choose, or type its number", "tap_yes": "Tap your answer, or type YES or NO", "untapped": "I couldn't read that tap. Please type the number, or YES or NO.",
         "checked": "✅ *You're checked in*\n\n{place}", "turn": "🔔 *You're next*\n\n{place}", "soon": "⏰ *Your visit is today at {time}*",
         "new": "✅ *Your visit is confirmed*", "changed": "🔄 *Your visit has moved*", "over": "❌ *Your visit is cancelled*\n\n📅 {now}", "prepare": "Before you come: ", "ref": "Booking number",
+        "cut": "Hello, this is {hospital} reception. Your call to us ended before our staff could help.\n\n*If this is an emergency, call 112 now.*\n\n"
+               "Our staff are here. What do you need?\n\nTap an answer, or write to us in your own words.",
+        "b_callme": "Please call me", "b_callyou": "I'll call you", "b_fine": "I'm fine now",
+        "callme": "Thank you. Our staff can see this and will call you on this number.\n\nIf it gets worse, don't wait for us: call 112.",
+        "callyou": "Thank you. Our staff know that you'll call reception.\n\nIf it's an emergency, call 112 first.",
+        "fine": "Thank you for telling us. Our staff have your answer.\n\nIf anything changes, call reception. In an emergency, call 112.",
+        "wrote": "Thank you. Our staff have your message.\n\nIn an emergency, don't wait for an answer: call 112.",
+        "danger": "*This may be an emergency. Please call 112 now.*\n\nOur staff have your message too, but don't wait for us.",
+        "late": "Our staff have already closed this request. If you still need help, call reception. In an emergency, call 112.",
     },
     "hi": {
         "hello": "नमस्ते, यह {hospital} का रिसेप्शन है।\n\nसही विज़िट दिखाने के लिए *मरीज की जन्मतिथि* भेजें, जैसे 25/08/1990।\n\n"
@@ -134,6 +151,15 @@ T = {
         "tap": "चुनने के लिए दबाएँ, या नंबर लिखें", "tap_yes": "जवाब दबाएँ, या YES या NO लिखें", "untapped": "वह चुनाव पढ़ा नहीं गया। नंबर लिखें, या YES या NO।",
         "checked": "✅ *आपका चेक इन हो गया है*\n\n{place}", "turn": "🔔 *अब आपकी बारी है*\n\n{place}", "soon": "⏰ *आज {time} आपकी विज़िट है*",
         "new": "✅ *आपकी विज़िट पक्की है*", "changed": "🔄 *आपकी विज़िट का समय बदल गया है*", "over": "❌ *आपकी विज़िट रद्द हो गई है*\n\n📅 {now}", "prepare": "आने से पहले: ", "ref": "बुकिंग नंबर",
+        "cut": "नमस्ते, यह {hospital} का रिसेप्शन है। हमारे स्टाफ़ के मदद कर पाने से पहले आपकी कॉल कट गई।\n\n*आपातकाल हो तो अभी 112 पर कॉल करें।*\n\n"
+               "हमारा स्टाफ़ यहाँ है। आपको क्या चाहिए?\n\nजवाब दबाएँ, या अपने शब्दों में लिखें।",
+        "b_callme": "मुझे कॉल करें", "b_callyou": "हम कॉल करेंगे", "b_fine": "अब सब ठीक है",
+        "callme": "धन्यवाद। हमारे स्टाफ़ को यह दिख रहा है और वे इसी नंबर पर आपको कॉल करेंगे।\n\nहालत बिगड़े तो हमारा इंतज़ार न करें: 112 पर कॉल करें।",
+        "callyou": "धन्यवाद। हमारे स्टाफ़ को पता है कि आप रिसेप्शन को कॉल करेंगे।\n\nआपातकाल हो तो पहले 112 पर कॉल करें।",
+        "fine": "बताने के लिए धन्यवाद। आपका जवाब हमारे स्टाफ़ तक पहुँच गया है।\n\nकुछ बदले तो रिसेप्शन को कॉल करें। आपातकाल में 112 पर कॉल करें।",
+        "wrote": "धन्यवाद। आपका संदेश हमारे स्टाफ़ तक पहुँच गया है।\n\nआपातकाल में जवाब का इंतज़ार न करें: 112 पर कॉल करें।",
+        "danger": "*यह आपातकाल हो सकता है। अभी 112 पर कॉल करें।*\n\nआपका संदेश हमारे स्टाफ़ को भी मिल गया है, पर हमारा इंतज़ार न करें।",
+        "late": "हमारे स्टाफ़ ने यह अनुरोध बंद कर दिया है। अब भी मदद चाहिए तो रिसेप्शन को कॉल करें। आपातकाल में 112 पर कॉल करें।",
     },
 }
 DAYS_HI = "सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार".split()
@@ -475,6 +501,8 @@ def answer(db, phone, asked, words, key):
         db.execute("INSERT INTO whatsapp_quiet(who) VALUES (%s) ON CONFLICT DO NOTHING", (limits.digest("whatsapp-quiet", phone),))
         return [text(t["stopped"])]
     db.execute("DELETE FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", phone),))
+    if replies := helped(db, phone, asked, words, lang):
+        return replies
     if asked and asked.startswith("open:"):                 # from a message sent after a call: whose visits, and by whose leave
         asked = "visits" if str(patient) == asked[5:] else "other"
     if asked == "other":
@@ -493,6 +521,25 @@ def answer(db, phone, asked, words, key):
         return meet(db, phone, words if not asked else "", lang)
     visits = upcoming(patient)
     return act(db, phone, asked, visits, lang, key)
+
+
+def helped(db, phone, asked, words, lang):
+    """The answer to a message from staff about a call that was cut off (ask_after), or None when this is not one. Words
+    typed in the day after it go to the desk as they are. They are read by staff, not by the model."""
+    t, (kind, _, rest) = T[lang], (asked or "").partition(":")
+    if asked and kind not in HELP:
+        return None
+    if not asked and (not words.strip() or GREETING.fullmatch(words.strip()) or re.fullmatch(r"[\d\s./-]+", words)):
+        return None                                         # a greeting, or a date of birth
+    row = db.execute("""SELECT r.id FROM callback_requests r WHERE r.phone=%s AND r.state IN ('queued','assigned','attempted')
+        AND (%s::bigint IS NULL OR r.id=%s) AND EXISTS (SELECT 1 FROM callback_events e WHERE e.request_id=r.id
+            AND e.action='messaged' AND e.result='sent' AND e.at>now()-interval '1 day') ORDER BY r.id DESC LIMIT 1""",
+                     (phone[2:], *[int(rest) if rest.isdigit() else None] * 2)).fetchone()
+    if not row:
+        return [text(t["late"])] if asked else None
+    danger = not asked and routing.handoff_reason(words) == "Urgency or distress"
+    callbacks.answered(db, row[0], HELP.get(kind, "wrote"), None if asked else redact.redact(words), danger)
+    return [text(t["danger" if danger else kind or "wrote"])]
 
 
 def meet(db, phone, words, lang):
@@ -867,6 +914,33 @@ def after_call():
                     told='{}', tries=0, checked_at='-infinity', created_at=now()""", (phone, patient, mrn, lang, Jsonb(seen)))
         db.execute("INSERT INTO whatsapp_calls(call_id) VALUES (%s) ON CONFLICT DO NOTHING", (call,))
     return True
+
+
+def ask_after(db, request_id):
+    """Staff write to a caller whose call was cut off. Returns None when WhatsApp took the message, or why it was not sent."""
+    digits, language = db.execute("SELECT phone, language FROM callback_requests WHERE id=%s", (request_id,)).fetchone()
+    if not digits:
+        return "They left no number"
+    phone, lang = "91" + digits, "hi" if language == "hi-IN" else "en"
+    lock(db, phone)
+    if db.execute("SELECT 1 FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", phone),)).fetchone():
+        return "They asked us not to send WhatsApp messages. Call them"
+    if not waha() and not db.execute(f"SELECT 1 FROM whatsapp_people WHERE phone=%s AND heard_at>now()-{window()}", (phone,)).fetchone():
+        return "WhatsApp only lets us write to people who wrote to us today. Call them"
+    if not limits.hit(db, limits.digest("whatsapp-check", phone), CHECKS_A_DAY, 86400):
+        return "They were already sent several messages today. Call them"
+    try:
+        if waha() and not on_whatsapp(phone):
+            return "This number is not on WhatsApp. Call them"
+    except (httpx.HTTPError, ValueError):
+        pass                                                # sending finds out
+    # So that a reply is heard.
+    db.execute("INSERT INTO whatsapp_people(phone,language) VALUES (%s,%s) ON CONFLICT DO NOTHING", (phone, lang))
+    t = T[lang]
+    ask_them = buttons(t["cut"].format(hospital=hospital_name(lang)) + "\n\n" + t["stranger"], *((f"{kind}:{request_id}", t["b_" + kind]) for kind in HELP))
+    if not all([send(phone, one) for one in numbered(db, phone, [ask_them], lang, fresh=False)]):
+        return "WhatsApp did not take the message. Call them"
+    return None
 
 
 def coming(db, call):

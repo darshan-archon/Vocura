@@ -26,7 +26,7 @@ export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: 
   const next = usePoll<DayBook>(connected ? '/api/staff/desk/day?day=' + shiftDay(todayIST(), 1) : null, 60000)
   const phone = usePoll<History>('/api/staff/calls?day=' + todayIST(), 15000)
   const line = usePoll<{waiting: number, longestSeconds: number}>('/api/staff/line', 5000)
-  const back = usePoll<CallbackRequest[]>('/api/staff/callbacks', 10000)
+  const back = usePoll<CallbackRequest[]>('/api/staff/callbacks', 5000)
   const inLine = line.data?.waiting ?? 0
   // The queue and the media list arrive independently. A handoff wins even if
   // the media list still says the automated receptionist is talking.

@@ -850,12 +850,13 @@ class NewCallback(BaseModel):
 @app.get("/api/staff/callbacks", dependencies=[Depends(operator)])
 def callback_list(view: Literal["open", "closed"] = "open", user=Depends(operator)):
     with psycopg.connect() as db:
-        items = callbacks.listing(db, view)
+        items, can_message = callbacks.listing(db, view), whatsapp.ready()
         who = callers.names([item["call"] for item in items if item["call"]])
         for item in items:
             item["patient"] = who.get(item["call"])
             if item["phone"] and item["owner"] != user["username"]:
                 item["phone"] = item["phone"][-10:-8] + "******" + item["phone"][-2:]
+            item["canMessage"] = can_message
         return JSONResponse(items, headers={"Cache-Control": "no-store"})
 
 
@@ -877,6 +878,23 @@ def callback_claim(request_id: int, body: CallbackClaim = CallbackClaim(), user=
 def callback_attempt(request_id: int, body: CallbackAttempt, user=Depends(operator)):
     with psycopg.connect() as db:
         return callbacks.attempt(db, request_id, user["username"], body.result, body.note.strip() or None)
+
+
+def write_to(request_id, user):
+    """Send the WhatsApp message to a caller whose call was cut off. Returns None, or why it was not sent."""
+    with psycopg.connect() as db:
+        callbacks.claim(db, request_id, user)
+        if callbacks.just_messaged(db, request_id):
+            return None                                         # pressed twice
+        why = whatsapp.ask_after(db, request_id) if whatsapp.ready() else "WhatsApp is not set up here. Call them"
+        callbacks.messaged(db, request_id, user, why)
+    return why
+
+
+@app.post("/api/staff/callbacks/{request_id}/message")
+def callback_message(request_id: int, user=Depends(operator)):
+    why = write_to(request_id, user["username"])
+    return {"sent": not why, "why": why}
 
 
 @app.post("/api/staff/callbacks/{request_id}/notes")
@@ -4766,6 +4784,7 @@ async def handoffs(request: Request, user=Depends(operator)):
     numbers = await asyncio.to_thread(callback_numbers, [item["call"] for item in result if item["ended"]])
     for item in result:
         item["number"] = numbers.get(item["call"])
+        item["canMessage"] = item["ended"] and whatsapp.ready()
         item["lastSaid"] = said.get(item["call"], [])
         item["level"] = urgency.level(item["reason"], item["urgency"] == "Urgent", item["lastSaid"])
         item["levelName"] = urgency.NAMES[item["level"]]
@@ -4943,6 +4962,7 @@ class Resolution(BaseModel):
     note: str = Field(min_length=1, max_length=500)
     call_back: bool = False                          # staff will ring them: it goes on the call-back list as theirs
     phone: str | None = Field(None, max_length=20)   # only when the caller gave none on the call
+    message: bool = False                            # with call_back: write to them on WhatsApp straight away
 
 
 @app.post("/api/staff/handoffs/{call}/resolve")
@@ -4960,9 +4980,10 @@ def resolve_fallback(call: UUID, resolution: Resolution, user=Depends(operator),
         if not row:
             raise HTTPException(409, "No open overdue handoff")
         audit.record(db, call, "handoff.resolved", by=user["username"])
-        if resolution.call_back:
-            callbacks.promise(db, call, user["username"], resolution.phone)
+        promised = resolution.call_back and callbacks.promise(db, call, user["username"], resolution.phone)
     call_control.follow_soon(call)
+    if promised and resolution.message:         # after the promise is kept safe: a message that fails leaves it on the list
+        write_to(promised, user["username"])
     return {"resolved_by": user["username"]}
 
 class GuideSection(BaseModel):

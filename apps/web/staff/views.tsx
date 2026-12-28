@@ -74,17 +74,24 @@ function WriteUp({item}: {item: Handoff}) {
   const known = item.patient?.id != null
   const {resolve, setTimeline} = useLive()
   const [saving, setSaving] = useState(false)
-  async function save(how: string, callBack?: object) {
+  const [number, setNumber] = useState<string | null>(null)      // asked for only when they gave none on the call
+  async function save(how: string, callBack?: {phone?: string, message?: boolean}) {
     setSaving(true)
-    try { await resolve(item.call, how, callBack) } finally { setSaving(false) }
+    try { if (await resolve(item.call, how, callBack) === 'number') setNumber(number ?? '') } finally { setSaving(false) }
   }
+  const write = (phone?: string) => save('Writing to them on WhatsApp', {message: true, ...(phone && {phone})})
   return <li data-call={item.call}>
       <p className="writeup-who"><Person who={item.patient} fallback="Caller not identified"/>{item.urgency === 'Urgent' && <span className="tag alert noDot">Possible emergency</span>}
         <span className="muted">{whyStaff(item.reason)}{item.history[0] ? ', ' + stamp(item.history[0].at) : ''}</span></p>
       <CallBrief brief={item.brief} now={false}/>
       {!item.number && known && <p className="muted">Their number is in the hospital record.</p>}
       <div className="writeup-acts" role="group" aria-label="What did you do?">
-        {item.number && <button className="btn sm" disabled={saving} onClick={() => void save('Calling them back', {})}><Icon name="phone"/>Call back <span className="num">{item.number.slice(0, 2)}•• ••{item.number.slice(-2)}</span></button>}
+        {item.canMessage && number === null && <button className="btn sm primary" disabled={saving} onClick={() => item.number ? void write() : setNumber('')}>
+          <Icon name="send"/>{saving ? 'Sending…' : 'Message on WhatsApp'}{item.number && <span className="num"> {item.number.slice(0, 2)}•• ••{item.number.slice(-2)}</span>}</button>}
+        {number !== null && <form className="inline-form" onSubmit={e => { e.preventDefault(); void write(number) }}>
+          <label className="field"><span>Their mobile number</span><input type="tel" inputMode="numeric" autoFocus required pattern="[0-9 +]{10,16}" value={number} onChange={e => setNumber(e.target.value)}/></label>
+          <button className="btn sm primary" disabled={saving}><Icon name="send"/>{saving ? 'Sending…' : 'Send'}</button></form>}
+        {item.number && !item.canMessage && <button className="btn sm" disabled={saving} onClick={() => void save('Calling them back', {})}><Icon name="phone"/>Call back <span className="num">{item.number.slice(0, 2)}•• ••{item.number.slice(-2)}</span></button>}
         {!item.number && known && <button className="btn sm" disabled={saving} onClick={() => void save('Called them back')}>I called them</button>}
         <button className="btn sm" disabled={saving} onClick={() => void save(item.number || known ? 'No help needed' : 'They left no number to call')}>{item.number || known ? 'No help needed' : 'No number to call, clear it'}</button>
         <button className="linkish" onClick={() => setTimeline(item.call)}>Read the call</button>

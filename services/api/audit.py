@@ -10,7 +10,7 @@ KINDS = frozenset("""screening.interrupted call.expired turn.received audio.chec
     hospital.lookup hospital.identified hospital.verification_failed hospital.registered hospital.code_sent hospital.demo_verification navigation.transition verification.invalidated
     hospital.rescheduled hospital.cancelled hospital.change_unconfirmed hospital.change_found waitlist.joined waitlist.moved waitlist.ended call.resumed call.withdrawn
     safety.asked screening.interrupted proxy.answered
-    queue.urgent queue.callback callback.requested callback.assigned callback.attempted callback.noted
+    queue.urgent queue.callback callback.requested callback.assigned callback.attempted callback.noted callback.messaged callback.answered
     callback.completed callback.unreachable callback.cancelled followup.attempted followup.reassigned""".split())
 BOOKING_TRANSACTION_FAILED = "booking_transaction_failed"
 SECRET = re.compile(r"code|token|secret|password", re.I)
