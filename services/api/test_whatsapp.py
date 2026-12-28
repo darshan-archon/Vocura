@@ -22,7 +22,7 @@ class WhatsAppTests(ConnectedCase):
     def setUp(self):
         super().setUp()
         self.hospital.failures.clear()
-        self.db.execute("TRUNCATE whatsapp_people, whatsapp_watches, whatsapp_inbox, rate_counters, day_requests CASCADE")
+        self.db.execute("TRUNCATE whatsapp_people, whatsapp_follows, whatsapp_calls, whatsapp_quiet, whatsapp_watches, whatsapp_inbox, rate_counters, day_requests CASCADE")
         self.enterContext(patch.dict(os.environ, SETTINGS))
         self.out, self.status = [], 200
 
@@ -144,7 +144,7 @@ class WhatsAppTests(ConnectedCase):
         return self.shown()
 
     def start_waha(self):
-        self.sent, self.pn, self.no_polls = [], f"91{self.phone}@c.us", False
+        self.sent, self.pn, self.no_polls, self.exists = [], f"91{self.phone}@c.us", False, True
 
         def answers(request):
             self.assertEqual((request.headers["x-api-key"], request.headers.get("authorization")), ("waha-key", None))
@@ -152,6 +152,8 @@ class WhatsAppTests(ConnectedCase):
                 return httpx.Response(200, json={"status": "WORKING", "me": {"id": "919800000001:7@c.us"}})
             if "/lids/" in request.url.path:
                 return httpx.Response(200, json={"lid": "5@lid", "pn": self.pn})
+            if request.url.path == "/api/contacts/check-exists":
+                return httpx.Response(200, json={"numberExists": self.exists})
             self.assertIn(request.url.path, ("/api/sendText", "/api/sendPoll"))
             if self.no_polls and request.url.path == "/api/sendPoll":
                 return httpx.Response(500, json={})
@@ -265,6 +267,135 @@ class WhatsAppTests(ConnectedCase):
         self.hospital.cancel(visit, datetime.now())
         self.assertIn("is cancelled", news()[0])
         self.assertEqual(news(), [])
+
+    def called(self, patient=None, phone=None, visit=None, language="en-IN", end=True, **session):
+        """A call on which this visit was booked (or, with `session`, changed), for the number the caller confirmed."""
+        mine = self.patient
+        call = self.new_call(language, patient=False)
+        self.patient = mine
+        patient = patient or mine
+        self.db.execute("UPDATE calls SET his_patient=%s WHERE id=%s", (patient, call))
+        self.db.execute("INSERT INTO hospital_sessions(call_id,stage,purpose,phone,patient) VALUES (%s,'done','book',%s,%s)", (call, phone or self.phone, patient))
+        for name, value in session.items():
+            self.db.execute(f"UPDATE hospital_sessions SET {name}=%s WHERE call_id=%s", (value, call))
+        if visit:
+            self.db.execute("INSERT INTO bookings(ref,call_id,his_appointment,his_patient) VALUES (%s,%s,%s,%s) ON CONFLICT (his_appointment) DO UPDATE SET call_id=excluded.call_id", (f"APT-{visit}-{uuid4().hex[:6]}", call, visit, patient))
+        if end:
+            self.db.execute("UPDATE calls SET closed_at=now() WHERE id=%s", (call,))
+        return call
+
+    def carry(self):
+        """What goes out by itself now."""
+        self.sent.clear()
+        self.db.execute("UPDATE whatsapp_people SET checked_at='-infinity'")
+        self.db.execute("UPDATE whatsapp_follows SET checked_at='-infinity'")
+        while whatsapp.after_call():
+            pass
+        for _ in range(4):
+            whatsapp.tell_next()
+        return self.shown()
+
+    def test_a_call_is_confirmed_by_itself_and_every_change_follows(self):
+        self.start_waha()
+        old, visit = self.book(), self.book()
+        call = self.called(visit=visit, end=False)
+        self.assertEqual(self.carry(), [])                                  # still talking
+        self.db.execute("UPDATE calls SET closed_at=now() WHERE id=%s", (call,))
+        said, poll = self.carry()
+        for words in ("Nivara Hospital reception", "visit is confirmed", "For Asha", f"APT-{visit}", "Send STOP"):
+            self.assertIn(words, said)
+        for words in (f"APT-{old}", "Verma", "1985", self.hospital.view(visit)["department"]):
+            self.assertNotIn(words, said)
+        self.assertIn("Change or cancel", poll)
+        self.assertEqual({m["chatId"] for m in self.sent}, {f"91{self.phone}@c.us"})
+        self.assertEqual(self.carry(), [])
+        free = next(s["id"] for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
+        self.hospital.move(visit, free, datetime.now())
+        moved = self.carry()[0]
+        self.assertIn("has moved", moved)
+        self.assertNotIn("your call", moved)
+        self.assertIn("date of birth", self.tap("Change or cancel")[0])     # nothing is changed, or listed, without it
+        self.assertIn(f"APT-{old}", self.waha("02/04/1985")[0])
+        self.assertEqual(self.carry(), [])
+        self.hospital.cancel(old, datetime.now())
+        self.assertEqual(sum("is cancelled" in m for m in self.carry()), 1)
+        self.waha("Another patient") and self.tap("Another patient")
+        self.hospital.cancel(visit, datetime.now())
+        self.assertEqual(sum("is cancelled" in m for m in self.carry()), 1)
+
+    def test_a_visit_moved_or_cancelled_on_a_call_is_told(self):
+        self.start_waha()
+        visit = self.book()
+        was = self.hospital.appointments[visit]["slot_id"]
+        free = next(s["id"] for s in self.hospital.slots.values() if s["status"] == "open" and s["doctor_id"] == 1)
+        self.hospital.move(visit, free, datetime.now())
+        self.called(target=visit, original_slot=was, change_ref=f"APT-{visit}", cancelled=False)
+        self.assertIn("has moved", self.carry()[0])
+        self.hospital.cancel(visit, datetime.now())
+        self.called(target=visit, change_ref=f"APT-{visit}", cancelled=True)
+        self.assertIn("is cancelled", self.carry()[0])
+        self.db.execute("DELETE FROM whatsapp_follows")
+        self.called(target=visit, change_ref=f"APT-{visit}", cancelled=True, language="hi-IN")       # the first they hear from here
+        self.assertIn("रद्द हो गई", self.carry()[0])
+
+    def test_two_patients_on_one_phone_are_both_followed(self):
+        self.start_waha()
+        first = self.book()
+        self.called(visit=first)
+        self.assertIn("For Asha", self.carry()[0])
+        mother, self.patient = self.patient, self.hospital.register("Ravi Verma", "2015-01-02", self.phone)
+        second = self.book()
+        self.called(visit=second)
+        self.assertIn("For Ravi", self.carry()[0])
+        self.hospital.cancel(first, datetime.now())
+        self.hospital.cancel(second, datetime.now())
+        told = str(self.carry())
+        self.assertTrue("For Asha" in told and "For Ravi" in told)
+        self.assertNotEqual(mother, self.patient)
+
+    def test_only_the_right_number_is_written_to_and_stop_is_remembered(self):
+        self.start_waha()
+        visit = self.book()
+        self.called(visit=visit, phone="9000000009")                        # not this patient's number at the hospital
+        disputed = self.called(visit=visit)
+        self.db.execute("UPDATE calls SET identity_disputed=true WHERE id=%s", (disputed,))
+        ended = self.called(visit=visit)
+        self.db.execute("UPDATE calls SET closed_at=now()-interval '11 minutes' WHERE id=%s", (ended,))
+        self.called()                                                       # nothing was booked
+        self.assertEqual(self.carry(), [])
+        self.exists = False
+        self.called(visit=visit)
+        self.assertEqual(self.carry(), [])
+        self.assertEqual(self.db.execute("SELECT (SELECT count(*) FROM whatsapp_people)+(SELECT count(*) FROM whatsapp_follows)").fetchone()[0], 0)
+        self.exists = True
+        self.called(visit=visit)
+        self.assertEqual(len(self.carry()), 2)
+        self.assertIn("won't get", self.waha("stop")[0])
+        self.called(visit=self.book())
+        self.assertEqual(self.carry(), [])
+        self.assertNotIn(self.phone, str(self.db.execute("SELECT * FROM whatsapp_quiet").fetchall()))
+        self.waha("Hi reception")
+        self.called(visit=self.book())
+        self.assertIn("confirmed", self.carry()[0])
+
+    def test_calls_cannot_be_used_to_write_to_a_number_again_and_again(self):
+        self.start_waha()
+        sent = 0
+        for _ in range(whatsapp.CALLS_A_DAY + 2):
+            self.patient = self.hospital.register("Asha Verma", "1985-04-02", self.phone)
+            self.called(visit=self.book())
+            sent += bool(self.carry())
+        self.assertEqual(sent, whatsapp.CALLS_A_DAY)
+
+    def test_the_page_says_where_the_news_is_going(self):
+        self.start_waha()
+        self.client.get("/api/account/config")
+        call = self.called(visit=self.book())
+        self.assertEqual(whatsapp.coming(self.db, call), self.phone[-2:])
+        self.assertIsNone(whatsapp.coming(self.db, self.called()))
+        with patch.dict(os.environ, WHATSAPP_WAHA_KEY=""):
+            self.assertIsNone(whatsapp.coming(self.db, call))
+            self.assertFalse(whatsapp.after_call())
 
     def test_the_day_of_the_visit(self):
         visit = self.book()

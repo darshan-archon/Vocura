@@ -56,6 +56,8 @@ def sweep(db, keep_days=None):
     db.execute("""WITH over AS (DELETE FROM account_sessions WHERE expires_at<now() RETURNING subject)
         DELETE FROM account_patients p USING over WHERE p.subject=over.subject""")
     db.execute("DELETE FROM whatsapp_people WHERE heard_at<now()-interval '30 days'")
+    db.execute("DELETE FROM whatsapp_follows WHERE created_at<now()-interval '30 days'")
+    db.execute("DELETE FROM whatsapp_calls WHERE at<now()-interval '1 day'")
     db.execute("DELETE FROM whatsapp_inbox WHERE at<now()-interval '2 days'")
     return len(old)
 

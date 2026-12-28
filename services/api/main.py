@@ -725,7 +725,7 @@ def end_call(call: UUID, body: CloseCall, response: Response):
             with db.transaction():
                 progress = call_progress(db,call)
                 lang = db.execute("SELECT language FROM calls WHERE id=%s", (call,)).fetchone()[0]
-                recap = call_summary.recap(db, call, "hi" if lang == "hi-IN" else "en")
+                recap = {**call_summary.recap(db, call, "hi" if lang == "hi-IN" else "en"), "whatsapp": whatsapp.coming(db, call)}
         except Exception:
             logging.exception("Final visit slip unavailable")
     return {"ended": True, "progress": progress, "recap": recap}

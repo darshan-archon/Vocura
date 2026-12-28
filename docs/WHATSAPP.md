@@ -63,3 +63,18 @@ of birth. It is deleted after 30 days of silence, or at once on STOP. Meta carri
 to agree to that first.
 
 Tested against a stand-in for WhatsApp (`services/api/test_whatsapp.py`). On 28 December 2026 a real phone got replies through WAHA and could tap the choices; Meta and the sandbox have not answered a real phone.
+## After a call (linked account only)
+
+When a call that booked, moved or cancelled a visit is over, the news goes out by itself, usually within 15 seconds. Every
+later change to that patient's visits follows: moved, cancelled, a reminder two hours before, checked in, next in line.
+
+- It goes to the number the caller confirmed on the call, and only if the hospital has the patient under that number.
+- It shows the first name, doctor, time and booking number, but not the department: a phone may be shared, or misheard.
+- Seeing or changing visits from there still asks for the date of birth.
+- STOP ends it and is remembered. "Hi reception" starts it again.
+- At most 6 calls a day can start messages to one number, and 150 to all numbers.
+- **Use only your own numbers in test calls.** A made-up number may belong to somebody, and they would get the message.
+- Writing first to people who never wrote makes WhatsApp more likely to block an ordinary account.
+
+Meta's API and the sandbox do not allow this without approved templates, so there the patient still writes first.
+

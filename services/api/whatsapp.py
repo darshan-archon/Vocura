@@ -11,6 +11,12 @@ The patient writes first. That is what allows free messages for the next 24 hour
 number they write from, which is as good as a code sent to it. A number is often shared by a family, so the date of birth
 then says which patient this is, checked by the hospital under the same limits as on a call. The date is not kept.
 
+With a linked account (WAHA) nobody has to write first: when a call that booked, moved or cancelled a visit is over, the
+news goes to the number confirmed on that call, if the hospital has the patient under it, and so does every later change
+(whatsapp_follows). Such a message names the first name, doctor and time, not the department, and changes nothing: that
+still takes the date of birth. STOP is remembered, by a digest of the number, and calls cannot make it write to one number
+over and over.
+
 Every fact is read from the hospital when it is shown, and a visit is moved or cancelled only by pressing a button that
 names it, then "yes". What a button asks for is checked against the visits of the matched patient each time. Typed words
 never change anything: they bring up the choices. No number, name or message is ever written to a log."""
@@ -52,6 +58,7 @@ FEW = 9
 SHOWN = 3
 POLLS = 20                                      # how many earlier polls can still be tapped
 REMIND = timedelta(hours=2)
+CALLS_A_DAY, FIRSTS_A_DAY = 6, 150              # calls that may start messages to one number, and to all of them
 transport = None                                # tests put WhatsApp's answers here
 known = {"number": None, "until": 0.0}
 
@@ -64,7 +71,11 @@ T = {
         "many": "That's too many tries. Please wait 15 minutes, or call reception.",
         "foreign": "I can only look up Indian mobile numbers here. Please call reception.",
         "down": "I can't get an answer from the hospital's records just now. Please try again in a few minutes, and check My visits before relying on a change.",
-        "found": "Thank you. You're connected to {name}'s visits.\n\nI can message you first for 24 hours after your last message. Send \"Hi reception\" any time to start again.",
+        "found": "Thank you. You're connected to {name}'s visits.",
+        "limit": "I can message you first for 24 hours after your last message. Send \"Hi reception\" any time to start again.",
+        "always": "I'll message you here when anything about them changes.",
+        "called": "Hello, this is {hospital} reception. Here is what we arranged on your call.", "for": "For {name}",
+        "stranger": "Not meant for you? Send STOP and we won't write again.", "b_open": "Change or cancel",
         "menu": "What would you like to do?", "emergency": "Emergency? Call 112.", "choose": "Choose",
         "visits": "My visits", "queue": "My place in line", "earlier": "Get an earlier time", "cancel": "Cancel a visit",
         "other": "Another patient", "stop": "Stop messages",
@@ -76,7 +87,7 @@ T = {
         "cancelled": "❌ *Your visit is cancelled*\n\n{visit}",
         "times": "These times with {doctor} are earlier than yours ({now}).", "pick": "See the times", "watch": "Tell me if more open",
         "notimes": "{doctor} has no free time before yours ({now}).\n\nShall I message you if one opens?", "b_watch": "Yes, tell me", "b_no": "No, thanks",
-        "watching": "I'll message you if an earlier time with {doctor} opens. Your visit on {now} stays booked.\n\nI can only write first for 24 hours after your last message, so send \"Hi reception\" tomorrow to keep this going.",
+        "watching": "I'll message you if an earlier time with {doctor} opens. Your visit on {now} stays booked.",
         "opened": "An earlier time with {doctor} has just opened: *{new}*.\n\nYours is {now}. Would you like to change? The first person to say yes gets it.",
         "swap": "Move your visit with {doctor}?\n\nFrom {now}\nTo *{new}*", "b_move": "Yes, move it",
         "moved": "✅ *Done. Your visit has moved*\n\n{visit}", "taken": "Someone has just taken that time. Your visit stays on {now}.",
@@ -96,7 +107,11 @@ T = {
         "many": "बहुत बार कोशिश हो चुकी है। 15 मिनट रुकें, या रिसेप्शन को कॉल करें।",
         "foreign": "यहाँ सिर्फ़ भारतीय मोबाइल नंबर देखे जा सकते हैं। रिसेप्शन को कॉल करें।",
         "down": "अभी अस्पताल के रिकॉर्ड से जवाब नहीं मिल रहा। कुछ मिनट बाद फिर कोशिश करें, और किसी बदलाव पर भरोसा करने से पहले मेरी विज़िट देखें।",
-        "found": "धन्यवाद। अब यहाँ {name} की विज़िट दिखेंगी।\n\nआपके आखिरी संदेश के 24 घंटे बाद तक मैं खुद संदेश भेज सकती हूँ। फिर शुरू करने के लिए कभी भी \"नमस्ते रिसेप्शन\" लिखें।",
+        "found": "धन्यवाद। अब यहाँ {name} की विज़िट दिखेंगी।",
+        "limit": "आपके आखिरी संदेश के 24 घंटे बाद तक मैं खुद संदेश भेज सकती हूँ। फिर शुरू करने के लिए कभी भी \"नमस्ते रिसेप्शन\" लिखें।",
+        "always": "इनमें कुछ भी बदलते ही मैं यहाँ संदेश भेजूँगी।",
+        "called": "नमस्ते, यह {hospital} का रिसेप्शन है। आपकी कॉल पर यह तय हुआ।", "for": "{name} के लिए",
+        "stranger": "यह आपके लिए नहीं है? STOP लिखें, हम फिर नहीं लिखेंगे।", "b_open": "बदलें या रद्द करें",
         "menu": "आप क्या करना चाहेंगे?", "emergency": "आपातकाल? 112 पर कॉल करें।", "choose": "चुनें",
         "visits": "मेरी विज़िट", "queue": "कतार में मेरा नंबर", "earlier": "पहले का समय", "cancel": "विज़िट रद्द करें",
         "other": "दूसरा मरीज", "stop": "संदेश बंद करें",
@@ -108,7 +123,7 @@ T = {
         "cancelled": "❌ *आपकी विज़िट रद्द हो गई है*\n\n{visit}",
         "times": "{doctor} के ये समय आपके समय ({now}) से पहले हैं।", "pick": "समय देखें", "watch": "और समय खुले तो बताएँ",
         "notimes": "आपके समय ({now}) से पहले {doctor} के पास कोई समय खाली नहीं है।\n\nसमय खुलने पर संदेश भेजूँ?", "b_watch": "हाँ, बताएँ", "b_no": "नहीं, धन्यवाद",
-        "watching": "{doctor} का पहले का समय खुलते ही मैं संदेश भेजूँगी। {now} की विज़िट बुक रहेगी।\n\nआपके आखिरी संदेश के 24 घंटे बाद तक ही मैं खुद लिख सकती हूँ, इसलिए इसे चालू रखने के लिए कल \"नमस्ते रिसेप्शन\" लिखें।",
+        "watching": "{doctor} का पहले का समय खुलते ही मैं संदेश भेजूँगी। {now} की विज़िट बुक रहेगी।",
         "opened": "{doctor} का पहले का समय अभी खुला है: *{new}*।\n\nआपका समय {now} है। क्या बदलना है? जो पहले हाँ कहेगा, समय उसे मिलेगा।",
         "swap": "{doctor} के साथ विज़िट बदलें?\n\nअभी: {now}\nनया: *{new}*", "b_move": "हाँ, बदलें",
         "moved": "✅ *हो गया। आपकी विज़िट का समय बदल गया है*\n\n{visit}", "taken": "वह समय अभी किसी और ने ले लिया। आपकी विज़िट {now} पर ही है।",
@@ -139,6 +154,11 @@ def waha_proof(body):
     """WAHA signs what it delivers; its signing key is made from the API key (Start-WhatsApp-Demo.ps1 makes the same one)."""
     key = hashlib.sha256(("hook:" + waha()).encode()).hexdigest()
     return hmac.new(key.encode(), body, hashlib.sha512).hexdigest()
+
+
+def window():
+    """How long after a person's last message they may be written to. The rule is Meta's; a linked account has none."""
+    return "interval '30 days'" if waha() else WINDOW
 
 
 def ready():
@@ -343,6 +363,10 @@ def clock(at, lang):
     return f"{hour}:{at:%M} {'AM' if at.hour < 12 else 'PM'}"
 
 
+def hospital_name(lang):
+    return os.environ.get("HOSPITAL_NAME_HI" if lang == "hi" else "HOSPITAL_NAME") or "the hospital"
+
+
 def when(at, lang):
     at = datetime.fromisoformat(at) if isinstance(at, str) else at
     day = f"{DAYS_HI[at.weekday()]} {at.day} {MONTHS_HI[at.month - 1]}" if lang == "hi" else f"{at:%a} {at.day} {at:%b}"
@@ -417,10 +441,14 @@ def clinic_of(db, visit):
     return row and row[0]
 
 
-def told(db, phone, visits):
-    """What this person now knows about their visits, so that the same thing is not said twice."""
-    db.execute("UPDATE whatsapp_people SET seen=%s, tries=0, told=told||%s WHERE phone=%s", (
-        Jsonb({str(v["id"]): v["starts"] for v in visits}), Jsonb({f"soon{v['id']}": v["starts"] for v in visits if soon(v)}), phone))
+def told(db, phone, visits, patient=None):
+    """What this person now knows about their visits, so that the same thing is not said twice. `patient`: one they were
+    written to about without having given the date of birth."""
+    seen, marks = Jsonb({str(v["id"]): v["starts"] for v in visits}), Jsonb({f"soon{v['id']}": v["starts"] for v in visits if soon(v)})
+    if patient is None:
+        patient = db.execute("UPDATE whatsapp_people SET seen=%s, tries=0, told=told||%s WHERE phone=%s RETURNING his_patient",
+                             (seen, marks, phone)).fetchone()[0]
+    db.execute("UPDATE whatsapp_follows SET seen=%s, tries=0, told=told||%s WHERE phone=%s AND his_patient=%s", (seen, marks, phone, patient))
 
 
 def soon(visit):
@@ -443,8 +471,17 @@ def answer(db, phone, asked, words, key):
     t = T[lang]
     if asked == "stop" or words.strip().lower() in STOP:
         db.execute("DELETE FROM whatsapp_people WHERE phone=%s", (phone,))
+        db.execute("DELETE FROM whatsapp_follows WHERE phone=%s", (phone,))
+        db.execute("INSERT INTO whatsapp_quiet(who) VALUES (%s) ON CONFLICT DO NOTHING", (limits.digest("whatsapp-quiet", phone),))
         return [text(t["stopped"])]
+    db.execute("DELETE FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", phone),))
+    if asked and asked.startswith("open:"):                 # from a message sent after a call: whose visits, and by whose leave
+        asked = "visits" if str(patient) == asked[5:] else "other"
     if asked == "other":
+        if patient and waha():                              # their news goes on
+            db.execute("""INSERT INTO whatsapp_follows(phone,his_patient,mrn,language,seen,cursor,told)
+                SELECT phone,his_patient,mrn,language,seen,cursor,told||'{"hello":"1"}' FROM whatsapp_people WHERE phone=%s
+                ON CONFLICT (phone,his_patient) DO UPDATE SET mrn=excluded.mrn, seen=excluded.seen, told=excluded.told""", (phone,))
         db.execute("DELETE FROM whatsapp_watches WHERE phone=%s", (phone,))
         db.execute("UPDATE whatsapp_people SET his_patient=NULL, mrn=NULL, seen=NULL WHERE phone=%s", (phone,))
         patient = None
@@ -460,11 +497,10 @@ def answer(db, phone, asked, words, key):
 
 def meet(db, phone, words, lang):
     t = T[lang]
-    hospital = os.environ.get("HOSPITAL_NAME_HI" if lang == "hi" else "HOSPITAL_NAME") or "the hospital"
     if not (len(phone) == 12 and phone.startswith("91")):
         return [text(t["foreign"])]
     if not re.search(r"\d", words):
-        return [text(t["hello"].format(hospital=hospital))]
+        return [text(t["hello"].format(hospital=hospital_name(lang)))]
     born = born_on(words)
     if not born:
         return [text(t["born"])]
@@ -480,7 +516,7 @@ def meet(db, phone, words, lang):
     patient, visits = found[0]["id"], upcoming(found[0]["id"])
     db.execute("UPDATE whatsapp_people SET his_patient=%s, mrn=%s, told='{}' WHERE phone=%s", (patient, mrn, phone))
     told(db, phone, visits)
-    return [text(t["found"].format(name=found[0]["first_name"])), *listed(visits, lang)]
+    return [text(t["found"].format(name=found[0]["first_name"]) + "\n\n" + t["always" if waha() else "limit"]), *listed(visits, lang)]
 
 
 def listed(visits, lang):
@@ -533,7 +569,7 @@ def act(db, phone, asked, visits, lang, key):
                 ON CONFLICT (his_appointment) DO UPDATE SET phone=excluded.phone,clinic=excluded.clinic,slot=excluded.slot,starts=excluded.starts""",
                        (visit["id"], phone, clinic, visit["slot_id"], visit["starts"],
                         [slot for slot, _ in earlier_times(db, clinic, visit["starts"])]))      # those were just shown
-        return [text(t["watching"].format(doctor=doctor, now=at))]
+        return [text(t["watching"].format(doctor=doctor, now=at)), *([] if waha() else [text(t["limit"])])]
     if what == "earlier":
         times = earlier_times(db, clinic, visit["starts"])
         if not times:
@@ -774,39 +810,144 @@ def today_news(patient, seen, visits, before, lang):
     return said, marks
 
 
-def tell_next():
-    """Look at one person who wrote in the last day, whose visits may have changed. True when there was one."""
+def confirmed_on(db, call, patient):
+    """The number the caller confirmed for this patient, if the hospital has the patient under it, or None."""
+    row = db.execute("SELECT phone,last_phone FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+    for phone in dict.fromkeys(row or ()):
+        if re.fullmatch(r"[6-9]\d{9}", phone or "") and any(
+                p["id"] == patient for p in hospital_link.read("/patients/lookup", SOURCE, phone=phone)["patients"]):
+            return "91" + phone
+    return None
+
+
+# What a call settled: visits still booked, and a visit moved or cancelled. A caller who may be somebody else gets nothing.
+SETTLED = """NOT c.identity_disputed AND (EXISTS (SELECT 1 FROM bookings b WHERE b.call_id=c.id AND b.cancelled_at IS NULL
+        AND b.his_appointment IS NOT NULL) OR EXISTS (SELECT 1 FROM hospital_sessions h WHERE h.call_id=c.id AND h.change_ref IS NOT NULL))"""
+
+
+def after_call():
+    """Take one call that has just ended and follow the visits it settled: tell_next then sends the news. True when there was one."""
+    if not waha():
+        return False
     with psycopg.connect(connect_timeout=3) as db:
-        cursor = db.execute("SELECT max(cursor) FROM hospital_link").fetchone()[0]
-        row = db.execute(f"""SELECT phone FROM whatsapp_people WHERE his_patient IS NOT NULL AND heard_at>now()-{WINDOW}
-            AND checked_at<now()-interval '15 seconds' AND (cursor IS DISTINCT FROM %s OR checked_at<now()-interval '10 minutes'
-              OR checked_at<now()-interval '45 seconds' AND EXISTS (SELECT 1 FROM jsonb_each_text(seen) v WHERE left(v.value,10)=%s))
-            ORDER BY checked_at LIMIT 1""", (cursor, now().date().isoformat())).fetchone()      # checking in is not in the change feed
+        row = db.execute(f"""SELECT c.id, CASE WHEN c.language='hi-IN' THEN 'hi' ELSE 'en' END FROM calls c
+            WHERE c.closed_at>now()-interval '10 minutes' AND {SETTLED}
+              AND NOT EXISTS (SELECT 1 FROM whatsapp_calls w WHERE w.call_id=c.id) ORDER BY c.closed_at LIMIT 1""").fetchone()
         if not row:
             return False
-        phone = row[0]
+        call, lang = row
+        settled = {}                                    # patient -> {visit: the time it had before the call, None for a new one}
+        for patient, visit in db.execute("""SELECT his_patient,his_appointment FROM bookings
+                WHERE call_id=%s AND cancelled_at IS NULL AND his_patient IS NOT NULL AND his_appointment IS NOT NULL""", (call,)).fetchall():
+            settled.setdefault(patient, {})[str(visit)] = None
+        changed = db.execute("""SELECT h.patient,h.target,s.starts FROM hospital_sessions h LEFT JOIN slots s ON s.his_id=h.original_slot
+            WHERE h.call_id=%s AND h.change_ref IS NOT NULL AND h.patient IS NOT NULL AND h.target IS NOT NULL""", (call,)).fetchone()
+        if changed:
+            patient, visit, before = changed
+            before = before.isoformat() if before else hospital_link.read(f"/appointments/{visit}/status", SOURCE)["appointment"]["starts"]
+            settled.setdefault(patient, {}).setdefault(str(visit), before)
+        for patient, visits in settled.items():
+            phone, mrn = confirmed_on(db, call, patient), account.number_of(patient)
+            if not phone or not mrn:
+                continue
+            lock(db, phone)
+            if db.execute("""SELECT 1 FROM whatsapp_quiet WHERE who=%s UNION ALL
+                    SELECT 1 FROM whatsapp_people WHERE phone=%s AND his_patient=%s UNION ALL
+                    SELECT 1 FROM whatsapp_follows WHERE phone=%s AND his_patient=%s AND mrn=%s""",
+                          (limits.digest("whatsapp-quiet", phone), phone, patient, phone, patient, mrn)).fetchone():
+                continue                                # wants none, or already hears about this patient
+            if not (limits.hit(db, limits.digest("whatsapp-call", phone), CALLS_A_DAY, 86400) and limits.hit(db, "whatsapp-calls", FIRSTS_A_DAY, 86400)):
+                logging.warning("Too many calls started WhatsApp messages today")
+                continue
+            # Everything else they have booked is old news.
+            seen = {str(v["id"]): v["starts"] for v in upcoming(patient) if str(v["id"]) not in visits}
+            seen |= {visit: before for visit, before in visits.items() if before}
+            db.execute("""INSERT INTO whatsapp_follows(phone,his_patient,mrn,language,seen) VALUES (%s,%s,%s,%s,%s)
+                ON CONFLICT (phone,his_patient) DO UPDATE SET mrn=excluded.mrn, language=excluded.language, seen=excluded.seen,
+                    told='{}', tries=0, checked_at='-infinity', created_at=now()""", (phone, patient, mrn, lang, Jsonb(seen)))
+        db.execute("INSERT INTO whatsapp_calls(call_id) VALUES (%s) ON CONFLICT DO NOTHING", (call,))
+    return True
+
+
+def coming(db, call):
+    """For the caller's own page: the last two digits of the number the news of this call is going to, or None."""
+    if not waha() or not ready() or not known["number"]:
+        return None
+    row = db.execute(f"""SELECT h.phone FROM calls c JOIN hospital_sessions h ON h.call_id=c.id
+        WHERE c.id=%s AND h.phone ~ '^[6-9][0-9]{{9}}$' AND {SETTLED}""", (call,)).fetchone()
+    quiet = row and db.execute("SELECT 1 FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", "91" + row[0]),)).fetchone()
+    return row[0][-2:] if row and not quiet else None
+
+
+def on_whatsapp(phone):
+    """False only when WhatsApp says there is nobody at this number."""
+    answer = ask("GET", "contacts/check-exists", params={"phone": phone, "session": "default"})
+    return answer.status_code != 200 or answer.json().get("numberExists") is not False
+
+
+def outward(news, patient, name, lang, first):
+    """The same news for somebody who has not given the date of birth: whose visit it is, and one way in, which asks for it."""
+    t, said = T[lang], []
+    for one in news:
+        body = one["interactive"]["body"]["text"] if one.get("interactive") else one["text"]["body"]
+        head, _, rest = body.partition("\n\n")
+        said.append(buttons(f"{head}\n\n👤 {t['for'].format(name=name)}\n{rest}", (f"open:{patient}", t["b_open"]), ("stop", t["stop"])))
+    return [text(t["called"].format(hospital=hospital_name(lang))), *said, text(t["stranger"])] if first else said
+
+
+def tell_next():
+    """Look at one person whose visits may have changed. True when there was one. Nothing is said while that patient is still
+    on a call: what the call settles is told once, when it is over."""
+    with psycopg.connect(connect_timeout=3) as db:
+        cursor = db.execute("SELECT max(cursor) FROM hospital_link").fetchone()[0]
+        row = db.execute(f"""SELECT phone,his_patient,outside FROM (
+              SELECT phone,his_patient,checked_at,cursor,seen,false AS outside FROM whatsapp_people
+                WHERE his_patient IS NOT NULL AND heard_at>now()-{window()}
+              UNION ALL SELECT phone,his_patient,checked_at,cursor,seen,true FROM whatsapp_follows f WHERE %s
+                AND NOT EXISTS (SELECT 1 FROM whatsapp_people p WHERE p.phone=f.phone AND p.his_patient=f.his_patient)) w
+            WHERE checked_at<now()-interval '15 seconds' AND (cursor IS DISTINCT FROM %s OR checked_at<now()-interval '10 minutes'
+              OR checked_at<now()-interval '45 seconds' AND EXISTS (SELECT 1 FROM jsonb_each_text(seen) v WHERE left(v.value,10)=%s))
+            AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.closed_at IS NULL AND call_live(c) AND (c.his_patient=w.his_patient
+              OR EXISTS (SELECT 1 FROM bookings b WHERE b.call_id=c.id AND b.his_patient=w.his_patient)))
+            ORDER BY checked_at LIMIT 1""", (bool(waha()), cursor, now().date().isoformat())).fetchone()      # checking in is not in the change feed
+        if not row:
+            return False
+        phone, patient, outside = row
         lock(db, phone)
-        db.execute("UPDATE whatsapp_people SET checked_at=now() WHERE phone=%s", (phone,))
-        row = db.execute("SELECT his_patient,mrn,language,seen,tries,told FROM whatsapp_people WHERE phone=%s", (phone,)).fetchone()
-        if not row or not row[0]:
+        table = "whatsapp_follows" if outside else "whatsapp_people"
+        row = db.execute(f"""UPDATE {table} SET checked_at=now() WHERE phone=%s AND his_patient=%s
+            RETURNING mrn,language,seen,tries,told""", (phone, patient)).fetchone()
+        if not row:
             return True
-        patient, mrn, lang, seen, tries, before = row
+        mrn, lang, seen, tries, before = row
+        first = outside and "hello" not in before
         try:
-            if account.number_of(patient) != mrn:
+            found = hospital_link.read("/patients/names", SOURCE, ids=str(patient))
+            if not found or found[0]["mrn"] != mrn:
                 return True
             visits = upcoming(patient)
-            news = differences(seen, visits, now(), lang) if seen is not None else []
-            today, marks = today_news(patient, seen or {}, visits, before, lang)
+            shown = [{**v, "department": None, "department_hi": None} for v in visits] if outside else visits
+            news = differences(seen, shown, now(), lang) if seen is not None else []
+            today, marks = today_news(patient, seen or {}, shown, before, lang)
             news += today
         except (hospital_link.Refused, hospital_link.Unreachable, hospital_link.Disabled):
             return True                                 # asked again in a little while
+        if outside and news:
+            try:
+                if first and not on_whatsapp(phone):
+                    db.execute("DELETE FROM whatsapp_follows WHERE phone=%s AND his_patient=%s", (phone, patient))
+                    return True
+            except (httpx.HTTPError, ValueError):
+                pass                                    # sending finds out
+            news, marks = outward(news, patient, found[0]["name"].split(" ")[0], lang, first), {**marks, "hello": "1"}
+            db.execute("INSERT INTO whatsapp_people(phone,language) VALUES (%s,%s) ON CONFLICT DO NOTHING", (phone, lang))    # so that a reply is heard
         news = numbered(db, phone, news, lang, fresh=False) if news else news
         taken = all([send(phone, one) for one in news])
         if taken or tries >= 2:
-            told(db, phone, visits)
-            db.execute("UPDATE whatsapp_people SET cursor=%s, told=told||%s WHERE phone=%s", (cursor, Jsonb(marks), phone))
+            told(db, phone, visits, patient if outside else None)
+            db.execute(f"UPDATE {table} SET cursor=%s, told=told||%s WHERE phone=%s AND his_patient=%s", (cursor, Jsonb(marks), phone, patient))
         else:
-            db.execute("UPDATE whatsapp_people SET tries=tries+1 WHERE phone=%s", (phone,))
+            db.execute(f"UPDATE {table} SET tries=tries+1 WHERE phone=%s AND his_patient=%s", (phone, patient))
     return True
 
 
@@ -815,7 +956,7 @@ def offer_next():
     with psycopg.connect(connect_timeout=3) as db:
         db.execute("DELETE FROM whatsapp_watches WHERE starts<%s", (now(),))
         waiting = db.execute(f"""SELECT w.his_appointment,w.phone,w.clinic,w.slot,w.starts,w.offered,p.language,p.his_patient FROM whatsapp_watches w
-            JOIN whatsapp_people p USING(phone) WHERE p.heard_at>now()-{WINDOW} AND p.his_patient IS NOT NULL ORDER BY w.created_at""").fetchall()
+            JOIN whatsapp_people p USING(phone) WHERE p.heard_at>now()-{window()} AND p.his_patient IS NOT NULL ORDER BY w.created_at""").fetchall()
     said = 0
     for appointment, phone, clinic, slot, starts, offered, lang, patient in waiting:
         with psycopg.connect(connect_timeout=3) as db:
@@ -845,7 +986,7 @@ async def worker():
     while True:
         busy = False
         try:
-            busy = await asyncio.to_thread(tell_next)
+            busy = await asyncio.to_thread(after_call) or await asyncio.to_thread(tell_next)
             if not busy:
                 await asyncio.to_thread(offer_next)
             leader.passed(worker)

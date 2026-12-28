@@ -898,5 +898,15 @@ CREATE TABLE IF NOT EXISTS whatsapp_watches (
     clinic text NOT NULL, slot bigint NOT NULL, starts timestamp NOT NULL, offered bigint[] NOT NULL DEFAULT '{}',
     created_at timestamptz NOT NULL DEFAULT now()
 );
+-- Patients a phone hears about because of a call, without having given the date of birth (whatsapp.py, after_call): the
+-- number was confirmed on the call and is the hospital's own for that patient. Linked account (WAHA) only.
+CREATE TABLE IF NOT EXISTS whatsapp_follows (
+    phone text NOT NULL, his_patient bigint NOT NULL, mrn text NOT NULL, language text NOT NULL DEFAULT 'en',
+    seen jsonb, cursor bigint, tries int NOT NULL DEFAULT 0, told jsonb NOT NULL DEFAULT '{}',
+    checked_at timestamptz NOT NULL DEFAULT '-infinity', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (phone, his_patient)
+);
+-- Calls already looked at for that, and numbers that sent STOP (a digest, never the number).
+CREATE TABLE IF NOT EXISTS whatsapp_calls (call_id uuid PRIMARY KEY REFERENCES calls ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS whatsapp_quiet (who text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
 -- Messages already taken in: WhatsApp delivers one again when an answer is slow. The id only, never the words.
 CREATE TABLE IF NOT EXISTS whatsapp_inbox (id text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
