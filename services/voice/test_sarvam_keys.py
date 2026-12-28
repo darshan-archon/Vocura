@@ -59,6 +59,15 @@ class KeyOrderTests(unittest.TestCase):
         self.assertNotIn("sk_secret_value", written)
         self.assertEqual(list(json.loads(written)), [sarvam_keys.tag("sk_secret_value")])
 
+    def test_calls_that_start_together_do_not_lose_each_others_notes(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "notes.json"
+            keys = [f"key-{n}" for n in range(60)]
+            with ThreadPoolExecutor(12) as calls:
+                list(calls.map(lambda key: sarvam_keys.note(key, False, path), keys))
+            self.assertEqual(set(sarvam_keys.failures(path)), {sarvam_keys.tag(key) for key in keys})
+
     def test_an_unreadable_note_changes_nothing(self):
         self.notes.write_text("not json")
         self.assertEqual(sarvam_keys.in_order(["a", "b"], self.notes), ["a", "b"])

@@ -9,7 +9,13 @@ import hashlib
 import json
 import os
 import time
+from contextlib import contextmanager
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:         # Windows: one developer at a time
+    fcntl = None
 
 KEY_NAMES = ("SARVAM_API_KEY", "SARVAM_API_KEY_2", "SARVAM_API_KEY_3", "SARVAM_API_KEY_4", "SARVAM_API_KEY_5")
 NOTES = Path(os.environ.get("SARVAM_KEY_NOTES") or "/tmp/sarvam-key-failures.json")
@@ -63,16 +69,26 @@ def rested(keys, path=None, now=time.time):
     return [key for key in keys if now() - seen.get(tag(key), 0) > RESTED] or list(keys)
 
 
+@contextmanager
+def alone(path):
+    """Every call has a process of its own, and calls that start together find the same empty keys together."""
+    with open(path.with_name(path.name + ".lock"), "w") as held:
+        if fcntl:
+            fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+
+
 def note(key, available, path=None, now=time.time):
     path = Path(path or NOTES)
-    seen = failures(path)
-    if available:
-        seen.pop(tag(key), None)
-    else:
-        seen[tag(key)] = now()
-    spare = path.with_name(path.name + ".new")
     try:
-        spare.write_text(json.dumps(seen))
-        os.replace(spare, path)
+        with alone(path):
+            seen = failures(path)
+            if available:
+                seen.pop(tag(key), None)
+            else:
+                seen[tag(key)] = now()
+            spare = path.with_name(path.name + ".new")
+            spare.write_text(json.dumps(seen))
+            os.replace(spare, path)
     except OSError:
         pass  # only an ordering hint: a call never fails because the note could not be written

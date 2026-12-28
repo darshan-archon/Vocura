@@ -6,7 +6,7 @@ What was asked: if many people ring together, is everyone served, does it slow d
 
 `tests/together.py` sends a crowd of invented callers, all at once, each making a whole booking with the same doctor. One more
 caller reports an emergency three seconds in. It ran on a throwaway stack with the real local model (`qwen2.5:3b`, one laptop).
-The callers typed; this does not measure many spoken or phone calls at once.
+The callers typed; spoken calls are measured below.
 
 **Plain requests** ("I want to book with Dr Rao"):
 
@@ -46,6 +46,22 @@ How it holds together:
 
 The limit is the model: this laptop answers about 1.5 short questions a second. A second model server on the same laptop gave
 nothing (1.0 to 1.3 a second together). To grow, put the model on a machine with a proper graphics card and raise the lines.
+
+### Spoken calls at the same moment (29 December 2026)
+
+`tests/load/spoken_callers.py`: computer voices speak English to the real recogniser, model and voice (Sarvam), on a throwaway
+stack with 6 lines. Every caller makes a whole booking with the same doctor. Times run from the end of the caller's sentence to the
+first sound of the reply. One run each, on one laptop, through a local LiveKit server.
+
+| Callers at once | Booked | Same time given twice | Reply, middle / slowest | Notes |
+|---|---|---|---|---|
+| 1 | 1 | 0 | 1.7 s / 3.2 s | |
+| 6, before | 5 | not checked | 2.4 s / 5.3 s | empty speech keys were tried first; the sixth caller had no warm voice process; one booking was lost to a misheard name and to the test answering "One moment." |
+| 9 and an emergency, after | 9 | 0 | 1.5 s / 3.7 s | 3 waited in line, 101 to 104 s; the emergency had a line in 3.5 s while all 6 were busy |
+
+What changed: notes about speech keys that ran out of credit now survive a restart and are written by one call at a time, and
+`VOCURA_VOICE_IDLE=6` keeps a voice process ready for every line. Not measured: phone (Exotel) calls together, Hindi crowds, noisy lines,
+LiveKit Cloud with a crowd.
 
 Run it again: see the top of `tests/together.py`. It refuses to run on anything but a throwaway stack.
 

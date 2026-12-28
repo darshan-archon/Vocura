@@ -19,6 +19,8 @@ from livekit import rtc
 
 
 class Caller:
+    line_limit = 95         # seconds to wait in line
+
     def __init__(self, client, language):
         self.client = client
         self.language = language
@@ -52,7 +54,7 @@ class Caller:
             # Preserve the original close secret so finally: close() can also
             # clean up a test caller whose admission expires.
             self.call = admission["call"]
-            async with asyncio.timeout(95):
+            async with asyncio.timeout(self.line_limit):
                 while not admission.get("token"):
                     await asyncio.sleep(2)
                     result = await self.client.post(f"/api/calls/{self.call}/wait",

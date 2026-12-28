@@ -224,6 +224,8 @@ services:
       VOCURA_HYBRID_AUTO_EN: ${VOCURA_HYBRID_AUTO_EN:-0}
       VOCURA_FREE_STT_SECONDS: ${VOCURA_FREE_STT_SECONDS:-0}
       VOCURA_FREE_STT_DB: /speech-budget/usage.sqlite3
+      # Which keys are out of credit (a short hash of each and the time), kept through a restart.
+      SARVAM_KEY_NOTES: /speech-budget/key-failures.json
       VOCURA_VOICE_IDLE: ${VOCURA_VOICE_IDLE:-1}
       V2S_PLAYBACK: ${V2S_PLAYBACK:-phrases}
       V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
