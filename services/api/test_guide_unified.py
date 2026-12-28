@@ -1,4 +1,5 @@
 """The everyday questions of test_services_guide.py, asked of the engine that answers calls."""
+from speech_rules import surface
 from test_hospital_link import ConnectedCase
 from test_services_guide import ASKED, PASSAGE
 
@@ -32,6 +33,25 @@ class GuideOnACall(ConnectedCase):
             reply = self.turn(questions[1])
             if PASSAGE["hi", key] not in reply and PASSAGE["en", key] not in reply:
                 found.append((questions[1], reply))
+        self.assertEqual(found, [])
+
+    def test_every_topic_in_hindi_as_the_recognizer_writes_it(self):
+        """English words in English letters: "blood bank कहाँ है?"."""
+        from dialogue_tools import LOAN
+        back = {}
+        for english, hindi in LOAN.items():
+            back.setdefault(surface(hindi), english)
+        back |= {"वाई फ़ाई": "wifi", "सर्टिफिकेट": "certificate", "अपॉइंटमेंट": "appointment", "कमरा": "room"}
+        found = []
+        for number, (key, questions) in enumerate(ASKED.items()):
+            if number % 8 == 0:
+                self.new_call("hi-IN", patient=False)
+            text = " " + surface(questions[2]) + " "
+            for hindi, english in back.items():
+                text = text.replace(f" {hindi} ", f" {english} ")
+            reply = self.turn(text.strip() + "?")
+            if PASSAGE["hi", key] not in reply and PASSAGE["en", key] not in reply:
+                found.append((text, reply))
         self.assertEqual(found, [])
 
     def test_a_question_in_the_middle_of_an_offer_books_nothing(self):

@@ -326,7 +326,7 @@ def only_agrees(text):
 COUNTS = {"two": 2, "2": 2, "do": 2, "दो": 2, "three": 3, "3": 3, "teen": 3, "तीन": 3, "four": 4, "4": 4, "char": 4, "chaar": 4,
           "चार": 4, "five": 5, "5": 5, "paanch": 5, "पाँच": 5, "पांच": 5}
 # "the last two digits", "आखिरी दो अंक": how many digits follow, not one of the digits
-TAIL_COUNT = re.compile(rf"(?:\blast|\baa?khi?r(?:i|ee)?|आ(?:ख़?|ख़)िरी|लास्ट|\bends? (?:in|with)) ({'|'.join(COUNTS)}) "
+TAIL_COUNT = re.compile(rf"(?:\blast|\baa?khi?r(?:i|ee)?|आ(?:ख़?|ख़)ि?री|लास्ट|\bends? (?:in|with)) ({'|'.join(COUNTS)}) "
                         r"(?:digits?|numbers?|ank|अंक|नंबर|डिजिट)(?!\w)", re.I)
 
 
@@ -344,7 +344,7 @@ def fix_number(text, phone):
     said = spoken_digits(text)
     if len(said) == 10 and said[0] in "6789":
         return said
-    if not ELSEWHERE.search(text) and re.search(r"\b(?:last|end|ends|ending|end's|aa?khi?r(?:i|ee)?)\b|आ(?:ख़?|ख़)िर|लास्ट", text, re.I) and phone and 1 <= len(said) <= 9:
+    if not ELSEWHERE.search(text) and re.search(r"\b(?:last|end|ends|ending|end's|aa?khi?r(?:i|ee)?)\b|आ(?:ख़?|ख़)ि?र|लास्ट", text, re.I) and phone and 1 <= len(said) <= 9:
         tail = re.split(r"\b(?:not|instead of)\b|नहीं", LEADING_NO.sub("", text), flags=re.I)[0]
         if UNSURE.search(tail):
             return None                         # "3 or 4, maybe"
@@ -1363,13 +1363,13 @@ THE_FIRST = re.compile(r"(?:(?:yes|yeah|ok|okay|sure|alright|fine|great|haan|ha|
 
 WHICH_ONE = re.compile(r"(?:(?:yes|yeah|ok|okay|sure|alright|haan|ha|ji|हाँ|हां|जी|ठीक है|no|nahi|नहीं) )*(?:(?:i'll take|i will take|let's do|"
                        r"book|take|let's go with|go with|i'd like|i want|what about|how about|actually) )?(?:the )?"
-                       r"(?:(?P<second>second|middle|2nd|doosra|dusra|दूसरा|बीच वाला)|(?P<third>third|3rd|teesra|tisra|तीसरा)|(?P<last>last|aakhri|akhri|आखिरी|आख़िरी))"
+                       r"(?:(?P<second>second|middle|2nd|doosra|dusra|दूसरा|बीच वाला)|(?P<third>third|3rd|teesra|tisra|तीसरा)|(?P<last>last|aakhri|akhri|आखिरी|आखरी|आख़िरी))"
                        r"(?: (?:one|slot|time|option|wala|वाला))?"
                        r"(?: (?:please|is fine|is good|works|works for me|sounds good|theek hai|kar do|kar dijiye|ठीक है|कर दीजिए|कर दो|चलेगा))*", re.I)
 
 
 ORDINALS = {word: at for at, group in ((0, "first 1st pehla pehle pahla पहला पहले पहली"), (1, "second 2nd doosra dusra doosre दूसरा दूसरे दूसरी"),
-                                        (2, "third 3rd teesra tisra तीसरा तीसरे तीसरी"), (-1, "last aakhri akhri आखिरी आख़िरी"))
+                                        (2, "third 3rd teesra tisra तीसरा तीसरे तीसरी"), (-1, "last aakhri akhri आखिरी आखरी आख़िरी"))
             for word in group.split()}
 WITH_A_CHOICE = ONLY_YES | frozenset("""a one ones option slot time i i'll i'd will want like let's give me with wala wale wali samay de dena chahiye chaiye karna karwa hi to
 वाला वाले वाली समय टाइम स्लॉट ऑप्शन दे देना दीजिएगा दीजिये चाहिए करना करवा करवाना रख रखें लीजिए ही तो मुझे मैं प्लीज़ प्लीज""".split())

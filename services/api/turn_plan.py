@@ -873,7 +873,7 @@ def as_heard(text):
     """Undo what the recogniser does to Hindi spelling: a vowel sign written twice, and the many ways it writes
     "appointment"."""
     text = re.sub(r"([\u093e-\u094c\u0902])\1+", r"\1", text)
-    return re.sub(rf"(?<!\S){natural.SPOKEN_APPOINTMENT}(?!\S)", "अपॉइंटमेंट", text)
+    return re.sub(rf"(?<!\S){natural.SPOKEN_APPOINTMENT}(?!\S)", "अपॉइंटमेंट", tools.one_script(text))
 
 
 OPENING_NOW = re.compile(r"\b(?:free|available|availability|slots?|times?|earliest|next|soonest|khali|khaali)\b|खाली|उपलब्ध|समय")

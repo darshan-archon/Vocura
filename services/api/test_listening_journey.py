@@ -158,6 +158,25 @@ class WrongModel(ConnectedCase):
                 self.turn(text.format(first=as_tapped(choices[0], "en-IN"), other=as_tapped(choices[-1], "en-IN")))
                 self.assertEqual(self.db.execute("SELECT offered FROM calls WHERE id=%s", (self.call,)).fetchone()[0], choices[0] if stands else None)
 
+    def test_a_spoken_correction_and_a_new_patient(self):
+        """The words exactly as the recogniser wrote them on a real call."""
+        for language, wrong, new, right in (("en-IN", "No, the last two digits are 54.", "Yes, new patient.", "date of birth"),
+                                            ("hi-IN", "नहीं। आखरी 2 अंक 54 हैं।", "हाँ, नया मरीज़।", "date of birth")):
+            with self.subTest(language=language):
+                self.nobody_else_is_choosing()
+                self.new_call(language, patient=False)
+                self.turn("book an eye clinic appointment")
+                self.hears("no")
+                start = "98" + str(uuid4().int)[:6]
+                self.turn(start + "45")
+                self.turn(wrong)
+                self.assertEqual(self.stage()[1], start + "54")
+                self.turn("yes")
+                self.turn("12 May 1990")
+                self.assertEqual(self.stage()[0], "dob")
+                self.turn(new)
+                self.assertIn(self.stage()[0], ("name", "new_dob"))
+
     def test_two_questions_about_the_hospital_are_both_answered(self):
         """In the middle of a booking, whatever the model calls it, and in either order."""
         pairs = (("how long does a discharge take and what is the consultation fee?", ("500", "three hours")),

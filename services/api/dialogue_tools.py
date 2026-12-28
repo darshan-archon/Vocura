@@ -419,7 +419,31 @@ RELATED_TO_LAST = re.compile(
 BRINGS = {"lost_property", "refunds", "admission", "government_schemes", "records_copy", "vaccination", "duplicate_receipt", "attendant_stay", "medicine_refill"}
 
 
+# The recogniser writes the English words of a Hindi sentence in English letters: "discharge में कितना समय लगता है?".
+LOAN = dict(zip("""wifi wi-fi help desk bag phone mobile charge charging lab laboratory sample ultrasound x-ray xray sonography blood bank health
+checkup check-up full body package private room general ward discharge refund receipt bill duplicate copy card medical record records
+certificate fitness online video consult consultation appointment late miss token queue report file photo photos refill locker lift
+wheelchair parking canteen pharmacy counter attendant internet cigarette opd photography vaccination admission fee fees""".split(),
+"""वाईफाई वाईफाई हेल्प डेस्क बैग फ़ोन मोबाइल चार्ज चार्जिंग लैब लैब सैंपल अल्ट्रासाउंड एक्स-रे एक्स-रे सोनोग्राफी ब्लड बैंक हेल्थ
+चेकअप चेकअप फुल बॉडी पैकेज प्राइवेट रूम जनरल वार्ड डिस्चार्ज रिफंड रसीद बिल डुप्लीकेट कॉपी कार्ड मेडिकल रिकॉर्ड रिकॉर्ड
+सर्टिफिकेट फिटनेस ऑनलाइन वीडियो कंसल्ट कंसल्टेशन अपॉइंटमेंट लेट मिस टोकन लाइन रिपोर्ट फाइल फोटो फोटो रिफिल लॉकर लिफ्ट
+व्हीलचेयर पार्किंग कैंटीन फार्मेसी काउंटर अटेंडेंट इंटरनेट सिगरेट ओपीडी फोटो टीकाकरण भर्ती फीस फीस""".split(), strict=True))
+LOANED = re.compile(r"(?<![\w-])(?:" + "|".join(sorted(map(re.escape, LOAN), key=len, reverse=True)) + r")(?![\w-])", re.I)
+
+
+def one_script(text):
+    """`text` with its English words in Hindi letters, when that names a topic of the guide that is missed as written."""
+    if not re.search("[\u0900-\u097f]", text) or not LOANED.search(text):
+        return text
+    hindi = LOANED.sub(lambda m: LOAN[m[0].lower()], text)
+    return hindi if set(topics_in(hindi)) - set(topics_in(text)) else text
+
+
 def mentions(raw):
+    return topics_in(one_script(raw))
+
+
+def topics_in(raw):
     raw = surface(raw)
     # Don't allow a discarded topic to override the replacement. Safety
     # screening always sees both clauses and remains independent.
@@ -744,10 +768,10 @@ REFERENCE = re.compile(
     r"(?:(?:sorry|please|and|actually|i meant|you missed|you didn t answer|you didn't answer|"
     r"(?:can|could) you (?:tell me|say|repeat)|that|"
     r"what about|tell me about|can you repeat|repeat|just|only|the|your|could you repeat) )*"
-    r"(first|second|third|last|other|पहला|दूसरा|आखिरी)(?: (?:one|answer|part|thing|question))?(?: again)?"
+    r"(first|second|third|last|other|पहला|दूसरा|आखिरी|आखरी)(?: (?:one|answer|part|thing|question))?(?: again)?"
     r"(?: please)?")
 POSITION = {"first": 0, "second": 1, "third": 2, "last": -1, "other": 1,
-            "पहला": 0, "दूसरा": 1, "आखिरी": -1}
+            "पहला": 0, "दूसरा": 1, "आखिरी": -1, "आखरी": -1}
 
 
 def reference(db, turn, raw, language, mode):

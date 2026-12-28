@@ -7,6 +7,7 @@ from unittest.mock import patch
 import httpx
 
 import dialogue_tools
+import hospital_desk
 import main
 import model_gate
 from test_hospital_link import ConnectedCase, SERVICE
@@ -60,6 +61,17 @@ class GuideWording(unittest.TestCase):
                              ("can we get our child vaccinated", {"vaccination"})):
             with self.subTest(text=text):
                 self.assertEqual(set(dialogue_tools.mentions(text)), topics)
+
+    def test_two_questions_in_mixed_letters(self):
+        self.assertEqual(set(dialogue_tools.mentions("discharge में कितना समय लगता है और fees कितनी है?")), {"discharge", "consultation_fee"})
+
+    def test_yes_and_new_patient_is_one_answer(self):
+        for text in ("yes, new patient", "yes new patient please", "yes, i am a new patient", "जी हाँ, नया मरीज़", "हाँ, मैं नया patient हूँ", "नए मरीज़ हैं"):
+            with self.subTest(text=text):
+                self.assertTrue(hospital_desk.NEW_REQUEST.fullmatch(text))
+        for text in ("yes new patient with chest pain", "no, not a new patient", "yes, my new patient is bleeding"):
+            with self.subTest(text=text):
+                self.assertFalse(hospital_desk.NEW_REQUEST.fullmatch(text))
 
     def test_an_illness_is_not_a_topic(self):
         for text in ("how long does the discharge from my ear last", "how long will this discharge continue", "do you have a vaccine reaction ward"):

@@ -67,11 +67,12 @@ NO_MATCH = "I could not match that number and date of birth. "
 NEW_OR_NOT = NO_MATCH + "Is the patient new to the hospital?"
 OTHER_PHONE = NO_MATCH + "It may be under another mobile number, or you can say staff. " + ASK_PHONE_AGAIN
 TRIES = 3           # dates of birth that match nobody, on one call
-NEW_REQUEST = re.compile(
-    r"(?:(?:i am|i'm) (?:a )?)?(?:new patient|not registered|unregistered)|register me|"
-    r"(?:main |mai )?(?:naya|nayi|new) patient(?: hu| hoon)?|"
-    r"(?:mera )?registration (?:nahi|nahin) (?:hai|hua)|(?:मैं )?(?:नया|नई) (?:पेशेंट|मरीज)(?: हूँ| हूं)?|"
-    r"(?:मेरा )?(?:रजिस्ट्रेशन|पंजीकरण) नहीं (?:है|हुआ)"
+NEW_REQUEST = re.compile(       # with or without a yes before it: "Is the patient new?" "Yes, new patient."
+    r"(?:(?:yes|yeah|yep|haan|han|haa|ji|हाँ|हां|जी)[ ,।]+){0,3}(?:"
+    r"(?:(?:i am|i'm) (?:a )?|a )?(?:new patient|not registered|unregistered)|register me|"
+    r"(?:main |mai )?(?:naya|nayi|new) patient(?: hu| hoon| hai)?|"
+    r"(?:mera )?registration (?:nahi|nahin) (?:hai|hua)|(?:मैं )?(?:नया|नई|नए|new) (?:पेशेंट|मरीज़?|patient)(?: हूँ| हूं| है| हैं)?|"
+    r"(?:मेरा )?(?:रजिस्ट्रेशन|पंजीकरण|registration) नहीं (?:है|हुआ))(?:[ ,]+(?:please|ji|जी))?"
 )
 NO_PHONE = re.compile(
     r"(?:(?:i )?(?:don't have|do not have|have no) (?:a )?|no )(?:mobile|phone)(?: number)?|"
@@ -1469,7 +1470,7 @@ STAGE = {"cancel": "cancel", "reschedule": "move"}
 PLACES = ("first", "second", "third", "fourth")
 PLACE = {word: at for at, group in enumerate(("first 1st pehla pahla pehli पहला पहली पहले", "second 2nd doosra dusra doosri dusri दूसरा दूसरी दूसरे",
                                               "third 3rd teesra tisra teesri तीसरा तीसरी तीसरे", "fourth 4th chautha चौथा चौथी"))
-         for word in group.split()} | dict.fromkeys("last aakhri akhri आखिरी आख़िरी".split(), -1)
+         for word in group.split()} | dict.fromkeys("last aakhri akhri आखिरी आखरी आख़िरी".split(), -1)
 EVERY = frozenset("both all every each dono donon sab sabhi saare दोनों दोनो सब सभी सारे".split())
 NONE_OF_THEM = frozenset("keep leave none neither nothing nevermind rehne रहने छोड़".split())
 

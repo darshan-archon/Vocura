@@ -45,6 +45,9 @@ Nothing here is a claim of clinical or production readiness.
 - A request too long for the model's window is refused instead of being cut silently before the safety check.
 - A model answer kept in memory was not separated by model when the planner uses a model of its own.
 - "Are you still there?" is judged by the order of events, not by two clocks.
+- "Yes, new patient" as one answer was not taken as the start of a registration.
+- The recogniser writes "last" in Hindi in two spellings; only one was understood.
+- English words written in English letters inside a Hindi sentence did not reach the hospital guide.
 
 ## If you work on this next
 

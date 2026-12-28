@@ -242,7 +242,7 @@ class CorrectionTests(unittest.TestCase):
         self.assertEqual(fix("it ends in 88", "9876543210"), "9876543288")
         self.assertEqual(fix("the last two digits are eight eight", "9876543210"), "9876543288")
         for words in ("the last two digits are eight eight", "aakhri do digit 88 hai", "आखिरी दो अंक आठ आठ हैं",
-                      "नहीं, आखिरी दो अंक 88 हैं", "nahi, last two digits 88"):
+                      "नहीं, आखिरी दो अंक 88 हैं", "नहीं। आखरी 2 अंक 88 हैं।", "आख़िरी 2 अंक 88 हैं", "nahi, last two digits 88"):
             self.assertEqual(fix(words, "9876549876"), "9876549888", words)     # "two" is a count, not a digit of the number
         for words in ("the last digit is wrong", "i came last year with 3 people", "the last time was 5", "it is 3", "nope",
                       "the last two digits are 5", "last digit is 3 or 4 maybe"):
