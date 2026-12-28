@@ -79,6 +79,7 @@ export default function Live({desk, checkins, checkinsKnown, refreshCheckins, ur
     <header className="home-hero">
       <div className="hero-say"><h1>{hello()}, {personName(user.username)}</h1><p className="lede">{sentence}</p>
         {urgent && (urgent === hiddenUrgent || urgentCount > 1) && <button className="btn danger" onClick={showUrgent}><Icon name="alert"/>{some(urgentCount, 'urgent caller')}: show</button>}</div>
+      <section className="hero-day" aria-label="Today so far"><Glance calls={phone.data?.today ?? null} book={today.data}/></section>
       {line.data?.lines ? <Lines line={line.data}/> : null}
     </header>
 
@@ -109,8 +110,6 @@ export default function Live({desk, checkins, checkinsKnown, refreshCheckins, ur
         {!showsTodo && !back.error && <p className="quiet-line" role="status"><Icon name={sure ? 'check' : 'refresh'}/>{sure ? 'Nothing left to do.' : 'Checking…'}</p>}
       </Lane>
     </div>
-
-    <section aria-label="Today so far"><Glance calls={phone.data?.today ?? null} book={today.data}/></section>
 
     {connected ? <Doctors today={today.data} tomorrow={next.data} error={today.error} desk={desk}/>
       : <section className="panel" aria-labelledby="board-title"><header className="panel-head"><h2 id="board-title">Next appointments</h2></header><LocalNext/></section>}
@@ -147,15 +146,14 @@ type History = {calls: CallItem[], today: Totals | null}
 // The day in four numbers; each one opens the page behind it.
 function Glance({calls, book}: {calls: Totals | null, book: DayBook | null}) {
   const day = counts(book)
-  const items: [string, IconName, string, number | null, string, string][] = [
-    ['calls', 'phone', 'blue', calls && calls.calls, calls?.calls === 1 ? 'call today' : 'calls today', calls ? calls.toStaff + ' passed to a person' : ''],
-    ['calls', 'cal', 'green', calls && calls.booked, calls?.booked === 1 ? 'visit booked' : 'visits booked', 'by phone, today'],
-    ...(book ? [['appointments', 'people', 'plum', day.booked, day.booked === 1 ? 'patient today' : 'patients today', day.seen + ' seen, ' + day.arrived + ' waiting'],
-      ['appointments', 'clock', 'amber', day.open, day.open === 1 ? 'free time left' : 'free times left', 'any doctor, today']] as [string, IconName, string, number, string, string][] : []),
+  const items: [string, IconName, number | null, string, string][] = [
+    ['calls', 'phone', calls && calls.calls, calls?.calls === 1 ? 'call today' : 'calls today', calls ? calls.toStaff + ' passed to staff' : ''],
+    ['calls', 'cal', calls && calls.booked, calls?.booked === 1 ? 'visit booked' : 'visits booked', 'by phone, today'],
+    ...(book ? [['appointments', 'people', day.booked, day.booked === 1 ? 'patient today' : 'patients today', day.seen + ' seen, ' + day.arrived + ' waiting'],
+      ['appointments', 'clock', day.open, day.open === 1 ? 'free time left' : 'free times left', 'any doctor, today']] as [string, IconName, number, string, string][] : []),
   ]
-  return <ul className="glance">{items.map(([to, icon, tone, n, label, more]) => <li key={label}><a href={'#' + to} className={'g-' + tone}>
-    <span className="glance-icon" aria-hidden="true"><Icon name={icon}/></span>
-    <span><b className="num">{n ?? '–'}</b><span>{label}</span>{more && <small>{more}</small>}</span></a></li>)}</ul>
+  return <ul className="glance">{items.map(([to, icon, n, label, more]) => <li key={label}><a href={'#' + to}>
+    <Icon name={icon}/><b className="num">{n ?? '–'}</b><span>{label}</span>{more && <small>{more}</small>}</a></li>)}</ul>
 }
 
 // What each caller wanted and what came of it, in one line. The conversation is one click away.

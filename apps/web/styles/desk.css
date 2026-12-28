@@ -1,13 +1,15 @@
 /* The desk's pages, in the order of the links on the left. */
 
 /* ---------- home ---------- */
-.home-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px 40px; padding: 30px 34px; border-radius: 26px; color: #fff; position: relative; overflow: hidden;
+.home-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 18px 34px; padding: 24px 28px; border-radius: 26px; color: #fff; position: relative; overflow: hidden;
   background: radial-gradient(120% 160% at 100% 0%, #4f76f2 0%, transparent 52%), linear-gradient(115deg, var(--brand) 20%, var(--brand-hover)); box-shadow: 0 18px 40px -22px #2141b8cc; }
-.home-hero h1 { font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem); font-weight: 700; letter-spacing: -.015em; line-height: 1.12; outline: none; }
+.hero-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
+.home-hero h1 { font-size: var(--t-xl); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; outline: none; }
 .home-hero h1:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
-.home-hero .lede { margin-top: 10px; font-size: var(--t-lg); line-height: 1.45; max-width: 46ch; text-wrap: pretty; }
-.home-hero .btn.danger { margin-top: 18px; box-shadow: 0 0 0 2px #fff; }
-.lines { display: grid; gap: 4px; padding-left: 36px; border-left: 1px solid #ffffff3d; }
+.home-hero .lede { font-size: var(--t-md); line-height: 1.45; text-wrap: pretty; }
+.home-hero .btn.danger { align-self: center; margin-block: 6px; box-shadow: 0 0 0 2px #fff; }
+.hero-day { align-self: end; min-width: 0; }
+.lines { grid-column: 2; grid-row: 1 / span 2; align-content: center; display: grid; gap: 4px; padding-left: 34px; border-left: 1px solid #ffffff3d; }
 .lines-now { font-size: var(--t-lg); font-weight: 600; }
 .lines-now b { font-size: 2.6rem; font-weight: 700; line-height: 1; letter-spacing: -.02em; margin-right: 2px; }
 .line-marks { list-style: none; margin: 8px 0 8px; padding: 0; display: flex; gap: 7px; }
@@ -24,19 +26,20 @@
 .lines.is-full .lines-wait { justify-self: start; padding: 2px 11px; border-radius: var(--r-pill); background: #fff; color: var(--brand-ink); }
 .home-hero .muted, .home-hero p[role=status] { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .line-marks li.on i { animation: none; } }
-@media (max-width: 1080px) { .home-hero { grid-template-columns: minmax(0, 1fr); padding: 24px 22px; border-radius: 22px; } .lines { padding: 18px 0 0; border-left: 0; border-top: 1px solid #ffffff3d; } }
-@media (max-width: 480px) { .line-marks { gap: 5px; } .line-marks li { flex: 1 1 0; width: auto; } }
-.glance { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-.glance a { height: 100%; display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; background: var(--surface); box-shadow: var(--lift); color: var(--ink); text-decoration: none; }
-.glance a:hover { box-shadow: var(--lift-hover); }
-.glance-icon { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--g-wash); color: var(--g); }
-.glance-icon svg.i { width: 25px; height: 25px; }
-.glance a > span:last-child { display: grid; min-width: 0; line-height: 1.3; }
-.glance b { font-size: 1.9rem; font-weight: 700; line-height: 1.05; }
-.glance a > span > span { color: var(--ink-2); font-weight: 550; }
-.glance small { color: var(--ink-3); font-size: var(--t-xs); }
-.g-blue { --g: var(--brand); --g-wash: var(--brand-wash); } .g-green { --g: var(--scrub); --g-wash: var(--scrub-wash); }
-.g-plum { --g: var(--staff); --g-wash: var(--staff-wash); } .g-amber { --g: #a86400; --g-wash: var(--marigold-wash); }
+@media (max-width: 1180px) {
+  .home-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px 22px; border-radius: 22px; }
+  .lines { grid-column: auto; grid-row: auto; grid-template-columns: auto 1fr; align-items: center; gap: 4px 22px; padding: 14px 0 0; border-left: 0; border-top: 1px solid #ffffff3d; }
+  .line-marks { margin: 0; justify-self: end; } .line-marks li { height: 38px; border-radius: 11px; }
+  .lines-more { justify-self: end; }
+}
+.glance { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; }
+.glance a { position: relative; height: 100%; display: grid; align-content: start; padding: 15px 16px 14px; border-radius: 18px; background: #ffffff1f; box-shadow: inset 0 0 0 1px #ffffff26; color: #fff; line-height: 1.3; text-decoration: none; transition: background .18s; }
+.glance a:hover { background: #ffffff33; }
+.glance a:focus-visible { outline-color: #fff; }
+.glance svg.i { position: absolute; top: 16px; right: 15px; width: 21px; height: 21px; opacity: .85; }
+.glance b { font-size: 2.3rem; font-weight: 700; line-height: 1; letter-spacing: -.02em; margin-bottom: 7px; }
+.glance a > span { font-weight: 600; }
+.glance small { font-size: var(--t-xs); }
 /* the board: emergencies, who is on the phone, and what can wait, each in its own place */
 .board { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .lane { display: grid; gap: 18px; align-content: start; padding: 18px; }
@@ -448,9 +451,12 @@
   .dh-table .num { text-align: left; }
 }
 @media (max-width: 620px) {
-  .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .glance a { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
-  .glance-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .home-hero { padding: 16px; }
+  .glance { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .glance a { padding: 10px 8px 9px; border-radius: 14px; text-align: center; font-size: var(--t-xs); line-height: 1.2; }
+  .glance b { font-size: 1.6rem; margin-bottom: 4px; } .glance svg.i, .glance small { display: none; }
+  .lines { grid-template-columns: minmax(0, 1fr); } .line-marks { gap: 5px; justify-self: stretch; } .line-marks li { flex: 1 1 0; width: auto; height: 32px; }
+  .lines-now b { font-size: 1.9rem; } .lines-more { justify-self: start; }
   .rooms { grid-template-columns: minmax(0, 1fr); }
   .rooms.whole { columns: 1; }
   .record-now { grid-template-columns: minmax(0, 1fr); }
