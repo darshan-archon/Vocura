@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {clock} from '../lib/time'
+import {saidWhen, when as at} from '../lib/time'
 import {act} from './poll'
 import {personName} from '../lib/auth'
 import {Lang, Person} from './parts'
@@ -19,12 +19,21 @@ const masked = (phone: string | null) => phone && phone.length >= 10 ? phone.sli
 const ANSWERS: Record<string, string> = {call_me: 'Wants you to call now', will_call: 'Will call reception', fine: 'Says they are fine now'}
 const RESULTS: [string, string][] = [['reached', 'Reached them'], ['no_answer', 'No answer'], ['wrong_number', 'Wrong number']]
 
-export default function Callbacks({list, error, refresh}: {list: CallbackRequest[] | null, error: string, refresh: () => void}) {
-  if (error) return <p className="notice warn" role="status"><Icon name="refresh"/>{error}</p>
-  if (!list?.length) return null
-  return <section className="need-group" aria-label="Patients to call back">
-    <h3>{list.some(item => item.phone) ? 'Get back to them' : 'Messages from callers'}</h3>
-    <ul className="cb-list">{list.map(item => <CallbackRow key={item.id} item={item} done={refresh}/>)}</ul>
+export const takenByOther = (item: {owner: string | null}, me: string) => item.owner !== null && item.owner !== me
+
+// One list per place on the home page: the urgent ones there, the rest here. What a colleague has taken needs nobody else,
+// so it is folded away.
+export default function Callbacks({list, urgent, refresh}: {list: CallbackRequest[] | null, urgent: boolean, refresh: () => void}) {
+  const {user} = useLive()
+  const all = (list ?? []).filter(item => item.urgent === urgent)
+  if (!all.length) return null
+  const taken = all.filter(item => takenByOther(item, user.username))
+  const open = all.filter(item => !taken.includes(item))
+  return <section className="need-group" aria-label={urgent ? 'Urgent patients to call back' : 'Patients to call back'}>
+    <h3>{all.some(item => item.phone) ? 'Get back to them' : 'Messages from callers'}</h3>
+    {open.length > 0 && <ul className="cb-list">{open.map(item => <CallbackRow key={item.id} item={item} done={refresh}/>)}</ul>}
+    {taken.length > 0 && <details className="older"><summary>{taken.length} taken by a colleague</summary>
+      <ul>{taken.map(item => <CallbackRow key={item.id} item={item} done={refresh}/>)}</ul></details>}
   </section>
 }
 
@@ -43,19 +52,18 @@ function CallbackRow({item, done}: {item: CallbackRequest, done: () => void}) {
   const sent = message?.result === 'sent'
   const answers = trail.filter(e => e.action === 'answered').slice(-3)
   const writable = Boolean(item.canMessage && item.phone && (!item.owner || mine))
-  const when = item.attempts && item.nextAttemptAt && !item.due ? 'Try again at ' + clock(item.nextAttemptAt) : 'Asked at ' + clock(item.createdAt)
+  const when = item.attempts && item.nextAttemptAt && !item.due ? 'Try again ' + saidWhen(item.nextAttemptAt) : 'Asked ' + saidWhen(item.createdAt)
   return <li className={'cb' + (item.urgent ? ' is-urgent' : '') + (item.due ? ' is-due' : '')}>
     <div className="cb-top">
       {item.patient && <Person who={item.patient}/>}
       {item.phone ? <b className="num">{masked(item.phone)}</b> : <b>Message, no call needed</b>}
-      {item.urgent && <span className="tag urgent">Urgent</span>}
       <Lang code={item.language}/>
     </div>
     <p className="cb-why">{(item.source === 'handoff' && item.reason ? `“${item.reason}”` : item.reason) || (item.source === 'queue' ? 'Asked for a call back while waiting in line' : 'Call back')}</p>
     <p className="cb-meta">{when}{item.attempts ? `, tried ${item.attempts} of 3` : ''}{item.owner && !mine ? `, ${personName(item.owner)} has it` : ''}</p>
     {answers.length > 0 ? <ul className="cb-answer" aria-label="Their answer on WhatsApp">{answers.map(e => <li key={e.at}>
-        <Icon name="text"/><span><b>{e.result === 'wrote' ? `“${e.note}”` : ANSWERS[e.result ?? ''] ?? 'Answered'}</b> <small className="num">{clock(e.at)}</small></span></li>)}</ul>
-      : sent ? <p className="cb-sent" role="status"><Icon name="check"/>WhatsApp sent at {clock(message!.at)}. Their answer will show here.</p>
+        <Icon name="text"/><span><b>{e.result === 'wrote' ? `“${e.note}”` : ANSWERS[e.result ?? ''] ?? 'Answered'}</b> <small className="num">{at(e.at)}</small></span></li>)}</ul>
+      : sent ? <p className="cb-sent" role="status"><Icon name="check"/>WhatsApp sent {saidWhen(message!.at)}. Their answer will show here.</p>
       : message && <p className="why" role="status"><Icon name="alert"/>WhatsApp not sent. {message.note}.</p>}
     <div className="cb-acts">
       {writable && !sent && <button className="btn sm primary" disabled={busy} onClick={() => void run('message')}><Icon name="send"/>{busy ? 'Sending…' : 'Message on WhatsApp'}</button>}

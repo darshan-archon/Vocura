@@ -51,6 +51,12 @@ export function clockSeconds(instant: string) {
 export function stamp(instant: string) {
   return new Date(instant).toLocaleString('en-IN', {timeZone: IST, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'})
 }
+// An instant today is just its time; on any other day it needs the day too, or yesterday's call reads as today's.
+export function when(instant: string) {
+  return slotDate(wallTime(instant)) === todayIST() ? clock(instant) : stamp(instant)
+}
+// The same inside a sentence: "at 9:37 pm", or "on 27 Dec, 9:37 pm".
+export const saidWhen = (instant: string) => (when(instant) === clock(instant) ? 'at ' : 'on ') + when(instant)
 
 export function elapsed(since: number, now: number) {
   const seconds = Math.max(0, Math.floor((now - since) / 1000))

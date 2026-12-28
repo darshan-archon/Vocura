@@ -295,7 +295,7 @@ class WhatsAppTests(ConnectedCase):
         self.db.execute("UPDATE whatsapp_follows SET checked_at='-infinity'")
         while whatsapp.after_call():
             pass
-        for _ in range(4):
+        for _ in range(10):      # more rounds than any test has patients, whatever order they are taken in
             whatsapp.tell_next()
         return self.shown()
 

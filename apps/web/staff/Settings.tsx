@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {Icon} from '../ui/Icons'
+import {stamp} from '../lib/time'
 import {act, usePoll} from './poll'
 import {Note, Panel, Safe} from './parts'
 import {Closures, Guides} from './admin'
@@ -56,8 +57,9 @@ function PublicAnswers() {
   const state = runtime.error || !g ? 'Unknown' : !g.enabled ? (s?.breaker === 'disabled' ? 'Paused' : 'Off')
     : g.mock ? 'Simulation' : !g.available ? 'Unavailable' : !g.live_validated ? 'Unverified' : 'Previously validated'
   const rows = s?.usage ?? []
-  return <Panel title="Public answers">
-    <ul className="settings-list">
+  // Staff never need these numbers, so they stay folded for whoever looks after the system.
+  return <Panel title="Language model">
+    <details className="older"><summary>For the technical team</summary><ul className="settings-list">
       <Row title="Local reception">{runtime.error ? 'Status unavailable' : runtime.data?.model ?? 'Checking…'}</Row>
       <Row title="Groq" state={['', state]}>
         {runtime.error ? 'Could not refresh provider information.' : g?.configured
@@ -70,11 +72,11 @@ function PublicAnswers() {
           <Row title="Budget in USD">Allocated {((s.reserved_micro_usd ?? 0)/1e6).toFixed(6)} · Remaining {((s.remaining_micro_usd ?? 0)/1e6).toFixed(6)} · {rows.reduce((n,r)=>n+(r.known_tokens ?? 0),0)} reported tokens</Row>
           <Row title="Reservations">{rows.reduce((n,r)=>n+r.active,0)} active · {rows.reduce((n,r)=>n+r.expired,0)} expired
             {s.reservation_ms_p50_p95_p99 && ' · Median / 95th / 99th percentile ' + s.reservation_ms_p50_p95_p99.join(' / ') + ' ms'}</Row>
-          <Row title="Last validated live answer">{s.last_live_answer ? new Date(s.last_live_answer).toLocaleString() : 'None recorded'}</Row>
+          <Row title="Last validated live answer">{s.last_live_answer ? stamp(s.last_live_answer) : 'None recorded'}</Row>
         </>}
         {g.enabled && g.can_disable && <Row title="Stop external answers" action={<button className="btn" disabled={busy} onClick={pause}>{busy ? 'Stopping…' : 'Pause Groq'}</button>}>Applies to every server on this database.</Row>}
       </>}
-    </ul>
+    </ul></details>
     {message && <p role="status">{message}</p>}
   </Panel>
 }

@@ -196,6 +196,8 @@ def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
         kinds = set(kinds) | {op for op in operations if op}
         handoff = (urgent, accepted, joined, ended, resolved) if handed else None
         words, tone = outcome(kinds, handoff)
+        if tone == "quiet" and call in told and told[call]["answered"]:    # a question answered from the hospital's own list
+            words, tone = "Answered", "done"
         flags = []
         if urgent:
             flags.append("urgent")

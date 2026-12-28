@@ -70,6 +70,23 @@ class CallSummaryTests(unittest.TestCase):
         s = call(turns=[("When is he free?", goals(("info", "parking", "answered"), ("availability", "ref", "clarify")))])
         self.assertIn("Answered 1 of 2 questions", [d["text"] for d in s["did"]])
 
+    def test_someone_who_rings_back_and_says_nothing_is_not_a_mystery(self):
+        back = [("call.resumed", {"purpose": "staff", "urgent": True})]
+        gone = {"urgent": True, "ended": True, "reason": "Urgency or distress", "reach": True}
+        self.assertEqual(call(events=back, handoff=gone)["wanted"], "Rang back after an earlier urgent call that staff had not answered.")
+        self.assertEqual(call(events=back, live=True)["wanted"], "Ringing back after an earlier urgent call that staff had not answered.")
+        self.assertIn("“My chest hurts a lot”", call(events=back, handoff=gone, turns=[("My chest hurts a lot", {})])["wanted"])
+        self.assertEqual(call(events=[("call.resumed", {"purpose": "book"})])["wanted"], "They did not say anything we could make out.")
+
+    def test_an_answered_question_is_not_a_booked_visit(self):
+        both = [("Which doctors do you have? I want a visit", goals(("directory", "", "answered"), ("book", "", "open")))]
+        s = call(turns=both)
+        self.assertEqual([d["text"] for d in s["did"]], ["Answered their question", "No visit was booked"])
+        self.assertFalse(s["answered"])
+        self.assertNotIn("No visit was booked", [d["text"] for d in call(turns=both, bookings=[VISIT])["did"]])
+        self.assertNotIn("No visit was booked", [d["text"] for d in call(turns=both, bookings=[{**VISIT, "cancelled": True}])["did"]])
+        self.assertTrue(call(turns=[("Which doctors do you have?", goals(("directory", "", "answered")))])["answered"])
+
     def test_two_answered_questions_read_as_both(self):
         s = call(turns=[("Hours, and where do I park?", goals(("info", "visiting_hours", "answered"), ("info", "parking", "answered")))])
         self.assertIn("Answered both questions", [d["text"] for d in s["did"]])

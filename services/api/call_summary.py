@@ -205,6 +205,10 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
         sentences.append(("Asking about " if live else "Asked about ") + listed(asked + missed + loose) + ".")
     if wants:
         sentences.append(("Wants " if live else "Wanted ") + listed([WANT[w] for w in wants]) + ".")
+    again = next((data for kind, data in events if kind == "call.resumed" and data.get("purpose") == "staff"), None)
+    if again and not sentences and not words:    # nothing said on this call, yet it is known why they rang
+        sentences.append(("Rang back" if not live else "Ringing back") + " after an earlier "
+                         + ("urgent call" if again.get("urgent") else "call") + " that staff had not answered.")
     alarm = handoff and handoff.get("urgent") and (handoff.get("said") or words)
     if alarm:                                        # what they said that needed someone comes before anything they asked
         sentences.insert(0, "They said " + quote(alarm))
@@ -250,6 +254,8 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
         total = len(asked + missed + loose)
         done("Answered " + ("their question" if total == 1 else ("both questions" if total == 2 else f"all {total} questions") if len(asked) == total
                             else f"{len(asked)} of {total} questions"))
+    if asked and "book" in wants and not (bookings or visit or live or stopped or handoff or {"booking.failed", "booking.unknown", "booking.not_made"} & kinds):
+        done("No visit was booked", "quiet")
     if missed:
         done("Not in the hospital guide: " + listed(missed), "open")
     if stopped and not visit:
@@ -309,7 +315,8 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
         line = " ".join(filter(None, [about, open_item])) or did[0]["text"]
     silent = "Has not said what they need yet." if live else "They did not say anything we could make out."
     return {"call": str(call), "wanted": " ".join(filter(None, [" ".join(sentences) or silent, on_behalf.words(relations), permission.words(relations, standing)])), "did": did,
-            "now": doing(turns, bookings, session, handoff, offer, choice) if live else None, "next": following, "line": line.rstrip("."), "words": words or None}
+            "now": doing(turns, bookings, session, handoff, offer, choice) if live else None, "next": following, "line": line.rstrip("."), "words": words or None,
+            "answered": bool(asked) and "book" not in wants}
 
 
 def summaries(db, calls):

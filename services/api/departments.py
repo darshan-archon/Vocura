@@ -69,6 +69,15 @@ def suggestions(db, groups, summary):
     return sorted(found, key=lambda item: order[item["tone"]])[:4]
 
 
+def rupees(amount):
+    """1500 as 1,500 and 125000 as 1,25,000, the way a bill is written here."""
+    whole = str(int(amount))
+    head, tail = whole[:-3], whole[-3:]
+    while len(head) > 2:
+        head, tail = head[:-2], head[-2:] + "," + tail
+    return f"{head},{tail}" if head else tail
+
+
 def brief(db, doctor, day=None):
     """One doctor's day with notes for each patient."""
     data = hospital_link.read(f"/doctors/{doctor}/day", day=day.isoformat() if day else None)
@@ -86,7 +95,10 @@ def brief(db, doctor, day=None):
     for visit in data["patients"]:
         notes = []
         last = visit["last_visit"]
-        if visit["new_to_hospital"]:
+        if visit["new_to_hospital"] and visit["visit_type"] == "follow-up":
+            # The visit was booked as a follow-up, yet the hospital has no earlier one: say so, not "first visit".
+            notes.append({"tone": "plain", "text": "Booked as a follow-up, but no earlier visit is on record"})
+        elif visit["new_to_hospital"]:
             notes.append({"tone": "new", "text": "First visit to the hospital"})
             counts["new"] += 1
         elif last:
@@ -106,7 +118,7 @@ def brief(db, doctor, day=None):
             notes.append({"tone": "watch", "text": f"Missed {visit['missed_before']} earlier visit{'s' if visit['missed_before'] != 1 else ''}"})
             counts["missedBefore"] += 1
         if visit["owed"]:
-            notes.append({"tone": "watch", "text": f"₹{visit['owed']} due from an earlier visit"})
+            notes.append({"tone": "watch", "text": f"₹{rupees(visit['owed'])} due from an earlier visit"})
             counts["owed"] += 1
         if visit["patient"].get("language") == "hi":
             notes.append({"tone": "plain", "text": "Prefers Hindi"})

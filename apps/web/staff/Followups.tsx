@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Icon} from '../ui/Icons'
-import {clock, shiftDay, slotDate, slotDay, slotFull, slotTime, todayIST, wallTime} from '../lib/time'
+import {shiftDay, slotDate, slotDay, slotFull, slotTime, todayIST, wallTime, when} from '../lib/time'
 import {personName} from '../lib/auth'
 import {act} from './poll'
 import {Empty, Lang, Panel, Person} from './parts'
@@ -82,7 +82,7 @@ function Card({item, desk, refresh}: {item: Checkin, desk: Desk, refresh: () => 
     <div className="cb-top"><Name item={item} desk={desk}/>
       <span className={'tag ' + (item.needs === 'urgent' ? 'urgent' : item.needs === 'worse' ? 'alert' : 'wait')}>{NEEDS[item.needs!]}</span><Lang code={item.language}/></div>
     {said.length > 0 && <ul className="cb-answer" aria-label="What they wrote">{said.map(line => <li key={line.at}>
-      <Icon name="text"/><span><b>“{line.words}”</b> <small className="num">{clock(line.at)}</small></span></li>)}</ul>}
+      <Icon name="text"/><span><b>“{line.words}”</b> <small className="num">{when(line.at)}</small></span></li>)}</ul>}
     <p className="cb-meta">Saw {item.doctor}, {slotFull(item.visitAt)}.{item.answeredAt ? ' Answered ' + moment(item.answeredAt) + '.' : ''}{item.state === 'better' ? ' Says they feel better.' : ''}</p>
     {item.bookedFor && <p className="cb-sent"><Icon name="cal"/>Booked the same doctor again: {slotFull(item.bookedFor)}</p>}
     <div className="cb-acts">

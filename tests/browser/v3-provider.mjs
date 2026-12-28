@@ -36,6 +36,7 @@ try {
     }
     await page.locator('.live-view h1').waitFor()
     await page.goto('https://staff.test/staff#settings')
+    await page.getByText('For the technical team').click()
     await page.getByText('Simulation',{exact:true}).waitFor()
     page.once('dialog',d=>d.accept())
     await page.getByRole('button',{name:'Pause Groq'}).click()

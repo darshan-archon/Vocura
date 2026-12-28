@@ -36,6 +36,17 @@ class CallHistoryTests(ConnectedCase):
                          ("Booked", "eye clinic tomorrow morning", 3, "Vocura"))
         self.assertEqual(listed["patient"]["name"], "Asha Verma")
 
+    def test_a_question_answered_from_the_hospitals_own_list_counts_as_answered(self):
+        call = self.new_call()
+        def came_to(*goals):
+            self.db.execute("DELETE FROM turns WHERE call_id=%s", (call,))
+            self.db.execute("INSERT INTO turns(call_id,turn_id,said,reply,decided_by,dialogue) VALUES (%s,gen_random_uuid(),'Which doctors do you have?','x','model',%s)",
+                            (call, Jsonb({"plan": {"goals": [[kind, "", "", "self", "", state] for kind, state in goals]}})))
+            item = next(c for c in calls.history(self.db) if c["call"] == call)
+            return item["outcome"], item["tone"], item["did"][0]["text"]
+        self.assertEqual(came_to(("directory", "answered")), ("Answered", "done", "Answered their question"))
+        self.assertEqual(came_to(("directory", "answered"), ("book", "open"))[:2], ("Nothing booked", "quiet"))
+
     def test_steps_stay_with_their_turn_when_the_clock_was_set_back(self):
         call = self.new_call()
         for said in ("eye clinic tomorrow morning", "Dr Mehta", "yes confirm"):

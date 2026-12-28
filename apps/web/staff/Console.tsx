@@ -238,7 +238,7 @@ function Console({onSignOut}: {onSignOut: () => void}) {
       {unwell.length > 0 && view.id !== 'live' && view.id !== 'followups' && <p className={'link-band' + (unwell.some(pressing) ? ' hot' : '')} role="status"><Icon name="alert"/>
         <span><b>{unwell.length === 1 ? unwell[0].name + ' needs someone after their visit.' : unwell.length + ' patients need someone after their visit.'}</b> <a href="#followups">Open Follow-ups</a></span></p>}
       <Safe key={view.id}>
-      {view.id === 'live' && <Live desk={desk} checkins={needing(checkins.data)} refreshCheckins={checkins.refresh} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
+      {view.id === 'live' && <Live desk={desk} checkins={needing(checkins.data)} checkinsKnown={checkins.data !== null} refreshCheckins={checkins.refresh} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk} query={query}/>}
       {view.id === 'departments' && <Departments key={query.toString()} desk={desk} query={query}/>}

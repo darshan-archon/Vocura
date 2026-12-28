@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import audit
 import callers
+import departments
 import hospital_link
 import outreach
 import pager
@@ -312,6 +313,21 @@ class HospitalViewTests(DeskCase):
         self.assertEqual(body["counts"]["hindi"], 1)
         self.assertNotIn("date_of_birth", reply.text)
         self.assertNotIn("phone", reply.text)
+
+    def test_a_follow_up_without_an_earlier_visit_is_not_called_a_first_visit(self):
+        appointment, _ = self.visit(1)
+        doctor = next(s["doctor_id"] for s in self.hospital.slots.values() if s["id"] == self.hospital.appointments[appointment]["slot_id"])
+        real = hospital_link.read
+        def told(path, **query):
+            data = real(path, **query)
+            data["patients"] = [{**data["patients"][0], "visit_type": "follow-up", "owed": 125500}]
+            return data
+        with patch.object(hospital_link, "read", told):
+            day = departments.brief(self.db, doctor, outreach.today() + timedelta(days=1))
+        self.assertEqual([n["text"] for n in day["patients"][0]["notes"]],
+                         ["Booked as a follow-up, but no earlier visit is on record", "₹1,25,500 due from an earlier visit"])
+        self.assertEqual((day["counts"]["new"], day["counts"]["followUp"]), (0, 1))
+        self.assertEqual([departments.rupees(n) for n in (0, 500, 1500, 98765, 12345678)], ["0", "500", "1,500", "98,765", "1,23,45,678"])
 
     def test_the_desk_sees_the_connection_state_and_the_hospital_sees_why_vocura_asked(self):
         self.client.get("/api/staff/desk/day", auth=self.desk)

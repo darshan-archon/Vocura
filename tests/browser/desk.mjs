@@ -186,6 +186,15 @@ try {
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.hlist .hcard.urgent')
     await page.locator('.glance').getByText('visit booked', {exact: true}).waitFor()
+    // Three places: an emergency is never mixed with a calm caller or with work that can wait.
+    const lane = name => page.getByRole('region', {name, exact: true})
+    await lane('Urgent').locator('.hcard.urgent').waitFor()
+    await lane('Urgent').getByRole('region', {name: 'Patients who feel worse after a visit'}).getByText('Sunita Rao').waitFor()
+    assert.equal(await lane('Urgent').locator('.lane-count').innerText(), '5', 'the caller, one unwell, two to call back, one who hung up')
+    assert.equal(await lane('On the phone now').locator('.callrow').count(), 1)
+    assert.equal(await lane('To do').locator('.lane-count').innerText(), '3', 'three calm call-backs')
+    for (const calm of ['On the phone now', 'To do']) assert.equal(await lane(calm).locator('.hcard.urgent, .cb.is-urgent').count(), 0, 'nothing urgent under ' + calm)
+    await page.locator('.home-hero').getByText('1 urgent caller on the line, 4 more urgent callers to get back to and 3 things to do.').waitFor()
     // Many people at once: the lines in use, those kept for emergencies, and who is waiting for one.
     await page.locator('.lines').getByText('6 of 6 lines in use').waitFor()
     assert.equal(await page.locator('.line-marks li.on').count(), 6, 'a mark per call')
@@ -234,7 +243,7 @@ try {
     assert.equal(await page.getByText(callA.slice(0, 8)).count(), 0, 'no call ids on the page')
 
     // The caller who hung up is not waiting: it sits in its own folded list, written up on demand by anyone.
-    const writeups = page.getByRole('region', {name: 'Calls that ended before staff answered'})
+    const writeups = page.getByRole('region', {name: 'Urgent callers who hung up'})
     assert.equal(await page.locator(`.hlist li[data-call="${gone}"]`).count(), 0, 'hung-up caller is not in the waiting list')
     await writeups.getByText('Asking about parking.').waitFor()
     assert.equal(await writeups.getByRole('textbox').count(), 0, 'no notes to type')
@@ -266,7 +275,7 @@ try {
     for (let i = 0; i < 20 && !read.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(read, ['read'])
     // Writing to a caller on WhatsApp, waiting for the answer, and the answer itself.
-    const cut = page.locator('.need-group[aria-label="Patients to call back"] .cb').filter({hasText: 'Line went dead'})
+    const cut = page.locator('.need-group[aria-label="Urgent patients to call back"] .cb').filter({hasText: 'Line went dead'})
     await cut.getByRole('button', {name: 'Message on WhatsApp'}).click()
     for (let i = 0; i < 20 && claimed.length < 2; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4', 'message 6'])
@@ -276,10 +285,15 @@ try {
     const answer = page.getByRole('list', {name: 'Their answer on WhatsApp'})
     await answer.getByText('Wants you to call now').waitFor()
     await answer.getByText('“I am at home”').waitFor()
-    if (shots) await page.locator('.needs').screenshot({path: shots + '/whatsapp-answers.png'})
+    if (shots) await page.locator('.board').screenshot({path: shots + '/whatsapp-answers.png'})
     await page.getByRole('heading', {name: /^Doctors (today|tomorrow)|^Tomorrow/}).waitFor()
     assert.equal(await page.getByText('OPD day').count(), 0, 'no OPD day ribbon')
-    if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})
+    if (shots) for (const width of [1440, 1280, 390]) {
+      await page.setViewportSize({width, height: 2400})
+      await page.waitForTimeout(300)
+      await page.screenshot({path: `${shots}/desk-live-${width}.png`})
+    }
+    await page.setViewportSize({width: 1280, height: 860})
 
     // Calls: the day's calls, then the transcript in the order it was said, with the booking step between.
     await nav.getByRole('link', {name: 'Home'}).click()
@@ -372,7 +386,7 @@ try {
     assert.equal(await page.getByText(/Booked by Vocura|by Vocura/).count(), 0, 'no who-booked wording')
     const cell = room.locator('li').filter({hasText: 'Sunita Patel'})
     await cell.getByText('9:30 am').waitFor()
-    await cell.getByText('New patient').waitFor()
+    await cell.getByText('New visit').waitFor()
     await room.locator('.gap.free').getByText('9:45 am').waitFor()
     await room.locator('.gap.away').getByText('Not available').waitFor()
     await page.getByRole('radio', {name: 'By time'}).check({force: true})
@@ -528,19 +542,44 @@ try {
   // Calls that ended: the newest first, because nobody is holding on, and the rest behind one button that says what is there.
   {
     const {page} = await desk(browser, 'mira.demo')
-    const left = [[18000, 'Urgent'], [14000, 'Urgent'], [9000, 'Routine'], [5000, 'Routine'], [600, 'Routine']].map(([seconds, urgency], i) => ({
-      ...handoffs(null)[1], call: `eeeeeeee-0000-4000-8000-00000000000${i}`, urgency, number: '98******2' + i,
+    const left = [[18000, 'Routine', 2], [14000, 'Routine'], [9000, 'Routine'], [5000, 'Routine'], [700, 'Urgent'], [600, 'Routine']].map(([seconds, urgency, level], i) => ({
+      ...handoffs(null)[1], call: `eeeeeeee-0000-4000-8000-00000000000${i}`, urgency, level: level ?? (urgency === 'Urgent' ? 1 : 4), number: '98******2' + i,
       brief: {wanted: 'Wanted to move their visit.', did: [], now: null}, history: [{kind: 'requested', at: ago(seconds), detail: {}}]}))
     await page.route('**/api/staff/handoffs', route => route.fulfill({json: left}))
     await page.goto(base + 'staff#live')
     await page.reload()
-    const cards = page.locator('.writeups li[data-call]')
+    const cards = page.locator('.lane-todo .writeups li[data-call]')
     await cards.first().waitFor()
+    assert.equal(await page.locator('.lane-urgent .writeups li[data-call]').count(), 1, 'the possible emergency has its own place')
     const order = () => cards.evaluateAll(all => all.map(card => card.dataset.call.slice(-1)).join(''))
-    assert.equal(await order(), '432', 'the newest ended call is on top')
+    assert.equal(await order(), '053', 'one we could not check for urgency first, then the newest')
     if (shots) { await page.setViewportSize({width: 1440, height: 2300}); await page.waitForTimeout(400); await page.screenshot({path: shots + '/home-top.png'}) }
-    await page.getByRole('button', {name: 'Show 2 more, 2 of them possible emergencies'}).click()
-    assert.equal(await order(), '43210')
+    await page.getByRole('button', {name: 'Show 2 more'}).click()
+    assert.equal(await order(), '05321')
+    await page.close()
+  }
+
+  // Quiet: each place says so. When a list cannot be read, no place claims that all is well, and what was read stays on screen.
+  {
+    const {page} = await desk(browser, 'mira.demo')
+    let down = false
+    const ring = {id: 4, call: null, source: 'queue', phone: '+919812345621', language: 'en-IN', reason: '', urgent: false, state: 'assigned', owner: 'arun.demo',
+      attempts: 0, nextAttemptAt: null, createdAt: ago(90000), due: true}
+    await page.route('**/api/staff/handoffs', route => route.fulfill({json: []}))
+    await page.route('**/api/staff/active-calls', route => route.fulfill({json: []}))
+    await page.route('**/api/staff/checkins', route => route.fulfill({json: {ready: true, items: []}}))
+    await page.route(url => url.pathname === '/api/staff/callbacks', route => down ? route.fulfill({status: 500, json: {}}) : route.fulfill({json: [ring]}))
+    await page.goto(base + 'staff#live')
+    await page.reload()
+    await page.getByText('No emergencies right now.').waitFor()
+    await page.locator('.home-hero').getByText('Nobody is waiting for you right now.').waitFor()
+    await page.getByText('1 taken by a colleague').click()
+    await page.locator('.lane-todo').getByText(/Asked on \d+ \w+/).waitFor()      // yesterday's request carries its day
+    if (shots) { await page.setViewportSize({width: 1440, height: 1500}); await page.screenshot({path: shots + '/home-quiet.png'}) }
+    down = true
+    await page.locator('.lane-todo .notice.warn').waitFor()
+    assert.equal(await page.getByText('No emergencies right now.').count(), 0, 'not sure, so it does not say all is well')
+    assert.equal(await page.locator('.lane-todo .cb').count(), 1, 'the call-back already read stays')
     await page.close()
   }
 

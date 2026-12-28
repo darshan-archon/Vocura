@@ -1062,7 +1062,8 @@ def doctor_day(doctor_id: int, day: date | None = None):
             (SELECT count(*) FROM appointments x JOIN slots y ON y.id=x.slot_id
                 WHERE x.patient_id=p.id AND x.status='no-show' AND y.starts<s.starts) AS missed_before,
             (SELECT coalesce(sum(b.amount), 0) FROM bills b JOIN appointments x ON x.id=b.appointment_id
-                WHERE x.patient_id=p.id AND b.status='payment due') AS owed,
+                JOIN slots y ON y.id=x.slot_id
+                WHERE x.patient_id=p.id AND b.status='payment due' AND y.starts<s.starts) AS owed,
             last.id AS last_visit, last.starts AS last_starts, last.doctor AS last_doctor, last.department AS last_department
             FROM slots s JOIN appointments a ON a.slot_id=s.id AND a.status<>'cancelled' JOIN patients p ON p.id=a.patient_id
             LEFT JOIN LATERAL (SELECT x.id, y.starts, dr.name AS doctor, dp.name AS department FROM appointments x

@@ -48,6 +48,15 @@ STILL_AFTER = 9.0
 STILL = ("I'm still here, this is taking a little longer than usual.", "मैं यहीं हूँ, इसमें थोड़ा ज़्यादा समय लग रहा है।")
 HOLD = (("One moment.", "Just a second, please.", "Bear with me."), ("एक पल।", "बस एक सेकंड।", "ज़रा रुकिए।"))
 
+def without_words(record):
+    """The speech library adds what a caller said to some of its own warnings. It must never reach a log."""
+    for name in [name for name in vars(record) if name.startswith("lk.pii")]:
+        delattr(record, name)
+    return True
+
+
+logging.getLogger("livekit.agents").addFilter(without_words)
+
 # LiveKit reserves a share of the available load per idle process while it
 # dispatches a job. With one warm process simultaneous rooms can go unanswered.
 idle_processes = int(os.getenv("VOCURA_VOICE_IDLE", "1"))

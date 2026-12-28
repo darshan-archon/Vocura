@@ -13,7 +13,7 @@ let browser
 try {
   browser = await chromium.launch({channel: 'chrome', headless: true})
   const page = await browser.newPage()
-  // Two callers waiting for a person; the desk opens each one's timeline from the Needs you list.
+  // Two callers waiting for a person; the desk opens each one's timeline from Home.
   const waiting = call => ({call, reason: 'Asked for a person', state: 'waiting', urgency: 'Routine', summary: '', owner: null, context: {},
     canAccept: true, canResolve: false, history: [{kind: 'handoff.requested', at: new Date().toISOString()}]})
   await page.route('**/api/**', route => {

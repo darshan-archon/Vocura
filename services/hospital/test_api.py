@@ -469,6 +469,21 @@ class FrontOfficeReadTests(HospitalCase):
         self.assertNotIn("date_of_birth", str(day))
         self.assertEqual(self.client.get("/api/v1/doctors/99999/day").status_code, 404)
 
+    def test_the_bill_for_todays_visit_is_not_money_owed_from_an_earlier_one(self):
+        first = self.open_slot()
+        doctor = self.db.execute("SELECT doctor_id FROM slots WHERE id=%s", (first["id"],)).fetchone()[0]
+        patient, _ = self.patient()
+        visit = self.book(first["id"], patient).json()["id"]
+        self.db.execute("INSERT INTO bills VALUES (%s,500,'payment due')", (visit,))
+        def owed(slot):
+            day = self.client.get(f"/api/v1/doctors/{slot[1]}/day", params={"day": slot[2]}).json()
+            return next(p["owed"] for p in day["patients"] if p["patient"]["id"] == patient and p["starts"][:10] == slot[2])
+        self.assertEqual(owed((first["id"], doctor, first["starts"][:10])), 0)
+        later = self.db.execute("""SELECT id, doctor_id, starts::date::text FROM slots WHERE status='open' AND starts::date>%s::date
+            ORDER BY starts LIMIT 1""", (first["starts"][:10],)).fetchone()
+        self.assertIn(self.book(later[0], patient).status_code, (200, 201))
+        self.assertEqual(owed(later), 500)
+
     def test_the_day_book_names_each_booked_patient_without_private_details(self):
         slot = self.open_slot()
         patient, phone = self.patient()

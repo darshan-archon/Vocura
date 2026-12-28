@@ -18,7 +18,7 @@ export const VISIT_STATE: Record<string, {label: string, tone: string}> = {
   'no-show': {label: 'Missed', tone: 'alert'},
 }
 
-export const VISIT_TYPE: Record<string, string> = {new: 'New patient', 'follow-up': 'Follow-up', referral: 'Referral'}
+export const VISIT_TYPE: Record<string, string> = {new: 'New visit', 'follow-up': 'Follow-up', referral: 'Referral'}
 
 export const SMS_KIND: Record<string, string> = {
   confirmation: 'Booking confirmed', rescheduled: 'Booking moved', cancelled: 'Booking cancelled', registration: 'Welcome',

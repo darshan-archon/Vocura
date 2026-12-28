@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import React, {useEffect, useState} from 'react'
 import {Icon, type IconName} from '../ui/Icons'
 import {clock, shiftDay, slotDate, slotDay, slotTime, todayIST} from '../lib/time'
 import {personName} from '../lib/auth'
@@ -7,10 +7,10 @@ import {usePoll} from './poll'
 import {counts, type DayBook} from './hospital'
 import Rooms, {clinicsLeft} from './Rooms'
 import {CallList, Empty, Panel, Person, VISIT_TONE} from './parts'
-import Callbacks, {type CallbackRequest} from './Callbacks'
-import {CheckinCards, type Checkin} from './Followups'
+import Callbacks, {takenByOther, type CallbackRequest} from './Callbacks'
+import {CheckinCards, pressing, type Checkin} from './Followups'
 import {NumberHint, TONE, type CallItem} from './Calls'
-import {EndedReviews, endedRecently, Handoffs, unassigned} from './views'
+import {EndedReviews, endedRecently, Handoffs, isUrgent, unassigned} from './views'
 import type {Desk} from './Console'
 
 const some = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many)
@@ -19,8 +19,9 @@ const hello = () => {
   return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-// The home page answers, in order: does anyone need me, who is on the phone, what did callers want, who are the doctors seeing.
-export default function Live({desk, checkins, refreshCheckins, urgent, urgentCount}: {desk: Desk, checkins: Checkin[], refreshCheckins: () => void, urgent?: string, urgentCount: number}) {
+// The home page answers, in order: is there an emergency, who is on the phone, what is left to do. Each has its own place,
+// so an urgent caller is never above or below a calm one. What needs nobody comes after: finished calls, the day, the doctors.
+export default function Live({desk, checkins, checkinsKnown, refreshCheckins, urgent, urgentCount}: {desk: Desk, checkins: Checkin[], checkinsKnown: boolean, refreshCheckins: () => void, urgent?: string, urgentCount: number}) {
   const {user, handoffs, calls, callsUnavailable, queueStatus} = useLive()
   const connected = Boolean(desk.link?.connected)
   const today = usePoll<DayBook>(connected ? '/api/staff/desk/day' : null, 20000)
@@ -33,14 +34,29 @@ export default function Live({desk, checkins, refreshCheckins, urgent, urgentCou
   const active = (handoffs ?? []).filter(item => !item.ended)
   const requests = new Set((handoffs ?? []).map(item => item.call))
   const other = calls?.filter(item => !requests.has(item.call)) ?? null
-  const waiting = unassigned(handoffs).length
-  const callbacks = back.data?.length ?? 0
-  const ended = endedRecently(handoffs).length
-  const parts = [waiting && some(waiting, 'caller') + ' waiting for a person', callbacks && some(callbacks, 'patient') + ' to call back',
-    checkins.length && some(checkins.length, 'patient') + ' to check on after a visit',
-    ended && some(ended, 'ended call') + ' to check'].filter(Boolean) as string[]
+  const emergencies = active.filter(isUrgent), asking = active.filter(item => !isUrgent(item))
+  // What nobody has taken yet, in each place. A colleague's work is shown, but not counted as yours.
+  const mine = (item: {owner: string | null}) => !takenByOther(item, user.username)
+  const ended = endedRecently(handoffs), rings = back.data ?? []
+  const reach = checkins.filter(item => pressing(item) && mine(item)).length + rings.filter(item => item.urgent && mine(item)).length + ended.filter(isUrgent).length
+  const todo = checkins.filter(item => !pressing(item) && mine(item)).length + rings.filter(item => !item.urgent && mine(item)).length + ended.filter(item => !isUrgent(item)).length
+  const waiting = unassigned(handoffs), waitingUrgent = waiting.filter(isUrgent).length
+  const parts = [waitingUrgent && some(waitingUrgent, 'urgent caller') + ' on the line',
+    reach && some(reach, waitingUrgent ? 'more urgent caller' : 'urgent caller') + ' to get back to',
+    waiting.length > waitingUrgent && some(waiting.length - waitingUrgent, 'caller') + ' waiting for a person',
+    todo && some(todo, 'thing') + ' to do'].filter(Boolean) as string[]
   const known = handoffs !== null && back.data !== null && !queueStatus
   const sentence = !known ? 'Checking who needs you…' : parts.length ? parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nobody is waiting for you right now.'
+  // Say that all is calm only when every list it depends on has been read.
+  const sure = known && checkinsKnown && !back.error
+  const showsUrgent = emergencies.length > 0 || checkins.some(pressing) || rings.some(item => item.urgent) || (handoffs ?? []).some(item => item.ended && isUrgent(item))
+  const showsTodo = checkins.some(item => !pressing(item)) || rings.some(item => !item.urgent) || (handoffs ?? []).some(item => item.ended && !isUrgent(item))
+  const onBoard = new Set([...requests, ...rings.map(item => item.call)])
+  const unwell = (which: boolean) => {
+    const items = checkins.filter(item => pressing(item) === which).sort((a, b) => Number(!mine(a)) - Number(!mine(b)))
+    return items.length > 0 && <section className="need-group" aria-label={which ? 'Patients who feel worse after a visit' : 'Patients to check on after a visit'}>
+      <h3>{which ? 'Feel worse after a visit' : 'After a visit'}</h3><CheckinCards items={items} desk={desk} refresh={refreshCheckins}/></section>
+  }
 
   const [hiddenUrgent, setHiddenUrgent] = useState<string>()
   useEffect(() => {
@@ -66,32 +82,48 @@ export default function Live({desk, checkins, refreshCheckins, urgent, urgentCou
       {line.data?.lines ? <Lines line={line.data}/> : null}
     </header>
 
-    <Glance calls={phone.data?.today ?? null} book={today.data}/>
-
-    <div className="live-top">
-      <div className="col">
-        <Panel title="Needs you" className="needs" aside={active.length > waiting ? <span className="queue-count">{active.length - waiting} already taken</span> : null}>
-          <Handoffs phones={desk.phones} record={desk.open}/>
-          {checkins.length > 0 && <section className="need-group" aria-label="Patients to check on after a visit"><h3>After a visit</h3>
-            <CheckinCards items={checkins} desk={desk} refresh={refreshCheckins}/></section>}
-          <Callbacks list={back.data} error={back.error} refresh={back.refresh}/>
-          <EndedReviews/>
-          {known && !active.length && !callbacks && !checkins.length && !ended && <Empty icon="check" title="All clear">Callers who ask for a person, or for a call back, appear here by themselves.</Empty>}
-        </Panel>
+    <div className="board">
+      <Lane id="urgent" icon="alert" title="Urgent" more="Possible emergencies. Always first." count={emergencies.length + reach} hot={emergencies.length + reach > 0}>
+        <Handoffs urgent phones={desk.phones} record={desk.open}/>
+        {unwell(true)}
+        <Callbacks urgent list={back.data} refresh={back.refresh}/>
+        <EndedReviews urgent/>
+        {!showsUrgent && <p className="quiet-line" role="status"><Icon name={sure ? 'check' : 'refresh'}/>{sure ? 'No emergencies right now.' : 'Checking for emergencies…'}</p>}
+      </Lane>
+      <div className="board-mid">
+      <Lane id="phone" icon="phone" title="On the phone now" more="Callers on the line at this moment." count={callsUnavailable ? null : asking.length + (other?.length ?? 0)}>
+        {asking.length > 0 && <section className="need-group" aria-label="Asked for a person"><h3>Asked for a person</h3>
+          <Handoffs urgent={false} phones={desk.phones} record={desk.open}/></section>}
+        <section className="need-group" aria-label="Talking to the receptionist">{asking.length > 0 && Boolean(other?.length) && <h3>Talking to the receptionist</h3>}
+          <CallList calls={other} withStaff={active.length}/></section>
+      </Lane>
+      <Panel title="Finished calls" className="finished" aside={<a href="#calls">See all</a>}>
+        <LatestCalls data={phone.data} error={phone.error} go={desk.go} onBoard={onBoard}/>
+      </Panel>
       </div>
-      <div className="col">
-        <Panel title="On the phone now" count={callsUnavailable ? null : other?.length || null}>
-          <CallList calls={other} withStaff={active.length}/>
-        </Panel>
-        <Panel title="Latest calls" aside={<a href="#calls">See all calls</a>}>
-          <LatestCalls data={phone.data} error={phone.error} go={desk.go}/>
-        </Panel>
-      </div>
+      <Lane id="todo" icon="text" title="To do" more="Everyone else who needs you." count={todo}>
+        {back.error && <p className="notice warn" role="status"><Icon name="refresh"/>{back.error}</p>}
+        {unwell(false)}
+        <Callbacks urgent={false} list={back.data} refresh={back.refresh}/>
+        <EndedReviews urgent={false}/>
+        {!showsTodo && !back.error && <p className="quiet-line" role="status"><Icon name={sure ? 'check' : 'refresh'}/>{sure ? 'Nothing left to do.' : 'Checking…'}</p>}
+      </Lane>
     </div>
+
+    <section aria-label="Today so far"><Glance calls={phone.data?.today ?? null} book={today.data}/></section>
 
     {connected ? <Doctors today={today.data} tomorrow={next.data} error={today.error} desk={desk}/>
       : <section className="panel" aria-labelledby="board-title"><header className="panel-head"><h2 id="board-title">Next appointments</h2></header><LocalNext/></section>}
   </div>
+}
+
+// One place on the board: what it is for, how many are in it, and the cards.
+function Lane({id, icon, title, more, count, hot, children}: {id: string, icon: IconName, title: string, more: string, count: number | null, hot?: boolean, children: React.ReactNode}) {
+  return <section className={'panel lane lane-' + id + (hot ? ' hot' : '')} aria-labelledby={'lane-' + id}>
+    <header className="lane-head"><span className="lane-icon" aria-hidden="true"><Icon name={icon}/></span>
+      <div><h2 id={'lane-' + id}>{title}</h2><p>{more}</p></div>{count != null && <b className={'lane-count num' + (count ? '' : ' none')}>{count}</b>}</header>
+    {children}
+  </section>
 }
 
 type Line = {lines: number, reserve: number, inUse: number, waiting: number, urgentWaiting: number, longestSeconds: number, mostToday: number}
@@ -127,11 +159,12 @@ function Glance({calls, book}: {calls: Totals | null, book: DayBook | null}) {
 }
 
 // What each caller wanted and what came of it, in one line. The conversation is one click away.
-function LatestCalls({data, error, go}: {data: History | null, error: string, go: Desk['go']}) {
+// A call still waiting for someone is on the board above, so it is not repeated here.
+function LatestCalls({data, error, go, onBoard}: {data: History | null, error: string, go: Desk['go'], onBoard: Set<string | null>}) {
   if (error && !data) return <p className="muted">{error}</p>
   if (!data) return <p className="muted" role="status">Loading calls…</p>
-  const rows = data.calls.filter(c => !c.live).slice(0, 6)
-  if (!rows.length) return <Empty icon="phone" title="No calls yet today">Each call is summed up here when it ends.</Empty>
+  const rows = data.calls.filter(c => !c.live && !onBoard.has(c.call)).slice(0, 6)
+  if (!rows.length) return <Empty icon="phone" title="No finished calls yet today">Each call is summed up here when it ends.</Empty>
   return <ul className="latest">{rows.map(c => <li key={c.call}><button onClick={() => go('calls', 'call=' + c.call)}>
     <time className="num">{clock(c.at)}</time>
     <span className="latest-what"><Person who={c.patient} fallback="Caller not identified"/>{!c.patient && <NumberHint number={c.number}/>}<span className="latest-line">{c.summary ?? c.asked}</span></span>
