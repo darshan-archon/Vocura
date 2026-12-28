@@ -1,6 +1,6 @@
-# Keeps the Fast2SMS and WhatsApp keys in .env on this computer only (git ignores it), then restarts the two services
-# that use them.   .\Save-MessageKeys.ps1 -For Sms      -For WhatsApp      -For WhatsAppSandbox
-param([Parameter(Mandatory)][ValidateSet('Sms', 'WhatsApp', 'WhatsAppSandbox')][string]$For, [switch]$NoRestart)
+# Keeps the WhatsApp keys in .env on this computer only (git ignores it), then restarts the two services
+# that use them.   .\Save-MessageKeys.ps1 -For WhatsApp      -For WhatsAppSandbox
+param([Parameter(Mandatory)][ValidateSet('WhatsApp', 'WhatsAppSandbox')][string]$For, [switch]$NoRestart)
 $ErrorActionPreference = 'Stop'
 $file = Join-Path $PSScriptRoot '.env'
 if (!(Test-Path -LiteralPath $file)) { throw 'There is no .env here yet. Run Configure.ps1 first.' }
@@ -10,13 +10,7 @@ function Read-Hidden([string]$Ask) {
     try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($at).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($at) }
 }
 $new = [ordered]@{}
-if ($For -eq 'Sms') {
-    $new['FAST2SMS_KEY'] = Read-Hidden 'Fast2SMS API key, from its Dev API page (nothing shows while you paste)'
-    if ($new['FAST2SMS_KEY'] -notmatch '^[A-Za-z0-9]{30,}$') { throw 'That key looks incomplete. Nothing was saved.' }
-    $numbers = @((Read-Host 'Mobile numbers that may get texts, with commas between (only people who agreed)') -split ',' | ForEach-Object { $_ -replace '\D', '' } | Where-Object { $_ })
-    if (!$numbers.Count -or ($numbers | Where-Object { $_ -notmatch '^(91)?[6-9]\d{9}$' })) { throw 'Those are not Indian mobile numbers. Nothing was saved.' }
-    $new['FAST2SMS_NUMBERS'] = $numbers -join ','
-} elseif ($For -eq 'WhatsAppSandbox') {
+if ($For -eq 'WhatsAppSandbox') {
     $new['WHATSAPP_SANDBOX_KEY'] = Read-Hidden 'The key that 360dialog sent you on WhatsApp (nothing shows while you paste)'
     if ($new['WHATSAPP_SANDBOX_KEY'] -notmatch '^[A-Za-z0-9_-]{8,}$') { throw 'Paste only the key itself, not the whole message. Nothing was saved.' }
 } else {

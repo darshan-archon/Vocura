@@ -197,7 +197,7 @@ These are on by default. Each is covered by tests; none is a measured capacity f
   (`services/hospital/sms.py`). Most companies need a small adapter for their own field names. Each text is sent once,
   retried up to five times if the company does not answer, and dropped when it is a day old (five minutes for a code).
   Left empty, as in the demo, texts stay on the Messages screen. Tested against a stand-in company, not a real one.
-  For a demo without an SMS company there is `docs/FAST2SMS.md`, and for WhatsApp `docs/WHATSAPP.md`.
+  The demo sends no SMS; its messages go out on WhatsApp (`docs/WHATSAPP.md`).
 - **When a booking's answer is lost.** The caller hears that it is not confirmed yet and is asked whether to try again;
   a second try uses the first try's key, so it can never book twice. If they hang up, a background check asks the
   hospital: a visit that was made is confirmed by text, and one that was not puts "Call them back" in front of staff.

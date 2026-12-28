@@ -615,67 +615,6 @@ class TextSendingTests(HospitalCase):
         self.assertEqual(sms.send_due(self.connect), 0)
         self.assertEqual(self.got, [])
 
-    def fast(self, **settings):
-        """The stand-in company answers as Fast2SMS, and one patient's number is on the list."""
-        self.enterContext(patch.object(sms, "FAST2SMS", os.environ["SMS_GATEWAY_URL"]))
-        patient, _ = self.patient()
-        with self.connect() as db:
-            phone = db.execute("SELECT phone FROM patients WHERE id=%s", (patient,)).fetchone()[0]
-            db.execute("UPDATE messages SET handed_over_at=now()-interval '2 days'")
-        self.enterContext(patch.dict(os.environ, SMS_GATEWAY_URL="", FAST2SMS_KEY="fast-key", FAST2SMS_NUMBERS="+91 " + phone, **settings))
-        return patient, phone
-
-    def booked(self, patient):
-        self.times = getattr(self, "times", set())
-        slot = next(s for s in self.client.get("/api/v1/slots").json()["slots"] if s["starts"] not in self.times)
-        self.times.add(slot["starts"])
-        made = self.client.post("/api/v1/appointments", headers={"Idempotency-Key": uuid4().hex},
-                                json={"slot_id": slot["id"], "patient_id": patient})
-        self.assertEqual(made.status_code, 201, made.text)
-        return made.json()
-
-    def test_fast2sms_sends_one_short_booking_text_to_a_listed_number_only(self):
-        patient, phone = self.fast()
-        self.answers = [(200, b'{"return": true, "request_id": "x", "message": ["SMS sent successfully."]}')]
-        visit = self.booked(patient)
-        stranger, _ = self.patient()
-        self.booked(stranger)
-        self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": "verification", "body": "Your code is 123456"})
-        self.assertEqual(sms.send_due(self.connect), 1)
-        self.assertEqual(sms.send_due(self.connect), 0)
-        (key, sent), = self.got
-        self.assertEqual((key, sent["route"], sent["numbers"]), ("fast-key", "q", phone))
-        self.assertIn(visit["reference"], sent["message"])
-        self.assertIn("confirmed", sent["message"])
-        self.assertTrue(sent["message"].isascii() and len(sent["message"]) <= 160, sent["message"])
-
-    def test_fast2sms_keeps_to_the_days_number_and_a_refusal_is_not_paid_for_twice(self):
-        patient, _ = self.fast(FAST2SMS_DAILY="2")
-        self.answers = [(400, b'{"return": false, "status_code": 999, "message": "private words"}'), (200, b'{"return": true}')]
-        for _ in range(3):
-            self.booked(patient)
-        with self.assertLogs(level="WARNING") as logs:
-            self.assertEqual(sms.send_due(self.connect), 1)
-        self.assertIn("999", logs.output[0])
-        self.assertNotIn("private", str(logs.output))
-        self.assertEqual(len(self.got), 2)
-        with self.connect() as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM messages WHERE status='failed' AND patient_id=%s", (patient,)).fetchone()[0], 1)
-
-    def test_fast2sms_leaves_the_demo_without_codes_as_it_is(self):
-        self.fast()
-        with patch.dict(os.environ, VOCURA_ENV="development", VOCURA_DEMO_NO_SMS="1"):
-            self.assertEqual(self.client.get("/api/v1/demo-verification").json(), {"synthetic": True})
-        with patch.dict(os.environ, FAST2SMS_NUMBERS=""):
-            self.assertFalse(sms.ready())
-
-    def test_short_texts_fit_one_sms_in_both_languages(self):
-        visit = {"starts": datetime(2026, 12, 30, 10, 30), "doctor": "Dr Venkataraman Subramanian-Iyer", "room": "Block B 204", "reference": "APT-1234567"}
-        for language in "en", "hi":
-            for kind in "confirmation", "rescheduled", "waitlist", "cancelled":
-                said = sms.short("Nivara Hospital", kind, {**visit, "language": language})
-                self.assertTrue(said.isascii() and said.endswith("Ref APT-1234567.") and "Wed 30 Dec, 10:30 AM" in said, said)
-
     def test_an_open_line_is_refused(self):
         with patch.dict(os.environ, SMS_GATEWAY_URL="http://sms.example.com/send"), self.assertRaises(SystemExit):
             sms.check()
