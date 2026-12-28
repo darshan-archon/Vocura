@@ -75,6 +75,9 @@ class CallbackTests(ReceptionApiCase):
         self.assertEqual((self.card()["urgency"], self.card()["number"]), ("Urgent", "98******47"))       # while they are on the line
         hang_up()
         self.assertEqual((self.card()["ended"], self.card()["number"]), (True, "98******47"))
+        past = next(c for c in self.client.get("/api/staff/calls", auth=self.desk).json()["calls"] if c["call"] == self.call)
+        self.assertEqual((past["number"], past["todo"]), ("98******47", True))
+        self.assertNotIn("left no number", str(past))
         self.client.post(f"/api/staff/handoffs/{self.call}/resolve", auth=self.desk,
                          json={"note": "Calling them back", "call_back": True}).raise_for_status()
         row = next(i for i in self.client.get("/api/staff/callbacks", auth=self.desk).json() if i["call"] == self.call)

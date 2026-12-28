@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import call_summary
+import callbacks
 import callers
 import journey
 from hindi import localize
@@ -188,6 +189,7 @@ def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
         WHERE {' AND '.join(where)} ORDER BY c.opened_at DESC,c.id DESC LIMIT %(limit)s OFFSET %(offset)s""", params).fetchall()
     who = callers.names([r[0] for r in rows])
     told = call_summary.summaries(db, [r[0] for r in rows]) if summed else {}
+    numbers = callbacks.hints(db, [r[0] for r in rows]) if summed else {}
     items = []
     for (call, opened, closed, language, channel, handed, urgent, accepted, joined, ended, resolved, reason,
          kinds, operations, first, turns, instant, ms, symptom) in rows:
@@ -210,7 +212,7 @@ def history(db, day=None, patient=None, limit=200, offset=0, summed=True):
         items.append({
             "call": call, "at": opened.isoformat(), "seconds": round((closed - opened).total_seconds()) if closed else None,
             "live": closed is None, "language": "hi" if language == "hi-IN" else "en", "channel": channel,
-            "patient": who.get(call), "asked": first, "summary": told[call]["line"] if call in told else None,
+            "patient": who.get(call), "number": numbers.get(call), "asked": first, "summary": told[call]["line"] if call in told else None,
             "todo": told[call]["next"]["todo"] if call in told else False,
             **({k: told[call][k] for k in ("wanted", "did", "next", "now")} if call in told else {}), "outcome": words, "tone": tone, "flags": flags,
             "handledBy": accepted or ("Staff" if joined else "Vocura"),

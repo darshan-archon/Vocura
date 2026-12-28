@@ -339,7 +339,7 @@ def summaries(db, calls):
              (SELECT t.said FROM turns t WHERE t.call_id=h.call_id AND t.said<>'' AND t.said !~ '^\(|•' AND t.at <= h.triage_at + interval '2 seconds'
               ORDER BY t.at DESC LIMIT 1),
              EXISTS (SELECT 1 FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id
-                     WHERE c.id=h.call_id AND (s.phone IS NOT NULL OR c.his_patient IS NOT NULL))
+                     WHERE c.id=h.call_id AND (c.line_number IS NOT NULL OR s.phone IS NOT NULL OR c.his_patient IS NOT NULL))
            FROM handoffs h WHERE call_id=ANY(%s::uuid[])""", (calls,))}
     return {call: build(call, turns=turns[call], events=events[call], bookings=bookings[call], session=sessions.get(call),
                         handoff=handoffs.get(call), live=closed is None, doctors=doctors, choice=choice,

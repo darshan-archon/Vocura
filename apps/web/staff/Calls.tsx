@@ -9,7 +9,7 @@ import {DeskTabs, DidList, Empty, Lang, Panel, Person, Safe} from './parts'
 import type {Desk} from './Console'
 
 export type CallItem = {call: string, at: string, seconds: number | null, live: boolean, language: 'en' | 'hi', channel: string | null,
-  patient?: Caller, asked: string | null, outcome: string, tone: 'done' | 'quiet' | 'staff' | 'urgent' | 'missed', flags: string[],
+  patient?: Caller, number?: string | null, asked: string | null, outcome: string, tone: 'done' | 'quiet' | 'staff' | 'urgent' | 'missed', flags: string[],
   handledBy: string, reason: string | null, summary?: string, todo?: boolean, wanted?: string, did?: Did[], next?: {text: string, todo: boolean}, now?: string | null, turns: number, instant: number, ms: number | null}
 type Totals = {calls: number, byVocura: number, booked: number, answered: number, toStaff: number, urgent: number, unanswered: number,
   hindi: number, answerMs: number | null, byHour: {hour: number, calls: number}[]}
@@ -114,6 +114,11 @@ function sum(calls: CallItem[]) {
   }
 }
 
+// The number a caller we could not name rang from. The middle stays hidden until somebody takes the call back.
+export function NumberHint({number}: {number?: string | null}) {
+  return number ? <span className="number-hint"><Icon name="phone"/><span className="num">{number.slice(0, 2)}•• ••{number.slice(-2)}</span></span> : null
+}
+
 // One call, readable without opening it: who, what they wanted, what came of it, and anything left to do.
 function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () => void}) {
   const did = (item.did ?? []).filter(d => !(d.kind === 'open' && item.next?.todo && d.handoff))
@@ -121,7 +126,7 @@ function CallLine({item, open, pick}: {item: CallItem, open: boolean, pick: () =
   return <li className={'call-line' + (open ? ' on' : '') + (item.live ? ' is-live' : '')}>
     <button aria-expanded={open} onClick={pick}>
       <span className="call-when"><time className="num" dateTime={item.at}>{clock(item.at)}</time><small>{item.live ? 'On the line' : item.seconds ? duration(item.seconds) : ''}</small></span>
-      <span className="call-who"><Person who={item.patient} fallback="Caller not identified"/>
+      <span className="call-who"><Person who={item.patient} fallback="Caller not identified"/>{!item.patient && <NumberHint number={item.number}/>}
         <small>{item.language === 'hi' ? 'Hindi' : 'English'}{item.handledBy !== 'Vocura' && ', with ' + personName(item.handledBy)}</small></span>
       <span className="call-want">{item.wanted ?? item.summary ?? (item.asked && '“' + item.asked + '”')}
         {marks.length > 0 && <span className="call-marks">{marks.map(f => <span key={f} className={'tag noDot' + (f === 'urgent' ? ' urgent' : '')}>{FLAG[f]}</span>)}</span>}</span>

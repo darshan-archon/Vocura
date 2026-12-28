@@ -50,7 +50,10 @@ const callItem = {call: callA, at: ago(600), seconds: 74, live: false, language:
   asked: 'Book a general medicine visit', summary: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', todo: false, wanted: 'Wanted to book a visit.',
   did: [{text: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', kind: 'done'}], next: {text: 'They come in on Fri 18 Dec, 9:30 am.', todo: false}, now: null, outcome: 'Booked', tone: 'done', flags: [], handledBy: 'Vocura', reason: null,
   turns: 3, instant: 1, ms: 900}
-const history = {calls: [callItem], unanswered: [{call: callA, at: ago(500), said: 'Is there an ATM?'}],
+const cutOff = {...callItem, call: '00000000-0000-4000-8000-0000000000c9', at: ago(900), patient: null, number: '98******68', wanted: 'Said they have chest pain.',
+  summary: 'Urgent. They hung up before staff answered', did: [{text: 'Urgent. They hung up before staff answered', kind: 'open', handoff: true}],
+  next: {text: 'Call them back. They hung up before staff answered.', todo: true}, todo: true, outcome: 'Urgent: hung up', tone: 'urgent', flags: ['urgent', 'call back'], reason: 'Urgent'}
+const history = {calls: [callItem, cutOff], unanswered: [{call: callA, at: ago(500), said: 'Is there an ATM?'}],
   today: {calls: 1, byVocura: 1, booked: 1, answered: 0, toStaff: 0, urgent: 0, unanswered: 1, hindi: 0, answerMs: 900, byHour: [{hour: 9, calls: 1}]}}
 const transcript = {number: '98******45', call: callA, at: ago(600), endedAt: ago(526), language: 'en', channel: 'web', patient: sunita, recorded: true,
   summary: {wanted: 'Wanted to book a visit.', did: [{text: 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am', kind: 'done'}],
@@ -97,7 +100,7 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
     messages: [], calls: [callItem], due: [{id: 7, kind: 'reminder', dueAt: ago(-3600), visitAt: '2026-12-18T09:30'}]}))
   await page.route(url => url.pathname === '/api/staff/calls', route =>
     json(route, new URL(route.request().url()).searchParams.has('page') ? history : {
-      ...history, calls:[{...callItem, live:true, seconds:null, outcome:'Still on the line'}, callItem]}))
+      ...history, calls:[{...callItem, live:true, seconds:null, outcome:'Still on the line'}, callItem, cutOff]}))
   await page.route('**/api/staff/calls/*/transcript', route => json(route, {...transcript, number: rung.length ? null : transcript.number}))
   await page.route('**/api/staff/calls/*/callback', route => { rung.push(1); return json(route, {id: 9}) })
   await page.route(url => url.pathname === '/api/staff/outreach', route =>
@@ -272,6 +275,9 @@ try {
     if (shots) await page.screenshot({path: shots + '/desk-live.png', fullPage: true})
 
     // Calls: the day's calls, then the transcript in the order it was said, with the booking step between.
+    await nav.getByRole('link', {name: 'Home'}).click()
+    await page.locator('.latest li').filter({hasText: 'Caller not identified'}).getByText('98•• ••68').waitFor()
+    if (shots) await page.locator('.latest').screenshot({path: shots + '/desk-latest.png'})
     await nav.getByRole('link', {name: 'Calls'}).click()
     await page.getByRole('heading', {level: 1, name: 'Calls'}).waitFor()
     await page.getByRole('tab', {name: /Questions we couldn’t answer \(1\)/}).click()
@@ -281,6 +287,9 @@ try {
     const line = page.locator('.call-line').filter({hasText: 'Sunita Patel'})
     for (const text of ['Wanted to book a visit.', 'Booked Dr Anil Rao (General Medicine) for Fri 18 Dec, 9:30 am']) await line.getByText(text).waitFor()
     assert.equal(await page.locator('.transcript').count(), 0, 'no call is opened by itself')
+    // A caller we could not name is told apart by the number they rang from.
+    await page.locator('.call-line').filter({hasText: 'Caller not identified'}).getByText('98•• ••68').waitFor()
+    assert.equal(await page.locator('.number-hint').count(), 1)
     if (shots) await page.screenshot({path: shots + '/desk-calls-list.png', fullPage: true})
     await line.getByRole('button').click()
     // The written summary comes first: what they wanted, what happened, what is next.

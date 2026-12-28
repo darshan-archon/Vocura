@@ -443,3 +443,5 @@
 .hcard-number, p.ring-back { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: var(--t-sm); }
 .hcard-number svg.i, p.ring-back svg.i { flex: none; width: 16px; height: 16px; }
 .ring-back { margin-bottom: 16px; }
+.number-hint { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: var(--t-sm); font-weight: 600; }
+.number-hint svg.i { flex: none; width: 14px; height: 14px; color: var(--ink-3); }

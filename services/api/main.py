@@ -4345,7 +4345,7 @@ def call_transcript(call: UUID, user=Depends(operator)):
             raise HTTPException(404)
         # Offered once the call is over, unless the home page already has a card for this caller.
         number = callbacks.number_for(db, call) if body["endedAt"] and not on_the_list(db, call) else None
-    body["number"] = number and number[:2] + "******" + number[-2:]
+    body["number"] = callbacks.hint(number)
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 

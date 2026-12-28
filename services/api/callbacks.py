@@ -95,6 +95,18 @@ def number_for(db, call_id):
     return phone_digits(row and row[0])
 
 
+def hint(number):
+    """A number with its middle hidden, so staff can tell callers apart without it being on show."""
+    return number and number[:2] + "******" + number[-2:]
+
+
+def hints(db, calls):
+    """{call id: hint} for the calls whose caller can be rung, as number_for finds it."""
+    return {call: hint(line or phone_digits(said)) for call, line, said in db.execute(
+        """SELECT c.id::text, c.line_number, s.phone FROM calls c LEFT JOIN hospital_sessions s ON s.call_id=c.id
+           WHERE c.id=ANY(%s::uuid[]) AND (c.line_number IS NOT NULL OR s.phone IS NOT NULL)""", (calls,))}
+
+
 def promise(db, call_id, user, phone=None):
     """A member of staff will ring this caller. It goes on the call-back list as theirs, so it cannot be forgotten."""
     digits = phone_digits(phone) or number_for(db, call_id)

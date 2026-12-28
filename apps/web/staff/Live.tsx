@@ -9,7 +9,7 @@ import Rooms, {clinicsLeft} from './Rooms'
 import {CallList, Empty, Panel, Person, VISIT_TONE} from './parts'
 import Callbacks, {type CallbackRequest} from './Callbacks'
 import {CheckinCards, type Checkin} from './Followups'
-import {TONE, type CallItem} from './Calls'
+import {NumberHint, TONE, type CallItem} from './Calls'
 import {EndedReviews, endedRecently, Handoffs, unassigned} from './views'
 import type {Desk} from './Console'
 
@@ -120,7 +120,7 @@ function LatestCalls({data, error, go}: {data: History | null, error: string, go
   if (!rows.length) return <Empty icon="phone" title="No calls yet today">Each call is summed up here when it ends.</Empty>
   return <ul className="latest">{rows.map(c => <li key={c.call}><button onClick={() => go('calls', 'call=' + c.call)}>
     <time className="num">{clock(c.at)}</time>
-    <span className="latest-what"><Person who={c.patient} fallback="Caller not identified"/><span className="latest-line">{c.summary ?? c.asked}</span></span>
+    <span className="latest-what"><Person who={c.patient} fallback="Caller not identified"/>{!c.patient && <NumberHint number={c.number}/>}<span className="latest-line">{c.summary ?? c.asked}</span></span>
     <span className={'tag ' + (TONE[c.tone] ?? '')}>{c.outcome}</span></button></li>)}</ul>
 }
 
