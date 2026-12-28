@@ -107,7 +107,7 @@ The **Messages** page of the desk reaches linked patients on WhatsApp too, and s
 ## After a visit
 
 When staff press **Mark as seen** on a patient's record, or the hospital system completes the visit, WhatsApp asks the
-patient the next morning at 10: better, the same, or worse? **Ask now** sends it at once.
+patient three days later at 10 am: better, the same, or worse? **Ask now** sends it at once.
 
 - *Better* is noted. *The same* offers a follow-up visit or a person. *Worse* puts the patient on the desk's home page and
   Messages page, under Follow-ups, within a few seconds, with a sound. The reply gives 112 and never medical advice.

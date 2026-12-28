@@ -353,7 +353,7 @@ try {
     assert.deepEqual(taken, ['24', 'ask', '21', 'take', '21', 'done'])
     await page.goto(base + 'staff#patients?id=311')
     await page.getByRole('button', {name: /mark as seen/i}).click()
-    await page.getByText('Seen. WhatsApp asks Sunita how they feel tomorrow at 10 am.').waitFor()
+    await page.getByText('Seen. WhatsApp asks Sunita how they feel in 3 days.').waitFor()
     if (shots) await page.screenshot({path: shots + '/desk-seen.png', fullPage: true})
     await page.locator('.mark-seen').getByRole('button', {name: 'Ask now'}).click()
     await page.getByText('WhatsApp has asked Sunita how they feel.').waitFor()

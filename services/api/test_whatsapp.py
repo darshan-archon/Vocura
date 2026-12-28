@@ -821,7 +821,7 @@ class WhatsAppTests(ConnectedCase):
         self.assertIn("asked us not to", self.followup()["problem"])
         self.assertEqual(self.client.post(f"/api/staff/checkins/{number}/ask").status_code, 401)
 
-    def test_the_morning_after_it_goes_by_itself_once(self):
+    def test_a_few_days_after_it_goes_by_itself_once(self):
         visit, number = self.visited()
         self.db.execute("DELETE FROM checkins")
         self.db.execute("""INSERT INTO outreach(kind,appointment,reference,patient,patient_name,mrn,language,visit_at,doctor,department,body)
@@ -834,8 +834,10 @@ class WhatsAppTests(ConnectedCase):
             return self.shown()
         checkins.last["look"] = 0.0
         with patch.object(checkins.time, "monotonic", return_value=1000.0):
-            self.assertEqual(look(), [])                                     # not before the morning
+            self.assertEqual(look(), [])                                     # not before its day
             self.assertEqual(self.followup()["state"], "waiting")
+            self.assertEqual(self.db.execute("""SELECT (due_at AT TIME ZONE 'Asia/Kolkata')::date-(now() AT TIME ZONE 'Asia/Kolkata')::date,
+                extract(hour FROM due_at AT TIME ZONE 'Asia/Kolkata')::int FROM checkins""").fetchone(), (3, 10))
             self.db.execute("UPDATE checkins SET due_at=now()")
             self.db.execute("UPDATE outreach_rules SET paused=true WHERE kind='after-visit'")
             self.assertEqual(look(), [])

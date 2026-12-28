@@ -1,7 +1,7 @@
 """After a visit, one WhatsApp message asks how the patient feels: better, about the same, or worse.
 
 A visit gets a check-in when the hospital has it as completed and its patient already hears from us on WhatsApp (a number
-confirmed on a call, or proved by writing to us). Nobody else is ever written to. It goes out the next morning at ten, or when
+confirmed on a call, or proved by writing to us). Nobody else is ever written to. It goes out three days later at ten in the morning, or when
 staff press "Ask now", once: no answer is left as no answer.
 
 An answer is a tap or the patient's own words. "Worse", a symptom, or a wish to talk to a person puts it in front of staff at
@@ -36,7 +36,7 @@ SOURCE = "messages"
 FEELS = ("better", "same", "worse")
 TAPS = (*FEELS, "again", "desk", "at", "book", "nobook")
 RANK = ("staff", "concern", "worse", "urgent")          # why staff should look, least pressing first
-MORNING = 10                                            # the hour the next day at which a check-in goes out by itself
+AFTER, MORNING = 3, 10                                  # days after the visit, and the hour, at which a check-in goes out by itself
 LISTENS = "interval '3 days'"                           # words typed this long after the question are read as its answer
 A_DAY = 10                                              # check-ins to one number in a day
 SHOWN, AHEAD = 6, timedelta(days=21)                    # the hospital takes bookings three weeks ahead
@@ -98,13 +98,13 @@ COLUMNS = ("id", "appointment", "patient", "patient_name", "mrn", "phone", "lang
 # Everyone who already hears from us on WhatsApp: by date of birth, or since a call that settled a visit.
 KNOWN = """(SELECT phone,his_patient,mrn,language,0 AS place FROM whatsapp_people WHERE his_patient IS NOT NULL
     UNION ALL SELECT phone,his_patient,mrn,language,1 FROM whatsapp_follows)"""
-NEXT_MORNING = f"""((date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') + interval '1 day {MORNING} hours') AT TIME ZONE 'Asia/Kolkata')"""
+A_FEW_DAYS_ON = f"""((date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') + interval '{AFTER} days {MORNING} hours') AT TIME ZONE 'Asia/Kolkata')"""
 
 
 def plan(db):
     """A check-in for each visit completed in the last day whose patient we know on WhatsApp (outreach.plan notes them)."""
     return db.execute(f"""INSERT INTO checkins(appointment,patient,patient_name,mrn,phone,language,doctor,visit_at,due_at)
-        SELECT DISTINCT ON (o.appointment) o.appointment,o.patient,o.patient_name,o.mrn,w.phone,w.language,o.doctor,o.visit_at,{NEXT_MORNING}
+        SELECT DISTINCT ON (o.appointment) o.appointment,o.patient,o.patient_name,o.mrn,w.phone,w.language,o.doctor,o.visit_at,{A_FEW_DAYS_ON}
         FROM outreach o JOIN {KNOWN} w ON w.his_patient=o.patient AND w.mrn=o.mrn
         WHERE o.kind='after-visit' AND o.drafted_at>now()-interval '1 day' ORDER BY o.appointment, w.place
         ON CONFLICT (appointment) DO NOTHING""").rowcount
@@ -119,7 +119,7 @@ def seen(db, appointment):
     if not row:
         return None
     db.execute(f"""INSERT INTO checkins(appointment,patient,patient_name,mrn,phone,language,doctor_id,doctor,doctor_hi,visit_at,due_at)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,{NEXT_MORNING}) ON CONFLICT (appointment) DO NOTHING""",
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,{A_FEW_DAYS_ON}) ON CONFLICT (appointment) DO NOTHING""",
                (visit["id"], visit["patient_id"], who[0]["name"], who[0]["mrn"], *row, visit["doctor_id"], visit["doctor"],
                 visit.get("doctor_hi"), visit["starts"]))
     return db.execute("SELECT id FROM checkins WHERE appointment=%s", (visit["id"],)).fetchone()[0]
@@ -452,7 +452,7 @@ def mount(app, operator):
 
     @app.post("/api/staff/checkins/{number}/ask")
     def ask_now(number: int, user=Depends(operator)):
-        """Ask now instead of tomorrow morning."""
+        """Ask now instead of in a few days."""
         if not whatsapp.ready():
             raise HTTPException(409, "WhatsApp is not set up here")
         with psycopg.connect() as db:

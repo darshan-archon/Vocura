@@ -113,7 +113,7 @@ function Row({item, desk, refresh}: {item: Checkin, desk: Desk, refresh: () => v
   </li>
 }
 
-// On a patient's record: the doctor has seen them. What follows is said at once, and can be sent without waiting for the morning.
+// On a patient's record: the doctor has seen them. What follows is said at once, and can be sent without waiting the few days.
 // A visit on a later day can be marked only in the demo, and the button says so; a real hospital's system refuses it.
 export function MarkSeen({visit, name, later, done}: {visit: number, name: string, later: boolean, done: () => void}) {
   const [busy, setBusy] = useState(false)
@@ -130,7 +130,7 @@ export function MarkSeen({visit, name, later, done}: {visit: number, name: strin
         setCheckin((await act<{checkin: number | null}>('/api/staff/desk/visits/' + visit + '/seen', {})).checkin); done()
       })}><Icon name="check"/>{busy ? 'Saving…' : later ? 'Demo: mark as seen now' : 'Mark as seen'}</button>
       : sent ? <p role="status"><Icon name="check"/>WhatsApp has asked {first} how they feel. The answer shows in <a href="#messages?tab=followups">Follow-ups</a>.</p>
-      : checkin ? <><p role="status"><Icon name="check"/>Seen. WhatsApp asks {first} how they feel tomorrow at 10 am.</p>
+      : checkin ? <><p role="status"><Icon name="check"/>Seen. WhatsApp asks {first} how they feel in 3 days.</p>
         <button className="btn sm primary" disabled={busy} onClick={() => void run(async () => {
           const answer = await act<{sent: boolean, why: string | null}>('/api/staff/checkins/' + checkin + '/ask', {})
           if (answer.sent) setSent(true); else setError(answer.why + '.')
