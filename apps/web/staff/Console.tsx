@@ -15,6 +15,7 @@ import Appointments from './Appointments'
 import Departments from './Departments'
 import Calls from './Calls'
 import Messages from './Messages'
+import Followups, {needing, pressing, type Checkins} from './Followups'
 import Patients, {PatientDrawer} from './Patients'
 import Settings from './Settings'
 import Wall from './Wall'
@@ -25,7 +26,7 @@ import {whyStaff} from './words'
 installStaffFetch()
 
 // What the desk knows about the hospital connection, shared by every page.
-export type LinkState = {connected: boolean, enabled?: boolean, problem?: string | null}
+export type LinkState = {connected: boolean, enabled?: boolean, problem?: string | null, demo?: boolean}
 export type Desk = {link: LinkState | null, phones: boolean | null, go: (view: string, query?: string) => void, open: (patient: number) => void}
 
 // A gap on the rail separates the groups; the phone menu lists the same links in the same order.
@@ -36,6 +37,7 @@ const VIEWS: View[] = [
   {id: 'appointments', label: 'Appointments', icon: 'cal', group: 'hospital', tone: 't-appts'},
   {id: 'departments', label: 'Departments', icon: 'stetho', group: 'hospital', tone: 't-depts'},
   {id: 'patients', label: 'Patients', icon: 'people', group: 'hospital', tone: 't-people'},
+  {id: 'followups', label: 'Follow-ups', icon: 'text', group: 'desk', tone: 't-follow'},
   {id: 'messages', label: 'Messages', icon: 'send', group: 'desk', tone: 't-msgs'},
   {id: 'settings', label: 'Settings', icon: 'sliders', group: 'desk', tone: 't-settings'},
 ]
@@ -47,7 +49,7 @@ function useClock() {
   return now
 }
 // Old bookmarks keep working.
-const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', followups: 'messages', visits: 'messages', 'callback-desk': 'live',
+const MOVED: Record<string, string> = {overview: 'live', handoffs: 'live', visits: 'messages', 'callback-desk': 'live',
   records: 'patients', verify: 'patients', registry: 'patients', link: 'settings', coverage: 'settings', guides: 'settings'}
 function resolve(hash: string) {
   const [id, query = ''] = hash.split('?')
@@ -151,6 +153,20 @@ function Console({onSignOut}: {onSignOut: () => void}) {
   const phones = usePoll<{configured: boolean}>('/api/staff/pager').data?.configured ?? null
   const alerts = useUrgentAlerts(handoffs, connection.joined, view.label + ' · Reception desk')
   const say = useAnnouncements(handoffs)
+  // Patients who need someone after their visit: one chime for each new one, and a line on every page until it is taken.
+  const checkins = usePoll<Checkins>('/api/staff/checkins', 5000)
+  const unwell = needing(checkins.data).filter(item => !item.owner)
+  const heard = useRef<Set<string> | null>(null)
+  const [unwellSaid, setUnwellSaid] = useState('')
+  useEffect(() => {
+    if (!checkins.data) return
+    const known = heard.current, keys = unwell.map(item => item.id + '/' + item.needs)
+    heard.current = new Set(keys)
+    const fresh = known ? unwell.filter((_, i) => !known.has(keys[i])) : []
+    if (!fresh.length) return
+    setUnwellSaid(fresh.map(item => item.name + ' needs someone after their visit').join('. '))
+    if (fresh.some(pressing) && !connection.joined) alerts.chime()
+  }, [checkins.data])
   const [patient, setPatient] = useState<number | null>(null)
   const go = (id: string, q?: string) => { setPatient(null); location.hash = id + (q ? '?' + q : '') }
   const desk: Desk = {link, phones, go, open: setPatient}
@@ -172,6 +188,8 @@ function Console({onSignOut}: {onSignOut: () => void}) {
           <Icon name={item.icon}/><span className="appnav-label">{item.label}</span>
           {item.id === 'live' && people > 0 && <span className={'count num ' + (alerts.waiting.length ? 'hot' : 'warm')}>
             {people}<span className="sr"> waiting for staff</span></span>}
+          {item.id === 'followups' && unwell.length > 0 && <span className={'count num ' + (unwell.some(pressing) ? 'hot' : 'warm')}>
+            {unwell.length}<span className="sr"> need someone</span></span>}
         </a>)}
       </nav>
       <div className="appbar-right">
@@ -217,12 +235,15 @@ function Console({onSignOut}: {onSignOut: () => void}) {
             : <p className="urgent-note">{first_urgent.state === 'Priority line pending' ? 'Waiting for a free priority line.' : first_urgent.owner ? personName(first_urgent.owner) + ' has taken this call.' : 'Another desk is answering.'}</p>}
         </div>
       </section>}
+      {unwell.length > 0 && view.id !== 'live' && view.id !== 'followups' && <p className={'link-band' + (unwell.some(pressing) ? ' hot' : '')} role="status"><Icon name="alert"/>
+        <span><b>{unwell.length === 1 ? unwell[0].name + ' needs someone after their visit.' : unwell.length + ' patients need someone after their visit.'}</b> <a href="#followups">Open Follow-ups</a></span></p>}
       <Safe key={view.id}>
-      {view.id === 'live' && <Live desk={desk} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
+      {view.id === 'live' && <Live desk={desk} checkins={needing(checkins.data)} refreshCheckins={checkins.refresh} urgent={first_urgent?.call} urgentCount={alerts.waiting.length}/>}
       {view.id === 'calls' && <Calls desk={desk} query={query}/>}
       {view.id === 'appointments' && <Appointments desk={desk} query={query}/>}
       {view.id === 'departments' && <Departments key={query.toString()} desk={desk} query={query}/>}
       {view.id === 'patients' && <Patients desk={desk} query={query}/>}
+      {view.id === 'followups' && <Followups desk={desk} list={checkins.data} error={checkins.error} refresh={checkins.refresh}/>}
       {view.id === 'messages' && <Messages desk={desk}/>}
       {view.id === 'settings' && <Settings desk={desk}/>}
       </Safe>
@@ -232,5 +253,6 @@ function Console({onSignOut}: {onSignOut: () => void}) {
     <Dock inactive={patient !== null} onLive={view.id === 'live'}/>
     <div className="sr" aria-live="assertive" aria-atomic="true">{say.urgent}</div>
     <div className="sr" aria-live="polite" aria-atomic="true">{say.polite}</div>
+    <div className="sr" aria-live="polite" aria-atomic="true">{unwellSaid}</div>
   </div>
 }

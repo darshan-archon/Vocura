@@ -316,7 +316,7 @@ class HospitalViewTests(DeskCase):
     def test_the_desk_sees_the_connection_state_and_the_hospital_sees_why_vocura_asked(self):
         self.client.get("/api/staff/desk/day", auth=self.desk)
         self.assertEqual(self.client.get("/api/staff/desk/link", auth=self.other).json(),
-                         {"connected": True, "enabled": True, "problem": None})
+                         {"connected": True, "enabled": True, "problem": None, "demo": False})
         # The independent change poller may append a sync request afterwards.
         schedule = [source for method, path, source in self.hospital.sources
                     if (method, path) == ("GET", "/schedule")]

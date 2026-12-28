@@ -41,23 +41,24 @@ export function useUrgentAlerts(handoffs: Handoff[] | null, onCall: boolean, tit
     return () => { removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true) }
   }, [soundReady])
 
+  function chime() {
+    const context = audio.current
+    if (!sound || !context || context.state !== 'running') return
+    const now = context.currentTime
+    ;[0, .18, .36].forEach((offset, i) => {
+      const osc = context.createOscillator(), gain = context.createGain()
+      osc.type = 'sine'
+      osc.frequency.value = [988, 1319, 988][i]
+      gain.gain.setValueAtTime(.0001, now + offset)
+      gain.gain.exponentialRampToValueAtTime(.25, now + offset + .02)
+      gain.gain.exponentialRampToValueAtTime(.0001, now + offset + .3)
+      osc.connect(gain).connect(context.destination)
+      osc.start(now + offset); osc.stop(now + offset + .32)
+    })
+  }
+
   useEffect(() => {
     if (!ringing || !sound || !soundReady) return
-    const chime = () => {
-      const context = audio.current
-      if (!context || context.state !== 'running') return
-      const now = context.currentTime
-      ;[0, .18, .36].forEach((offset, i) => {
-        const osc = context.createOscillator(), gain = context.createGain()
-        osc.type = 'sine'
-        osc.frequency.value = [988, 1319, 988][i]
-        gain.gain.setValueAtTime(.0001, now + offset)
-        gain.gain.exponentialRampToValueAtTime(.25, now + offset + .02)
-        gain.gain.exponentialRampToValueAtTime(.0001, now + offset + .3)
-        osc.connect(gain).connect(context.destination)
-        osc.start(now + offset); osc.stop(now + offset + .32)
-      })
-    }
     chime()
     const timer = setInterval(chime, RING_EVERY)
     return () => clearInterval(timer)
@@ -89,5 +90,5 @@ export function useUrgentAlerts(handoffs: Handoff[] | null, onCall: boolean, tit
     setPermission(await Notification.requestPermission())
     setDesktopSetting(true)
   }
-  return {waiting, ringing, sound, setSound, soundReady, desktop, setDesktop: setDesktopSetting, permission, askDesktop}
+  return {waiting, ringing, chime, sound, setSound, soundReady, desktop, setDesktop: setDesktopSetting, permission, askDesktop}
 }

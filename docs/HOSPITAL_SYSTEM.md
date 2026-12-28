@@ -92,6 +92,7 @@ All under `/api/v1`, header `Authorization: Bearer <key>`. When the integration 
 | `GET /patients/{id}/appointments` | Upcoming appointments for a verified caller |
 | `GET /patients/{id}/queue` | A verified caller's visits still to come today and, once checked in, how many people are ahead for the same doctor. A count only, nobody is named |
 | `POST /appointments/{id}/reschedule` `{slot_id, reason?}` + `Idempotency-Key`, `POST /appointments/{id}/cancel` | Changes. `reason: "waitlist"` texts the patient that the day they waited for opened up |
+| `POST /appointments/{id}/complete` | The patient has been seen. Repeating it is harmless. `409` for a cancelled or missed visit, for a later day (except in the demo), and where the hospital's own system records this |
 | `GET /appointments/{id}/status` | Bill and lab status |
 | `POST /messages` `{patient_id, kind, body}` + optional `Idempotency-Key` | Queue an SMS: confirmation, change, welcome, one-time code, or an approved reminder, after-visit or missed-visit message |
 

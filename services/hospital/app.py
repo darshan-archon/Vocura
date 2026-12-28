@@ -467,6 +467,7 @@ ACTIONS = [
     ("GET", r"/patients/\d+/appointments", "Read a patient's appointments"),
     ("POST", r"/appointments/\d+/reschedule", "Moved an appointment"),
     ("POST", r"/appointments/\d+/cancel", "Cancelled an appointment"),
+    ("POST", r"/appointments/\d+/complete", "Marked a visit as seen"),
     ("GET", r"/appointments/\d+/status", "Read bill and report status"),
     ("GET", r"/patients/\d+/visits", "Read recent visits"),
     ("POST", r"/messages", "Sent an SMS"),
@@ -823,6 +824,28 @@ def cancel_appointment(appointment_id: int, body: Cancel | None = None, key: str
             cancel(db, appointment_id, "voice reception")
             return 200, appointment(db, appointment_id)
         return attempt(db, key and "cancel:" + key, "cancel", write, [appointment_id,body.model_dump() if body else None])
+
+
+@api.post("/appointments/{appointment_id}/complete")
+def complete_appointment(appointment_id: int):
+    """Staff say the doctor has seen this patient. Asked again, it changes nothing. A connected hospital marks visits in its
+    own system. A visit on a later day can be completed only in the synthetic demo, so that a demo need not wait for it."""
+    if his.active():
+        raise ApiError(409, "completed_in_the_hospital_system")
+    with connect() as db:
+        row = db.execute("""SELECT a.status, s.starts FROM appointments a JOIN slots s ON s.id=a.slot_id
+            WHERE a.id=%s FOR UPDATE OF a""", (appointment_id,)).fetchone()
+        if not row:
+            raise ApiError(404, "unknown_appointment")
+        if row[0] != "completed":
+            if row[0] not in ("booked", "arrived"):
+                raise ApiError(409, "not_changeable")
+            if row[1].date() > now().date() and not demo_verification()["synthetic"]:
+                raise ApiError(409, "this_visit_is_on_a_later_day")
+            db.execute("UPDATE appointments SET status='completed', updated_at=now() WHERE id=%s", (appointment_id,))
+            db.execute("INSERT INTO bills VALUES (%s,500,'payment due') ON CONFLICT DO NOTHING", (appointment_id,))
+            db.execute("INSERT INTO desk_activity(actor,action,detail) VALUES ('reception desk','complete',%s)", (f"APT-{appointment_id}",))
+        return appointment(db, appointment_id)
 
 
 @api.get("/appointments/{appointment_id}/receipt/{action}")

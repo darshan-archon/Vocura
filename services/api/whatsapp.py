@@ -20,6 +20,8 @@ over and over.
 Staff can also write to a caller whose call was cut off (ask_after): is this an emergency, shall we ring, are you all right?
 It names no patient and no symptom. A tapped or typed answer goes to the desk's call-back list, and changes nothing else.
 
+After a visit one more message asks how the patient feels, and can book the same doctor again (checkins.py).
+
 Every fact is read from the hospital when it is shown, and a visit is moved or cancelled only by pressing a button that
 names it, then "yes". What a button asks for is checked against the visits of the matched patient each time. Typed words
 never change anything: they bring up the choices. No number, name or message is ever written to a log."""
@@ -43,6 +45,7 @@ from psycopg.types.json import Jsonb
 
 import account
 import callbacks
+import checkins
 import day_wait
 import hospital_link
 import leader
@@ -335,11 +338,11 @@ def numbered(db, phone, messages, lang, fresh=True):
             rows[key] = one["title"] + (f", {one['description']}" if one.get("description") else "")
     said = [text(body)]
     if rows:
-        agree = len(asking) == 1 and any(key.startswith(("gone:", "move:")) for key in rows) and "yes" not in typed
+        agree = len(asking) == 1 and any(key.startswith(("gone:", "move:", "book:")) for key in rows) and "yes" not in typed
         options, lines = {}, []
         for key, title in sorted(rows.items(), key=lambda r: r[0] == "menu"):
             if agree:
-                word = "no" if key == "keep" else "yes"
+                word = "no" if key.startswith(("keep", "nobook:")) else "yes"
             else:
                 count += 1
                 word = str(count)
@@ -501,7 +504,7 @@ def answer(db, phone, asked, words, key):
         db.execute("INSERT INTO whatsapp_quiet(who) VALUES (%s) ON CONFLICT DO NOTHING", (limits.digest("whatsapp-quiet", phone),))
         return [text(t["stopped"])]
     db.execute("DELETE FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", phone),))
-    if replies := helped(db, phone, asked, words, lang):
+    if replies := helped(db, phone, asked, words, lang) or checkins.reply(db, phone, asked, words, lang, key):
         return replies
     if asked and asked.startswith("open:"):                 # from a message sent after a call: whose visits, and by whose leave
         asked = "visits" if str(patient) == asked[5:] else "other"
@@ -523,18 +526,24 @@ def answer(db, phone, asked, words, key):
     return act(db, phone, asked, visits, lang, key)
 
 
+def own_words(words):
+    """Something a person wrote to us: not a greeting, a date of birth or a number."""
+    return bool(words.strip()) and not GREETING.fullmatch(words.strip()) and not re.fullmatch(r"[\d\s./-]+", words)
+
+
 def helped(db, phone, asked, words, lang):
     """The answer to a message from staff about a call that was cut off (ask_after), or None when this is not one. Words
     typed in the day after it go to the desk as they are. They are read by staff, not by the model."""
     t, (kind, _, rest) = T[lang], (asked or "").partition(":")
     if asked and kind not in HELP:
         return None
-    if not asked and (not words.strip() or GREETING.fullmatch(words.strip()) or re.fullmatch(r"[\d\s./-]+", words)):
-        return None                                         # a greeting, or a date of birth
+    if not asked and not own_words(words):
+        return None
     row = db.execute("""SELECT r.id FROM callback_requests r WHERE r.phone=%s AND r.state IN ('queued','assigned','attempted')
         AND (%s::bigint IS NULL OR r.id=%s) AND EXISTS (SELECT 1 FROM callback_events e WHERE e.request_id=r.id
-            AND e.action='messaged' AND e.result='sent' AND e.at>now()-interval '1 day') ORDER BY r.id DESC LIMIT 1""",
-                     (phone[2:], *[int(rest) if rest.isdigit() else None] * 2)).fetchone()
+            AND e.action='messaged' AND e.result='sent' AND e.at>now()-interval '1 day'
+            AND (%s OR NOT EXISTS (SELECT 1 FROM checkins k WHERE k.phone=%s AND k.asked_at>e.at))) ORDER BY r.id DESC LIMIT 1""",
+                     (phone[2:], *[int(rest) if rest.isdigit() else None] * 2, bool(asked), phone)).fetchone()     # words answer the later question
     if not row:
         return [text(t["late"])] if asked else None
     danger = not asked and routing.handoff_reason(words) == "Urgency or distress"
@@ -922,24 +931,30 @@ def ask_after(db, request_id):
     if not digits:
         return "They left no number"
     phone, lang = "91" + digits, "hi" if language == "hi-IN" else "en"
-    lock(db, phone)
-    if db.execute("SELECT 1 FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", phone),)).fetchone():
-        return "They asked us not to send WhatsApp messages. Call them"
-    if not waha() and not db.execute(f"SELECT 1 FROM whatsapp_people WHERE phone=%s AND heard_at>now()-{window()}", (phone,)).fetchone():
-        return "WhatsApp only lets us write to people who wrote to us today. Call them"
-    if not limits.hit(db, limits.digest("whatsapp-check", phone), CHECKS_A_DAY, 86400):
-        return "They were already sent several messages today. Call them"
-    try:
-        if waha() and not on_whatsapp(phone):
-            return "This number is not on WhatsApp. Call them"
-    except (httpx.HTTPError, ValueError):
-        pass                                                # sending finds out
-    # So that a reply is heard.
-    db.execute("INSERT INTO whatsapp_people(phone,language) VALUES (%s,%s) ON CONFLICT DO NOTHING", (phone, lang))
+    if why := unwelcome(db, phone, lang, "whatsapp-check", CHECKS_A_DAY):
+        return why + ". Call them"
     t = T[lang]
     ask_them = buttons(t["cut"].format(hospital=hospital_name(lang)) + "\n\n" + t["stranger"], *((f"{kind}:{request_id}", t["b_" + kind]) for kind in HELP))
     if not all([send(phone, one) for one in numbered(db, phone, [ask_them], lang, fresh=False)]):
         return "WhatsApp did not take the message. Call them"
+    return None
+
+
+def unwelcome(db, phone, lang, count, a_day):
+    """Why this number may not be written to now, or None. When it may, a reply from it is heard from now on."""
+    lock(db, phone)
+    if db.execute("SELECT 1 FROM whatsapp_quiet WHERE who=%s", (limits.digest("whatsapp-quiet", phone),)).fetchone():
+        return "They asked us not to send WhatsApp messages"
+    if not waha() and not db.execute(f"SELECT 1 FROM whatsapp_people WHERE phone=%s AND heard_at>now()-{window()}", (phone,)).fetchone():
+        return "WhatsApp only lets us write to people who wrote to us today"
+    if not limits.hit(db, limits.digest(count, phone), a_day, 86400):
+        return "They were already sent several messages today"
+    try:
+        if waha() and not on_whatsapp(phone):
+            return "This number is not on WhatsApp"
+    except (httpx.HTTPError, ValueError):
+        pass                                                # sending finds out
+    db.execute("INSERT INTO whatsapp_people(phone,language) VALUES (%s,%s) ON CONFLICT DO NOTHING", (phone, lang))
     return None
 
 
@@ -1060,7 +1075,7 @@ async def worker():
     while True:
         busy = False
         try:
-            busy = await asyncio.to_thread(after_call) or await asyncio.to_thread(tell_next)
+            busy = await asyncio.to_thread(after_call) or await asyncio.to_thread(tell_next) or await asyncio.to_thread(checkins.step)
             if not busy:
                 await asyncio.to_thread(offer_next)
             leader.passed(worker)

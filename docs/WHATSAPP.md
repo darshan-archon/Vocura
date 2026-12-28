@@ -92,3 +92,21 @@ write back in their own words. The answer shows on the same card within a few se
 - Where WhatsApp is not set up, the desk keeps its old "Call back" button.
 
 Tested against a stand-in for WhatsApp, not yet with an answer from a real phone.
+
+## After a visit
+
+When staff press **Mark as seen** on a patient's record, or the hospital system completes the visit, WhatsApp asks the
+patient the next morning at 10: better, the same, or worse? **Ask now** sends it at once.
+
+- *Better* is noted. *The same* offers a follow-up visit or a person. *Worse* puts the patient on the desk's home page and
+  Follow-ups page within a few seconds, with a sound. The reply gives 112 and never medical advice.
+- Patients can write in their own words. Emergency wording is checked first, by the same rules as a call. The local model
+  then sorts the rest; if it fails, staff get the message to read.
+- They can book the same doctor from the chat: free times come from the hospital, and nothing is booked before a yes.
+- Only patients we already write to on WhatsApp are asked, once per visit. No answer is left alone. STOP is kept.
+- The message shows the first name, doctor and time, not the department.
+- Pausing "After-visit message" in Settings stops the automatic ones.
+- Their words are deleted with the call records, and the rest after 30 days.
+- **Demo only:** a visit on a later day can be marked as seen, so the flow can be shown at once. A real hospital refuses it.
+
+Tested against a stand-in for WhatsApp, not yet with an answer from a real phone.

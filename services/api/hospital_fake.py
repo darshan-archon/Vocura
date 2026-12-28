@@ -169,6 +169,12 @@ class Hospital:
             return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now, body.get("reason", "patient"), body.get("expected_slot")))
         if parts[0] == "appointments" and parts[-1] == "cancel":
             return self.once(key, lambda: self.cancel(int(parts[1]), now))
+        if parts[0] == "appointments" and parts[-1] == "complete":
+            visit = self.appointments[int(parts[1])]
+            if visit["status"] not in ("booked", "arrived", "completed"):
+                return self.reply(409, {"error": "not_changeable"})
+            visit["status"] = "completed"
+            return self.reply(200, self.view(visit["id"]))
         if parts[0] == "appointments" and parts[-1] == "status":
             return self.reply(200, {"appointment": self.view(int(parts[1])), "bill": None, "lab": []})
         if parts[0] == "patients" and parts[-1] == "queue":

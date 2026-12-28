@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import httpx
 
+import checkins
 import hospital_link
 import whatsapp
 from test_hospital_link import ConnectedCase
@@ -22,7 +23,7 @@ class WhatsAppTests(ConnectedCase):
     def setUp(self):
         super().setUp()
         self.hospital.failures.clear()
-        self.db.execute("TRUNCATE whatsapp_people, whatsapp_follows, whatsapp_calls, whatsapp_quiet, whatsapp_watches, whatsapp_inbox, rate_counters, day_requests CASCADE")
+        self.db.execute("TRUNCATE whatsapp_people, whatsapp_follows, whatsapp_calls, whatsapp_quiet, whatsapp_watches, whatsapp_inbox, rate_counters, day_requests, checkins, outreach CASCADE")
         self.enterContext(patch.dict(os.environ, SETTINGS))
         self.staff = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         self.out, self.status = [], 200
@@ -690,3 +691,187 @@ class WhatsAppTests(ConnectedCase):
         with self.assertLogs(level="WARNING") as logs:
             self.says("hi")
         self.assertFalse(re.search(self.phone + "|private", str(logs.output)))
+
+    # ---------------------------------------------------------------- after a visit (checkins.py)
+
+    def visited(self, language="en-IN"):
+        """A visit booked on a call, confirmed on WhatsApp, and marked as seen at the desk. Returns the visit and its check-in."""
+        self.start_waha()
+        self.addCleanup(self.tidy)
+        self.model = self.enterContext(patch("checkins.sort", return_value=("not_said", False, "nothing")))
+        self.intent.return_value = "other"
+        visit = self.book()
+        self.called(visit=visit, language=language)
+        self.carry()
+        done = self.client.post(f"/api/staff/desk/visits/{visit}/seen", auth=self.staff)
+        self.assertEqual(done.status_code, 200, done.text)
+        self.assertEqual(self.hospital.appointments[visit]["status"], "completed")
+        return visit, done.json()["checkin"]
+
+    def tidy(self):
+        """Give the doctor's times back, and let these calls be long over, for the tests that follow."""
+        for visit in self.hospital.appointments.values():
+            if visit["patient_id"] == self.patient and visit["status"] in ("booked", "completed"):
+                visit["status"] = "cancelled"
+                self.hospital.set_slot(visit["slot_id"], "open")
+        self.db.execute("UPDATE calls SET closed_at=closed_at-interval '1 hour' WHERE closed_at IS NOT NULL")
+
+    def ask_now(self, number):
+        self.sent.clear()
+        answer = self.client.post(f"/api/staff/checkins/{number}/ask", auth=self.staff)
+        self.assertEqual(answer.status_code, 200, answer.text)
+        return answer.json(), self.shown()
+
+    def followup(self):
+        return self.client.get("/api/staff/checkins", auth=self.staff).json()["items"][0]
+
+
+    def test_after_a_visit_worse_reaches_the_desk_and_the_same_doctor_is_booked(self):
+        visit, number = self.visited()
+        self.assertEqual((self.followup()["state"], self.sent), ("waiting", self.sent))
+        answer, said = self.ask_now(number)
+        self.assertEqual(answer, {"sent": True, "why": None})
+        doctor = self.hospital.view(visit)["doctor"]
+        for words in ("Hello Asha", "Nivara Hospital", doctor, "How are you feeling", "call 112", "Send STOP", "😟 Worse"):
+            self.assertIn(words, " ".join(said))
+        for private in ("Verma", "1985", self.phone, self.hospital.view(visit)["department"]):
+            self.assertNotIn(private, " ".join(said))
+        self.assertEqual({m["chatId"] for m in self.sent}, {f"91{self.phone}@c.us"})
+        self.assertEqual(self.client.post(f"/api/staff/checkins/{number}/ask", auth=self.staff).status_code, 409)    # asked once
+        self.assertFalse(self.followup()["attention"])
+        said = " ".join(self.tap("Worse"))
+        for words in ("Our staff have been told", "call 112 now", "Book a follow-up", "Talk to staff"):
+            self.assertIn(words, said)
+        row = self.followup()
+        self.assertEqual((row["state"], row["needs"], row["attention"], row["name"]), ("worse", "worse", True, "Asha Verma"))
+        self.assertNotIn(self.phone, str(row))
+        self.assertIn("are free", " ".join(self.tap("Book a follow-up")))
+        times = next(m for m in self.sent if "poll" in m)["poll"]["options"]
+        self.assertEqual((len(times), "Other times" in times[-1]), (7, True))
+        before = len(self.hospital.appointments)
+        sure = " ".join(self.tap(times[0]))
+        self.assertIn("Book this follow-up visit for Asha?", sure)
+        self.assertEqual(len(self.hospital.appointments), before)            # a time is not yet a yes
+        question = next(m for m in self.sent if "poll" in m)
+        booked = " ".join(self.tap("Yes, book it"))
+        self.assertIn("follow-up visit is booked", booked)
+        self.assertNotIn(self.hospital.view(visit)["department"], booked)
+        new = self.hospital.appointments[max(self.hospital.appointments)]
+        self.assertEqual((len(self.hospital.appointments), new["patient_id"], new["visit_type"], self.hospital.view(new["id"])["doctor"]),
+                         (before + 1, self.patient, "follow-up", doctor))
+        self.assertIn("already have this follow-up", " ".join(self.tap("Yes, book it", poll=question)))
+        self.assertEqual(len(self.hospital.appointments), before + 1)
+        self.assertEqual(self.followup()["bookedFor"], self.hospital.view(new["id"])["starts"])
+        self.assertEqual(self.carry(), [])                                   # they know about it already
+        self.assertEqual(self.client.post(f"/api/staff/checkins/{number}/take", auth=self.staff).status_code, 200)
+        self.assertEqual(self.followup()["phone"], self.phone)
+        self.assertEqual(self.client.post(f"/api/staff/checkins/{number}/done", auth=self.staff).status_code, 200)
+        self.assertEqual((self.followup()["attention"], self.followup()["phone"] == self.phone), (False, False))
+
+    def test_better_needs_nobody_and_no_does_not_book(self):
+        _, number = self.visited()
+        self.ask_now(number)
+        self.assertIn("glad to hear", " ".join(self.tap("Better")))
+        self.assertEqual((self.followup()["state"], self.followup()["attention"]), ("better", False))
+        self.tap("Book a follow-up")
+        self.tap("1. ")
+        before = len(self.hospital.appointments)
+        self.assertIn("Nothing was booked", " ".join(self.waha("no")))
+        self.assertEqual(len(self.hospital.appointments), before)
+        self.assertIn("will call you on this number", " ".join(self.tap("Talk to staff")))
+        self.assertEqual((self.followup()["needs"], self.followup()["attention"]), ("staff", True))
+
+    def test_their_own_words_are_screened_first_then_understood(self):
+        _, number = self.visited()
+        self.ask_now(number)
+        self.assertIn("call 112 now", " ".join(self.waha("I have severe chest pain and cannot breathe")))
+        self.assertEqual((self.followup()["state"], self.followup()["needs"]), ("urgent", "urgent"))
+        self.model.assert_not_called()                                       # the rules alone
+        self.client.post(f"/api/staff/checkins/{number}/done", auth=self.staff)
+        self.assertFalse(self.followup()["attention"])
+        self.intent.return_value = "clinical"
+        self.model.return_value = ("better", False, "visit")
+        day = min(s["starts"] for s in self.hospital.slots.values() if s["doctor_id"] == 1 and s["status"] == "open"
+                  and s["starts"].date() > datetime.now().date())
+        said = " ".join(self.waha(f"I'm feeling better but still have some pain, can I meet the same doctor on {day:%d %B}?"))
+        self.assertIn("staff have your message", said)
+        times = next(m for m in self.sent if "poll" in m)["poll"]["options"][:-1]
+        self.assertTrue(times and all(whatsapp.when(day, "en").split(",")[0] in t for t in times), times)
+        row = self.followup()
+        self.assertEqual((row["state"], row["needs"], row["attention"]), ("better", "concern", True))
+        self.assertIn("still have some pain", row["said"][-1]["words"])
+        self.model.side_effect = httpx.ConnectError("down")                  # nobody can sort it: staff read it
+        self.assertIn("staff have your message", " ".join(self.waha("it is a bit strange today")))
+        self.model.side_effect, self.model.return_value, self.intent.return_value = None, ("not_said", False, "change"), "other"
+        self.assertIn("date of birth", self.waha("I want to cancel my other visit")[0])      # not about this: the usual way
+        self.assertNotIn("other visit", str(self.followup()["said"]))
+
+    def test_only_people_we_know_are_asked_and_stop_is_kept(self):
+        self.start_waha()
+        self.addCleanup(self.tidy)
+        visit = self.book()
+        stranger = self.client.post(f"/api/staff/desk/visits/{visit}/seen", auth=self.staff).json()
+        self.assertEqual((stranger, self.sent), ({"seen": True, "checkin": None}, []))
+        _, number = self.visited()
+        self.waha("stop")
+        answer, said = self.ask_now(number)
+        self.assertEqual((answer["sent"], said), (False, []))
+        self.assertIn("asked us not to", self.followup()["problem"])
+        self.assertEqual(self.client.post(f"/api/staff/checkins/{number}/ask").status_code, 401)
+
+    def test_the_morning_after_it_goes_by_itself_once(self):
+        visit, number = self.visited()
+        self.db.execute("DELETE FROM checkins")
+        self.db.execute("""INSERT INTO outreach(kind,appointment,reference,patient,patient_name,mrn,language,visit_at,doctor,department,body)
+            VALUES ('after-visit',%s,'r',%s,'Asha Verma',%s,'en',now(),'Dr','x','x')""", (visit, self.patient, self.hospital.patients[self.patient]["mrn"]))
+        def look():
+            self.sent.clear()
+            checkins.last["look"] = 0.0
+            while checkins.step():
+                pass
+            return self.shown()
+        checkins.last["look"] = 0.0
+        with patch.object(checkins.time, "monotonic", return_value=1000.0):
+            self.assertEqual(look(), [])                                     # not before the morning
+            self.assertEqual(self.followup()["state"], "waiting")
+            self.db.execute("UPDATE checkins SET due_at=now()")
+            self.db.execute("UPDATE outreach_rules SET paused=true WHERE kind='after-visit'")
+            self.assertEqual(look(), [])
+            self.db.execute("UPDATE outreach_rules SET paused=false")
+            self.hospital.timeout_after_write = False
+            self.assertIn("How are you feeling", " ".join(look()))
+            self.assertEqual(look(), [])                                     # no answer: never asked again
+
+    def test_a_follow_up_time_somebody_took_and_a_lost_answer(self):
+        _, number = self.visited()
+        self.ask_now(number)
+        self.tap("same")
+        self.tap("Book a follow-up")
+        self.tap("1. ")
+        question = next(m for m in self.sent if "poll" in m)
+        slot = int(self.db.execute("SELECT choices->>'yes' FROM whatsapp_people").fetchone()[0].split(":")[2])
+        self.hospital.set_slot(slot, "booked")
+        self.assertIn("just taken that time", " ".join(self.tap("Yes, book it", poll=question)))
+        self.tap("1. ")
+        before = len(self.hospital.appointments)
+        self.hospital.timeout_after_write = True
+        self.assertIn("follow-up visit is booked", " ".join(self.tap("Yes, book it")))
+        self.assertEqual(len(self.hospital.appointments), before + 1)
+
+    def test_a_check_in_in_hindi(self):
+        _, number = self.visited("hi-IN")
+        self.assertIn("तबीयत कैसी है", " ".join(self.ask_now(number)[1]))
+        self.assertIn("112", " ".join(self.tap("खराब")))
+        self.assertIn("समय खाली हैं", " ".join(self.tap("फिर दिखाना है")))
+        self.tap("1. ")
+        self.assertIn("बुक हो गई है", " ".join(self.waha("हाँ")))
+
+    def test_the_words_of_a_check_in_say_the_same_in_both_languages(self):
+        self.assertEqual(set(checkins.T["en"]), set(checkins.T["hi"]))
+        for lang, words in checkins.T.items():
+            for key, said in words.items():
+                self.assertEqual(set(re.findall(r"{\w+}", said)), set(re.findall(r"{\w+}", checkins.T["en"][key])), key)
+                if key.startswith("b_"):
+                    self.assertLessEqual(len(said), 20, (lang, key))
+                if key in ("ask", *checkins.FEELS, "concern", "desk", "urgent", "late"):
+                    self.assertIn("112", said, (lang, key))

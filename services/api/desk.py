@@ -19,6 +19,7 @@ import departments
 import hospital_link
 import outreach
 import pager
+import permission
 
 # What hospital staff did in their own system, in the desk's words.
 HOSPITAL_ACTIONS = {"book": "Booked", "register": "Registered", "cancel": "Cancelled", "arrive": "Checked in",
@@ -102,7 +103,7 @@ def mount(app: FastAPI, operator):
             return {"connected": False}
         with psycopg.connect() as db:
             enabled, problem = db.execute("SELECT enabled, problem FROM hospital_link").fetchone()
-        return {"connected": True, "enabled": enabled, "problem": problem}
+        return {"connected": True, "enabled": enabled, "problem": problem, "demo": permission.demo_enabled()}
 
     # ------------------------------------------------------------ patient messages
 

@@ -1009,5 +1009,17 @@ CREATE TABLE IF NOT EXISTS whatsapp_follows (
 -- Calls already looked at for that, and numbers that sent STOP (a digest, never the number).
 CREATE TABLE IF NOT EXISTS whatsapp_calls (call_id uuid PRIMARY KEY REFERENCES calls ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS whatsapp_quiet (who text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
+-- How a patient feels after a visit, asked on WhatsApp (checkins.py). `state` is what is known, `needs` why staff should look,
+-- open until closed_at. `said` holds the patient's own words, redacted, for as long as transcripts are kept.
+CREATE TABLE IF NOT EXISTS checkins (
+    id bigserial PRIMARY KEY, appointment bigint NOT NULL UNIQUE, patient bigint NOT NULL, patient_name text NOT NULL, mrn text NOT NULL,
+    phone text NOT NULL, language text NOT NULL DEFAULT 'en', doctor_id bigint, doctor text NOT NULL, doctor_hi text, visit_at timestamp NOT NULL,
+    state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting','failed','skipped','asked','wrote','better','same','worse','urgent')),
+    needs text CHECK (needs IN ('staff','concern','worse','urgent')), said jsonb NOT NULL DEFAULT '[]', problem text,
+    due_at timestamptz NOT NULL, asked_at timestamptz, asked_by text, answered_at timestamptz,
+    booked bigint, booked_for timestamp, owner text, closed_at timestamptz, closed_by text, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS checkins_phone ON checkins (phone);
+CREATE INDEX IF NOT EXISTS checkins_due ON checkins (due_at) WHERE state='waiting';
 -- Messages already taken in: WhatsApp delivers one again when an answer is slow. The id only, never the words.
 CREATE TABLE IF NOT EXISTS whatsapp_inbox (id text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());

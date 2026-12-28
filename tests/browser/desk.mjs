@@ -64,7 +64,7 @@ const transcript = {call: callA, at: ago(600), endedAt: ago(526), language: 'en'
 async function desk(browser, username, {width = 1280, scale = 1, takenBy = null} = {}) {
   const page = await browser.newPage({viewport: {width, height: 860}, deviceScaleFactor: scale})
   page.setDefaultTimeout(6000)
-  const claimed = [], read = [], paused = [], notes = []
+  const claimed = [], read = [], paused = [], notes = [], taken = []
   const json = (route, body, status = 200) => route.fulfill({status, json: body})
   await page.addInitScript(name => sessionStorage.setItem('vocura.console.ticket','fixture-ticket'), username)
   await page.route('**/api/**', route => json(route, []))
@@ -77,7 +77,7 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
     {call: urgent, language: 'en-IN', stage: 'Staff handoff', patient: ramesh},
     {call: callA, language: 'hi-IN', stage: 'Booking confirmation', patient: sunita, brief: {wanted: 'Asking about visiting hours. Wants to book a visit.',
       did: [{text: 'Answered 1 question', kind: 'done'}], now: 'Deciding on Dr Anil Rao, Fri 18 Dec, 9:30 am'}}]))
-  await page.route('**/api/staff/desk/link?brief=1', route => json(route, {connected: true, enabled: true, problem: null}))
+  await page.route('**/api/staff/desk/link?brief=1', route => json(route, {connected: true, enabled: true, problem: null, demo: true}))
   await page.route('**/api/staff/pager', route => json(route, {configured: true}))
   await page.route('**/api/staff/fast-answers', route => json(route, {ready: 34, used: 120, unsure: 0}))
   await page.route('**/api/staff/desk/day*', route => {
@@ -120,6 +120,17 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
         {at: ago(20), action: 'answered', result: 'call_me', note: null}, {at: ago(10), action: 'answered', result: 'wrote', note: 'I am at home'}]},
     {id: 5, call: null, source: 'handoff', phone: null, language: 'en-IN', reason: 'Dr Rao was so kind to my mother', urgent: false, state: 'queued', owner: null, attempts: 0,
       nextAttemptAt: null, createdAt: '2026-05-04T09:45:00+05:30', due: true}]))
+  const saw = {language: 'en', doctor: 'Dr Anil Rao', visitAt: '2026-12-16T09:30:00', said: [], problem: null, dueAt: ago(-50000), askedAt: ago(900), answeredAt: null,
+    bookedFor: null, owner: null, closedAt: null, closedBy: null, needs: null, attention: false}
+  await page.route('**/api/staff/checkins', route => json(route, {ready: true, items: [
+    {...saw, id: 21, patient: 311, name: 'Sunita Rao', mrn: '2410311', phone: '98******45', state: 'worse', needs: 'worse', attention: true, answeredAt: ago(60),
+      said: [{at: ago(60), words: 'The pain is back since last night'}], bookedFor: '2026-12-18T16:30:00', owner: taken.includes('21') ? username : null},
+    {...saw, id: 22, patient: 312, name: 'Imran Shaikh', mrn: '2410312', phone: '98******46', state: 'asked'},
+    {...saw, id: 23, patient: 313, name: 'Leela Menon', mrn: '2410313', phone: '98******47', state: 'better', answeredAt: ago(300)},
+    {...saw, id: 24, patient: 314, name: 'Farah Khan', mrn: '2410314', phone: '98******48', state: 'waiting', askedAt: null}]}))
+  await page.route('**/api/staff/checkins/*/*', route => { const [id, what] = route.request().url().split('/').slice(-2)
+    taken.push(id, what); return json(route, {ok: true, sent: true, why: null}) })
+  await page.route('**/api/staff/desk/visits/501/seen', route => { taken.push('seen'); return json(route, {seen: true, checkin: 24}) })
   await page.route('**/api/staff/callbacks/*/attempts', route => { read.push(route.request().postDataJSON().result); return json(route, {state: 'completed', attempts: 1}) })
   await page.route('**/api/staff/callbacks/*/message', route => { claimed.push('message ' + route.request().url().split('/').at(-2)); return json(route, {sent: true, why: null}) })
   await page.route('**/api/staff/callbacks/*/claim', route => { claimed.push(route.request().url().split('/').at(-2)); return json(route, {owner: username}) })
@@ -128,7 +139,7 @@ async function desk(browser, username, {width = 1280, scale = 1, takenBy = null}
     events: [{seq: 1, kind: 'handoff.requested', at: ago(40), detail: {}}], fields: {intake: null, returnPurpose: null}}))
   await page.goto(base + 'staff#live')
   await page.getByRole('heading', {level: 1, name: /^Good (morning|afternoon|evening), Mira/}).waitFor()
-  return {page, claimed, read, paused, notes, nav: page.getByRole('navigation', {name: 'Desk pages'})}
+  return {page, claimed, read, paused, notes, taken, nav: page.getByRole('navigation', {name: 'Desk pages'})}
 }
 
 const doctor = {id: 2, code: 'D02', name: 'Dr Kavita Iyer', room: 'A-06', qualification: 'MBBS, MD (Medicine)', languages: ['en', 'hi'],
@@ -160,10 +171,10 @@ try {
 
   // Any member of staff: every page, the urgent caller to accept, call controls, the history and messages.
   {
-    const {page, claimed, read, paused, notes, nav} = await desk(browser, 'mira.demo')
-    for (const name of ['Home', 'Calls', 'Appointments', 'Departments', 'Patients', 'Messages', 'Settings'])
+    const {page, claimed, read, paused, notes, taken, nav} = await desk(browser, 'mira.demo')
+    for (const name of ['Home', 'Calls', 'Appointments', 'Departments', 'Patients', 'Follow-ups', 'Messages', 'Settings'])
       assert.equal(await nav.getByRole('link', {name}).count(), 1, 'menu has ' + name)
-    for (const name of ['Follow-ups', 'Hospital link']) assert.equal(await nav.getByRole('link', {name}).count(), 0, 'no ' + name)
+    assert.equal(await nav.getByRole('link', {name: 'Hospital link'}).count(), 0, 'no Hospital link')
     assert.equal(await page.getByText(/supervisor|triage nurse|front desk/i).count(), 0, 'no role or front desk wording')
     const band = page.locator('.hlist .hcard.urgent')
     await page.locator('.glance').getByText('visit booked', {exact: true}).waitFor()
@@ -226,25 +237,25 @@ try {
     await drawer.getByText('Your appointment is confirmed.').waitFor()
     await drawer.getByRole('button', {name: 'Close this call'}).click()
     // Call-backs sit beside the live calls, number half hidden; taking one posts a claim.
-    const callback = page.locator('.cb').first()
+    const callback = page.locator('.need-group[aria-label="Patients to call back"] .cb').first()
     await callback.getByText('98•• ••21').waitFor()
     assert.equal(await page.getByText('+919812345621').count(), 0, 'full number not on the page')
     await callback.getByRole('button', {name: "I'll call back"}).click()
     for (let i = 0; i < 20 && !claimed.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4'])
     // Something a caller asked us to pass on, with no number: staff read it, nobody is rung.
-    const message = page.locator('.cb').filter({hasText: 'Dr Rao was so kind'})
+    const message = page.locator('.need-group[aria-label="Patients to call back"] .cb').filter({hasText: 'Dr Rao was so kind'})
     await message.getByText('Dr Rao was so kind to my mother').waitFor()
     assert.equal(await message.getByRole('button', {name: "I'll call back"}).count(), 0)
     await message.getByRole('button', {name: 'Mark as read'}).click()
     for (let i = 0; i < 20 && !read.length; i++) await page.waitForTimeout(100)
     assert.deepEqual(read, ['read'])
     // Writing to a caller on WhatsApp, waiting for the answer, and the answer itself.
-    const cut = page.locator('.cb').filter({hasText: 'Line went dead'})
+    const cut = page.locator('.need-group[aria-label="Patients to call back"] .cb').filter({hasText: 'Line went dead'})
     await cut.getByRole('button', {name: 'Message on WhatsApp'}).click()
     for (let i = 0; i < 20 && claimed.length < 2; i++) await page.waitForTimeout(100)
     assert.deepEqual(claimed, ['4', 'message 6'])
-    const sent = page.locator('.cb').filter({hasText: 'WhatsApp sent at'})
+    const sent = page.locator('.need-group[aria-label="Patients to call back"] .cb').filter({hasText: 'WhatsApp sent at'})
     assert.equal(await sent.count(), 1)
     assert.equal(await sent.getByRole('button', {name: 'Message on WhatsApp'}).count(), 0, 'not sent twice')
     const answer = page.getByRole('list', {name: 'Their answer on WhatsApp'})
@@ -281,6 +292,31 @@ try {
     assert.equal(await page.locator('.transcript').getByText(/Answered at once|Replied in/).count(), 0, 'no reply timings in the conversation')
     assert.equal(await page.locator('.transcript').getByText('See how long each step took').count(), 0, 'staff are not shown step timings')
     if (shots) await page.screenshot({path: shots + '/desk-calls.png', fullPage: true})
+
+    // Follow-ups: whoever feels worse comes first, here and on the home page, until somebody takes them.
+    const worse = page.locator('.cb').filter({hasText: 'Sunita Rao'})
+    await page.locator('.link-band').getByText('Sunita Rao needs someone after their visit.').waitFor()
+    await nav.getByRole('link', {name: 'Follow-ups'}).click()
+    await page.getByRole('heading', {level: 1, name: 'Follow-ups'}).waitFor()
+    for (const text of ['Feels worse', '“The pain is back since last night”', 'Booked the same doctor again: Fri, 18 Dec, 4:30 pm']) await worse.getByText(text).waitFor()
+    for (const [name, text] of [['Imran Shaikh', 'No answer yet'], ['Leela Menon', 'Feels better'], ['Farah Khan', 'Not asked yet']])
+      await page.locator('.fu-list li').filter({hasText: name}).getByText(text).waitFor()
+    if (shots) await page.screenshot({path: shots + '/desk-followups.png', fullPage: true})
+    await page.setViewportSize({width: 390, height: 860})
+    await noSideScroll(page, 'follow-ups on a phone')
+    if (shots) await page.screenshot({path: shots + '/desk-followups-phone.png', fullPage: true})
+    await page.setViewportSize({width: 1280, height: 860})
+    await page.locator('.fu-list li').filter({hasText: 'Farah Khan'}).getByRole('button', {name: 'Ask now'}).click()
+    await worse.getByRole('button', {name: 'I’ll take this'}).click()
+    await worse.getByRole('link', {name: /^Call/}).waitFor()
+    await worse.getByRole('button', {name: 'Done'}).click()
+    assert.deepEqual(taken, ['24', 'ask', '21', 'take', '21', 'done'])
+    await page.goto(base + 'staff#patients?id=311')
+    await page.getByRole('button', {name: /mark as seen/i}).click()
+    await page.getByText('Seen. WhatsApp asks Sunita how they feel tomorrow at 10 am.').waitFor()
+    if (shots) await page.screenshot({path: shots + '/desk-seen.png', fullPage: true})
+    await page.locator('.mark-seen').getByRole('button', {name: 'Ask now'}).click()
+    await page.getByText('WhatsApp has asked Sunita how they feel.').waitFor()
 
     // Messages go out on their own; staff can send one early or pause a kind.
     await nav.getByRole('link', {name: 'Messages'}).click()
@@ -325,7 +361,7 @@ try {
     assert.equal(await details.count(), 0, 'reading the call closes the patient details')
     await page.locator('.transcript').getByText('Your appointment is confirmed.').waitFor()
 
-    for (const [old, now] of [['overview', 'Home'], ['coverage', 'Settings'], ['followups', 'Messages'], ['visits', 'Messages'],
+    for (const [old, now] of [['overview', 'Home'], ['coverage', 'Settings'], ['followups', 'Follow-ups'], ['visits', 'Messages'],
       ['link', 'Settings'], ['verify', 'Patients']]) {
       await page.goto(base + 'staff#' + old)
       await nav.locator('a[aria-current="page"]', {hasText: now}).waitFor()

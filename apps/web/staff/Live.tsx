@@ -8,6 +8,7 @@ import {counts, type DayBook} from './hospital'
 import Rooms, {clinicsLeft} from './Rooms'
 import {CallList, Empty, Panel, Person, VISIT_TONE} from './parts'
 import Callbacks, {type CallbackRequest} from './Callbacks'
+import {CheckinCards, type Checkin} from './Followups'
 import {TONE, type CallItem} from './Calls'
 import {EndedReviews, endedRecently, Handoffs, unassigned} from './views'
 import type {Desk} from './Console'
@@ -19,7 +20,7 @@ const hello = () => {
 }
 
 // The home page answers, in order: does anyone need me, who is on the phone, what did callers want, who are the doctors seeing.
-export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: string, urgentCount: number}) {
+export default function Live({desk, checkins, refreshCheckins, urgent, urgentCount}: {desk: Desk, checkins: Checkin[], refreshCheckins: () => void, urgent?: string, urgentCount: number}) {
   const {user, handoffs, calls, callsUnavailable, queueStatus} = useLive()
   const connected = Boolean(desk.link?.connected)
   const today = usePoll<DayBook>(connected ? '/api/staff/desk/day' : null, 20000)
@@ -37,6 +38,7 @@ export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: 
   const callbacks = back.data?.length ?? 0
   const ended = endedRecently(handoffs).length
   const parts = [waiting && some(waiting, 'caller') + ' waiting for a person', callbacks && some(callbacks, 'patient') + ' to call back',
+    checkins.length && some(checkins.length, 'patient') + ' to check on after a visit',
     ended && some(ended, 'ended call') + ' to check'].filter(Boolean) as string[]
   const known = handoffs !== null && back.data !== null && !queueStatus
   const sentence = !known ? 'Checking who needs you…' : parts.length ? parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nobody is waiting for you right now.'
@@ -70,9 +72,11 @@ export default function Live({desk, urgent, urgentCount}: {desk: Desk, urgent?: 
       <div className="col">
         <Panel title="Needs you" className="needs" aside={active.length > waiting ? <span className="queue-count">{active.length - waiting} already taken</span> : null}>
           <Handoffs phones={desk.phones} record={desk.open}/>
+          {checkins.length > 0 && <section className="need-group" aria-label="Patients to check on after a visit"><h3>After a visit</h3>
+            <CheckinCards items={checkins} desk={desk} refresh={refreshCheckins}/></section>}
           <Callbacks list={back.data} error={back.error} refresh={back.refresh}/>
           <EndedReviews/>
-          {known && !active.length && !callbacks && !ended && <Empty icon="check" title="All clear">Callers who ask for a person, or for a call back, appear here by themselves.</Empty>}
+          {known && !active.length && !callbacks && !checkins.length && !ended && <Empty icon="check" title="All clear">Callers who ask for a person, or for a call back, appear here by themselves.</Empty>}
         </Panel>
       </div>
       <div className="col">

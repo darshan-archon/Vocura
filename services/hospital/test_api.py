@@ -71,6 +71,21 @@ class SeedTests(HospitalCase):
         self.assertTrue(self.db.execute("SELECT 1 FROM patients GROUP BY phone HAVING count(*)>1 LIMIT 1").fetchone())
 
 
+class CompletionTests(HospitalCase):
+    def test_a_visit_is_marked_as_seen_once_and_only_on_its_day(self):
+        slot, (patient, _) = self.open_slot(-1), self.patient()
+        visit = self.book(slot["id"], patient).json()["id"]
+        path = f"/api/v1/appointments/{visit}/complete"
+        with patch.dict(os.environ, VOCURA_DEMO_NO_SMS="0"):
+            self.assertEqual((self.client.post(path).status_code, self.client.post(path).json()["error"]), (409, "this_visit_is_on_a_later_day"))
+        self.db.execute("UPDATE slots SET starts=date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') WHERE id=%s", (slot["id"],))
+        for _ in range(2):
+            self.assertEqual(self.client.post(path).json()["status"], "completed")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM desk_activity WHERE detail=%s", (f"APT-{visit}",)).fetchone()[0], 1)
+        self.assertEqual(self.client.post(f"/api/v1/appointments/{visit}/cancel", headers={"Idempotency-Key": str(uuid4())}).status_code, 409)
+        self.assertEqual(self.client.post("/api/v1/appointments/99999999/complete").status_code, 404)
+
+
 class AccessTests(HospitalCase):
     def test_local_sms_skip_cannot_be_enabled_with_an_external_source(self):
         from unittest.mock import patch

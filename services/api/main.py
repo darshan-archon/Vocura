@@ -4367,6 +4367,8 @@ import account
 account.mount(app)
 import whatsapp
 whatsapp.mount(app)
+import checkins
+checkins.mount(app, operator)
 
 
 @app.get("/api/staff/session")

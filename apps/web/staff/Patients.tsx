@@ -6,6 +6,7 @@ import {SMS_KIND, VISIT_STATE, type Card, type DayBook, type Sms} from './hospit
 import {DeskTabs, Empty, Panel, Person} from './parts'
 import {Registry, Verify} from './desk'
 import {TONE, type CallItem} from './Calls'
+import {MarkSeen} from './Followups'
 import type {Desk} from './Console'
 
 type Booked = {appointment: {id: number, reference: string, status: string, visit_type: string, source: string, starts: string, doctor: string,
@@ -89,7 +90,7 @@ function Find({desk, opened, initial}: {desk: Desk, opened: number | null, initi
               {visit.status !== 'booked' && <span className={'tag ' + (VISIT_STATE[visit.status]?.tone ?? '')}>{VISIT_STATE[visit.status]?.label}</span>}</button></li>)}</ul></>}
       </section>
       {picked && <button className="btn sm people-back" onClick={() => { setPicked(null); desk.go('patients') }}><Icon name="left"/>Back to the list</button>}
-      {showing ? <PatientRecord id={showing} desk={desk}/> : <section className="panel people-none"><Empty icon="file" title="Choose a patient">Their visits, calls and messages open here.</Empty></section>}
+      {showing ? <PatientRecord key={showing} id={showing} desk={desk}/> : <section className="panel people-none"><Empty icon="file" title="Choose a patient">Their visits, calls and messages open here.</Empty></section>}
     </div>
   </div>
 }
@@ -118,6 +119,7 @@ export function PatientDrawer({id, desk, onClose}: {id: number, desk: Desk, onCl
 
 function PatientRecord({id, desk}: {id: number, desk: Desk}) {
   const record = usePoll<Record>('/api/staff/desk/patients/' + id, 15000)
+  const [seen, setSeen] = useState<number | null>(null)      // the visit just marked: what follows stays on screen
   if (record.error) return <section className="panel"><p className="notice warn" role="alert"><Icon name="alert"/>{record.error}</p></section>
   if (!record.data) return <section className="panel"><p className="muted" role="status">Opening the record…</p></section>
   if (record.data.id !== id) return <p className="notice warn" role="alert">This record could not be verified. Search again.</p>
@@ -139,7 +141,8 @@ function PatientRecord({id, desk}: {id: number, desk: Desk}) {
           {r.phone && <span className="num">{r.phone}</span>}</p></div>
       <ul className="record-now">
         <li className={next ? 'n-visit' : ''}><Icon name="cal"/><div><span>{next?.status === 'arrived' ? 'In the waiting room' : 'Next visit'}</span>
-          {next ? <><b>{slotFull(next.starts)}</b><small>{next.doctor}, {next.department}, <span className="nb">room {next.room}</span></small></> : <b>None booked</b>}</div></li>
+          {next ? <><b>{slotFull(next.starts)}</b><small>{next.doctor}, {next.department}, <span className="nb">room {next.room}</span></small></> : <b>None booked</b>}
+          {(seen != null || next && (desk.link?.demo || slotDate(next.starts) <= todayIST())) && <MarkSeen key={seen ?? next!.id} visit={seen ?? next!.id} name={r.name} later={Boolean(next && slotDate(next.starts) > todayIST())} done={() => { setSeen(seen ?? next!.id); record.refresh() }}/>}</div></li>
         <li className={owes ? 'n-due' : ''}><Icon name="rupee"/><div><span>To pay</span><b>{owes ? '₹' + owes.toLocaleString('en-IN') : owed.length ? 'Payment due' : 'Nothing due'}</b></div></li>
         <li className={ready.length ? 'n-ready' : ''}><Icon name="file"/><div><span>Lab reports</span>
           <b>{ready.length ? ready.length + ' ready to collect' : testing ? 'Not ready yet' : 'None waiting'}</b></div></li>
