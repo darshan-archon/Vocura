@@ -1,0 +1,29 @@
+services:
+  api:
+    image: vocura-v4-api:check
+    # Test the packaged code, without a host source mount.
+    environment:
+      DEV_NO_PASSWORD: "0"
+      VOCURA_CONTROL: "on"
+      VOCURA_CONVERSATION_ENGINE: unified
+      VOCURA_WARM: "0"
+  hospital:
+    image: vocura-hospital:latest
+  web:
+    image: vocura-v4-web:check
+  livekit:
+    command: ["--config","/rtc.yaml","--bind","0.0.0.0"]
+    ports: !reset []
+  exotel:
+    image: vocura-exotel:check
+    environment:
+      EXOTEL_ACCOUNT_SID: synthetic
+      EXOTEL_STREAM_SECRET: ${VOCURA_TEST_SECRET}
+      SERVICE_TOKEN: ${VOCURA_TEST_SECRET}
+      LIVEKIT_URL: ws://livekit:7880
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8090/health', timeout=4)"]
+      interval: 3s
+      retries: 15

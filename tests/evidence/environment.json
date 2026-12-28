@@ -1,0 +1,92 @@
+{
+  "docker": "29.10.1",
+  "cpus": 16,
+  "ram": 16326184960,
+  "os": "Docker Desktop",
+  "images": [
+    {
+      "Repository": "vocura-web",
+      "Tag": "latest",
+      "ID": "sha256:dfd8531aab9a971ace361a1fb47cfc6e896f1b70c9859a45d07e336abc1e1c20",
+      "Digest": "<none>"
+    },
+    {
+      "Repository": "vocura-voice",
+      "Tag": "latest",
+      "ID": "sha256:960795bf96c6c2d295b74ed0326e22780445684f007aaf902b4603edbffc7aa0",
+      "Digest": "<none>"
+    },
+    {
+      "Repository": "vocura-api",
+      "Tag": "latest",
+      "ID": "sha256:3b9b5ba2641c1c7580f0aff8d7eacb3c95836a33e554190b3c82d3b4760eb2c3",
+      "Digest": "<none>"
+    },
+    {
+      "Repository": "vocura-hospital",
+      "Tag": "latest",
+      "ID": "sha256:114099a110d8623eb6fe6aa7a3d09c128a45de2102f1f104530128a99ae03874",
+      "Digest": "<none>"
+    },
+    {
+      "Repository": "postgres",
+      "Tag": "16",
+      "ID": "sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+      "Digest": "<none>"
+    },
+    {
+      "Repository": "livekit/livekit-server",
+      "Tag": "v1.13.11",
+      "ID": "sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20",
+      "Digest": "<none>"
+    }
+  ],
+  "python": "Python 3.14.4",
+  "node": "v24.15.0",
+  "postgres": "postgres (PostgreSQL) 16.16 (Debian 16.16-1.pgdg13+1)",
+  "ollama": "0.40.25",
+  "local_model": {
+    "name": "qwen2.5:3b",
+    "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "qwen2",
+      "families": [
+        "qwen2"
+      ],
+      "parameter_size": "3.1B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 32768,
+      "embedding_length": 2048,
+      "runner": "ggml"
+    }
+  },
+  "active": {
+    "name": "qwen2.5:3b",
+    "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+    "size_vram": 2394779811,
+    "context_length": 4096
+  },
+  "models_mount": "bind",
+  "gpu": "AMD Radeon(TM) 860M Graphics",
+  "cpu": "AMD Ryzen AI 7 350 w/ Radeon 860M              ",
+  "lab": "Postgres tmpfs. Both legacy and unified use fresh databases. Default restricted provider off. No new images. Docker Desktop images pinned by local content IDs listed above, registry digests unavailable.",
+  "secrets": "omitted",
+  "test_entry": "tests/v3_lab.py, tests/v3_cluster.py",
+  "live_test": false,
+  "voice": "local Piper, no enrollment",
+  "conversation": {
+    "engine": "unified",
+    "control": "on",
+    "primary": "qwen2.5:3b",
+    "think_ahead": "off",
+    "second_look": "on",
+    "listen": "model",
+    "speak": "model",
+    "warm": "0",
+    "local_capacity": 1
+  },
+  "provider": "mock httpx, openai/gpt-oss-20b, 4 x 1000 microUSD fixture per disposable cluster, 1 concurrent reservation",
+  "holdout_seed": 31917
+}

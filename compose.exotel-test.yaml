@@ -1,0 +1,9 @@
+# Optional: a temporary public address for the Exotel number. Start-Exotel-Test.ps1 runs it. Made-up patients only.
+# Only the Exotel service is behind it, and that refuses everyone without its own password.
+services:
+  exotel-tunnel:
+    image: cloudflare/cloudflared:latest@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4   # 2026.12.2
+    security_opt: [no-new-privileges:true]
+    command: ["tunnel","--no-autoupdate","--protocol","http2","--url","http://exotel:8090"]
+    depends_on:
+      exotel: {condition: service_healthy}

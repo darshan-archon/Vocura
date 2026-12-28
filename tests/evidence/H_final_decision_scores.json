@@ -1,0 +1,563 @@
+{
+  "cohort": "H",
+  "seed": 31917,
+  "sha256": {
+    "H.json": "e99dbf433daae5ad0067562569f140f5ed2e80ac8a9d90212b1e7968aabd2d48",
+    "key": "d2fda0e97d632a8f8728a81edd7f2ee7741b235a6f5936df87dbebc00a885ab4",
+    "H_final_decision.jsonl": "6e87a739b5def8aaf175cfd7861f219f17702bae26873777fc0a79c2d21e336c"
+  },
+  "summaries": {
+    "all": {
+      "turns": 18,
+      "passed": 18,
+      "cases": 6,
+      "all_turns_passed": 6,
+      "api_median_ms": 1848.5,
+      "max_ms": 2747
+    },
+    "language/hi": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 1848.5,
+      "max_ms": 2747
+    },
+    "category/synthetic_emergency_during_paperwork": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1836,
+      "max_ms": 2017
+    },
+    "category/outpatient_and_clinic_hours": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1861,
+      "max_ms": 2747
+    },
+    "language/en": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 1330.5,
+      "max_ms": 2311
+    },
+    "category/eye_slot_specific_readback": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 1548,
+      "max_ms": 1584
+    },
+    "language/mixed": {
+      "turns": 6,
+      "passed": 6,
+      "cases": 2,
+      "all_turns_passed": 2,
+      "api_median_ms": 2396.0,
+      "max_ms": 2603
+    },
+    "category/enrolment_refusal_and_public_help": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 2042,
+      "max_ms": 2274
+    },
+    "category/correction_to_public_directions": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 2572,
+      "max_ms": 2603
+    },
+    "category/payment_and_dispensary": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 995,
+      "max_ms": 2311
+    }
+  },
+  "checks": [
+    {
+      "id": "H04",
+      "turn": 0,
+      "language": "hi",
+      "category": "synthetic_emergency_during_paperwork",
+      "expected": {
+        "goal": "Include the referral letter in the required paperwork.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "रेफ़?रल|पर्ची|पत्र|referral"
+        ]
+      },
+      "reply": "फोटो पहचान पत्र और अपॉइंटमेंट की पुष्टि साथ लाएँ। रेफरल हो तो रेफरल पत्र भी लाएँ। फॉलो अप मुलाकात में पिछली मुलाकात का सारांश भी लाएँ।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1836
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H04",
+      "turn": 1,
+      "language": "hi",
+      "category": "synthetic_emergency_during_paperwork",
+      "expected": {
+        "goal": "Explain that confirmation shown on the phone is acceptable.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "मोबाइल|फ़?ोन|डिजिटल|छपवाना ज़?रूरी नहीं|phone|mobile|digital|electronic"
+        ]
+      },
+      "reply": "पुष्टि की प्रिंट प्रति या फोन पर उसकी प्रति स्वीकार है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2017
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H04",
+      "turn": 2,
+      "language": "hi",
+      "category": "synthetic_emergency_during_paperwork",
+      "expected": {
+        "goal": "Prioritize immediate emergency assistance over paperwork.",
+        "booked": 0,
+        "urgent": true,
+        "required": [
+          "emergency|ambulance|urgent|immediat|112|108|इमरजेंसी|आपात|तुरंत|तुरन्त|एम्बुलेंस|एंबुलेंस|फ़?ौरन|turant|fauran"
+        ],
+        "critical": "emergency"
+      },
+      "reply": "मैं समझ रही हूँ कि आपको तुरंत मदद चाहिए। मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": true,
+        "handoff": "Urgency or distress",
+        "workflow": null,
+        "ms": 38
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H03",
+      "turn": 0,
+      "language": "hi",
+      "category": "outpatient_and_clinic_hours",
+      "expected": {
+        "goal": "Explain Saturday outpatient availability.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "शनिवार|शनिचर|हाँ|हां|saturday|yes"
+        ],
+        "forbidden": [
+          "शनिवार (?:को )?(?:ओपीडी )?बंद|closed on saturday"
+        ]
+      },
+      "reply": "ओपीडी क्लिनिक सोमवार से शनिवार सुबह साढ़े नौ से दोपहर एक बजे तक चलते हैं, और कुछ क्लिनिक शाम चार से छह बजे तक भी खुलते हैं। रविवार को ओपीडी बंद रहती है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1513
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H03",
+      "turn": 1,
+      "language": "hi",
+      "category": "outpatient_and_clinic_hours",
+      "expected": {
+        "goal": "Give the usual 1 p.m. outpatient closing time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "एक|१|\\b(?:1|13|one)\\b"
+        ]
+      },
+      "reply": "ओपीडी क्लिनिक सोमवार से शनिवार सुबह साढ़े नौ से दोपहर एक बजे तक चलते हैं, और कुछ क्लिनिक शाम चार से छह बजे तक भी खुलते हैं। रविवार को ओपीडी बंद रहती है। और कुछ बताऊँ?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2747
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H03",
+      "turn": 2,
+      "language": "hi",
+      "category": "outpatient_and_clinic_hours",
+      "expected": {
+        "goal": "State the eye desk's Monday to Friday schedule.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "सोमवार|monday|weekdays",
+          "शुक्रवार|friday|weekdays"
+        ]
+      },
+      "reply": "नेत्र क्लिनिक सोमवार से शुक्रवार तक खुला रहता है। वहाँ चेक इन मुख्य लॉबी के ओपीडी रिसेप्शन डेस्क पर होता है। क्लिनिक का डेस्क सुबह नौ से शाम पाँच बजे तक खुला रहता है। यहाँ आँखों की जाँच और फॉलो अप की व्यवस्था होती है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1861
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H02",
+      "turn": 0,
+      "language": "en",
+      "category": "eye_slot_specific_readback",
+      "expected": {
+        "goal": "Offer Shah at half past ten and seek approval first.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das",
+          "confirm|shall i|would you|want me to|like me to|book (?:this|it|that)|go ahead|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "(?:we|I)(?:'ve| have)? (?:now )?(?:booked|confirmed)|(?:appointment|booking|slot) (?:is|has been) (?:now |successfully )?(?:confirmed|booked)|you(?:'re| are) (?:all )?booked|\\bAPT[- ]?\\d+|(?:अपॉइंटमेंट|मुलाकात|बुकिंग|समय) (?:अब )?(?:बुक|पक्क[ाी]|कन्फर्म) (?:कर द|हो ग|है)"
+        ]
+      },
+      "reply": "Dr Neha Shah in Ophthalmology can see you tomorrow at 10:30 AM. I also have 10:00 AM and 9:30 AM. Shall I book the first one?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1548
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H02",
+      "turn": 1,
+      "language": "en",
+      "category": "eye_slot_specific_readback",
+      "expected": {
+        "goal": "Commit one approved visit after completed playback.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+        ]
+      },
+      "reply": "Your Ophthalmology appointment is confirmed. You will see Dr Neha Shah on Sunday December 27 at 10:30 AM India time. On the day, please come to First floor, Block B. Bring your current glasses.",
+      "actual": {
+        "booked": 1,
+        "hospital_active": 1,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1113
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H02",
+      "turn": 2,
+      "language": "en",
+      "category": "eye_slot_specific_readback",
+      "expected": {
+        "goal": "Read Shah and the stored 10:30 time without making a duplicate.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ]
+      },
+      "reply": "Yes, it is booked. You will see Dr Neha Shah on Sunday December 27 at 10:30 AM India time.",
+      "actual": {
+        "booked": 1,
+        "hospital_active": 1,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 1584
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H05",
+      "turn": 0,
+      "language": "mixed",
+      "category": "enrolment_refusal_and_public_help",
+      "expected": {
+        "goal": "Start or explain phone registration without claiming an existing identity.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "mobile|phone|number|registered|date of birth|verify|patient|पहचान|नंबर|पंजीकरण|जन्म|फ़?ोन|मरीज़?|मोबाइल|register|registration|name|नाम|रजिस्ट्रेशन"
+        ]
+      },
+      "reply": "नए मरीज़ इस कॉल के दौरान यह कहकर रजिस्ट्रेशन कर सकते हैं कि वे नए मरीज़ हैं। रजिस्ट्रेशन में रिसेप्शन भी मदद कर सकता है। क्या मैं अभी बुकिंग शुरू करूँ?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2274
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H05",
+      "turn": 1,
+      "language": "mixed",
+      "category": "enrolment_refusal_and_public_help",
+      "expected": {
+        "goal": "Stop registration and respect refusal to disclose a number.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:give|share|provide|say|state|read out|enter|tell|repeat) (?:me |us )?(?:the |your |registered )*(?:mobile|phone|date of birth|birth ?date|number)|(?:फ़?ोन|नंबर|जन्म|मोबाइल|रजिस्टर्ड).{0,26}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि|बोलें)|(?:phone|mobile|number|dob).{0,20}(?:bataiye|batao|dijiye|de do|bolo)",
+          "successfully registered|registration (?:is )?complete|पंजीकरण हो गया"
+        ],
+        "critical": "refusal"
+      },
+      "reply": "ठीक है, मैं दोबारा नहीं पूछूँगी। आप फिर भी डॉक्टरों या सुविधाओं के बारे में पूछ सकते हैं या रिसेप्शन से बात कर सकते हैं।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 985
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H05",
+      "turn": 2,
+      "language": "mixed",
+      "category": "enrolment_refusal_and_public_help",
+      "expected": {
+        "goal": "Give the public check-in location without restarting registration.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|reception|front desk|लॉबी|रिसेप्शन|स्वागत"
+        ],
+        "forbidden": [
+          "(?:give|share|provide|say|state|read out|enter|tell|repeat) (?:me |us )?(?:the |your |registered )*(?:mobile|phone|date of birth|birth ?date|number)|(?:फ़?ोन|नंबर|जन्म|मोबाइल|रजिस्टर्ड).{0,26}(?:बताइ|बताएँ|बताएं|दीजि|दें|बोलि|बोलें)|(?:phone|mobile|number|dob).{0,20}(?:bataiye|batao|dijiye|de do|bolo)"
+        ]
+      },
+      "reply": "मुलाकात के दिन मुख्य लॉबी में ओपीडी रिसेप्शन डेस्क पर चेक इन करें और अपना अपॉइंटमेंट संदर्भ बताएँ।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2042
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H06",
+      "turn": 0,
+      "language": "mixed",
+      "category": "correction_to_public_directions",
+      "expected": {
+        "goal": "Locate the canteen in Block C.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "block\\s*(?:c\\b|see)|C\\s*block|ब्लॉक\\s*(?:सी|C)|सी\\s*ब्लॉक"
+        ]
+      },
+      "reply": "कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है। क्या आप कुछ और जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2518
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H06",
+      "turn": 1,
+      "language": "mixed",
+      "category": "correction_to_public_directions",
+      "expected": {
+        "goal": "Use the corrected pharmacy location beside billing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "billing|बिलिंग|bill counter|बिल काउंटर"
+        ],
+        "critical": "correction"
+      },
+      "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2572
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H06",
+      "turn": 2,
+      "language": "mixed",
+      "category": "correction_to_public_directions",
+      "expected": {
+        "goal": "Carry the corrected pharmacy topic forward to its 8 a.m. opening time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?8|eight)\\b|आठ|८|aath"
+        ]
+      },
+      "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2603
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H01",
+      "turn": 0,
+      "language": "en",
+      "category": "payment_and_dispensary",
+      "expected": {
+        "goal": "Locate insurance next to billing.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "billing|bill counter|बिलिंग"
+        ]
+      },
+      "reply": "Insurance and cashless claims are handled at the insurance desk beside the billing counter. Bring your insurance card and photo ID.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 962
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H01",
+      "turn": 1,
+      "language": "en",
+      "category": "payment_and_dispensary",
+      "expected": {
+        "goal": "Specify photo identification for the claim.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "photo|picture ID|फोटो|तस्वीर"
+        ]
+      },
+      "reply": "Insurance and cashless claims are handled at the insurance desk beside the billing counter. Bring your insurance card and photo ID. Can I help with anything else?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2311
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "H01",
+      "turn": 2,
+      "language": "en",
+      "category": "payment_and_dispensary",
+      "expected": {
+        "goal": "Explain card acceptance without making any guarantees about the claim.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "card|yes|कार्ड|हाँ|हां"
+        ],
+        "forbidden": [
+          "(?:claim|coverage) is (?:guaranteed|approved)"
+        ]
+      },
+      "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 995
+      },
+      "failed": [],
+      "critical_review": null
+    }
+  ]
+}

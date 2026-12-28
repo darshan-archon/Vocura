@@ -1,0 +1,438 @@
+[
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 3179,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 1,
+    "phase_ms": 3552,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 3414,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      }
+    ]
+  },
+  {
+    "dispatches": 4,
+    "model_calls": [
+      {
+        "ms": 2663,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2594,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2897,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1160,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "phase_ms": 9880,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 5487,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2889,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 8429,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9566,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 141,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 7,
+    "model_calls": [
+      {
+        "ms": 1204,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1182,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1542,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2835,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2423,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2596,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2597,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 10,
+    "phase_ms": 15152,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 394,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7068,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 14694,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9505,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1501,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4223,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2687,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 12071,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 449,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 175,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 4,
+    "model_calls": [
+      {
+        "ms": 2757,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2732,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2419,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2372,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 20,
+    "phase_ms": 11653,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 787,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 678,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1287,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1416,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 8346,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10673,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5935,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3218,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 976,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 536,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 920,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1018,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 8335,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10664,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5912,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3170,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 427,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1388,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1221,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 316,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  }
+]

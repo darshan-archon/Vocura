@@ -1,0 +1,390 @@
+{
+  "base": "4f52399",
+  "real_speech": {
+    "local_old": [
+      544,
+      1215
+    ],
+    "local_100ms_discarded": [
+      595,
+      1215
+    ],
+    "saaras_rest_columns": [
+      "requests",
+      "empty",
+      "edits",
+      "words"
+    ],
+    "saaras_rest_log": [
+      "requests, rounded seconds 40 435",
+      "clip 1 [3, 0, 4, 48] 3.089",
+      "clip 2 [1, 0, 21, 50] 3.496",
+      "clip 3 [1, 0, 17, 62] 1.142",
+      "clip 4 [1, 0, 16, 72] 4.409",
+      "clip 5 [1, 0, 20, 63] 1.225",
+      "clip 6 [4, 0, 5, 75] 3.527",
+      "clip 7 [4, 0, 5, 69] 3.066",
+      "clip 8 [1, 0, 19, 108] 1.203",
+      "clip 9 [3, 0, 9, 91] 2.539",
+      "clip 10 [6, 0, 9, 79] 4.453",
+      "clip 11 [2, 0, 22, 125] 4.153",
+      "clip 12 [1, 0, 3, 74] 0.959",
+      "clip 13 [2, 0, 4, 79] 1.638",
+      "clip 14 [4, 0, 28, 56] 3.084",
+      "clip 15 [5, 0, 18, 75] 3.864",
+      "clip 16 [1, 0, 2, 89] 1.159",
+      "requests empty edits words [40, 0, 202, 1215]",
+      "exit 0"
+    ]
+  },
+  "response_columns": [
+    "n",
+    "median_s",
+    "nearest_rank_p95_s",
+    "max_s"
+  ],
+  "sarvam_booking": {
+    "stats": {
+      "all": [
+        33,
+        1.229,
+        2.348,
+        2.364
+      ],
+      "task": [
+        21,
+        1.482,
+        2.28,
+        2.364
+      ],
+      "recorded": [
+        6,
+        0.694,
+        0.75,
+        0.75
+      ],
+      "book": [
+        3,
+        1.201,
+        1.349,
+        1.349
+      ],
+      "purpose": [
+        3,
+        1.883,
+        1.987,
+        1.987
+      ],
+      "doctor": [
+        3,
+        1.494,
+        2.364,
+        2.364
+      ],
+      "change": [
+        3,
+        1.187,
+        1.327,
+        1.327
+      ],
+      "readback": [
+        3,
+        1.549,
+        1.554,
+        1.554
+      ],
+      "consent": [
+        6,
+        1.554,
+        2.28,
+        2.28
+      ],
+      "end": [
+        6,
+        1.135,
+        2.348,
+        2.348
+      ]
+    },
+    "events": [
+      "trial en 1 book audio recorded 0.75",
+      "trial hi 1 book audio recorded 0.75",
+      "trial mix 1 book audio recorded 0.687",
+      "trial en 1 book audio book 1.349",
+      "trial hi 1 book audio book 1.167",
+      "trial mix 1 book audio book 1.201",
+      "trial en 1 book audio purpose 1.987",
+      "trial hi 1 book audio purpose 1.883",
+      "trial mix 1 book audio purpose 1.673",
+      "trial en 1 book audio doctor 1.229",
+      "trial hi 1 book audio doctor 1.494",
+      "trial mix 1 book audio doctor 2.364",
+      "trial en 1 book audio consent 2.162",
+      "trial en 1 book committed",
+      "trial hi 1 book audio consent 1.625",
+      "trial hi 1 book committed",
+      "trial en 1 book audio end 1.133",
+      "trial en 1 book closed",
+      "trial mix 1 book audio consent 2.28",
+      "trial mix 1 book committed",
+      "trial hi 1 book audio end 2.348",
+      "trial hi 1 book closed",
+      "trial mix 1 book audio end 1.304",
+      "trial mix 1 book closed",
+      "trial en 1 move audio recorded 0.685",
+      "trial en 1 move audio change 1.327",
+      "trial hi 1 move audio recorded 0.701",
+      "trial mix 1 move audio recorded 0.62",
+      "trial en 1 move audio readback 1.549",
+      "trial hi 1 move audio change 1.187",
+      "trial mix 1 move audio change 1.111",
+      "trial en 1 move audio consent 1.482",
+      "trial en 1 move committed",
+      "trial hi 1 move audio readback 1.424",
+      "trial mix 1 move audio readback 1.554",
+      "trial en 1 move audio end 0.677",
+      "trial en 1 move closed",
+      "trial en 1 hospital moved",
+      "trial en 1 database True",
+      "trial hi 1 move audio consent 1.178",
+      "trial hi 1 move committed",
+      "trial mix 1 move audio consent 1.171",
+      "trial mix 1 move committed",
+      "trial hi 1 move audio end 1.136",
+      "trial hi 1 move closed",
+      "trial mix 1 move audio end 1.124",
+      "trial hi 1 hospital moved",
+      "trial hi 1 database True",
+      "trial mix 1 move closed",
+      "trial mix 1 hospital moved",
+      "trial mix 1 database True",
+      "completed 1 [True, True, True]",
+      "timing handoffs 0",
+      "timing closing 1 185 visit completed",
+      "timing closing 2 53 visit completed",
+      "timing closing 3 33 normal completed",
+      "timing closing 4 41 visit completed",
+      "timing closing 5 1162 visit completed",
+      "timing closing 6 458 normal completed",
+      "exit 0"
+    ]
+  },
+  "offline_booking": {
+    "stats": {
+      "all": [
+        34,
+        2.09,
+        7.539,
+        8.022
+      ],
+      "task": [
+        22,
+        2.345,
+        7.539,
+        8.022
+      ],
+      "recorded": [
+        6,
+        2.303,
+        6.235,
+        6.235
+      ],
+      "book": [
+        3,
+        1.415,
+        1.813,
+        1.813
+      ],
+      "purpose": [
+        3,
+        2.597,
+        2.98,
+        2.98
+      ],
+      "doctor": [
+        3,
+        1.727,
+        1.732,
+        1.732
+      ],
+      "change": [
+        3,
+        2.292,
+        2.397,
+        2.397
+      ],
+      "readback": [
+        3,
+        2.513,
+        5.984,
+        5.984
+      ],
+      "consent": [
+        6,
+        4.181,
+        8.022,
+        8.022
+      ],
+      "end": [
+        6,
+        1.385,
+        2.093,
+        2.093
+      ]
+    },
+    "events": [
+      "trial en 1 book audio recorded 6.235",
+      "trial hi 1 book audio recorded 2.666",
+      "trial mix 1 book audio recorded 2.63",
+      "trial en 1 book audio book 1.813",
+      "trial hi 1 book audio book 1.345",
+      "trial mix 1 book audio book 1.415",
+      "trial en 1 book audio purpose 2.98",
+      "trial hi 1 book audio purpose 2.497",
+      "trial mix 1 book audio purpose 2.597",
+      "trial en 1 book audio doctor 1.727",
+      "trial hi 1 book audio doctor 1.626",
+      "trial mix 1 book audio doctor 1.732",
+      "trial mix 1 book audio consent 7.539",
+      "trial mix 1 book rephrase consent",
+      "trial en 1 book audio consent 2.757",
+      "trial en 1 book committed",
+      "trial hi 1 book audio consent 8.022",
+      "trial hi 1 book committed",
+      "trial en 1 book audio end 2.093",
+      "trial en 1 book closed",
+      "trial hi 1 book audio end 1.486",
+      "trial hi 1 book closed",
+      "trial mix 1 book audio explicit 1.553",
+      "trial mix 1 book committed",
+      "trial en 1 move audio recorded 1.976",
+      "trial mix 1 book audio end 1.284",
+      "trial mix 1 book closed",
+      "trial en 1 move audio change 2.292",
+      "trial hi 1 move audio recorded 1.252",
+      "trial en 1 move audio readback 2.163",
+      "trial en 1 move repeat_cue True",
+      "trial mix 1 move audio recorded 1.211",
+      "trial hi 1 move audio change 1.667",
+      "trial mix 1 move audio change 2.397",
+      "trial en 1 move audio consent 4.435",
+      "trial en 1 move committed",
+      "trial hi 1 move audio readback 2.513",
+      "trial hi 1 move repeat_cue True",
+      "trial en 1 move audio end 2.086",
+      "trial en 1 move closed",
+      "trial en 1 hospital moved",
+      "trial en 1 database True",
+      "trial mix 1 move audio readback 5.984",
+      "trial mix 1 move repeat_cue False",
+      "trial hi 1 move audio consent 3.926",
+      "trial hi 1 move committed",
+      "trial hi 1 move audio end 1.258",
+      "trial hi 1 move closed",
+      "trial hi 1 hospital moved",
+      "trial hi 1 database True",
+      "trial mix 1 move audio consent 1.594",
+      "trial mix 1 move committed",
+      "trial mix 1 move audio end 1.258",
+      "trial mix 1 move closed",
+      "trial mix 1 hospital moved",
+      "trial mix 1 database True",
+      "completed 1 [True, True, True]",
+      "timing handoffs 0",
+      "timing closing 1 755 normal completed",
+      "timing closing 2 94 normal completed",
+      "timing closing 3 29 visit completed",
+      "timing closing 4 33 visit completed",
+      "timing closing 5 54 visit completed",
+      "timing closing 6 216 visit completed",
+      "exit 0"
+    ]
+  },
+  "offline_slow": [
+    "timing media 1 407 {'stt_ms': 5367, 'heard_ms': 5924, 'vad_ms': 1796, 'endpoint_ms': 5386, 'turn_ms': 5926, 'send_ms': 471, 'first_pcm_ms': 92, 'playout_ms': 572}",
+    "timing media 4 4695 {'stt_ms': 2502, 'heard_ms': 3049, 'vad_ms': 1306, 'endpoint_ms': 2511, 'turn_ms': 3050, 'send_ms': 4721, 'first_pcm_ms': None, 'playout_ms': 5019}",
+    "timing media 5 81 {'stt_ms': 6470, 'heard_ms': 7019, 'vad_ms': 1103, 'endpoint_ms': 6476, 'turn_ms': 7019, 'send_ms': 109, 'first_pcm_ms': None, 'playout_ms': 422}",
+    "timing media 6 257 {'stt_ms': 6839, 'heard_ms': 7385, 'vad_ms': 1402, 'endpoint_ms': 6843, 'turn_ms': 7386, 'send_ms': 288, 'first_pcm_ms': None, 'playout_ms': 561}"
+  ],
+  "improvised": [
+    [
+      "hi greeting 0.721",
+      "mix greeting 0.592",
+      "en greeting 0.647",
+      "mix sample 0 3.122",
+      "hi sample 0 3.568",
+      "en sample 0 2.18",
+      "mix sample 1 4.352",
+      "mix generator HTTPError 429",
+      "hi sample 1 4.652",
+      "en sample 1 4.564",
+      "en generator HTTPError 429",
+      "hi sample 2 2.892",
+      "hi sample 3 3.834",
+      "hi closed 1.198",
+      "completed [False, True, False]",
+      "timing handoffs 0",
+      "groq openai/gpt-oss-20b answer 898 False",
+      "groq openai/gpt-oss-20b answer 594 False",
+      "groq openai/gpt-oss-20b answer 237 False",
+      "groq openai/gpt-oss-20b answer 599 False",
+      "exit 1"
+    ],
+    [
+      "en greeting 0.66",
+      "mix greeting 0.678",
+      "hi greeting 0.68",
+      "en sample 0 2.539",
+      "mix sample 0 2.93",
+      "hi sample 0 2.437",
+      "en sample 1 1.076",
+      "mix sample 1 2.722",
+      "en generator HTTPError 429",
+      "hi sample 1 2.218",
+      "hi generator HTTPError 429",
+      "mix sample 2 3.141",
+      "mix sample 3 3.122",
+      "completed [False, False, False]",
+      "timing handoffs 0",
+      "groq openai/gpt-oss-20b answer 532 False",
+      "groq openai/gpt-oss-20b answer 333 False",
+      "groq openai/gpt-oss-20b answer 491 False",
+      "groq openai/gpt-oss-20b answer 477 False",
+      "groq openai/gpt-oss-20b rate_limit 103 False",
+      "groq openai/gpt-oss-20b rate_limit 192 False",
+      "exit 1"
+    ],
+    [
+      "mix greeting 0.665",
+      "mix ValueError",
+      "en greeting 0.751",
+      "en sample 0 3.937",
+      "en sample 1 2.447",
+      "en sample 2 2.076",
+      "en sample 3 1.885",
+      "en closed 0.715",
+      "hi greeting 0.597",
+      "hi sample 0 4.197",
+      "hi sample 1 0.886",
+      "hi sample 2 1.073",
+      "hi sample 3 4.722",
+      "hi closed 1.487",
+      "completed [True, True, False]",
+      "timing handoffs 0",
+      "groq openai/gpt-oss-20b answer 321 False",
+      "groq openai/gpt-oss-20b answer 474 False",
+      "exit 1"
+    ],
+    [
+      "mix greeting 0.644",
+      "mix sample 0 4.28",
+      "mix sample 1 3.346",
+      "mix sample 2 3.6",
+      "mix sample 3 0.905",
+      "mix closed 1.24",
+      "completed [True]",
+      "timing handoffs 0",
+      "exit 0"
+    ]
+  ]
+}

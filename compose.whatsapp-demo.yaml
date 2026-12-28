@@ -1,0 +1,23 @@
+# An ordinary WhatsApp account as the hospital's number, for a short demo (Start-WhatsApp-Demo.ps1, docs/WHATSAPP.md).
+# Not allowed by WhatsApp, which may block the number. No port is opened: only the api service can reach it.
+services:
+  waha:
+    image: devlikeapro/waha:gows-2026.11.1@sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76
+    security_opt: [no-new-privileges:true]
+    environment:
+      WAHA_API_KEY: ${WHATSAPP_WAHA_KEY:?run Start-WhatsApp-Demo.ps1}
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WAHA_DASHBOARD_ENABLED: "false"
+      WHATSAPP_SWAGGER_ENABLED: "false"
+      WAHA_PRINT_QR: "False"
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
+      WAHA_LOCAL_STORE_BASE_DIR: /app/.sessions
+      WHATSAPP_HOOK_URL: http://api:8000/api/whatsapp/waha
+      WHATSAPP_HOOK_EVENTS: message,poll.vote,poll.vote.failed
+      WHATSAPP_HOOK_HMAC_KEY: ${WHATSAPP_WAHA_HOOK:?run Start-WhatsApp-Demo.ps1}
+      WAHA_LOG_LEVEL: warn
+    volumes: ["whatsapp-login:/app/.sessions"]
+    mem_limit: 1g
+    restart: unless-stopped
+volumes:
+  whatsapp-login:

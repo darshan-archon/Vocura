@@ -4,6 +4,9 @@ import {Brand, Icon} from '../ui/Icons'
 import {useOrbState} from '../useOrbState'
 import {transferText, STAFF_ON, STAFF_WAIT} from '../orbState'
 import VoiceTrace from './VoiceTrace'
+import Account from './Account'
+import {InstallGuide} from './account/InstallGuide'
+import {VisitUpdates} from './VisitUpdates'
 import VisitSlip, {type Progress} from './VisitSlip'
 import Identify, {admissionIdentity, markLinked, releaseRegistry} from './Identify'
 import Assistance from './Assistance'
@@ -93,7 +96,9 @@ export default function Patient() {
   const [transfer, setTransfer] = useState('')
   const [progress, setProgress] = useState<Progress | null>(null)
   const [recap, setRecap] = useState<CallRecap | null>(null)
+  const [picker, setPicker] = useState<HTMLDivElement | null>(null)
   const [controls, setControls] = useState<HTMLDivElement | null>(null)
+  const [accountPlace, setAccountPlace] = useState<HTMLElement | null>(null)
   const [sky, setSky] = useState(skyNow)
   const [caption, setCaption] = useState<{text: string, who: string, final?: boolean} | null>(null)
   const [guide, setGuide] = useState<Guide | null>(null)
@@ -408,6 +413,18 @@ export default function Patient() {
     const timer = setTimeout(() => { const text = asking.current; asking.current = ''; ask(text) }, greeted.current ? 250 : 5000)
     return () => clearTimeout(timer)
   }, [state, connected])
+  const choiceKey = active && !statusLost && !transfer
+    ? progress?.selection?.names.join('|') || progress?.times?.options.join('|') || progress?.times?.slots.join('|') : ''
+  useEffect(() => {
+    if (!choiceKey || !picker || document.activeElement?.matches('textarea,input')) return
+    const panel = picker.closest('.call')
+    const frame = requestAnimationFrame(() => {
+      const rect = panel?.getBoundingClientRect()
+      if (rect && (rect.top < 0 || rect.bottom > window.innerHeight))
+        picker.scrollIntoView({block: 'center', behavior: 'instant'})
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [choiceKey, picker])
   const ended = !active && (status === 'Call ended' || status === 'Call failed')
   useEffect(() => {
     if (!ended) return
@@ -441,6 +458,8 @@ export default function Patient() {
     <header className="pt-top">
       <Brand sub={hospitalName || (lang === 'hi' ? 'ओपीडी रिसेप्शन' : 'Outpatient reception')}/>
       <div className="pt-tools">
+        {!active && <span className="ac-place" ref={setAccountPlace}/>}
+        {progress && (active || showRecap) && closure==='idle' && <VisitUpdates progress={progress} hi={lang==='hi'}/>}
         <TextSize label={t.textSize} sizes={t.sizes}/>
         <div className="lang" role="radiogroup" aria-label={'Call language / कॉल की भाषा'}>
           {[['en-IN', 'English'], ['hi-IN', 'हिन्दी']].map(([value, label]) =>
@@ -460,6 +479,8 @@ export default function Patient() {
           {helper && <p className="helper">{helper}</p>}
           {observed && <p className="tag staff"><Icon name="ear"/>{t.observer}</p>}
         </div>
+        <div className="call-picker" ref={setPicker}/>
+        {!statusLost && !transfer && !progress?.selection && progress?.times && <FreeTimes key={progress.times.offer ?? progress.times.day} times={progress.times} lang={lang} onPick={ask} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
         <div className="controls" role="group" aria-label={lang === 'hi' ? 'कॉल नियंत्रण' : 'Call controls'}>
           <div className="call-more" ref={setControls}/>
           <button className="btn round danger" onClick={end}><span><Icon name="end"/></span>{queue ? t.leave : t.end}</button>
@@ -468,7 +489,6 @@ export default function Patient() {
       </section>
 
       <aside className="side">
-        {!statusLost && progress?.times && <FreeTimes times={progress.times} lang={lang} onPick={taps ? ask : undefined} disabled={!connected || Boolean(transfer) || (state !== 'listening' && state !== 'speaking')}/>}
         {statusLost ? <p className="notice warn">{lang === 'hi'
           ? 'अपॉइंटमेंट की ताज़ा जानकारी अभी उपलब्ध नहीं है।'
           : 'Your appointment details will come back once the hospital confirms them.'}</p>
@@ -479,7 +499,7 @@ export default function Patient() {
         {warnings}
         {connected && <Conversation lines={history} live={live} lang={lang}/>}
         {unspoken && <Asks title={taps ? t.sayTitle : t.sayOnly} lines={t.say} onAsk={taps ? ask : undefined} disabled={state !== 'listening' && state !== 'speaking'}/>}
-        {current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'} controls={controls}
+        {current.current && (access || waitingAccess) && <Assistance key={queue ? 'waiting' : 'admitted'} controls={controls} picker={picker} onFinished={end}
           access={(access || waitingAccess)!} room={current.current} hi={lang === 'hi'} queued={Boolean(queue)}
           onUrgent={(room, message) => { if (current.current === room) setUrgentNotice(message) }}
           selection={statusLost ? null : progress?.selection} onMuted={setMuted}
@@ -510,7 +530,9 @@ export default function Patient() {
       <div className="pt-home">
         {/* Without a hospital system, callers identify themselves on this page. With one, they do it by voice. */}
         {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
+        <Account lang={lang} onAsk={ask} header={accountPlace}/>
         <Welcome lang={lang} guide={guide} onAsk={ask}/>
+        <InstallGuide lang={lang}/>
       </div>
     </main>}
   </div>

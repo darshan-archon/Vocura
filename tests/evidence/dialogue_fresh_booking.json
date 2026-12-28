@@ -1,0 +1,17 @@
+{
+  "english": [
+    "Hey, can I get a doctor's appointment for tomorrow?",
+    "There's a lot of people around me, could I just type it?",
+    "Can we do this without giving out my personal information?"
+  ],
+  "hindi": [
+    "कल डॉक्टर को दिखाना है, अपॉइंटमेंट मिल सकता है?",
+    "नंबर दिए बिना कोई और तरीका है क्या?",
+    "डॉक्टर की फीस कितनी है और यूपीआई से भुगतान कर सकते हैं?"
+  ],
+  "hinglish": [
+    "Hi, mujhe kal ke liye ek appointment chahiye please",
+    "Ek second, ye verification kis liye hai?",
+    "Mera matlab hai, phone number ka kya use hai?"
+  ]
+}

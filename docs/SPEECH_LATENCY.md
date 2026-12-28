@@ -1,5 +1,7 @@
 # Emergency latency and speech under interference
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claims and handoff
 
 Charan · 19 December 2026 on the evaluation machine · darshan-archon/Vocura · charan's-branch · starting commit 37fa78a. Scope covers speech capture and fallback, routing, patient assistance, staff queue refresh, tests and evidence. Use fictional patients for supervised demos. The measurements do not establish clinical accuracy or guarantee contact with a person.

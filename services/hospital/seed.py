@@ -66,8 +66,19 @@ def extend_slots(db, start=None, days=21):
         ON CONFLICT DO NOTHING""", (start, start + timedelta(days=days)))
 
 
+# Published doctor gender (synthetic), for callers who ask for a lady or gents doctor.
+GENDER = {"rao": "male", "iyer": "female", "shah": "female", "mehta": "male", "qureshi": "female", "menon": "male",
+          "singh": "male", "nair": "female", "bose": "male", "kapoor": "female"}
+
+
+def publish_gender(db):
+    for code, gender in GENDER.items():
+        db.execute("UPDATE doctors SET gender=%s WHERE code=%s AND gender IS NULL", (gender, code))
+
+
 def seed(db):
     if db.execute("SELECT 1 FROM departments").fetchone():
+        publish_gender(db)  # an existing hospital database gains the published field; nothing else changes
         return False
     rng = random.Random(4121)
     for row in DEPARTMENTS:
@@ -81,10 +92,11 @@ def seed(db):
             db.execute("INSERT INTO schedules VALUES (%s,%s,'09:30','13:00',15)", (doctor, day))
         for day in evenings:
             db.execute("INSERT INTO schedules VALUES (%s,%s,'16:00','18:00',15)", (doctor, day))
+    publish_gender(db)
 
     # Patients: households share a phone number, as families do.
     first_day = today()
-    phones, patients = [], []
+    phones, patients, children = [], [], []
     for n in range(400):
         if phones and rng.random() < 0.18:
             phone = rng.choice(phones)
@@ -98,13 +110,16 @@ def seed(db):
         patients.append(db.execute("""INSERT INTO patients(mrn,full_name,date_of_birth,sex,phone,language,created_at)
             VALUES (nextval('mrn_numbers')::text,%s,%s,%s,%s,%s,now() - %s * interval '1 day') RETURNING id""",
             (f"{first} {rng.choice(SURNAMES)}", born, sex, phone, language, rng.randint(20, 900))).fetchone()[0])
+        if first_day - born < timedelta(days=365 * 16):
+            children.append(patients[-1])
 
     # The book: busy last fortnight, a third of next week taken, lighter after that.
     extend_slots(db, first_day - timedelta(days=14), 35)
     now = datetime.now(INDIA).replace(tzinfo=None)
-    slots = db.execute("SELECT id, starts FROM slots ORDER BY starts, doctor_id").fetchall()
+    slots = db.execute("""SELECT s.id, s.starts, p.code='child' FROM slots s JOIN doctors d ON d.id=s.doctor_id
+        JOIN departments p ON p.id=d.department_id ORDER BY s.starts, s.doctor_id""").fetchall()
     tokens = {}
-    for slot, starts in slots:
+    for slot, starts, for_children in slots:
         ahead = (starts.date() - first_day).days
         chance = 0.62 if starts < now else 0.33 if ahead <= 7 else 0.1
         if rng.random() >= chance:
@@ -115,9 +130,12 @@ def seed(db):
         token = None
         if status == "completed":
             tokens[starts.date()] = token = tokens.get(starts.date(), 0) + 1
+        patient = rng.choice(patients)
+        if for_children and patient not in children:
+            patient = children[slot % len(children)]    # nobody of 54 sees the children's doctor
         appointment = db.execute("""INSERT INTO appointments(slot_id,patient_id,visit_type,status,source,token,created_at)
             VALUES (%s,%s,%s,%s,'front desk',%s,%s) RETURNING id""",
-            (slot, rng.choice(patients), visit, status, token,
+            (slot, patient, visit, status, token,
              (starts - timedelta(days=rng.randint(1, 10))).replace(tzinfo=INDIA))).fetchone()[0]
         db.execute("UPDATE slots SET status='booked' WHERE id=%s", (slot,))
         if status == "completed":

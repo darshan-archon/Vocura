@@ -14,10 +14,12 @@ from speech_rules import DENIED, mixed_urgent, review_only, surface as clean
 CHEST = r"(?:सीने|छाती) *(?:म[ेिी]ं? *)?"
 PAIN = r"(?:द्)?दर्द"
 DENIED_CUE = re.compile(CHEST + r"(?:कोई )?" + PAIN + r" (?:नहीं|नही) है")
+# A denied cue ("seene mein dard bhi nahi hai", "सीने में दर्द भी नहीं") is not a warning; the model still screens the rest.
+NOT_AFTER = rf"(?!{DENIED})"
 URGENT = re.compile(
-    CHEST + r"(?:ते[ज़ज] )?" + PAIN + rf"(?!{DENIED})" + r"|(?:सांस|साँस) (?:नहीं|नही|लेने में (?:तकलीफ|दिक्कत|परेशानी))|"
+    CHEST + r"(?:ते[ज़ज] )?" + PAIN + NOT_AFTER + r"|(?:सांस|साँस) (?:नहीं|नही|लेने में (?:तकलीफ|दिक्कत|परेशानी))|"
     r"(?:घबरा (?:रहा|रही|गया|गई)|घबराई हुई|घबराया हुआ|घबराहट|बहुत डर|डर लग|बेहोश|आपातकाल|इमरजेंसी|तुरंत मदद)|"
-    r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard" + rf"(?!{DENIED})" + r"|ghabrahat|bahut dar|dar lag")
+    r"(?:saans|sans) nahi|(?:seene|chest) (?:mein|me) dard" + NOT_AFTER + r"|ghabrahat|bahut dar|dar lag")
 PERSON = re.compile(r"(?:स्टाफ|कर्मचारी|नर्स|इंसान|इन्सान|रिसेप्शन) से (?:बात|जोड़|मिल)|किसी इंसान से")
 COMMANDS = {
     "cancel my appointment": ("मेरा अपॉइंटमेंट रद्द करें","मेरा अपॉइंटमेंट कैंसल कर दो","मेरी बुकिंग रद्द करें",
@@ -193,21 +195,20 @@ VALUES = {
 
 
 def compile_catalog():
-    entries, passages = [], {}
+    entries = []
     for line in Path(__file__).with_name("hindi_replies.txt").read_text(encoding="utf8").splitlines():
         if not line.strip():
             continue
         source, target = line.split(" | ")
-        if "{" not in source and re.search(r"[.!?] ", source):
-            passages[source] = target       # several sentences reviewed as one
-            continue
         pattern = "".join(re.escape(literal) + (f"(?P<{field}>.+?)" if field else "")
                           for literal,field,_,_ in Formatter().parse(source))
-        fixed = "".join(literal for literal,_,_,_ in Formatter().parse(source))
-        entries.append(("{" in source, -len(fixed), re.compile(pattern), target))
-    # Fixed sentences first, then the pattern with the most words of its own. "{clinic} has {doctors}." also fits
-    # "The schedule has changed." and would leave it half in English.
-    return [(pattern,target) for _,_,pattern,target in sorted(entries, key=lambda e: e[:2])], passages
+        fixed = sum(len(literal) for literal,_,_,_ in Formatter().parse(source))
+        entries.append((re.compile(pattern),target,"{" in source,source,fixed))
+    # A sentence with nothing to fill in is matched before any pattern: "{clinic} has {doctors}." also fits
+    # "The schedule has changed." and would leave it half in English. Among patterns the one with the most words of its
+    # own goes first, or "Dr Rao has no free time on Thursday." is taken for a list of the doctors in a clinic.
+    return ([(pattern, target) for pattern, target, *_ in sorted(entries, key=lambda e: (e[2], -e[4]))],
+            {source: target for _, target, open_, source, _ in entries if not open_ and re.search(r"[.!?] ", source)})
 
 
 CATALOG, PASSAGES = compile_catalog()
@@ -216,14 +217,25 @@ CATALOG, PASSAGES = compile_catalog()
 DEVANAGARI, LATIN = re.compile("[\u0900-\u097f]"), re.compile("[A-Za-z]")
 
 
+# Names the hospital keeps only in English ("Dr Leela Krishnan", "Block A, floor 1"). They are said as they are; any
+# other English inside a Hindi reply still means the reply was not checked.
+NAMES = set()
+
+
+def leftover_english(sentence):
+    for name in sorted(NAMES, key=len, reverse=True):
+        sentence = sentence.replace(name, " ")
+    return LATIN.search(sentence)
+
+
 def localize(reply):
     sentences = []
-    for passage, target in PASSAGES.items():
+    for passage, target in PASSAGES.items():    # two sentences reviewed as one
         reply = reply.replace(passage, target)
     for sentence in re.split(r"(?<=[.!?।॥])\s+", reply.strip()):
         if not sentence:
             continue
-        if DEVANAGARI.search(sentence) and not LATIN.search(sentence):
+        if DEVANAGARI.search(sentence) and not leftover_english(sentence):
             sentences.append(sentence)  # already Hindi, from a reviewed Hindi knowledge row
             continue
         for pattern, template in CATALOG:

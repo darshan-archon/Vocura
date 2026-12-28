@@ -23,7 +23,8 @@ def _verify():
     return httpx.create_ssl_context()
 
 
-registry = providers.Registry(providers.OllamaLocal(model_gate, verify=_verify))
+registry = providers.Registry(providers.OllamaLocal(model_gate, verify=_verify, models=(
+    model_gate.model(), *sorted(model_gate.SUPPORTED - {model_gate.model()}))))   # VOCURA_MODEL is the one setting; first is the default
 router = model_router.Router(registry, model_router.Settings.read(registry=registry))
 state = {"not_ready": None}  # model names; None until the first check has finished
 

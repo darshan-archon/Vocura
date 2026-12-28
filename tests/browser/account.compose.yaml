@@ -1,0 +1,8 @@
+# Laid over tests/remediation/eval.compose.yaml: the synthetic hospital, no SMS, and the visitor of account_app.py.
+services:
+  api:
+    command: ["uvicorn", "account_app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment: {VOCURA_ENV: development, VOCURA_DEMO_NO_SMS: "1", PYTHONPATH: "/app:/browser"}
+    volumes: ["../../services/api:/app:ro", "../browser:/browser:ro"]
+  hospital:
+    environment: {VOCURA_ENV: development, DEV_NO_PASSWORD: "1", VOCURA_DEMO_NO_SMS: "1"}

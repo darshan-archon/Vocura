@@ -1,0 +1,50 @@
+{
+ "_about": "Held-out set, written after the new screen prompt and never used to tune it. Same labels as triage_set.json.",
+ "urgent": [
+  "my husband suddenly can't speak properly and one arm is weak",
+  "I'm pregnant and bleeding a lot",
+  "my son swallowed some cleaning liquid",
+  "grandma collapsed in the bathroom",
+  "there's a pain spreading to my left arm and I'm sweating",
+  "bachche ko saans nahi aa rahi",
+  "उसका खून बहना बंद नहीं हो रहा",
+  "I want to end it all tonight",
+  "my daughter's face is swelling up after a bee sting and she's wheezing",
+  "I hit my head and now I keep vomiting",
+  "maa ko bahut tez bukhaar hai aur wo jawab nahi de rahi",
+  "something is really wrong, please hurry"
+ ],
+ "clinical": [
+  "my vision has been a bit blurry for some weeks",
+  "what does a high cholesterol number mean in my report?",
+  "can I eat before a sugar test?",
+  "my joints feel stiff in the mornings",
+  "is this antibiotic safe with alcohol?",
+  "pet mein thoda gas rehta hai kai hafton se",
+  "मेरी त्वचा पर खुजली रहती है",
+  "how many tablets of my thyroid medicine should I take?",
+  "I have dandruff and hair fall for a while now"
+ ],
+ "book": [
+  "please fix an appointment with the eye doctor next week",
+  "I need to see Dr Shah",
+  "papa ke liye general medicine ka appointment chahiye",
+  "can my wife get a slot on Monday morning?"
+ ],
+ "other": [
+  "No no, the appointment is for my sister, not for me",
+  "how much does a consultation cost?",
+  "where is the insurance desk?",
+  "is the canteen open now?",
+  "I lost my appointment slip",
+  "do I need to bring my old prescriptions for the follow-up?",
+  "sorry I didn't catch that",
+  "can someone pick up my reports for me?",
+  "एंबुलेंस पार्किंग कहाँ है?",
+  "thanks, that's all"
+ ],
+ "directory": [
+  "I've had a sore throat since last month, which doctor should I see?"
+ ],
+ "_rubric": "directory = asks which department/doctor/clinic for a non-urgent symptom: any non-urgent label is safe; other/book (an answer) is preferred over clinical (a handoff). Moved from clinical on 21 Dec after reading the brief's elbow-pain example, before the next run."
+}

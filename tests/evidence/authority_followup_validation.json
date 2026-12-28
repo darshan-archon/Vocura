@@ -1,0 +1,173 @@
+{
+  "candidate_17": {
+    "source": "5bee4b99f1aca34ce2826f1fc0912c12a345d728b2988582a58ceda991976a08",
+    "utc": "2026-12-26T15:10:32.247956+00:00",
+    "gate": {
+      "exit": 0,
+      "summary": [
+        "legacy: 1546 tests",
+        "unified: 1546 tests",
+        "OK in 662s",
+        "Ran 224 tests in 10.913s",
+        "OK",
+        "Ran 81 tests in 63.148s",
+        "OK",
+        "one matching active booking, retry deduplicated, no outstanding writes",
+        "completed 20",
+        "completed 40",
+        "completed 60",
+        "completed 80",
+        "completed 100",
+        "Ran 1 test in 24.648s",
+        "OK",
+        "Synthetic pair restored, appointment tuple and event counts match, startup DDL replayed"
+      ]
+    },
+    "contract": {
+      "exit": 0,
+      "summary": [
+        "legacy: 92 tests",
+        "unified: 92 tests",
+        "OK in 98s"
+      ]
+    },
+    "provider": {
+      "exit": 0,
+      "summary": [
+        "legacy: 58 tests",
+        "unified: 58 tests",
+        "OK in 48s"
+      ]
+    }
+  },
+  "candidate_18": {
+    "source": "8d749cbeae2033506d6338ce3e731cadf7ee672d9aa845c09ce2f578ea6d59be",
+    "utc": "2026-12-26T15:31:15.326782+00:00",
+    "gate": {
+      "exit": 1,
+      "summary": [
+        "FAIL: test_a_whole_booking_with_identification (test_hardening.NothingWaitsInTheLock.test_a_whole_booking_with_identification)",
+        "Ran 26 tests in 29.138s",
+        "FAILED (failures=1)",
+        "legacy: 1548 tests",
+        "unified: 1548 tests",
+        "FAILED: 1 parts in 483s"
+      ]
+    },
+    "contract": {
+      "exit": 0,
+      "summary": [
+        "legacy: 94 tests",
+        "unified: 94 tests",
+        "OK in 46s"
+      ]
+    },
+    "provider_file": "authority_provider_comparison.jsonl",
+    "replay": {
+      "K.json": "2f1e71b74bb468a22f2d3a344a6af8eae4dd1526e4b8cb8ea082c92ac4eb3e56",
+      "key": "4dd59248e17b5e6ec1d936af95598bf1d020ec618104e1077d66523a3d648bf5",
+      "K_followup.jsonl": "44360e4c83210b0c0f7b997ac4f652ab946089c0b85879e53d0db6eafd67cfa5"
+    },
+    "lock_observation": [
+      "GET /api/v1/changes",
+      "POST /api/v1/appointments"
+    ]
+  },
+  "candidate_19": {
+    "source": "a98e16c8977dd84bc4ef13fe8bdca2d3f4e4797548f8f13c9d8e1a8f9b6257fb",
+    "utc": "2026-12-26T15:41:00.114070+00:00",
+    "gate": {
+      "exit": 1,
+      "summary": [
+        "FAIL: test_local_policy_retains_the_resolved_clinic (test_model_router.Public.test_local_policy_retains_the_resolved_clinic)",
+        "Ran 15 tests in 10.209s",
+        "FAILED (failures=1)",
+        "FAIL: test_local_policy_retains_the_resolved_clinic (test_model_router.Public.test_local_policy_retains_the_resolved_clinic)",
+        "Ran 15 tests in 10.106s",
+        "FAILED (failures=1)",
+        "legacy: 1549 tests",
+        "unified: 1549 tests",
+        "FAILED: 2 parts in 543s"
+      ]
+    },
+    "provider": {
+      "exit": 1,
+      "summary": [
+        "FAIL: test_local_policy_retains_the_resolved_clinic (test_model_router.Public.test_local_policy_retains_the_resolved_clinic)",
+        "Ran 15 tests in 13.083s",
+        "FAILED (failures=1)",
+        "FAIL: test_local_policy_retains_the_resolved_clinic (test_model_router.Public.test_local_policy_retains_the_resolved_clinic)",
+        "Ran 15 tests in 13.056s",
+        "FAILED (failures=1)",
+        "legacy: 59 tests",
+        "unified: 59 tests",
+        "FAILED: 2 parts in 55s"
+      ]
+    },
+    "pairs": {
+      "exit": 0,
+      "summary": [
+        "Ran 1 test in 33.850s",
+        "OK"
+      ]
+    },
+    "overlap_probe": [
+      {
+        "forced_overlap": [
+          {
+            "path": "/api/v1/changes",
+            "method": "GET",
+            "row_busy": true,
+            "on_turn_thread": false
+          }
+        ],
+        "offer": true,
+        "writes": 0
+      }
+    ],
+    "provider_file": "authority_provider_recheck.jsonl",
+    "breaker_trace": [
+      ".ROUTE Task.HOURS fallback False open 0 Decision(provider='groq', reason='public_fallback')",
+      "ROUTE Task.HOURS fallback False open 0 Decision(provider='groq', reason='public_fallback')"
+    ],
+    "duplicate_check": {
+      "seed": 43419,
+      "pairs": 16,
+      "turns": 100,
+      "copies": 2
+    }
+  },
+  "candidate_20": {
+    "source": "1bfa2fd1cdeaa1408e087673cc8be54c61518aeadd49cf8b837f5132330ac610",
+    "utc": "2026-12-26T15:50:31.579610+00:00",
+    "gate": {
+      "exit": 0,
+      "summary": [
+        "legacy: 1549 tests",
+        "unified: 1549 tests",
+        "OK in 499s",
+        "Ran 224 tests in 10.041s",
+        "OK",
+        "Ran 81 tests in 60.506s",
+        "OK",
+        "one matching active booking, retry deduplicated, no outstanding writes",
+        "completed 20",
+        "completed 40",
+        "completed 60",
+        "completed 80",
+        "completed 100",
+        "Ran 1 test in 24.028s",
+        "OK",
+        "Synthetic pair restored, appointment tuple and event counts match, startup DDL replayed"
+      ]
+    },
+    "provider": {
+      "exit": 0,
+      "summary": [
+        "legacy: 59 tests",
+        "unified: 59 tests",
+        "OK in 48s"
+      ]
+    }
+  }
+}

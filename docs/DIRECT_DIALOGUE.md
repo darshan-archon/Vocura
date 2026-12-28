@@ -1,5 +1,7 @@
 # Quiet calls and conversation recovery
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claim and handoff
 
 Charan's branch covers the connected receptionist, Hindi reply catalogue, transcript handling and regression tests in `services/api`, the wait prompt and tests in `services/voice`, and `tests/browser/direct_calls.py`. No schema, API contract, model or account changes. The evidence below is for the disposable demonstration hospital.

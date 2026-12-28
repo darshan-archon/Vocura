@@ -1,5 +1,7 @@
 # Choosing care, booking and speech under load
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 18 December 2026 · Connected demo hospital · Synthetic records only
 
 ## What a caller can do

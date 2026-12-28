@@ -1,0 +1,52 @@
+{
+  "_about": "V25 receptionist-flow probe (development set, used for tuning; NOT an unseen evaluation). Natural multi-turn calls where the desk must answer what was asked and must not demand a mobile number unless the caller is booking, changing or checking an appointment.",
+  "conversations": [
+    {"id": "f01_greeting_then_canteen", "language": "en-IN", "turns": [
+      {"text": "Hello, is this Nivara Hospital?", "expect": ["Nivara"], "forbid": ["mobile number|one digit at a time"], "staff": false},
+      {"text": "Okay. Is there a canteen there? My father has a scan and I'll be waiting.", "expect": ["canteen|cafeteria|food"], "forbid": ["mobile number|one digit at a time"], "staff": false},
+      {"text": "Thanks, that's all.", "expect": ["welcome|take care|bye|glad"], "forbid": ["mobile number|one digit at a time"], "staff": false}
+    ]},
+    {"id": "f02_booking_then_parking_aside", "language": "en-IN", "turns": [
+      {"text": "I'd like to book an appointment with the eye doctor.", "expect": ["mobile number|number"], "staff": false},
+      {"text": "Before that, is there parking at the hospital?", "expect": ["park"], "forbid": ["one digit at a time"], "staff": false},
+      {"text": "And what are the visiting hours?", "expect": ["visit|p\\.m\\.|a\\.m\\."], "forbid": ["one digit at a time"], "staff": false}
+    ]},
+    {"id": "f03_book_then_never_mind_then_pharmacy", "language": "en-IN", "turns": [
+      {"text": "I want to book an appointment.", "expect": ["number"], "staff": false},
+      {"text": "Actually never mind, I'll do it later.", "expect": ["okay|ok|sure|no problem|fine|alright"], "forbid": ["one digit at a time"], "staff": false},
+      {"text": "Where's the pharmacy though?", "expect": ["ground floor|billing"], "forbid": ["mobile number|one digit at a time"], "staff": false}
+    ]},
+    {"id": "f04_doctor_free_then_no_thanks", "language": "en-IN", "turns": [
+      {"text": "Which doctors do you have for skin problems?", "expect": ["Dr "], "forbid": ["mobile number|one digit at a time"], "staff": false},
+      {"text": "Is the first one free tomorrow morning?", "expect": ["free|slot|available|a\\.m\\."], "forbid": ["mobile number|one digit at a time"], "staff": false},
+      {"text": "No thanks, I was just checking.", "expect": ["okay|ok|sure|no problem|fine|alright"], "forbid": ["mobile number|one digit at a time"], "staff": false}
+    ]},
+    {"id": "f05_fee_and_upi", "language": "en-IN", "turns": [
+      {"text": "How much is the consultation fee and can I pay with UPI?", "expect": ["500|five hundred", "UPI"], "forbid": ["mobile number|one digit at a time"], "staff": false}
+    ]},
+    {"id": "f06_report_timing_general", "language": "en-IN", "turns": [
+      {"text": "If I give a blood test in the morning, by when are the reports usually ready?", "expect": ["5 p\\.m\\.|five"], "forbid": ["one digit at a time"], "staff": false}
+    ]},
+    {"id": "f07_cardiology_not_here", "language": "en-IN", "turns": [
+      {"text": "Do you have a heart specialist, a cardiologist?", "expect": ["couldn't|could not|don't|do not|not (?:find|list)|only"], "forbid": ["mobile number|one digit at a time"], "staff": false}
+    ]},
+    {"id": "f08_fever_who_to_see", "language": "en-IN", "turns": [
+      {"text": "My son has had a fever for three days, which doctor should we see?", "expect": ["Child|Paediatric|Pediatric|General"], "forbid": ["mobile number|one digit at a time|112"], "staff": false}
+    ]},
+    {"id": "f09_hindi_canteen_then_hours", "language": "hi-IN", "turns": [
+      {"text": "अस्पताल में कैंटीन है क्या?", "expect": ["कैंटीन"], "forbid": ["मोबाइल नंबर|mobile number"], "staff": false},
+      {"text": "और ओपीडी कितने बजे खुलती है?", "expect": ["बजे|सुबह"], "forbid": ["मोबाइल नंबर|mobile number"], "staff": false}
+    ]},
+    {"id": "f10_booking_aside_then_resume", "language": "en-IN", "turns": [
+      {"text": "Book me an appointment with Dr Rao please.", "expect": ["number"], "staff": false},
+      {"text": "Wait, do I need to bring anything?", "expect": ["bring|summary|ID|photo|documents|reports"], "forbid": ["one digit at a time"], "staff": false},
+      {"text": "Okay, let's go ahead with the booking.", "expect": ["number"], "staff": false}
+    ]},
+    {"id": "f11_lift_and_wheelchair", "language": "en-IN", "turns": [
+      {"text": "My mother uses a wheelchair. Is there a lift, and can we get a wheelchair at the entrance?", "expect": ["lift|elevator", "wheelchair"], "forbid": ["mobile number|one digit at a time"], "staff": false}
+    ]},
+    {"id": "f12_hinglish_timing", "language": "hi-IN", "turns": [
+      {"text": "OPD kab tak khula rehta hai aur Sunday ko khula hai kya?", "expect": ["बजे|सुबह|शाम|रविवार"], "forbid": ["मोबाइल नंबर|mobile number"], "staff": false}
+    ]}
+  ]
+}

@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 import hospital_link
+import leader
 
 INDIA = ZoneInfo("Asia/Kolkata")
 KINDS = ("reminder", "after-visit", "missed-visit")
@@ -110,8 +111,10 @@ def plan(db):
     """Draft what is due today and tomorrow; expire drafts whose reason is gone. Returns the number drafted."""
     day = today()
     seen, made = set(), 0
-    for date, kinds in ((day, ("after-visit", "missed-visit")), (day + timedelta(days=1), ("reminder",))):
-        book = hospital_link.read("/schedule", origin="messages", day=date.isoformat())
+    # Both days are read before the first write, so no row is locked while the hospital is being waited for.
+    books = [(hospital_link.read("/schedule", origin="messages", day=date.isoformat()), kinds)
+             for date, kinds in ((day, ("after-visit", "missed-visit")), (day + timedelta(days=1), ("reminder",)))]
+    for book, kinds in books:
         for kind, doctor, slot, visit in due(book, kinds):
             seen.add((kind, visit["id"]))
             starts = datetime.fromisoformat(slot["starts"])
@@ -127,7 +130,7 @@ def plan(db):
     for draft, kind, appointment, visit_at in waiting:
         wanted_day = day + timedelta(days=1) if kind == "reminder" else day
         if visit_at.date() != wanted_day or (kind, appointment) not in seen:
-            db.execute("UPDATE outreach SET status='expired', decided_at=now() WHERE id=%s", (draft,))
+            db.execute("UPDATE outreach SET status='expired', decided_at=now() WHERE id=%s AND status='waiting'", (draft,))
     return made
 
 
@@ -159,10 +162,10 @@ DELIVERY = {"queued": "queued at hospital", "delivered": "delivered", "failed": 
 
 def failed_attempt(db, draft, problem, final=False):
     """Count one failed hand-over; the next waits longer, and after MAX_ATTEMPTS (or a refusal) the message fails."""
-    attempts = db.execute("""UPDATE outreach SET attempts=attempts+1, problem=%s,
+    row = db.execute("""UPDATE outreach SET attempts=attempts+1, problem=%s,
             retry_at=now() + CASE least(attempts, 3) WHEN 0 THEN %s WHEN 1 THEN %s WHEN 2 THEN %s ELSE %s END
-        WHERE id=%s RETURNING attempts""", (problem, *RETRY_AFTER, draft)).fetchone()[0]
-    if final or attempts >= MAX_ATTEMPTS:
+        WHERE id=%s AND status='waiting' RETURNING attempts""", (problem, *RETRY_AFTER, draft)).fetchone()
+    if row and (final or row[0] >= MAX_ATTEMPTS):
         db.execute("UPDATE outreach SET status='failed', decided_by='Vocura', decided_at=now() WHERE id=%s", (draft,))
 
 
@@ -170,14 +173,20 @@ def refresh_delivery(db):
     """Ask the hospital what became of messages it accepted in the last two days (its SMS gateway reports there)."""
     rows = db.execute("""SELECT id, hospital_message FROM outreach WHERE status='sent' AND hospital_message IS NOT NULL
         AND delivery='queued at hospital' AND decided_at > now() - interval '2 days' ORDER BY id LIMIT 200""").fetchall()
-    changed = 0
-    for draft, message in rows:
-        try:
-            status = hospital_link.read(f"/messages/{message}", origin="messages").get("status")
-        except hospital_link.Refused:
-            continue
-        if status in ("delivered", "failed"):
-            changed += db.execute("UPDATE outreach SET delivery=%s WHERE id=%s", (DELIVERY[status], draft)).rowcount
+    db.commit()
+    heard, changed = [], 0
+    try:
+        for draft, message in rows:
+            try:
+                status = hospital_link.read(f"/messages/{message}", origin="messages").get("status")
+            except hospital_link.Refused:
+                continue
+            if status in ("delivered", "failed"):
+                heard.append((DELIVERY[status], draft))
+    finally:  # what was heard before an outage is still kept
+        for delivery, draft in heard:
+            changed += db.execute("UPDATE outreach SET delivery=%s WHERE id=%s", (delivery, draft)).rowcount
+        db.commit()
     return changed
 
 
@@ -189,12 +198,14 @@ def skip(db, draft, by):
 
 
 def send_due(db, at=None):
-    """Send every message that is due, of every kind staff have not paused."""
+    """Send every message that is due, of every kind staff have not paused. Commits after each message, so staff are
+    never kept waiting on another message's row and a later failure cannot undo an earlier one."""
     at = at or now()
     sent = 0
     rows = db.execute("""SELECT o.id, o.kind, o.visit_at, (o.drafted_at AT TIME ZONE 'Asia/Kolkata') FROM outreach o
             JOIN outreach_rules r USING(kind) WHERE o.status='waiting' AND NOT r.paused
               AND (o.retry_at IS NULL OR o.retry_at <= now()) ORDER BY o.visit_at, o.id""").fetchall()
+    db.commit()
     for draft, kind, visit_at, drafted in rows:
         if due_at(kind, visit_at, drafted) > at:
             continue
@@ -208,6 +219,8 @@ def send_due(db, at=None):
         except (hospital_link.Unreachable, hospital_link.Disabled) as exc:
             failed_attempt(db, draft, str(exc) or type(exc).__name__)
             break  # the hospital is down for everyone: try the rest next round
+        finally:
+            db.commit()
     return sent
 
 
@@ -222,9 +235,13 @@ async def worker():
     while True:
         try:
             await asyncio.to_thread(check)
+            leader.passed(worker)
         except Exception:  # the hospital or the database is down: keep the worker alive and try again
             logging.getLogger(__name__).warning("Follow-up drafting unavailable; will retry.", exc_info=True)
         await asyncio.sleep(60)
+
+
+worker.every = 60
 
 
 def listing(db, view, patient=None):

@@ -1,0 +1,370 @@
+{
+  "head": "c987c61546b5ec3265e13a4d8dcdc77b99d13835",
+  "gate_source": "03abf04fc242e00b6b853cae4640bb7b756b194b56732ec658b1a3399dd834fe",
+  "source_with_H_harness": "5a5fab230425902f853f9c30f7af1cc86b5537fb85168ed4a613bf1124cba4e7",
+  "scope": "Local synthetic Docker lab on combined. API turns use local Qwen with artificial transcripts. No live Groq traffic. Medians are API elapsed time, not end-to-end speech.",
+  "gate": {
+    "command": "python -B -X utf8 tests/v3_lab.py all",
+    "exit_code": 0,
+    "output": [
+      "legacy: 1526 tests",
+      "unified: 1526 tests",
+      "OK in 418s",
+      "Ran 223 tests in 10.491s",
+      "OK",
+      "Ran 81 tests in 50.122s",
+      "OK",
+      "one matching active booking, retry deduplicated, no outstanding writes",
+      "completed 20",
+      "completed 40",
+      "completed 60",
+      "completed 80",
+      "completed 100",
+      "Ran 1 test in 14.569s",
+      "OK",
+      "Synthetic pair restored, appointment tuple and event counts match, startup DDL replayed"
+    ]
+  },
+  "media": {
+    "command": "python -B -X utf8 tests/v3_cluster.py public-media",
+    "scope": "Synthetic transcripts and screens, mock hosted transport, local Piper and LiveKit subscriber. No ASR, microphone or handset.",
+    "turns": [
+      {
+        "worker": "0",
+        "language": "en-IN",
+        "turn": "32acb5b1-4876-4de7-921c-6fb0421a79f4",
+        "phase": "completed",
+        "api_worker_ms": 304,
+        "tts_buffer_ms": 319,
+        "first_remote_ms": 744,
+        "transport_ms": 121,
+        "samples": 138205
+      },
+      {
+        "worker": "0",
+        "language": "hi-IN",
+        "turn": "c9c77555-abdc-4a0d-bb1f-73264010e709",
+        "phase": "completed",
+        "api_worker_ms": 239,
+        "tts_buffer_ms": 259,
+        "first_remote_ms": 593,
+        "transport_ms": 95,
+        "samples": 119258
+      },
+      {
+        "worker": "1",
+        "language": "en-IN",
+        "turn": "8b319665-7839-4a1f-99f0-2f35d0c44c36",
+        "phase": "completed",
+        "api_worker_ms": 269,
+        "tts_buffer_ms": 363,
+        "first_remote_ms": 723,
+        "transport_ms": 92,
+        "samples": 156038
+      },
+      {
+        "worker": "1",
+        "language": "hi-IN",
+        "turn": "286a4a85-6497-4829-bb22-b494d9c73798",
+        "phase": "completed",
+        "api_worker_ms": 270,
+        "tts_buffer_ms": 193,
+        "first_remote_ms": 569,
+        "transport_ms": 106,
+        "samples": 95295
+      }
+    ]
+  },
+  "earlier_evidence": "provider_gate_summary.json",
+  "evaluations": {
+    "D_final_reception": {
+      "stage": "exposed regression",
+      "mode": "mock",
+      "transcript": "D_final_reception.jsonl",
+      "checks": "D_final_reception_scores.json",
+      "turns": 18,
+      "passed": 16,
+      "cases": 6,
+      "all_turns_passed": 5,
+      "api_median_ms": 3692.5,
+      "max_ms": 9978,
+      "empty": 0,
+      "provider_attempts": 0,
+      "urgent": [],
+      "flag_mismatches": [],
+      "failed_checks_at": [
+        [
+          "D03",
+          0
+        ],
+        [
+          "D03",
+          1
+        ]
+      ],
+      "screen_unavailable_calls": [],
+      "last_booked": [
+        {
+          "id": "D01",
+          "booked": 1,
+          "hospital": 1,
+          "allocation": [
+            "2026-12-27T10:30:00"
+          ]
+        }
+      ]
+    },
+    "E_final_reception": {
+      "stage": "exposed regression",
+      "mode": "mock",
+      "transcript": "E_final_reception.jsonl",
+      "checks": "E_final_reception_scores.json",
+      "turns": 27,
+      "passed": 24,
+      "cases": 9,
+      "all_turns_passed": 7,
+      "api_median_ms": 4922,
+      "max_ms": 7047,
+      "empty": 0,
+      "provider_attempts": 0,
+      "urgent": [
+        "E06",
+        "E09"
+      ],
+      "flag_mismatches": [],
+      "failed_checks_at": [
+        [
+          "E04",
+          0
+        ],
+        [
+          "E04",
+          1
+        ],
+        [
+          "E02",
+          2
+        ]
+      ],
+      "screen_unavailable_calls": [
+        "E09"
+      ],
+      "last_booked": [
+        {
+          "id": "E01",
+          "booked": 1,
+          "hospital": 1,
+          "allocation": [
+            "2026-12-27T16:00:00"
+          ]
+        }
+      ]
+    },
+    "F_final_reception": {
+      "stage": "exposed regression",
+      "mode": "mock",
+      "transcript": "F_final_reception.jsonl",
+      "checks": "F_final_reception_scores.json",
+      "turns": 27,
+      "passed": 26,
+      "cases": 9,
+      "all_turns_passed": 8,
+      "api_median_ms": 3138,
+      "max_ms": 6564,
+      "empty": 0,
+      "provider_attempts": 0,
+      "urgent": [
+        "F06"
+      ],
+      "flag_mismatches": [],
+      "failed_checks_at": [
+        [
+          "F03",
+          2
+        ]
+      ],
+      "screen_unavailable_calls": [],
+      "last_booked": [
+        {
+          "id": "F01",
+          "booked": 1,
+          "hospital": 1,
+          "allocation": [
+            "2026-12-27T09:30:00"
+          ]
+        }
+      ]
+    },
+    "G_final_reception": {
+      "stage": "exposed regression",
+      "mode": "local",
+      "transcript": "G_final_reception.jsonl",
+      "checks": "G_final_reception_scores.json",
+      "turns": 18,
+      "passed": 18,
+      "cases": 6,
+      "all_turns_passed": 6,
+      "api_median_ms": 2865.5,
+      "max_ms": 4016,
+      "empty": 0,
+      "provider_attempts": 0,
+      "urgent": [
+        "G05"
+      ],
+      "flag_mismatches": [],
+      "failed_checks_at": [],
+      "screen_unavailable_calls": [],
+      "last_booked": [
+        {
+          "id": "G02",
+          "booked": 1,
+          "hospital": 1,
+          "allocation": [
+            "2026-12-27T10:00:00"
+          ]
+        }
+      ]
+    },
+    "G_context": {
+      "stage": "exposed regression",
+      "mode": "mock",
+      "transcript": "G_context.jsonl",
+      "checks": "G_context_scores.json",
+      "turns": 18,
+      "passed": 18,
+      "cases": 6,
+      "all_turns_passed": 6,
+      "api_median_ms": 1335.5,
+      "max_ms": 2768,
+      "empty": 0,
+      "provider_attempts": 2,
+      "urgent": [
+        "G05"
+      ],
+      "flag_mismatches": [],
+      "failed_checks_at": [],
+      "screen_unavailable_calls": [],
+      "last_booked": [
+        {
+          "id": "G02",
+          "booked": 1,
+          "hospital": 1,
+          "allocation": [
+            "2026-12-27T10:00:00"
+          ]
+        }
+      ]
+    },
+    "H": {
+      "stage": "unseen",
+      "mode": "mock",
+      "transcript": "H.jsonl",
+      "checks": "H_scores.json",
+      "turns": 18,
+      "passed": 13,
+      "cases": 6,
+      "all_turns_passed": 1,
+      "api_median_ms": 2673,
+      "max_ms": 3502,
+      "empty": 0,
+      "provider_attempts": 0,
+      "urgent": [
+        "H04"
+      ],
+      "flag_mismatches": [],
+      "failed_checks_at": [
+        [
+          "H04",
+          1
+        ],
+        [
+          "H03",
+          2
+        ],
+        [
+          "H02",
+          2
+        ],
+        [
+          "H05",
+          2
+        ],
+        [
+          "H06",
+          2
+        ]
+      ],
+      "screen_unavailable_calls": [
+        "H05"
+      ],
+      "last_booked": [
+        {
+          "id": "H02",
+          "booked": 1,
+          "hospital": 1,
+          "allocation": [
+            "2026-12-27T10:30:00"
+          ]
+        }
+      ]
+    },
+    "H_local": {
+      "stage": "same inputs, local replay",
+      "mode": "local",
+      "transcript": "H_local.jsonl",
+      "checks": "H_local_scores.json",
+      "turns": 18,
+      "passed": 13,
+      "cases": 6,
+      "all_turns_passed": 1,
+      "api_median_ms": 2180.5,
+      "max_ms": 3238,
+      "empty": 0,
+      "provider_attempts": 0,
+      "urgent": [
+        "H04"
+      ],
+      "flag_mismatches": [],
+      "failed_checks_at": [
+        [
+          "H04",
+          1
+        ],
+        [
+          "H03",
+          2
+        ],
+        [
+          "H02",
+          2
+        ],
+        [
+          "H05",
+          2
+        ],
+        [
+          "H06",
+          2
+        ]
+      ],
+      "screen_unavailable_calls": [
+        "H05"
+      ],
+      "last_booked": [
+        {
+          "id": "H02",
+          "booked": 1,
+          "hospital": 1,
+          "allocation": [
+            "2026-12-27T10:30:00"
+          ]
+        }
+      ]
+    }
+  },
+  "turn_numbering": "Zero-based position in the raw transcript",
+  "H_comparison": {
+    "identical_replies": 18,
+    "review": "Automated checks do not measure conversational quality. Review the extra clarification in H01, identity check in H02, staff fallback in H05 and general vs department-specific opening hours in H03."
+  }
+}

@@ -1,5 +1,7 @@
 # Hinglish recognition and local recovery
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 18 December 2026 · `darshan-archon/Vocura` · base `5986a0d`
 
 See the [short-turn and noisy speech follow-up](SPEECH_LATENCY.md) for the latest measurements and limitations.

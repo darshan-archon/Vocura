@@ -19,7 +19,7 @@ x-v2s: &v2s
   V2S_DOCUMENTS: ${V2S_DOCUMENTS:-off}
   V2S_NATURAL_REPLIES: ${V2S_NATURAL_REPLIES:-0}
   V2S_FEWER_FALSE_ALARMS: ${V2S_FEWER_FALSE_ALARMS:-0}
-  MODEL_NUM_CTX: ${MODEL_NUM_CTX:-2048}   # the whole model then fits on a 4 GB graphics card: answers in 1.9 s instead of 2.8 s
+  MODEL_NUM_CTX: ${MODEL_NUM_CTX:-4096}   # the unified engine's longest request needs about 2,400. qwen2.5:3b still fits on a 4 GB graphics card
   MODEL_NUM_GPU: ${MODEL_NUM_GPU:-99}
 services:
   backup:

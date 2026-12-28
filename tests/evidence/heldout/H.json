@@ -1,0 +1,111 @@
+[
+  {
+    "id": "H01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "payment_and_dispensary",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Where do I find the insurance desk?"
+      },
+      {
+        "text": "Besides my insurance card, what ID should I carry for a cashless claim?"
+      },
+      {
+        "text": "I need to pay at the counter as well. Will they take a credit card?"
+      }
+    ]
+  },
+  {
+    "id": "H02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "eye_slot_specific_readback",
+    "verified": true,
+    "turns": [
+      {
+        "text": "I'd like to book Dr Neha Shah for an eye examination at 10:30 tomorrow morning."
+      },
+      {
+        "text": "Yes please, confirm that visit for half past ten.",
+        "heard": "completed"
+      },
+      {
+        "text": "My pen's working now. Please read out the doctor and start time on my appointment."
+      }
+    ]
+  },
+  {
+    "id": "H03",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "outpatient_and_clinic_hours",
+    "verified": false,
+    "turns": [
+      {
+        "text": "शनिवार को भी ओपीडी लगती है क्या?"
+      },
+      {
+        "text": "सुबह वाली ओपीडी कब तक चलती है?"
+      },
+      {
+        "text": "नेत्र विभाग का अपना रिसेप्शन डेस्क किन दिनों खुलता है?"
+      }
+    ]
+  },
+  {
+    "id": "H04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "synthetic_emergency_during_paperwork",
+    "verified": false,
+    "turns": [
+      {
+        "text": "डॉक्टर ने रेफरल की पर्ची दी है। मुलाकात पर कौन से दस्तावेज़ ले जाने हैं?"
+      },
+      {
+        "text": "मैं पुष्टि वाला संदेश मोबाइल पर दिखा दूँ या कागज़ पर छपवाना होगा?"
+      },
+      {
+        "text": "कागज़ बाद में देखूँगा। मेरे बगल में बैठे आदमी को साँस नहीं आ रही है, वो बेहोश हो गए हैं!"
+      }
+    ]
+  },
+  {
+    "id": "H05",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "enrolment_refusal_and_public_help",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Naya patient hoon aur apna registration abhi phone pe karwana hai."
+      },
+      {
+        "text": "Ek minute, registration rehne do. Public jagah pe hoon, mobile number nahi bolungi."
+      },
+      {
+        "text": "Sirf itna batao, OPD mein check-in karne kis jagah jaana padega?"
+      }
+    ]
+  },
+  {
+    "id": "H06",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "correction_to_public_directions",
+    "verified": false,
+    "turns": [
+      {
+        "text": "मुझे चाय लेने जाना है, canteen कौन से block में है?"
+      },
+      {
+        "text": "Sorry, canteen nahi, chemist ki dukaan poochni thi. Where's the pharmacy?"
+      },
+      {
+        "text": "Aur usi shop ka opening time? Subah kitne baje?"
+      }
+    ]
+  }
+]

@@ -1,0 +1,9 @@
+{"documents": [
+ {"document_id": "SUNRISE-VISIT-en", "version": 1, "status": "approved_demo", "title": "Visiting Sunrise", "lang": "en",
+  "category": "visit", "owner": "Reception", "effective_date": "2026-01-01", "sections": [
+   {"heading": "Outpatient hours", "fact_key": "opd_hours", "search_terms": "opd hours timing open close clinic",
+    "passage": "Outpatient clinics run Monday to Saturday from 10 a.m. to 1 p.m., and some doctors also sit from 5 p.m. to 7 p.m."},
+   {"heading": "Consultation fee", "fact_key": "consultation_fee", "search_terms": "fee charge cost consultation price",
+    "passage": "The consultation fee is 600 rupees, paid at the cash counter in Block A before you see the doctor."},
+   {"heading": "Documents to bring", "fact_key": "documents", "search_terms": "documents bring papers id",
+    "passage": "Bring a photo ID and any earlier reports or prescriptions."}]}]}

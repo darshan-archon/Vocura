@@ -1,5 +1,7 @@
 # Short speech and mixed-language response time
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Scope and handoff
 
 Charan’s branch based on 867498d. This pass covers local recognition and call timing in services/voice, its tests, offline evaluation in tests and this report. Preserve server authority, consent, offer, privacy and emergency paths. No model training, cloud inference, patient records or provider changes. Also claimed linked reception follow-ups in services/api/{main,doctor_choice,department_guide,conversation,hospital_desk,test_hospital_desk}.py, hindi_replies.txt, redact.py, tests/browser/recorded_turns.py and docs/EVALUATION.md. Final verification passed 532 API tests and 132 voice tests. Compose configuration and Python source parsing passed. See below for the earlier failed runs.

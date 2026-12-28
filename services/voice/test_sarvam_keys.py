@@ -75,6 +75,32 @@ class SpeechFailoverTests(unittest.TestCase):
         sarvam_keys.NOTES = self.original
         self.folder.cleanup()
 
+    def test_bilingual_one_listener_has_exhaustion_events(self):
+        import cloud_speech
+        recognizer, _, _, _ = cloud_speech.speech("en-IN", keys=["synthetic-only"])
+        self.assertIsInstance(recognizer, worker.stt.FallbackAdapter)
+        self.assertEqual(len(recognizer._stt_instances),1)
+
+    def test_used_up_keys_come_after_both_voices_of_the_good_ones(self):
+        import cloud_speech
+        keys = ["one", "two", "three"]
+        sarvam_keys.note("two", False)
+        order = [(v._opts.api_key, v._opts.model) for v in cloud_speech.speech("en-IN", keys=keys)[1]._tts_instances[:-1]]
+        self.assertEqual([key for key, _ in order], ["one", "three", "one", "three", "two", "two"])
+
+    def test_a_refusal_for_credit_is_remembered_for_the_next_call(self):
+        import cloud_speech
+
+        async def run():
+            voice = cloud_speech.speech("en-IN", keys=["one", "two"])[1]
+            voice.line.failed(voice._tts_instances[0], worker.tts.fallback_adapter.APIConnectionError("blip"))
+            self.assertEqual(sarvam_keys.failures(), {})
+            voice.line.failed(voice._tts_instances[0], cloud_speech.spare_voice.APIStatusError("out", status_code=402))
+            self.assertEqual([s.available for s in voice._status], [False, True, False, True, True])
+            self.assertEqual(sarvam_keys.in_order(["one", "two"]), ["two", "one"])
+        import asyncio
+        asyncio.run(run())
+
     def test_one_key_uses_sarvam_directly(self):
         recognizer, speech = worker.sarvam_speech("en-IN", ["only"])
         self.assertEqual((recognizer._api_key, speech._opts.api_key), ("only", "only"))

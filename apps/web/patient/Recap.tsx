@@ -3,8 +3,9 @@ import {Icon} from '../ui/Icons'
 import Conversation, {type Line} from './Conversation'
 import VisitSlip, {type Progress} from './VisitSlip'
 import {T, type Lang} from './copy'
+import {Mark, WhatsAppLink} from './account/WhatsApp'
 
-export type CallRecap = {asked: string[], staff: 'spoke' | 'done' | 'asked' | null, unclear?: boolean}
+export type CallRecap = {asked: string[], staff: 'spoke' | 'done' | 'asked' | null, unclear?: boolean, whatsapp?: string | null}
 
 // The call that just ended, on the home page: what was agreed, what was asked and the words themselves. It says a visit
 // was booked, moved or cancelled only from the hospital's own record of the call, never from the conversation.
@@ -27,7 +28,9 @@ export default function Recap({lang, progress, recap, lines, headline, helper, s
       {!visit && settled && <p>{!progress || recap?.unclear ? t.unclear : t.none}</p>}
       {recap && recap.asked.length > 0 && <div className="recap-asked"><span>{t.asked}</span><ul>{recap.asked.map(a => <li key={a}>{a}</li>)}</ul></div>}
       {(recap?.staff === 'asked' || recap?.staff === 'spoke') && <p className="recap-staff"><Icon name="person"/>{recap.staff === 'asked' ? t.staffAsked : t.staffSpoke}</p>}
+      {recap?.whatsapp && <p className="recap-staff"><Mark/>{t.whatsapp.replace('{n}', recap.whatsapp)}</p>}
       <div className="recap-actions">
+        {kept && <WhatsAppLink lang={lang}/>}
         {lines.length > 0 && <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="text"/>{t.read}</button>}
         <button type="button" className="btn quiet" onClick={onClear}><Icon name="x"/>{t.hide}</button>
       </div>

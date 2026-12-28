@@ -1,5 +1,7 @@
 # Conversation and speech checks
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claims and handoff
 
 Charan · darshan-archon/Vocura · charan's-branch · c573a01. Scope covers services/api, services/voice, speech and concurrency tests, documentation and evaluation. Synthetic callers on isolated services.

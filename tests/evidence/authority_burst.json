@@ -1,0 +1,2774 @@
+[
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 913,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 1,
+    "ledger": null,
+    "phase_ms": 1098,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1015,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 16
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 917,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 29
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 947
+          },
+          {
+            "ms": 6,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 953
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 970
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 979
+          }
+        ],
+        "spent": {
+          "model": 922,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      }
+    ]
+  },
+  {
+    "dispatches": 4,
+    "model_calls": [
+      {
+        "ms": 769,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 774,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 701,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 697,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 3239,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 879,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 26
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 42
+          },
+          {
+            "ms": 774,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 42
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 816
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 823
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 836
+          },
+          {
+            "ms": 5,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 844
+          }
+        ],
+        "spent": {
+          "model": 774,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1651,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 772,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 45
+          },
+          {
+            "ms": 779,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 817
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1596
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1603
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1615
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1622
+          }
+        ],
+        "spent": {
+          "model": 1551,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3067,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 47,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 60
+          },
+          {
+            "ms": 2234,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 67
+          },
+          {
+            "ms": 702,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2301
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3003
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3010
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3030
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3039
+          }
+        ],
+        "spent": {
+          "model": 2936,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2365,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 33
+          },
+          {
+            "ms": 1548,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 705,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1595
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2301
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2309
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2327
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2334
+          }
+        ],
+        "spent": {
+          "model": 2253,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 85,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6
+          },
+          {
+            "ms": 7,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 38
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 9,
+    "model_calls": [
+      {
+        "ms": 957,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 719,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 724,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 751,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 917,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 737,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 749,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 956,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 780,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 10,
+    "ledger": null,
+    "phase_ms": 7639,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 5709,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 86,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 86
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 101
+          },
+          {
+            "ms": 4770,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 108
+          },
+          {
+            "ms": 753,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4878
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 5632
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5639
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 5660
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5666
+          }
+        ],
+        "spent": {
+          "model": 5524,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4957,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 48,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 48
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 80
+          },
+          {
+            "ms": 4044,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 92
+          },
+          {
+            "ms": 741,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4137
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4878
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4884
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4903
+          },
+          {
+            "ms": 4,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4915
+          }
+        ],
+        "spent": {
+          "model": 4786,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4211,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 47,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 77
+          },
+          {
+            "ms": 3124,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 90
+          },
+          {
+            "ms": 922,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3214
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4136
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4143
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4161
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4170
+          }
+        ],
+        "spent": {
+          "model": 4046,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1073,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 27
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 41
+          },
+          {
+            "ms": 962,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 41
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1003
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1010
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1028
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1035
+          }
+        ],
+        "spent": {
+          "model": 963,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2532,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 1685,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 44
+          },
+          {
+            "ms": 729,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1729
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2458
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2464
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2485
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2494
+          }
+        ],
+        "spent": {
+          "model": 2414,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1801,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 960,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 44
+          },
+          {
+            "ms": 725,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1004
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1729
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1737
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1755
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1765
+          }
+        ],
+        "spent": {
+          "model": 1686,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3282,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 45,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 45
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 65
+          },
+          {
+            "ms": 2377,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 81
+          },
+          {
+            "ms": 756,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2458
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3214
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3221
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3238
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3244
+          }
+        ],
+        "spent": {
+          "model": 3133,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 6664,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 94,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 94
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 109
+          },
+          {
+            "ms": 5516,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 116
+          },
+          {
+            "ms": 960,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 5632
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 6592
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6598
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 6613
+          },
+          {
+            "ms": 4,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 6622
+          }
+        ],
+        "spent": {
+          "model": 6476,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7439,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 95,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 95
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 112
+          },
+          {
+            "ms": 6473,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 119
+          },
+          {
+            "ms": 784,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 6592
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 7376
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 7382
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 7396
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 7401
+          }
+        ],
+        "spent": {
+          "model": 7257,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 99,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 6,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 17,
+    "model_calls": [
+      {
+        "ms": 1010,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 861,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 718,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 701,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 782,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 775,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 771,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 751,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 741,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 833,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 952,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 866,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 786,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 739,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 755,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 729,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 819,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 20,
+    "ledger": null,
+    "phase_ms": 14280,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 6585,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 119,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 119
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 138
+          },
+          {
+            "ms": 5582,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 147
+          },
+          {
+            "ms": 755,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 5729
+          },
+          {
+            "ms": 9,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 6484
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6493
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 6514
+          },
+          {
+            "ms": 5,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 6522
+          }
+        ],
+        "spent": {
+          "model": 6337,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 377,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "unavailable",
+        "error": "Busy",
+        "spans": [
+          {
+            "ms": 199,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 199
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 214
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 225
+          },
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 225
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 229
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 241
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 259
+          },
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 259
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 263
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 276
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5814,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 116,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 116
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 135
+          },
+          {
+            "ms": 4807,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 146
+          },
+          {
+            "ms": 775,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4953
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 5728
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5736
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 5755
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5765
+          }
+        ],
+        "spent": {
+          "model": 5582,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10775,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 174,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 174
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 188
+          },
+          {
+            "ms": 9693,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 197
+          },
+          {
+            "ms": 791,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 9891
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 10682
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 10688
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 10704
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 10711
+          }
+        ],
+        "spent": {
+          "model": 10485,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 13832,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 198,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 198
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 213
+          },
+          {
+            "ms": 12689,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 224
+          },
+          {
+            "ms": 823,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 12913
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 13736
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 13743
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 13762
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 13768
+          }
+        ],
+        "spent": {
+          "model": 13512,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7324,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 114,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 114
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 132
+          },
+          {
+            "ms": 6337,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 142
+          },
+          {
+            "ms": 747,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 6479
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 7227
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 7234
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 7252
+          },
+          {
+            "ms": 4,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 7262
+          }
+        ],
+        "spent": {
+          "model": 7085,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4267,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 68,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 68
+          },
+          {
+            "ms": 6,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 91
+          },
+          {
+            "ms": 3269,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 113
+          },
+          {
+            "ms": 789,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3381
+          },
+          {
+            "ms": 9,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4171
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4179
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4194
+          },
+          {
+            "ms": 6,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4203
+          }
+        ],
+        "spent": {
+          "model": 4058,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5043,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 71,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 71
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 98
+          },
+          {
+            "ms": 4058,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 114
+          },
+          {
+            "ms": 780,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4172
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4952
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4960
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4974
+          },
+          {
+            "ms": 4,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4983
+          }
+        ],
+        "spent": {
+          "model": 4838,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 12265,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 175,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 175
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 191
+          },
+          {
+            "ms": 11225,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 201
+          },
+          {
+            "ms": 760,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 11426
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 12185
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 12192
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 12204
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 12212
+          }
+        ],
+        "spent": {
+          "model": 11984,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1157,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 13,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 9,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 13
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 63
+          },
+          {
+            "ms": 1016,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 63
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1079
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1088
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1101
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1108
+          }
+        ],
+        "spent": {
+          "model": 1016,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 11519,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 175,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 175
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 191
+          },
+          {
+            "ms": 10482,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 200
+          },
+          {
+            "ms": 743,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 10682
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 11425
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 11431
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 11444
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 11451
+          }
+        ],
+        "spent": {
+          "model": 11225,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 8152,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 142,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 142
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 159
+          },
+          {
+            "ms": 7054,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 169
+          },
+          {
+            "ms": 839,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 7223
+          },
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 8061
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 8067
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 8078
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 8085
+          }
+        ],
+        "spent": {
+          "model": 7892,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 13013,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 197,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 197
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 214
+          },
+          {
+            "ms": 11957,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 224
+          },
+          {
+            "ms": 732,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 12181
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 12914
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 12920
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 12932
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 12942
+          }
+        ],
+        "spent": {
+          "model": 12690,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3467,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 68,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 68
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 94
+          },
+          {
+            "ms": 2564,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 110
+          },
+          {
+            "ms": 706,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2673
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3379
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3387
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3406
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3414
+          }
+        ],
+        "spent": {
+          "model": 3270,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 371,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "unavailable",
+        "error": "Busy",
+        "spans": [
+          {
+            "ms": 225,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 225
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 239
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 254
+          },
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 254
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 259
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 271
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9985,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 142,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 142
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 160
+          },
+          {
+            "ms": 8847,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 172
+          },
+          {
+            "ms": 871,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 9019
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 9890
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 9897
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 9909
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 9916
+          }
+        ],
+        "spent": {
+          "model": 9718,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2031,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 10,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 14,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 10
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 1016,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 64
+          },
+          {
+            "ms": 867,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1080
+          },
+          {
+            "ms": 9,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1947
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1956
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1974
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1980
+          }
+        ],
+        "spent": {
+          "model": 1883,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9112,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Will you take cash for the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 142,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 143
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 162
+          },
+          {
+            "ms": 7891,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 171
+          },
+          {
+            "ms": 956,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 8062
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 9018
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 9025
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 9042
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 9049
+          }
+        ],
+        "spent": {
+          "model": 8847,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2752,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 11,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 12,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 11
+          },
+          {
+            "ms": 7,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 1882,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 66
+          },
+          {
+            "ms": 725,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1948
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2673
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2680
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2695
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2701
+          }
+        ],
+        "spent": {
+          "model": 2607,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 149,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 13,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 10,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 13
+          },
+          {
+            "ms": 7,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 48
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  }
+]

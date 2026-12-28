@@ -1,8 +1,13 @@
 # Optional HTTPS endpoint for two devices on the same trusted network.
 # Set VOCURA_MEDIA_IP to the host LAN address when using this override.
 services:
+  api:
+    environment:
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-web,web-lan}     # so that limits count each device on the network, not the proxy
   web-lan:
     build: ./apps/web
+    user: "0:0"         # the private key below is often readable by its owner only
+    security_opt: [no-new-privileges:true]
     ports:
       - "${VOCURA_MEDIA_IP}:5443:5443"
     environment:

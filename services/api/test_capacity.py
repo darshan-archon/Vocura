@@ -37,13 +37,13 @@ class ConcurrentScreenTests(ReceptionApiCase):
             self.assertTrue(joining.wait(5), "Second call could not join the active screen")
             if isinstance(outcome, Exception):
                 raise outcome
-            return outcome
+            return next(outcome) if hasattr(outcome, "__next__") else outcome
 
         self.intent.side_effect = classify
         with patch.object(model_memory, "_Flight", return_value=flight), patch.object(flight.done, "wait", follow):
             with ThreadPoolExecutor(2) as pool:
                 answers = list(pool.map(self.send, [self.call, other]))
-        self.intent.assert_called_once()
+        self.assertEqual(self.intent.call_count, 2 if outcome == "staff" or hasattr(outcome, "__next__") else 1)
         self.intent.side_effect = None
         self.assertFalse(model_memory._flights)
         calls = ([self.call, other],)
@@ -71,6 +71,11 @@ class ConcurrentScreenTests(ReceptionApiCase):
     def test_staff_classification_is_applied_to_both_calls(self):
         _, handoffs = self.pair("staff")
         self.assertEqual(handoffs, [("Urgency or distress",)] * 2)
+
+    def test_one_independent_warning_does_not_trigger_two_alerts(self):
+        _, handoffs = self.pair(iter(["staff", "other"]))
+        self.assertEqual(handoffs, [("Urgency or distress",)])
+        self.assertEqual(model_memory.summary(self.db)["ready"], 0)
 
     def test_admin_intent_never_confirms_another_callers_booking(self):
         replies, handoffs = self.pair("book")

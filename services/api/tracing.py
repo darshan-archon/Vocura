@@ -78,6 +78,23 @@ def save(db, call, turn_id, *, ms, decided_by, model, outcome="committed"):
 
 # ------------------------------------------------------------------ the worker's part
 
+def heard(db, call, turn_id, phase, media):
+    """The worker's times for one answer, as it reports them with the playback (runtime_trace.Media)."""
+    ended, sent, sound = (media.get(name) for name in ("turn_ms", "send_ms", "playout_ms"))
+    voice = {"stt_ms": media.get("heard_ms"), "turn_end_ms": ended, "api_ms": sent,
+             "tts_ms": None if None in (sent, sound) else max(0, sound - sent),
+             "first_audio_ms": None if None in (ended, sound) else ended + sound,
+             "spoken": phase == "completed", "interrupted": phase == "interrupted"}
+    voice = {name: value for name, value in voice.items() if value is not None}
+    try:
+        with db.transaction():
+            db.execute("""INSERT INTO turn_traces AS t (call_id,turn_id,trace,voice) VALUES (%s,%s,%s,%s)
+                ON CONFLICT (call_id,turn_id) DO UPDATE SET voice=coalesce(t.voice,'{}') || EXCLUDED.voice""",
+                       (call, turn_id, trace_id(turn_id), Jsonb(voice)))
+    except psycopg.Error as exc:
+        logging.warning("Voice timing not stored (%s)", type(exc).__name__)
+
+
 Ms = Annotated[int, Field(ge=0, le=900_000)]
 
 

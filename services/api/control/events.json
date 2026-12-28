@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "sources": ["voice", "typed", "api", "staff"],
+  "tools": ["read", "book", "move", "cancel", "register", "send_code", "waitlist", "callback"],
+  "consent_tools": ["book", "move", "cancel"],
+  "kinds": {
+    "turn.submitted": {"sources": ["voice", "typed"], "turn": true, "payload": {"digest": "digest", "interrupted": "bool"}},
+    "safety.urgent": {"sources": ["api"], "payload": {"reason": "code"}},
+    "staff.requested": {"sources": ["api"], "payload": {"reason": "code"}},
+    "offer.made": {"sources": ["api"], "turn": true, "payload": {"offer_id": "id", "offer_revision": "int", "tool": "tool", "digest": "digest", "response_id": "id", "expires_at": "time"}},
+    "offer.cleared": {"sources": ["api"], "payload": {"offer_id": "id", "offer_revision": "int", "reason": "code"}},
+    "tool.proposed": {"sources": ["api"], "turn": true, "payload": {"operation_id": "id", "tool": "tool", "digest": "digest", "write": "bool", "offer_id": "id?", "offer_revision": "int?"}},
+    "operation.reconciled": {"sources": ["api"], "payload": {"operation_id": "id", "outcome": "outcome"}},
+    "response.approved": {"sources": ["api"], "turn": true, "payload": {"response_id": "id", "protected": "bool"}},
+    "playback.started": {"sources": ["voice"], "payload": {"response_id": "id"}},
+    "playback.completed": {"sources": ["voice"], "payload": {"response_id": "id"}},
+    "playback.interrupted": {"sources": ["voice"], "payload": {"response_id": "id", "last_completed_phrase": "int?"}},
+    "playback.unknown": {"sources": ["voice"], "payload": {"response_id": "id"}},
+    "staff.accepted": {"sources": ["staff", "api"], "payload": {"attempt": "id"}},
+    "media.checking": {"sources": ["staff", "api"], "payload": {"attempt": "id"}},
+    "staff.connected": {"sources": ["staff", "api"], "payload": {"attempt": "id"}},
+    "media.lost": {"sources": ["staff", "api"], "payload": {"attempt": "id"}},
+    "staff.failed": {"sources": ["staff", "api"], "payload": {"attempt": "id"}},
+    "staff.handback": {"sources": ["staff", "api"], "payload": {"attempt": "id"}},
+    "staff.resolved": {"sources": ["staff", "api"], "payload": {}},
+    "owner.changed": {"sources": ["api"], "payload": {"epoch": "int"}},
+    "call.closed": {"sources": ["api"], "payload": {"reason": "code"}}
+  },
+  "outcomes": ["confirmed", "rejected", "unknown"]
+}

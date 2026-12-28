@@ -8,6 +8,12 @@ ALL = {ROOT} | {ROOT / name for name in MODEL_FILES}
 
 
 class StartupValidationTests(unittest.TestCase):
+    def test_no_global_facility_bias(self):
+        from cloud_speech import hospital_words
+        terms=hospital_words(["Rao","Rao","Shah"])
+        self.assertEqual(terms,["schedule","reschedule","repeat","Rao","Shah"])
+        self.assertNotIn("Parking",hospital_words())
+
     def check(self, env, present=ALL):
         return check_startup(env, exists=lambda path: path in present)
 

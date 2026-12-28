@@ -1,5 +1,7 @@
 # Hinglish recognition and outpatient scheduling
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Scope and handoff
 
 Charan’s branch, baseline 656226c. Scope covers the linked hospital booking path, voice worker, local model preparation, Compose switch, quiet call replays and regression tests. No schema change. The standard speech stack is still the default. All identity data in these checks was synthetic. No paid inference, real patient communications or real appointments.

@@ -1,6 +1,6 @@
 """Which Sarvam key to try first. Pure: no LiveKit, no network.
 
-SARVAM_API_KEY is the main key; SARVAM_API_KEY_2 and SARVAM_API_KEY_3 are optional spares. When a key fails during a
+SARVAM_API_KEY is the main key; SARVAM_API_KEY_2 to SARVAM_API_KEY_5 are optional spares. When a key fails during a
 call (most often HTTP 402, the account is out of credit), the call carries on with the next key, and the failed key
 is moved to the back for later calls. The keys themselves are never written anywhere: the failure note stores
 only a short hash of each key and the time it failed.
@@ -11,7 +11,7 @@ import os
 import time
 from pathlib import Path
 
-KEY_NAMES = ("SARVAM_API_KEY", "SARVAM_API_KEY_2", "SARVAM_API_KEY_3")
+KEY_NAMES = ("SARVAM_API_KEY", "SARVAM_API_KEY_2", "SARVAM_API_KEY_3", "SARVAM_API_KEY_4", "SARVAM_API_KEY_5")
 NOTES = Path(os.environ.get("SARVAM_KEY_NOTES") or "/tmp/sarvam-key-failures.json")
 
 
@@ -52,6 +52,15 @@ def in_order(keys, path=None):
     """Keys that have not failed keep their order; failed ones go last, the longest-ago failure first."""
     seen = failures(path)
     return sorted(keys, key=lambda key: seen.get(tag(key), 0))
+
+
+RESTED = 1800      # seconds: a key that failed this recently is tried only after everything else
+
+
+def rested(keys, path=None, now=time.time):
+    """The keys that have not failed lately, in order. All of them when every one has."""
+    seen = failures(path)
+    return [key for key in keys if now() - seen.get(tag(key), 0) > RESTED] or list(keys)
 
 
 def note(key, available, path=None, now=time.time):

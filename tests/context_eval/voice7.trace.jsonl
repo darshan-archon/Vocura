@@ -1,0 +1,1 @@
+{"event": "chat", "at": 1797820162.460917, "model": "qwen2.5:7b", "start": 1797820157.2459176, "prompt": "92608e15b5b3b383ca063708458fbdfe33cbb90c3a9c4d31ef2617958b736d0d", "code": 200, "actual": "qwen2.5:7b", "eval_count": 2, "eval_duration": 120361000, "load_duration": 12341200, "prompt_eval_duration": 5059204000, "total_duration": 5204236400}

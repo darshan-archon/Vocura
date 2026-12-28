@@ -1,0 +1,40 @@
+contextual-checked-discover
+FAIL: test_first_ranked_passage_across_languages (test_hospital_guide.HospitalGuideTests.test_first_ranked_passage_across_languages)
+FAIL: test_first_ranked_passage_across_languages (test_hospital_guide.HospitalGuideTests.test_first_ranked_passage_across_languages)
+Ran 732 tests in 458.113s
+FAILED (failures=2)
+
+legacy-v12-discover
+Ran 734 tests in 482.980s
+OK
+
+contextual-v12-discover
+FAIL: test_first_ranked_passage_across_languages (test_hospital_guide.HospitalGuideTests.test_first_ranked_passage_across_languages)
+FAIL: test_first_ranked_passage_across_languages (test_hospital_guide.HospitalGuideTests.test_first_ranked_passage_across_languages)
+Ran 734 tests in 445.967s
+FAILED (failures=2)
+
+verify-v13
+Ran 66 tests in 33.248s
+OK
+
+contextual-v13-discover
+Ran 735 tests in 289.807s
+OK
+
+contextual-v14-discover
+FAIL: test_record_as_background_is_not_lookup_consent (test_contextual.PublicConversation.test_record_as_background_is_not_lookup_consent)
+Ran 736 tests in 308.972s
+FAILED (failures=1)
+
+verify-v15
+Ran 67 tests in 11.182s
+OK
+
+contextual-v15-discover
+Ran 736 tests in 275.772s
+OK
+
+voice-final
+Ran 145 tests in 4.376s
+OK

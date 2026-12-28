@@ -16,6 +16,15 @@ PCM = bytes(32000)
 
 
 class HybridTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cloud_language_hint_is_per_result(self):
+        from sarvam_rest import Transcript
+        recognizer=FreeSpeech(self.env,language_code="unknown")
+        with patch("free_speech.transcribe",side_effect=[Transcript("  spoken words here  ","te"),"normal words here"]):
+            first=await recognizer.recognize(PCM)
+            self.assertEqual(first,"spoken words here")
+            self.assertEqual(first.language_hint,"te")
+            self.assertIsNone(getattr(await recognizer.recognize(PCM),"language_hint",None))
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

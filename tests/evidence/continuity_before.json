@@ -1,0 +1,660 @@
+[
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 783,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 1,
+    "ledger": null,
+    "phase_ms": 953,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 895,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my mother?",
+        "scripted_urgent": false,
+        "handoff": null
+      }
+    ]
+  },
+  {
+    "dispatches": 4,
+    "model_calls": [
+      {
+        "ms": 651,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 650,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 641,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 689,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 2897,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1424,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my father?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2060,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my aunt?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2751,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my brother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 766,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my sister?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 65,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 16,
+    "model_calls": [
+      {
+        "ms": 916,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 593,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 837,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 851,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 668,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 716,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 605,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 612,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 827,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 272,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 154,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 173,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 154,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 202,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 154,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 792,
+        "tokens": 12,
+        "prompt_tokens": 669,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 10,
+    "ledger": null,
+    "phase_ms": 8971,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1656,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my daughter?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1053,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my uncle?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7308,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my mother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5975,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my son?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7129,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my brother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7850,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my father?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7618,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my sister?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 8789,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my aunt?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7482,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my uncle?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 120,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 21,
+    "model_calls": [
+      {
+        "ms": 852,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 629,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 668,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 746,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 591,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 666,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 675,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 612,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 634,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 722,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 632,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 736,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 734,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 639,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 600,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1172,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 654,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 210,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 213,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 313,
+        "tokens": 2,
+        "prompt_tokens": 857,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 996,
+        "tokens": 15,
+        "prompt_tokens": 667,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 20,
+    "ledger": null,
+    "phase_ms": 14338,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 12694,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my son?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9122,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my mother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 12503,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my daughter?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4343,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my sister?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5634,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my father?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1642,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my brother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 999,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my uncle?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10378,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my daughter?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 12210,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my son?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 284,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my mother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3078,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my father?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7640,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my aunt?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 8387,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my sister?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 6278,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my daughter?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 287,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my uncle?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9775,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my brother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3665,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my son?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 11568,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my aunt?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 13995,
+        "urgent": false,
+        "reply": "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Yes, you can pay by cash, and UPI and card are fine too. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Will you take cash for the hospital consultation fee for my mother?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 114,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  }
+]

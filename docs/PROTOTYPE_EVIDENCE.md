@@ -1,5 +1,7 @@
 # Release test evidence
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Windows, Docker Compose and local Ollama qwen3.5:4b. Synthetic records only. See [delivery notes](PROTOTYPE_RELEASE.md) for the architecture, limits and commands.
 
 | Check | Observed |

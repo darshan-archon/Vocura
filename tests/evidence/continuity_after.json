@@ -1,0 +1,2483 @@
+[
+  {
+    "dispatches": 2,
+    "model_calls": [
+      {
+        "ms": 1231,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1869,
+        "tokens": 24,
+        "prompt_tokens": 773,
+        "limit": 110,
+        "failed": false
+      }
+    ],
+    "stage": 1,
+    "ledger": null,
+    "phase_ms": 3265,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 3200,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 20
+          },
+          {
+            "ms": 1235,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 20
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1283
+          }
+        ],
+        "spent": {
+          "model": 1238,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      }
+    ]
+  },
+  {
+    "dispatches": 5,
+    "model_calls": [
+      {
+        "ms": 889,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 664,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 895,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 692,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1742,
+        "tokens": 24,
+        "prompt_tokens": 773,
+        "limit": 110,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5129,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4998,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 2444,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 50
+          },
+          {
+            "ms": 696,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2494
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3217
+          }
+        ],
+        "spent": {
+          "model": 3140,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2549,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 1557,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 37
+          },
+          {
+            "ms": 901,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1595
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2522
+          }
+        ],
+        "spent": {
+          "model": 2459,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 979,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 33
+          },
+          {
+            "ms": 893,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 33
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 950
+          }
+        ],
+        "spent": {
+          "model": 893,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1663,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 892,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 34
+          },
+          {
+            "ms": 668,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 926
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1630
+          }
+        ],
+        "spent": {
+          "model": 1560,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 59,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 16,
+    "model_calls": [
+      {
+        "ms": 909,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1126,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 991,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1077,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1120,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 922,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 990,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 689,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1030,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 497,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 257,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 211,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 216,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 255,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 169,
+        "tokens": 2,
+        "prompt_tokens": 859,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 818,
+        "tokens": 8,
+        "prompt_tokens": 669,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 10,
+    "ledger": null,
+    "phase_ms": 11709,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1017,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 38
+          },
+          {
+            "ms": 913,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 39
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 978
+          }
+        ],
+        "spent": {
+          "model": 913,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9009,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 7789,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 106
+          },
+          {
+            "ms": 1034,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 7894
+          },
+          {
+            "ms": 4,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 8959
+          }
+        ],
+        "spent": {
+          "model": 8823,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10272,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4075,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 78
+          },
+          {
+            "ms": 1125,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4153
+          },
+          {
+            "ms": 4608,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 5309
+          },
+          {
+            "ms": 220,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 9916
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 10170
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 10182
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 10185
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 10208
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 10219
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 10220
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 10221
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 10221
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 10223
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 10223
+          },
+          {
+            "ms": 4,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 10221
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 10226
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 10226
+          },
+          {
+            "ms": 19,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 10207
+          }
+        ],
+        "spent": {
+          "model": 10028,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10087,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 2996,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 83
+          },
+          {
+            "ms": 1082,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3079
+          },
+          {
+            "ms": 5517,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4191
+          },
+          {
+            "ms": 216,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 9708
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 9952
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 9963
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 9966
+          },
+          {
+            "ms": 22,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 10004
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 10026
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 10029
+          },
+          {
+            "ms": 4,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 10031
+          },
+          {
+            "ms": 4,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 10031
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 10034
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 10034
+          },
+          {
+            "ms": 7,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 10031
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 10038
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 10038
+          },
+          {
+            "ms": 35,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 10003
+          }
+        ],
+        "spent": {
+          "model": 9811,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 6277,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Could I use a card to pay the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5200,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 79
+          },
+          {
+            "ms": 927,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 5279
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 6233
+          }
+        ],
+        "spent": {
+          "model": 6127,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9576,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 910,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 41
+          },
+          {
+            "ms": 1130,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 951
+          },
+          {
+            "ms": 6823,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2117
+          },
+          {
+            "ms": 503,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 8940
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 9476
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 9488
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 9492
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 9515
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 9526
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 9528
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 9530
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 9530
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 9532
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 9532
+          },
+          {
+            "ms": 4,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 9530
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 9534
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 9534
+          },
+          {
+            "ms": 20,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 9514
+          }
+        ],
+        "spent": {
+          "model": 9366,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10581,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 6100,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 105
+          },
+          {
+            "ms": 995,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 6204
+          },
+          {
+            "ms": 2903,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 7232
+          },
+          {
+            "ms": 259,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 10135
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 10428
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 10439
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 10442
+          },
+          {
+            "ms": 23,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 10488
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 10511
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 10514
+          },
+          {
+            "ms": 4,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 10516
+          },
+          {
+            "ms": 4,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 10516
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 10520
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 10520
+          },
+          {
+            "ms": 6,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 10516
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 10523
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 10523
+          },
+          {
+            "ms": 37,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 10486
+          }
+        ],
+        "spent": {
+          "model": 10257,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 11524,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "May I use UPI to cover the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 7095,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 105
+          },
+          {
+            "ms": 694,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 7200
+          },
+          {
+            "ms": 2472,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 7922
+          },
+          {
+            "ms": 173,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 10394
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 10593
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 10603
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 10606
+          },
+          {
+            "ms": 822,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 10606
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 11466
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 11477
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 11479
+          },
+          {
+            "ms": 1,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 11479
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 11480
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 11480
+          },
+          {
+            "ms": 1,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 11482
+          },
+          {
+            "ms": 1,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 11482
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 11480
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 11483
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 11483
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 11465
+          }
+        ],
+        "spent": {
+          "model": 11256,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9863,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 2040,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 44
+          },
+          {
+            "ms": 996,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2084
+          },
+          {
+            "ms": 6332,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 3114
+          },
+          {
+            "ms": 263,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 9446
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 9742
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 9754
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 9757
+          },
+          {
+            "ms": 20,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 9786
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 9806
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 9809
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 9811
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 9811
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 9814
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 9814
+          },
+          {
+            "ms": 6,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 9811
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 9817
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 9817
+          },
+          {
+            "ms": 33,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 9785
+          }
+        ],
+        "spent": {
+          "model": 9631,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 96,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 15,
+    "model_calls": [
+      {
+        "ms": 1081,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1010,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1044,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 730,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 724,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 782,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 774,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 956,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 898,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1140,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1037,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 878,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1014,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1108,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 874,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "stage": 20,
+    "ledger": null,
+    "phase_ms": 14663,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 14141,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 7081,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 119
+          },
+          {
+            "ms": 904,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 7200
+          },
+          {
+            "ms": 5554,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 8137
+          },
+          {
+            "ms": 50,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 13793
+          },
+          {
+            "ms": 4,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 13843
+          },
+          {
+            "ms": 83,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 13951
+          },
+          {
+            "ms": 4,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 14034
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 14038
+          },
+          {
+            "ms": 5,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 14041
+          },
+          {
+            "ms": 5,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 14041
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 14046
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 14046
+          },
+          {
+            "ms": 8,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 14041
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 14049
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 14049
+          },
+          {
+            "ms": 102,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 13948
+          }
+        ],
+        "spent": {
+          "model": 13539,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4753,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 3844,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 87
+          },
+          {
+            "ms": 730,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3931
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4690
+          }
+        ],
+        "spent": {
+          "model": 4574,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5555,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4575,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 90
+          },
+          {
+            "ms": 789,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4665
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5482
+          }
+        ],
+        "spent": {
+          "model": 5364,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 13410,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 12027,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 173
+          },
+          {
+            "ms": 1113,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 12200
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 13344
+          }
+        ],
+        "spent": {
+          "model": 13140,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3292,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 2102,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 1051,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2148
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3227
+          }
+        ],
+        "spent": {
+          "model": 3153,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 14133,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "unavailable",
+        "error": "Busy",
+        "spans": [
+          {
+            "ms": 13499,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 198
+          },
+          {
+            "ms": 42,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 13983
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 14025
+          },
+          {
+            "ms": 9,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 14030
+          },
+          {
+            "ms": 9,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 14030
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 14039
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 14039
+          },
+          {
+            "ms": 12,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 14030
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 14043
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 14043
+          },
+          {
+            "ms": 67,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 13976
+          }
+        ],
+        "spent": {
+          "model": 13499,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 14128,
+        "urgent": false,
+        "reply": "Yes, you can pay by UPI, and card and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI. I may have missed part of what you said. Could you say the rest again?",
+        "text": "May I use UPI to cover the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 43
+          },
+          {
+            "ms": 1085,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 43
+          },
+          {
+            "ms": 12533,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 1157
+          },
+          {
+            "ms": 68,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 13761
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 13829
+          },
+          {
+            "ms": 87,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 13930
+          },
+          {
+            "ms": 4,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 14017
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 14021
+          },
+          {
+            "ms": 12,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 14027
+          },
+          {
+            "ms": 12,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 14027
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 14039
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 14039
+          },
+          {
+            "ms": 15,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 14027
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 14047
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 14047
+          },
+          {
+            "ms": 122,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 13926
+          }
+        ],
+        "spent": {
+          "model": 13618,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 10386,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 9106,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 147
+          },
+          {
+            "ms": 1043,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 9253
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 10321
+          }
+        ],
+        "spent": {
+          "model": 10149,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 14277,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 13141,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 173
+          },
+          {
+            "ms": 879,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 13314
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 14216
+          }
+        ],
+        "spent": {
+          "model": 14020,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 13941,
+        "urgent": false,
+        "reply": "Yes, you can pay by cash, and UPI and card are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Can I pay cash for the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "unavailable",
+        "error": "Busy",
+        "spans": [
+          {
+            "ms": 13496,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 200
+          },
+          {
+            "ms": 31,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 13780
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 13811
+          },
+          {
+            "ms": 12,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 13816
+          },
+          {
+            "ms": 12,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 13816
+          },
+          {
+            "ms": 9,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 13828
+          },
+          {
+            "ms": 9,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 13828
+          },
+          {
+            "ms": 21,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 13816
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 13838
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 13838
+          },
+          {
+            "ms": 68,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 13770
+          }
+        ],
+        "spent": {
+          "model": 13496,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4019,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 3113,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 86
+          },
+          {
+            "ms": 734,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3199
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3961
+          }
+        ],
+        "spent": {
+          "model": 3848,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 9345,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my sister?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 7961,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 146
+          },
+          {
+            "ms": 1146,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 8107
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 9283
+          }
+        ],
+        "spent": {
+          "model": 9107,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 325,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my father?",
+        "interrupted": false,
+        "screen": "unavailable",
+        "error": "Busy",
+        "spans": [
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 201
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 229
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 239
+          },
+          {
+            "ms": 4,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 241
+          },
+          {
+            "ms": 4,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 241
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 245
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 245
+          },
+          {
+            "ms": 7,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 241
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 251
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 251
+          },
+          {
+            "ms": 24,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 226
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 340,
+        "urgent": false,
+        "reply": "Yes, you can pay by card, and UPI and cash are fine too. The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. I couldn't confirm which payments the consultation itself takes, but for hospital bills, the billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my brother?",
+        "interrupted": false,
+        "screen": "unavailable",
+        "error": "Busy",
+        "spans": [
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 219
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 254
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 264
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 267
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 267
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 269
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 269
+          },
+          {
+            "ms": 5,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 267
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 272
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 272
+          },
+          {
+            "ms": 21,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 252
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2237,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my aunt?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 1082,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 1017,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1128
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2174
+          }
+        ],
+        "spent": {
+          "model": 2100,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 7288,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my uncle?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 6119,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 117
+          },
+          {
+            "ms": 964,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 6235
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 7227
+          }
+        ],
+        "spent": {
+          "model": 7082,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 11271,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 10150,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 148
+          },
+          {
+            "ms": 883,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 10298
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 11208
+          }
+        ],
+        "spent": {
+          "model": 11033,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 12289,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Do you accept cards for the hospital consultation fee for my son?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 11009,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 172
+          },
+          {
+            "ms": 1019,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 11181
+          },
+          {
+            "ms": 2,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 12226
+          }
+        ],
+        "spent": {
+          "model": 12027,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 6333,
+        "urgent": false,
+        "reply": "The billing counter accepts cash, debit and credit cards, and UPI.",
+        "text": "Will you take cash for the hospital consultation fee for my mother?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5341,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 115
+          },
+          {
+            "ms": 779,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 5457
+          },
+          {
+            "ms": 3,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 6266
+          }
+        ],
+        "spent": {
+          "model": 6121,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 111,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  }
+]

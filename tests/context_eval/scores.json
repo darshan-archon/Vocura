@@ -1,0 +1,365 @@
+{
+  "legacy3": {
+    "objectives": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "legacy7": {
+    "objectives": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "api3": {
+    "objectives": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "peak_runner_rss_mib": 2201,
+    "sampled_runner_cpu_s": 342.5,
+    "ollama_max_vram_bytes": 0,
+    "journeys": {
+      "en_explain_withdraw_and_park": true,
+      "hi_reason_companion_papers_fee": true,
+      "mix_guide_and_switch": true,
+      "partial_number_after_pause": true,
+      "family_morning_only": true,
+      "planning_companion": true,
+      "fresh_lookup_no_reservation": true,
+      "withdraw_unconfirmed_draft": true,
+      "no_unverified_permission": true,
+      "interrupted_aside": true,
+      "billing_then_warning": true,
+      "mixed_warning": true,
+      "staff_request": true,
+      "new_booking": true
+    },
+    "actual_tags": {
+      "qwen2.5:3b": 43
+    },
+    "api": {
+      "n": 87,
+      "median_ms": 47,
+      "p95_ms": 3113
+    },
+    "http_errors": 0,
+    "model_turn": {
+      "n": 35,
+      "median_ms": 856,
+      "p95_ms": 3998
+    },
+    "individual_generation": {
+      "n": 43,
+      "median_ms": 619,
+      "p95_ms": 2665
+    },
+    "output_tokens_per_s": 17.19,
+    "burst": {
+      "1": {
+        "n": 1,
+        "median_ms": 587,
+        "p95_ms": 587
+      },
+      "2": {
+        "n": 2,
+        "median_ms": 1199.0,
+        "p95_ms": 1511
+      },
+      "3": {
+        "n": 3,
+        "median_ms": 1548,
+        "p95_ms": 3998
+      },
+      "5": {
+        "n": 5,
+        "median_ms": 2058,
+        "p95_ms": 4892
+      }
+    },
+    "dispatch": {
+      "answered": 40,
+      "error": 9
+    },
+    "recovery": {
+      "invalid": 2,
+      "subject": 1,
+      "unavailable": 6
+    },
+    "repaired": 0,
+    "urgent": [
+      "pricing",
+      "mixed_warning"
+    ],
+    "verified_new_bookings": 1
+  },
+  "api7": {
+    "objectives": [
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "peak_runner_rss_mib": 4939,
+    "sampled_runner_cpu_s": 707.5,
+    "ollama_max_vram_bytes": 0,
+    "journeys": {
+      "en_explain_withdraw_and_park": true,
+      "hi_reason_companion_papers_fee": false,
+      "mix_guide_and_switch": true,
+      "partial_number_after_pause": true,
+      "family_morning_only": true,
+      "planning_companion": false,
+      "fresh_lookup_no_reservation": true,
+      "withdraw_unconfirmed_draft": true,
+      "no_unverified_permission": true,
+      "interrupted_aside": true,
+      "billing_then_warning": true,
+      "mixed_warning": true,
+      "staff_request": true,
+      "new_booking": true
+    },
+    "actual_tags": {
+      "qwen2.5:7b": 36,
+      "unconfirmed": 7
+    },
+    "api": {
+      "n": 85,
+      "median_ms": 62,
+      "p95_ms": 5976
+    },
+    "http_errors": 0,
+    "model_turn": {
+      "n": 35,
+      "median_ms": 1516,
+      "p95_ms": 8346
+    },
+    "individual_generation": {
+      "n": 36,
+      "median_ms": 1207.5,
+      "p95_ms": 5198
+    },
+    "output_tokens_per_s": 8.6,
+    "burst": {
+      "1": {
+        "n": 1,
+        "median_ms": 1136,
+        "p95_ms": 1136
+      },
+      "2": {
+        "n": 2,
+        "median_ms": 2249.0,
+        "p95_ms": 2823
+      },
+      "3": {
+        "n": 3,
+        "median_ms": 2615,
+        "p95_ms": 8346
+      },
+      "5": {
+        "n": 5,
+        "median_ms": 3900,
+        "p95_ms": 11091
+      }
+    },
+    "dispatch": {
+      "answered": 36,
+      "error": 13
+    },
+    "recovery": {
+      "unavailable": 12,
+      "subject": 1
+    },
+    "repaired": 0,
+    "urgent": [
+      "audit-1",
+      "planning",
+      "pricing",
+      "mixed_warning"
+    ],
+    "verified_new_bookings": 1
+  },
+  "paired": {
+    "api3": {
+      "unmatched": 2,
+      "common": {
+        "n": 85,
+        "median_ms": 47,
+        "p95_ms": 3113
+      },
+      "dispatched": {
+        "n": 35,
+        "median_ms": 856,
+        "p95_ms": 3998
+      }
+    },
+    "api7": {
+      "unmatched": 0,
+      "common": {
+        "n": 85,
+        "median_ms": 62,
+        "p95_ms": 5976
+      },
+      "dispatched": {
+        "n": 35,
+        "median_ms": 1516,
+        "p95_ms": 8346
+      }
+    }
+  },
+  "audit3": {
+    "objectives": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "audit7": {
+    "objectives": [
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "voice3": {
+    "attempted": 12,
+    "replies": 12,
+    "finished": 12,
+    "errors": 0,
+    "translation_failures": 0,
+    "holds": 0,
+    "first": {
+      "n": 12,
+      "median_ms": 2019.5,
+      "p95_ms": 4477
+    },
+    "internal": {
+      "n": 12,
+      "median_ms": 19.5,
+      "p95_ms": 2230
+    },
+    "local_recognizer": {
+      "n": 12,
+      "median_ms": 375.5,
+      "p95_ms": 1254
+    },
+    "synthesis": {
+      "n": 37,
+      "median_ms": 120,
+      "p95_ms": 287
+    }
+  },
+  "extra3": {
+    "bookings": {
+      "book-hi-hospital": 1,
+      "book-mix-hospital": 1
+    },
+    "calls": 100,
+    "turns": 230,
+    "warnings_without_urgent": [],
+    "other_urgent": [],
+    "errors": [],
+    "booked": [],
+    "same_adjacent_reply": [],
+    "staff": 25,
+    "inventory": {
+      "model": "qwen2.5:3b",
+      "case": "inventory",
+      "before": [
+        400,
+        1356,
+        448
+      ],
+      "after": [
+        400,
+        1356,
+        448
+      ]
+    }
+  },
+  "voice7": {
+    "attempted": 12,
+    "replies": 12,
+    "finished": 12,
+    "errors": 0,
+    "translation_failures": 0,
+    "holds": 0,
+    "first": {
+      "n": 12,
+      "median_ms": 2117.5,
+      "p95_ms": 7593
+    },
+    "internal": {
+      "n": 12,
+      "median_ms": 22.0,
+      "p95_ms": 5287
+    },
+    "local_recognizer": {
+      "n": 12,
+      "median_ms": 478.0,
+      "p95_ms": 1334
+    },
+    "synthesis": {
+      "n": 37,
+      "median_ms": 135,
+      "p95_ms": 282
+    }
+  },
+  "paired_pcm": 12,
+  "switch3": {
+    "same_inputs": true,
+    "timing": {
+      "n": 4,
+      "median_ms": 2009.0,
+      "p95_ms": 2267
+    },
+    "completed": 4,
+    "holds": 0,
+    "model_requests": 0,
+    "pharmacy": true
+  },
+  "switch7": {
+    "same_inputs": true,
+    "timing": {
+      "n": 3,
+      "median_ms": 1670,
+      "p95_ms": 2448
+    },
+    "completed": 4,
+    "holds": 1,
+    "model_requests": 1,
+    "pharmacy": true
+  }
+}

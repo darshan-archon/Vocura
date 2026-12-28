@@ -1,0 +1,16 @@
+# Optional: calls go through a hosted LiveKit project instead of the one on this computer, so phones on other networks
+# can connect without opening ports. Put the three values in .env (LiveKit Cloud > Settings > Keys).
+# Sound then passes through that provider: made-up patients only.
+# The local LiveKit container keeps running, because the voice service shares its network.
+services:
+  api:
+    environment:
+      LIVEKIT_API_URL: https://${LIVEKIT_CLOUD_HOST:?Host of the LiveKit Cloud project, without https}
+      PUBLIC_LIVEKIT_URL: wss://${LIVEKIT_CLOUD_HOST}
+      LIVEKIT_API_KEY: ${LIVEKIT_CLOUD_KEY:?Key of the LiveKit Cloud project}
+      LIVEKIT_API_SECRET: ${LIVEKIT_CLOUD_SECRET:?Secret of the LiveKit Cloud project}
+  voice:
+    environment:
+      LIVEKIT_URL: wss://${LIVEKIT_CLOUD_HOST}
+      LIVEKIT_API_KEY: ${LIVEKIT_CLOUD_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_CLOUD_SECRET}

@@ -1,0 +1,6 @@
+{"trial": 0, "i": 0, "start": 1797805948.578209, "text": "I need an appointment.", "end": 1797805949.9582407, "heard": " What mobile number should I check for the patient? Please say it one digit at a time.", "first": 2471}
+{"trial": 0, "i": 1, "start": 1797805957.849894, "text": "I'm not sure where to start.", "end": 1797805959.6699498, "heard": " What part of the booking process would you like explained?", "first": 4019}
+{"trial": 1, "i": 0, "start": 1797805980.5934567, "text": "I need an appointment.", "end": 1797805981.9735384, "heard": " What mobile number should I check for the patient? Please say it one digit at a time.", "first": 2606}
+{"trial": 1, "i": 1, "start": 1797805989.9866614, "text": "I'm not sure where to start.", "end": 1797805991.8068118, "heard": " What part of the booking process would you like explained?", "first": 4162}
+{"trial": 1, "i": 2, "start": 1797806003.5334475, "text": "What should I bring?", "end": 1797806004.9335122, "heard": " Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary.", "first": 2365}
+{"trial": 1, "i": 3, "start": 1797806016.5925345, "text": "Where can I park?", "end": 1797806017.8525763, "heard": " Visitor parking is outside the main lobby.", "first": 2416}

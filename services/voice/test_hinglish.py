@@ -11,6 +11,33 @@ from local_speech import LocalRecognizer, IndicHindi, _load_mixed
 
 
 class MixedStartupTests(TestCase):
+    def test_mixed_encoder_alignment_preserves_input_and_short_latency(self):
+        for size,lead,tail in [(47999,0,7680),(48000,2560,25600)]:
+            decoder=MixedSpeech.__new__(MixedSpeech)
+            decoder.model=Mock()
+            decoder.model.is_ready.return_value=False
+            audio=np.ones(size,np.float32)
+            decoder.transcribe(audio)
+            stream=decoder.model.create_stream.return_value
+            rate,samples=stream.accept_waveform.call_args.args
+            self.assertEqual(rate,16000)
+            np.testing.assert_array_equal(samples,np.pad(audio,(lead,tail)))
+            stream.input_finished.assert_called_once()
+
+    def test_low_contention_speech_threads(self):
+        from hinglish import speech_threads
+        for setting,expected in (("1",1),("2",2),("4",2),("",2)):
+            with patch.dict("os.environ",VOCURA_DECODER_THREADS=setting):
+                self.assertEqual(speech_threads(),expected)
+
+    def test_decoder_selection_and_rollback(self):
+        with patch("hinglish.CHECKSUMS",{}), patch("sherpa_onnx.OnlineRecognizer.from_transducer") as create:
+            for setting,expected in (("1","modified_beam_search"),("0","greedy_search")):
+                with patch.dict("os.environ",VOCURA_MIXED_BEAM=setting):
+                    MixedSpeech(Path("."))
+                self.assertEqual(create.call_args.kwargs["decoding_method"],expected)
+                self.assertEqual(create.call_args.kwargs["max_active_paths"],4)
+
     @patch("time.sleep")
     @patch("hinglish.MixedSpeech")
     def test_retry_one_transient_read_before_fallback(self, load, sleep):
@@ -74,6 +101,71 @@ class MixedTests(TestCase):
             self.assertEqual(rec.decode(None, detect_hindi=True).text, self.hi.transcribe.return_value)
         self.mix.transcribe.assert_called_once()
 
+    def test_only_complete_public_greetings_and_directions_skip_other_decoders(self):
+        rec=LocalRecognizer("hi-IN",self.models)
+        rec.public_turn=lambda: True
+        rec.allow_short=lambda: False
+        self.models["en"].detect_language.return_value=("hi",.96,[])
+        with patch.object(rec,"_samples",return_value=self.samples):
+            for value in ("हैलो हैलो","फार्मेसी कहाँ है","शौचालय कहां हैं",
+                          "कैंटीन कहाँ स्थित है","कैटीन कहाँ स्थित है","फ़ॉार्मेसी कहाँ है","दवा की दुकान कब बंद होती है","फ़ार्मेसी कब तक खुली रहती है"):
+                self.hi.transcribe.return_value=value
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,value)
+            self.mix.transcribe.assert_not_called()
+            self.models["en"].detect_language.assert_not_called()
+            rec.allow_mixed=lambda: False
+            for value in ("हैलो मुझे दर्द है","लिफ्ट कहाँ है सांस नहीं आ रही","लिफ्ट ३ कहाँ है"):
+                self.hi.transcribe.return_value=value
+                rec.decode(None,detect_hindi=True)
+            self.assertEqual(self.models["en"].detect_language.call_count,3)
+            rec.collecting_digits=lambda: True
+            self.hi.transcribe.return_value="हैलो हैलो"
+            rec.decode(None,detect_hindi=True)
+            self.assertEqual(self.models["en"].detect_language.call_count,4)
+
+    def test_long_public_facility_retains_every_word_without_redecoding(self):
+        rec=LocalRecognizer("hi-IN",self.models)
+        rec.public_turn=lambda:True
+        self.models["en"].detect_language.return_value=("hi",.96,[])
+        with patch.object(rec,"_samples",return_value=np.zeros(96000,np.float32)):
+            for phrase in ("गाड़ी की पार्किंग कहाँ है","कैंटीन कहाँ पर आती है","हारमेसी की कितनी बजाव प्राप्त होती है",
+                           "दवा की दुकान दोपहर से तक खुलती है","हारमेसी कितनी बजावो रही हैं",
+                           "रिसेप्शन के लिए विजिटर पार्किंग लोकेशन कहाँ है",
+                           "कैं्टींग कब खुलती है","पार्किंग कितने समय में खुलता है","अस्पताल में दवा की दुकान किधर है",
+                           "पार्किंग का शुल्क कितना है","शुल्क कितना है","थार्मेसी की कितनी बजाव प्राप्त होती है",
+                           "फ़ार्मेसी की कितनी बजाव प्राप्त होती है",
+                           "फ़ार्मेसी की बात पर आप फ़ार्मेसी की कितनी बजा प्राप्त होती है"):
+                self.hi.transcribe.return_value=phrase
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
+            self.mix.transcribe.assert_not_called()
+            self.models["en"].detect_language.assert_not_called()
+            rec.allow_mixed=lambda:False
+            for phrase in ("पार्किंग का शुल्क कितना है सीने में दर्द है","धन्यवाद अलविदा",
+                           "पार्किंग का शुल्क कितना है ७","कैंटीन की बात पर आप फार्मेसी कितने बजे खुलती है"):
+                self.hi.transcribe.return_value=phrase
+                rec.decode(None,detect_hindi=True)
+            self.assertEqual(self.models["en"].detect_language.call_count,4)
+
+    def test_administrative_followup_keeps_native_reading_without_whisper(self):
+        rec=LocalRecognizer("hi-IN",self.models)
+        rec.allow_mixed=lambda:False
+        rec.public_turn=lambda:True
+        rec.allow_short=lambda:False
+        self.models["en"].detect_language.return_value=("hi",.96,[])
+        with patch.object(rec,"_samples",return_value=self.samples):
+            for phrase in ("फ़र्स्ट वाले डॉक्टर प्लीज़","दूसरा डॉक्टर","दोबारा बताइए",
+                           "फ़ोन नंबर क्यों चाहिए","धन्यवाद अलविदा",
+                           "मुझे अपनी अपॉइंटमेंट का समय बदलना है","मुझे अपॉइंटमेंट चाहिए","धन्यराध अलविदा"):
+                self.hi.transcribe.return_value=phrase
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
+            self.models["en"].detect_language.assert_not_called()
+            for phrase in ("हाँ पक्का","पहला डॉक्टर नहीं","दोबारा बताइए सांस नहीं आ रही",
+                           "मुझे अपॉइंटमेंट चाहिए सांस नहीं आ रही","मेरा अपॉइंटमेंट विशेल करना है","धन्यराध अलविदा नहीं"):
+                self.hi.transcribe.return_value=phrase
+                self.assertEqual(rec.decode(None,detect_hindi=True).text,phrase)
+            self.assertEqual(self.models["en"].detect_language.call_count,6)
+            self.assertEqual(self.hi.transcribe.call_count,14)
+
     def test_late_privacy_change_discards_bilingual_reading(self):
         rec = LocalRecognizer("en-IN", self.models)
         rec.allow_short = lambda: False
@@ -97,9 +189,13 @@ class MixedTests(TestCase):
         rec.allow_short = lambda: False
         self.models["en"].detect_language.return_value = ("hi", .95, [])
         self.hi.transcribe.return_value = "कल डॉक्टर का अपॉइंटमेंट चाहिए"
-        for n in (15999, 31*16000):
-            with patch.object(rec, "_samples", return_value=np.zeros(n)):
-                rec.decode(None, detect_hindi=True)
+        from livekit import rtc
+        # 31 seconds now uses multiple windows by default. Test both
+        # the legacy single-decode limit and the long-window upper limit.
+        for n,windowing in ((15999,"1"),(31*16000,"0"),(60*16000+1,"1")):
+            frame=rtc.AudioFrame(bytes(n*2),16000,1,n)
+            with patch.dict("os.environ",VOCURA_LONG_MIXED=windowing):
+                rec.decode(frame, detect_hindi=True)
         self.mix.transcribe.assert_not_called()
 
     def test_invalid_reading_or_failure_uses_standard_path(self):
@@ -149,6 +245,16 @@ class MixedTests(TestCase):
     def test_complete_hindi_warnings_and_greetings_keep_the_existing_reading(self):
         for phrase in ("मेरे सीने में दर्द है", "मुझे सांस नहीं आ रही है", "हैलो हैलो", "कल सुबह"):
             self.assertEqual(public_reading(self.mix, self.samples, phrase), phrase)
+        self.mix.transcribe.assert_not_called()
+
+    def test_full_administrative_hindi_needs_no_second_decoder(self):
+        from hinglish import DIRECT_HINDI
+        for phrase in ("मुझे जनरल मेडिसिन में अपॉइंटमेंट चाहिए",
+                       "मेरा अपॉंटमेंट री शेड्यूल करना है",
+                       "जनरल मेडिसिन में अपॉइंटमेंट बुक करना है"):
+            self.assertEqual(public_reading(self.mix,self.samples,phrase),phrase)
+            for suffix in (" नहीं", " कल", " छाती में दर्द", " cancel"):
+                self.assertIsNone(DIRECT_HINDI.fullmatch(phrase+suffix))
         self.mix.transcribe.assert_not_called()
 
     def test_fallback_reuses_the_original_turn_only(self):

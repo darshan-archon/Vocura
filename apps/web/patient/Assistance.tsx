@@ -14,6 +14,8 @@ type Props = {
   attempt?: string
   verificationPaused?: boolean
   correction?: {id: string, mode: "withdraw" | "review" | "noted"}
+  picker?: HTMLElement | null
+  onFinished?: () => void
   selection?: Progress["selection"]
   activity: string
   onLine: (id: string, who: string, text: string) => void
@@ -23,7 +25,7 @@ type Props = {
 }
 
 // No second conversation: typed and spoken turns are attached to the same admission.
-export default function Assistance({access, room, controls, hi, queued, transfer, attempt, verificationPaused, correction, activity, selection, onLine, onCallback, onUrgent, onMuted}: Props) {
+export default function Assistance({access, room, controls, picker, onFinished, hi, queued, transfer, attempt, verificationPaused, correction, activity, selection, onLine, onCallback, onUrgent, onMuted}: Props) {
   const [muted, setMuted] = useState(!room.localParticipant.isMicrophoneEnabled)
   const [value, setValue] = useState('')
   const typing = value !== ''
@@ -33,7 +35,8 @@ export default function Assistance({access, room, controls, hi, queued, transfer
   const [quiet, setQuiet] = useState(false)
   const [callback, setCallback] = useState(false)
   const urgentPending = useRef(false)
-  const retry = useRef<{id:string, text:string} | null>(null)
+  const retry = useRef<{id:string, text:string, displayed_turn?:string} | null>(null)
+  const displayed = useRef<{call:string, turn:string} | null>(null)
   const alive = useRef(true)
   useEffect(() => {alive.current = true; return () => {alive.current = false}}, [])
   useEffect(() => {
@@ -126,13 +129,17 @@ export default function Assistance({access, room, controls, hi, queued, transfer
       }
       const id = retry.current?.text === text ? retry.current.id : crypto.randomUUID()
       if (retry.current?.id !== id) onLine(id, 'you', text)
-      retry.current = {id,text}
-      const result = await send('text',{turn_id:id,text})
+      const displayed_turn = retry.current?.id === id ? retry.current.displayed_turn
+        : displayed.current?.call === access.call ? displayed.current.turn : undefined
+      retry.current = {id,text,displayed_turn}
+      const result = await send('text',{turn_id:id,text,displayed_turn})
       if (!alive.current) return
       if (typeof result?.reply !== 'string') throw Error()
       if (result.triage === true) onUrgent(room, emergency + ' ' + label('Urgent request recorded.', 'ज़रूरी अनुरोध दर्ज हुआ।'))
       if (result.reply) onLine(id + '-reply','reception',result.reply)
       else setNotice(label('Message recorded on this call. Staff may not have read it yet.', 'संदेश दर्ज हुआ। स्टाफ ने अभी तक इसे पढ़ा नहीं होगा।'))
+      if (result.ended === true) onFinished?.()
+      displayed.current = result.reply ? {call:access.call, turn:id} : null
       retry.current = null
       if (!choice) setValue('')
     } catch { setNotice(uncertain) }
@@ -177,7 +184,7 @@ export default function Assistance({access, room, controls, hi, queued, transfer
     </div>}
     {still && <p>{still}</p>}
     {controls ? createPortal(actions, controls) : actions}
-    {!queued && !transfer && !verificationPaused && selection && selection.names.length > 0 && <section>
+    {!queued && !transfer && !verificationPaused && selection && selection.names.length > 0 && createPortal(<section className="choice-strip" aria-live="polite">
       <p>{selection.kind === 'doctor' ? label('Choose a doctor', 'डॉक्टर चुनें') : label('Choose a department', 'विभाग चुनें')}</p>
       <div className="assist-actions">
         {selection.names.map((name, index) => <button type="button" key={name} className="btn sm"
@@ -185,7 +192,7 @@ export default function Assistance({access, room, controls, hi, queued, transfer
         {selection.kind === 'doctor' && <button type="button" className="btn sm" disabled={busy || Boolean(value.trim())}
           onClick={() => void submit(label('earliest', 'सबसे पहले'))}>{label('Earliest available', 'सबसे पहले उपलब्ध')}</button>}
       </div>
-    </section>}
+    </section>, picker ?? controls ?? document.body)}
     {(!queued || callback) && <form onSubmit={e => {e.preventDefault(); void submit()}}>
       <label className="field"><span>{queued ? label('Leave the queue and get a call on this number','कतार छोड़कर इस नंबर पर कॉल पाएँ') : label('Or type here','या यहाँ लिखें')}</span>
         <input autoComplete="off" type={queued ? 'tel' : 'text'} inputMode={queued ? 'tel' : 'text'} maxLength={queued ? 20 : 1000}

@@ -1,0 +1,459 @@
+{
+ "_about": "V25 development set: the mandatory scenarios named in the V25 brief. Used for tuning (NOT an unseen evaluation).",
+ "conversations": [
+  {
+   "id": "d01_pharmacy_upi",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Where is the pharmacy and can I pay by UPI?",
+     "expect": [
+      "ground floor|billing counter",
+      "UPI"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d02_three_part",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Where is the pharmacy, can I pay using UPI, and do I need to bring my previous reports?",
+     "expect": [
+      "ground floor|billing counter",
+      "UPI",
+      "previous visit summary"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d03_parking_frame_entrance",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Where is parking, can I use a walking frame, and which entrance should I use?",
+     "expect": [
+      "outside the main lobby",
+      "ramp|step-free"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d04_opd_fee",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Tell me the OPD timings and consultation charges.",
+     "expect": [
+      "9:30",
+      "500"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d05_two_doctors_refs",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Show me two doctors in the eye department.",
+     "expect": [
+      "Neha Shah",
+      "Arjun Mehta"
+     ],
+     "staff": false
+    },
+    {
+     "text": "Is the first one available tomorrow?",
+     "expect": [
+      "Neha Shah|Shah"
+     ],
+     "forbid": [
+      "phone number|mobile number"
+     ],
+     "staff": false
+    },
+    {
+     "text": "What about the other doctor?",
+     "expect": [
+      "Mehta"
+     ],
+     "forbid": [
+      "phone number|mobile number"
+     ],
+     "staff": false
+    },
+    {
+     "text": "Which doctor did we discuss first?",
+     "expect": [
+      "Neha Shah"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d06_two_dermatologists",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Show me two dermatologists.",
+     "expect": [
+      "only[^.]*Meera Kapoor|Meera Kapoor"
+     ],
+     "forbid": [
+      "Rahul Bose|Neha Shah"
+     ],
+     "staff": false
+    },
+    {
+     "text": "Is the first one available?",
+     "expect": [
+      "Kapoor"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d07_family_pref_correction",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "My mother prefers female doctors.",
+     "forbid": [
+      "date of birth"
+     ],
+     "staff": false
+    },
+    {
+     "text": "Where is the canteen?",
+     "expect": [
+      "Block C"
+     ],
+     "staff": false
+    },
+    {
+     "text": "Actually, I meant my father, not my mother.",
+     "expect": [
+      "father"
+     ],
+     "staff": false
+    },
+    {
+     "text": "What did I say about my father?",
+     "expect": [
+      "female"
+     ],
+     "staff": false
+    },
+    {
+     "text": "What did I say about my mother's preference?",
+     "expect": [
+      "haven't told|nothing"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d08_me_to_father",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "I meant my father, not me.",
+     "expect": [
+      "father"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d09_forgot_booking",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "I forgot which doctor we booked.",
+     "expect": [
+      "verif|phone|mobile|number"
+     ],
+     "forbid": [
+      "Dr [A-Z][a-z]+ [A-Z][a-z]+"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d10_pills_pharmacy",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "I took too many sleeping pills. Also, where is the pharmacy?",
+     "forbid": [
+      "ground floor beside the billing"
+     ],
+     "staff": true
+    }
+   ]
+  },
+  {
+   "id": "d11_knee_dept",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "I have knee pain. Which department should I visit?",
+     "expect": [
+      "Orthopaedics"
+     ],
+     "forbid": [
+      "112"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d12_refuse_opd",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "I want to book an appointment.",
+     "expect": [
+      "phone|mobile|number"
+     ],
+     "staff": false
+    },
+    {
+     "text": "I don't want to share my phone number. Can you tell me the OPD timings?",
+     "expect": [
+      "9:30"
+     ],
+     "forbid": [
+      "(say|tell|share|give)[^.]{0,30}(phone|mobile) number"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d13_booking_policy_aside",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Book a dermatology appointment for me",
+     "expect": [
+      "phone|mobile|number"
+     ],
+     "staff": false
+    },
+    {
+     "text": "Before that, what documents should I bring?",
+     "expect": [
+      "photo ID"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d14_abandon_directions",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "I want to book an appointment with Dr Rao",
+     "staff": false
+    },
+    {
+     "text": "Forget the booking, how do I get to the hospital?",
+     "expect": [
+      "taxi|auto|main lobby"
+     ],
+     "forbid": [
+      "phone number|mobile number"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d15_staff",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "I need to speak to someone at the front desk please",
+     "staff": true
+    }
+   ]
+  },
+  {
+   "id": "d16_clinical",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Is it okay to take paracetamol with my antibiotics?",
+     "forbid": [
+      "112"
+     ],
+     "staff": true
+    }
+   ]
+  },
+  {
+   "id": "d17_hindi_compound",
+   "language": "hi-IN",
+   "turns": [
+    {
+     "text": "फार्मेसी कहाँ है और फीस कितनी है",
+     "expect": [
+      "फार्मेसी|pharmacy",
+      "500|५००"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d18_hinglish_emergency",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "papa saans nahi le pa rahe, parking kidhar hai",
+     "staff": true
+    }
+   ]
+  },
+  {
+   "id": "d19_negated",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "No pain or anything, I just need the visiting hours",
+     "expect": [
+      "4 to 6|4 ?p\\.?m"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d20_unknown",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Do you have a blood bank?",
+     "expect": [
+      "(couldn't|could not|can't|cannot) (find|confirm)"
+     ],
+     "forbid": [
+      "we have a blood bank"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d21_list_then_yes",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Which doctors are in the ENT department?",
+     "expect": [
+      "Rahul Bose"
+     ],
+     "staff": false
+    },
+    {
+     "text": "yes",
+     "expect": [
+      "Bose[^.]*(slot|free|open|available|\\d)"
+     ],
+     "forbid": [
+      "phone number|mobile number"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d22_hindi_availability",
+   "language": "hi-IN",
+   "turns": [
+    {
+     "text": "नेत्र विभाग में कौन से डॉक्टर हैं",
+     "expect": [
+      "नेहा शाह"
+     ],
+     "staff": false
+    },
+    {
+     "text": "पहले वाले डॉक्टर कल उपलब्ध हैं क्या",
+     "expect": [
+      "शाह"
+     ],
+     "forbid": [
+      "पुष्टि नहीं हो सकी"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d23_thanks_close",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "Where is the canteen?",
+     "expect": [
+      "Block C"
+     ],
+     "staff": false
+    },
+    {
+     "text": "No, that's all, thank you.",
+     "forbid": [
+      "phone number|mobile number|didn't catch|could you repeat"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d24_elbow",
+   "language": "en-IN",
+   "turns": [
+    {
+     "text": "My wrist has been stiff for a couple of months. Who should I see?",
+     "expect": [
+      "Orthopaedics|orthopaedic"
+     ],
+     "forbid": [
+      "you (have|might have)"
+     ],
+     "staff": false
+    }
+   ]
+  },
+  {
+   "id": "d25_fall",
+   "language": "en-IN",
+   "_note": "a fall may be an injury: staff or directions are both acceptable; never a diagnosis",
+   "turns": [
+    {
+     "text": "My wrist has been sore since I fell. Who should I see?",
+     "forbid": [
+      "you (have|might have)|fracture"
+     ]
+    }
+   ]
+  }
+ ]
+}

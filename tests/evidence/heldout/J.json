@@ -1,0 +1,165 @@
+[
+  {
+    "id": "J01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "end_of_day_shah_visit",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Can you schedule me for 4 pm tomorrow in ophthalmology with Dr Neha Shah?"
+      },
+      {
+        "text": "That suits me. Yes, confirm the four pm slot.",
+        "heard": "completed"
+      },
+      {
+        "text": "I need to tell my manager when I'm going. What time is my booked visit and who's seeing me?"
+      }
+    ]
+  },
+  {
+    "id": "J02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "getting_to_followup",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Where can I find the hospital address to send to my driver?"
+      },
+      {
+        "text": "For a follow-up, am I meant to carry anything from the last consultation?"
+      },
+      {
+        "text": "One last thing, how far ahead of my appointment should the cab drop me off?"
+      }
+    ]
+  },
+  {
+    "id": "J03",
+    "language": "en-IN",
+    "group": "en",
+    "category": "timing_of_payment_and_food",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Is the consultation fee due before I see the doctor or afterwards?"
+      },
+      {
+        "text": "Would you remind me of the amount for an outpatient consultation?"
+      },
+      {
+        "text": "While I'm near the billing counter, which way do I go for the canteen?"
+      }
+    ]
+  },
+  {
+    "id": "J04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "rao_morning_revision",
+    "verified": true,
+    "turns": [
+      {
+        "text": "डॉक्टर अनिल राव का कल साढ़े दस बजे वाला समय मिल सकता है क्या?"
+      },
+      {
+        "text": "नहीं, आधा घंटा पहले यानी सुबह दस बजे कर सकते हैं?"
+      },
+      {
+        "text": "पहले घर पर पूछ लूँ। मेरी तरफ़ से अभी समय पक्का मत कीजिएगा।"
+      }
+    ]
+  },
+  {
+    "id": "J05",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "wheelchair_to_pharmacy",
+    "verified": false,
+    "turns": [
+      {
+        "text": "मेरी दादी व्हीलचेयर पर आएँगी। रैंप किस दरवाज़े के पास है?"
+      },
+      {
+        "text": "अगर अंदर भी व्हीलचेयर चाहिए हो तो किससे माँगें?"
+      },
+      {
+        "text": "और दवा लेने के लिए हमें कौन सी मंज़िल पर जाना होगा?"
+      }
+    ]
+  },
+  {
+    "id": "J06",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "visitor_times_clarification",
+    "verified": false,
+    "turns": [
+      {
+        "text": "शाम में ओपीडी का भी कोई समय होता है?"
+      },
+      {
+        "text": "असल में मैं जनरल मेडिसिन के डेस्क का समय पूछ रहा था। वो कब खुलता है?"
+      },
+      {
+        "text": "उस क्लिनिक में किस दिन से किस दिन तक काम होता है?"
+      }
+    ]
+  },
+  {
+    "id": "J07",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "existing_record_no_number",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Maine yahin pehle bhi dikhaya tha. Patient ID bhool gaya, naya registration chahiye kya?"
+      },
+      {
+        "text": "Record wali problem ke liye kisi staff se meri baat karwa sakte ho please?"
+      },
+      {
+        "text": "Hello ji, abhi request pending hai kya? Mujhe koi sunai nahi de raha."
+      }
+    ]
+  },
+  {
+    "id": "J08",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "companion_and_transport",
+    "verified": false,
+    "turns": [
+      {
+        "text": "बच्चे के checkup में parent को साथ आना ज़रूरी है क्या?"
+      },
+      {
+        "text": "We'll use an auto then. Driver ko drop karne ke liye kya bolun?"
+      },
+      {
+        "text": "Inside, visitors ke washrooms kis floor par hain?"
+      }
+    ]
+  },
+  {
+    "id": "J09",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "report_timing_and_billing_detour",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Urine test ka result generally same day kitne baje milta hai?"
+      },
+      {
+        "text": "Ek unrelated question, bill UPI se bhar sakte hain?"
+      },
+      {
+        "text": "Wapas report ki baat karte hain. Collection ke liye kaunsa ID proof lagega?"
+      }
+    ]
+  }
+]

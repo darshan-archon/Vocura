@@ -17,10 +17,14 @@ DEPARTMENTS = [
      "preparation_hi": "अपना मौजूदा चश्मा साथ लाएँ।"},
 ]
 DOCTORS = [
-    {"id": 1, "code": "rao", "name": "Dr Anil Rao", "name_hi": "डॉ अनिल राव", "department_id": 1, "department_code": "general"},
-    {"id": 2, "code": "iyer", "name": "Dr Kavita Iyer", "name_hi": "डॉ कविता अय्यर", "department_id": 1, "department_code": "general"},
-    {"id": 3, "code": "shah", "name": "Dr Neha Shah", "name_hi": "डॉ नेहा शाह", "department_id": 2, "department_code": "eye"},
-    {"id": 4, "code": "mehta", "name": "Dr Arjun Mehta", "name_hi": "डॉ अर्जुन मेहता", "department_id": 2, "department_code": "eye"},
+    {"id": 1, "code": "rao", "gender": "male", "name": "Dr Anil Rao", "name_hi": "डॉ अनिल राव", "department_id": 1, "department_code": "general",
+     "qualification": "MBBS, MD (Medicine)", "room": "A-04", "languages": ["English", "Hindi"]},
+    {"id": 2, "code": "iyer", "gender": "female", "name": "Dr Kavita Iyer", "name_hi": "डॉ कविता अय्यर", "department_id": 1, "department_code": "general",
+     "qualification": "MBBS, MD (Medicine)", "room": "A-05", "languages": ["English", "Hindi"]},
+    {"id": 3, "code": "shah", "gender": "female", "name": "Dr Neha Shah", "name_hi": "डॉ नेहा शाह", "department_id": 2, "department_code": "eye",
+     "qualification": "MBBS, MS (Ophthalmology)", "room": "B-11", "languages": ["English", "Hindi"]},
+    {"id": 4, "code": "mehta", "gender": "male", "name": "Dr Arjun Mehta", "name_hi": "डॉ अर्जुन मेहता", "department_id": 2, "department_code": "eye",
+     "qualification": "MBBS, DNB (Ophthalmology)", "room": "B-12", "languages": ["English", "Hindi"]},
 ]
 TIMES = [time(9, 30), time(10), time(10, 30), time(16)]
 
@@ -96,6 +100,8 @@ class Hospital:
         key = request.headers.get("Idempotency-Key")
         now = datetime.now(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
         parts = path.strip("/").split("/")
+        if path == "/demo-verification":
+            return self.reply(200, {"synthetic": True})
         if path == "/departments":
             return self.reply(200, DEPARTMENTS)
         if path == "/doctors":
@@ -114,6 +120,15 @@ class Hospital:
             digits = "".join(c for c in query["phone"] if c.isdigit())[-10:]
             return self.reply(200, {"patients": [{"id": p["id"], "first_name": p["full_name"].split()[0]}
                                                  for p in self.patients.values() if p["phone"] == digits]})
+        if path == "/patients/identify":
+            tried = "phone:" + body["phone"]
+            if self.failures.get(tried, 0) >= 3:
+                return self.reply(429, {"error": "locked", "retry_after_minutes": 15})
+            found = [{"id": p["id"], "first_name": p["full_name"].split()[0]} for p in self.patients.values()
+                     if p["phone"] == body["phone"] and p["date_of_birth"] == date.fromisoformat(body["date_of_birth"])]
+            if not found:
+                self.failures[tried] = self.failures.get(tried, 0) + 1
+            return self.reply(200, {"patients": found})
         if parts[0] == "patients" and len(parts) == 3 and parts[2] == "verify":
             patient = int(parts[1])
             if patient not in self.patients:
@@ -140,7 +155,7 @@ class Hospital:
             return self.reply(200, found)
         if parts[0] == "patients" and parts[-1] == "appointments":
             patient = int(parts[1])
-            rows = sorted((a for a in self.appointments.values() if a["patient_id"] == patient and a["status"] == "booked"
+            rows = sorted((a for a in self.appointments.values() if a["patient_id"] == patient and a["status"] in ("booked", "arrived")
                            and self.slots[a["slot_id"]]["starts"] >= now), key=lambda a: self.slots[a["slot_id"]]["starts"])
             return self.reply(200, [self.view(a["id"]) for a in rows])
         if parts[0] == "appointments" and len(parts)==4 and parts[2]=="receipt":
@@ -151,11 +166,13 @@ class Hospital:
                 return self.reply(200,saved)
             return self.reply(404,{"error":"change_unconfirmed"})
         if parts[0] == "appointments" and parts[-1] == "reschedule":
-            return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now, body.get("reason", "patient")))
+            return self.once(key, lambda: self.move(int(parts[1]), body["slot_id"], now, body.get("reason", "patient"), body.get("expected_slot")))
         if parts[0] == "appointments" and parts[-1] == "cancel":
             return self.once(key, lambda: self.cancel(int(parts[1]), now))
         if parts[0] == "appointments" and parts[-1] == "status":
             return self.reply(200, {"appointment": self.view(int(parts[1])), "bill": None, "lab": []})
+        if parts[0] == "patients" and parts[-1] == "queue":
+            return self.reply(200, getattr(self, "queue", {}).get(int(parts[1]), []))
         if parts[0] == "patients" and parts[-1] == "visits":
             return self.reply(200, [])
         if path == "/messages" and request.method == "POST":
@@ -194,11 +211,18 @@ class Hospital:
             q = query["q"].lower()
             return self.reply(200, [self.card(p["id"]) for p in self.patients.values()
                                     if q in p["full_name"].lower() or q == p["mrn"] or p["phone"].endswith(q)])
+        if path == "/patients/names":
+            self.name_lists = getattr(self, "name_lists", 0) + 1
+            wanted = {int(i) for i in query["ids"].split(",")}
+            return self.reply(200, [{"id": p["id"], "name": p["full_name"], "mrn": p["mrn"]}
+                                    for p in self.patients.values() if p["id"] in wanted])
         if parts[0] == "patients" and len(parts) == 2:
             patient = int(parts[1])
             if patient not in self.patients:
                 return self.reply(404, {"error": "unknown_patient"})
-            return self.reply(200, {**self.card(patient), "appointments": [], "messages": []})
+            return self.reply(200, {**self.card(patient), "messages": [], "appointments": [
+                {"appointment": self.view(a["id"]), "bill": None, "lab": []} for a in reversed(list(self.appointments.values()))
+                if a["patient_id"] == patient]})
         return self.reply(404, {"error": "not_found"})
 
     def card(self, patient):
@@ -296,8 +320,10 @@ class Hospital:
             return 409, {"error": "slot_taken"}
         return 201, self.view(self.make(slot["id"], body["patient_id"], body.get("visit_type", "new"), "voice reception", key))
 
-    def move(self, appointment, slot, now, reason="patient"):
+    def move(self, appointment, slot, now, reason="patient", expected=None):
         a = self.appointments[appointment]
+        if expected is not None and a["slot_id"] != expected:
+            return 409, {"error": "appointment_changed"}
         if a["status"] != "booked":
             return 409, {"error": "not_changeable"}
         if self.slots[slot]["status"] != "open":

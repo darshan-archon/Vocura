@@ -29,9 +29,9 @@ class ModelOutsideTransactionTests(ReceptionApiCase):
         def model(text):
             # From another connection, the caller's row can be locked at once: the turn holds no lock or transaction.
             with psycopg.connect(autocommit=True) as other:
-                other.execute("SET lock_timeout = '200ms'")
+                other.execute("SET lock_timeout = '500ms'")    # a rehearsal (ahead.py) may hold it for a few milliseconds
                 with other.transaction():
-                    other.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE NOWAIT", (self.call,))
+                    other.execute("SELECT 1 FROM calls WHERE id=%s FOR UPDATE", (self.call,))
                 seen["idle"] = other.execute("""SELECT count(*) FROM pg_stat_activity
                     WHERE datname=current_database() AND state LIKE 'idle in transaction%%'
                     AND query ILIKE '%%FROM calls WHERE id=%%FOR UPDATE%%'""").fetchone()[0]
@@ -57,16 +57,17 @@ class ModelOutsideTransactionTests(ReceptionApiCase):
         reply = self.turn("I have severe chest pain and cannot breathe")
         self.assertIn("112", reply)
 
-    def test_after_a_hospital_write_the_model_is_asked_in_place(self):
+    def test_after_a_hospital_write_the_model_is_not_asked_at_all(self):
+        """The turn may not run again, and the call may not stay locked while the model thinks."""
         fetched = {}
         ready = model_memory.ready.set(fetched)
         wrote = hospital_link.wrote.set(True)
         try:
-            answer = model_memory.ask(self.db, "intent", "a new sentence for memory", lambda: "other")
+            with self.assertRaises(model_gate.Busy):
+                model_memory.ask(self.db, "intent", "a new sentence for memory", lambda: self.fail("asked while locked"))
         finally:
             hospital_link.wrote.reset(wrote)
             model_memory.ready.reset(ready)
-        self.assertEqual(answer, "other")
 
     def test_without_a_hospital_write_the_turn_is_asked_to_step_out(self):
         ready = model_memory.ready.set({})

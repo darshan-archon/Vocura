@@ -12,12 +12,16 @@ Without PAGER_URL nothing here runs and nothing is recorded.
 import asyncio
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import psycopg
 
 import audit
+import leader
 
+# Its own threads: an urgent page must not queue behind slow hospital lookups in the shared pool.
+THREADS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pager")
 PHONE_AFTER = max(1,int(os.getenv("PAGER_AFTER_SECONDS","60")))
 REPAGE_AFTER = max(PHONE_AFTER+1,int(os.getenv("PAGER_REPEAT_SECONDS","180")))
 TEXT = {
@@ -95,7 +99,11 @@ async def worker():
         return
     while True:
         try:
-            await asyncio.to_thread(check)
+            await asyncio.get_running_loop().run_in_executor(THREADS, check)
+            leader.passed(worker)
         except psycopg.Error:
             logging.warning("Phone alerts paused, database unavailable")
         await asyncio.sleep(2)
+
+
+worker.every = 2

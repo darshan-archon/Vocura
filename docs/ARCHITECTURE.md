@@ -56,11 +56,11 @@ flowchart LR
     voice[Voice worker<br/>speech in and out]
     api[Vocura API<br/>decides every reply]
     vdb[(Vocura database<br/>calls, events, handoffs)]
-    llm[Ollama qwen3.5:4b<br/>screens free speech]
+    llm[Ollama qwen2.5:3b<br/>understands callers,<br/>words the replies]
     console[Staff desk<br/>live calls, urgent alerts, call history,<br/>appointment book, messages]
   end
   subgraph speech [Speech provider]
-    sarvam[Sarvam saaras:v3 recognition<br/>Sarvam bulbul:v3 voices]
+    sarvam[Sarvam saaras:v4 recognition<br/>Sarvam bulbul:v4-flash voice]
   end
   subgraph hospital [Hospital system]
     his[Hospital API<br/>/api/v1, API key]
@@ -81,7 +81,7 @@ flowchart LR
 | Part | Code | Job |
 |---|---|---|
 | Patient page | `apps/web/patient` | Starts a browser call; shows captions. Nothing to fill in: the caller only speaks. |
-| Voice worker | `services/voice/worker.py` | Joins the call, turns speech into text (Sarvam saaras:v3, streaming), sends each finished sentence to the API, speaks the reply (Sarvam bulbul:v3). Waits longer at the end of speech while digits are expected (`awaiting_digits`), so a caller can pause between groups of a phone number. Says the one-line greeting that discloses the virtual receptionist. With a second Sarvam key (`SARVAM_API_KEY_2`), a key that runs out of credit mid-call hands over to the other without dropping the call (`sarvam_keys.py`, LiveKit fallback adapters). |
+| Voice worker | `services/voice/worker.py` | Joins the call, turns speech into text (Sarvam saaras:v4, streaming, `cloud_speech.py`), sends each finished sentence to the API, speaks the reply (Sarvam bulbul:v4-flash, with bulbul:v3 as the fallback). While the caller is still finishing, it sends the words heard so far to `/internal/think`, so the answer is often ready when they stop (`services/api/ahead.py`). Waits longer at the end of speech while digits are expected (`awaiting_digits`), so a caller can pause between groups of a phone number. Says the one-line greeting that discloses the virtual receptionist. With spare Sarvam keys (`SARVAM_API_KEY_2`, `SARVAM_API_KEY_3`), a key that runs out of credit mid-call hands over to the next without dropping the call (`sarvam_keys.py`, LiveKit fallback adapters). |
 | Vocura API | `services/api/main.py` | The only part that decides anything. Every reply is a fixed sentence from code, filled in with values from the hospital system, then put into Hindi from a reviewed catalogue (`hindi_replies.txt`) for Hindi calls. |
 | Hospital connector | `services/api/hospital_link.py` | Copies the hospital's departments, doctors and slots into Vocura's working copy (full sync every 5 minutes, change feed every 2 seconds), books through the hospital with an idempotency key, and notices when the hospital switches voice reception off. |
 | Voice reception | `services/api/hospital_desk.py` | Finds the caller in the hospital's records by mobile number and date of birth, registers new patients by voice, sends a six-digit code before sensitive actions, and checks, moves or cancels appointments. Answers questions about departments, doctors, locations and preparation from the hospital's catalogue. |
@@ -131,12 +131,12 @@ Two consequences of this order:
 
 | Decision | Made by |
 |---|---|
-| Speech to text, text to speech | Sarvam models (cloud), or local faster-whisper and Piper (`STT_PROVIDER=local`) |
-| Is this free-speech sentence routine, a question, or something staff must handle? | qwen3.5:4b on Ollama, answering one word (`book`, `other`, `staff`) |
-| Which approved guide passage answers a question | qwen3.5:4b, choosing among reviewed passages; it abstains when none fits |
-| Everything else: emergency phrases, identity checks, which slot, booking, cancelling, what is said | Code and the hospital system. The model never writes a reply and cannot book anything. Phone numbers, dates of birth and codes given while identifying the caller skip it, and any digits elsewhere are masked before screening. |
+| Speech to text, text to speech | Sarvam models (cloud), with spare keys used in turn |
+| Is this sentence urgent, clinical or routine? | Fixed phrases first, then qwen2.5:3b on Ollama. Either one can send the call to staff |
+| What did the caller mean, and how should the reply be worded? | qwen2.5:3b. Facts, times, prices and names in a reply are checked against what Vocura looked up; a reply that adds one is dropped and the plain wording is used |
+| Everything else: emergency phrases, identity checks, which slot, booking, moving, cancelling | Code and the hospital system. The model never sees the database and cannot book anything. Phone numbers, dates of birth and codes are read by code |
 
-So it is a voice pipeline with a small model in two narrow places, not a chatbot. That is deliberate: every sentence a caller hears has been written and reviewed in advance, in both languages.
+So the model does the listening and the wording, and code does everything that must be right: who the caller is, what the hospital's records say, and whether something was booked. If the model is slow or down, the plain checked wording is used and booking carries on.
 
 **The AI boundary for callers.** The greeting says once that this is the hospital's virtual receptionist and that staff can be asked for at any time. If a caller asks "Am I talking to a real person?", it says what it is and carries on. It never claims to be human.
 
@@ -177,4 +177,4 @@ sequenceDiagram
 
 ## Running it
 
-`docker compose up -d` starts all of it: `db` (PostgreSQL with the `vocura` and `hospital` databases), `hospital` (:8100), `livekit`, `api` (:8000), `voice` and `web` (:5173). Without `HOSPITAL_API_URL` (for example in the unit tests), Vocura runs stand-alone with its own two clinics, as it did before the hospital system existed.
+`docker compose up -d` starts all of it: `db` (PostgreSQL with the `vocura` and `hospital` databases), `hospital` (:8100), `livekit`, `api` (:8000), `voice`, `web` (:5173) and `backup` (a daily copy of both databases). Without `HOSPITAL_API_URL` (for example in the unit tests), Vocura runs stand-alone with its own two clinics, as it did before the hospital system existed.

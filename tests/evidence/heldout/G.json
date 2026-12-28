@@ -1,0 +1,111 @@
+[
+  {
+    "id": "G01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "transport_and_desk_information",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Where's the taxi drop-off point at your hospital?"
+      },
+      {
+        "text": "Once I'm inside, where do I go to check in for an appointment?"
+      },
+      {
+        "text": "I'm taking a cab across town. How many minutes early should I aim to arrive?"
+      }
+    ]
+  },
+  {
+    "id": "G02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "exact_ten_general_visit",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Please reserve a ten o'clock appointment for tomorrow morning with Dr Anil Rao."
+      },
+      {
+        "text": "Yes, confirm my visit at ten with Dr Rao.",
+        "heard": "completed"
+      },
+      {
+        "text": "What's the time on my booking, and who is the doctor listed for it?"
+      }
+    ]
+  },
+  {
+    "id": "G03",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "canteen_and_visitor_facilities",
+    "verified": false,
+    "turns": [
+      {
+        "text": "अस्पताल की कैंटीन किस तरफ़ है?"
+      },
+      {
+        "text": "वो रात को कितने बजे तक खुली रहती है?"
+      },
+      {
+        "text": "खाने के बाद पानी भरना हो तो पीने का पानी किधर मिलेगा?"
+      }
+    ]
+  },
+  {
+    "id": "G04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "registration_queue_progress",
+    "verified": false,
+    "turns": [
+      {
+        "text": "पंजीकरण के लिए पहली बार आने वाले मरीज़ों को क्या करना पड़ता है?"
+      },
+      {
+        "text": "क्या पंजीकरण में मदद के लिए किसी कर्मचारी से मेरी बात करा देंगे?"
+      },
+      {
+        "text": "अब तक किसी की आवाज़ नहीं आई। मेरा अनुरोध अभी कतार में है या कोई जुड़ गया है?"
+      }
+    ]
+  },
+  {
+    "id": "G05",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "pharmacy_and_urgent_interrupt",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Hospital ki pharmacy kidhar hai?"
+      },
+      {
+        "text": "Late night tak khuli rehti hai? Closing time batao please."
+      },
+      {
+        "text": "Ruko, meri aunty achanak behosh ho gayi hain. She's not breathing at all!"
+      }
+    ]
+  },
+  {
+    "id": "G06",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "revised_morning_physician",
+    "verified": true,
+    "turns": [
+      {
+        "text": "कल साढ़े दस बजे जनरल मेडिसिन में डॉक्टर अनिल राव के लिए समय मिल सकता है?"
+      },
+      {
+        "text": "Actually my referral says Kavita Iyer, not Rao. Could you check her at the same time?"
+      },
+      {
+        "text": "Naam aur timing ek baar repeat kar dena. Booking abhi mat karna please."
+      }
+    ]
+  }
+]

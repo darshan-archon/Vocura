@@ -87,7 +87,9 @@ class SpokenNumbers(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn("(number)", redact(text))
 
-    def test_an_answer_to_a_private_question_is_hidden_whatever_it_says(self):
-        # The teammate's branch shows answers without numbers. We keep hiding them.
-        self.assertEqual(redact("I have not registered before", ASK_PHONE), "(phone number)")
-        self.assertEqual(redact("why do you need that", ASK_DOB), "(date of birth)")
+    def test_an_answer_that_carries_nothing_private_is_shown(self):
+        # Staff read the transcript: "why do you need that" is no date of birth. Anything with a number in it stays hidden.
+        self.assertEqual(redact("I have not registered before", ASK_PHONE), "I have not registered before")
+        self.assertEqual(redact("why do you need that", ASK_DOB), "why do you need that")
+        self.assertEqual(redact("it is nine eight one", ASK_PHONE), "(phone number)")
+        self.assertNotIn("March", redact("twelve March eighty five", ASK_DOB))

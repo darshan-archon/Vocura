@@ -114,6 +114,8 @@ class ClosedTests(unittest.TestCase):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str) :
                     for text in node.value.replace("\n", "|").split("|"):
+                        if text == "where is the emergency department":     # test_urgent_screen.py asks for the place, as here
+                            continue
                         seen += 1
                         self.assertFalse(fewer_alarms.about_the_place(text), text)
                         if fewer_alarms.unclear_confirm(text):

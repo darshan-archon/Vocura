@@ -1,0 +1,796 @@
+{
+ "branch": "combined",
+ "scope": "isolated offline LiveKit, synthetic hospital, model qwen2.5:3b, local voice. No paid APIs. Three callers per wave. en/hi/mix. Reported client audio may include filler or tail. No patients or live participants.",
+ "nav": {
+  "command": "No, go back.",
+  "voice": "Piper",
+  "baselineSeconds": [
+   7.57,
+   7.64,
+   7.57
+  ],
+  "candidateSeconds": [
+   2.98,
+   3.07,
+   2.75
+  ],
+  "complete": [
+   3,
+   3
+  ],
+  "note": "One batch each. The candidate overlapped with regression traffic."
+ },
+ "columns": [
+  "room_rank",
+  "recognized_locale",
+  "api_ms",
+  "model_wait_ms",
+  "screened_by",
+  "recognition_ms",
+  "turn_ms",
+  "send_ms",
+  "playout_ms"
+ ],
+ "runs": [
+  {
+   "tag": "short private window and move draft",
+   "passed": [
+    "load-en-1",
+    "load-hi-1",
+    "load-mix-1",
+    "load-hi-2",
+    "load-mix-2"
+   ],
+   "failures": [
+    "load-en-2 AssertionError: Expected 'मोबाइल|mobile'. Timed out waiting for matching transcript and audio."
+   ],
+   "n": 14,
+   "medianExcludingGoodbye": 5.745,
+   "maxExcludingGoodbye": 9.32,
+   "audio": [
+    {
+     "call": "load-en-1",
+     "stage": "book",
+     "seconds": 4.6
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "human greeting",
+     "seconds": 3.19
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "human greeting",
+     "seconds": 3.86
+    },
+    {
+     "call": "load-en-1",
+     "stage": "human preference",
+     "seconds": 8.53
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "book",
+     "seconds": 5.78
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "book",
+     "seconds": 9.32
+    },
+    {
+     "call": "load-en-1",
+     "stage": "thanks",
+     "seconds": 3.98
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "preference",
+     "seconds": 6.18
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "human preference",
+     "seconds": 8.3
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "thanks",
+     "seconds": 2.43
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "thanks",
+     "seconds": 1.34
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "human greeting",
+     "seconds": 4.24
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "human greeting",
+     "seconds": 4.38
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "book",
+     "seconds": 6.85
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "book",
+     "seconds": 6.91
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "preference",
+     "seconds": 3.97
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "human preference",
+     "seconds": 5.71
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "thanks",
+     "seconds": 1.45
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "thanks",
+     "seconds": 1.28
+    }
+   ],
+   "stages": [
+    [
+     1,
+     "hi",
+     2868,
+     732,
+     1279,
+     2910,
+     3169
+    ],
+    [
+     1,
+     "hi",
+     4719,
+     3038,
+     3596,
+     4751,
+     5665
+    ],
+    [
+     1,
+     "en",
+     2450,
+     3488,
+     5101,
+     2477,
+     2982
+    ],
+    [
+     1,
+     "hi",
+     40,
+     329,
+     1100,
+     50,
+     123
+    ],
+    [
+     2,
+     "hi",
+     1718,
+     1969,
+     2519,
+     1754,
+     1958
+    ],
+    [
+     2,
+     "hi",
+     3059,
+     3568,
+     4119,
+     3100,
+     3332
+    ],
+    [
+     2,
+     "hi",
+     1821,
+     269,
+     1872,
+     1832,
+     2050
+    ],
+    [
+     2,
+     "hi",
+     63,
+     472,
+     1101,
+     78,
+     214
+    ],
+    [
+     3,
+     "hi",
+     1717,
+     792,
+     1333,
+     1751,
+     2085
+    ],
+    [
+     3,
+     "hi",
+     4046,
+     2411,
+     2960,
+     4081,
+     4394
+    ],
+    [
+     3,
+     "hi",
+     2589,
+     1407,
+     3023,
+     2626,
+     3126
+    ],
+    [
+     3,
+     "hi",
+     69,
+     1572,
+     2119,
+     91,
+     205
+    ],
+    [
+     4,
+     "en",
+     2820,
+     1202,
+     1753,
+     2855,
+     3198
+    ],
+    [
+     4,
+     "en",
+     6105,
+     0,
+     1603,
+     6146,
+     6680
+    ],
+    [
+     4,
+     "en",
+     126,
+     2340,
+     2906,
+     180,
+     1012
+    ],
+    [
+     5,
+     "hi",
+     1782,
+     1964,
+     2518,
+     1818,
+     2109
+    ],
+    [
+     5,
+     "hi",
+     4492,
+     3551,
+     4103,
+     4515,
+     4671
+    ],
+    [
+     5,
+     "en",
+     2677,
+     846,
+     2451,
+     2704,
+     3104
+    ],
+    [
+     5,
+     "hi",
+     42,
+     332,
+     1101,
+     53,
+     142
+    ],
+    [
+     6,
+     "en",
+     4917,
+     3480,
+     4035,
+     4946,
+     5468
+    ]
+   ]
+  },
+  {
+   "tag": "structured scheduling before additional Hindi spellings",
+   "passed": [
+    "load-en-1",
+    "load-hi-1",
+    "load-mix-1",
+    "load-en-2",
+    "load-hi-2",
+    "load-mix-2"
+   ],
+   "failures": [],
+   "n": 16,
+   "medianExcludingGoodbye": 4.575,
+   "maxExcludingGoodbye": 9.06,
+   "audio": [
+    {
+     "call": "load-en-1",
+     "stage": "book",
+     "seconds": 2.11
+    },
+    {
+     "call": "load-en-1",
+     "stage": "human preference",
+     "seconds": 4.55
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "human greeting",
+     "seconds": 3.57
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "human greeting",
+     "seconds": 3.82
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "book",
+     "seconds": 8.81
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "book",
+     "seconds": 7.62
+    },
+    {
+     "call": "load-en-1",
+     "stage": "thanks",
+     "seconds": 3.53
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "preference",
+     "seconds": 4.6
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "human preference",
+     "seconds": 6.37
+    },
+    {
+     "call": "load-hi-1",
+     "stage": "thanks",
+     "seconds": 1.33
+    },
+    {
+     "call": "load-mix-1",
+     "stage": "thanks",
+     "seconds": 1.26
+    },
+    {
+     "call": "load-en-2",
+     "stage": "book",
+     "seconds": 4.21
+    },
+    {
+     "call": "load-en-2",
+     "stage": "human preference",
+     "seconds": 4.64
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "human greeting",
+     "seconds": 2.26
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "human greeting",
+     "seconds": 2.26
+    },
+    {
+     "call": "load-en-2",
+     "stage": "thanks",
+     "seconds": 2.59
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "book",
+     "seconds": 7.5
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "book",
+     "seconds": 9.06
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "preference",
+     "seconds": 3.62
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "human preference",
+     "seconds": 4.71
+    },
+    {
+     "call": "load-hi-2",
+     "stage": "thanks",
+     "seconds": 1.35
+    },
+    {
+     "call": "load-mix-2",
+     "stage": "thanks",
+     "seconds": 1.35
+    }
+   ],
+   "stages": [
+    [
+     1,
+     "hi",
+     2681,
+     1980,
+     null,
+     2555,
+     3123,
+     2736,
+     3010
+    ],
+    [
+     1,
+     "hi",
+     3642,
+     3375,
+     null,
+     4589,
+     5138,
+     3669,
+     3841
+    ],
+    [
+     1,
+     "hi",
+     1380,
+     1262,
+     "scheduling_fields",
+     290,
+     1894,
+     1405,
+     1632
+    ],
+    [
+     1,
+     "hi",
+     45,
+     0,
+     null,
+     301,
+     1101,
+     59,
+     159
+    ],
+    [
+     2,
+     "hi",
+     2637,
+     1854,
+     null,
+     2489,
+     3053,
+     2688,
+     2981
+    ],
+    [
+     2,
+     "hi",
+     2638,
+     2330,
+     "scheduling_fields",
+     4033,
+     4582,
+     2680,
+     2869
+    ],
+    [
+     2,
+     "hi",
+     2141,
+     1940,
+     null,
+     541,
+     2145,
+     2159,
+     2376
+    ],
+    [
+     2,
+     "hi",
+     48,
+     0,
+     null,
+     340,
+     1101,
+     60,
+     158
+    ],
+    [
+     3,
+     "en",
+     187,
+     0,
+     "scheduling_fields",
+     946,
+     1500,
+     218,
+     398
+    ],
+    [
+     3,
+     "en",
+     4031,
+     3804,
+     "scheduling_fields",
+     2,
+     1607,
+     4048,
+     4357
+    ],
+    [
+     3,
+     "en",
+     840,
+     718,
+     null,
+     1975,
+     2529,
+     870,
+     947
+    ],
+    [
+     4,
+     "hi",
+     2575,
+     2109,
+     null,
+     324,
+     1101,
+     2597,
+     2962
+    ],
+    [
+     4,
+     "hi",
+     4699,
+     4437,
+     null,
+     3978,
+     4530,
+     4740,
+     5034
+    ],
+    [
+     4,
+     "hi",
+     3502,
+     3249,
+     null,
+     609,
+     2213,
+     3523,
+     4005
+    ],
+    [
+     4,
+     "hi",
+     33,
+     0,
+     null,
+     334,
+     1101,
+     43,
+     121
+    ],
+    [
+     5,
+     "en",
+     107,
+     0,
+     "scheduling_fields",
+     3215,
+     3767,
+     128,
+     318
+    ],
+    [
+     5,
+     "en",
+     5580,
+     3062,
+     "scheduling_fields",
+     5,
+     1615,
+     5597,
+     5892
+    ],
+    [
+     5,
+     "en",
+     920,
+     684,
+     null,
+     976,
+     1529,
+     954,
+     1038
+    ],
+    [
+     6,
+     "hi",
+     2861,
+     2518,
+     null,
+     242,
+     1101,
+     2900,
+     3306
+    ],
+    [
+     6,
+     "hi",
+     3760,
+     3422,
+     null,
+     3534,
+     4089,
+     3810,
+     4688
+    ],
+    [
+     6,
+     "hi",
+     2139,
+     2004,
+     "scheduling_fields",
+     335,
+     1938,
+     2162,
+     2593
+    ],
+    [
+     6,
+     "hi",
+     59,
+     0,
+     null,
+     335,
+     1101,
+     69,
+     144
+    ]
+   ]
+  }
+ ],
+ "followup": {
+  "interruptionAndLongBooking": [
+   "barge matched spoken interruption",
+   "barge matched number",
+   "barge matched confirm",
+   "barge matched identity",
+   "booking Testing greeting",
+   "booking first audio greeting 2.82 hold False",
+   "booking Testing booking",
+   "booking first audio booking 3.97 hold False",
+   "booking Testing preference",
+   "booking first audio preference 4.21 hold False",
+   "booking preference acknowledged True",
+   "booking Testing pause",
+   "barge AssertionError: Expected 'mobile number'. Timed out waiting for matching transcript and audio.",
+   "barge exit 1 AssertionError",
+   "booking first audio pause 1.95 hold False",
+   "booking Testing correction",
+   "booking first audio correction 4.01 hold False",
+   "booking Testing repeat",
+   "booking first audio repeat 4.36 hold False",
+   "booking Testing phone",
+   "booking first audio phone 4.77 hold False",
+   "booking Testing readback",
+   "booking first audio readback 1.47 hold False",
+   "booking Testing new patient",
+   "booking first audio new patient 2.08 hold False",
+   "booking Testing name",
+   "booking first audio name 2.51 hold False",
+   "booking Testing name check",
+   "booking first audio name check 1.38 hold False",
+   "booking Testing verification",
+   "booking first audio verification 4.38 hold False",
+   "booking Testing doctor",
+   "booking first audio doctor 1.38 hold False",
+   "booking Testing doctor clarification",
+   "booking first audio doctor clarification 2.49 hold False",
+   "booking Testing confirm",
+   "booking first audio confirm 1.52 hold False",
+   "booking PASS appointment",
+   "passed [False, True]",
+   "load-stage 1 hi 1860 1707 None 200 1100 1871 2018",
+   "load-stage 1 hi 2652 2495 None 594 1140 2683 2822",
+   "load-stage 1 en 1497 1407 scheduling_fields 689 2291 1520 1741",
+   "load-stage 1 hi 32 0 None 173 1775 40 112",
+   "load-stage 1 hi 1981 1835 None 199 1801 1995 2244",
+   "load-stage 1 hi 2197 2058 None 309 1915 2214 2384",
+   "load-stage 1 hi 2938 2784 None 362 1965 2953 3195",
+   "load-stage 1 hi 132 0 closed_answer 131 1101 143 268",
+   "load-stage 1 hi 60 0 closed_answer 230 1833 71 176",
+   "load-stage 1 hi 1192 1056 None 119 1101 1204 1347",
+   "load-stage 1 hi 39 0 closed_answer 106 1101 47 131",
+   "load-stage 1 hi 2359 2122 None 251 1854 2374 2463",
+   "load-stage 1 hi 29 0 unclear_ordinal 508 1101 38 148",
+   "load-stage 1 hi 1073 945 None 349 1100 1085 1376",
+   "load-stage 1 hi 168 0 None 416 1101 182 400",
+   "load-stage 1 hi 2692 2432 None 3033 3592 2743 3284",
+   "load-stage 2 en 1442 1326 None 764 1317 1461 1618",
+   "load-stage 2 en 3221 3039 None 0 1603 3234 3378",
+   "exit 1"
+  ],
+  "afterAdverbRepair": [
+   "nav3 matched reschedule",
+   "nav2 matched reschedule",
+   "nav3 matched number",
+   "nav2 matched number",
+   "nav2 matched confirm",
+   "nav3 matched confirm",
+   "barge matched spoken interruption",
+   "barge matched number",
+   "barge matched confirm",
+   "nav2 matched identity",
+   "nav3 matched identity",
+   "barge matched identity",
+   "nav2 first audio back 2.1",
+   "nav3 first audio back 2.26",
+   "nav2 matched reopened",
+   "nav3 matched reopened",
+   "barge first audio back 2.32",
+   "nav3 matched no redirect",
+   "barge matched reopened",
+   "barge matched no redirect",
+   "nav3 PASS recorded navigation",
+   "barge PASS recorded navigation",
+   "nav2 matched no redirect",
+   "nav2 PASS recorded navigation",
+   "passed [True, True, True]",
+   "load-stage 1 en 87 0 navigation 0 1605 117 501",
+   "load-stage 2 en 85 0 navigation 2 1610 113 443",
+   "load-stage 3 en 3456 3078 None 1851 2451 3512 3823",
+   "load-stage 3 en 116 0 navigation 0 1605 169 527",
+   "exit 0"
+  ]
+ }
+}

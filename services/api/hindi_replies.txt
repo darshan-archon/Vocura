@@ -16,7 +16,7 @@ Your general medicine appointment is confirmed. | जनरल मेडिस�
 Your reference is {reference}. | आपका बुकिंग संदर्भ है {reference}।
 For a return call, your patient number is {number} Ask staff for a one-time verification code. | अगली कॉल के लिए आपका मरीज नंबर है {number}। एक बार उपयोग होने वाला कोड स्टाफ से लें।
 General medicine has an appointment on {slot} India time. | जनरल मेडिसिन में {slot} भारतीय समय पर अपॉइंटमेंट उपलब्ध है।
-Say yes confirm to book this slot. | इसे बुक करने के लिए कहें, पुष्टि करें।
+Say yes confirm to book this slot. | क्या मैं यह समय बुक कर दूँ?
 Please confirm the offered time by saying yes confirm, or say cancel. | समय की पुष्टि के लिए कहें, हाँ पुष्टि करें। समय नहीं चाहिए तो कहें, रद्द करें।
 Your appointment is booked. | आपका अपॉइंटमेंट बुक है।
 I can help book the next available general medicine appointment. | मैं जनरल मेडिसिन में अगला उपलब्ध समय बुक कर सकती हूँ।
@@ -34,7 +34,7 @@ Accept by {deadline} India time. | {deadline} भारतीय समय त�
 Say accept waitlist offer or decline waitlist offer. | कहें, प्रतीक्षा सूची का प्रस्ताव स्वीकार करें या प्रतीक्षा सूची का प्रस्ताव अस्वीकार करें।
 That offer expired. | उस प्रस्ताव का समय समाप्त हो गया।
 The offered time is {slot} India time. | प्रस्तावित समय {slot} भारतीय समय है।
-Say yes confirm to book. | बुक करने के लिए कहें, पुष्टि करें।
+Say yes confirm to book. | क्या मैं इसे बुक कर दूँ?
 That choice is unavailable. | वह समय उपलब्ध नहीं है।
 Ask for the next available appointment. | अगला उपलब्ध समय पूछें।
 That offer expired or another patient has taken that slot. | इस समय का प्रस्ताव समाप्त हो गया है या यह समय किसी और ने बुक कर लिया है।
@@ -138,6 +138,7 @@ The {kind} source is unavailable. | अभी {kind} की प्रणाल�
 Your callback was handled. | आपका कॉलबैक पूरा कर दिया गया है।
 Outcome: {outcome}. | परिणाम: {outcome}।
 I can't assess symptoms, interpret reports or give medical advice. | मैं लक्षणों का आकलन, रिपोर्ट की व्याख्या या चिकित्सकीय सलाह नहीं दे सकती।
+I can't give medical advice over the phone, but I've asked our clinical staff to help you. | मैं फ़ोन पर चिकित्सा सलाह नहीं दे सकती, लेकिन मैंने हमारे क्लिनिकल स्टाफ से आपकी मदद करने को कहा है।
 I have asked staff to help you. | मैंने स्टाफ से आपकी मदद करने को कहा है।
 I could not confirm the outcome of that request. | उस अनुरोध के परिणाम की पुष्टि नहीं हो सकी।
 Your request is still being processed. | आपका अनुरोध अभी प्रक्रिया में है।
@@ -147,10 +148,6 @@ I could not hear clearly. | मुझे साफ़ सुनाई नही�
 I have requested urgent staff help. | मैंने स्टाफ को तुरंत मदद के लिए बुलाया है।
 I could not understand that. | मुझे समझ नहीं आया।
 Please repeat the whole request or say staff. | कृपया पूरी बात फिर से कहें या स्टाफ बोलें।
-I did not hear a clear answer. | मैंने साफ़ जवाब नहीं सुना।
-If someone needs urgent help, say emergency. | अगर किसी को तुरंत मदद चाहिए, तो इमरजेंसी कहिए।
-Thank you for calling. | कॉल करने के लिए धन्यवाद।
-Take care. | अपना ध्यान रखिए।
 How can I help you today? | आज मैं आपकी क्या मदद कर सकती हूँ?
 Please choose General medicine with Dr Rao or Eye clinic with Dr Shah. | कृपया डॉ राव के साथ जनरल मेडिसिन या डॉ शाह के साथ नेत्र क्लिनिक चुनें।
 There are no available slots for those preferences. | आपकी पसंद के अनुसार कोई समय उपलब्ध नहीं है।
@@ -175,6 +172,9 @@ On the day, please come to {location}. | मुलाक़ात के दि�
 The next available time for {clinic} with {doctor} is {slot} India time. | {doctor} के साथ {clinic} में अगला उपलब्ध समय {slot} भारतीय समय है।
 What mobile number should I check for the patient? | मरीज का मोबाइल नंबर क्या है?
 Please say it one digit at a time. | कृपया एक-एक अंक करके बोलें।
+What mobile number should I use for the patient? | मरीज़ का मोबाइल नंबर बताइए।
+You can say it one digit at a time. | आप एक-एक अंक करके बोल सकते हैं।
+You can say it slowly, one digit at a time. | आप इसे धीरे-धीरे, एक-एक अंक करके बोल सकते हैं।
 Please say the ten digit mobile number, one digit at a time. | कृपया दस अंकों का मोबाइल नंबर एक-एक अंक करके बोलें।
 What is the patient's date of birth? | मरीज की जन्म तिथि क्या है?
 Please say the date of birth as day, month and year, for example, 12 March 1985. | कृपया जन्म तिथि दिन, महीना और साल में बताइए, जैसे 12 मार्च 1985।
@@ -183,7 +183,12 @@ What is the patient's full name? | मरीज का पूरा नाम �
 Please say the patient's first name. | कृपया मरीज का पहला नाम बताइए।
 I heard {digits}. | मैंने {digits} सुना।
 Is that right? | क्या यह सही है?
-I could not find a patient record with that number. | इस नंबर पर कोई मरीज रिकॉर्ड नहीं मिला।
+I could not match that number and date of birth. | यह नंबर और जन्म तिथि आपस में नहीं मिले।
+I can't reach the hospital's booking system right now, so nothing is booked. | अभी अस्पताल के बुकिंग सिस्टम से संपर्क नहीं हो पा रहा है, इसलिए कुछ भी बुक नहीं हुआ है।
+I can't reach the hospital's records right now, so nothing was changed. | अभी अस्पताल के रिकॉर्ड से संपर्क नहीं हो पा रहा है, इसलिए कुछ भी बदला नहीं गया है।
+Is the patient new to the hospital? | क्या मरीज इस अस्पताल में नए हैं?
+It may be under another mobile number, or you can say staff. | हो सकता है यह किसी दूसरे मोबाइल नंबर पर हो, या आप स्टाफ कह सकते हैं।
+All right. | ठीक है।
 I can register the patient now. | मैं अभी मरीज का पंजीकरण कर सकती हूँ।
 Thank you. | धन्यवाद।
 There is more than one patient on this number. | इस नंबर पर एक से ज़्यादा मरीज दर्ज हैं।
@@ -204,14 +209,31 @@ It has been sent to your phone. | यह आपके फ़ोन पर भे
 I could not verify the code. | मैं कोड की पुष्टि नहीं कर सकी।
 That code does not match. | यह कोड मेल नहीं खाता।
 Thank you, {name}. | धन्यवाद, {name}।
-I found {name}'s record. | {name} का रिकॉर्ड मिल गया।
 Your record is found. | आपका रिकॉर्ड मिल गया है।
 For your security, I have sent a six digit code to the mobile number on the patient's record. | आपकी सुरक्षा के लिए, मैंने मरीज के रिकॉर्ड वाले मोबाइल नंबर पर छह अंकों का कोड भेजा है।
 You have no upcoming appointments. | आपका कोई आने वाला अपॉइंटमेंट नहीं है।
+The visits you booked stay as they are. | जो अपॉइंटमेंट बुक हो चुके हैं, वे वैसे ही रहेंगे।
+I have booked as many visits as I can on one call, so I have asked a staff member to help you with the next one. | एक कॉल पर मैं जितने अपॉइंटमेंट बुक कर सकती हूँ, उतने हो गए हैं, इसलिए अगले के लिए मैंने स्टाफ से आपकी मदद करने को कहा है।
+You have {count} visits coming up. | आपके {count} अपॉइंटमेंट आने वाले हैं।
+The first is with {doctor} on {slot} India time. | पहला {doctor} के साथ {slot} का है।
+The second is with {doctor} on {slot} India time. | दूसरा {doctor} के साथ {slot} का है।
+The third is with {doctor} on {slot} India time. | तीसरा {doctor} के साथ {slot} का है।
+The fourth is with {doctor} on {slot} India time. | चौथा {doctor} के साथ {slot} का है।
+Which one do you mean? | इनमें से कौन सा?
+I'm not sure which one. | मैं समझ नहीं पाई कि कौन सा।
+Nothing is changed. | कुछ नहीं बदला गया है।
 You have no upcoming appointment to change. | बदलने के लिए आपका कोई आने वाला अपॉइंटमेंट नहीं है।
 You have {count} more after that. | उसके बाद आपके {count} और अपॉइंटमेंट हैं।
 Your next appointment is with {doctor}, {clinic}, on {slot} India time. | आपका अगला अपॉइंटमेंट {clinic} में {doctor} के साथ {slot} भारतीय समय पर है।
 Shall I cancel your appointment with {doctor} on {slot} India time? | क्या मैं {slot} भारतीय समय पर {doctor} के साथ आपका अपॉइंटमेंट रद्द कर दूँ?
+I can't see a visit for you today. | मुझे आज आपकी कोई मुलाकात नहीं दिख रही।
+Your visit with {doctor} is on {slot} India time, and you have not checked in yet. | {doctor} के साथ आपकी मुलाकात {slot} भारतीय समय पर है, और आपने अभी तक चेक-इन नहीं किया है।
+Please check in at outpatient reception. | कृपया ओपीडी रिसेप्शन पर चेक-इन करें।
+You are checked in. | आपका चेक-इन हो गया है।
+Your token number is {number}. | आपका टोकन नंबर {number} है।
+You are next to see {doctor}. | {doctor} से मिलने की अगली बारी आपकी है।
+1 patient is ahead of you for {doctor}. | {doctor} के लिए आपसे आगे एक मरीज़ है।
+{count} patients are ahead of you for {doctor}. | {doctor} के लिए आपसे आगे {count} मरीज़ हैं।
 I could not find a visit in the last 60 days. | पिछले 60 दिनों में कोई मुलाकात नहीं मिली।
 For your visit on {slot} India time, the bill is not ready yet. | {slot} भारतीय समय की मुलाकात का बिल अभी तैयार नहीं है।
 For your visit on {slot} India time, the bill status is: {status}. | {slot} भारतीय समय की मुलाकात के बिल की स्थिति: {status}।
@@ -247,28 +269,17 @@ Please say it again, one digit at a time. | कृपया इसे फिर 
 If it is an emergency, call 112. | आपात स्थिति हो तो 112 पर कॉल करें।
 I cannot arrange this right now. | मैं अभी यह व्यवस्था नहीं कर सकती।
 {doctor} has no free time on {day}. | {doctor} के पास {day} को कोई समय खाली नहीं है।
-{doctor} is free that day. | {doctor} उस दिन उपलब्ध हैं।
 The next free time after that is {slot} India time. | उसके बाद अगला खाली समय {slot} भारतीय समय है।
 I can book that now and keep you on the waiting list for {day}. | मैं अभी यह समय बुक करके आपको {day} की प्रतीक्षा सूची में रख सकती हूँ।
 If a time opens that day, I will move your appointment and send you a text. | उस दिन कोई समय खाली होते ही मैं आपका अपॉइंटमेंट उस दिन कर दूँगी और आपको मैसेज भेज दूँगी।
+A time opened on the day you wanted, so I moved your visit there. | जिस दिन आप आना चाहते थे, उस दिन जगह मिल गई, इसलिए मैंने आपकी मुलाकात उसी दिन कर दी है।
 You are also on the waiting list for {day}. | आप {day} की प्रतीक्षा सूची में भी हैं।
 Tell me the day you would like. | बताइए आप किस दिन दिखाना चाहते हैं।
 If that day is full, I will book the nearest free time and keep you on the waiting list for your day. | अगर उस दिन जगह नहीं है, तो मैं सबसे नज़दीकी खाली समय बुक करके आपको उस दिन की प्रतीक्षा सूची में रख दूँगी।
 No problem. | कोई बात नहीं।
 
 Please keep this number. | कृपया यह नंबर संभालकर रखें।
-For your security, I asked for a text message with a six digit code to the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर मैसेज से छह अंकों का कोड भेजने का अनुरोध किया है।
-The code comes by text message to the number on the patient's record. | कोड मरीज़ के रिकॉर्ड वाले नंबर पर मैसेज से आता है।
-The patient is registered. | मरीज़ का पंजीकरण हो गया है।
-If a detail is wrong, reception can correct it. | अगर कोई जानकारी गलत है, तो रिसेप्शन उसे ठीक कर सकता है।
-If it has not come, reception can help. | अगर नहीं आया, तो रिसेप्शन मदद कर सकता है।
-Say staff and I will ask reception to take over. | स्टाफ कहिए, तो मैं रिसेप्शन से मदद माँगूँगी।
-It has six digits and is not the patient number. | उसमें छह अंक होते हैं और वह मरीज़ नंबर नहीं है।
-I find the record by mobile number, not by patient number. | मैं रिकॉर्ड मोबाइल नंबर से ढूँढती हूँ, मरीज़ नंबर से नहीं।
-I check the patient by date of birth, not by patient number. | मैं मरीज़ की जाँच जन्म तिथि से करती हूँ, मरीज़ नंबर से नहीं।
-Yes, I have found a record for this mobile number. | हाँ, इस मोबाइल नंबर का रिकॉर्ड मिल गया है।
-I only need to check it is the right patient. | मुझे बस यह देखना है कि यह सही मरीज़ है।
-I can look up the record by mobile number. | मैं मोबाइल नंबर से रिकॉर्ड देख सकती हूँ।
+For your security, I requested a six digit code for the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर छह अंकों का कोड भेजने का अनुरोध किया है।
 Do you want to check or change the time? | आप समय जानना चाहते हैं या बदलना चाहते हैं?
 Say check my appointment or reschedule. | कहें, मेरी बुकिंग बताएं, या मेरा अपॉइंटमेंट बदलना है।
 
@@ -285,6 +296,7 @@ To book, say a name or say earliest. | अपॉइंटमेंट के ल
 You can also ask for staff. | आप स्टाफ से भी बात कर सकते हैं।
 I could not find that service in the hospital directory. | अस्पताल की सूची में यह सेवा नहीं मिली।
 I have stopped that request. | मैंने वह अनुरोध रोक दिया है।
+No problem, I've stopped that. | कोई बात नहीं, मैंने इसे यहीं रोक दिया है।
 Please ask again when ready. | तैयार होने पर फिर से पूछें।
 Please ask for a new time before confirming. | पुष्टि से पहले नया समय पूछें।
 Your requests overlapped. | दो अनुरोध एक साथ आए।
@@ -300,12 +312,9 @@ I stopped speaking. | मैंने बोलना रोक दिया ह
 Please tell me what you would like to do. | कृपया बताएं कि आप क्या करना चाहते हैं।
 Do you want a new appointment or to move an existing one? | क्या आपको नया अपॉइंटमेंट चाहिए या पुराने का समय बदलना है?
 Say book or reschedule. | बुक करें या समय बदलें कहें।
-Yes. | जी हाँ।
 Yes, I am here. | जी, मैं यहाँ हूँ।
 Was the number correct? | क्या नंबर सही था?
 Was the name correct? | क्या नाम सही था?
-Was the date of birth correct? | क्या जन्म तिथि सही थी?
-I have the date of birth as {born}. | मैंने जन्म तिथि {born} लिखी है।
 I need this to check the patient record. | मरीज का रिकॉर्ड जाँचने के लिए यह जानकारी चाहिए।
 I will check availability for {day} in the morning after verification. | पहचान की पुष्टि के बाद मैं {day} की सुबह की उपलब्धता देखूँगी।
 I will check availability for {day} in the afternoon after verification. | पहचान की पुष्टि के बाद मैं {day} की दोपहर की उपलब्धता देखूँगी।
@@ -315,6 +324,9 @@ I will check afternoon availability after verification. | पहचान की
 I will check that time after verification. | पहचान की पुष्टि के बाद मैं उस समय की उपलब्धता देखूँगी।
 We can choose a doctor after verification. | पहचान की पुष्टि के बाद डॉक्टर चुन सकते हैं।
 I will check that choice after verification. | पहचान की पुष्टि के बाद मैं आपकी पसंद के अनुसार देखूँगी।
+You would see {doctor} in {department}. | {department} में {doctor} आपको देखेंगे।
+The patient already has another appointment at that time. | उस समय मरीज़ का एक और अपॉइंटमेंट पहले से है।
+Which other time would suit you? | कौन सा दूसरा समय ठीक रहेगा?
 You will see {doctor} on {slot} India time. | आप {doctor} से {slot} भारतीय समय पर मिलेंगे।
 You're welcome. | आपका स्वागत है।
 Is there anything else I can help with? | क्या मैं किसी और चीज़ में मदद कर सकती हूँ?
@@ -322,6 +334,7 @@ Say a name, first doctor, second doctor, or earliest. | नाम बताए�
 I did not catch the doctor. | मुझे डॉक्टर का नाम समझ नहीं आया।
 
 I got {count} digits. | मुझे {count} अंक सुनाई दिए।
+Please say the last digit. | कृपया आखिरी अंक बोलें।
 Please say the last {remaining} digits. | कृपया आखिरी {remaining} अंक बोलें।
 I need the name first, then the date of birth. | पहले नाम बताइए, फिर मैं जन्म तिथि पूछूँगी।
 
@@ -332,9 +345,9 @@ I need your confirmation. | मुझे आपकी पुष्टि चा�
 Sorry, I still need this to continue. | माफ़ कीजिए, आगे बढ़ने के लिए यह जानकारी अभी भी चाहिए।
 You can also say staff. | आप स्टाफ से बात करने के लिए भी कह सकते हैं।
 
-Option two is {second} and option three is {third}. | दूसरा विकल्प {second} और तीसरा विकल्प {third} है।
-Option two is {second}. | दूसरा विकल्प {second} है।
-Say yes confirm to book the first time, or choose another option. | पहले समय के लिए कहें हाँ पुष्टि करें, या दूसरा विकल्प चुनें।
+Option two is {second} and option three is {third}. | {second} और {third} का समय भी खाली है।
+Option two is {second}. | {second} का समय भी खाली है।
+Say yes confirm to book the first time, or choose another option. | पहला समय बुक कर दूँ, या कोई और ठीक रहेगा?
 
 That matches what I heard. | मैंने भी यही सुना था।
 I can help you register. | मैं पंजीकरण में मदद कर सकती हूँ।
@@ -458,16 +471,16 @@ Is it the identity check or choosing a doctor and time? | क्या आप �
 Would you prefer to type your question or speak with reception? | आप अपना सवाल लिखना चाहेंगे या रिसेप्शन से बात करना चाहेंगे?
 You can choose a doctor or ask for the earliest available time. | आप डॉक्टर चुन सकते हैं या सबसे पहले मिलने वाला समय पूछ सकते हैं।
 Which subject should I go back to? | मैं किस विषय पर वापस आऊँ?
-What mobile number should I use for the patient? | मरीज़ का मोबाइल नंबर बताइए।
-You can say it one digit at a time. | आप एक-एक अंक करके बोल सकते हैं।
-You can say it slowly, one digit at a time. | आप इसे धीरे-धीरे, एक-एक अंक करके बोल सकते हैं।
-No problem, I've stopped that. | कोई बात नहीं, मैंने इसे यहीं रोक दिया है।
 You're back with reception. | आप फिर से रिसेप्शन से बात कर रहे हैं।
 What would you like to do next? | अब आप क्या करना चाहेंगे?
 I've noted the correction for staff. | मैंने आपकी बात स्टाफ के लिए दर्ज कर दी है।
 They still need to check on you. | स्टाफ को अभी भी आपसे बात करनी होगी।
 I can answer general hospital questions while you wait. | इस बीच मैं अस्पताल से जुड़े सामान्य सवालों के जवाब दे सकती हूँ।
+To disconnect, say yes, hang up. | कॉल बंद करने के लिए कहें हाँ कॉल बंद करो।
+You can also press End call. | आप कॉल बंद करने का बटन भी दबा सकते हैं।
+Call ended. | कॉल बंद हो गई है।
 I may have misheard. | शायद मैंने ठीक से नहीं सुना।
+Do you mean payment, or do you need staff for a health concern? | आप भुगतान के बारे में पूछ रहे हैं या तबीयत के लिए स्टाफ की मदद चाहिए?
 Would you like to hear the departments or tell me what you need help with? | आप विभागों के नाम सुनना चाहेंगे या बताएँगे कि आपको किस बात में मदद चाहिए?
 Where would you like to go in the hospital? | आप अस्पताल में कहाँ जाना चाहेंगे?
 I can't confirm wheelchair availability. | व्हीलचेयर उपलब्ध है या नहीं, इसकी पुष्टि नहीं कर सकती।
@@ -513,12 +526,14 @@ What should that digit be? | वह अंक क्या होना चा�
 Please repeat the full number so I can check it with you. | कृपया पूरा नंबर दोबारा बताइए ताकि मैं आपसे उसकी पुष्टि कर सकूँ।
 Whose visit would you like to discuss first? | आप पहले किसकी मुलाकात के बारे में बात करना चाहेंगे?
 We can pause here. Say resume when you're ready to continue. | हम यहाँ रुक सकते हैं। जब आप तैयार हों तो जारी रखने को कहें।
-Is that the doctor you want to see? For registration, please say the patient's name without a title. | क्या ये वो डॉक्टर हैं जिनसे आप मिलना चाहते हैं? पंजीकरण के लिए कृपया मरीज़ का नाम बिना उपाधि के बताइए।
+Is that the doctor you want to see? For registration, please say the patient's name without a title. | क्या ये वो डॉक्टर हैं जिनसे आप मिलना चाहते हैं? पंजीकरण के लिए कृपया सिर्फ़ मरीज़ का नाम बताइए।
 Would it help to check who can come along or how to get here? | क्या आप जानना चाहेंगे कि साथ कौन आ सकता है या यहाँ कैसे पहुँचना है?
 Would you like to know what to bring or where to check in? | क्या आप जानना चाहेंगे कि क्या लाना है या चेक इन कहाँ करना है?
 Would it help to explain registration or check what documents to bring? | क्या मैं रजिस्ट्रेशन का तरीका बताऊँ या यह कि कौन से दस्तावेज़ लाने हैं?
 Would you like to continue with the appointment? | क्या आप अपॉइंटमेंट की बात आगे बढ़ाना चाहेंगे?
 Would you like me to check appointment times? | क्या मैं अपॉइंटमेंट का समय देखूँ?
+Could you tell me what's happening? | क्या आप बता सकते हैं कि क्या हो रहा है?
+If you need urgent help, please say so now. | अगर तुरंत मदद चाहिए तो अभी बताइए।
 I've stopped the booking request. | मैंने बुकिंग का अनुरोध रोक दिया है।
 For the exact street address, you can ask for staff. | पूरा पता जानने के लिए आप स्टाफ से बात कर सकते हैं।
 You can speak in English, Hindi, or a mix of both. | आप अंग्रेज़ी, हिंदी या दोनों मिलाकर बोल सकते हैं।
@@ -548,8 +563,107 @@ Would another day suit you? | क्या कोई और दिन ठीक 
 {doctor} has no free time on {day} evening. | {doctor} के पास {day} की शाम को कोई समय खाली नहीं है।
 {doctor} has no free time on {day} morning. | {doctor} के पास {day} की सुबह कोई समय खाली नहीं है।
 {doctor} has no free time on {day} afternoon. | {doctor} के पास {day} की दोपहर में कोई समय खाली नहीं है।
+What is {name}'s full name? | {name} का पूरा नाम क्या है?
 What is {name}'s last name? | {name} का सरनेम क्या है?
-I can book you with {clinic}. | मैं {clinic} में समय बुक कर सकती हूँ।
+Please say the first name and the last name together. | कृपया नाम और सरनेम दोनों एक साथ बताइए।
+Okay, for {name}. | ठीक है, {name} के लिए।
+I can book you with {clinic}. | मैं {clinic} में अपॉइंटमेंट बुक कर सकती हूँ।
+I can book that with {doctor}. | मैं {doctor} के साथ समय ले देती हूँ।
+Shall I book that for you? | क्या मैं यह समय आपके लिए बुक कर दूँ?
+Shall I book one of those for you? | क्या मैं इनमें से कोई समय आपके लिए बुक कर दूँ?
 Sure, I can help you move the visit. | ठीक है, मैं अपॉइंटमेंट बदलने में मदद करती हूँ।
 Sure, I can help you cancel the visit. | ठीक है, मैं अपॉइंटमेंट रद्द करने में मदद करती हूँ।
 Sure, I can look that up. | ठीक है, मैं देख लेती हूँ।
+Sure. | ज़रूर।
+What mobile number should they call you on? | वे आपको किस मोबाइल नंबर पर फ़ोन करें?
+Sorry, I need all ten digits. | माफ़ कीजिए, मुझे पूरे दस अंक चाहिए।
+I have passed it on to our staff. | मैंने यह बात हमारे स्टाफ़ तक पहुँचा दी है।
+I have passed it on, and our staff will call you on that number. | मैंने यह बात पहुँचा दी है। हमारा स्टाफ़ आपको इसी नंबर पर फ़ोन करेगा।
+That's fine. | कोई बात नहीं।
+I have passed on what you told me, without a number. | मैंने आपकी बात बिना नंबर के आगे पहुँचा दी है।
+If you prefer {day}, {doctor} is free then. | अगर आपको {day} ही चाहिए, तो उस दिन {doctor} खाली हैं।
+Another caller is deciding on that time. | वह समय अभी किसी और के लिए रखा गया है।
+If you prefer {day}, {doctor} is free in the afternoon. | अगर आपको {day} ही चाहिए, तो {doctor} उस दिन दोपहर में खाली हैं।
+If you prefer {day}, {doctor} is free in the morning. | अगर आपको {day} ही चाहिए, तो {doctor} उस दिन सुबह खाली हैं।
+{second} is not free. | {second} का समय खाली नहीं है।
+There is no free time then. | उस समय कोई जगह खाली नहीं है।
+And which year? | और कौन सा साल?
+There is nothing near {second} on {day}. | {day} को {second} के आसपास कोई समय खाली नहीं है।
+There is no free time then on {day}. | {day} को उस समय कोई जगह खाली नहीं है।
+The hospital's booking system did not answer, so that is not confirmed yet. | अस्पताल के बुकिंग सिस्टम से जवाब नहीं मिला, इसलिए यह अभी पक्का नहीं है।
+Shall I try again? | क्या मैं फिर से कोशिश करूँ?
+I still can't reach the hospital's booking system, so I can't say that it is booked. | अस्पताल के बुकिंग सिस्टम से अब भी संपर्क नहीं हो पा रहा, इसलिए मैं नहीं कह सकती कि यह बुक हो गया है।
+I have asked a staff member to check it with you. | मैंने स्टाफ से इसे आपके साथ जाँचने को कहा है।
+Nothing has been booked on this call yet. | इस कॉल पर अभी कुछ बुक नहीं हुआ है।
+Would you like to book a visit, or check one you already have? | क्या आप अपॉइंटमेंट बुक करना चाहेंगे, या पहले से बुक अपॉइंटमेंट देखना चाहेंगे?
+It did go through. | बुकिंग हो गई थी।
+That booking did not go through. | वह बुकिंग नहीं हो पाई।
+Shall I look for a time again? | क्या मैं फिर से समय देखूँ?
+Not yet. | अभी नहीं।
+Yes, it is booked. | हाँ, बुक हो गया है।
+I have told the staff that it is urgent. | मैंने स्टाफ को बता दिया है कि यह ज़रूरी है।
+I'm still here. | मैं यहीं हूँ।
+A staff member has been asked to join this call, and they can see what you have told me. | स्टाफ को इस कॉल पर आने के लिए कहा गया है, और आपने जो बताया है वह उन्हें दिख रहा है।
+There is already a visit booked with {doctor} on {slot} India time. | {doctor} के साथ {slot} का अपॉइंटमेंट पहले से बुक है।
+Sorry, we spoke at the same time. | माफ़ कीजिए, हम दोनों एक साथ बोल पड़े।
+What would you like to do? | बताइए, आप क्या करना चाहेंगे?
+I can't find a Dr {name} here. | इस नाम के डॉक्टर यहाँ नहीं हैं।
+What is the problem, or which department do you need? | क्या तकलीफ़ है, या किस विभाग में दिखाना है?
+Would you like to book with them? | क्या मैं उनसे समय ले दूँ?
+Sorry, I am getting a lot at once. | माफ़ कीजिए, एक साथ बहुत सारी बातें आ रही हैं।
+Please say that again, one request at a time. | कृपया एक-एक करके फिर से बताइए।
+Please confirm the offered time separately to book. | बुक करने के लिए कृपया बताए गए समय के लिए अलग से हाँ कहिए।
+Please repeat your request. | कृपया अपनी बात फिर से बताइए।
+Is that the doctor you want to see? | क्या आप इन्हीं डॉक्टर को दिखाना चाहते हैं?
+For registration, please say the patient's name without a title. | रजिस्ट्रेशन के लिए मरीज़ का नाम बताइए, आगे डॉक्टर या श्री लगाए बिना।
+Which doctor would you like? | आप किस डॉक्टर को दिखाना चाहेंगे?
+I have cleared the offer. | मैंने वह समय छोड़ दिया है।
+Staff have not recorded that status yet. | स्टाफ ने अभी यह जानकारी दर्ज नहीं की है।
+Your previous offer is still available. | पहले बताया गया समय अब भी खाली है।
+I have asked hospital staff to join this call. | मैंने अस्पताल के स्टाफ से इस कॉल पर आने को कहा है।
+If you need urgent help, hang up and dial 112 now. | अगर तुरंत मदद चाहिए, तो फोन रखकर अभी 112 पर कॉल करें।
+If this is an emergency, hang up and dial 112 now. | अगर यह इमरजेंसी है, तो फोन रखकर अभी 112 पर कॉल करें।
+The visit I just booked is for {name}. | अभी जो अपॉइंटमेंट बुक हुआ, वह {name} के लिए है।
+And who is the patient to you? | और मरीज़ आपके कौन हैं?
+Because this is for somebody else, I sent a six digit code to the mobile number on the patient's record. | यह किसी और के लिए है, इसलिए मैंने मरीज़ के दर्ज मोबाइल नंबर पर छह अंकों का कोड भेजा है।
+A parent or guardian has to book a visit for a child, so a member of staff will help with this. | बच्चे का अपॉइंटमेंट माता-पिता या अभिभावक ही बुक कर सकते हैं, इसलिए इसमें स्टाफ आपकी मदद करेगा।
+It tells me whether I can book for them. | इससे पता चलता है कि मैं उनके लिए बुक कर सकती हूँ या नहीं।
+If you would rather not say, the patient can give you a code instead. | न बताना चाहें, तो मरीज़ आपको कोड दे सकते हैं।
+That time cannot be booked for this patient. | इस मरीज़ के लिए वह समय बुक नहीं हो सकता।
+Is this one for the same patient? | क्या यह भी उन्हीं मरीज़ के लिए है?
+If the mobile number is the same as before, just say same number. | अगर मोबाइल नंबर पहले वाला ही है, तो बस कहिए, वही नंबर।
+{name} will see {doctor} on {slot} India time. | {name} का अपॉइंटमेंट {doctor} के साथ {slot} भारतीय समय पर है।
+Is this about {name} or {other}? | यह किनके बारे में है, {name} या {other}?
+The earlier visit is booked. | पहले वाला अपॉइंटमेंट बुक हो चुका है।
+The next one is not booked yet. | अगला अपॉइंटमेंट अभी बुक नहीं हुआ है।
+I'm still here. I've requested staff, but nobody has joined the call yet. | मैं अभी भी लाइन पर हूँ। मैंने स्टाफ को बुलाया है, अभी तक कोई कॉल पर नहीं जुड़ा है।
+You don't have to share those details. I won't continue that check. Your staff request is still open. | आपको ये जानकारी देने की ज़रूरत नहीं है। मैं वह जाँच आगे नहीं बढ़ाऊँगी। स्टाफ के लिए आपका अनुरोध अभी खुला है।
+A staff member has accepted your request. I'm still waiting for the call connection. | स्टाफ के एक सदस्य ने आपका अनुरोध स्वीकार किया है। अभी कॉल जुड़ने का इंतज़ार है।
+Your request is marked urgent. Nobody has joined yet. If it is an emergency, call 112. | आपका अनुरोध ज़रूरी के तौर पर दर्ज है। अभी कोई कॉल पर नहीं जुड़ा है। आपात स्थिति में 112 पर कॉल करें।
+This is an offer only. I haven't booked that time. | अभी मैंने केवल समय बताया है। मैंने वह समय बुक नहीं किया है।
+I couldn't verify the current appointment details. Say staff to speak with reception. | मैं अभी मुलाकात की जानकारी की पुष्टि नहीं कर सकती। रिसेप्शन से बात करने के लिए स्टाफ कहें।
+Take your time. I haven't booked anything. Availability may change. | आप आराम से सोच लीजिए। अभी मैंने कुछ बुक नहीं किया है। समय की उपलब्धता बदल सकती है।
+I won't book that time. Would you like to leave it there? | मैं वह समय बुक नहीं करूँगी। क्या अभी यहीं रुकें?
+Which department or service do you mean? | आप किस विभाग या सेवा की बात कर रहे हैं?
+I did not hear a clear answer. | मैंने साफ़ जवाब नहीं सुना।
+If someone needs urgent help, say emergency. | अगर किसी को तुरंत मदद चाहिए, तो इमरजेंसी कहिए।
+Thank you for calling. | कॉल करने के लिए धन्यवाद।
+Take care. | अपना ध्यान रखिए।
+I could not find a patient record with that number. | इस नंबर पर कोई मरीज रिकॉर्ड नहीं मिला।
+I found {name}'s record. | {name} का रिकॉर्ड मिल गया।
+{doctor} is free that day. | {doctor} उस दिन उपलब्ध हैं।
+For your security, I asked for a text message with a six digit code to the mobile number on the patient's record. | सुरक्षा के लिए मैंने मरीज के दर्ज मोबाइल नंबर पर मैसेज से छह अंकों का कोड भेजने का अनुरोध किया है।
+The code comes by text message to the number on the patient's record. | कोड मरीज़ के रिकॉर्ड वाले नंबर पर मैसेज से आता है।
+The patient is registered. | मरीज़ का पंजीकरण हो गया है।
+If a detail is wrong, reception can correct it. | अगर कोई जानकारी गलत है, तो रिसेप्शन उसे ठीक कर सकता है।
+If it has not come, reception can help. | अगर नहीं आया, तो रिसेप्शन मदद कर सकता है।
+Say staff and I will ask reception to take over. | स्टाफ कहिए, तो मैं रिसेप्शन से मदद माँगूँगी।
+It has six digits and is not the patient number. | उसमें छह अंक होते हैं और वह मरीज़ नंबर नहीं है।
+I find the record by mobile number, not by patient number. | मैं रिकॉर्ड मोबाइल नंबर से ढूँढती हूँ, मरीज़ नंबर से नहीं।
+I check the patient by date of birth, not by patient number. | मैं मरीज़ की जाँच जन्म तिथि से करती हूँ, मरीज़ नंबर से नहीं।
+Yes, I have found a record for this mobile number. | हाँ, इस मोबाइल नंबर का रिकॉर्ड मिल गया है।
+I only need to check it is the right patient. | मुझे बस यह देखना है कि यह सही मरीज़ है।
+I can look up the record by mobile number. | मैं मोबाइल नंबर से रिकॉर्ड देख सकती हूँ।
+Yes. | जी हाँ।
+Was the date of birth correct? | क्या जन्म तिथि सही थी?
+I have the date of birth as {born}. | मैंने जन्म तिथि {born} लिखी है।

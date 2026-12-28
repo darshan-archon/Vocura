@@ -37,6 +37,7 @@ class SharedTimesTests(ReceptionApiCase):
             self.call = calls[clinic] = uuid4()
             self.db.execute("""INSERT INTO calls(id,clinic,offered,slot_choices,offer_expires_at)
                 VALUES (%s,%s,%s,ARRAY[%s::timestamp],now()+interval '3 minutes')""", (self.call, clinic, time, time))
+            self.assertIn("Say yes confirm to book", self.turn("repeat that"))     # a time nobody read out cannot be agreed to
             self.assertIn(said + " appointment is confirmed", self.turn("yes confirm"))
         self.assertEqual(self.db.execute("SELECT clinic,starts FROM bookings WHERE call_id=ANY(%s) ORDER BY clinic",
                                          (list(calls.values()),)).fetchall(), [("eye", time), ("general", time)])

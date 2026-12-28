@@ -104,10 +104,8 @@ def needs_a_person(text):
 
 def review_only(text):
     words = surface(text)
-    if CONTACT.fullmatch(words) or UNHELPED.fullmatch(words) or UNSURE.fullmatch(words):
+    if CONTACT.fullmatch(words):
         return "Caller requested staff"
-    if CARE_QUESTION.fullmatch(words):
-        return "Clinical question for staff"
     if COUGH_ONLY.fullmatch(words) or DENIED_ONLY.fullmatch(words) or UNCLEAR_DENIAL.fullmatch(words):
         return "Clinical question for staff"
     return None
@@ -215,5 +213,27 @@ def mixed_urgent(text):
         return False
     # Strip only the explicitly negated cue. Remaining clauses still count.
     words = DENIAL.sub(" ", words)
+    # A denial ends the matter only if nothing after it takes it back: "नहीं था, अब है" is chest pain now (DENIED).
     words = re.sub(rf"{CHEST}(?: {IN})? {PAIN}{DENIED}", " ", words)
     return bool(MIXED_URGENT.search(words))
+
+
+# Strong script evidence or an explicit request. Do not infer a language
+# from a name, accent, two-letter fragment, or code-switched Hindi.
+OTHER_LANGUAGE=re.compile(
+    r"(?:(?:please|can you|could you|can we|i want to|do you) )*(?:speak|talk|switch|continue|understand|use)"
+    r"(?: in| to)? (?:telugu|tamil|kannada|bengali|malayalam|marathi|gujarati|punjabi|urdu|spanish|french|german|arabic|chinese)(?: please)?"
+    r"|(?:telugu|tamil|kannada|marathi|malayalam|bengali) (?:mein|me) (?:bolo|baat karo)"
+    r"|(?:तमिल|तेलुगु|मराठी|कन्नड़|बंगाली) में (?:बात करें|बोलो|बोलिए)")
+
+
+def unsupported_language(text):
+    raw=surface(text)
+    if OTHER_LANGUAGE.fullmatch(raw):
+        return True
+    letters=[c for c in raw if c.isalpha()]
+    if len(letters)<6 or len(raw.split())<2:
+        return False
+    foreign=sum(1 for c in letters if not ("a"<=c<="z" or "\u0900"<=c<="\u097f"
+                or "LATIN" in unicodedata.name(c,"")))
+    return foreign>=6 and foreign/len(letters)>.75

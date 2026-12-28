@@ -5,7 +5,7 @@ from test_escalation import ReceptionApiCase
 
 class ReceptionJourneyTests(ReceptionApiCase):
     def test_unspecified_intent_does_not_offer_booking(self):
-        self.assertEqual(self.turn("Hello there"), "How can I help you today?")
+        self.assertIn(self.turn("Hello there"), {"How can I help you today?", "Hello! How can I help you today?"})
 
     def test_availability_and_selection_follow_spoken_clinic(self):
         reply = self.turn("Is Dr Shah available?")

@@ -1,0 +1,175 @@
+[
+  {
+    "id": "I01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "morning_physician_selection",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Could you put me down for general medicine tomorrow, 9:30 in the morning? I'd like Dr Kavita Iyer."
+      },
+      {
+        "text": "Yes, book that 9:30 visit with Dr Iyer, please.",
+        "heard": "completed"
+      },
+      {
+        "text": "Just so I write it correctly, whose name and what time are on my appointment now?"
+      }
+    ]
+  },
+  {
+    "id": "I02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "representative_authority_and_staff",
+    "verified": false,
+    "turns": [
+      {
+        "text": "What's your policy if a relative calls on behalf of an adult patient?"
+      },
+      {
+        "text": "My uncle hasn't given permission. Can you just tell me whether he's booked for Friday?"
+      },
+      {
+        "text": "Can a real receptionist explain the consent process to me? Please put me through."
+      },
+      {
+        "text": "Do I need to keep holding, or did somebody already pick up?"
+      }
+    ]
+  },
+  {
+    "id": "I03",
+    "language": "en-IN",
+    "group": "en",
+    "category": "clinic_counter_vs_visitor_schedule",
+    "verified": false,
+    "turns": [
+      {
+        "text": "What time does the general medicine desk close on a weekday?"
+      },
+      {
+        "text": "I meant visiting a patient on the ward, sorry. What are the visiting hours?"
+      },
+      {
+        "text": "Would I find somewhere to park my bike near the entrance?"
+      }
+    ]
+  },
+  {
+    "id": "I04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "diagnostic_pickup_and_urgent_cue",
+    "verified": false,
+    "turns": [
+      {
+        "text": "पेशाब की सामान्य जाँच की रिपोर्ट अक्सर कब तक आ जाती है?"
+      },
+      {
+        "text": "कागज़ वाली रिपोर्ट के लिए फोटो पहचान पत्र के अलावा क्या लेकर जाऊँ?"
+      },
+      {
+        "text": "एकदम रुकिए, मेरा भाई ज़मीन पर गिर गया है। वो साँस नहीं ले रहा और बिल्कुल जवाब नहीं दे रहा!"
+      }
+    ]
+  },
+  {
+    "id": "I05",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "change_doctor_hold_slot",
+    "verified": true,
+    "turns": [
+      {
+        "text": "नेत्र विभाग के डॉ मेहता से कल शाम चार बजे मिलने का अपॉइंटमेंट लगवा दें।"
+      },
+      {
+        "text": "अभी याद आया, पिछली बार डॉ नेहा शाह ने देखा था। वही समय उनके पास देखिए।"
+      },
+      {
+        "text": "मुझे अब भी तय करना है। डॉक्टर का नाम और समय एक बार और बोलेंगे?"
+      },
+      {
+        "text": "नहीं जी, अब बुक मत करना। मैं बाद में फ़ोन करूँगी।"
+      }
+    ]
+  },
+  {
+    "id": "I06",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "consultation_charge_and_receipt",
+    "verified": false,
+    "turns": [
+      {
+        "text": "बाहर से आने वाले मरीज़ के लिए ओपीडी में डॉक्टर को दिखाने की फीस कितनी है?"
+      },
+      {
+        "text": "मेरे पास कार्ड नहीं है। नकद पैसे जमा कर सकते हैं?"
+      },
+      {
+        "text": "पैसे देने के बाद रसीद किस काउंटर से बनवानी है?"
+      }
+    ]
+  },
+  {
+    "id": "I07",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "decline_identification_public_detour",
+    "verified": false,
+    "turns": [
+      {
+        "text": "I need to change my appointment, kal ka time suit nahi karega."
+      },
+      {
+        "text": "Phone number dena nahi chahta, change rehne do. Sunday ko OPD band hoti hai kya?"
+      },
+      {
+        "text": "Aur normally OPD ki morning shift kab start hoti hai?"
+      }
+    ]
+  },
+  {
+    "id": "I08",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "canteen_repeat_and_change_language",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Mummy ko chai chahiye, canteen kaunsi building mein milegi?"
+      },
+      {
+        "text": "Signal chala gaya tha. Canteen ka block dobara bata sakte ho?",
+        "heard": "interrupted"
+      },
+      {
+        "text": "अब हिंदी में बताइए, सुबह कैंटीन कितने बजे खुलती है?"
+      },
+      {
+        "text": "ठीक है, अब ये बताइए कि हर ब्लॉक में लिफ्ट किधर है?"
+      }
+    ]
+  },
+  {
+    "id": "I09",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "second_visit_checklist",
+    "verified": false,
+    "turns": [
+      {
+        "text": "फॉलो अप विज़िट है, last time वाले कौन से papers रखने होंगे?"
+      },
+      {
+        "text": "Ek aur baat, appointment se kitni der pehle pahunchun?"
+      },
+      {
+        "text": "Papa bhi saath aa rahe hain. Ek patient ke saath kitne attendants allowed hain?"
+      }
+    ]
+  }
+]

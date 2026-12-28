@@ -1,11 +1,19 @@
+import json
 import os
+import threading
 import unittest
-from datetime import date, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import psycopg
 from fastapi.testclient import TestClient
+
+import sms
 
 KEY = "test-integration-key"
 
@@ -64,6 +72,16 @@ class SeedTests(HospitalCase):
 
 
 class AccessTests(HospitalCase):
+    def test_local_sms_skip_cannot_be_enabled_with_an_external_source(self):
+        from unittest.mock import patch
+        from app import demo_verification
+        with patch.dict(os.environ,VOCURA_ENV="development",VOCURA_DEMO_NO_SMS="1",
+                        HOSPITAL_SOURCE="",HOSPITAL_SOURCE_URL="",SMS_GATEWAY_URL=""):
+            self.assertTrue(demo_verification()["synthetic"])
+            for field in ("HOSPITAL_SOURCE","HOSPITAL_SOURCE_URL","SMS_GATEWAY_URL","VOCURA_ENV","VOCURA_DEMO_NO_SMS"):
+                with patch.dict(os.environ,{field:"disabled"}):
+                    self.assertFalse(demo_verification()["synthetic"])
+
     def test_a_key_is_required(self):
         self.assertEqual(self.client.get("/api/v1/doctors", headers={"Authorization": ""}).status_code, 401)
         self.assertEqual(self.client.get("/api/v1/doctors", headers={"Authorization": "Bearer wrong"}).json(),
@@ -80,6 +98,28 @@ class AccessTests(HospitalCase):
 
 
 class PatientTests(HospitalCase):
+    def test_a_taken_number_and_a_free_one_answer_alike(self):
+        taken, free = "98" + str(uuid4().int)[:8], "97" + str(uuid4().int)[:8]
+        self.client.post("/api/v1/patients", json={"full_name": "Alike Test", "date_of_birth": "1985-04-02", "phone": taken})
+        heard = {}
+        for phone in (taken, free):
+            answers = [self.client.post("/api/v1/patients/identify", json={"phone": phone, "date_of_birth": f"1990-05-0{day}"})
+                       for day in (1, 2, 3, 4)]
+            heard[phone] = [(a.status_code, a.json()) for a in answers]
+        self.assertEqual(heard[taken], heard[free])
+        self.assertEqual([status for status, _ in heard[free]], [200, 200, 200, 429])
+        # locked: not even the right date is answered now
+        self.assertEqual(self.client.post("/api/v1/patients/identify", json={"phone": taken, "date_of_birth": "1985-04-02"}).status_code, 429)
+        self.assertNotIn(free, str(self.db.execute("SELECT phone FROM phone_failures").fetchall()))
+
+    def test_identify_counts_parallel_guesses_one_by_one(self):
+        from concurrent.futures import ThreadPoolExecutor
+        phone = "97" + str(uuid4().int)[:8]
+        with ThreadPoolExecutor(8) as pool:
+            codes = list(pool.map(lambda day: self.client.post("/api/v1/patients/identify", json={
+                "phone": phone, "date_of_birth": f"1990-05-{day:02}"}).status_code, range(1, 13)))
+        self.assertEqual(sorted(codes), [200] * 3 + [429] * 9)
+
     def test_lookup_shows_first_names_only(self):
         phone = self.db.execute("SELECT phone FROM patients GROUP BY phone HAVING count(*)>1 LIMIT 1").fetchone()[0]
         found = self.client.get("/api/v1/patients/lookup", params={"phone": "+91 " + phone}).json()["patients"]
@@ -95,6 +135,20 @@ class PatientTests(HospitalCase):
             self.assertFalse(self.client.post(url, json={"date_of_birth": "1991-03-12"}).json()["verified"])
         locked = self.client.post(url, json={"date_of_birth": "1990-03-12"})
         self.assertEqual((locked.status_code, locked.json()["error"]), (429, "locked"))
+
+    def test_ten_wrong_dates_in_a_day_lock_until_the_day_passes(self):
+        patient, _ = self.patient()
+        url = f"/api/v1/patients/{patient}/verify"
+        right, wrong = {"date_of_birth": "1990-03-12"}, {"date_of_birth": "1991-03-12"}
+        self.db.execute("""INSERT INTO verification_failures(patient_id, at)
+            SELECT %s, now()-interval '2 hours' FROM generate_series(1, 9)""", (patient,))
+        self.assertTrue(self.client.post(url, json=right).json()["verified"])
+        self.assertEqual(self.client.post(url, json=wrong).json(), {"verified": False, "attempts_left": 0})
+        locked = self.client.post(url, json=right)  # the right answer earlier did not reset the count
+        self.assertEqual((locked.status_code, locked.json()["error"]), (429, "locked"))
+        self.assertIn(locked.json()["retry_after_minutes"], range(1310, 1321))
+        self.db.execute("UPDATE verification_failures SET at=at-interval '23 hours' WHERE patient_id=%s", (patient,))
+        self.assertTrue(self.client.post(url, json=right).json()["verified"])
 
     def test_simultaneous_first_visits_get_one_patient_number(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -120,6 +174,13 @@ class PatientTests(HospitalCase):
         again, _ = self.patient(phone)
         self.assertEqual(again, patient)
 
+    def test_one_number_registers_only_a_few_patients_a_day_by_voice(self):
+        phone = "97" + str(uuid4().int)[:8]
+        codes = [self.client.post("/api/v1/patients", json={"full_name": f"Person {letter}", "date_of_birth": "1985-04-02", "phone": phone})
+                 for letter in "abcdef"]
+        self.assertEqual([c.status_code for c in codes], [201] * 5 + [429])
+        self.assertEqual(codes[-1].json()["error"], "too_many_registrations")
+
     def test_bad_phone_and_future_birth_date_are_refused(self):
         for body in ({"full_name": "A B", "date_of_birth": "1990-01-01", "phone": "12345"},
                      {"full_name": "A B", "date_of_birth": str(date.today() + timedelta(days=3)), "phone": "9876500000"}):
@@ -127,6 +188,23 @@ class PatientTests(HospitalCase):
 
 
 class AppointmentTests(HospitalCase):
+    def test_future_slot_id_cannot_bypass_window(self):
+        patient, _ = self.patient()
+        before = self.open_slot()["id"]
+        appointment = self.book(before,patient).json()["id"]
+        far = self.open_slot()["id"]
+        self.db.execute("UPDATE slots SET starts=starts+interval '1 year' WHERE id=%s", (far,))
+        try:
+            rejected = self.book(far,patient)
+            moved = self.client.post(f"/api/v1/appointments/{appointment}/reschedule",
+                headers={"Idempotency-Key":str(uuid4())}, json={"slot_id":far,"expected_slot":before})
+            for result in (rejected,moved):
+                self.assertEqual(result.status_code,409)
+                self.assertIn("outside_booking_window",result.text)
+            self.assertEqual(self.db.execute("SELECT slot_id FROM appointments WHERE id=%s",(appointment,)).fetchone()[0],before)
+        finally:
+            self.db.execute("UPDATE slots SET starts=starts-interval '1 year' WHERE id=%s", (far,))
+
     def test_booking_takes_the_slot_records_a_change_and_texts_the_patient(self):
         patient, _ = self.patient()
         slot = self.open_slot()
@@ -205,12 +283,39 @@ class AppointmentTests(HospitalCase):
         kinds = [k for (k,) in self.db.execute("SELECT kind FROM messages WHERE patient_id=%s ORDER BY id", (patient,))]
         self.assertEqual(kinds, ["registration", "confirmation", "rescheduled", "cancelled"])
 
+    def test_only_children_see_the_childrens_doctor(self):
+        adults, visits = self.db.execute("""SELECT count(*) FILTER (WHERE p.date_of_birth < current_date - interval '16 years 1 month'), count(*)
+            FROM appointments a JOIN patients p ON p.id=a.patient_id JOIN slots s ON s.id=a.slot_id
+            JOIN doctors x ON x.id=s.doctor_id JOIN departments d ON d.id=x.department_id
+            WHERE d.code='child' AND a.source='front desk'""").fetchone()
+        self.assertEqual(adults, 0)
+        self.assertGreater(visits, 50)
+
     def test_bill_and_lab_status_for_a_past_visit(self):
         visit = self.db.execute("""SELECT a.patient_id FROM appointments a JOIN lab_orders l ON l.appointment_id=a.id
             JOIN bills b ON b.appointment_id=a.id JOIN slots s ON s.id=a.slot_id
             WHERE s.starts > now() - interval '50 days' LIMIT 1""").fetchone()[0]
         recent = self.client.get(f"/api/v1/patients/{visit}/visits").json()
         self.assertTrue(any(v["lab"] and v["bill"] for v in recent))
+
+    def test_place_in_the_queue_counts_only_who_is_waiting_for_the_same_doctor(self):
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        doctor, other = [i for (i,) in self.db.execute("SELECT id FROM doctors ORDER BY id LIMIT 2")]
+        self.db.execute("UPDATE appointments a SET status='completed' FROM slots s WHERE s.id=a.slot_id AND a.status='arrived'")
+        made = []
+        for who, status, token in ((doctor, "arrived", 901), (doctor, "completed", 902), (other, "arrived", 903), (doctor, "arrived", 904),
+                                   (doctor, "arrived", 905), (doctor, "booked", None)):
+            patient = self.patient()[0]
+            slot = self.db.execute("INSERT INTO slots(doctor_id,starts,status) VALUES (%s,%s,'booked') RETURNING id",
+                                   (who, datetime.combine(today, datetime.min.time()) + timedelta(minutes=1 + len(made)))).fetchone()[0]
+            self.db.execute("INSERT INTO appointments(slot_id,patient_id,visit_type,status,source,token) VALUES (%s,%s,'new',%s,'front desk',%s)",
+                            (slot, patient, status, token))
+            made.append(patient)
+        ask = lambda patient: self.client.get(f"/api/v1/patients/{patient}/queue").json()
+        self.assertEqual([ask(p)[0]["ahead"] for p in (made[0], made[3], made[4], made[5])], [0, 1, 2, None])
+        self.assertEqual(ask(made[4])[0]["appointment"]["token"], 905)
+        self.assertEqual(ask(made[1]), [])          # already seen
+        self.assertEqual(ask(self.patient()[0]), [])
 
     def test_a_verification_code_goes_out_as_sms(self):
         patient, _ = self.patient()
@@ -219,6 +324,27 @@ class AppointmentTests(HospitalCase):
         self.assertEqual(sent.status_code, 201)
         self.assertEqual(self.db.execute("SELECT kind FROM messages WHERE patient_id=%s ORDER BY id DESC", (patient,)).fetchone()[0],
                          "verification")
+
+    def test_codes_are_limited_to_five_an_hour_and_twelve_a_day(self):
+        patient, _ = self.patient()
+        def code(kind="verification"):
+            return self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": kind, "body": "Code 1234."})
+        def age(hours):
+            self.db.execute("UPDATE messages SET created_at=created_at-%s*interval '1 hour' WHERE patient_id=%s", (hours, patient))
+        with ThreadPoolExecutor(8) as pool:
+            answers = list(pool.map(lambda _: code().status_code, range(8)))
+        self.assertEqual(sorted(answers), [201] * 5 + [429] * 3)
+        self.assertEqual(code().json(), {"error": "too_many_codes"})
+        self.assertEqual(code("reminder").status_code, 201)
+        age(2)
+        self.assertEqual([code().status_code for _ in range(5)], [201] * 5)
+        age(2)
+        self.assertEqual([code().status_code for _ in range(3)], [201, 201, 429])
+        age(21)
+        self.assertEqual(code().status_code, 201)
+
+    def test_the_server_keeps_no_access_log_of_phone_numbers(self):
+        self.assertIn('"--no-access-log"', (Path(__file__).parent / "Dockerfile").read_text())
 
     def test_an_approved_reminder_is_sent_once_however_often_it_is_retried(self):
         patient, _ = self.patient()
@@ -353,6 +479,14 @@ class FrontOfficeReadTests(HospitalCase):
         self.assertEqual(record["messages"][0]["kind"], "registration")
         self.assertNotIn("date_of_birth", record)
 
+    def test_names_for_a_list_come_in_one_answer_with_nothing_else(self):
+        first, second = self.patient()[0], self.patient()[0]
+        found = self.client.get("/api/v1/patients/names", params={"ids": f"{second},{first},999999999"}).json()
+        self.assertEqual([p["id"] for p in found], sorted([first, second]))
+        self.assertEqual(set(found[0]), {"id", "name", "mrn"})
+        for wrong in ("", "1;2", "abc", ",".join(["1"] * 501)):
+            self.assertEqual(self.client.get("/api/v1/patients/names", params={"ids": wrong}).status_code, 422, wrong[:9])
+
     def test_staff_screens_see_that_a_code_was_sent_but_never_the_code(self):
         patient, _ = self.patient()
         self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": "verification", "body": "Your code is 482913."})
@@ -392,3 +526,141 @@ class MessageDeliveryTests(HospitalCase):
         self.assertEqual(late.json()["status"], "unchanged")
         self.assertEqual(self.client.get(f"/api/v1/messages/{message}").json()["status"], "delivered")
         self.assertEqual(self.client.get("/api/v1/messages/999999999").status_code, 404)
+
+
+class TextSendingTests(HospitalCase):
+    """Texts reach an SMS company only when one is set up; each is sent once, and never a day late (sms.py)."""
+
+    def setUp(self):
+        super().setUp()
+        from app import connect
+        self.connect = connect
+        self.got, self.answers = [], []
+        test = self
+
+        class Company(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                test.got.append((self.headers["Authorization"], json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                code, body = test.answers.pop(0) if test.answers else (200, b"{}")
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Company)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.enterContext(patch.dict(os.environ, SMS_GATEWAY_URL=f"http://127.0.0.1:{server.server_port}/send", SMS_GATEWAY_TOKEN="company-key"))
+        with self.connect() as db:
+            db.execute("UPDATE messages SET handed_over_at=now()")      # texts of the other tests
+
+    def text(self, kind="reminder", body="Reminder text"):
+        patient, _ = self.patient()
+        with self.connect() as db:
+            db.execute("UPDATE messages SET handed_over_at=now()")
+        return self.client.post("/api/v1/messages", headers={"Idempotency-Key": uuid4().hex},
+                                json={"patient_id": patient, "kind": kind, "body": body}).json()["message_id"]
+
+    def status(self, message):
+        return self.client.get(f"/api/v1/messages/{message}").json()["status"]
+
+    def test_taken_once_then_delivered(self):
+        message = self.text(body="कल सुबह 10 बजे")
+        self.assertEqual(sms.send_due(self.connect), 1)
+        self.assertEqual(sms.send_due(self.connect), 0)
+        key, sent = self.got[0]
+        self.assertEqual((key, sent["id"], sent["text"]), ("Bearer company-key", message, "कल सुबह 10 बजे"))
+        self.assertRegex(sent["to"], r"^\+91\d{10}$")
+        self.assertEqual(self.status(message), "queued")
+        self.client.post(f"/api/v1/messages/{message}/delivery", json={"status": "delivered"})
+        self.assertEqual(self.status(message), "delivered")
+
+    def test_no_answer_is_tried_again_and_a_refusal_is_final(self):
+        message = self.text()
+        self.answers = [(503, b""), (200, b'{"status": "delivered"}')]
+        self.assertEqual(sms.send_due(self.connect), 0)
+        self.assertEqual(sms.send_due(self.connect), 0)          # not at once
+        with self.connect() as db:
+            db.execute("UPDATE messages SET next_try=now() WHERE id=%s", (message,))
+        self.assertEqual(sms.send_due(self.connect), 1)
+        self.assertEqual(self.status(message), "delivered")
+        refused = self.text()
+        self.answers = [(422, b"")]
+        sms.send_due(self.connect)
+        self.assertEqual(self.status(refused), "failed")
+
+    def test_old_texts_are_not_sent_late(self):
+        message = self.text()
+        with self.connect() as db:
+            db.execute("UPDATE messages SET created_at=now()-interval '2 days' WHERE id=%s", (message,))
+        self.assertEqual(sms.send_due(self.connect), 0)
+        self.assertEqual(self.got, [])
+
+    def fast(self, **settings):
+        """The stand-in company answers as Fast2SMS, and one patient's number is on the list."""
+        self.enterContext(patch.object(sms, "FAST2SMS", os.environ["SMS_GATEWAY_URL"]))
+        patient, _ = self.patient()
+        with self.connect() as db:
+            phone = db.execute("SELECT phone FROM patients WHERE id=%s", (patient,)).fetchone()[0]
+            db.execute("UPDATE messages SET handed_over_at=now()-interval '2 days'")
+        self.enterContext(patch.dict(os.environ, SMS_GATEWAY_URL="", FAST2SMS_KEY="fast-key", FAST2SMS_NUMBERS="+91 " + phone, **settings))
+        return patient, phone
+
+    def booked(self, patient):
+        self.times = getattr(self, "times", set())
+        slot = next(s for s in self.client.get("/api/v1/slots").json()["slots"] if s["starts"] not in self.times)
+        self.times.add(slot["starts"])
+        made = self.client.post("/api/v1/appointments", headers={"Idempotency-Key": uuid4().hex},
+                                json={"slot_id": slot["id"], "patient_id": patient})
+        self.assertEqual(made.status_code, 201, made.text)
+        return made.json()
+
+    def test_fast2sms_sends_one_short_booking_text_to_a_listed_number_only(self):
+        patient, phone = self.fast()
+        self.answers = [(200, b'{"return": true, "request_id": "x", "message": ["SMS sent successfully."]}')]
+        visit = self.booked(patient)
+        stranger, _ = self.patient()
+        self.booked(stranger)
+        self.client.post("/api/v1/messages", json={"patient_id": patient, "kind": "verification", "body": "Your code is 123456"})
+        self.assertEqual(sms.send_due(self.connect), 1)
+        self.assertEqual(sms.send_due(self.connect), 0)
+        (key, sent), = self.got
+        self.assertEqual((key, sent["route"], sent["numbers"]), ("fast-key", "q", phone))
+        self.assertIn(visit["reference"], sent["message"])
+        self.assertIn("confirmed", sent["message"])
+        self.assertTrue(sent["message"].isascii() and len(sent["message"]) <= 160, sent["message"])
+
+    def test_fast2sms_keeps_to_the_days_number_and_a_refusal_is_not_paid_for_twice(self):
+        patient, _ = self.fast(FAST2SMS_DAILY="2")
+        self.answers = [(400, b'{"return": false, "status_code": 999, "message": "private words"}'), (200, b'{"return": true}')]
+        for _ in range(3):
+            self.booked(patient)
+        with self.assertLogs(level="WARNING") as logs:
+            self.assertEqual(sms.send_due(self.connect), 1)
+        self.assertIn("999", logs.output[0])
+        self.assertNotIn("private", str(logs.output))
+        self.assertEqual(len(self.got), 2)
+        with self.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM messages WHERE status='failed' AND patient_id=%s", (patient,)).fetchone()[0], 1)
+
+    def test_fast2sms_leaves_the_demo_without_codes_as_it_is(self):
+        self.fast()
+        with patch.dict(os.environ, VOCURA_ENV="development", VOCURA_DEMO_NO_SMS="1"):
+            self.assertEqual(self.client.get("/api/v1/demo-verification").json(), {"synthetic": True})
+        with patch.dict(os.environ, FAST2SMS_NUMBERS=""):
+            self.assertFalse(sms.ready())
+
+    def test_short_texts_fit_one_sms_in_both_languages(self):
+        visit = {"starts": datetime(2026, 12, 30, 10, 30), "doctor": "Dr Venkataraman Subramanian-Iyer", "room": "Block B 204", "reference": "APT-1234567"}
+        for language in "en", "hi":
+            for kind in "confirmation", "rescheduled", "waitlist", "cancelled":
+                said = sms.short("Nivara Hospital", kind, {**visit, "language": language})
+                self.assertTrue(said.isascii() and said.endswith("Ref APT-1234567.") and "Wed 30 Dec, 10:30 AM" in said, said)
+
+    def test_an_open_line_is_refused(self):
+        with patch.dict(os.environ, SMS_GATEWAY_URL="http://sms.example.com/send"), self.assertRaises(SystemExit):
+            sms.check()

@@ -1,5 +1,7 @@
 # Handoff and supervision implementation report
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Branch `integrate/pro-iron-consolidation` builds on `7f2afcc` and retains the hospital guide in `79ff182`. Both commits were reviewed before implementation.
 
 | Change | Behavior |

@@ -10,9 +10,40 @@ class ModelMemoryTests(ReceptionApiCase):
         got = model_memory.ask(self.db, purpose, text, model)
         return got, model.call_count, model_memory.decided.get()
 
-    def test_staff_is_reused_at_once(self):
+    def test_staff_is_never_reused_even_after_repeated_agreement(self):
         self.assertEqual(self.ask("I feel odd", "staff"), ("staff", 1, "model"))
-        self.assertEqual(self.ask("i feel odd!", "other"), ("staff", 0, "memory"))
+        for label in ("staff", "other", "other", "other", "staff"):
+            self.assertEqual(self.ask("i feel odd!", label), (label, 1, "model"))
+        self.assertEqual(model_memory.summary(self.db), {"ready": 0, "used": 0, "unsure": 1})
+
+    def test_plans_are_local_to_one_turn_even_after_two_agreeing_answers(self):
+        for expected in ("book", "book", "cancel"):
+            result, calls, _ = self.ask("the second one", expected, "plan")
+            self.assertEqual((result, calls), (expected, 1))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM model_memory WHERE purpose='plan'").fetchone()[0], 0)
+
+    def test_dispatch_limit_is_shared_with_background_threads(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import model_gate
+        def reserve(screen):
+            try:
+                budget.reserve(screen)
+                return True
+            except model_gate.Busy:
+                return False
+        with ThreadPoolExecutor(5) as pool:
+            for _ in range(100):
+                budget = model_gate.TurnAllowance()
+                self.assertEqual(sum(pool.map(reserve, [False]*8)), 2)
+                self.assertTrue(reserve(True))
+                self.assertFalse(reserve(True))
+
+    def test_pre_upgrade_warning_does_not_replay(self):
+        self.ask("I am new here", "staff")
+        self.db.execute("UPDATE model_memory SET agreed=10, conflicted=false")
+        self.assertEqual(model_memory.summary(self.db)["ready"], 0)
+        self.assertEqual(self.ask("I am new here", "other"), ("other", 1, "model"))
+        self.assertEqual(model_memory.summary(self.db)["unsure"], 1)
 
     def test_other_answers_need_the_model_to_agree_twice(self):
         self.assertEqual(self.ask("What are your timings?", "other"), ("other", 1, "model"))

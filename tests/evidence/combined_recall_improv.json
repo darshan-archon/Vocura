@@ -1,0 +1,94 @@
+[
+  {
+    "run": "first improvised with competing load, probe reporting failed",
+    "firstSound": [
+      9,
+      5.1646,
+      4.815,
+      6.988
+    ],
+    "lines": [
+      "hi caller 0 सीपीएस कहाँ है?",
+      "hi sample 0 4.645 ['सीब', 'सीबीएस', 'सीबीएस कहां', 'सीबीएस कहां है', 'CPS कहाँ है?', 'CPS कहाँ है?'] एक पल। स्वीकृत अस्पताल मार्गदर्शिका से इसकी पुष्टि नहीं हो सकी। रिसेप्शन से बात करने के लिए कहें, स्टाफ से बात कराएँ।",
+      "hi caller 1 स्टाफ से कहें कि कब रिसेप्शन खुलता है?",
+      "hi sample 1 6.988 ि कब रिसेप्शन खुलता है', 'Staff से कहें कि कब reception खुलता है।', 'Staff से कहें कि कब reception खुलता है।'] मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें।",
+      "en caller 0 Is there a cafeteria open here?",
+      "en sample 0 5.538 ा ओपन', 'इज़ देर अ कैफेटेरिया ओपन हियर', 'Is there a cafeteria open here?', 'Is there a cafeteria open here?'] The canteen is open from 7 a.m. to 9 p.m.",
+      "en caller 1 What time does it close?",
+      "en sample 1 4.923  डस इट', 'वह टाइम डस इट क्लो', 'वह टाइम डस इट क्लोज़', 'What time does it close?', 'What time does it close?'] The canteen opens at 7 a.m. and closes at 9 p.m.",
+      "en caller 2 Is it still open now?",
+      "en sample 2 4.749  इट स्टिल ओ', 'इज़ इट स्टिल ओपन ना', 'इज़ इट स्टिल ओपन नाउ', 'Is it still open now?', 'Is it still open now?'] Just The canteen opens at 7 a.m. and closes at 9 p.m.",
+      "en caller 3 When does it close?",
+      "en sample 3 4.007 ेन', 'व्हेन डज़ इट', 'व्हेन डज़ इट क्लो', 'व्हेन डज़ इट क्लोज़', 'When does it close?', 'When does it close?'] The canteen is open from 7 a.m. to 9 p.m.",
+      "mix caller 0 Pharmacy open now?",
+      "mix sample 0 3.959 ['फार्म', 'फार्मसी', 'फार्मसी ओपन', 'फार्मसी ओपन नाओ', 'Pharmacy open now.', 'Pharmacy open now.'] फार्मेसी सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "mix caller 1 ठीक है, अब जाने जा सकता था?",
+      "mix sample 1 4.815  'ठीक है अब जाने जा', 'ठीक है अब जाने जा सकता था', 'ठीक है अब जाने जा सकता था।', 'ठीक है अब जाने जा सकता था।'] एक पल। मुझे आपकी बात ठीक से समझ नहीं आई। आप अस्पताल के बारे में क्या जानना चाहते हैं?",
+      "mix caller 2 क्या कितना दूर है और कैदी कैन्ट्री में कितना समय लगेगा?",
+      "mix sample 2 6.857  कितना दूर है और कैदी canteen में कितना समय लगेगा?', 'क्या कितना दूर है और कैदी canteen में कितना समय लगेगा?'] मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "exit 1"
+    ]
+  },
+  {
+    "run": "improvised second",
+    "firstSound": [
+      6,
+      3.1565,
+      2.957,
+      4.482
+    ],
+    "lines": [
+      "hi caller 0 पेशकश क्योंकि रेल्स रेखा की ओर जाना चाहता हूँ",
+      "hi sample 0 3.239 ाहता हूं', 'पेशकश क्योंकि rails रेखा की ओर जाना चाहता हूँ।', 'पेशकश क्योंकि rails रेखा की ओर जाना चाहता हूँ।'] मैं समझ रही हूँ कि आपको तुरंत मदद चाहिए। मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "hi AssertionError",
+      "mix caller 0 Pharmacy paas kya baar honi hai?",
+      "mix sample 0 4.257  'फार्मसी पास कैबाहुन', 'फार्मसी पास कैबाहुनिहाय', 'Parking पाज़ कई बाहुनी है।', 'Parking पाज़ कई बाहुनी है।'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "mix ValueError",
+      "en caller 0 Where is the hospital canteen located?",
+      "en sample 0 4.482  हॉस्पिटल कैंटीन लोकेटेड', 'Where is the hospital canteen located?', 'Where is the hospital canteen located?'] The canteen is on the ground floor of Block C.",
+      "en caller 1 What time does the canteen open?",
+      "en sample 1 2.675 ीन ओप', 'व्हाट टाइम डज़ द कैंटीन ओपन', 'What time does the canteen open?', 'What time does the canteen open?'] The canteen is open from 7 a.m. to 9 p.m.",
+      "en caller 2 What are the visiting hours for the pharmacy?",
+      "en sample 2 2.362 द फार्मेसी', 'What are the visiting hours for the pharmacy?', 'What are the visiting hours for the pharmacy?'] The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.",
+      "en caller 3 What are the opening hours for the hospital pharmacy?",
+      "en sample 3 1.924 at are the opening hours for the hospital pharmacy?', 'What are the opening hours for the hospital pharmacy?'] The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.",
+      "completed [True, False, False]",
+      "groq openai/gpt-oss-20b answer 611 False",
+      "groq openai/gpt-oss-20b answer 445 False",
+      "timing 1 2053 1902 None second_look 580 802 None 2186",
+      "timing 2 2834 2551 None None 583 801 None 3313",
+      "timing 3 3420 3107 groq None 568 601 None 3626",
+      "timing 3 1783 1649 groq None 648 650 None 1964",
+      "timing 3 1439 1286 None None 613 616 None 1613",
+      "timing 3 1018 941 None None 598 603 None 1192",
+      "exit 1"
+    ]
+  },
+  {
+    "run": "native script retry",
+    "firstSound": [
+      4,
+      3.521,
+      3.314,
+      4.983
+    ],
+    "lines": [
+      "mix ValueError",
+      "hi caller 0 गाड़ी कैदी कहाँ रखें?",
+      "hi sample 0 3.816 , 'गाड़ी कैदी क', 'गाड़ी कैदी कहां', 'गाड़ी कैदी कहां रखें', 'गाड़ी कैदी कहाँ रखें?', 'गाड़ी कैदी कहाँ रखें?'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है। क्या आप कुछ और जानना चाहेंगे?",
+      "hi caller 1 पार्किंग का शुल्क कितना है?",
+      "hi sample 1 2.812 ्किंग का शुल्क कित', 'पार्किंग का शुल्क कितना है', 'Parking का शुल्क कितना है?', 'Parking का शुल्क कितना है?'] मेरे पास पार्किंग के शुल्क की जानकारी नहीं है, इसलिए मैं इसकी पुष्टि नहीं कर सकती। चाहें तो स्टाफ कहिए, रिसेप्शन आपकी मदद करेगा।",
+      "hi caller 2 दवा की दुकान कब बंद होती है?",
+      "hi sample 2 4.983  दुकान कब बंद', 'दवा की दुकान कब बंद होती है', 'दवा की दुकान कब बंद होती है?', 'दवा की दुकान कब बंद होती है?'] अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है। और कुछ मदद चाहिए?",
+      "hi caller 3 पार्किंग के बारे में कुछ अन्य जानकारी चाहती हो?",
+      "hi sample 3 2.473 चाहती हो', 'Parking के बारे में कुछ अन्य जानकारी चाहती हो?', 'Parking के बारे में कुछ अन्य जानकारी चाहती हो?'] मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "hi AssertionError",
+      "completed [False, False]",
+      "timing 1 2854 2589 None None 552 601 None 3002",
+      "timing 1 1839 1656 None None 574 601 None 2027",
+      "timing 1 3743 3383 None None 550 601 None 4167",
+      "timing 1 1446 1202 None None 526 601 None 1617",
+      "exit 1"
+    ]
+  }
+]

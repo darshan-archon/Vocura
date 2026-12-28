@@ -20,10 +20,11 @@ from datetime import timedelta
 from fastapi import HTTPException
 
 import audit
+import call_summary
 
 OPEN = ("queued", "assigned", "attempted")
 RESULTS = {"reached": "completed", "no_answer": "attempted", "busy": "attempted", "left_message": "attempted",
-           "wrong_number": "unreachable"}
+           "wrong_number": "unreachable", "read": "completed"}      # read: a message left without a number
 BACKOFF = (timedelta(minutes=30), timedelta(hours=2), timedelta(hours=6))
 MAX_ATTEMPTS = 3
 CONFIRM = {
@@ -45,9 +46,9 @@ def phone_digits(value):
 def event(db, request_id, action, by=None, result=None, note=None):
     db.execute("INSERT INTO callback_events(request_id, by, action, result, note) VALUES (%s,%s,%s,%s,%s)",
                (request_id, by, action, result, note))
-    call = db.execute("SELECT call_id FROM callback_requests WHERE id=%s", (request_id,)).fetchone()
+    call = db.execute("SELECT call_id, source, phone IS NOT NULL FROM callback_requests WHERE id=%s", (request_id,)).fetchone()
     if call and call[0]:
-        audit.record(db, call[0], "callback." + action, request=request_id,
+        audit.record(db, call[0], "callback." + action, request=request_id, source=call[1], number=call[2],
                      **({"by": by} if by else {}), **({"result": result} if result else {}))
 
 
@@ -64,6 +65,39 @@ def request(db, call_id, phone, source="queue", language="en-IN", reason="", urg
         return row[0]
     return db.execute("""SELECT id FROM callback_requests WHERE call_id=%s
         AND state IN ('queued','assigned','attempted')""", (call_id,)).fetchone()[0]
+
+
+def number_for(db, call_id):
+    """The mobile number the caller gave on this call, while it is still kept (retention.py), else None."""
+    row = db.execute("SELECT phone FROM hospital_sessions WHERE call_id=%s", (call_id,)).fetchone()
+    return phone_digits(row and row[0])
+
+
+def promise(db, call_id, user, phone=None):
+    """A member of staff will ring this caller. It goes on the call-back list as theirs, so it cannot be forgotten."""
+    digits = phone_digits(phone) or number_for(db, call_id)
+    if not digits:
+        raise HTTPException(422, "What number should we call them on?")
+    language, urgent = db.execute("""SELECT c.language, h.triage_at IS NOT NULL FROM calls c LEFT JOIN handoffs h ON h.call_id=c.id
+        WHERE c.id=%s""", (call_id,)).fetchone()
+    said = call_summary.briefs([call_id], db)[str(call_id)]["wanted"]
+    request_id = request(db, call_id, digits, "staff", language, said, urgent)
+    db.execute("UPDATE callback_requests SET phone=%s, urgent=urgent OR %s WHERE id=%s", (digits, urgent, request_id))
+    claim(db, request_id, user)
+    return request_id
+
+
+def leave(db, call_id, language, reason, phone=None):
+    """What a caller asked us to pass on, with a number if they want a call. A second one on the same call is added."""
+    row = db.execute("""INSERT INTO callback_requests(call_id, source, phone, language, reason) VALUES (%s,'handoff',%s,%s,%s)
+        ON CONFLICT (call_id) WHERE state IN ('queued','assigned','attempted') DO UPDATE SET
+            phone=coalesce(excluded.phone, callback_requests.phone),
+            reason=CASE WHEN position(excluded.reason in callback_requests.reason) > 0 THEN callback_requests.reason
+                        ELSE left(callback_requests.reason || ' / ' || excluded.reason, 400) END
+        RETURNING id, (xmax = 0)""", (call_id, phone, language, reason)).fetchone()
+    if row[1]:
+        event(db, row[0], "requested")
+    return row[0]
 
 
 def locked(db, request_id):
@@ -97,6 +131,8 @@ def attempt(db, request_id, user, result, note=None):
     state, owner, attempts = locked(db, request_id)
     if owner not in (None, user):
         raise HTTPException(409, f"{owner} owns this call-back")
+    if result == "read" and db.execute("SELECT phone FROM callback_requests WHERE id=%s", (request_id,)).fetchone()[0]:
+        raise HTTPException(422, "This caller left a number and is waiting for a call")
     attempts += 1
     after = RESULTS[result]
     if after == "attempted" and attempts >= MAX_ATTEMPTS:

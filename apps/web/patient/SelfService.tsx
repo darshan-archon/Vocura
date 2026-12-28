@@ -37,6 +37,9 @@ export default function SelfService({id, token}: {id: string, token: string}) {
   const [day, setDay] = useState('')
   const [period, setPeriod] = useState('any')
   const [state, setState] = useState<Schedule>({})
+  const [reminders,setReminders]=useState(()=> {
+    try{return localStorage.getItem('vocura.reminders')!=='off'}catch{return true}
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const version = useRef(0)
@@ -89,7 +92,11 @@ export default function SelfService({id, token}: {id: string, token: string}) {
         : state.slots && <button className="btn sm" onClick={() => void send('join')}>Join the waitlist for these choices</button>}
     </fieldset>}
     {state.visit && <article className="visit-card">
-      <h4>{state.visit.reminder_due ? 'Reminder: your visit is soon' : 'Your visit'}</h4>
+      <h4>{reminders && state.visit.reminder_due ? 'Reminder: your visit is soon' : 'Your visit'}</h4>
+      <label className="v4-pref"><input type="checkbox" checked={reminders} onChange={e=>{
+        setReminders(e.target.checked)
+        try{localStorage.setItem('vocura.reminders',e.target.checked?'on':'off')}catch{/* session only */}
+      }}/>Show visit reminders here on this device</label>
       <p className="when big"><b className="num">{slotTime(state.visit.slot)}</b><span>{slotDay(state.visit.slot)} · {state.visit.clinic}, {state.visit.doctor}</span></p>
       <dl><div><dt>Bring</dt><dd>{state.visit.documents}</dd></div><div><dt>Before you come</dt><dd>{state.visit.preparation}</dd></div>
         <div><dt>Where to check in</dt><dd>{state.visit.location}</dd></div>{state.callback && <div><dt>Callback</dt><dd>{state.callback}</dd></div>}</dl>

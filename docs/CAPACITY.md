@@ -1,10 +1,12 @@
 # Concurrent calls and safety screening
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 The earlier [42 of 60 result](DOCTOR_CHOICE.md) counted calls with the reason **Safety screening unavailable**. Those were HTTP turns on different calls with a one-second model stand-in. There were 25 distinct prompts. A staff request, an urgent page, acknowledgement and a working audio connection remain separate outcomes.
 
 ## What changed
 
-- In `services/api/main.py`, ordinary turns get a separate pool of up to 64 running tasks per API process. At most 12 of them enter ordinary transaction sections together. Urgent and explicit staff requests retain the shared fast path. The locked workflow still makes the decision. Exact greetings can skip the model. Adding more words still requires the usual checks.
+- In `services/api/main.py`, ordinary turns get a separate pool of up to 64 running tasks per API process. At most 3 of them enter ordinary transaction sections together (12 before 25 December 2026; fewer is faster, see [HARDENING_REPORT](HARDENING_REPORT.md)), and a booking leaves its place while the hospital answers. Urgent and explicit staff requests retain the shared fast path. The locked workflow still makes the decision. Exact greetings can skip the model. Adding more words still requires the usual checks.
 - `model_memory.py` lets identical simultaneous intent prompts in **one API process** wait for the same classification. The key includes the model, prompt version and a digest of the exact screened input. Only the label `staff`, `book` or `other` is shared. The entry disappears on completion or failure. No guide answer, verification, call state, appointment or response is shared. Every call re-enters its own transaction. A group contributes at most one observation toward the existing two-observation rule. Previously conflicting prompts are excluded. A follower has its own deadline. Failures still send callers for review.
 - `model_gate.py` keeps two slots by default. Screens take priority over guide lookups. The four-second queue wait for a screen can restart only after a successful HTTP 200 from the model. The default model budget is now 14 seconds including ordinary dispatch delay, up from 10. The request timeout is still at most eight seconds. Repeated HTTP 429 responses count as failures and can open the circuit breaker. A stalled queue and guide lookups get no extension. These budgets do not bound speech recognition, network transit, database work or playback. A caller can wait longer for an ordinary response.
 - `services/voice/local_speech.py` gives Piper two CPU threads per session, disables idle spinning and emits audio sentence by sentence. `worker.py` bounds Whisper to two threads per multi-worker process. Both languages are loaded before joining. Only an assigned Hindi room with Indic can drop its unused Whisper copy. English rooms keep the existing bilingual fallback. No model, vocabulary, audio thresholds, database schema or cloud credit policy changed.
@@ -56,6 +58,13 @@ The warning rooms each produced a single urgent staff record. The routine rooms 
 A separate five-room trial during other tests and before the final CPU settings took 18.32–18.53 seconds for English booking replies. A four-room baseline before changes measured 19.22–19.32 seconds for English bookings. Conditions differed across runs. The remaining **English warning delay is significant**. Use the explicit urgent controls immediately and retain a staffed route independent of speech. A pilot needs agreed thresholds for delay and staffing, then device and network tests under sustained load.
 
 On the test machine the selected profile is `VOCURA_VOICE_IDLE=5`, `MAX_ACTIVE_CALLS=3`. Five warm processes provide spare workers for two urgent lines. The worker pool does not reserve specific workers for specific callers. Admission is controlled by the API. Keep the existing Compose defaults on other machines until they have been sized and tested. LiveKit can launch replacement processes during calls, which also use memory.
+
+### With cloud speech (23 December 2026)
+
+The figures above date from when speech was worked out on this machine. With speech from the cloud the voice service is much
+lighter: about 1 to 1.5 processor cores and 1 GB with five calls. Five spoken calls at the same moment, with a crowd 15 dB below each
+caller, were run with `MAX_ACTIVE_CALLS=6`: four booked and one emergency reached staff in 4.1 seconds. More than five have
+not been tried. Replies are written by one model on the same laptop with two places (`MODEL_CONCURRENCY=2`), and that is the next limit.
 
 ## Local operation and verification
 

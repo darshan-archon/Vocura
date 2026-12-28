@@ -97,8 +97,7 @@ class BookingOutcomeTests(Outcomes):
         self.assertEqual(failure["reason"], "booking_transaction_failed")
         outcome = self.outcome(key)
         self.assertEqual(outcome["status"], "unknown")
-        self.assertIn(UNCONFIRMED, outcome["reply"])
-        self.assertIn("will not make another booking", outcome["reply"])
+        self.assertIn("not confirmed yet. Shall I try again?", outcome["reply"])
         self.assertEqual(self.events(), ["booking.unknown"])
         self.outcome(key)
         self.assertEqual(self.events(), ["booking.unknown"])  # only the 503 path records it; lookups are read-only
@@ -116,6 +115,8 @@ class BookingOutcomeTests(Outcomes):
         self.assertEqual(self.db.execute("SELECT count(*) FROM booking_updates").fetchone()[0],
                          self.db.execute("SELECT count(*) FROM bookings").fetchone()[0])
         self.assertEqual(self.outcome(key)["status"], "unknown")
+        self.assertIn("offered time", self.post("yes confirm", uuid4()).json()["reply"])
+        self.assertEqual(self.count(), 0)  # no receipt for the lost turn
         self.assertIn("confirmed", self.post("yes confirm", uuid4()).json()["reply"])  # a new turn books exactly once
         self.assertEqual(self.count(), 1)
 
@@ -181,6 +182,7 @@ class BookingOutcomeTests(Outcomes):
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (second,))
         self.db.execute("""UPDATE calls SET offered=a.offered,offer_expires_at=a.offer_expires_at
             FROM calls a WHERE a.id=%s AND calls.id=%s""", (self.call, second))
+        self.assertIn("Say yes confirm to book", self.post("repeat that", uuid4(), second).json()["reply"])     # a time nobody read out cannot be agreed to
         shared = uuid4()
         before = self.messages()
         keys = {self.call: shared, second: shared}

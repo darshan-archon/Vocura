@@ -1,0 +1,130 @@
+[
+  {
+    "run": "early single English",
+    "firstSound": [
+      4,
+      3.3468,
+      3.367,
+      3.928
+    ],
+    "lines": [
+      "en sample 0 3.928 ंग बाय कार वेयर कैन आई पार्क', \"I'm coming by car. Where can I park?\", \"I'm coming by car. Where can I park?\"] Sure. I can give you directions to the hospital, and tell you about parking. Which would you like, or both?",
+      "en sample 1 2.725 हाउ मच डज़ दैट क', 'एंड हाउ मच डज़ दैट कॉस्ट', 'And how much does that cost?', 'And how much does that cost?'] The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit.",
+      "en sample 2 3.54  'व्हाट टाइम डज़ द फार्मसी क्लोस', 'What time does the pharmacy close?', 'What time does the pharmacy close?'] Just a The pharmacy is open from 8 a.m. to 10 p.m. on the ground floor beside the billing counter. Is there anything else I can help with?",
+      "en sample 3 3.194 कैन वी गो बैक टू दैट', 'I meant parking, can we go back to that?', 'I meant parking, can we go back to that?'] Visitor parking is outside the main lobby.",
+      "completed [True]",
+      "timing 1 2628 2392 None None 652 654 None 3024",
+      "timing 1 1210 1144 None None 525 602 None 1907",
+      "timing 1 3175 850 None None 594 601 None 3345",
+      "timing 1 2102 1821 None None 595 601 None 2309",
+      "exit 0"
+    ]
+  },
+  {
+    "run": "initial concurrent",
+    "firstSound": [
+      9,
+      2.5976,
+      2.764,
+      3.619
+    ],
+    "lines": [
+      "hi sample 0 3.575 े दवा लेनी है फार्मेसी कहां है', 'मुझे दवा लेनी है। Pharmacy कहाँ है?', 'मुझे दवा लेनी है। Pharmacy कहाँ है?'] मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "en sample 0 2.764 ंग बाय कार वेयर कैन आई पार्क', \"I'm coming by car. Where can I park?\", \"I'm coming by car. Where can I park?\"] The visitor parking is located outside the main lobby.",
+      "en sample 1 1.019 ड हाउ मच डज़ दैट', 'एंड हाउ मच डज़ दैट कॉस्ट', 'And how much does that cost?', 'And how much does that cost?'] I don't have a verified parking rate. Would you like me to ask staff?",
+      "en sample 2 3.435 व्हाट टाइम डज़ द फार्मेसी क्लोज़', 'What time does the pharmacy close?', 'What time does the pharmacy close?'] One The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Anything else I can help with?",
+      "en sample 3 2.721 कैन वी गो बैक टू दैट', 'I meant parking, can we go back to that?', 'I meant parking, can we go back to that?'] Visitor parking is outside the main lobby.",
+      "mix sample 0 2.818 ार्किन अवेलेबल है क्या', 'Hospital में parking available है क्या?', 'Hospital में parking available है क्या?'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है। क्या आप कुछ और जानना चाहेंगे?",
+      "mix sample 1 1.059 ा', 'उसका चार्ज', 'उसका चार्ज कितना', 'उसका चार्ज कितना है', 'उसका charge कितना है?', 'उसका charge कितना है?'] मेरे पास पार्किंग शुल्क की पक्की जानकारी नहीं है। क्या स्टाफ से पूछना चाहेंगे?",
+      "mix sample 2 2.368 मिंग क्या', 'फार्मेसी की टाइमिंग क्या है', 'Dermatology की timing क्या है?', 'Dermatology की timing क्या है?'] स्वीकृत अस्पताल मार्गदर्शिका से इसकी पुष्टि नहीं हो सकी। रिसेप्शन से बात करने के लिए कहें, स्टाफ से बात कराएँ।",
+      "mix sample 3 3.619 हले पार्किन वाली बात पर वापस चलो', 'पहले parking वाली बात पर वापस चलो।', 'पहले parking वाली बात पर वापस चलो।'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "completed [True, False, True]",
+      "groq openai/gpt-oss-20b answer 520 False",
+      "timing 1 2524 2283 None None 525 601 None 2684",
+      "timing 2 1744 1512 groq None 606 608 None 1897",
+      "timing 2 27 0 None None 495 601 None 184",
+      "timing 2 2949 857 None None 579 601 None 3079",
+      "timing 2 1826 1584 None None 525 600 None 1963",
+      "timing 3 1922 1732 None None 580 600 None 2082",
+      "timing 3 37 0 None None 599 600 None 178",
+      "timing 3 1249 1128 None None 624 625 None 1450",
+      "timing 3 2461 2188 None None 775 810 None 2634"
+    ]
+  },
+  {
+    "run": "three before ordinal repair",
+    "firstSound": [
+      12,
+      2.7396,
+      2.927,
+      4.873
+    ],
+    "lines": [
+      "en sample 0 2.848  बाय कार ह्वेयर कैन आई पार्क', \"I'm coming by car. Where can I park?\", \"I'm coming by car. Where can I park?\"] The visitor parking is located outside the main lobby.",
+      "en sample 1 1.015 ड हाउ मच डज़ दैट', 'एंड हाउ मच डज़ दैट कॉस्ट', 'And how much does that cost?', 'And how much does that cost?'] I don't have a verified parking rate. You can ask me to connect you to reception.",
+      "en sample 2 1.006 व्हाट टाइम डज़ द फार्मेसी क्लोज़', 'What time does the pharmacy close?', 'What time does the pharmacy close?'] The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.",
+      "en sample 3 4.121 कैन वी गो बैक टू दैट', 'I meant parking, can we go back to that?', 'I meant parking, can we go back to that?'] Visitor parking is located outside the main lobby.",
+      "mix sample 0 2.357 र्किंग अवेलेबल है क्या', 'Hospital में Parking available है क्या?', 'Hospital में Parking available है क्या?'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है।",
+      "mix sample 1 0.928 ा', 'उसका चार्ज', 'उसका चार्ज कितना', 'उसका चार्ज कितना है', 'उसका charge कितना है?', 'उसका charge कितना है?'] मेरे पास पार्किंग शुल्क की पक्की जानकारी नहीं है। चाहें तो स्टाफ से बात करने के लिए कहें।",
+      "mix sample 2 3.378 की टाइनिंग क्या', 'फार्मेसी की टाइनिंग क्या है', 'Pharmacy की timing क्या है?', 'Pharmacy की timing क्या है?'] अस्पताल की फार्मेसी सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "mix sample 3 3.658 पहले पार्किंग वाली बात पर वापस चलो', 'पहले parking वाली बात पर वापस चल।', 'पहले parking वाली बात पर वापस चल।'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "hi sample 0 2.481 े दवा लेनी है फार्मेसी कहां है', 'मुझे दवा लेनी है। Pharmacy कहाँ है?', 'मुझे दवा लेनी है। Pharmacy कहाँ है?'] अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "hi sample 1 3.006 वो', 'वो कब तक', 'वो कब तक खुली', 'वो कब तक खुली रहती है', 'वो कब तक खुली रहती है?', 'वो कब तक खुली रहती है?'] अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "hi sample 2 4.873 ां खड़ी कर सक', 'गाड़ी कहां खड़ी कर सकते हैं', 'गाड़ी कहाँ खड़ी कर सकते हैं?', 'गाड़ी कहाँ खड़ी कर सकते हैं?'] एक विज़िटर पार्किंग मुख्य लॉबी के बाहर है। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "hi sample 3 3.204 सवाल पर वापस च', 'पहले वाले सवाल पर वापस चले', 'पहले वाले सवाल पर वापस चलें।', 'पहले वाले सवाल पर वापस चलें।'] मुझे आपकी बात ठीक से समझ नहीं आई। आप अस्पताल के बारे में क्या जानना चाहते हैं?",
+      "completed [True, True, True]",
+      "groq openai/gpt-oss-20b answer 380 False",
+      "timing 1 1405 1325 None None 498 600 None 1578",
+      "timing 1 59 0 None None 528 600 None 219",
+      "timing 1 2467 2385 None None 553 601 None 2591",
+      "timing 1 2567 2256 None None 696 801 None 2706",
+      "timing 2 1767 1465 groq None 637 640 None 1928",
+      "timing 2 40 0 None None 553 601 None 205",
+      "timing 2 52 0 None None 555 602 None 218",
+      "timing 2 2935 2835 None None 688 690 None 3116",
+      "timing 3 1420 1283 None None 573 601 None 1580",
+      "timing 3 2025 1856 None None 556 603 None 2216",
+      "timing 3 3832 3531 None None 617 618 None 4046",
+      "timing 3 2104 1674 None None 693 801 None 2259",
+      "exit 0"
+    ]
+  },
+  {
+    "run": "three after repair",
+    "firstSound": [
+      12,
+      2.0861,
+      1.8825,
+      3.886
+    ],
+    "lines": [
+      "mix sample 0 2.412 र्किंग अवेलेबल है क्या', 'Hospital में Parking available है क्या?', 'Hospital में Parking available है क्या?'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है।",
+      "mix sample 1 1.124 ा', 'उसका चार्ज', 'उसका चार्ज कितना', 'उसका चार्ज कितना है', 'उसका charge कितना है?', 'उसका charge कितना है?'] मेरे पास पार्किंग शुल्क की पक्की जानकारी नहीं है। चाहें तो स्टाफ से बात करने के लिए कहें।",
+      "mix sample 2 3.193 र्मेसी की टाइमि', 'फार्मेसी की टाइमिंग क्या है', 'Pharmacy की timing क्या है?', 'Pharmacy की timing क्या है?'] अस्पताल की फार्मेसी सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "mix sample 3 1.162 ले पार्किंग वाली बात पर वापस चलो', 'पहले Parking वाली बात पर वापस चलो।', 'पहले Parking वाली बात पर वापस चलो।'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है।",
+      "en sample 0 3.346 ंग बाय कार वेयर कैन आई पार्क', \"I'm coming by car. Where can I park?\", \"I'm coming by car. Where can I park?\"] The visitor parking is located outside the main lobby.",
+      "en sample 1 1.142  मच डज़ दैट कॉस्', 'एंड हाउ मच डज़ दैट कॉस्ट', 'And how much does that cost?', 'And how much does that cost?'] I don't have a verified parking rate. You can ask me to connect you to reception.",
+      "en sample 2 1.017 'व्हाट टाइम डज़ द फार्मेसी क्लोस', 'What time does the pharmacy close?', 'What time does the pharmacy close?'] The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.",
+      "en sample 3 2.13 कैन वी गो बैक टू दैट', 'I meant parking, can we go back to that?', 'I meant parking, can we go back to that?'] Visitor parking is located outside the main lobby.",
+      "hi sample 0 2.44 े दवा लेनी है फार्मेसी कहां है', 'मुझे दवा लेनी है। Pharmacy कहाँ है?', 'मुझे दवा लेनी है। Pharmacy कहाँ है?'] अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "hi sample 1 3.886 वो कब तक खु', 'वो कब तक खुली रह', 'वो कब तक खुली रहती है', 'वो कब तक खुली रहती है?', 'वो कब तक खुली रहती है?'] अस्पताल की फार्मेसी सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "hi sample 2 1.635  कहां खड़ी कर', 'गाड़ी कहां खड़ी कर सकते हैं', 'गाड़ी कहाँ खड़ी कर सकते हैं?', 'गाड़ी कहाँ खड़ी कर सकते हैं?'] विज़िटर पार्किंग मुख्य लॉबी के बाहर है।",
+      "hi sample 3 1.546 सवाल पर वापस च', 'पहले वाले सवाल पर वापस चले', 'पहले वाले सवाल पर वापस चलें।', 'पहले वाले सवाल पर वापस चलें।'] अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+      "completed [True, True, True]",
+      "groq openai/gpt-oss-20b answer 615 False",
+      "timing 1 1466 1308 None None 511 601 None 1621",
+      "timing 1 2721 2596 None None 683 684 None 2879",
+      "timing 1 558 452 None None 550 601 None 725",
+      "timing 1 258 144 None None 595 801 None 464",
+      "timing 2 2327 1983 groq None 656 659 None 2523",
+      "timing 2 43 0 None None 709 710 None 200",
+      "timing 2 53 0 None None 562 600 None 212",
+      "timing 2 1157 1085 None None 555 600 None 1318",
+      "timing 3 1401 1289 None None 595 600 None 1557",
+      "timing 3 44 0 None None 628 630 None 216",
+      "timing 3 2310 2237 None None 588 601 None 2445",
+      "timing 3 64 0 None None 533 801 None 232",
+      "exit 0"
+    ]
+  }
+]

@@ -11,14 +11,13 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
-    "api": ("main.py", "redact.py", "model_memory.py", "model_gate.py", "speech_rules.py", "hindi.py", "hindi_replies.txt", "safety.py",
-            "routing.py", "desk_dialogue.py", "dialogue_state.py", "dialogue_tools.py", "knowledge.py", "retention.py", "conversation.py", "natural.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql",
-            "tracing.py", "hospital_link.py"),
+    "api": ("main.py", "handoff_recovery.py", "exploring.py", "public_schedule.py", "audit.py", "redact.py", "model_memory.py", "model_gate.py", "speech_rules.py", "hindi.py", "hindi_replies.txt", "safety.py",
+            "routing.py", "read_plan.py", "enquiry.py", "runtime_trace.py", "contextual.py", "public_index.py", "spoken_reply.py", "reception_public.py", "reception_memory.py", "desk_dialogue.py", "dialogue_state.py", "dialogue_tools.py", "knowledge.py", "retention.py", "conversation.py", "natural.py", "triage.py", "hospital_desk.py", "doctor_choice.py", "department_guide.py", "resume.py", "schema.sql", "tracing.py", "hospital_link.py"),
     "hospital": ("app.py",),
-    "voice": ("worker.py", "hinglish.py", "outcome.py", "acoustics.py", "local_speech.py", "free_speech.py",
+    "voice": ("worker.py", "media_trace.py", "hinglish.py", "outcome.py", "acoustics.py", "local_speech.py", "decode_ahead.py", "free_speech.py",
               "overlap_audio.py", "sarvam_rest.py", "providers.py", "phone.py"),
 }
-API_FLAGS = ("MAX_ACTIVE_CALLS", "MODEL_CONCURRENCY", "MODEL_WAIT_SECONDS", "MODEL_TURN_SECONDS",
+API_FLAGS = ("VOCURA_CONVERSATION_ENGINE", "VOCURA_MODEL", "VOCURA_DIALOGUE_MODEL", "MAX_ACTIVE_CALLS", "MODEL_CONCURRENCY", "MODEL_WAIT_SECONDS", "MODEL_TURN_SECONDS",
              "MODEL_TIMEOUT_SECONDS")
 FLAGS = ("VOCURA_LOCAL_HINGLISH", "VOCURA_STARTUP_PROBE", "OMP_NUM_THREADS", "OMP_WAIT_POLICY", "OPENBLAS_NUM_THREADS", "STT_PROVIDER", "VOCURA_HYBRID_AUTO_EN", "LOCAL_HINDI_MODEL",
          "VOCURA_AUDIO_CHECKS", "VOCURA_FREE_STT_SECONDS", "VOCURA_VOICE_IDLE", "VOCURA_HI_EXPANSION")

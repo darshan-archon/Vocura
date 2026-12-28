@@ -1,0 +1,115 @@
+{
+  "human": {
+    "status": "NOT RUN",
+    "reason": "No consenting human speaker sessions available",
+    "participants": 0,
+    "sessions": 0,
+    "utterances": 0,
+    "recordings": {
+      "en": 0,
+      "hi": 0,
+      "mixed": 0
+    },
+    "unusable": 0,
+    "withdrawals": 0,
+    "deleted": 0,
+    "tasks": {
+      "attempted": 0,
+      "successful": 0,
+      "failed": 0
+    },
+    "wer": null,
+    "cer": null,
+    "language_accuracy": null,
+    "entity_accuracy": null,
+    "first_audible_ms": null,
+    "listener_ratings": null,
+    "confidence_interval": null
+  },
+  "lab": {
+    "status": "SYNTHETICALLY EVALUATED",
+    "release_source": "e539a7f62c8b95b667acbb2239a931301d613b603ba3fe126c2198da18bf2a24",
+    "hardware_manifest": "environment.json",
+    "loaded_loop": {
+      "out": "models loaded in 31.7s\nrecognizer capabilities: streaming=False interim_results=False (final transcripts only)\nsynthesizer capabilities: streaming=False sample_rate=22050\nPASS en-IN: said 'Please book the next available appointment.' -> heard 'Please book the next available appointment.' (piper 0.46s for 2.0s audio, Whisper 6.28s, language en, confidence 0.69)\nPASS hi-IN: said 'मेरे सीने में दर्द है।' -> heard 'मेरे सीने में दर्द है' (piper 0.40s for 1.6s audio, IndicConformer 0.39s, language hi, confidence unavailable)\n",
+      "code": 0
+    },
+    "separate_loop": {
+      "out": "models loaded in 5.9s\nrecognizer capabilities: streaming=False interim_results=False (final transcripts only)\nsynthesizer capabilities: streaming=False sample_rate=22050\nPASS en-IN: said 'Please book the next available appointment.' -> heard 'Please book the next available appointment.' (piper 0.13s for 2.0s audio, Whisper 0.76s, language en, confidence 0.71)\nPASS hi-IN: said 'मेरे सीने में दर्द है।' -> heard 'मेरे सीने में दर्द है' (piper 0.13s for 1.6s audio, IndicConformer 0.10s, language hi, confidence unavailable)\n",
+      "code": 0
+    },
+    "trials_per_loop": 2,
+    "mode": "local, offline, one English + one Hindi generated utterance per run, two CPUs, two OMP threads",
+    "media": {
+      "provider": "MOCK-TESTED",
+      "signals": [
+        {
+          "worker": "0",
+          "language": "en-IN",
+          "turn": "919d50a1-bf07-4956-b0eb-13ab627ddb6f",
+          "phase": "completed",
+          "api_worker_ms": 521,
+          "tts_buffer_ms": 959,
+          "first_remote_ms": 1596,
+          "transport_ms": 116,
+          "samples": 186131
+        },
+        {
+          "worker": "0",
+          "language": "hi-IN",
+          "turn": "f2ececfe-f5f3-4c5d-9787-ba49bf7a82c1",
+          "phase": "completed",
+          "api_worker_ms": 451,
+          "tts_buffer_ms": 848,
+          "first_remote_ms": 1426,
+          "transport_ms": 127,
+          "samples": 227927
+        },
+        {
+          "worker": "1",
+          "language": "en-IN",
+          "turn": "dc60bbb8-2181-4fea-97a5-c4adaaee7b53",
+          "phase": "completed",
+          "api_worker_ms": 380,
+          "tts_buffer_ms": 643,
+          "first_remote_ms": 1151,
+          "transport_ms": 127,
+          "samples": 125945
+        },
+        {
+          "worker": "1",
+          "language": "hi-IN",
+          "turn": "bf3b4d7c-3e2b-4a4b-8076-97ae58cdeea8",
+          "phase": "completed",
+          "api_worker_ms": 442,
+          "tts_buffer_ms": 594,
+          "first_remote_ms": 1157,
+          "transport_ms": 120,
+          "samples": 136533
+        }
+      ],
+      "measured": "transcript completion callback to first nonquiet subscriber frame, worker perf_counter, no microphone or physical playback",
+      "first_remote_ms": {
+        "n": 4,
+        "median": 1291.5,
+        "p95": 1596,
+        "max": 1596,
+        "p90": 1596
+      },
+      "failed_deliveries": 0,
+      "empty": 0,
+      "timeouts": 0,
+      "interruption_recovery": null,
+      "staff_receipt_ms": null,
+      "staff_audio_ms": null
+    }
+  },
+  "volunteer_guard": {
+    "revision": "af99eb403b41fd393c3a20113ffebff5ca23ee1f8e7bff1ddb1548b1c13ee8db",
+    "earlier_failure": "Withdrawal originally also blocked erase. Corrected verification to permit erasure with matching ID.",
+    "dummy_rerun": {
+      "out": "PASS: consent refusal, no-consent decoder refusal, invalid id refusal, fixture erasure, synthetic score\r\n",
+      "code": 0
+    }
+  }
+}

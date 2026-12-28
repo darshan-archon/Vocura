@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import os
+import registry_mail
 from unittest.mock import patch
 import psycopg
 from notifications import email_one
@@ -38,7 +39,7 @@ class AppointmentTests(ReceptionApiCase):
             SELECT patient,'Example','example','1990-01-01','offer@example.test','fixture','fixture'
             FROM appointment_waitlist WHERE id=%s""",(offer["id"],))
         with patch.dict(os.environ,REGISTRY_MAIL_FROM="reception@example.test"), patch("registry_mail.send_message") as send:
-            send.side_effect = OSError("relay unavailable")
+            send.side_effect = registry_mail.NotSubmitted("relay unavailable")
             with psycopg.connect() as db:
                 self.assertFalse(email_one(db,True))
                 self.assertFalse(email_one(db,True))
@@ -82,7 +83,7 @@ class AppointmentTests(ReceptionApiCase):
             result = patient("join",**prefs).json()
             self.assertTrue(result["waiting"])
             self.assertIsNone(result["offer"])
-        self.db.execute("UPDATE bookings SET starts=NULL,cancelled_at=now() WHERE ref=%s",(ref,))
+        self.db.execute("UPDATE bookings SET cancelled_at=now() WHERE ref=%s",(ref,))
         offer = first(**prefs).json()["offer"]
         self.assertEqual(slot,offer["slot"])
         self.assertIsNone(second(**prefs).json()["offer"])
@@ -100,7 +101,8 @@ class AppointmentTests(ReceptionApiCase):
             self.assertEqual(409,rival.result().status_code)
             messages = [claim.result().json()["message"] for claim in claims]
         self.assertEqual(messages[0],messages[1])
-        self.assertEqual(1,self.db.execute("SELECT count(*) FROM bookings WHERE starts=%s",(slot,)).fetchone()[0])
+        self.assertEqual(1,self.db.execute("SELECT count(*) FROM bookings WHERE starts=%s AND cancelled_at IS NOT NULL",(slot,)).fetchone()[0])
+        self.assertEqual(1,self.db.execute("SELECT count(*) FROM bookings WHERE starts=%s AND cancelled_at IS NULL",(slot,)).fetchone()[0])
 
     def test_decline_advances_offer(self):
         self.exercise_queue(False)

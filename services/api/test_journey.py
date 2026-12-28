@@ -109,7 +109,7 @@ class StaffViewTests(ShadowCase):
 
 
 class LegacyViewTests(ConnectedCase):
-    def test_a_call_without_those_rows_looks_as_before(self):
+    def test_a_call_without_those_rows_shows_only_the_notes_of_this_version(self):
         desk = (os.environ["RECEPTION_LOGIN"], os.environ["RECEPTION_PASSWORD"])
         with patch("reception.orchestrator.ENGINE", "legacy"):
             self.new_call()
@@ -117,5 +117,5 @@ class LegacyViewTests(ConnectedCase):
         timeline = self.client.get(f"/api/staff/calls/{self.call}/timeline", auth=desk).json()
         self.assertEqual(set(timeline), {"call", "events", "fields"})
         transcript = self.client.get(f"/api/staff/calls/{self.call}/transcript", auth=desk).json()
-        self.assertFalse({"notes", "actions"} & set(transcript))
-        self.assertFalse(any("playback" in line for line in transcript["lines"]))
+        self.assertNotIn("actions", transcript)
+        self.assertNotIn("not heard", {line.get("playback") for line in transcript["lines"]})  # nothing is known, so nothing is claimed

@@ -88,6 +88,9 @@ def visit_reason(text):
         # Past-progressive phrasing still needs a complete, unqualified
         # reason and an explicit booking request below.
         text = re.sub(r"^(i have|i've) been having ", "i have ", text)
+    # Remove only a complete directory question, never a symptom qualifier.
+    text=re.sub(r" (?:which|what) (?:department|clinic) (?:handles|sees) (?:that|this|it)$","",text)
+    text=re.sub(r"^(?:i'm|i am) getting (?=(?:a )?skin (?:rash|allergy)$)","i have ",text)
     match = VISIT_REASON.search(text)
     if not match:
         return None
@@ -142,7 +145,7 @@ def classify(words, *, prompted=False):
     codes = {BY_WORD[t] for t in tokens if t in BY_WORD}
     if prompted:
         for code, pattern in natural.ALIAS_RE.items():
-            if pattern.fullmatch(text) and text not in ("rao", "shah"):
+            if pattern.fullmatch(text):
                 return "directory", code
     if not codes or tokens - FILLER - CONCERNS - BY_WORD.keys():
         return None
@@ -188,3 +191,23 @@ def clear(db, call, clinic):
     db.execute("""UPDATE calls SET clinic=coalesce(%s,clinic), doctor_choice=%s, slots_asked=false,
         offered=NULL, offer_expires_at=NULL, slot_choices=NULL, wants_day=NULL WHERE id=%s""",
         (clinic, "doctor" if clinic else "department", call))
+
+# Closed directory requests without a symptom. Never trim a trailing clause.
+CHOOSE=re.compile(
+    r"(?:(?:actually|please|sorry|well|so|hi) )*"
+    r"(?:(?:can|could|would) you (?:please )?(?:recommend|suggest|tell me|help me decide) |"
+    r"i (?:just )?want to know |i (?:do not|don't) know )?"
+    r"(?:(?:which|what) (?:dr|department|specialist) (?:should i|i should|do i|to)|who should i) "
+    r"(?:go to|see|consult|visit|choose)(?: for(?: (?:my|the))?(?: (?:illness|problem|condition|issue))?)?"
+    r"|(?:can|could) you (?:recommend|suggest) (?:a )?(?:dr|specialist|department)(?: for (?:my|the) (?:illness|problem|condition))?")
+GENERIC=re.compile(r"(?:my|the) (?:illness|problem|condition|issue)")
+
+
+def directory_question(text,previous):
+    from speech_rules import surface
+    raw=natural.fold(surface(text))
+    raw=raw.replace(" for my my ", " for my ")
+    return bool(CHOOSE.fullmatch(raw) or (previous in (INTRO,DETAIL) and GENERIC.fullmatch(raw)))
+
+
+DETAIL="What would you like the doctor to check? You can describe the problem in a few words so I can suggest a department."

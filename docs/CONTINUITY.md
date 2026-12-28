@@ -1,5 +1,7 @@
 # Conversation continuity and spoken repairs
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claim and handoff
 
 Charan · darshan-archon/Vocura · charan's-branch · base 0630dd9. Scope covers services/api admission, conversation, resume, hospital verification, audit, staff history and localization, services/voice recognition, worker recovery and tests, room scripts and evaluation. No new service, schema migration or model. Only the synthetic hospital and public research recordings were used. No cloud speech credits or real patient communications.
@@ -23,7 +25,7 @@ The original consent handler copied clinic, doctor choice, date and period on a 
 4. Recollect the mobile number, confirmation and required identity details. The same verified hospital patient can recover an active clinic, doctor selection and non-past scheduling preferences. Current choices take precedence. A different verified patient cannot inherit the old visit. An unfinished registration can restart the booking process, but the caller must provide personal fields again. A partially entered phone number stays on its original call. No old codes, raw request, consent, cancellation target, slot or grant is imported. Sensitive changes still use the existing fresh verification and confirmation path.
 5. Recompute availability. An offer can change or disappear. A fresh affirmative turn is required before writing. Existing turn IDs and hospital idempotency keys handle delivery retries. The linked-hospital flow uses its own identity rules. The separate standalone draft and return-code workflows remain in place.
 
-Existing retention deletes eligible hospital_sessions and device digests after two hours on a periodic sweep. The sweep normally runs every six hours. That schedule differs from the shorter eligibility window. Transcript removal defaults to 30 days through TRANSCRIPT_DAYS. Durable audit, booking and hospital records have separate lifecycles. No new long-term conversation archive was added.
+Existing retention deletes eligible hospital_sessions and device digests after two hours on a periodic sweep. One exception: a caller who hung up before staff answered keeps their phone number (nothing else) until staff clear the request, for a day at most, so they can be rung back. The sweep normally runs every six hours. That schedule differs from the shorter eligibility window. Transcript removal defaults to 30 days through TRANSCRIPT_DAYS. Durable audit, booking and hospital records have separate lifecycles. No new long-term conversation archive was added.
 
 ## Speech behavior and limitations
 

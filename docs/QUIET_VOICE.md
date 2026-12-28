@@ -1,5 +1,7 @@
 # Quiet voice conversations
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claim and handoff
 
 Charan · darshan-archon/Vocura · charan's-branch · base 35087fa. Changes cover recognition, interruption and voice delivery in services/voice, conversation state, redaction and hospital synchronization in services/api, the patient language display, replay scripts and evaluation. Only synthetic patient records and public research audio were used. No provider uploads, paid calls or patient communications.

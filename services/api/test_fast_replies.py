@@ -1,4 +1,4 @@
-"""Lines with nothing to screen skip the safety model (natural.plain_reply, natural.facility_question).
+"""Lines with nothing to screen skip the safety model (natural.plain_reply).
 
 Measured on real calls before this change: "Thank you", "11 AM", a spoken mobile number and "Where can I park my car?"
 each waited 4 to 11 seconds for the model. Anything with a symptom or worry in it must still be screened."""
@@ -30,11 +30,20 @@ class FastReplyTests(ReceptionApiCase):
 
     def test_these_lines_do_not_wait_for_the_safety_model(self):
         self.intent.side_effect = AssertionError("the safety model was asked")
-        pick = self.enterContext(patch("knowledge.pick", return_value=1))  # the guide still chooses a passage
-        for line in NOTHING_TO_SCREEN + FACILITY:
+        for line in NOTHING_TO_SCREEN:
             with self.subTest(line=line):
                 self.assertIsInstance(self.turn(line), str)
         self.assertEqual(self.intent.call_count, 0)
+
+    def test_a_facility_question_is_screened_and_then_answered(self):
+        # "I took too many sleeping pills, where is the pharmacy?" once got directions. Every sentence is screened now.
+        self.intent.return_value = "other"
+        pick = self.enterContext(patch("knowledge.pick", return_value=1))  # the guide still chooses a passage
+        for line in FACILITY:
+            with self.subTest(line=line):
+                self.intent.reset_mock()
+                self.assertNotIn("112", self.turn(line))
+                self.intent.assert_called()
         self.assertTrue(pick.called)
 
     def test_a_worry_still_reaches_the_safety_model(self):

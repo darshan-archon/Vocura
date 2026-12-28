@@ -1,5 +1,7 @@
 # Phase 3 voice and telephony validation
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 13 December 2026 · `integrate/pro-iron-consolidation` · baseline committed as `b8d8034`. Synthetic data only. See [follow-up measurements and takeover fixes](PHASE3_PERFORMANCE.md).
 
 **Decision** — ready for a credentialed demo-host test. End-to-end speech and inbound telephone acceptance remain open. No deployment, public webhook or merge was performed.

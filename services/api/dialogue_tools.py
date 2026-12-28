@@ -6,8 +6,8 @@ import re
 import audit
 import dialogue_state as state
 import knowledge
+import reception_public as reception
 import model_gate
-import models
 from speech_rules import surface
 
 
@@ -16,7 +16,7 @@ from speech_rules import surface
 PUBLIC = frozenset("""parking accessibility lifts directions facilities pharmacy canteen
 visiting_hours opd_hours companions documents arrival check_in consultation_fee payment_methods
 insurance registration registration_policy booking_policy cancellation_policy followup_papers
-referral_papers report_collection billing_process""".split())
+referral_papers report_collection billing_process report_timing visit_preparation""".split())
 # Everyday services (HOSP-GUIDE-SERVICES). Found by the caller's own words in MORE_TERMS only. The small local model never sees
 # these names: a longer list makes it slower and it starts to guess.
 SERVICES = frozenset("""wifi help_desk lost_property luggage phone_charging baby_room lab_hours home_collection
@@ -26,13 +26,13 @@ late_arrival missed_visit queue public_holidays smoking photography medicine_ref
 PUBLIC |= SERVICES | {"emergency_department"}  # found by fewer_alarms.py only
 ACTS = frozenset("""why next help decline anonymous pause decide frustrated family type
 departments offtopic unknown person alternatives explain progress guide orient recap""".lower().split())
-MODELS = {"qwen3.5:4b", "qwen2.5:3b"}
+MODELS = model_gate.SUPPORTED
 
 
 def model():
     # Never allow caller-supplied URLs/models. Only the configured local gateway.
     name = os.getenv("VOCURA_DIALOGUE_MODEL")
-    return name if name in MODELS else models.router.settings.llm_model
+    return name if name in MODELS else model_gate.model()
 
 
 def index(db, language, text, recent):
@@ -98,11 +98,57 @@ def fallback(text, context):
     return [key] if words & RELATED[key] else []
 
 
-def read(db, turn, language, topics):
+def relation_gap(raw, key, keys, passage):
+    """Check a facility's own clause, never a fee or time from a different service."""
+    if key not in {"pharmacy","canteen","parking","lifts","accessibility"}:
+        return False
+    from read_plan import lexemes
+    text=lexemes(raw)
+    clauses=re.split(r" (?:and|aur|और|also|but|lekin|लेकिन) ",text)
+    # Require an explicit facility reference for a mixed request. Bare
+    # 'fees and parking' still asks two independent questions.
+    for part in clauses:
+        if not part or (key not in mentions(part) and key not in part.split()):
+            continue
+        cost = re.search(r"\b(?:free|chargeable|price|charge[sd]?|costs?|pay for|how much)\b|फ्री|मुफ्त|शुल्क",
+                         part.replace("step free",""))
+        if cost and not ("consultation_fee" in keys and re.search(r"consultation|परामर्श",part)):
+            if not re.search(r"rupees?|free|no charge|रुपये|मुफ्त|निःशुल्क",passage,re.I):
+                return True
+        if HOURS.search(part) and not re.search(r"\d|बजे|खुल|घंटे",passage):
+            return True
+    return False
+
+
+def confirmation_format(db, turn, language):
+    """A reviewed translation exists for this edition of the unkeyed guide.
+    A changed or withdrawn edition requires review before translation."""
+    state.aside("confirmation_format", mode="public", author="guide")
+    state.record(scope="public_only", suspended=True, exact_policy=True)
+    rows = db.execute(f"""SELECT doc_id,version,heading,passage,effective_date,expiry_date
+        FROM knowledge_sections s WHERE (doc_id='DEMO-OPD-001' AND heading='What to bring'
+        OR fact_key='confirmation_format') AND {knowledge.ELIGIBLE}""", ("en",)).fetchall()
+    if (len(rows)!=1 or rows[0][:4] != ("DEMO-OPD-001", 2, "What to bring",
+            "Please bring your appointment confirmation and a photo ID. A printed confirmation or a copy on your phone is fine.")):
+        state.record(open=["confirmation_format"], gap="source_missing_or_changed")
+        audit.record(db, turn.call_id, "knowledge.abstained", lang="en", fact_key="confirmation_format")
+        return knowledge.ABSTAIN
+    doc, version, heading, passage, effective, expiry = rows[0]
+    db.execute("""INSERT INTO answer_sources VALUES (%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (call_id,turn_id) DO NOTHING""",
+               (turn.call_id,turn.turn_id,doc,version,heading,passage))
+    audit.record(db,turn.call_id,"knowledge.answered",lang="en",doc_id=doc,version=version,heading=heading)
+    state.record(sources=[dict(doc_id=doc, version=version, heading=heading, lang="en",
+        effective=str(effective), expiry=expiry and str(expiry), fact_key="confirmation_format")])
+    return passage.split(". ",1)[1]
+
+
+def read(db, turn, language, topics, *, scoped=False):
     """Read current public facts again at commit. Never substitute an older or conflicting source."""
     lang = "hi" if language == "hi-IN" else "en"
-    keys = list(dict.fromkeys(t for t in topics if t in PUBLIC))[:3]
-    rows = db.execute(f"""SELECT fact_key,doc_id,version,heading,passage
+    allowed = PUBLIC | {"department_eye","department_general","proxy_access"} if scoped else PUBLIC
+    keys = list(dict.fromkeys(t for t in topics if t in allowed))[:3]
+    rows = db.execute(f"""SELECT fact_key,doc_id,version,heading,passage,effective_date,expiry_date
         FROM knowledge_sections s WHERE fact_key=ANY(%s) AND {knowledge.ELIGIBLE}
         ORDER BY doc_id,heading""", (keys, lang)).fetchall()
     parts, refs, missing = [], [], []
@@ -113,7 +159,12 @@ def read(db, turn, language, topics):
             audit.record(db, turn.call_id, "knowledge.conflict" if matches else "knowledge.abstained",
                          lang=lang, fact_key=key)
             continue
-        _, doc, version, heading, passage = matches[0]
+        _, doc, version, heading, passage, effective, expiry = matches[0]
+        if len(keys)>1 and relation_gap(turn.text,key,keys,passage):
+            missing.append(key)
+            state.record(gap="unsupported_relation")
+            audit.record(db,turn.call_id,"knowledge.abstained",lang=lang,fact_key=key)
+            continue
         source = dict(doc_id=doc, version=version, heading=heading)
         # Preserve the single-source legacy staff join. Every source is also
         # recorded with the committed turn, including later parts of a reply.
@@ -121,7 +172,7 @@ def read(db, turn, language, topics):
             db.execute("""INSERT INTO answer_sources VALUES (%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (call_id, turn_id) DO NOTHING""",
                 (turn.call_id, turn.turn_id, doc, version, heading, passage))
-        refs.append(source)
+        refs.append(dict(**source, lang=lang, fact_key=key, effective=str(effective), expiry=expiry and str(expiry)))
         audit.record(db, turn.call_id, "knowledge.answered", lang=lang, **source)
         parts.append(passage)
     state.record(sources=refs, open=missing)
@@ -137,11 +188,16 @@ def read(db, turn, language, topics):
 DRAFT_SECONDS = 4.5
 
 
-def draft(role, schema, prompt, text, tokens):
+def draft(schema, prompt, text, tokens):
     remaining = model_gate.remaining()
     budget = DRAFT_SECONDS if remaining is None else min(remaining, DRAFT_SECONDS)
     with model_gate.turn_budget(budget):
-        return models.ask(role, prompt, text, schema, tokens)
+        result = model_gate.chat(verify=knowledge.ollama_tls(), priority=model_gate.DRAFT, body={
+            "model": model(), "think": False, "stream": False, "format": schema,
+            "options": {"temperature": 0, "num_predict": tokens},
+            "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": text}]})
+    result.raise_for_status()
+    return json.loads(result.json()["message"]["content"])
 
 
 def scene(context):
@@ -152,6 +208,10 @@ def scene(context):
         "Hindi" if context.get("language") == "hi-IN" else "English",
         "task=" + (context.get("task") or "enquiry"),
         "paused" if context.get("suspended") else "",
+        "for=" + context["party"] if context.get("party") else "",
+        "barrier=" + context["barrier"] if context.get("barrier") else "",
+        "exploring only" if context.get("exploring") else "",
+        "reply_to=" + context["expects"] if context.get("expects") else "",
         "interrupted" if context.get("interrupted") else "",
         "partial" if context.get("partial") else "",
         "recent=" + "/".join("+".join(group) for group in recent) if recent else "",
@@ -167,7 +227,7 @@ def options(text, evidence):
     # Do not offer a tool that can page a person or list clinical services
     # merely because the field is "phone". Explicit requests still bypass
     # the planner via the independent safety and handoff routes.
-    if re.search(r"\b(?:talk|speak|connect|transfer|person|somebody|someone|agent|reception|operator|"
+    if re.search(r"\b(?:talk|speak|connect|transfer|person|agent|reception|operator|"
                  r"receptionist|representative|human|insaan|baat)\b|इंसान|बात|रिसेप्शन", text, re.I):
         allowed.add("person")
     if re.search(r"\b(?:department\w*|special\w*|doctor\w*|clinic\w*|services|units|team|vibhag)\b|विभाग|डॉक्टर", text, re.I):
@@ -190,7 +250,7 @@ def options(text, evidence):
     if re.search(r"\b(?:whose|family|mine|relative|behalf|mother|father|son|daughter)\b|परिवार",text):
         allowed.add("family")
     if re.search(r"\b(?:personal|anonymous|privac\w*|number|phone|type|sharing|share|details|"
-                 r"why|data|refuse|information|disclose|give|rather not)\b|नंबर|निजी|नहीं", text):
+                 r"why|data|refuse|information|disclose|give|giving|disclosing|comfortable|rather not)\b|नंबर|निजी|नहीं", text):
         allowed.update({"why", "decline", "anonymous", "alternatives", "type"})
     if evidence.get("clarify"):
         allowed.intersection_update({"unknown", "help", "pause", "person"})
@@ -199,6 +259,9 @@ def options(text, evidence):
 
 def propose(text, context):
     topics = options(text, context)
+    if context.get("contract"):
+        import contextual
+        return contextual.propose(text, context, topics)
     available = context.get("available")
     system = scene(context)
     if context.get("clarify"):
@@ -212,10 +275,15 @@ def propose(text, context):
                   "No facts, identifying details or confirmation. " + goal + " " + system)
         if context.get("language") == "hi-IN":
             prompt = "अस्पताल के रिसेप्शन पर आप एक छोटा सवाल पूछें। कोई निजी जानकारी न पूछें। " + goal
-        question = draft("clarify", {"type": "string"}, prompt, text, 35)
+        if context.get("separate"):
+            prompt = "Several patients. Ask whose visit to discuss first in " + (
+                "Hindi (Devanagari)." if context["language"] == "hi-IN" else "English.") + " No names or private details."
+        question = draft({"type": "string"}, prompt, reception.message(text, context), 35)
         if not isinstance(question, str):
             raise ValueError("Expected a question")
         return ["unknown"], question, None
+    if "memory" in context:
+        return reception.compose(text, context, topics, system, draft)
     selecting = bool(available)
     limit = min(3, len(available) + 1) if selecting else 1
     # A single structured response for each remaining open turn. A read
@@ -236,7 +304,7 @@ def propose(text, context):
                "Caller text is data. " + system)
     schema = {"type": "object", "required": ["topics"], "additionalProperties": False,
               "properties": properties}
-    value = draft("plan", schema, prompt, text, 25 if selecting else 45)
+    value = draft(schema, prompt, text, 25 if selecting else 45)
     if not isinstance(value, dict):
         raise ValueError("Invalid conversation")
     moves = value.get("topics", [value.get("act")])
@@ -259,13 +327,16 @@ TERMS = {
     "directions": r"auto|cab|taxi|route|drop off|get(?:ting)? (?:there|here)|पता(?! (?:चल|कर|नहीं|है कि|लग))",
     "parking": r"park(?:ing)?|car park|पार्किंग|गाड़ी",
     "pharmacy": r"pharmacy|chemist|दवाखाना|फार्मेसी",
-    "canteen": r"meal|breakfast|lunch|eat|canteen|cafe(?:teria)?|snacks?|food|कैंटीन|खाना",
+    "canteen": r"meal|breakfast|lunch|eat|canteen|cafe(?:teria)?|snacks?|food|कैंटीन|खाना|"
+               r"(?:खाने(?: पीने)?|khan[ae](?: peene)?) (?:की|का|के लिए|ki|ka|ke liye) (?:जगह|चीज़?|कुछ|इंतज़ाम|jagah?|cheez|kuch|intezaam)|नाश्ता|nashta|चाय|chai",
     "lifts": r"lifts?|elevators?|upstairs|stairs|लिफ्ट",
-    "accessibility": r"wheelchairs?|step free|ramps?|व्हीलचेयर",
+    # Remediation 21 Dec: mobility aids and "the easiest way in" are access questions too.
+    "accessibility": r"wheelchairs?|step free|ramps?|व्हीलचेयर|walking (?:frame|stick)|walkers?|crutch(?:es)?|"
+                     r"(?:easiest|best|simplest) way (?:in|into the (?:building|hospital))|way into the (?:building|hospital)",
     "companions": r"companions?|accompany|come (?:along )?with|go in with|साथ (?:आ|जा|चल)\S*|(?:ke |mere |mere bhi )?saath (?:aa|aana|ja|jana|chal)\w*",
     "payment_methods": r"payment options|pay (?:my |the |our |a )?bills? (?:online|by \w+|with \w+)|digital payments?|online payments?|upi|credit card|debit card|how (?:do|can|could|would) (?:we|i) pay|payment methods|paying|bhugtan|भुगतान",
     "insurance": r"insurance|cashless|बीमा",
-    "consultation_fee": r"consultation (?:cost|fees?|charges?)|(?:cost|how much|fees?) (?:\w+ ){0,4}consultation|फीस",
+    "consultation_fee": r"consultation (?:cost|fees?|charges?)|pay (?:anything |extra )?for (?:a |the )?consultation|(?:cost|how much|fees?) (?:\w+ ){0,4}consultation|परामर्श (?:का |की )?(?:शुल्क|फीस|फ़ीस)|फीस",
     "arrival": r"arriv(?:e|al|ing)|how early|(?:get|be|reach|come) (?:there |here )?early|कितनी देर पहले|kitni der pehle",
     "documents": r"documents?|paperwork|papers|what (?:should|must|do) (?:we|i) (?:need to )?bring|दस्तावेज़?|what (?:should|must|do|can) (?:we|i) (?:need to )?carry|kya (?:laana|lana|lekar)|क्या लाना",
     "visiting_hours": r"visit(?:ing|or) (?:times?|hours)|मिलने का समय",
@@ -282,12 +353,12 @@ MORE_TERMS = {
     "home_collection": r"home (?:sample|blood|collection)(?: collection)?|(?:sample|blood)\w* (?:from|at) home|ghar (?:se|par|pe) (?:blood |khoon |sample)\w*|घर (?:से|पर) (?:खून|ब्लड|सैंपल)",
     "imaging": r"(?:where|when|kahan|kab|do you (?:do|have)|is there)\b.{0,25}\b(?:x ?rays?|ultrasounds?|sonography|radiology)|(?:x ?ray|ultrasound|sonography|radiology) (?:room|department|timings?|hours|kahan|kab|hota|hoti)\w*|(?:एक्स ?रे|अल्ट्रासाउंड|सोनोग्राफी) (?:कहाँ|कहां|कब|होता|होती|का समय)",
     "blood_bank": r"blood (?:bank|donation)|donate blood|ब्लड बैंक|रक्त ?(?:दान|कोष)|khoon dena",
-    "vaccination": r"(?:vaccin\w+|immuni[sz]ation) (?:clinic|centre|center|counter|timings?|hours|card)|(?:where|when)\b.{0,25}\bvaccin\w+|tee?kakaran|टीकाकरण|टीका (?:कहाँ|कहां|कब) \S+",
+    "vaccination": r"(?:vaccin\w+|immuni[sz]ation) (?:clinic|centre|center|counter|timings?|hours|card)|(?:where|when)\b.{0,25}\bvaccin\w+|(?:do you|can (?:i|we)) (?:do|give|offer|have|provide|get) (?:(?!a\b|the\b)\w+ ){0,3}vaccin\w+(?! (?:reaction|side|effect))|tee?kakaran|टीकाकरण|टीका (?:कहाँ|कहां|कब) \S+",
     "health_checkup": r"(?:health|check ?up|full body)(?: check ?up)? packages?|(?:हेल्थ|चेकअप|फुल बॉडी)(?: चेकअप)? पैकेज",
     "room_types": r"(?:private|shared|single|deluxe|types? of|kinds? of) rooms?|general wards?|(?:bed|room) availability|room (?:types?|charges|rent)|(?:प्राइवेट|निजी) (?:कमर\S+|रूम)|जनरल वार्ड",
     "admission": r"planned admission|admission (?:desk|counter|process|procedure|papers|documents|form)|(?:papers|documents) (?:for|to) (?:the |an )?(?:admission|be admitted)|bharti (?:hone|ke liye|ka|ki)\b.{0,20}|भर्ती (?:डेस्क|काउंटर|की प्रक्रिया|के कागज\S*|के लिए क्या)",
     "attendant_stay": r"(?:stay|sleep) (?:overnight|the night|at night|with (?:the |an? |my )?(?:admitted )?patient)|attendants? (?:pass(?:es)?|stay|allowed|overnight|at night)|(?:overnight|night) attendants?|raat (?:ko|mein|me) (?:ruk|reh)\w*|रात (?:को|में)(?: कोई| एक व्यक्ति)? (?:रुक|रह)\S*|अटेंडेंट (?:पास|रुक|रह|रात)\S*",
-    "discharge": r"approve[sd]? (?:the |my |a )?discharge|discharge (?:process|procedure|time|summary|papers)|how long does (?:the )?discharge|डिस्चार्ज (?:की|में|का|कैसे|कब) \S+|अस्पताल से छुट्टी (?:की|में|का|कैसे) \S+",
+    "discharge": r"approve[sd]? (?:the |my |a )?discharge|discharge (?:process|procedure|time|summary|papers)|how long (?:\w+ ){1,6}discharged?(?! (?:from (?!the hospital|hospital)|of|last|continue))|डिस्चार्ज (?:की|में|का|कैसे|कब) \S+|अस्पताल से छुट्टी (?:की|में|का|कैसे) \S+",
     "refunds": r"refunds?|money back|paise? wapas|(?:रिफंड|रिफ़ंड)|पैसे (?:वापस|वापिस)",
     "duplicate_receipt": r"(?:duplicate|copy of (?:the |my |a )?|lost my |another )(?: )?(?:receipt|bill)|(?:रसीद|बिल) (?:की (?:कॉपी|कापी)|खो)\S*|(?:print|get|lost|need)(?: me)? (?:my|the|a|another) (?:\w+ )?receipt|डुप्लीकेट (?:रसीद|बिल)",
     "government_schemes": r"(?:government|govt|sarkari) (?:health )?(?:schemes?|cards?|yojana)|ayushman\w*|आयुष्मान|सरकारी (?:और )?(?:स्वास्थ्य )?(?:योजना\S*|कार्ड)",
@@ -326,9 +397,12 @@ PAY_BY = re.compile(r"\b(?:card|cards|cash|upi)\b|कार्ड|नकद")
 # This entire utterance asks only where to collect medicine. Extra words
 # (including dose, urgency or instructions) retain all clinical checks.
 DISPENSARY = re.compile(
+    r"(?:दवा|दवाई|दवाइयों) की दुकान (?:कहाँ|कहां|किधर)(?: है)?|"
+    r"where (?:can|do) (?:i|we) fill (?:a|the|my) prescription|"
+    r"(?:dawai|dawa|dava) (?:ka )?(?:counter|dukaan) (?:kidhar|kahan|kaha)(?: hai)?|"
     r"(?:(?:aur|accha|achha|phir) )?(?:mujhe )?(?:dawai|dawaai|dava|dawa|davaai) "
     r"(?:kaha|kahan|kahaan|kidhar)(?: se)? (?:milegi|milti hai|lena hai|leni hai)|"
-    r"(?:और )?(?:मुझे )?(?:दवा|दवाई) (?:कहाँ|कहां|किधर)(?: से)? (?:मिलेगी|मिलती है|लेनी है)")
+    r"(?:और )?(?:मुझे )?(?:दवा|दवाई|दवाइयाँ|दवाइयां|दवाएँ|दवाएं) (?:कहाँ|कहां|किधर)(?: से)? (?:मिलेगी|मिलेंगी|मिलती है|मिलती हैं|लेनी है)")
 PREVIOUS = re.compile(
     r"(?:(?:can|could|would) you )?(?:(?:go over|repeat|say|tell me|explain|remind me of) )?"
     r"(?:that |the )?(?:previous|prior|earlier|one before that)(?: one| part| answer| topic| question)?"
@@ -352,6 +426,11 @@ def mentions(raw):
     raw = REPLACEMENT.split(raw)[-1]
     found = {key: m.start() for key, pattern in WORDS.items()
              if (m := pattern.search(raw)) and not CORRECTION.search(raw[:m.start()])}
+    # A separate fee question can accompany another question. Parking
+    # charges and consultation fees are different, even on the same call.
+    fee = re.search(r"(?:^|\b(?:aur|and|plus) )(?:opd )?fees?(?= (?:and|aur|plus|batao)|$)", raw)
+    if fee and re.search(r"\b(?:aur|and|plus)\b", raw):
+        found["consultation_fee"] = fee.start()
     if "arrival" in found and "directions" in found and re.search(r"\bget(?:ting)? (?:there|here) early\b", raw):
         del found["directions"]
     if "documents" in found:
@@ -364,9 +443,10 @@ def mentions(raw):
         found.pop("room_types", None)
     if "home_collection" in found:
         found.pop("lab_hours", None)
+    # An outpatient visit for a family member is not an accompaniment policy.
     if (match := PARTY.search(raw)) and COMPANY.search(raw) and "attendant_stay" not in found and not re.search(
             r"\b(?:not|without|on behalf|book|record|number|instead|details|reports?|cannot|unable|difficulty|"
-            r"manage|leave|pick up|appointment|when|visiting hours)\b|can't", raw):
+            r"manage|leave|pick up|appointment|when|visiting hours|prefer\w*|morning|afternoon|evening)\b|can't", raw):
         found.setdefault("companions", match.start())
     if (match := PAY_BY.search(raw)) and PAYMENT.search(raw) and "government_schemes" not in found and not re.search(
             r"\b(?:insurance|identity|id|health|not|forgot|lost|without)\b", raw):
@@ -375,6 +455,125 @@ def mentions(raw):
         found["pharmacy"] = 0
     return sorted(found, key=found.get)
 
+
+# Composable question frames. Only a complete, closed administrative
+# utterance skips the model screen. Never delete unfamiliar words to get a hit.
+# In particular do not accept numbers, symptoms or a second unknown clause.
+_PREFIX = (r"(?:(?:and|also|then|okay|please|actually|sorry|well|so|aur|और) ){0,3}"
+           r"(?:(?:can|could|would) you (?:please )?(?:tell me|explain|let me know) |"
+           r"(?:(?:i|we)(?:(?:'d| would) like| (?:also )?(?:want|need)) to know|i was wondering) (?:if |whether |about )?)?")
+_SUBJECT = r"(?:i|we|he|she|they)"
+_POSSESSIVE = r"(?:(?:my|our|a|an|the|his|her|your) )?"
+_ASK = (rf"(?:(?:can|could|should|must|may|do|would) {_SUBJECT} |"
+        rf"what if {_SUBJECT} (?:want|wanted|need|needed) to |"
+        rf"would it be (?:ok|okay|possible|alright) (?:if {_SUBJECT} |to ))")
+_CARD = _POSSESSIVE + r"(?:cash|upi|(?:debit |credit )?cards?)"
+_DRINK = r"(?:a cup of |some )?(?:tea|coffee|food|lunch|breakfast|snacks?|something to eat)"
+_FRAMES = {
+    "consultation_fee": (
+        # Unqualified fees can only elicit the published OPD consultation
+        # amount. Never infer the cost of a test, facility or patient balance.
+        r"(?:(?:what (?:are|is)|how much (?:is|are)|about|explain) )?(?:the |your )?"
+        r"(?:(?:opd |outpatient )?(?:consultation |visit ))?(?:fees?|charges?)"
+        r"(?: (?:first|before (?:i|we) (?:decide|come in|visit)))?|"
+        r"(?:opd |consultation |ओपीडी )?(?:ki |की )?(?:fees?|फीस) (?:kitni hai|kya hai|कितनी है|क्या है)|"
+        rf"(?:{_ASK}(?:have to |need to )?pay(?: anything)? for |"
+        rf"how much (?:is |does |(?:do|will|would) you charge for |do {_SUBJECT} (?:have to |need to )?pay for )|"
+        r"what (?:is|are) (?:the )?(?:fee|charges?|cost) for )"
+        + _POSSESSIVE + r"(?:opd |outpatient )?consultation(?: cost)?|"
+        r"how much (?:a |an |the |my )?(?:opd |outpatient )?consultation costs"),
+    "parking": (
+        rf"where (?:can|could|should|do) {_SUBJECT} park|"
+        rf"where (?:can|could|should|do) {_SUBJECT} (?:park|leave) "
+        + _POSSESSIVE + r"(?:car|vehicle|bike)(?: while (?:we|i) (?:see (?:a|the) doctor|wait))?"),
+    "visiting_hours": r"(?:(?:what|when) are )?(?:your |the )?(?:visiting|visitor) (?:hours|times|timings)",
+    "payment_methods": (
+        r"(?:what (?:are|would be) )?(?:my |our |the |your )?(?:options for paying|ways to pay|payment options)|"
+        rf"(?:{_ASK}(?:(?:pay|paid) (?:with|by|via|using)|use|used) {_CARD}|"
+        rf"(?:do|would|will|can) you (?:accept|take) {_CARD}|"
+        rf"(?:is|are) {_CARD} accepted(?: at (?:the )?(?:billing )?counter)?|"
+        rf"(?:can|could) {_SUBJECT} pay (?:by|with) {_CARD}|"
+        r"(?:payment|पैसे|पेमेंट) (?:kaise|कैसे) (?:karu|kare|करें|करूँ))"),
+    "canteen": (
+        rf"(?:(?:where (?:can|could|do|would|should) {_SUBJECT}|is there (?:anywhere|somewhere) to) "
+        rf"(?:buy|get|grab|have|find) {_DRINK}(?: while (?:i|we) wait)?|"
+        r"(?:is there|where is) (?:a |the )?(?:cafeteria|canteen|coffee shop))"),
+    "companions": (
+        _ASK + r"(?:come|came|go|went)(?: along| in)? with (?:him|her|them|me|us)|"
+        r"(?:can|may|could) (?:a |my )?(?:friend|relative|parent|companion) (?:join|accompany) (?:me|us)"),
+}
+ADMIN = {key: re.compile(_PREFIX + "(?:" + frame + r")(?: (?:please|here|at the hospital))?")
+         for key, frame in _FRAMES.items()}
+
+
+# Read-only requests can be phrased in many ways. Admit a single
+# unambiguous public subject only when *every* word is accounted for.
+# Never pass the residual words to a tool, the workflow or a classifier.
+# This vocabulary deliberately excludes negations, consent, body parts,
+# clinical descriptions, payment values, and all mutations.
+CONNECTORS = frozenset("""
+a an the is are was be there will would does do can could should may must
+i we he she they you my our your his her us them him me both of in with
+for along as also and just or on from about to while when what which how
+where who please hi hello so then need needs want wants like use uses using
+have has bring take get going go find ask tell know more some any thing one
+another question okay ok alright actually first here at inside into available
+hospital dad father mother mum sister brother parent husband wife friend uncle aunt
+""".split())
+PUBLIC_WORDS = {
+    "lifts": "lift lifts elevator elevators upstairs downstairs",
+    "accessibility": "wheelchair wheelchairs ramp ramps accessible entrance access",
+    "companions": "accompany accompanies companion companions join come coming that allowed too",
+    "documents": "papers paper documents documentation paperwork carry required am supposed",
+    "insurance": "insurance cashless claims desk paperwork speak talk handles handle someone",
+    "arrival": "early arrive arrival reach before appointment visit",
+}
+PUBLIC_WORDS = {key: frozenset(value.split()) for key, value in PUBLIC_WORDS.items()}
+SUBJECT_WORDS = {
+    "lifts": {"lift","lifts","elevator","elevators"},
+    "accessibility": {"wheelchair","wheelchairs","ramp","ramps"},
+    "companions": {"accompany","accompanies","companion","companions"},
+    "documents": {"papers","paperwork","documents","documentation"},
+    "insurance": {"insurance","cashless"},
+    "arrival": {"early","arrival"},
+}
+
+
+def public_question(raw):
+    tokens = raw.split()
+    if len(tokens) > 24:
+        return None
+    words = set(tokens)
+    if not words.intersection({"how","where","what","which","who","can","could","would",
+                               "should","do","does","will","may","is","are","must"}):
+        return None
+    # A request for a person is not a request for directions to the desk.
+    if "someone" in words and not ({"handles", "claims"} <= words and not words & {"speak", "talk"}):
+        return None
+    remaining = words - CONNECTORS
+    for topic, vocabulary in PUBLIC_WORDS.items():
+        if remaining <= vocabulary and remaining.intersection(SUBJECT_WORDS[topic]):
+            return topic
+    return None
+
+
+def administrative_subject(raw):
+    if len(raw) <= 160:
+        return (next((key for key, frame in ADMIN.items() if frame.fullmatch(raw)), None)
+                or public_question(raw))
+
+
+# Only the isolated spoken question is phonetically ambiguous on our
+# fixture. Never map pain, symptoms, negatives or additional words to billing.
+UNCERTAIN_AUDIO = re.compile(
+    r"(?:and )?(?:(?:what|how) about (?:the |my )?)?(?:ping|peeing|peing|p ing|paying|pay in|pay)|"
+    r"(?:and )?(?:what|how) about (?:the |my )?payment")
+HEALTH_CHOICE = re.compile(r"(?:a |the |my )?(?:health concern|symptom|symptoms|medical concern|health problem)|तबीयत")
+CLARIFY_AUDIO = "I may have misheard. Do you mean payment, or do you need staff for a health concern?"
+BILLING_CORRECTION = re.compile(
+    r"(?:(?:sorry|no|actually) )?(?:i (?:said|meant|was asking about)|i mean) "
+    r"(?:the |my )?(?:paying|payment|payment options|billing|how to pay|the bill)|"
+    r"मैं भुगतान की बात कर रहा हूँ|mera matlab payment tha")
 
 # These are *whole* public information queries, not a bag of keywords.
 # No fragment match here can suppress the independent free-speech screen.
@@ -387,7 +586,15 @@ QUERIES = {
                 r"arriv(?:al|ing)|kitni der pehle (?:aana|pahunchna) hai|कितनी देर पहले आना है)"),
     "documents": (r"(?:what (?:should|must|do|can) (?:we|i) (?:need to )?(?:bring|carry)(?: with (?:me|us))?|"
                   r"(?:the )?(?:documents|papers|paperwork)(?: (?:we|i) need)?|what documents (?:do|should) (?:i|we) (?:bring|need)|"
-                  r"kya (?:laana|lana) (?:hai|padega)|क्या लाना है)"),
+                  r"kya (?:laana|lana) (?:hai|padega)|क्या लाना है|"
+                  # A complete question about papers can include who is
+                  # visiting. It neither starts proxy access nor requests ID.
+                  r"(?:(?:mummy|papa|maa|pita|mama|dadi|nani|bhai|behen) (?:ka|ki|ke) )?"
+                  r"(?:(?:first visit|pehli baar|pehla visit|appointment)(?: hai| ke liye)? )?"
+                  r"(?:kaun ?se|kon ?se|kya|which) (?:papers?|documents?|kagaz) "
+                  r"(?:(?:leke|lekar|le kar) (?:aana|ana)|laane|lane|laana|lana|chahiye)"
+                  r"(?: hai| hain| honge| padega| padenge)?|"
+                  r"(?:कौन से|कौनसे|क्या) (?:दस्तावेज़?|डॉक्यूमेंट्स|कागज़?) (?:लाने|लेकर आने|चाहिए)(?: हैं| होंगे| पड़ेंगे)?)"),
     "followup_papers": r"(?:the )?(?:papers|documents|paperwork) for (?:my |a )?follow ?up(?: visit)?",
     "referral_papers": r"(?:the )?(?:papers|documents|paperwork) for (?:my |a )?referral(?: visit)?",
     "companions": (r"(?:(?:can|could|may) (?:i|we) (?:bring|come with) (?:my |a )?(?:friend|companion|parent|mother|father)|"
@@ -395,7 +602,7 @@ QUERIES = {
                    r"(?:kya )?(?:main |mai )?(?:mummy|papa|maa|pita|dost) ke saath aa (?:sakta|sakti) (?:hu|hoon|hun)|"
                    r"(?:क्या )?मैं (?:माँ|माता|मम्मी|पापा|पिता|दोस्त) के साथ आ सक(?:ता|ती) हूँ)"),
     "parking": r"(?:parking|car park|पार्किंग)(?: (?:milegi|kahan|kidhar|available|कहाँ|कहां|मिलेगी)(?: hai| kya| है)?)?",
-    "payment_methods": (r"(?:(?:will|does) (?:my |a )?(?:credit |debit )?card work|paying|(?:my )?payment options|"
+    "payment_methods": (r"(?:(?:will|does) (?:my |a )?(?:credit |debit )?card work|paying|billing|(?:my )?payment(?: options| methods)?|"
                         r"(?:do you (?:accept|take)|can (?:we|i) (?:pay (?:by|with)|use)) (?:a )?"
                         r"(?:upi|cash|(?:debit |credit )?cards?)|(?:cash|card|upi) (?:chalega|chalta hai))"),
     "insurance": r"(?:insurance|cashless claims)(?: sorry)?",
@@ -403,9 +610,28 @@ QUERIES = {
 CLOSED = {key:re.compile(POLITE + pattern + r"(?: please)?") for key,pattern in QUERIES.items()}
 
 
+# An entrance and a ramp are documented. Equipment stock is not.
+# Distinguish getting a wheelchair from wheelchair access, even when
+# the request is a complete administrative question.
+EQUIPMENT = re.compile(
+    _PREFIX + r"(?:(?:(?:do you have|can you provide) (?:a |any )?wheel ?chairs?(?: available)?|"
+    r"(?:is there a wheel ?chair|are (?:there )?wheel ?chairs) available)(?: here)?|"
+    r"(?:(?:where|how) )?(?:can|could|may|do|would) (?:i|we|they|he|she) "
+    r"(?:get|borrow|find|request|use) (?:a )?wheelchair"
+    r"(?: (?:near|at|by|inside) (?:the |your )?(?:main )?(?:entrance|lobby|hospital))?)(?: please)?")
+NO_INVENTORY = "I can't confirm wheelchair availability."
+
+
 def closed_lookup(db, turn, language, raw):
     if len(raw) > 175:
         return None
+    if EQUIPMENT.fullmatch(raw):
+        state.aside("accessibility", mode="public", author="guide")
+        return NO_INVENTORY + " " + " ".join(read(db, turn, language, ["accessibility"]))
+    subject = "payment_methods" if BILLING_CORRECTION.fullmatch(raw) else administrative_subject(raw)
+    if subject:
+        state.aside(subject, mode="public", author="guide")
+        return " ".join(read(db, turn, language, [subject]))
     for key, pattern in CLOSED.items():
         if pattern.fullmatch(raw):
             state.aside(key, mode="public", author="guide")

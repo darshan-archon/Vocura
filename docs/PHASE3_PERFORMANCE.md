@@ -1,5 +1,7 @@
 # Phase 3 performance and takeover reliability
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 13 December 2026 · integration baseline `b8d8034` · native Windows demo with synthetic records
 
 The earlier [validation run](PHASE3_VALIDATION.md) measured a 9.37 s median for 18 guide turns while other tests ran. Repeating the same questions and ordering during concurrent tests after this change gave **6.54 s**, with the correct source and language on **18/18**. Background load was variable. The separately instrumented comparison below is the better estimate of the change.

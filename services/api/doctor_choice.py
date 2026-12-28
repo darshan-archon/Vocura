@@ -111,14 +111,30 @@ def pending_menu(db, call):
     return [r for r in catalogue(db) if r[1] == department[0]] if department else []
 
 
+def uncertain_ordinal(words):
+    # Hindi ASR sometimes loses the initial consonant of an English ordinal.
+    # A near match is grounds to repeat the roster, never to choose a doctor.
+    return (position(words) is None and re.fullmatch(
+        r"(?:प्लीज )?(?:[क-ह]?र्सस?्ट|[फह]स(?:्ट)?|सेक[ंन]ड|थरड) (?:वाल[ेा]|वाल एक) (?:डॉक्टर|doctor)(?: प्लीज)?",
+        natural.spelling(words)) is not None)
+
+
 def position(words):
     # Prefer the exact roster position only after the roster was read.
     # No automatic doctor selection outside the pending menu.
     # A repeated स in the local CTC transcript is only folded inside
     # this whole-utterance, roster-bound selection.
     normalized = natural.spelling(words).replace("फर्सस्ट", "फर्स्ट")
+    # ASR may omit the halant. Require the doctor noun in this variant
+    # so a bare fragment, date or qualification cannot choose a clinician.
+    normalized = re.sub(r"^फर्सट(?= वाल[ाे] (?:डॉक्टर|doctor|dr)(?: |$))","फर्स्ट",normalized)
+    # Numeric ordinals are accepted only with a doctor noun. A bare
+    # number may be a day or time correction rather than a menu choice.
+    ordinal=re.fullmatch(r"(?:the )?(1st|2nd|3rd)(?: वाले| वाला| wale| wala)? (?:doctor|dr|डॉक्टर)(?: please| प्लीज)?",normalized)
+    if ordinal:
+        return int(ordinal[1][0])-1
     spoken = re.fullmatch(
-        r"(?:(?:प्लीज|please) )?(फर्स्ट|सेकंड|थर्ड|first|second|third|पहले|दूसरे|तीसरे)"
+        r"(?:(?:प्लीज|please) )?(फर्स्ट|सेकंड|थर्ड|first|second|third|पहले|पहला|दूसरे|दूसरा|तीसरे|तीसरा)"
         r"(?: वाले| वाला| wale| wala)?(?:(?P<one> एक| ek)? (?:डॉक्टर|doctor|dr))?"
         r"(?: प्लीज| please)?", normalized)
     if spoken:

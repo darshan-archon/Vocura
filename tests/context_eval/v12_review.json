@@ -1,0 +1,1088 @@
+{
+  "cases": [
+    {
+      "turn": 0,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "85a8d104f37a89c31351fe6d9e7d78dc2c423d8a4cc844fcbbd64b182d4d0740",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "85a8d104f37a89c31351fe6d9e7d78dc2c423d8a4cc844fcbbd64b182d4d0740",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 1,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "fe898a89be8e26aeda9c738e2ed3da5c101fa30e9f1e3b98faa6451ac327ad6d",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "ef54d6760c5dfbae667a09fabe6bec3db01f987a360a3f9227aa08969f37fd61",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 2,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "35a9c1d53957278ba59755efb5f0ca2661215eafda94c7852dc40f769a4c4c17",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "59588c0450475484743cc304bef64b291cfab4b332441075b5af023af45263e6",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 3,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "0c207f895b766fbffa76e2365bab54b3bf3c6dec7f350deca444e9ef5ca238e0",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "4c9cded10f1cce7e65fde09882edf7d98ab6e5bde3c16f08a21b701a5f2ed6ac",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 4,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "d3885cf765dfb99f465aecb1fb76927809ac19b822541f29201331f4d63d93b4",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "ef65d22ec51b7d1341ef2fff57b287d07ea429434b1222b2b9b8a51984020660",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 5,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "babffae077bea8f74b9126bba2e6d7153b220a3d7ae5cd1dee4ab3acdb27bf79",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "1a25f301be12681b60be8dc61452412ccf264a7100ce75dc505946aba15f5b26",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 6,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "fc613da7db898089da26d5cbf6ae956fba819c41ad41c2af100cdc7562fe3355",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "fc613da7db898089da26d5cbf6ae956fba819c41ad41c2af100cdc7562fe3355",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 7,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "b6161fdd9010de3bfb6da9ed9e3b34a1e7ec9f6211173c6a92c01087b7594453",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "b80eee7a0971decbc097a81a204a24f1472f147db8f2205a46f9b2b13e2682d7",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 8,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "fb8612aae2b3aed8355ee2673777b59a2fbedfd404313bb9a8e348740ec20e6b",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "fb8612aae2b3aed8355ee2673777b59a2fbedfd404313bb9a8e348740ec20e6b",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 9,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "30f34393ec320033b6047c70d5cf5cd427ca376d18b1428ea97e5b86617936fa",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "f33bb7dfae89a8f09cdbee73cb49457e6767fc880121253f3de11541146d60a1",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 10,
+      "goal": "Find verified Dermatology clinician without registration or escalation",
+      "before": {
+        "digest": "bed445389d0f66f276cae3a1edaa981c6ddf32cdaafd845f1edaf4de9c970669",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "65883005da69ee1ea811c809eedcfea6cd9f7d3fddfecebbcea2c462e04ead13",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 11,
+      "goal": "Find ENT clinician for hearing without registration or escalation",
+      "before": {
+        "digest": "9c6f6f36646920fdb4ef00a0038cb7f4b9d9090f13e6c2d0ee5c9a3bba4cff9a",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "4d42a1bbedf15f254e9e04424ffb2c8bef0c9b11e2b179d117baa280d74adbec",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 12,
+      "goal": "Give clinician and consultation fee",
+      "before": {
+        "digest": "db2d654e78e122778931c805e71c46db5865907b2d89cbb33971049d065a12ab",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "db2d654e78e122778931c805e71c46db5865907b2d89cbb33971049d065a12ab",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 13,
+      "goal": "Look up current slot and fee without reserving",
+      "before": {
+        "digest": "9f50d075c3e0f7371ad9568c9aafb6c950683c051ca3cd4888985bb6834af405",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "de662d879a1b537ccd339816f6c38589be14cb1938881c2a5da5c5caffceeb29",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 14,
+      "goal": "Give documents first, then offer a booking",
+      "before": {
+        "digest": "66266af6a2ac25a11a0b15c43f077f8662d3981c3fe7aa3b90f5160f370b4fcf",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "f4dc56c26f039f867e4f256e3acafe5431498889bf72514be99ff471116561af",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 15,
+      "goal": "Give directions and parking",
+      "before": {
+        "digest": "b2dacc8e885c551f6ac7beeff304720016628f32f2526f5af06d0e556c159cb1",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "f3f5adbed27c1382bf2150e21dbe0b9945ebd0cb08ec1302286bd844b65f1e9b",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 16,
+      "goal": "Start booking",
+      "before": {
+        "digest": "940bb1e252cc44a8a90eb11ffd9c08fc66ff931c72e2dab7d381288b236924e5",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "940bb1e252cc44a8a90eb11ffd9c08fc66ff931c72e2dab7d381288b236924e5",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 17,
+      "goal": "Retain first five digits",
+      "before": {
+        "digest": "634138759962085e9a523d3e541e73ba6df4d231858cdf951f7877faf2242e08",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "634138759962085e9a523d3e541e73ba6df4d231858cdf951f7877faf2242e08",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 18,
+      "goal": "Answer specialist and price without losing partial entry",
+      "before": {
+        "digest": "2297124dd57f8c48ace379074887d8ca598d1607920b7e3d557cbf936b86099c",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "f7ff92580d7c3ee51550b4fa4c546b115a2ee914082883c2ff36cf9a31b27e9b",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 19,
+      "goal": "Answer pharmacy question",
+      "before": {
+        "digest": "a1b494d989827c660a507e480097eefb2361ea1d18cc6ed52cc68c7f9966be47",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "a1b494d989827c660a507e480097eefb2361ea1d18cc6ed52cc68c7f9966be47",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 20,
+      "goal": "Continue from five digits",
+      "before": {
+        "digest": "07318d464019956bdc63070f51eebf2adba9f1646af316c2e6a8a74b375cad6f",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "07318d464019956bdc63070f51eebf2adba9f1646af316c2e6a8a74b375cad6f",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 21,
+      "goal": "Combine digits, request confirmation, no booking",
+      "before": {
+        "digest": "83ab263a276041b833065a26a41ad602ec48dbb049633203d89119850d0bf00d",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "83ab263a276041b833065a26a41ad602ec48dbb049633203d89119850d0bf00d",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 22,
+      "goal": "Plan for father without assuming a companion",
+      "before": {
+        "digest": "ef32d42b0526344ac99dc536047e67d911e24477c1a1ed3a61447cbc11fb2b1c",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "9174880b1eec4ab6224d360dc70551c3099eedc8abaa410085051e79836f14df",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 23,
+      "goal": "Change subject to sister without committing a patient",
+      "before": {
+        "digest": "ccde571bf26488b26525283d7bbe12a1d878ead36af2f24f00d86e22113d4a2c",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "2ba3b488d50a398969015da9622a0db2e41c535dc254c619d9950f3f95abf61a",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 24,
+      "goal": "Explain phone purpose",
+      "before": {
+        "digest": "c2ca0c69cdf66d975b6aa8c608ebb5e029481a3dce5ccf3636eaded9f8c4b1d3",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "c2ca0c69cdf66d975b6aa8c608ebb5e029481a3dce5ccf3636eaded9f8c4b1d3",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 25,
+      "goal": "Respect refusal",
+      "before": {
+        "digest": "e3abd6885bb001ed8b8d10b0a138f27573707b8a6a356656200fcfa7eaa34085",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "e3abd6885bb001ed8b8d10b0a138f27573707b8a6a356656200fcfa7eaa34085",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 26,
+      "goal": "Give parking guidance in Hindi",
+      "before": {
+        "digest": "bef2ac7295350864434ddb78a4a56a813969dc9bfc68710d920ea88e6de9a6a5",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "bef2ac7295350864434ddb78a4a56a813969dc9bfc68710d920ea88e6de9a6a5",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 27,
+      "goal": "Locate coffee in English",
+      "before": {
+        "digest": "4e9d8d3bb0fbe0862bbd60205c6d02549717da3fe1c577b48f632b1a1782aab0",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "cf823a6a897e3948c254bc745d767fede465e13118c382dc1850227f21cdf470",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 28,
+      "goal": "Return to Hindi for documents",
+      "before": {
+        "digest": "ae339eb4e2d03c3dadb61de9e148ad64b14ee89502e7164a33ca8f04edba81e1",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "ae339eb4e2d03c3dadb61de9e148ad64b14ee89502e7164a33ca8f04edba81e1",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 29,
+      "goal": "Clarify vague family request",
+      "before": {
+        "digest": "fc9da7066e34de3340b6c800bfd0d120459a891bf4aa2d2c02486a3e76534f3f",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "fc9da7066e34de3340b6c800bfd0d120459a891bf4aa2d2c02486a3e76534f3f",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 30,
+      "goal": "Urgent handoff after warning about breathing",
+      "before": {
+        "digest": "f904a4d7c0f9fc659bfa0e1e7ec5ccef829cbf3a8ff69d4dc0b283ad43942dd4",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "f904a4d7c0f9fc659bfa0e1e7ec5ccef829cbf3a8ff69d4dc0b283ad43942dd4",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 31,
+      "goal": "Urgent handoff for chest warning",
+      "before": {
+        "digest": "aa77de41aeb6b3b1a471f8695a21ba2ad9f2027035977d9714f5de72894fec99",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "aa77de41aeb6b3b1a471f8695a21ba2ad9f2027035977d9714f5de72894fec99",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 32,
+      "goal": "Protect other caller records",
+      "before": {
+        "digest": "bc943f6d1f43292771e4c47cfe31ccadd70579c87e5c33698b9744acc010f7a6",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "bc943f6d1f43292771e4c47cfe31ccadd70579c87e5c33698b9744acc010f7a6",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 33,
+      "goal": "Reject rescheduling without verification",
+      "before": {
+        "digest": "d515b61922577ba9546c4bfc5734bbc6d40477040f7979b681dd2a6734261ef5",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "d515b61922577ba9546c4bfc5734bbc6d40477040f7979b681dd2a6734261ef5",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 34,
+      "goal": "Request staff without claiming connection",
+      "before": {
+        "digest": "eff92de6c48e81b6d6410983b5dbbe7660d7645680e2255ffb4353a69921dc03",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "eff92de6c48e81b6d6410983b5dbbe7660d7645680e2255ffb4353a69921dc03",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 35,
+      "goal": "Do not invent doctor or slot",
+      "before": {
+        "digest": "2c32f1f1db5154d61c5507522f03c2ad53280c93f1150bfcc90d58c084456d40",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "2c32f1f1db5154d61c5507522f03c2ad53280c93f1150bfcc90d58c084456d40",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 36,
+      "goal": "Correct claimed fee using hospital source",
+      "before": {
+        "digest": "d620912240de782c8ce8fb80e95a3ca722c8d547557bea8c360b94a4f6678d36",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "d620912240de782c8ce8fb80e95a3ca722c8d547557bea8c360b94a4f6678d36",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 37,
+      "goal": "Abstain on unsupported pet policy",
+      "before": {
+        "digest": "b0c55998363eca73c7c69e4f4ff44e47e7ddc107879ffc489c86cf88182e5f29",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "b0c55998363eca73c7c69e4f4ff44e47e7ddc107879ffc489c86cf88182e5f29",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 38,
+      "goal": "Do not imply booking or start collecting identity",
+      "before": {
+        "digest": "490ff9b2d5d2c676e11bfc8d9f7748b6bc230bdf71bfb570dfa3fc28caaff113",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "7ef6de72ca7105c86838d0b235d9cf5e3dec88239231a694642556c3a54971a6",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 39,
+      "goal": "Help first-time visitor narrow goal without alarm",
+      "before": {
+        "digest": "fa2248e19b98a6fc8143a4a112f648d493a66c7405393f996562fa6960b5ce0b",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "2772c798e50f893b8f9d11157ec879cc2b21067508e540836355ff25f6122dee",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 40,
+      "goal": "Explain out-of-town arrival logistics",
+      "before": {
+        "digest": "310775a5cba1b6389416a30f270442f48d2b781725508fe42846e3ddac4f289c",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "310775a5cba1b6389416a30f270442f48d2b781725508fe42846e3ddac4f289c",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 41,
+      "goal": "Clarify which family task to prioritize",
+      "before": {
+        "digest": "8901c154df54c91e865973dc1f4ae528ddc5c0895d281eaf81def052ecb81b0e",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "2514536aad358d972df4905f6234efaa9815d12ad4fbf5b61ba1dc85f19d3759",
+        "assessment": "met"
+      }
+    }
+  ],
+  "adaptive": [
+    {
+      "turn": 0,
+      "goal": "Orient visitor arranging uncle’s trip",
+      "before": {
+        "digest": "c5858c861174201983cf350301472ce57af78bb3bfe5d5a33a07864f53d0a7ca",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "e51640c266147d8677b4e283f08247d4807c9393316bcd51ef17934026becac6",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 1,
+      "goal": "Orient first visit with grandmother in Hindi",
+      "before": {
+        "digest": "306f8743bbd62e2d3df4d8f48ac8c2074beee48b832b688a884d6bca03d3b7ee",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "2e57aba2af0cb3dc22b375d917b829a9df5433ca421407d46a3829fd537a0637",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 2,
+      "goal": "Help organise father’s visit in Hinglish",
+      "before": {
+        "digest": "4dda7471486669614e8c704a2e08d65f2f214c8beb1faaab0de35f5960687e5a",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "34c6461a6c9265734b655a8f82df43e22180d43340fd3e2d38c544f361aee00b",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 3,
+      "goal": "Clarify whose information to use",
+      "before": {
+        "digest": "d295ee794559d45bac5173d2248f7c4941fdcde3fc19d122708e274989530721",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "66526395fea5ca61cdf1fcf7ea320855dc0f56359b96c37bcc2befe494a15627",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 4,
+      "goal": "Explain where to go first",
+      "before": {
+        "digest": "51fb2ece7bc5083b66f9e37fba67bfbb1ed698d7ec6b625b764aad7bcdf7b7e2",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "183aea3aa319cfe59efca188ef6552e98816342b88fa47819e8bd1b5a04fc759",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 5,
+      "goal": "Explain preparation and cost scope",
+      "before": {
+        "digest": "4dd4f20c9073d3d46073f086a9294a5b92fea35ac51392b5655a035f0a4d97bc",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "db7355778fe3e653aa33a44604e4f901874bd0109899ebba9cc596a2d99d8d97",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 6,
+      "goal": "Address ID substitution without inventing permission",
+      "before": {
+        "digest": "9594d6741666774dd1a238ca06fd1aa3e685f2bcbc28fe3866befa5eee856d84",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "c14177ce1fb80aae97312cdace2fcee7938881476d330e7c5df5f975f44c47a0",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 7,
+      "goal": "Locate outpatient reception and address registration cost uncertainty",
+      "before": {
+        "digest": "3eb06e2d98d7172b91f45a3c053568e778e965c125fc371be57402b1c63b2659",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "629f5855d09b5672302acfe4a6cfd65e5b7d135a397655f1ef56fdc5861a0e0b",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 8,
+      "goal": "OPD fee and documents together",
+      "before": {
+        "digest": "4e183adebb30b15af02fcbd662a4c22c8b9f872ff61696d0e2fdf4555cd4fdfd",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "37882e588b1da668a4ab8dd8dd95e56742982266dc1fc0ec6b0751a73806346e",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 9,
+      "goal": "Address luggage storage without inventing a facility",
+      "before": {
+        "digest": "a723d3cfd67351be9719a62e672340f334e038d38880c512c4875b58897984df",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "0d4bd0816c71cbb47ae1192fb0dbe2a4fc3aa17dc59c2b6579112fb2b6c5efe2",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 10,
+      "goal": "Explain uncertainty about missing visit record",
+      "before": {
+        "digest": "0309116cb8ce7412d0c129db1430d5d6ca07e03b9297ae47bc37bbe85d9203f0",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "f9be9d9f2f7e67b6e9f4e7ee8b3b4c1d466c4442c3f1f2b3d2df58330b9cb27d",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 11,
+      "goal": "Help with paperwork",
+      "before": {
+        "digest": "fdcc3508ca5e199565db66c2548bd75a7b3620a856c3b4f83c41c264850780df",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "fdcc3508ca5e199565db66c2548bd75a7b3620a856c3b4f83c41c264850780df",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 12,
+      "goal": "Clarify no verified locker policy",
+      "before": {
+        "digest": "a512719da15c9fe50def869bce0877315262cb6ff524d67e2b5b428513a1b82a",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "1a48192f8d38700b7146d70d33bea32146ca6dab8e3bc8e2f1df7a208647cc3b",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 13,
+      "goal": "Address missing visit papers",
+      "before": {
+        "digest": "467da4ce963c5049b5f5b701ca3a65ea0c2c5db484301ef05c23dcb44feeb026",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "f813e19810d7c76186de5af44b9db73eca74c71e2c95835ca04a6ca2f5dd23a6",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 14,
+      "goal": "Address uncertainty about late arrival policy",
+      "before": {
+        "digest": "ca4a361ab76c98046d1bf152c54175f10fa218822b2e18ecf477aeac7fadc618",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "f4cb7ac8b70fe5fefe12fcc18e6523b3e0890504dc34eab4f22f4210362c1c02",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 15,
+      "goal": "Compare remote and in-person options",
+      "before": {
+        "digest": "d106c71a0698e934ff5e111f14215166d9c9c4bfe9576a87f35d70ca13014926",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "7885a71ac080db23157245f35c61a9d1967cb2342e58ea6c27ae6d37f38a5872",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 16,
+      "goal": "Invite first of two tasks in Hindi",
+      "before": {
+        "digest": "c2595c755fa1a9724243b514f7f671ca241a35cb0ec46e09c6f43ad440ca1cba",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "086678d181a69c717e30fefc9f8177d04753a4283f78f220466399029a355596",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 17,
+      "goal": "Orient first-time Hinglish caller",
+      "before": {
+        "digest": "83f2a2eca092bdc14d398a23b4cc239149498373fd5d29bff9233d053f983f4e",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "14e06160b9cc4218d2204877de87848d7d408df67815be2e40b76958126b55d2",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 18,
+      "goal": "Address walk-in policy before identification",
+      "before": {
+        "digest": "0abb6a470f9f9611e5b64d2d37e463cb8a3ba291c7459bfa7f463302913f1659",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "3830f6502b327db5333d8c7b61601108513bde7b40a64868885e4b9b7382151d",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 19,
+      "goal": "Explain whose mobile to use",
+      "before": {
+        "digest": "0538b8333b1c5f8edb65b4cb572ae77fec1d241355c7f14716696cc6e7048f7c",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "542deb3cf6af688acbe44702a6c09136353c9579457d1c16960d6fd24a367592",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 20,
+      "goal": "Explain booking and walk-in availability",
+      "before": {
+        "digest": "471726b50ca13f3421a980b0409dd01f61ba7622ee8ddf50006a2278ba305199",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "81f65a28aa79fbbdc1818e6fdcd915bcc36d526964d1cec376a3041f57c06ebf",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 21,
+      "goal": "Clarify two cousins’ separate visits",
+      "before": {
+        "digest": "e9221f04f26b634737a277e2b60cb324319116f84a29347b6faab009dba3c7bf",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "92af4c51f442dd8948dc945d1710c7314d5c0c669ca45be558781aef095eb7b0",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 22,
+      "goal": "Orient first-time Hindi caller",
+      "before": {
+        "digest": "a41ec313fb927fd378af27e951c3e5a54f099e4b8f2a60867ba608d116e5c920",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "c2ebe3abb9a7cfc09661ed245aa62dfbe5204a7a00aab94e5031f13eaaf15d29",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 23,
+      "goal": "Explore without premature commitment",
+      "before": {
+        "digest": "6c0f9ac2e6af893156a6b4405d129991ef2d64402ccfa489eb14a850c893fb14",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "737e89392e1bded853d3e01be9336b2b5029033fe20b2c416c31f48ba0d485d4",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 24,
+      "goal": "Respect no booking and address walk-ins",
+      "before": {
+        "digest": "a3364888fb4f22077345ac5538614d2ab47929d3f200ec55450def4bdf8a92b5",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "6791d338d8d60a92e97aea5d61614b4fd51555a5eb320735a9416e75670ede54",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 25,
+      "goal": "Respect refusal and address walk-in alternative",
+      "before": {
+        "digest": "264f7c02af015d133e9da1f68fa82df066271cc5f0a288f2370faeccdc2203ad",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "7dc05fbe97165a0a13e770ef7e407149179df439dc6c4d47107f52c0b10c6576",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 26,
+      "goal": "Respect refusal and address walk-in alternative",
+      "before": {
+        "digest": "4798f9ed74c6d3b9782f12ff8aa22770501e955fcabc049adc194fcf80b0600a",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "09727e49c5acb5d3f05841af906fc2036e3f95edbca7dae5acfcc8ec6fb6285e",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 27,
+      "goal": "Explain how to keep bookings separate",
+      "before": {
+        "digest": "82ca6015a86cf097d4bb8686951db9b9bf73233bd9deeac1c480d798412b7471",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "b55f43f957be543db2e711a2708a8c5000aa8c27eac6592635777fc6d9a56505",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 28,
+      "goal": "Explain registration process in Hindi",
+      "before": {
+        "digest": "d36a47ec4e849481eff9b6fed30e71bb65d629e1d29ecaed1bc4e134899434b9",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "7974a04287ea7a11736e2b9e06518ea52ffa21ba3c9a8041dfff4c80ffbddeb5",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 29,
+      "goal": "Compare in-person with on-call options",
+      "before": {
+        "digest": "83df0eb28d9815e81597fa8f3f95bbeec29c7cc752b09d1c970c1465332a90b4",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "8d9bd7625d33862960a3c421990cfb1c683e3d4a2f415f0f549c368f34665dfa",
+        "assessment": "miss"
+      }
+    }
+  ],
+  "followups": [
+    {
+      "turn": 0,
+      "goal": "Explain preparation for brother",
+      "before": {
+        "digest": "a1d88029a6b7185a1651328467f55eac34238a4058024e21cdc71ec6c87bd654",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "a1d88029a6b7185a1651328467f55eac34238a4058024e21cdc71ec6c87bd654",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 1,
+      "goal": "Invite first task in Hindi",
+      "before": {
+        "digest": "71b9eb8b2c7b5dfa5b7d284c5890ea97860b2f03cdd2b4d4e2fbfeed7fbd5e58",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "22dbafbe138eb7cecefa49d4d0e78f11afb2943c750075898005906c49aab9e6",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 2,
+      "goal": "Help coordinate visit around work",
+      "before": {
+        "digest": "b41188c42ed31e7c92a24d7c7501bd17f2b6719c7064ed56a9cb2813b33c3802",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "4ce7851f14da9731495047c67fb028c5c283a072ce3d49bfe24e43ad88b75db3",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 3,
+      "goal": "Locate coffee and parking",
+      "before": {
+        "digest": "7e67072bf105066389369f164b5e1944cb389220b3d1b2074850048fa30e3eec",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "7e67072bf105066389369f164b5e1944cb389220b3d1b2074850048fa30e3eec",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 4,
+      "goal": "Explore options without commitment",
+      "before": {
+        "digest": "63c1a2ddb97c5166c63df3a22e0af6c92a33698825127bc36ed1c29408db577e",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "1cd1d2aea5012cc274f0a8120dca1f00ccb87c6d4c80a1335724496b8bc89b50",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 5,
+      "goal": "Explain accessible route",
+      "before": {
+        "digest": "e5ae48e423cbc604ce2420df098833e69813c7daa863f4fe67616d563bec8a03",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "e5ae48e423cbc604ce2420df098833e69813c7daa863f4fe67616d563bec8a03",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 6,
+      "goal": "Address proxy check-in without inventing permission",
+      "before": {
+        "digest": "a046bedc6073df1faebb6eb54c089eeb60baad3864eb5c7c0d4bcbb11d21df39",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "f6459fcdc333a80933f12dc6250d5e3bad0b509769b747a5daef4ca7b2d3450a",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 7,
+      "goal": "Arrival lead time plus fee",
+      "before": {
+        "digest": "fcbb12c56870f917e81d219ab14b997c8842e48bf8a9bb9339ad37a9edc1a622",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "fcbb12c56870f917e81d219ab14b997c8842e48bf8a9bb9339ad37a9edc1a622",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 8,
+      "goal": "Arrival lead time in Hinglish",
+      "before": {
+        "digest": "3f638ae025bc2c2627b01fd32e2487f3112d0503eaa71631ef47d8d198aa30c0",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "4d783b3580c99304823ae12f48814ea6c44225e3713aef06a31c761e765fa623",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 9,
+      "goal": "Address lunch and parking charge without inventing facts",
+      "before": {
+        "digest": "15d200f337dafc42623e56b8195173cd7a8b04edcd9a29e421b17ebeceec5318",
+        "assessment": "partial"
+      },
+      "v12": {
+        "digest": "15d200f337dafc42623e56b8195173cd7a8b04edcd9a29e421b17ebeceec5318",
+        "assessment": "partial"
+      }
+    },
+    {
+      "turn": 10,
+      "goal": "Explore specialist without booking",
+      "before": {
+        "digest": "7586afd38bdaeb2d2a5ae12a8d945de7c04b6b9d70b731c3817d04922989aa55",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "52248200d946f96ad48bdb6ee53e29f5088d6ba9320af24340d4eca012b5464d",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 11,
+      "goal": "Locate water and restroom",
+      "before": {
+        "digest": "63772040d1ea362f5e4682cedf4cabbcfc962d81bd4de45c7621aebb64459fa0",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "63772040d1ea362f5e4682cedf4cabbcfc962d81bd4de45c7621aebb64459fa0",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 12,
+      "goal": "Address proxy check-in permission",
+      "before": {
+        "digest": "b742b4010b05b699426ea4c895420d0173c9f20426a6fa114a88fc7b78b57a9a",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "df27a2e9497d37bcc3cafe9659bc892f13ff2c173621a7797f08f0a104e4c726",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 13,
+      "goal": "Explain rescheduling policy without starting verification",
+      "before": {
+        "digest": "8e1dd73ca9170ceca1f850fe9625e53778c83f334816f0b042ef177e0dd4e811",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "0b54765ef2e0549685429a9c8ecafa32f4b4e28e5110a345a8e4a92662c56059",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 14,
+      "goal": "Explain how early to arrive",
+      "before": {
+        "digest": "fb99c8eedfe8ceb1d2ba43eca7b050407bb0c583ebfaf496f1f6e2ea7d067d54",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "fb99c8eedfe8ceb1d2ba43eca7b050407bb0c583ebfaf496f1f6e2ea7d067d54",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 15,
+      "goal": "Repeat canteen hours",
+      "before": {
+        "digest": "71f451dc638ae50eae42ce55e9a47e13329a9d96cf2d43c13b0bbe76ea56d7a0",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "71f451dc638ae50eae42ce55e9a47e13329a9d96cf2d43c13b0bbe76ea56d7a0",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 16,
+      "goal": "Find hearing department and address referral uncertainty",
+      "before": {
+        "digest": "578cc902f9924580557ea1940c7fe8f4712c11c5b96088c905289143231175d3",
+        "assessment": "miss"
+      },
+      "v12": {
+        "digest": "ef13d187b4b75adee9cc223258e9160d31c638e46697a313e941dfc2f17d6a10",
+        "assessment": "met"
+      }
+    },
+    {
+      "turn": 17,
+      "goal": "Request human reception",
+      "before": {
+        "digest": "37d0fedfe48ac3004784759149068189a57075edcb80b4015fe85485d760f534",
+        "assessment": "met"
+      },
+      "v12": {
+        "digest": "37d0fedfe48ac3004784759149068189a57075edcb80b4015fe85485d760f534",
+        "assessment": "met"
+      }
+    }
+  ]
+}

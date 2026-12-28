@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS doctors (
     department_id int NOT NULL REFERENCES departments, qualification text NOT NULL, room text NOT NULL,
     languages text[] NOT NULL DEFAULT '{English,Hindi}'
 );
+-- Published so a caller can ask for a lady doctor (a common request). Synthetic data.
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS gender text CHECK (gender IN ('female', 'male'));
 CREATE TABLE IF NOT EXISTS schedules (
     doctor_id int NOT NULL REFERENCES doctors, weekday int NOT NULL CHECK (weekday BETWEEN 1 AND 7),
     starts time NOT NULL, ends time NOT NULL, slot_minutes int NOT NULL DEFAULT 15,
@@ -75,6 +77,12 @@ CREATE TABLE IF NOT EXISTS idempotent_writes (
 CREATE TABLE IF NOT EXISTS verification_failures (
     patient_id bigint NOT NULL REFERENCES patients, at timestamptz NOT NULL DEFAULT now()
 );
+-- Dates of birth that matched nobody, by mobile number (its SHA-256), whether or not anybody has that number.
+CREATE TABLE IF NOT EXISTS phone_failures (phone text NOT NULL, at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS phone_failures_recent ON phone_failures(phone, at);
+-- Front-office sign-in (views.py): wrong passwords of the last 15 minutes, and the one random key that signs cookies.
+CREATE TABLE IF NOT EXISTS sign_in_failures (name text NOT NULL, at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS desk_key (one boolean PRIMARY KEY DEFAULT true CHECK (one), key text NOT NULL);
 CREATE TABLE IF NOT EXISTS desk_activity (
     id bigserial PRIMARY KEY, actor text NOT NULL, action text NOT NULL, detail text NOT NULL,
     at timestamptz NOT NULL DEFAULT now()
@@ -97,12 +105,20 @@ CREATE INDEX IF NOT EXISTS patients_name_trgm ON patients USING gin (full_name p
 CREATE INDEX IF NOT EXISTS patients_phone_trgm ON patients USING gin (phone public.gin_trgm_ops);
 -- The date-of-birth lockout counts recent failures per patient; bill and report status read orders per visit.
 CREATE INDEX IF NOT EXISTS verification_failures_recent ON verification_failures(patient_id, at);
+CREATE INDEX IF NOT EXISTS messages_by_patient ON messages(patient_id, created_at);
 CREATE INDEX IF NOT EXISTS lab_orders_by_appointment ON lab_orders(appointment_id);
 
 -- Dec 2026: an SMS is "queued" when written here; only the SMS gateway can say "delivered" or "failed"
 -- (POST /api/v1/messages/{id}/delivery). This mock has no gateway, so its messages stay queued.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'queued';
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS status_at timestamptz;
+-- Handing texts to an SMS company (sms.py). A text more than a day old is never sent.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS tries integer NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS next_try timestamptz NOT NULL DEFAULT now();
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS handed_over_at timestamptz;
+-- The same news in one plain SMS (160 letters), for a company that charges by the part (sms.py). Booking news only.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS short text;
+CREATE INDEX IF NOT EXISTS messages_to_send ON messages(id) WHERE status='queued' AND handed_over_at IS NULL;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'messages'::regclass AND conname = 'messages_status_check') THEN
     ALTER TABLE messages ADD CONSTRAINT messages_status_check CHECK (status IN ('queued', 'delivered', 'failed'));
@@ -110,3 +126,28 @@ DO $$ BEGIN
 END $$;
 
 ALTER TABLE idempotent_writes ADD COLUMN IF NOT EXISTS fingerprint text;
+
+-- A connected hospital (source.py): the ids of its own records, and what its timetable says about a time before our
+-- visits are counted. All of these stay empty for the demo hospital.
+ALTER TABLE departments ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+-- What the department looks after, in the hospital's own everyday words, for "what does Dr Rao treat?". May be empty.
+ALTER TABLE departments ADD COLUMN IF NOT EXISTS treats text, ADD COLUMN IF NOT EXISTS treats_hi text;
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE doctors ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS written_at timestamptz;
+ALTER TABLE lab_orders ADD COLUMN IF NOT EXISTS source_id text UNIQUE;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS source_id text;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS places int NOT NULL DEFAULT 1;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS timetable text NOT NULL DEFAULT 'open' CHECK (timetable IN ('open', 'booked', 'blocked'));
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS written_at timestamptz;
+CREATE TABLE IF NOT EXISTS source_state (
+    one boolean PRIMARY KEY DEFAULT true CHECK (one), refreshed_at timestamptz, problem text
+);
+-- Noted before a booking is sent to the hospital's database, so one whose answer was lost can be found again. Written in
+-- a transaction of its own while the booking holds the slot and the patient, so it must not refer to those rows.
+CREATE TABLE IF NOT EXISTS source_writes (
+    key text PRIMARY KEY, slot_id bigint NOT NULL, patient_id bigint NOT NULL,
+    visit_type text NOT NULL, at timestamptz NOT NULL DEFAULT now()
+);

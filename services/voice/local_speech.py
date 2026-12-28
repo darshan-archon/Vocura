@@ -11,6 +11,7 @@ import os
 import re
 
 import numpy as np
+from hinglish import speech_threads
 from livekit import rtc
 from livekit.agents import stt, tts, utils
 from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
@@ -109,7 +110,7 @@ class IndicHindi:
     def __init__(self, root):
         import sherpa_onnx
         self.model = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
-            model=str(root / "model.int8.onnx"), tokens=str(root / "tokens.txt"), num_threads=2)
+            model=str(root / "model.int8.onnx"), tokens=str(root / "tokens.txt"), num_threads=speech_threads())
 
     def transcribe(self, audio):
         stream = self.model.create_stream()
@@ -125,7 +126,7 @@ def load_voice(path):
 
     config = PiperConfig.from_dict(json.loads(path.with_suffix(".onnx.json").read_text(encoding="utf-8")))
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 2
+    options.intra_op_num_threads = speech_threads()
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     session = ort.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
     return PiperVoice(config=config, session=session)
@@ -175,6 +176,23 @@ SHORT_FRAMES = 1000
 PRIVATE_FRAMES = 1400
 
 
+def private_frames(samples):
+    """16 kHz, 100 features/s. Keep at least three seconds of padding."""
+    return 600 if samples <= 3 * 16000 else PRIVATE_FRAMES
+
+
+def speech_windows(samples):
+    """Cut long 16 kHz mono audio near the quietest 160 ms interval.
+    Adjacent views cover every sample once. Keep at least a second at the end.
+    """
+    while len(samples) > 7 * 16000:
+        energy = np.abs(samples[48000:96000].astype(np.float64)).reshape(-1,160).mean(axis=1)
+        cut = 48000 + 160 * (int(np.convolve(energy, np.ones(16), mode="valid").argmin()) + 8)
+        yield samples[:cut]
+        samples = samples[cut:]
+    yield samples
+
+
 def clear_short_turn(audio):
     """Keep full context on low-contrast audio. This cannot identify speakers."""
     if not 16000 <= len(audio) <= SHORT_SAMPLES:
@@ -219,6 +237,21 @@ def quiet_parts(audio):
 # Words that only agree. From a quiet part they are never used: they could be somebody else's.
 AGREES = re.compile(r"(?:\W*\b(?:yes|yeah|yep|yup|ok|okay|sure|correct|right|confirm|confirmed|fine|please|go ahead|book|do|it|that|this|"
                     r"slot|thanks|thank you|haan|han|haa|ji|theek|hai)\b)+\W*", re.IGNORECASE)
+class TurnFeatures:
+    """Reuse the language probe only on the same PCM array with default padding.
+
+    Attached to the per-decode shallow handle, never the shared Whisper model.
+    """
+    def __init__(self, extract, audio, features):
+        self.extract, self.audio, self.features = extract, audio, features
+
+    def __getattr__(self, name):
+        return getattr(self.extract, name)
+
+    def __call__(self, audio, *args, **kwargs):
+        if audio is self.audio and not args and (not kwargs or kwargs == {"chunk_length": None}):
+            return self.features
+        return self.extract(audio, *args, **kwargs)
 
 
 def reuse_first_window(model, *, short=False, frames=SHORT_FRAMES):
@@ -322,6 +355,7 @@ class LocalRecognizer(stt.STT):
         self.allow_short = lambda: True
         self.allow_private_window = lambda: False
         self.collecting_digits = lambda: False
+        self.pending_decode = None
         self.public_turn = lambda: False
         self.allow_mixed = lambda: True
         self.on_blank = None
@@ -341,6 +375,8 @@ class LocalRecognizer(stt.STT):
             resampler = rtc.AudioResampler(frame.sample_rate, 16000, num_channels=frame.num_channels)
             frame = rtc.combine_audio_frames(resampler.push(frame) + resampler.flush())
         samples = np.frombuffer(frame.data, dtype=np.int16).reshape(-1, frame.num_channels)
+        if frame.num_channels == 1:
+            return samples[:, 0].astype(np.float32)
         return samples.mean(axis=1, dtype=np.float32)
 
     def _public_mixed(self, audio, original):
@@ -354,7 +390,32 @@ class LocalRecognizer(stt.STT):
         return None
 
     def decode(self, frame, *, detect_hindi=False, secondary=False):
-        audio = self._samples(frame) / 32768.0
+        samples = self._samples(frame)
+        # Only public local turns. Keep one final transcript and one server
+        # decision, never submit individual windows as commands or consent.
+        if (detect_hindi and not secondary and self.language == "hi" and self.cloud is None
+                and isinstance(self.decoder,dict) and "mix" in self.decoder
+                and 7*16000 < len(samples) <= 60*16000
+                and os.getenv("VOCURA_LONG_MIXED","1") == "1" and frame.num_channels == 1
+                and self.allow_mixed() and not self.collecting_digits()):
+            parts = []
+            for window in speech_windows(samples):
+                if not self.allow_mixed() or self.collecting_digits() or self.language != "hi":
+                    break
+                part = self.decode(rtc.AudioFrame(window.astype("<i2").tobytes(),16000,1,len(window)),
+                                   detect_hindi=True)
+                if not part.text.strip() or part.language not in ("hi","en"):
+                    break
+                parts.append(part)
+            else:
+                if self.allow_mixed() and not self.collecting_digits() and self.language == "hi":
+                    text = " ".join(p.text.strip() for p in parts)
+                    # The assembled text still passes the same server checks
+                    # as a single utterance. Never drop a suffix to fit a limit.
+                    if len(text)<=3000:
+                        return stt.SpeechData(language="hi" if any(p.language=="hi" for p in parts) else "en",
+                                              text=text)
+        audio = samples / 32768.0
         language = self.language
         decoder = self.decoder[language] if isinstance(self.decoder, dict) else self.decoder
         # Probe public turns only. Keep short Hindi acknowledgements and
@@ -367,9 +428,19 @@ class LocalRecognizer(stt.STT):
                    and isinstance(self.decoder.get("hi"), IndicHindi) and "mix" in self.decoder
                    and 16000 <= len(audio) <= 30 * 16000
                    and self.allow_mixed() and not self.collecting_digits())
-        if opening and language == "hi":
+        # On a known public Hindi turn the native decoder usually has to
+        # run anyway. Reuse its output if a switch still needs checking.
+        followup = (bilingual and language=="hi" and not secondary and self.cloud is None
+                    and len(audio)<=7*16000 and self.public_turn() and not self.collecting_digits())
+        if (opening and language == "hi") or followup:
             original = self.decoder["hi"].transcribe(audio)
-            if result := self._public_mixed(audio, original):
+            if followup:
+                from hinglish import DIRECT_FOLLOWUP, PUBLIC_FACILITY
+                if ((PUBLIC_FACILITY.fullmatch(original)
+                     or (len(audio)<=4*16000 and DIRECT_FOLLOWUP.fullmatch(original)))
+                        and self.public_turn() and not self.collecting_digits()):
+                    return stt.SpeechData(language="hi",text=original)
+            if opening and (result := self._public_mixed(audio, original)):
                 return result
         if bilingual:
             decoder = self.decoder["en"]
@@ -379,7 +450,8 @@ class LocalRecognizer(stt.STT):
                    and not short and self.allow_private_window() and clear_short_turn(audio))
         if bilingual or short or private:
             decoder = reuse_first_window(decoder, short=short or private,
-                                         frames=PRIVATE_FRAMES if private else SHORT_FRAMES)
+                                         frames=private_frames(len(audio)) if private else SHORT_FRAMES)
+        unsupported=None
         if bilingual:
             consistent_english = False
             try:
@@ -395,6 +467,7 @@ class LocalRecognizer(stt.STT):
                     if frames < normal:
                         probe = reuse_first_window(self.decoder["en"], short=True, frames=frames)
                 features = decoder.feature_extractor(audio)
+                decoder.feature_extractor = TurnFeatures(decoder.feature_extractor, audio, features)
                 window = features[..., :-1]
                 detected, confidence, ranked = probe.detect_language(features=window)
                 # A short probe must never decide a switch on its own. If
@@ -419,6 +492,8 @@ class LocalRecognizer(stt.STT):
                         detected = "hi"
             except (RuntimeError, ValueError, IndexError, TypeError):
                 detected = None
+            if detected not in (None,"hi","ur","en") and confidence>=.95 and len(audio)>=40000:
+                unsupported=detected
             switch = detected == "en" and (confidence >= .90 or consistent_english)
             if detected == "hi" or (language == "hi" and not switch):
                 decoder = self.decoder["hi"]
@@ -438,7 +513,7 @@ class LocalRecognizer(stt.STT):
                 recovered = local_time_readback(text, audio, self.decoder["en"])
                 if recovered:
                     return stt.SpeechData(language="en", text=recovered)
-            return stt.SpeechData(language="hi", text=text)
+            return stt.SpeechData(language=unsupported or "hi", text=text)
         # The bounded background pass needs no word timestamps or sampling retries.
         options = {"temperature":0.0, "max_new_tokens":64} if secondary else {}
         if language == "hi":
@@ -467,7 +542,7 @@ class LocalRecognizer(stt.STT):
         text = ' '.join(part.text.strip() for part in parts).strip()
         if language == "en" and not secondary:
             text = self._with_quiet_parts(audio, text, [word for part in parts for word in (part.words or [])])
-        return stt.SpeechData(language=info.language, text=text, confidence=min(words) if words else 0.0)
+        return stt.SpeechData(language=unsupported or info.language, text=text, confidence=min(words) if words else 0.0)
 
     def _with_quiet_parts(self, audio, text, words):
         """Add what was said much more quietly in the same turn: "I need an appointment ... I can't breathe".
@@ -491,6 +566,8 @@ class LocalRecognizer(stt.STT):
         return " ".join([*before, *filter(None, [text]), *after])
 
     async def _recognize_impl(self, buffer, *, language=None, conn_options=DEFAULT_API_CONNECT_OPTIONS):
+        import time
+        started = time.monotonic()
         frame = rtc.combine_audio_frames(buffer)
         # Capture the speech epoch before a slow decode. A later utterance
         # must cancel the repair even if this recognition finishes last.
@@ -500,12 +577,22 @@ class LocalRecognizer(stt.STT):
             pcm = self._samples(frame).astype("<i2").tobytes()
             text = await self.cloud.recognize(pcm)
         if text:
-            data = stt.SpeechData(language=self.language, text=text)
+            data = stt.SpeechData(language=getattr(text,"language_hint",None) or self.language, text=text)
         elif ((self.language == "en" and self.cloud is not None and self.cloud.allowed())
               or (self.public_turn() and (self.cloud is None or self.cloud.allowed()))):
             data = await asyncio.to_thread(self.decode, frame, detect_hindi=True)
         else:
-            data = await asyncio.to_thread(self.decode, frame)
+            data = None
+            pending, self.pending_decode = self.pending_decode, None
+            if pending and self.collecting_digits() and self.language == "en":
+                from decode_ahead import same_speech
+                prefix, task = pending
+                if same_speech(prefix, frame):
+                    data = await task
+                    if not self.collecting_digits() or self.language != "en":
+                        data = None
+            if not data or not data.text.strip():
+                data = await asyncio.to_thread(self.decode, frame)
         if self.observe:
             result_saved = False
             tracks = []  # Owned by this turn only. Never reuse across callers or retries.
@@ -534,6 +621,15 @@ class LocalRecognizer(stt.STT):
                 self.observe(data.text, pcm)
         if blank and not data.text.strip():
             blank()
+        # One-shot binding to this exact transcript. Never substitute a
+        # language prompt for the original words needed by safety screening.
+        self.language_repair_text=(data.text if data.language not in ("hi","en","unknown","ur",None)
+                                   and frame.duration>=2 and len(data.text.split())>=3 else None)
+        observer = getattr(self, "on_segment", None)
+        if observer and data.text.strip():
+            observer(data.text, origin="hybrid_cloud" if text else "local",
+                     language=data.language if data.language in ("en", "hi") else "unknown",
+                     stt_ms=round((time.monotonic()-started)*1000), segment_ms=round(frame.duration*1000))
         return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives=[data])
 
 
@@ -565,8 +661,14 @@ class LocalUtterance(tts.ChunkedStream):
     async def _run(self, output_emitter):
         # Piper yields sentence by sentence. Start playout before synthesizing
         # the rest, and stop pulling new sentences when the caller interrupts.
+        import time
+        started = time.monotonic()
+        first = getattr(getattr(self, "_tts", None), "on_first_pcm", None)
         chunks = iter(self.voice.synthesize(for_playback(self.input_text)))
         output_emitter.initialize(request_id=utils.shortuuid(), sample_rate=self.voice.config.sample_rate,
                                   num_channels=1, mime_type='audio/pcm')
         while (chunk := await asyncio.to_thread(next, chunks, None)) is not None:
+            if first:
+                first(self.input_text, round((time.monotonic()-started)*1000))
+                first = None
             output_emitter.push(chunk.audio_int16_bytes)

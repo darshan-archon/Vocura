@@ -14,7 +14,10 @@ export type Times = {
 // Pressing a time says it to the receptionist. It never books: the receptionist still asks, and the caller still says yes.
 export default function FreeTimes({times, lang, onPick, disabled}: {times: Times, lang: Lang, onPick?: (text: string) => void, disabled?: boolean}) {
   const t = TIMES[lang]
-  const days = [...new Set(times.slots.map(slotDate))]
+  const [expanded, setExpanded] = React.useState(false)
+  const main = times.options.length ? times.options : times.slots.slice(0, 3)
+  const visible = expanded ? times.slots : main
+  const days = [...new Set(visible.map(slotDate))]
   const wanted = times.day ? slotDay(times.day + 'T00:00', lang) : ''
   return <section className="times" aria-labelledby="times-title">
     <header className="times-head">
@@ -25,7 +28,7 @@ export default function FreeTimes({times, lang, onPick, disabled}: {times: Times
     {times.slots.length ? <div className="times-days">
       {days.map(day => <div className="times-day" key={day}>
         <h3>{slotDay(day + 'T00:00', lang)}</h3>
-        <ul>{times.slots.filter(s => slotDate(s) === day).map(slot => {
+        <ul>{visible.filter(s => slotDate(s) === day).map(slot => {
           const option = times.options.indexOf(slot)
           const offered = slot === times.offer
           const look = offered ? 'on' : option >= 0 ? 'opt' : ''
@@ -36,6 +39,11 @@ export default function FreeTimes({times, lang, onPick, disabled}: {times: Times
         })}</ul>
       </div>)}
     </div> : <p className="times-none">{t.none}</p>}
+    {times.slots.length > main.length && <button type="button" className="btn sm more-times"
+      aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? (lang === 'hi' ? 'कम दिखाएँ' : 'Show fewer') :
+        (lang === 'hi' ? 'और समय देखें' : 'More times') + ' (+' + (times.slots.length - main.length) + ')'}
+    </button>}
     {times.slots.length > 0 && <p className="times-hint"><Icon name="info"/>{times.offer ? (times.options.length > 1 ? (onPick ? t.hint : t.hintSay) : t.hintOne) : onPick ? t.browse : t.browseSay}</p>}
   </section>
 }

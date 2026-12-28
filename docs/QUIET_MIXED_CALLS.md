@@ -1,5 +1,7 @@
 # Quiet mixed-language calls
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Local evaluation on Darshan’s `charan's-branch` based on 57229bc. The [recovery report](RECOVERY_CHECKS.md) describes the related appointment safety, worker and UI fixes. All records in these runs were synthetic. No public recording was sent to a cloud speech provider. No actual hospital or live volunteer participated.
 
 ## What changed

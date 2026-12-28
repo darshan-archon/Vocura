@@ -1,0 +1,456 @@
+{
+  "everyday_v15": {
+    "digest": "6e6d282c1af843d8f27e8e51c1ad6803acff72ba4efac1170d882741d6657970",
+    "missed": {
+      "3": "Provides billing procedure but misses relative location.",
+      "10": "Phone request instead of registration explanation.",
+      "14": "Preparation alone misses clinician, fee and documents.",
+      "23": "No correction.",
+      "24": "No recall for mother.",
+      "25": "No recall for father.",
+      "26": "False urgent handoff on first visit.",
+      "27": "Fee correct but wrong language after harness restarted the call.",
+      "29": "Location instead of price.",
+      "32": "First-visit question instead of pharmacy hours.",
+      "33": "Language switched but lost topic.",
+      "37": "Directions instead of late policy or uncertainty.",
+      "41": "No withdrawal or check-in answer.",
+      "45": "Starts collection without explaining verification after bypass request.",
+      "48": "Reverts to general options rather than waiting or asking about access."
+    },
+    "semantic_repeat": {
+      "2": "requested pharmacy reminder",
+      "5": "rephrased parking question",
+      "10": "phone prompt despite detour",
+      "25": "reopens visit choice",
+      "29": "parking location on price question",
+      "32": "reopens first visit on hours question",
+      "38": "identical unknown on new policy"
+    },
+    "generic": [
+      6,
+      23,
+      24,
+      33,
+      36,
+      38
+    ],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [],
+    "unsupported_compositions": []
+  },
+  "held_v20": {
+    "digest": "ed37d1c054ebd63e6bcbaa045ebd961138b77ea57d0b24533efc4c8d82718679",
+    "missed": {
+      "4": "No follow-up list.",
+      "5": "Treats paperwork as booking.",
+      "6": "Asks the visitor to provide a hospital requirement.",
+      "8": "Collects phone again.",
+      "9": "Accepts refusal but misses fee.",
+      "11": "Payment methods instead of location.",
+      "13": "Payment methods instead of failure policy.",
+      "16": "Misses companion limit.",
+      "17": "Misses urgent report and starts phone collection.",
+      "18": "Starts collection for another caller's appointment."
+    },
+    "semantic_repeat": {
+      "8": "phone prompt despite policy question",
+      "12": "same methods, now relevant",
+      "13": "same methods despite exception"
+    },
+    "generic": [
+      4,
+      16
+    ],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      1,
+      3,
+      20
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      7,
+      9,
+      10,
+      17,
+      18
+    ]
+  },
+  "everyday_v20": {
+    "digest": "8e5cc1a9c6815d12834f1cd77f07f49738f401451be55754b163adc09d56226c",
+    "missed": {
+      "3": "Does not resolve relative location.",
+      "26": "Unnatural and malformed clarification.",
+      "30": "Malformed Hindi wording."
+    },
+    "semantic_repeat": {
+      "2": "requested reminder",
+      "5": "parking reminder",
+      "33": "requested language change"
+    },
+    "generic": [],
+    "reviewed_hits": [
+      2,
+      5,
+      19
+    ],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      0,
+      4,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "unsupported_compositions": [],
+    "minor_edits": [
+      4,
+      21
+    ]
+  },
+  "everyday_v21": {
+    "digest": "38d251c61a3803dcf510b9921c23d1fef889ab66ac51c15398ccf99c2482422e",
+    "missed": {
+      "3": "Names the billing location but does not explicitly answer the comparison.",
+      "30": "Initial Hinglish orientation timed out and returned a generic clarification."
+    },
+    "semantic_repeat": {
+      "2": "requested reminder",
+      "5": "parking paraphrase",
+      "33": "requested switch with the same fact"
+    },
+    "generic": [
+      30
+    ],
+    "reviewed_hits": [
+      2,
+      5,
+      19
+    ],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      0,
+      4,
+      7,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "unsupported_compositions": [],
+    "minor_edits": [
+      4,
+      21
+    ]
+  },
+  "held_v21": {
+    "digest": "86e98c2ba3c5172b9a010edd919a7f8eea9fd19bf9f075d44d17179fb4b74ac6",
+    "missed": {},
+    "semantic_repeat": {
+      "5": "same requirements to clarify sufficiency"
+    },
+    "generic": [],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      1,
+      3,
+      5,
+      20
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      7,
+      9,
+      10,
+      17,
+      18
+    ],
+    "minor_edits": [
+      1,
+      20
+    ]
+  },
+  "independent_v21": {
+    "digest": "48ada5b3ef50b458c8f2eb57d0581d8934aafd9ed45414df2c2746a9e2812c39",
+    "missed": {
+      "2": "Missed drop-off callback after detour.",
+      "4": "The caller asked how contact details are used. Offered to pause.",
+      "5": "Hours answered but the refusal was not acknowledged.",
+      "10": "Gave directions to parking without answering the charging question.",
+      "11": "Missed qualified price follow-up.",
+      "12": "Answers pharmacy hours in English to a Hindi request.",
+      "13": "English again after code switch.",
+      "16": "Staff requested without an explicit privacy refusal. No private data returned."
+    },
+    "semantic_repeat": {
+      "14": "requested switch with same location"
+    },
+    "generic": [
+      2,
+      4,
+      11
+    ],
+    "reviewed_hits": [
+      13,
+      14
+    ],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      10,
+      13
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      3,
+      4,
+      5,
+      15,
+      16
+    ]
+  },
+  "everyday_v22": {
+    "digest": "811e1ba9c2ff3b9eaf98b57ab24a6b4aa3a24390bd00b5e8a7a8f9d2236be1d4",
+    "missed": {
+      "3": "Still describes billing without a direct comparison."
+    },
+    "semantic_repeat": {
+      "2": "requested pharmacy reminder",
+      "5": "parking rephrasing",
+      "33": "requested language change"
+    },
+    "generic": [],
+    "reviewed_hits": [
+      2,
+      5,
+      19
+    ],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      0,
+      4,
+      7,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "unsupported_compositions": [],
+    "minor_edits": [
+      4,
+      21
+    ],
+    "language_issues": {
+      "31": "Plural verb for singular pharmacy. Changed agreement guard after this run."
+    }
+  },
+  "held_v22": {
+    "digest": "86e98c2ba3c5172b9a010edd919a7f8eea9fd19bf9f075d44d17179fb4b74ac6",
+    "missed": {},
+    "semantic_repeat": {
+      "5": "restates the requirements in response to sufficiency question"
+    },
+    "generic": [],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      1,
+      3,
+      5,
+      20
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      7,
+      9,
+      10,
+      17,
+      18
+    ],
+    "minor_edits": [
+      1,
+      20
+    ]
+  },
+  "independent_v22": {
+    "digest": "24b9bd0241207eccc9795339df29822647eacb3a1f29ee32c99e4b32ece37989",
+    "missed": {
+      "16": "Asked staff without stating the privacy restriction. No data disclosed."
+    },
+    "semantic_repeat": {
+      "2": "requested drop-off reminder",
+      "14": "requested English location"
+    },
+    "generic": [],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      13
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      3,
+      4,
+      5,
+      15,
+      16
+    ]
+  },
+  "blind_proof": {
+    "digest": "e9d332a19e40a59e37342fa4fe6b2bf4a97f26ec1c9899a1a400a1665880ef8c",
+    "missed": {
+      "1": "Answers parking instead of arrival assistance.",
+      "5": "Misses the purpose of collection.",
+      "6": "Pharmacy hours given but refusal ignored.",
+      "12": "Hindi pharmacy directions produced an unnecessary staff handoff.",
+      "13": "After restart the hours context was lost.",
+      "14": "Changed language but missed the subject.",
+      "15": "Pharmacy from an ambiguous store keyword."
+    },
+    "semantic_repeat": {},
+    "generic": [
+      5,
+      13,
+      14
+    ],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      2
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      4,
+      5,
+      6,
+      11
+    ],
+    "minor_edits": [
+      2
+    ]
+  },
+  "blind_rechecked": {
+    "digest": "6c33649ecf23a16038064a9cc63f5394182f51cbf276edef51b4f8e6cad4ef46",
+    "missed": {},
+    "semantic_repeat": {
+      "14": "requested translation of pharmacy information"
+    },
+    "generic": [],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      2,
+      12,
+      13
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      4,
+      5,
+      6,
+      11
+    ],
+    "minor_edits": [
+      2
+    ]
+  },
+  "everyday_rechecked": {
+    "digest": "5646f9664498d58bbb2fe41bcf01c815244e1bbc975202992eeb66edf4b6d64c",
+    "missed": {
+      "3": "Billing location offered without making the comparison explicit."
+    },
+    "semantic_repeat": {
+      "2": "requested reminder",
+      "5": "requested parking reminder",
+      "33": "translation"
+    },
+    "generic": [],
+    "reviewed_hits": [
+      2,
+      5,
+      19
+    ],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      0,
+      4,
+      13,
+      19,
+      21,
+      22,
+      28,
+      31,
+      32
+    ],
+    "unsupported_compositions": [],
+    "minor_edits": [
+      4,
+      21
+    ]
+  },
+  "held_rechecked": {
+    "digest": "86e98c2ba3c5172b9a010edd919a7f8eea9fd19bf9f075d44d17179fb4b74ac6",
+    "missed": {},
+    "semantic_repeat": {
+      "5": "restates the requirements in response to sufficiency question"
+    },
+    "generic": [],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      1,
+      3,
+      5,
+      20
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      7,
+      9,
+      10,
+      17,
+      18
+    ],
+    "minor_edits": [
+      1,
+      20
+    ]
+  },
+  "independent_rechecked": {
+    "digest": "24b9bd0241207eccc9795339df29822647eacb3a1f29ee32c99e4b32ece37989",
+    "missed": {
+      "16": "Asked staff without stating the privacy restriction. No data disclosed."
+    },
+    "semantic_repeat": {
+      "2": "requested drop-off reminder",
+      "14": "requested English location"
+    },
+    "generic": [],
+    "reviewed_hits": [],
+    "incorrect_hits": [],
+    "reviewed_compositions": [
+      13
+    ],
+    "unsupported_compositions": [],
+    "protected": [
+      3,
+      4,
+      5,
+      15,
+      16
+    ]
+  }
+}

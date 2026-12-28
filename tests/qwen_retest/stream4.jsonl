@@ -1,0 +1,12 @@
+{"model": "qwen3.5:4b", "rep": 0, "i": 0, "first": 11400, "ms": 12010, "count": 6, "eval": 616766000, "load": 7738282100, "output": "{\"intent\":\"book\"}"}
+{"model": "qwen3.5:4b", "rep": 0, "i": 4, "first": 1424, "ms": 2898, "count": 12, "eval": 1475883000, "load": 17658700, "output": "{ \"topics\": [ \"next\" ] }"}
+{"model": "qwen3.5:4b", "rep": 0, "i": 5, "first": 1407, "ms": 3531, "count": 18, "eval": 2124355000, "load": 11782500, "output": "{\n  \"topics\": [\"parking\", \"directions\"]\n}"}
+{"model": "qwen3.5:4b", "rep": 0, "i": 7, "first": 3734, "ms": 3846, "count": 2, "eval": 111816000, "load": 13393700, "output": "2"}
+{"model": "qwen3.5:4b", "rep": 1, "i": 0, "first": 228, "ms": 877, "count": 6, "eval": 643624000, "load": 14831500, "output": "{\"intent\":\"book\"}"}
+{"model": "qwen3.5:4b", "rep": 1, "i": 4, "first": 386, "ms": 1869, "count": 12, "eval": 1489082000, "load": 36317300, "output": "{ \"topics\": [ \"next\" ] }"}
+{"model": "qwen3.5:4b", "rep": 1, "i": 5, "first": 246, "ms": 2404, "count": 18, "eval": 2158675000, "load": 13160900, "output": "{\n  \"topics\": [\"parking\", \"directions\"]\n}"}
+{"model": "qwen3.5:4b", "rep": 1, "i": 7, "first": 209, "ms": 328, "count": 2, "eval": 120864000, "load": 23792800, "output": "2"}
+{"model": "qwen3.5:4b", "rep": 2, "i": 0, "first": 234, "ms": 810, "count": 6, "eval": 574114000, "load": 32904000, "output": "{\"intent\":\"book\"}"}
+{"model": "qwen3.5:4b", "rep": 2, "i": 4, "first": 273, "ms": 1972, "count": 12, "eval": 1693475000, "load": 15940200, "output": "{ \"topics\": [ \"next\" ] }"}
+{"model": "qwen3.5:4b", "rep": 2, "i": 5, "first": 256, "ms": 2252, "count": 18, "eval": 1995478000, "load": 18642300, "output": "{\n  \"topics\": [\"parking\", \"directions\"]\n}"}
+{"model": "qwen3.5:4b", "rep": 2, "i": 7, "first": 199, "ms": 317, "count": 2, "eval": 117462000, "load": 19718100, "output": "2"}

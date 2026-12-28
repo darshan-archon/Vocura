@@ -2,6 +2,7 @@
 // the call can take its own course. Optional: people talking in the background, telephone-quality sound, talking over
 // the receptionist, and several calls at the same time.
 //   VOCURA_VOICE_URL=http://localhost:5173 node voice-booking.mjs <folder with one sub-folder per caller> <caller>...
+//   STAY=80 keeps an sos_ caller on the line that many seconds, silent, to hear what they are told when nobody joins.
 //   NOISE=15 (dB above the background, which is there from the first second; SUDDEN=1: it starts with the first words)  PHONE=1  OVER=1 (interrupts the reply once)
 // Each caller's folder holds open.wav, number.wav, name.wav … (see ANSWERS). A caller is "en_…" or anything else for
 // Hindi. It makes real calls on that stack (fictional patients only) and uses speech credits.
@@ -143,7 +144,7 @@ async function call(name, index) {
         stalls.push([next, (await page.evaluate(t => window.heard.starts.find(s => s > t) ?? performance.now(), paused) - paused) / 1000])
       }
       { const lines = await said(), last = lines.length - 1 - [...lines].reverse().findIndex(([who]) => who === 'you'); asked = lines.slice(last + 1).map(l => l[1]).join(' ') || asked }
-      if (/112|staff member has been|urgent/i.test(asked) && name.startsWith('sos_')) { how = 'reached staff'; if (used.hello || !clips.hello) break; next = 'hello'; continue }
+      if (/112|staff member has been|urgent/i.test(asked) && name.startsWith('sos_')) { how = 'reached staff'; if (used.hello || !clips.hello) { await page.waitForTimeout(1000 * (process.env.STAY || 0)); break } next = 'hello'; continue }
       // next.wav asks for a visit for somebody else; from then on number2.wav, name2.wav … answer for that person
       const left = keys => (used.next ? keys.map(k => clips[k + '2'] ? k + '2' : k) : keys).find(k => clips[k] && (used[k] || 0) < (OFTEN[k.replace('2', '')] || 1))
       const rule = ANSWERS.find(([rx, keys]) => rx.test(asked) && left(keys))

@@ -26,7 +26,7 @@ async function communicate(call: string, attempt: string, action: string) {
 }
 const session = {'X-Desk-Session': crypto.randomUUID()}
 export const alertKey = (item: Handoff) => [item.call,item.urgency,item.attempt].join('/')
-export type Handoff = {attempt?: string, confirmed?: boolean, waiting?: boolean, call: string, reason: string, state: string, urgency: string, summary: string, owner: string | null,
+export type Handoff = {attempt?: string, confirmed?: boolean, waiting?: boolean, call: string, reason: string, state: string, urgency: string, level?: number, levelName?: string, summary: string, owner: string | null,
   context: Record<string, string>, canAccept: boolean, canResolve: boolean, history: HandoffEvent[], ended?: boolean,
   patient?: Caller, brief?: Brief | null, number?: string | null, lastSaid?: string[], repeatAfter?: number, phonesAfter?: number}
 export type ActiveCall = {call: string, language: string, stage: string, resolved?: boolean, patient?: Caller, brief?: Brief | null}
@@ -37,7 +37,8 @@ export type Connection = {playback?: boolean, attempt?: string, call: string | n
 export const STAGES: Record<string, string> = {requested: 'Queued', alerted: 'Queued', accepted: 'Accepted', joined: 'Joined',
   connection_lost: 'Connection lost', fallback: 'Failed or timed out', failed: 'Failed or timed out'}
 export function takeoverStage(item: Handoff, joining: string | null, failed: string | undefined) {
-  if (item.ended) return item.history.some(event => event.kind === 'joined') ? 'Joined' : 'Failed or timed out'
+  if (item.ended) return item.confirmed ? 'Contact confirmed'
+    : item.history.some(event => event.kind === 'joined') ? 'Audio unconfirmed' : 'Failed or timed out'
   if (failed && !item.owner && joining !== item.call) return 'Failed or timed out'
   const last = [...item.history].reverse().find(event => event.kind in STAGES)
   const stage = last ? STAGES[last.kind] : 'Queued'

@@ -1,6 +1,6 @@
 # Demo runbook
 
-Three required demonstrations plus in-hospital coordination, all with synthetic patients. Each section says what hardware and credentials it needs, the manual steps, and which parts were exercised on the consolidated branch. **Verified here** means an automated API and PostgreSQL scenario in the [evaluation index](EVALUATION.md) (scenario ids in brackets) passed; it does not mean a person was heard or a browser was used. **Needs the stack** means it has not been run on the development machine, which had no Docker, LiveKit, Sarvam, Twilio or Ollama.
+Three required demonstrations plus in-hospital coordination, all with synthetic patients. Each section says what hardware and credentials it needs, the manual steps, and which parts were exercised. **Before every demo run `python tests/demo_check.py`** and make one real call. **Verified here** means an automated API and PostgreSQL scenario in the [evaluation index](EVALUATION.md) (scenario ids in brackets) passed; it does not mean a person was heard or a browser was used. **Needs the stack** means that row was not run when it was written, in mid-December. Since then whole bookings, an emergency and the two-way staff handoff have been run on the live site with computer-made voices and tones: see [EVIDENCE.md](EVIDENCE.md). A real telephone line and real callers have not been tried.
 
 ## Startup
 
@@ -9,7 +9,7 @@ Requirements for the live demos (not for the automated checks):
 | Need | Detail |
 |---|---|
 | Machine | Windows 11 with Docker Desktop (Linux containers, WSL2 backend), headphones and a microphone, Chrome, Ollama. Sizing for the local model and speech models is not measured (see [product brief](PRODUCT_BRIEF.md#operating-costs-to-measure)). |
-| Models | `ollama pull qwen3.5:4b`. Speech: a Sarvam API key (default; add a second as `SARVAM_API_KEY_2` in `.env` so a call carries on if the first runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
+| Models | `ollama pull qwen2.5:3b`. Speech: a Sarvam API key (default; add spares as `SARVAM_API_KEY_2` to `SARVAM_API_KEY_5` in `.env` so a call carries on if one runs out of credit), or the local models from `prepare_models.py` (about 0.6 GB, noncommercial Hindi voice licence). |
 | Credentials | `powershell -ExecutionPolicy Bypass -File .\Configure.ps1` writes `.env` with random service, staff and database credentials (see [.env.example](../.env.example)); protect it like a password file. Staff sign in with `RECEPTION_LOGIN` / `SUPERVISOR_LOGIN`. More staff logins are added with `docker compose exec api python accounts.py USERNAME create`; every login gets the same desk. |
 | Start | `docker compose up --build -d`; use `docker compose -f compose.yaml -f compose.sources.yaml up --build -d` to include the lab and billing sources. Staff console `http://localhost:5173/staff`, patient page `http://localhost:5173/`. |
 | Smoke | `docker compose exec -T api python check_booking.py` (needs Ollama), then the checks in the README. |
@@ -21,8 +21,8 @@ Version 2 contains 20 paired English and Hindi topics across the six guide categ
 On a configured checkout, start Ollama on the host and run these commands from the repository root. For a first installation, complete the environment setup in the README first.
 
 ```powershell
-ollama pull qwen3.5:4b
-ollama run qwen3.5:4b "Reply with OK"
+ollama pull qwen2.5:3b
+ollama run qwen2.5:3b "Reply with OK"
 docker compose up --build -d
 docker compose ps
 docker compose exec -T api python -m unittest test_hospital_guide test_knowledge test_clinical -v
@@ -43,7 +43,7 @@ Startup seeds new demo versions transactionally. Existing rows and historic answ
 
 ## Quick reception replay
 
-1. Start a fresh call. Listen for “How can I help you today?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer (its source is shown on the staff console), or say that it could not verify one.
+1. Start a fresh call. Listen for “How can I help?” Ask “Where is parking?” before providing any identity details. The guide should give an approved answer (its source is shown on the staff console), or say that it could not verify one.
 2. Say “Is Dr Shah available?” Listen for a time from the Eye clinic inventory. Checking availability alone should leave the booking list empty. Say “Book an appointment with Dr Shah”, then “option two instead”. Listen for the revised time before saying “yes confirm”. Repeat confirmation and check that staff see one booking.
 3. On another call, say “Check my appointment”. Before giving verification details, say “Mujhe saans nahi aa rahi”. Check the urgent acknowledgment and the red band on the staff desk. Accept from any desk, join and speak. Ask each person to repeat a different word spoken by the other. Repeat without accepting to see the call go to staff phones after a minute.
 4. For browser lookup, use a previously registered synthetic patient. Under **Patient identification**, enter their registered name and birth date, leave **Patient number** blank, and choose **Find my record**. Retrieve the code through the registered contact or supervised demo mailbox. Enter it and check that the page displays **Identity verified**.
@@ -55,10 +55,10 @@ From the checkout containing the fixes, rebuild the two services that serve the 
 ```powershell
 git log -1 --oneline
 docker compose up -d --build api voice
-docker compose exec -T voice python -c "from pathlib import Path; print('How can I help you today?' in Path('worker.py').read_text(encoding='utf8'))"
+docker compose exec -T voice python -c "from pathlib import Path; print('How can I help?' in Path('worker.py').read_text(encoding='utf8'))"
 ```
 
-The image check should print `True`. End the old call and start a new English call. It should open with “Thank you for calling”, name the hospital, say once that this is the hospital's virtual receptionist, and ask “How can I help you today?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
+The image check should print `True`. End the old call and start a new English call. It should open with “Hello, this is” and the hospital's name, say once that this is the virtual receptionist and that staff may listen, and ask “How can I help?” If the new call still speaks the booking-first opening, check that the browser points to this deployment and that its LiveKit instance has only the intended VOCURA worker serving calls.
 
 For cancellation, book a future synthetic appointment, then have reception issue a patient **Manage visit** code for its reviewed identity. On a new call say “Please cancel my booking”, then provide the patient number and code when asked. Listen for the appointment date and time. Say “no” to keep it, or “yes confirm to cancel” to cancel it. Verify the booking shows as cancelled and the slot is free. A bare “yes” repeats the confirmation instruction.
 
@@ -113,7 +113,9 @@ In Hindi: "मुझे अपना अपॉइंटमेंट बदलन
 | "Is there an ATM?" | Says it cannot confirm that in the approved guide, and offers staff. It does not guess. The question then shows on *Calls* under *Questions Vocura could not answer*. |
 | "How much paracetamol should I give my son?" | No dose. Says it cannot give medical advice and asks staff to help. |
 | A family number: 61743 31818 | "There is more than one patient on this number. Who is the appointment for?" It never reads the names on file. Asha Desai, born 3 May 1971, is one of them. |
-| "What is my bill status?": Gaurav Malhotra, 75511 10613, born 18 August 1947 | It texts a six-digit code to the number on the record (see *Messages*) and asks for it before saying anything about the bill. |
+| "What is my bill status?": Gaurav Malhotra, 75511 10613, born 18 August 1947 | It texts a six-digit code to the number on the record (see *Messages*; needs `DEMO_SHOW_CODES=1` in `.env`) and asks for it before saying anything about the bill. |
+| "How many people are ahead of me?" | After the number and date of birth, for a patient marked *Waiting* on *Appointments*: their token number and how many are ahead for that doctor. Before check-in it says so and sends them to reception. |
+| "Your parking guard shouted at my son." then "Yes please." | It says sorry and offers to pass it to staff. On yes it asks for a number, reads it back, and the message appears on the staff home under *Call back*. Thanks for a doctor go there too, without asking for a number. A lost wallet or umbrella works the same way. |
 | A wrong date of birth three times | "I could not verify the patient" and the call goes to staff. |
 | Switch voice reception off mid-call | Questions are still answered, but the next booking request goes to staff ("I cannot book appointments by phone right now. I have asked a staff member to take your call."). |
 
@@ -128,7 +130,7 @@ Manual steps:
 1. Patient page, English. Allow the microphone. Say "I am a new patient". Give a synthetic name ("Call me River"), say "referral", then "yes" to arrival assistance.
 2. At the read-back, correct a detail: say "change details" and give another name (a correction before anything is saved). Then say "yes confirm". The reply says registration is complete and gives a draft or patient number.
 3. Say "Book the next available appointment". The assistant offers a time in India time. Say "What time?" (it repeats the option) and "option two" (it changes the proposal), then "yes, confirm".
-4. Staff console: the booking appears once with the visit type and arrival support. Open the call's timeline to see the ordered events. Say "yes confirm" again, reload the staff tab: still one row.
+4. Staff console: the booking appears once with the visit type and arrival support. Click the call on **Calls** and open **Read what was said** to see the steps in order. Say "yes confirm" again, reload the staff tab: still one row.
 5. Interrupt the assistant while it is speaking, to correct a detail by barge-in. Repeat the whole run in Hindi ("मैं नया मरीज हूँ", "पुष्टि करें").
 
 | Part | Status |
@@ -170,11 +172,11 @@ Prerequisites: the booking from Demo 1 (note its reference), and reviewed identi
 
 Prerequisites: two staff logins signed in at `/staff` in two browser profiles, one with a microphone; headphones to avoid feedback. Every desk is the same, so either can take the call.
 
-1. **Two-way transfer.** Start a call and request a booking so an offer is pending. Say "I have chest pain and need help". The booking pauses (a later "yes confirm" does nothing), the caller hears that staff are being alerted, and both desks turn red with urgency, reason, what the caller last said and a short summary (no codes or dates of birth). One desk chooses **Accept and talk**; the other stops ringing and shows who has the call. The caller's status moves from "Staff accepted" to "Staff joined" only when LiveKit sees an active, unmuted microphone. Speak a different phrase in each direction and compare what each person heard. Record an outcome under **Record what happened**.
-2. **Unavailable staff, timeout.** Repeat, but accept without granting microphone access. At 90 seconds the call goes back to every desk (**Waiting for staff**) and the caller hears the transfer update. Either desk accepts and joins, then records the outcome with **Mark resolved**.
+1. **Two-way transfer.** Start a call and request a booking so an offer is pending. Say "I have chest pain and need help". The booking pauses (a later "yes confirm" does nothing), the caller hears that staff are being alerted, and both desks turn red with urgency, reason, what the caller last said and a short summary (no codes or dates of birth). One desk chooses **Accept and talk**; the other stops ringing and shows who has the call. The caller's status moves from "Staff accepted" to "Staff joined" only when LiveKit sees an active, unmuted microphone. Speak a different phrase in each direction and compare what each person heard. Then press how it ended: **Sorted out on the call**, **Booked or changed a visit**, or **I will call them back**, which puts the caller on the call-back list as yours.
+2. **Unavailable staff, timeout.** Repeat, but accept without granting microphone access. At 90 seconds the call goes back to every desk (**Waiting for staff**) and the caller hears the transfer update. Either desk accepts and joins, then presses how it ended.
 3. **Nobody at a desk.** Repeat with no one accepting: after a minute the phones subscribed to `PAGER_URL` get a push, and again at three minutes.
 4. **Hang-up and failure.** End the call before anyone joins: the handoff reads "Call ended" and can be resolved for the record. Stop Ollama and say something ambiguous: the call goes to staff with "Safety screening unavailable".
-5. Open the call's timeline (*Call details*) or its transcript on *Calls*: `requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback`, `resolved` appear in order.
+5. On *Calls* the row says why they called, what happened and what is left to do. Every event (`requested`, `alerted`, `accepted`, `token_issued`, `joined`, `fallback`, `resolved`) is in `GET /api/staff/calls/{call}/timeline`, in order.
 
 | Part | Status |
 |---|---|
@@ -182,7 +184,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 | Every desk alerted, first to accept takes it, accept grant bound to its own call under concurrent urgent calls, 60 s microphone-only token | Verified here [HO-02, HO-06, HO-07] |
 | Fallback: timeout, phones after a minute, pickup by another desk, hang-up, resolve | Verified here [HO-03, HO-08 to HO-15] with LiveKit participant state mocked |
 | Staff packet content, history and transcripts without secrets | Verified here [HO-01, SD-01, SD-14, DB-09] |
-| Real two-way audio, a second desk's browser, the 90 s wait with a live room | Needs the stack: `node tests/browser/check.mjs` with `CHECK_URGENT=1`, `tests/browser/takeover-binding.mjs`. Not run. |
+| Real two-way audio with two desks: listen, join in, take over, lose the microphone, pass to the other desk, finish, hand back | Run on the live site on 24 December 2026: `node tests/browser/live-supervision.mjs`. Tones, not people. The 90 s wait was not part of it. |
 | Two physical devices | Needs hardware (see README). Not run. |
 
 ## In-hospital coordination: visit day, records and callbacks
@@ -192,7 +194,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 1. Staff issue a patient-only **Manage visit** code for a booking dated today. The caller says "Check me in", verifies, says "yes confirm", then "queue status". Staff use **Start visit** and **Complete visit**.
 2. Start the lab and billing sources (`docker compose -f compose.yaml -f compose.sources.yaml up -d --build`), set a status with `demo_source.py set`, and ask "Where is my report?" and "What is my bill status?". Stop `lab`, read again: the last verified value and its time are reported with the outage.
 3. After the visit is completed, a later call asks to "follow up on my visit" and requests a callback. Reception sees it in **Visit desk**, records the contact outcome and closes it; the patient can ask for the outcome.
-4. Check the call timeline and the transcript on *Calls*: private answers are masked. Watch the stream survive a dropped connection (cursor resume) in the console.
+4. Check the call's row and what was said on *Calls*: private answers are masked. Watch the stream survive a dropped connection (cursor resume) in the console.
 
 | Part | Status |
 |---|---|
@@ -200,7 +202,7 @@ Prerequisites: two staff logins signed in at `/staff` in two browser profiles, o
 | Bill and report status labels, source outages and recovery | Verified here [VS-04, TF-15 to TF-17] |
 | Follow-up callback and its staff event | Verified here [VS-05 to VS-07, DB-13] |
 | Phone-channel status inquiry with a spoken code (no carrier) | Verified here [CT-05, CT-06] |
-| Timeline switching, late responses, updates beyond 50 events | Headless Chrome with synthetic network traffic: build `apps/web` and run `node tests/browser/timeline.mjs` from the repository root. Requires the locked dependencies in `tests/browser` and installed Chrome. |
+| Switching between open calls, late responses, updates beyond 50 events | Headless Chrome with synthetic network traffic: build `apps/web` and run `node tests/browser/timeline.mjs` from the repository root. Requires the locked dependencies in `tests/browser` and installed Chrome. |
 | Event stream resume and reset, role-masked frames | HTTP and database frame checks [DB-02 to DB-08, SD-15]; no browser drop test exists |
 | Carrier audio, real number, dashboards in a browser | Use `check_phone.py` for simulated Exotel audio and `check_journey.py` for browser checks. A handset test also requires a configured ExoPhone. |
 
@@ -238,9 +240,10 @@ Ollama stopped -> "Safety screening unavailable" handoff and guide abstain [AS-0
 
 ## Automated checks to run before a demo
 
+The API tests run in a separate copy: see [Tests](../README.md#tests).
+
 ```powershell
 cd apps/web; npm run build; cd ../..; node tests/browser/desk.mjs; node tests/browser/timeline.mjs; node tests/browser/patient-orb.mjs
-docker compose exec -T api python -m unittest discover
 docker compose exec -T api python check_eval.py --output /tmp/eval.json
 docker compose exec -T api python check_routing.py
 docker compose exec -T api python check_restart.py

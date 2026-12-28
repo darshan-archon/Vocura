@@ -1,0 +1,6 @@
+{"i": 1, "attempts": [{"value": "नानी को जन्म तारिख कब जानें चाहती हो?", "ms": 2990}], "accepted": null, "reject": "Unsafe or unusable clarification"}
+{"i": 2, "attempts": [{"error": "ReadTimeout", "ms": 4521}], "accepted": null, "reject": "ReadTimeout"}
+{"i": 4, "attempts": [{"error": "ReadTimeout", "ms": 4527}], "accepted": null, "reject": "ReadTimeout"}
+{"i": 6, "attempts": [{"value": {"say": "What specific details are you looking for regarding your uncle's visit?"}, "ms": 2668}], "accepted": ["unknown", "What specific details are you looking for regarding your uncle's visit?"], "reject": null}
+{"i": 23, "attempts": [{"value": {"say": "Sure, can you clarify which decision you're facing difficulty with?"}, "ms": 2364}], "accepted": null, "reject": "Unsafe or unusable clarification"}
+{"i": 27, "attempts": [{"value": {"say": "Could you specify which bookings you're having trouble with?"}, "ms": 2459}], "accepted": null, "reject": "Unsafe or unusable clarification"}

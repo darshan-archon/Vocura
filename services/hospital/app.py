@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import time
@@ -24,6 +25,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
 import simulate
+import sms
+import source as his
 from seed import extend_slots, seed
 
 INDIA = ZoneInfo("Asia/Kolkata")
@@ -56,12 +59,47 @@ def digest(key):
 
 def prepare(db):
     db.execute((HERE / "schema.sql").read_text(encoding="utf-8"))
-    seed(db)
-    extend_slots(db)
+    if his.active():
+        his.prepare(db)
+    else:
+        seed(db)
+        extend_slots(db)
     key = os.environ.get("INTEGRATION_KEY")
     if key:  # The Vocura connection; its on/off setting survives restarts.
         db.execute("""INSERT INTO integrations(name,key_hash) VALUES ('vocura',%s)
             ON CONFLICT (name) DO UPDATE SET key_hash=excluded.key_hash""", (digest(key),))
+
+
+def follow_once():
+    """Bring the copy of a connected hospital's database up to date; a problem is kept for the screens and the API."""
+    try:
+        return his.refresh(connect, his.active())
+    except (his.Down, his.MappingError) as exc:
+        logging.warning("Hospital database: %s", exc)
+        with connect() as db:
+            db.execute("""INSERT INTO source_state(one,problem) VALUES (true,%s)
+                ON CONFLICT (one) DO UPDATE SET problem=excluded.problem""", (str(exc)[:300],))
+
+
+async def follow_source():
+    while True:
+        started = time.monotonic()
+        try:
+            await asyncio.to_thread(follow_once)
+        except Exception:
+            logging.exception("Hospital database refresh failed")
+        # Never more than a fifth of the time spent reading, however large the hospital is.
+        await asyncio.sleep(max(his.active().every, 4 * (time.monotonic() - started)))
+
+
+def source_problem(db):
+    """Why the connected hospital's records cannot be trusted right now, or None."""
+    source = his.active()
+    if not source:
+        return None
+    row = db.execute("""SELECT problem, refreshed_at IS NOT NULL AND refreshed_at > now() - %s * interval '1 second'
+        FROM source_state""", (max(60, 6 * source.every),)).fetchone()
+    return None if row and row[1] else (row and row[0]) or "not read yet"
 
 
 async def open_new_days():
@@ -69,7 +107,8 @@ async def open_new_days():
         await asyncio.sleep(3600)
         try:
             with connect() as db:
-                extend_slots(db)
+                if not his.active():
+                    extend_slots(db)
                 db.execute("DELETE FROM api_log WHERE at < now() - interval '14 days'")
         except psycopg.Error:
             pass
@@ -86,14 +125,33 @@ async def run_the_day():
         await asyncio.sleep(60)
 
 
+async def send_texts():
+    while True:
+        try:
+            await asyncio.to_thread(sms.send_due, connect)
+        except psycopg.Error:
+            pass
+        await asyncio.sleep(2)
+
+
 @asynccontextmanager
 async def lifespan(app):
+    if sms.ready():
+        sms.check()
     if not os.environ.get("PGOPTIONS"):  # tests run in their own schema of an existing database
         ensure_database()
-    with connect() as db:
-        prepare(db)
+    try:
+        with connect() as db:
+            prepare(db)
+    except his.MappingError as exc:
+        raise SystemExit(f"Hospital database: {exc}") from exc
     tasks = [asyncio.create_task(open_new_days())]
-    if not os.environ.get("PGOPTIONS") and os.environ.get("SIMULATE_DAY", "1") != "0":
+    if sms.ready() and not os.environ.get("PGOPTIONS"):
+        tasks.append(asyncio.create_task(send_texts()))
+    if his.active():
+        if not os.environ.get("PGOPTIONS"):
+            tasks.append(asyncio.create_task(follow_source()))
+    elif not os.environ.get("PGOPTIONS") and os.environ.get("SIMULATE_DAY", "1") != "0":
         tasks.append(asyncio.create_task(run_the_day()))
     try:
         yield
@@ -113,6 +171,13 @@ class ApiError(Exception):
 @app.exception_handler(ApiError)
 async def api_error(request, exc):
     return JSONResponse(exc.body, exc.status)
+
+
+@app.exception_handler(his.Down)
+async def source_down(request, exc):
+    """Not a refusal: a write may have happened, so nothing is remembered and the same key may be tried again."""
+    logging.warning("Hospital database: %s", exc)
+    return JSONResponse({"error": "hospital_unavailable"}, 503)
 
 
 # ---------------------------------------------------------------- records shared by the API and the screens
@@ -143,10 +208,10 @@ def when(starts, language):
     return starts.strftime("%a %d %b, %I:%M %p").replace(" 0", " ")
 
 
-def send(db, patient_id, kind, body, source):
+def send(db, patient_id, kind, body, source, short=None):
     phone = db.execute("SELECT phone FROM patients WHERE id=%s", (patient_id,)).fetchone()[0]
-    return db.execute("INSERT INTO messages(patient_id,phone,kind,body,source) VALUES (%s,%s,%s,%s,%s) RETURNING id",
-                      (patient_id, phone, kind, body, source)).fetchone()[0]
+    return db.execute("INSERT INTO messages(patient_id,phone,kind,body,source,short) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                      (patient_id, phone, kind, body, source, short)).fetchone()[0]
 
 
 def notify(db, appointment_id, kind, source):
@@ -170,7 +235,7 @@ def notify(db, appointment_id, kind, source):
                             f"({department}) is now {time}, and your earlier time has been released.",
                 "cancelled": f"your appointment with {doctor} ({department}) on {time} is cancelled."}[kind]
         body = f"{hospital_name()}: {text} Ref {a['reference']}."
-    send(db, a["patient_id"], kind, body, source)
+    send(db, a["patient_id"], kind, body, source, sms.short(hospital_name(), kind, a))
 
 
 def set_slot(db, slot_id, status, appointment_id=None):
@@ -178,11 +243,65 @@ def set_slot(db, slot_id, status, appointment_id=None):
     db.execute("INSERT INTO changes(slot_id,slot_status,appointment_id) VALUES (%s,%s,%s)", (slot_id, status, appointment_id))
 
 
+def theirs(db, slot_id, patient_id=None):
+    """A slot and a patient in the connected hospital's own ids: ((doctor, slot, starts), patient)."""
+    slot = db.execute("""SELECT d.source_id, s.source_id, s.starts FROM slots s JOIN doctors d ON d.id=s.doctor_id
+        WHERE s.id=%s""", (slot_id,)).fetchone()
+    patient = db.execute("SELECT source_id FROM patients WHERE id=%s", (patient_id,)).fetchone()
+    return slot, patient and patient[0]
+
+
+def ask_source(write, taken):
+    """Run a write in the connected hospital's database; `taken` is the answer when it turns the write down."""
+    try:
+        return write()
+    except his.Refused as refused:
+        if str(refused) == "integration_disabled":
+            raise ApiError(403, "integration_disabled") from refused
+        raise ApiError(409, taken) from refused
+
+
+def note(key, slot_id, patient_id, visit_type):
+    if key:  # in a transaction of its own: it must outlive a booking whose answer is lost
+        with connect(autocommit=True) as own:
+            own.execute("""INSERT INTO source_writes(key,slot_id,patient_id,visit_type) VALUES (%s,%s,%s,%s)
+                ON CONFLICT (key) DO UPDATE SET slot_id=excluded.slot_id, patient_id=excluded.patient_id""",
+                        (key, slot_id, patient_id, visit_type))
+
+
+def keep_booking(db, source, made, slot_id, patient_id, key, origin):
+    """Our copy of a booking the hospital's database has just made."""
+    appointment_id = his.keep_visit(db, source, made, slot_id, patient_id, voice=origin == "voice reception")
+    db.execute("UPDATE appointments SET idempotency_key=%s, source=%s WHERE id=%s", (key, origin, appointment_id))
+    his.settle(db, slot_id, None, appointment_id)
+    notify(db, appointment_id, "confirmation", origin)
+    return appointment_id
+
+
+def recover(db, key):
+    """A booking the hospital's database made while its answer to us was lost: find it and copy it now."""
+    source = his.active()
+    noted = source and db.execute("SELECT slot_id, patient_id FROM source_writes WHERE key=%s", (key,)).fetchone()
+    if not noted:
+        return None
+    slot, patient = theirs(db, *noted)
+    made = source.visit(slot[0], slot[2], patient)
+    if not made:
+        return None
+    db.execute("SELECT pg_advisory_xact_lock_shared(%s)", (his.LOCK,))
+    return keep_booking(db, source, made, *noted, key, "voice reception")
+
+
 def book(db, slot_id, patient_id, visit_type, source, key=None):
     """Book an open slot. Returns the new appointment id, or raises ApiError for a slot that is not open."""
+    connected = his.active()
+    if connected:
+        db.execute("SELECT pg_advisory_xact_lock_shared(%s)", (his.LOCK,))
     slot = db.execute("SELECT status, starts FROM slots WHERE id=%s FOR UPDATE", (slot_id,)).fetchone()
     if not slot:
         raise ApiError(404, "unknown_slot")
+    if slot[1].date() > now().date() + timedelta(days=21):
+        raise ApiError(409, "outside_booking_window")
     if slot[0] != "open" or slot[1] <= now():
         raise ApiError(409, "slot_taken")
     if not db.execute("SELECT 1 FROM patients WHERE id=%s FOR UPDATE", (patient_id,)).fetchone():
@@ -191,6 +310,11 @@ def book(db, slot_id, patient_id, visit_type, source, key=None):
         AND a.status IN ('booked','arrived') AND s.starts=%s""", (patient_id, slot[1])).fetchone()
     if clash:
         raise ApiError(409, "patient_double_booked")
+    if connected:  # the hospital's own database first; our copy only of what it accepted
+        place, patient = theirs(db, slot_id, patient_id)
+        note(key, slot_id, patient_id, visit_type)
+        made = ask_source(lambda: connected.book(*place, patient, visit_type, now()), "slot_taken")
+        return keep_booking(db, connected, made, slot_id, patient_id, key, source)
     appointment_id = db.execute("""INSERT INTO appointments(slot_id,patient_id,visit_type,source,idempotency_key)
         VALUES (%s,%s,%s,%s,%s) RETURNING id""", (slot_id, patient_id, visit_type, source, key)).fetchone()[0]
     set_slot(db, slot_id, "booked", appointment_id)
@@ -199,6 +323,9 @@ def book(db, slot_id, patient_id, visit_type, source, key=None):
 
 
 def move(db, appointment_id, slot_id, source, reason="patient"):
+    connected = his.active()
+    if connected:
+        db.execute("SELECT pg_advisory_xact_lock_shared(%s)", (his.LOCK,))
     row = db.execute("""SELECT a.status, a.slot_id, s.starts, a.patient_id FROM appointments a JOIN slots s ON s.id=a.slot_id
         WHERE a.id=%s FOR UPDATE OF a""", (appointment_id,)).fetchone()
     if not row:
@@ -208,6 +335,8 @@ def move(db, appointment_id, slot_id, source, reason="patient"):
     target = db.execute("SELECT status, starts FROM slots WHERE id=%s FOR UPDATE", (slot_id,)).fetchone()
     if not target:
         raise ApiError(404, "unknown_slot")
+    if target[1].date() > now().date() + timedelta(days=21):
+        raise ApiError(409, "outside_booking_window")
     if target[0] != "open" or target[1] <= now():
         raise ApiError(409, "slot_taken")
     db.execute("SELECT id FROM patients WHERE id=%s FOR UPDATE", (row[3],))
@@ -215,6 +344,15 @@ def move(db, appointment_id, slot_id, source, reason="patient"):
         WHERE a.patient_id=%s AND a.id<>%s AND a.status IN ('booked','arrived') AND s.starts=%s""",
         (row[3],appointment_id,target[1])).fetchone():
         raise ApiError(409,"patient_double_booked")
+    if connected:
+        old, patient = theirs(db, row[1], row[3])
+        own = db.execute("SELECT source_id FROM appointments WHERE id=%s", (appointment_id,)).fetchone()[0]
+        made = ask_source(lambda: connected.move(own, old, theirs(db, slot_id)[0], patient, now()), "slot_taken")
+        db.execute("""UPDATE appointments SET slot_id=%s, source_id=%s, updated_at=now(), written_at=clock_timestamp()
+            WHERE id=%s""", (slot_id, his.key(made["id"]) if made else own, appointment_id))
+        his.settle(db, row[1], "open", appointment_id)
+        his.settle(db, slot_id, None, appointment_id)
+        return notify(db, appointment_id, "waitlist" if reason == "waitlist" else "rescheduled", source)
     db.execute("UPDATE appointments SET slot_id=%s, updated_at=now() WHERE id=%s", (slot_id, appointment_id))
     set_slot(db, row[1], "open", appointment_id)
     set_slot(db, slot_id, "booked", appointment_id)
@@ -222,14 +360,25 @@ def move(db, appointment_id, slot_id, source, reason="patient"):
 
 
 def cancel(db, appointment_id, source):
+    connected = his.active()
+    if connected:
+        db.execute("SELECT pg_advisory_xact_lock_shared(%s)", (his.LOCK,))
     row = db.execute("""SELECT a.status, a.slot_id, s.starts, a.patient_id FROM appointments a JOIN slots s ON s.id=a.slot_id
         WHERE a.id=%s FOR UPDATE OF a""", (appointment_id,)).fetchone()
     if not row:
         raise ApiError(404, "unknown_appointment")
     if row[0] != "booked" or row[2] <= now():
         raise ApiError(409, "not_changeable")
-    db.execute("UPDATE appointments SET status='cancelled', updated_at=now() WHERE id=%s", (appointment_id,))
-    set_slot(db, row[1], "open", appointment_id)
+    if connected:
+        place, patient = theirs(db, row[1], row[3])
+        own = db.execute("SELECT source_id FROM appointments WHERE id=%s", (appointment_id,)).fetchone()[0]
+        ask_source(lambda: connected.cancel(own, *place, patient, now()), "not_changeable")
+    db.execute("UPDATE appointments SET status='cancelled', updated_at=now(), written_at=clock_timestamp() WHERE id=%s",
+               (appointment_id,))
+    if connected:
+        his.settle(db, row[1], "open", appointment_id)
+    else:
+        set_slot(db, row[1], "open", appointment_id)
     notify(db, appointment_id, "cancelled", source)
 
 
@@ -237,11 +386,32 @@ def name_key(name):
     return " ".join(name.lower().split())
 
 
+RECORDS_PER_PHONE = int(os.environ.get("VOICE_RECORDS_PER_PHONE_PER_DAY", "5"))
+
+
+def new_records_allowed(db, phone):
+    """Nobody has proved that the number is theirs when a call registers a patient, so one number makes only a few a day."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 8119))", (phone,))
+    if db.execute("""SELECT count(*) FROM patients WHERE phone=%s AND registered_via='voice reception'
+            AND created_at>now()-interval '24 hours'""", (phone,)).fetchone()[0] >= RECORDS_PER_PHONE:
+        raise ApiError(429, "too_many_registrations")
+
+
 def register(db, full_name, date_of_birth, phone, sex, language, via):
     """Register a patient, or return the existing record for the same person on the same phone."""
     # Concurrent requests can carry different idempotency keys. Serialize
     # lookup and insert within their transactions, including desk registration.
     db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 8119))", (phone,))
+    connected = his.active()
+    if connected:
+        made, created = ask_source(lambda: connected.register(full_name, date_of_birth, phone, sex, language, now()),
+                                   "registration_refused")
+        patient_id = his.keep_patient(db, connected, made)
+        mrn = db.execute("UPDATE patients SET language=%s, registered_via=CASE WHEN %s THEN %s ELSE registered_via END "
+                         "WHERE id=%s RETURNING mrn", (language, created, via, patient_id)).fetchone()[0]
+        if created:
+            welcome(db, patient_id, mrn, language, via)
+        return patient_id, mrn, created
     existing = db.execute("""SELECT id, mrn FROM patients WHERE phone=%s AND date_of_birth=%s
         AND lower(regexp_replace(full_name, '\\s+', ' ', 'g'))=%s""", (phone, date_of_birth, name_key(full_name))).fetchone()
     if existing:
@@ -249,11 +419,15 @@ def register(db, full_name, date_of_birth, phone, sex, language, via):
     patient_id, mrn = db.execute("""INSERT INTO patients(mrn,full_name,date_of_birth,sex,phone,language,registered_via)
         VALUES (nextval('mrn_numbers')::text,%s,%s,%s,%s,%s,%s) RETURNING id, mrn""",
         (" ".join(full_name.split()), date_of_birth, sex, phone, language, via)).fetchone()
+    welcome(db, patient_id, mrn, language, via)
+    return patient_id, mrn, True
+
+
+def welcome(db, patient_id, mrn, language, via):
     spaced = " ".join(mrn)
     body = (f"{hospital_name('hi')} में आपका स्वागत है। आपका मरीज नंबर (MRN) {spaced} है।" if language == "hi"
             else f"Welcome to {hospital_name()}. Your patient number (MRN) is {spaced}.")
     send(db, patient_id, "registration", body, via)
-    return patient_id, mrn, True
 
 
 # ---------------------------------------------------------------- the API for connected systems
@@ -286,6 +460,7 @@ ACTIONS = [
     ("GET", r"/slots", "Read open slots"),
     ("GET", r"/patients/lookup", "Looked up a mobile number"),
     ("POST", r"/patients/\d+/verify", "Checked a date of birth"),
+    ("POST", r"/patients/identify", "Checked a date of birth"),
     ("POST", r"/patients", "Registered a patient"),
     ("GET", r"/appointments", "Checked a booking outcome"),
     ("POST", r"/appointments", "Booked an appointment"),
@@ -300,6 +475,8 @@ ACTIONS = [
     ("GET", r"/messages", "Read sent SMS"),
     ("GET", r"/activity", "Read staff activity"),
     ("GET", r"/patients", "Searched patients"),
+    ("GET", r"/patients/\d+/queue", "Read a patient's place in the queue"),
+    ("GET", r"/patients/names", "Read patient names for a staff list"),
     ("GET", r"/patients/\d+", "Read a patient's record"),
 ]
 SOURCES = ("call", "messages", "sync", "desk")
@@ -395,6 +572,20 @@ def attempt(db, key, action, write, payload):
     return answer(db, key, action, status, body, fingerprint)
 
 
+def up_to_date(db):
+    """An old copy, or one still being read for the first time, must not look current: Vocura offers nothing from it."""
+    if source_problem(db):
+        raise his.Down("the copy is out of date")
+
+
+@api.get("/demo-verification")
+def demo_verification():
+    """The API cannot enable this by itself or use it with a real source."""
+    return {"synthetic": os.getenv("VOCURA_ENV") == "development"
+            and os.getenv("VOCURA_DEMO_NO_SMS") == "1"
+            and not any(os.getenv(k) for k in ("HOSPITAL_SOURCE", "HOSPITAL_SOURCE_URL", "SMS_GATEWAY_URL"))}
+
+
 @api.get("/departments")
 def departments():
     with connect(row_factory=dict_row) as db:
@@ -405,8 +596,8 @@ def departments():
 def doctors():
     with connect(row_factory=dict_row) as db:
         return db.execute("""SELECT d.id, d.code, d.name, d.name_hi, d.department_id, dp.code AS department_code,
-            d.qualification, d.room, d.languages FROM doctors d JOIN departments dp ON dp.id=d.department_id
-            ORDER BY d.id""").fetchall()
+            d.qualification, d.room, d.languages, d.gender FROM doctors d JOIN departments dp ON dp.id=d.department_id
+            WHERE d.active ORDER BY d.id""").fetchall()
 
 
 @api.get("/slots")
@@ -416,6 +607,7 @@ def slots(doctor: int | None = None, start: datetime | None = Query(None, alias=
     end = end or start + timedelta(days=21)
     with connect() as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        up_to_date(db)
         cursor = db.execute("SELECT coalesce(max(seq),0) FROM changes").fetchone()[0]
         rows = db.execute("""SELECT id, doctor_id, starts, status FROM slots WHERE starts>=%s AND starts<%s
             AND (%s::int IS NULL OR doctor_id=%s) AND (%s='any' OR status=%s) ORDER BY starts, doctor_id""",
@@ -426,6 +618,7 @@ def slots(doctor: int | None = None, start: datetime | None = Query(None, alias=
 @api.get("/changes")
 def changes(after: int = 0, limit: int = Query(500, le=2000)):
     with connect() as db:
+        up_to_date(db)
         rows = db.execute("""SELECT c.seq, c.slot_id, s.doctor_id, s.starts, c.slot_status FROM changes c
             JOIN slots s ON s.id=c.slot_id WHERE c.seq>%s ORDER BY c.seq LIMIT %s""", (after, limit)).fetchall()
         head = db.execute("SELECT coalesce(max(seq),0) FROM changes").fetchone()[0]
@@ -442,6 +635,12 @@ def phone_digits(value):
 
 @api.get("/patients/lookup")
 def lookup(phone: str):
+    source = his.active()
+    if source:
+        found = source.patients_by_phone(phone_digits(phone)) if len(phone_digits(phone)) == 10 else []
+        with connect() as db:
+            kept = [(his.keep_patient(db, source, row), his.words(row["name"]).split(" ")[0]) for row in found]
+        return {"patients": [{"id": i, "first_name": n} for i, n in sorted(kept)]}
     with connect() as db:
         rows = db.execute("SELECT id, split_part(full_name,' ',1) FROM patients WHERE phone=%s ORDER BY id",
                           (phone_digits(phone),)).fetchall()
@@ -459,14 +658,51 @@ def verify(patient_id: int, body: Verify):
         born = db.execute("SELECT date_of_birth FROM patients WHERE id=%s FOR UPDATE", (patient_id,)).fetchone()
         if not born:
             raise ApiError(404, "unknown_patient")
-        failures = db.execute("""SELECT count(*) FROM verification_failures WHERE patient_id=%s
-            AND at>now()-interval '15 minutes'""", (patient_id,)).fetchone()[0]
-        if failures >= 3:
-            raise ApiError(429, "locked", retry_after_minutes=15)
+        failures, today = db.execute("""SELECT count(*) FILTER (WHERE at>now()-interval '15 minutes'), count(*)
+            FROM verification_failures WHERE patient_id=%s AND at>now()-interval '24 hours'""", (patient_id,)).fetchone()
+        wait = 15 if failures >= 3 else 0
+        if today >= 10:  # the daily limit lifts when the tenth newest wrong answer is a day old
+            wait = max(wait, db.execute("""SELECT ceil(extract(epoch FROM at+interval '24 hours'-now())/60)::int
+                FROM verification_failures WHERE patient_id=%s ORDER BY at DESC OFFSET 9 LIMIT 1""", (patient_id,)).fetchone()[0])
+        if wait:
+            raise ApiError(429, "locked", retry_after_minutes=wait)
         if born[0] == body.date_of_birth:
             return {"verified": True}
         db.execute("INSERT INTO verification_failures(patient_id) VALUES (%s)", (patient_id,))
-        return {"verified": False, "attempts_left": 2 - failures}
+        return {"verified": False, "attempts_left": min(2 - failures, 9 - today)}
+
+
+class Identify(BaseModel):
+    phone: str
+    date_of_birth: date
+
+
+@api.post("/patients/identify")
+def identify(body: Identify):
+    """Who has this mobile number and this date of birth? The answer, the limits and the work are the same for a number
+    nobody has and for a wrong date on one that is taken, so neither can be told from the other."""
+    phone = phone_digits(body.phone)
+    if len(phone) != 10:
+        raise ApiError(422, "invalid_phone")
+    source = his.active()
+    seen = source.patients_by_phone(phone) if source else ()
+    number = hashlib.sha256(phone.encode()).hexdigest()
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 8120))", (number,))
+        for row in seen:
+            his.keep_patient(db, source, row)
+        recent, today, tenth = db.execute("""SELECT count(*) FILTER (WHERE at>now()-interval '15 minutes'), count(*),
+            (SELECT ceil(extract(epoch FROM at+interval '24 hours'-now())/60)::int FROM phone_failures
+             WHERE phone=%s AND at>now()-interval '24 hours' ORDER BY at DESC OFFSET 9 LIMIT 1)
+            FROM phone_failures WHERE phone=%s AND at>now()-interval '24 hours'""", (number, number)).fetchone()
+        if recent >= 3 or today >= 10:
+            raise ApiError(429, "locked", retry_after_minutes=max(15 if recent >= 3 else 0, tenth or 0))
+        rows = db.execute("""SELECT id, split_part(full_name,' ',1) FROM patients WHERE phone=%s AND date_of_birth=%s
+            ORDER BY id""", (phone, body.date_of_birth)).fetchall()
+        if not rows:
+            db.execute("DELETE FROM phone_failures WHERE at<now()-interval '2 days'")
+            db.execute("INSERT INTO phone_failures(phone) VALUES (%s)", (number,))
+    return {"patients": [{"id": i, "first_name": n} for i, n in rows]}
 
 
 class NewPatient(BaseModel):
@@ -496,6 +732,7 @@ class NewPatient(BaseModel):
 def new_patient(body: NewPatient, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
         def write():
+            new_records_allowed(db, body.phone)
             patient_id, mrn, created = register(db, body.full_name, body.date_of_birth, body.phone, body.sex,
                                                 body.language, "voice reception")
             return (201 if created else 200), {"id": patient_id, "mrn": mrn, "created": created}
@@ -524,11 +761,25 @@ def new_appointment(body: NewAppointment, key: str | None = Header(None, alias="
 def find_appointment(idempotency_key: str):
     with connect() as db:
         row = db.execute("SELECT id FROM appointments WHERE idempotency_key=%s", (idempotency_key,)).fetchone()
-        return [appointment(db, row[0])] if row else []
+        found = row[0] if row else recover(db, idempotency_key)
+        return [appointment(db, found)] if found else []
+
+
+def read_again(patient_id, needed=True):
+    """The patient's visits as the connected hospital's database has them now. `needed`: an old copy will not do."""
+    source = his.active()
+    if source:
+        try:
+            with connect() as db:
+                his.refresh_patient(db, source, patient_id)
+        except his.Down:
+            if needed:
+                raise
 
 
 @api.get("/patients/{patient_id}/appointments")
 def patient_appointments(patient_id: int, upcoming: bool = True):
+    read_again(patient_id)
     with connect() as db:
         ids = db.execute("""SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.patient_id=%s
             AND (NOT %s OR (a.status IN ('booked','arrived') AND s.starts>=%s)) ORDER BY s.starts""",
@@ -603,11 +854,29 @@ def appointment_status(appointment_id: int):
 @api.get("/patients/{patient_id}/visits")
 def recent_visits(patient_id: int):
     """Completed visits of the last 60 days, newest first, with bill and lab status: what callers ask about."""
+    read_again(patient_id)
     with connect() as db:
         ids = db.execute("""SELECT a.id FROM appointments a JOIN slots s ON s.id=a.slot_id WHERE a.patient_id=%s
             AND a.status='completed' AND s.starts>%s ORDER BY s.starts DESC LIMIT 5""",
                          (patient_id, now() - timedelta(days=60))).fetchall()
     return [appointment_status(i) for (i,) in ids]
+
+
+@api.get("/patients/{patient_id}/queue")
+def queue_place(patient_id: int):
+    """Today's visits still to be seen, soonest first, and for one that has checked in how many are ahead for that doctor.
+    Nobody else in the queue is named or counted by anything but their number."""
+    read_again(patient_id)
+    today = now().date()
+    with connect() as db:
+        mine = db.execute("""SELECT a.id, a.status, a.token, s.starts, s.doctor_id FROM appointments a JOIN slots s ON s.id=a.slot_id
+            WHERE a.patient_id=%s AND a.status IN ('booked','arrived') AND s.starts::date=%s ORDER BY s.starts""",
+                          (patient_id, today)).fetchall()
+        return [{"appointment": appointment(db, number), "ahead": db.execute("""SELECT count(*) FROM appointments a
+            JOIN slots s ON s.id=a.slot_id WHERE a.status='arrived' AND s.doctor_id=%s AND s.starts::date=%s AND a.id<>%s
+            AND (coalesce(a.token,2147483647), s.starts) < (coalesce(%s,2147483647), %s)""",
+            (doctor, today, number, token, starts)).fetchone()[0] if status == "arrived" else None}
+            for number, status, token, starts, doctor in mine]
 
 
 class Message(BaseModel):
@@ -622,8 +891,15 @@ class Message(BaseModel):
 def message(body: Message, key: str | None = Header(None, alias="Idempotency-Key")):
     with connect() as db:
         def write():
-            if not db.execute("SELECT 1 FROM patients WHERE id=%s", (body.patient_id,)).fetchone():
+            # The row lock makes parallel requests count one another's codes.
+            if not db.execute("SELECT 1 FROM patients WHERE id=%s FOR UPDATE", (body.patient_id,)).fetchone():
                 raise ApiError(404, "unknown_patient")
+            if body.kind == "verification":
+                hour, today = db.execute("""SELECT count(*) FILTER (WHERE created_at>now()-interval '1 hour'), count(*)
+                    FROM messages WHERE patient_id=%s AND kind='verification' AND created_at>now()-interval '24 hours'""",
+                    (body.patient_id,)).fetchone()
+                if hour >= 5 or today >= 12:
+                    raise ApiError(429, "too_many_codes")
             made = send(db, body.patient_id, body.kind, body.body, "voice reception")
             # "sent" is kept for older clients; it means accepted for sending. Delivery is reported by the gateway.
             return 201, {"sent": True, "patient_id": body.patient_id, "message_id": made, "status": "queued"}
@@ -638,6 +914,8 @@ def message(body: Message, key: str | None = Header(None, alias="Idempotency-Key
 # full phone number, never clinical notes.
 
 def age(born):
+    if born is None:
+        return None
     today = now().date()
     return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
@@ -706,7 +984,7 @@ def departments_overview(day: date | None = None):
             LEFT JOIN slots s ON s.doctor_id=d.id AND s.starts>=least(%(day)s::timestamp, %(at)s::date::timestamp)
                 AND s.starts<greatest(%(day)s, %(at)s::date)+21
             LEFT JOIN appointments a ON a.slot_id=s.id AND a.status<>'cancelled'
-            GROUP BY d.id, dp.id ORDER BY dp.id, d.id""", {"day": day, "at": at}).fetchall()
+            WHERE d.active GROUP BY d.id, dp.id ORDER BY dp.id, d.id""", {"day": day, "at": at}).fetchall()
     for row in rows:
         for key in ("next_free", "first_slot", "last_slot"):
             row[key] = row[key] and row[key].isoformat()
@@ -852,7 +1130,11 @@ def front_desk_activity(after: int = 0, limit: int = Query(40, ge=1, le=200)):
 def find_patients(q: str = Query(min_length=2, max_length=60)):
     """Search by name, MRN or the last digits of the phone number."""
     digits = "".join(c for c in q if c.isdigit())
+    source = his.active()
     with connect() as db:
+        if source:
+            for row in source.search(q):
+                his.keep_patient(db, source, row)
         rows = db.execute("""SELECT id, full_name, mrn, date_of_birth, sex, language, phone FROM patients
             WHERE mrn=%s OR (length(%s)>=4 AND phone LIKE '%%' || %s) OR full_name ILIKE %s
             ORDER BY (mrn=%s) DESC, full_name LIMIT 20""", (q.strip(), digits, digits, "%" + " ".join(q.split()) + "%",
@@ -860,8 +1142,20 @@ def find_patients(q: str = Query(min_length=2, max_length=60)):
     return [card(*row) for row in rows]
 
 
+@api.get("/patients/names")
+def patient_names(ids: str = Query(pattern=r"^\d+(,\d+)*$", max_length=6500)):
+    """Name and MRN of up to 500 patients at once, for a list on a staff screen."""
+    if ids.count(",") >= 500 or any(len(i) > 12 for i in ids.split(",")):
+        raise ApiError(422, "too_many_or_too_long")
+    with connect() as db:
+        rows = db.execute("SELECT id, full_name, mrn FROM patients WHERE id=ANY(%s) ORDER BY id",
+                          ([int(i) for i in ids.split(",")],)).fetchall()
+    return [{"id": i, "name": name, "mrn": mrn} for i, name, mrn in rows]
+
+
 @api.get("/patients/{patient_id}")
 def patient_record(patient_id: int):
+    read_again(patient_id, needed=False)
     with connect() as db:
         row = db.execute("""SELECT id, full_name, mrn, date_of_birth, sex, language, phone, registered_via
             FROM patients WHERE id=%s""", (patient_id,)).fetchone()

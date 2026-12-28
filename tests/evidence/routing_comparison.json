@@ -1,0 +1,1216 @@
+[
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 3252,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 0,
+    "text": "Where is the canteen?",
+    "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 3600,
+    "urgent": false,
+    "author": "draft, no time",
+    "provider_attempts": 0,
+    "arm": "local",
+    "route_reason": null,
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "canteen"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 3035,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 1,
+    "text": "Where is the canteen?",
+    "reply": "You'll find the canteen on the ground floor of Block C.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 3348,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "20b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "canteen.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2817,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 2,
+    "text": "Where is the canteen?",
+    "reply": "You'll find the canteen on the ground floor of Block C.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 3219,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "120b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "canteen.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2629,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 3,
+    "text": "Where is the canteen?",
+    "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 2822,
+    "urgent": false,
+    "author": "draft, no time",
+    "provider_attempts": 0,
+    "arm": "fallback",
+    "route_reason": "local_first",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "canteen"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2709,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 4,
+    "text": "Where is the canteen?",
+    "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 3010,
+    "urgent": false,
+    "author": "backend",
+    "provider_attempts": 1,
+    "arm": "outage",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "upstream",
+    "topics": [
+      "canteen.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 3411,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 5,
+    "text": "लिफ्ट कहाँ है?",
+    "reply": "हर ब्लॉक की मुख्य लॉबी के पास लिफ्ट है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 3786,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "20b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "lifts.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2655,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 6,
+    "text": "लिफ्ट कहाँ है?",
+    "reply": "हर ब्लॉक की मुख्य लॉबी के पास लिफ्ट है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2952,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "120b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "lifts.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 1032,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 7,
+    "text": "लिफ्ट कहाँ है?",
+    "reply": "हर ब्लॉक में मुख्य लॉबी के पास लिफ्ट है। व्हीलचेयर चाहिए तो ओपीडी रिसेप्शन पर बताएँ।",
+    "trace": [
+      "other",
+      null,
+      "guide_followup",
+      "public",
+      null
+    ],
+    "ms": 1171,
+    "urgent": false,
+    "author": "guide",
+    "provider_attempts": 0,
+    "arm": "fallback",
+    "route_reason": "local_first",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "lifts"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 1045,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 8,
+    "text": "लिफ्ट कहाँ है?",
+    "reply": "हर ब्लॉक में मुख्य लॉबी के पास लिफ्ट है। व्हीलचेयर चाहिए तो ओपीडी रिसेप्शन पर बताएँ।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 1286,
+    "urgent": false,
+    "author": "backend",
+    "provider_attempts": 1,
+    "arm": "outage",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "upstream",
+    "topics": [
+      "lifts.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 1054,
+        "tokens": 12,
+        "prompt_tokens": 662,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 9,
+    "text": "लिफ्ट कहाँ है?",
+    "reply": "हर ब्लॉक में मुख्य लॉबी के पास लिफ्ट है। व्हीलचेयर चाहिए तो ओपीडी रिसेप्शन पर बताएँ।",
+    "trace": [
+      "other",
+      null,
+      "guide_followup",
+      "public",
+      null
+    ],
+    "ms": 1196,
+    "urgent": false,
+    "author": "guide",
+    "provider_attempts": 0,
+    "arm": "local",
+    "route_reason": null,
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "lifts"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2055,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 10,
+    "text": "pharmacy kab khulti hai?",
+    "reply": "फार्मेसी सुबह आठ बजे खुलती है और रात दस बजे बंद होती है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2356,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "120b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "pharmacy.hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2314,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 11,
+    "text": "pharmacy kab khulti hai?",
+    "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है। क्या आप कुछ और जानना चाहेंगे?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 2490,
+    "urgent": false,
+    "author": "orchestrator",
+    "provider_attempts": 0,
+    "arm": "fallback",
+    "route_reason": "local_first",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "pharmacy"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 1819,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 12,
+    "text": "pharmacy kab khulti hai?",
+    "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2162,
+    "urgent": false,
+    "author": "backend",
+    "provider_attempts": 1,
+    "arm": "outage",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "upstream",
+    "topics": [
+      "pharmacy.hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2178,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 13,
+    "text": "pharmacy kab khulti hai?",
+    "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है। क्या आप कुछ और जानना चाहेंगे?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 2390,
+    "urgent": false,
+    "author": "orchestrator",
+    "provider_attempts": 0,
+    "arm": "local",
+    "route_reason": null,
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "pharmacy"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2421,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 14,
+    "text": "pharmacy kab khulti hai?",
+    "reply": "फार्मेसी सुबह आठ बजे खुलती है और रात दस बजे बंद होती है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2788,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "20b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "pharmacy.hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 3284,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 15,
+    "text": "What are the OPD hours?",
+    "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 3531,
+    "urgent": false,
+    "author": "draft, no time",
+    "provider_attempts": 0,
+    "arm": "fallback",
+    "route_reason": "local_first",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "opd_hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2351,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 16,
+    "text": "What are the OPD hours?",
+    "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2707,
+    "urgent": false,
+    "author": "backend",
+    "provider_attempts": 0,
+    "arm": "outage",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "breaker",
+    "topics": [
+      "opd_hours.hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2295,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 17,
+    "text": "What are the OPD hours?",
+    "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 2492,
+    "urgent": false,
+    "author": "draft, no time",
+    "provider_attempts": 0,
+    "arm": "local",
+    "route_reason": null,
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "opd_hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2520,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 18,
+    "text": "What are the OPD hours?",
+    "reply": "OPD runs Monday to Saturday, 9:30 a.m. to 1 p.m. Some clinics also run from 4 to 6 p.m. OPD is closed on Sundays.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2811,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "20b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "opd_hours.hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2351,
+        "tokens": 12,
+        "prompt_tokens": 656,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 19,
+    "text": "What are the OPD hours?",
+    "reply": "OPD runs Monday to Saturday, 9:30 a.m. to 1 p.m. Some clinics also run from 4 to 6 p.m. OPD is closed on Sundays.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2715,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "120b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "opd_hours.hours"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2826,
+        "tokens": 12,
+        "prompt_tokens": 654,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 20,
+    "text": "Where is visitor parking?",
+    "reply": "Visitor parking is outside the main lobby.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 3166,
+    "urgent": false,
+    "author": "backend",
+    "provider_attempts": 0,
+    "arm": "outage",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "breaker",
+    "topics": [
+      "parking.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 2,
+    "model_calls": [
+      {
+        "ms": 2186,
+        "tokens": 12,
+        "prompt_tokens": 654,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2351,
+        "tokens": 9,
+        "prompt_tokens": 756,
+        "limit": 110,
+        "failed": false
+      }
+    ],
+    "case": 21,
+    "text": "Where is visitor parking?",
+    "reply": "Visitor parking is outside the main lobby.",
+    "trace": [
+      "other",
+      null,
+      "guide_followup",
+      "public",
+      null
+    ],
+    "ms": 4719,
+    "urgent": false,
+    "author": "model",
+    "provider_attempts": 0,
+    "arm": "local",
+    "route_reason": null,
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "parking"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2372,
+        "tokens": 12,
+        "prompt_tokens": 654,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 22,
+    "text": "Where is visitor parking?",
+    "reply": "You can park outside the main lobby in visitor parking.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2678,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "20b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "parking.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2310,
+        "tokens": 12,
+        "prompt_tokens": 654,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 23,
+    "text": "Where is visitor parking?",
+    "reply": "You can park outside the main lobby in visitor parking.",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2631,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "120b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "parking.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 2,
+    "model_calls": [
+      {
+        "ms": 2586,
+        "tokens": 12,
+        "prompt_tokens": 654,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 2019,
+        "tokens": 9,
+        "prompt_tokens": 756,
+        "limit": 110,
+        "failed": false
+      }
+    ],
+    "case": 24,
+    "text": "Where is visitor parking?",
+    "reply": "Visitor parking is outside the main lobby.",
+    "trace": [
+      "other",
+      null,
+      "guide_followup",
+      "public",
+      null
+    ],
+    "ms": 4803,
+    "urgent": false,
+    "author": "model",
+    "provider_attempts": 0,
+    "arm": "fallback",
+    "route_reason": "local_first",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "parking"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2979,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 25,
+    "text": "कैंटीन कहाँ है?",
+    "reply": "कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है। क्या आप कुछ और जानना चाहेंगे?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 3177,
+    "urgent": false,
+    "author": "orchestrator",
+    "provider_attempts": 0,
+    "arm": "local",
+    "route_reason": null,
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "canteen"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2104,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 26,
+    "text": "कैंटीन कहाँ है?",
+    "reply": "ब्लॉक सी के भूतल पर कैंटीन है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2477,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "20b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "canteen.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2223,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 27,
+    "text": "कैंटीन कहाँ है?",
+    "reply": "ब्लॉक सी के भूतल पर कैंटीन है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2570,
+    "urgent": false,
+    "author": "groq",
+    "provider_attempts": 1,
+    "arm": "120b-mock",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "answer",
+    "topics": [
+      "canteen.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2273,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 28,
+    "text": "कैंटीन कहाँ है?",
+    "reply": "कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है। क्या आप कुछ और जानना चाहेंगे?",
+    "trace": [
+      "other",
+      null,
+      "answered",
+      "public",
+      null
+    ],
+    "ms": 2462,
+    "urgent": false,
+    "author": "orchestrator",
+    "provider_attempts": 0,
+    "arm": "fallback",
+    "route_reason": "local_first",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": null,
+    "topics": [
+      "canteen"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  },
+  {
+    "dispatches": 1,
+    "model_calls": [
+      {
+        "ms": 2311,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 96,
+        "failed": false
+      }
+    ],
+    "case": 29,
+    "text": "कैंटीन कहाँ है?",
+    "reply": "कैंटीन ब्लॉक सी के भूतल पर है और सुबह सात से रात नौ बजे तक खुली रहती है।",
+    "trace": [
+      "other",
+      null,
+      null,
+      "aside",
+      null
+    ],
+    "ms": 2659,
+    "urgent": false,
+    "author": "backend",
+    "provider_attempts": 1,
+    "arm": "outage",
+    "route_reason": "reviewed_public",
+    "blind_id": null,
+    "position": 0,
+    "playback": null,
+    "hospital_active": null,
+    "provider_mode": null,
+    "general_result": "upstream",
+    "topics": [
+      "canteen.location"
+    ],
+    "heard_as": null,
+    "workflow": null,
+    "booked": 0
+  }
+]

@@ -45,16 +45,16 @@ class Catalogue(unittest.TestCase):
 
     def test_lines_say_what_the_english_says(self):
         self.assertIn("बुक कर सकती हूँ", localize("I can book you with General Medicine."))   # an offer, not a booking made
-        self.assertIn("बिना उपाधि", localize("Is that the doctor you want to see? For registration, please say the patient's name without a title."))
+        self.assertIn("सिर्फ़ मरीज़ का नाम", localize("Is that the doctor you want to see? For registration, please say the patient's name without a title."))
         self.assertNotIn("अभी-अभी", localize("I'm sorry, another patient has taken that slot."))
 
     def test_urgent_handoff_and_consent_lines_are_unchanged(self):
         for english, hindi in {
                 "I have requested a staff member.": "मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है।",
-                "Say yes confirm to book this slot.": "इसे बुक करने के लिए कहें, पुष्टि करें।",
-                "Say yes confirm to book.": "बुक करने के लिए कहें, पुष्टि करें।",
+                "Say yes confirm to book this slot.": "क्या मैं यह समय बुक कर दूँ?",
+                "Say yes confirm to book.": "क्या मैं इसे बुक कर दूँ?",
                 "Say yes confirm to book the first time, or choose another option.":
-                    "पहले समय के लिए कहें हाँ पुष्टि करें, या दूसरा विकल्प चुनें।"}.items():
+                    "पहला समय बुक कर दूँ, या कोई और ठीक रहेगा?"}.items():
             self.assertEqual(localize(english), hindi)
 
 

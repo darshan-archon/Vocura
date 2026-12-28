@@ -61,12 +61,13 @@ services:
       - "${VOCURA_MEDIA_IP}:7882:7882/udp"
   api:
     build: ./services/api
+    security_opt: [no-new-privileges:true]
     environment: &api-environment
       PGDATABASE: vocura
       PGUSER: vocura_app
       PGHOST: db
       PGPASSWORD: ${VOCURA_DB_PASSWORD}
-      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Run Configure.ps1}
       VOCURA_ENV: ${VOCURA_ENV:-development}
       RESUME_KEY: ${RESUME_KEY:-}
       STAFF_JOIN_SECONDS: ${STAFF_JOIN_SECONDS:-90}
@@ -90,27 +91,72 @@ services:
       SUPERVISOR_PASSWORD: ${SUPERVISOR_PASSWORD:?Set supervisor password}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      VOCURA_GPU_URL: ${VOCURA_GPU_URL:-}
+      VOCURA_GPU_TOKEN: ${VOCURA_GPU_TOKEN:-}
+      VOCURA_SYNTHETIC_GPU: ${VOCURA_SYNTHETIC_GPU:-0}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_CONTACT: ${VAPID_CONTACT:-}
+      # WhatsApp for patients (docs/WHATSAPP.md). Empty: off, and nothing about it is shown.
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_SANDBOX_KEY: ${WHATSAPP_SANDBOX_KEY:-}
+      WHATSAPP_WAHA_KEY: ${WHATSAPP_WAHA_KEY:-}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       PUBLIC_LIVEKIT_URL: ${PUBLIC_LIVEKIT_URL:-}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
+      # Folder of this hospital's own hours, fees and rules (services/api/knowledge/<hospital>). Empty: Nivara's, for Nivara only.
+      HOSPITAL_GUIDES: ${HOSPITAL_GUIDES:-}
       # Connected to the hospital system by default. Set HOSPITAL_API_URL= (empty) in .env to use Vocura's own
       # two clinics instead. The address reaches the server process only, so `docker compose exec api python -m
       # unittest` still tests Vocura on its own; test_hospital_link.py tests the connected mode.
       MAX_ACTIVE_CALLS: ${MAX_ACTIVE_CALLS:-12}
+      # The web container's proxy, believed about the caller's address (services/api/limits.py).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-web}
+      CALLS_PER_PRIVATE_ADDRESS_PER_MINUTE: ${CALLS_PER_PRIVATE_ADDRESS_PER_MINUTE:-20}
+      CALLS_WITHOUT_DEVICE_PER_MINUTE: ${CALLS_WITHOUT_DEVICE_PER_MINUTE:-6}
+      REGISTRY_STARTS_PER_ADDRESS: ${REGISTRY_STARTS_PER_ADDRESS:-30}
+      VOCURA_CONVERSATION_ENGINE: ${VOCURA_CONVERSATION_ENGINE:-unified}
+      VOCURA_LISTEN: ${VOCURA_LISTEN:-model}
+      VOCURA_SPEAK: ${VOCURA_SPEAK:-model}
+      VOCURA_SPEAK_BY_SECONDS: ${VOCURA_SPEAK_BY_SECONDS:-6}
+      VOCURA_SCREEN_EVERY_ANSWER: ${VOCURA_SCREEN_EVERY_ANSWER:-0}
+      VOCURA_MODEL: ${VOCURA_MODEL:-qwen2.5:3b}
+      # Who may book for whom (services/api/permission.py). "code" asks close family for the patient's code as well.
+      VOCURA_FAMILY_BOOKING: ${VOCURA_FAMILY_BOOKING:-yes}
+      VOCURA_CONTROL: ${VOCURA_CONTROL:-on}
+      VOCURA_SENSITIVE_DEPARTMENTS: ${VOCURA_SENSITIVE_DEPARTMENTS:-}
+      MODEL_QUEUE_LIMIT: ${MODEL_QUEUE_LIMIT:-16}
+      VOCURA_DIALOGUE_MODEL: ${VOCURA_DIALOGUE_MODEL:-}
+      MODEL_NUM_CTX: ${MODEL_NUM_CTX:-}   # empty: Ollama decides
+      MODEL_NUM_GPU: ${MODEL_NUM_GPU:-}
       MODEL_CONCURRENCY: ${MODEL_CONCURRENCY:-2}
       V2S_ENGINE: ${V2S_ENGINE:-legacy}   # legacy, shadow or event
       V2S_NATURAL_REPLIES: ${V2S_NATURAL_REPLIES:-0}   # only with event
       V2S_DOCUMENTS: ${V2S_DOCUMENTS:-off}   # off or simulated
       V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
-      MODEL_WAIT_SECONDS: ${MODEL_WAIT_SECONDS:-4}
+      VOCURA_THINK_AHEAD: ${VOCURA_THINK_AHEAD:-on}
+      MODEL_WAIT_SECONDS: ${MODEL_WAIT_SECONDS:-6}
+      VOCURA_SECOND_LOOK: ${VOCURA_SECOND_LOOK:-on}
+      MODEL_BREAKER_FAILURES: ${MODEL_BREAKER_FAILURES:-3}
+      MODEL_BREAKER_SECONDS: ${MODEL_BREAKER_SECONDS:-15}
+      HOSPITAL_TIMEOUT: ${HOSPITAL_TIMEOUT:-5}
+      HOSPITAL_BREAKER_SECONDS: ${HOSPITAL_BREAKER_SECONDS:-5}
+      TURNS_PER_MINUTE: ${TURNS_PER_MINUTE:-20}
+      MODEL_CALLS_PER_CALL: ${MODEL_CALLS_PER_CALL:-40}
+      PGCONNECT_TIMEOUT: ${PGCONNECT_TIMEOUT:-5}
       MODEL_TURN_SECONDS: ${MODEL_TURN_SECONDS:-14}
       MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-8}
       HOSPITAL_SYSTEM_URL: ${HOSPITAL_API_URL-http://hospital:8100}
-      HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+      HOSPITAL_API_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN:?Run Configure.ps1}}
       # Optional: an ntfy topic address (https://ntfy.sh/<private-topic>) to push urgent-caller alerts to phones.
       PAGER_URL: ${PAGER_URL:-}
-    command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000 --ws-max-size 4096 --ws-max-queue 8"]
+    command: ["sh", "-c", "HOSPITAL_API_URL=\"$$HOSPITAL_SYSTEM_URL\" exec uvicorn main:app --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 4096 --ws-max-queue 8"]
     restart: unless-stopped
     healthcheck:
       test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
@@ -126,15 +172,28 @@ services:
   # The hospital's own system (records, front-office screens, API). Vocura connects to it like any hospital software.
   hospital:
     build: ./services/hospital
+    security_opt: [no-new-privileges:true]
     ports: ["127.0.0.1:8100:8100"]
     environment:
       PGHOST: db
       PGUSER: hospital_app
       PGPASSWORD: ${HOSPITAL_DB_PASSWORD}
       HOSPITAL_DB: hospital
-      INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN}}
+      # Empty: the demo hospital. Set both to use the hospital's own database (docs/CONNECT_YOUR_HOSPITAL.md).
+      HOSPITAL_SOURCE: ${HOSPITAL_SOURCE:-}
+      HOSPITAL_SOURCE_URL: ${HOSPITAL_SOURCE_URL:-}
+      INTEGRATION_KEY: ${HOSPITAL_API_KEY:-${SERVICE_TOKEN:?Run Configure.ps1}}
+      VOICE_RECORDS_PER_PHONE_PER_DAY: ${VOICE_RECORDS_PER_PHONE_PER_DAY:-5}
+      # Empty: texts stay on the Messages screen. Set to the hospital's SMS company to really send them (docs/OPERATIONS.md).
+      SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      SMS_GATEWAY_TOKEN: ${SMS_GATEWAY_TOKEN:-}
+      # Or Fast2SMS, for booking texts only and only to the numbers listed here, a few a day (docs/FAST2SMS.md).
+      FAST2SMS_KEY: ${FAST2SMS_KEY:-}
+      FAST2SMS_NUMBERS: ${FAST2SMS_NUMBERS:-}
+      FAST2SMS_DAILY: ${FAST2SMS_DAILY:-5}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
+      DEMO_SHOW_CODES: ${DEMO_SHOW_CODES:-0}
       VOCURA_ENV: ${VOCURA_ENV:-development}
       VOCURA_TLS: ${VOCURA_TLS:-0}
       DESK_LOGIN: ${RECEPTION_LOGIN}
@@ -151,6 +210,7 @@ services:
       start_period: 30s
   voice:
     build: ./services/voice
+    security_opt: [no-new-privileges:true]
     network_mode: service:livekit
     environment:
       LIVEKIT_URL: ws://127.0.0.1:7880
@@ -159,6 +219,10 @@ services:
       STT_PROVIDER: ${STT_PROVIDER:-sarvam}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       SARVAM_API_KEY_2: ${SARVAM_API_KEY_2:-}
+      SARVAM_API_KEY_3: ${SARVAM_API_KEY_3:-}
+      SARVAM_API_KEY_4: ${SARVAM_API_KEY_4:-}
+      SARVAM_API_KEY_5: ${SARVAM_API_KEY_5:-}
+      VOCURA_CLOUD_SPEECH: ${VOCURA_CLOUD_SPEECH:-live}
       VOCURA_FREE_STT_KEY: ${VOCURA_FREE_STT_KEY:-}
       VOCURA_FREE_STT_KEY_2: ${VOCURA_FREE_STT_KEY_2:-}
       VOCURA_HYBRID_AUTO_EN: ${VOCURA_HYBRID_AUTO_EN:-0}
@@ -167,7 +231,9 @@ services:
       VOCURA_VOICE_IDLE: ${VOCURA_VOICE_IDLE:-1}
       V2S_PLAYBACK: ${V2S_PLAYBACK:-phrases}
       V2S_CONTROL_PUSH: ${V2S_CONTROL_PUSH:-0}
+      VOCURA_NEAREST_VOICE: ${VOCURA_NEAREST_VOICE:-on}
       # Each room has its own process. Leave CPU time for LiveKit and other rooms.
+      VOCURA_DECODER_THREADS: ${VOCURA_DECODER_THREADS:-}
       OMP_NUM_THREADS: "2"
       OMP_WAIT_POLICY: PASSIVE
       OPENBLAS_NUM_THREADS: "1"
@@ -176,9 +242,11 @@ services:
       SPEECH_MODELS: /models
       VOCURA_STARTUP_PROBE: "1"
       VOCURA_LOCAL_HINGLISH: ${VOCURA_LOCAL_HINGLISH:-0}
+      VOCURA_LONG_MIXED: ${VOCURA_LONG_MIXED:-1}
+      VOCURA_MIXED_BEAM: ${VOCURA_MIXED_BEAM:-1}
       LOCAL_HINDI_MODEL: ${LOCAL_HINDI_MODEL:-small}
       VOCURA_AUDIO_CHECKS: ${VOCURA_AUDIO_CHECKS:-0}
-      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?Run Configure.ps1}
       HOSPITAL_NAME: ${HOSPITAL_NAME:-Nivara Hospital}
       HOSPITAL_NAME_HI: ${HOSPITAL_NAME_HI:-निवारा हॉस्पिटल}
     volumes:
@@ -198,6 +266,7 @@ services:
       retries: 12
   web:
     build: ./apps/web
+    security_opt: [no-new-privileges:true]
     ports: ["127.0.0.1:5173:5173"]
     restart: unless-stopped
     healthcheck:

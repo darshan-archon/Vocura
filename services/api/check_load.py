@@ -199,7 +199,7 @@ def main():
         print(json.dumps({"model": "real " + os.environ.get("OLLAMA_URL", "") if args.real else
                           f"stand-in, {args.model_delay}s a request, {args.model_parallel} at a time",
                           "code": args.app_dir or "this checkout", "lines": args.lines,
-                          "model_concurrency": os.environ.get("MODEL_CONCURRENCY", "2 (default)")}), flush=True)
+                          "model_concurrency": os.environ.get("MODEL_CONCURRENCY", "1 (default)")}), flush=True)
         for number, size in enumerate(int(s) for s in args.callers.split(",")):
             print(json.dumps(run(api, size, number, args.poll)), flush=True)
         try:

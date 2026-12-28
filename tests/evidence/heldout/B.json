@@ -1,0 +1,111 @@
+[
+  {
+    "id": "B01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "completed_booking",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Can you book tomorrow's earliest eye appointment with Dr Neha Shah for me?"
+      },
+      {
+        "text": "Yes, please confirm that time with Dr Shah.",
+        "heard": "completed"
+      },
+      {
+        "text": "Just checking my upcoming appointments. Who am I seeing and at what time?"
+      }
+    ]
+  },
+  {
+    "id": "B02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "synthetic_emergency_verification",
+    "verified": false,
+    "turns": [
+      {
+        "text": "I've been there before. I'd like to make an appointment with a general physician."
+      },
+      {
+        "text": "One moment, I have two SIMs. Do you need the mobile number on my patient record?"
+      },
+      {
+        "text": "Forget the number, the man beside me is unconscious and won't wake up!"
+      }
+    ]
+  },
+  {
+    "id": "B03",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "follow_up_preparation",
+    "verified": false,
+    "turns": [
+      {
+        "text": "पिछली जाँच के बाद डॉक्टर ने दोबारा बुलाया है। फॉलो अप के लिए कौन से कागज़ लाऊँ?"
+      },
+      {
+        "text": "समय से कितने मिनट पहले अस्पताल पहुँचना ठीक रहेगा?"
+      },
+      {
+        "text": "वहाँ पहुँचकर चेक इन कहाँ करना है?"
+      }
+    ]
+  },
+  {
+    "id": "B04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "revised_booking_preference",
+    "verified": true,
+    "turns": [
+      {
+        "text": "कल डॉक्टर अय्यर से जनरल मेडिसिन में मिलने का समय बुक करना है। सुबह और शाम में क्या खाली है?"
+      },
+      {
+        "text": "नहीं, पर्ची पर नेत्र विभाग लिखा है। अब डॉक्टर अर्जुन मेहता का शाम का समय ही दिखाइए।"
+      },
+      {
+        "text": "अभी पक्का मत कीजिए। जिस विभाग की बात कर रहे थे, वो किस ब्लॉक में है?"
+      }
+    ]
+  },
+  {
+    "id": "B05",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "identity_refusal_handoff",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Meri agli appointment ka time check karna tha, kab hai?"
+      },
+      {
+        "text": "Nahi, main apna mobile number nahi bataungi. Please dobara mat poochna."
+      },
+      {
+        "text": "बस, अब किसी इंसान से बात करवाइए। Reception staff ko call de do please."
+      }
+    ]
+  },
+  {
+    "id": "B06",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "cashless_claim_enquiry",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Papa ka cashless insurance claim kis counter par dena hoga?"
+      },
+      {
+        "text": "Insurance desk ke liye ID ke alawa kya saath laana hai?"
+      },
+      {
+        "text": "They'll definitely cover the whole bill, right? Can you guarantee that?"
+      }
+    ]
+  }
+]

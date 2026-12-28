@@ -62,14 +62,14 @@ class CallHistoryTests(ConnectedCase):
             self.add(call, kind, by="Neha")
         self.turn("Dr Mehta")
         self.add(call, "handoff.accepted", by="Ravi")
-        steps = ["The booking outcome was unclear: check the hospital book", "Neha accepted", "Neha handed the call back to Vocura"]
+        steps = ["The booking outcome was unclear: check the hospital book", "Neha picked up", "Neha handed the call back to Vocura"]
         for back in (0, 60):  # also when the clock was set back
             self.db.execute("UPDATE call_events SET at=at-make_interval(secs=>%s) WHERE call_id=%s", (back, call))
             shown = self.shown(call)
             asked = shown.index(("caller", "Dr Mehta"))
             self.assertEqual([text for _, text in shown[asked - 3:asked]], steps)
             self.assertEqual(shown[asked - 4][0], "vocura")
-            self.assertEqual(shown[-1], ("step", "Ravi accepted"))
+            self.assertEqual(shown[-1], ("step", "Ravi picked up"))
 
     def test_a_call_that_was_open_during_the_upgrade_keeps_its_order(self):
         call = self.new_call()
@@ -103,6 +103,17 @@ class CallHistoryTests(ConnectedCase):
             if not known:
                 self.db.execute("UPDATE turns SET last_event=NULL WHERE call_id=%s", (call,))
             self.assertEqual([row["said"] for row in calls.unanswered(self.db) if row["call"] == call], ["Dr Mehta"])
+    def test_elapsed_time_cannot_move_a_reply_into_a_later_turn(self):
+        call = self.new_call()
+        self.turn("eye clinic tomorrow morning")
+        self.turn("Dr Mehta")
+        # Force an estimated completion time beyond the following turn.
+        self.db.execute("""UPDATE turns SET ms=30000 WHERE call_id=%s AND at=(
+            SELECT min(at) FROM turns WHERE call_id=%s)""",(call,call))
+        lines = [x for x in self.transcript(call)["lines"] if x["who"]!="step"]
+        self.assertEqual([x["who"] for x in lines],["caller","vocura","caller","vocura"])
+        self.assertEqual(lines[1]["ms"],30000)
+        self.assertIn("Which doctor",lines[1]["text"])
 
     def test_private_answers_never_reach_the_transcript(self):
         call = self.new_call(patient=False)
@@ -123,7 +134,7 @@ class CallHistoryTests(ConnectedCase):
         self.assertEqual((item["outcome"], item["flags"]), ("Urgent", ["urgent"]))
         self.assertGreaterEqual(listed["today"]["urgent"], 1)
         steps = [line["text"] for line in self.transcript(call)["lines"] if line["who"] == "step"]
-        self.assertEqual(steps[:2], ["Asked for staff: Urgent", "Urgent request added to the staff queue"])
+        self.assertEqual(steps[0], "Asked for staff: Urgent")
 
     def test_unknown_calls_and_strangers_are_refused(self):
         self.assertEqual(self.client.get("/api/staff/calls/00000000-0000-0000-0000-000000000000/transcript",

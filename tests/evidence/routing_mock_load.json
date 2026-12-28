@@ -1,0 +1,834 @@
+[
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 1,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 1000,
+      "remaining_micro_usd": 95000,
+      "validated": 1,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 75100,
+      "reservation_ms_p50_p95_p99": [
+        227,
+        227,
+        227
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 1,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 1,
+          "reserved_micro_usd": 1000,
+          "known_tokens": 170,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 1022,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 616,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "where is the pharmacy?",
+        "scripted_urgent": false,
+        "handoff": null
+      }
+    ]
+  },
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 5,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 5000,
+      "remaining_micro_usd": 91000,
+      "validated": 5,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 375500,
+      "reservation_ms_p50_p95_p99": [
+        316,
+        338,
+        338
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 5,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 5,
+          "reserved_micro_usd": 5000,
+          "known_tokens": 850,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 1219,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 746,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "where is parking?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 800,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "where is the canteen?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 894,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "where is parking please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 838,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "where is the pharmacy please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 222,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 10,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 13000,
+      "remaining_micro_usd": 83000,
+      "validated": 13,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 976300,
+      "reservation_ms_p50_p95_p99": [
+        339,
+        438,
+        438
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 13,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 13,
+          "reserved_micro_usd": 13000,
+          "known_tokens": 2210,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 2418,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1055,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "where is drinking water?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1530,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "where is the canteen please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1094,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "where is the lift?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1533,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "where is the lift please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1759,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "where can I find the pharmacy?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1388,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby.",
+        "text": "where can I find parking?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1684,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "where can I find the pharmacy please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1341,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "where is drinking water please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1312,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "where can I find parking please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 250,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 20,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 30000,
+      "remaining_micro_usd": 66000,
+      "validated": 30,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 2253000,
+      "reservation_ms_p50_p95_p99": [
+        460,
+        991,
+        1124
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 30,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 30,
+          "reserved_micro_usd": 30000,
+          "known_tokens": 5100,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 7157,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4706,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "where can I find the canteen?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5725,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "where can I find the canteen please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5368,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "where can I find the lift?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4207,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "where can I find drinking water?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5264,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "where can I find the lift please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4907,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby.",
+        "text": "Please tell me where is parking?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4373,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "where can I find drinking water please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4103,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "Please tell me where is the lift please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5568,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "Please tell me where is the pharmacy?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3034,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "Please tell me where is the pharmacy please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3470,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "Please tell me where is the canteen?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5523,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "Please tell me where is the lift?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5315,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "Please tell me where is parking please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4251,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "Please tell me where is the canteen please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5693,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "Please tell me where is drinking water?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5103,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "Please tell me where is drinking water please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5518,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "Please tell me where can I find the pharmacy?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4841,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "Please tell me where can I find parking?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3164,
+        "urgent": false,
+        "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m.",
+        "text": "Please tell me where can I find the pharmacy please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 574,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 5,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 34000,
+      "remaining_micro_usd": 62000,
+      "validated": 34,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 2553400,
+      "reservation_ms_p50_p95_p99": [
+        455,
+        991,
+        1124
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 34,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 34,
+          "reserved_micro_usd": 34000,
+          "known_tokens": 5780,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 1484,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1170,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "Please tell me where can I find the canteen please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 972,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "Please tell me where can I find the canteen?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1022,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "Please tell me where can I find the lift?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 985,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "Please tell me where can I find parking please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 137,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 5,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 38000,
+      "remaining_micro_usd": 58000,
+      "validated": 38,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 2853800,
+      "reservation_ms_p50_p95_p99": [
+        426,
+        991,
+        1124
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 38,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 38,
+          "reserved_micro_usd": 38000,
+          "known_tokens": 6460,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 1307,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 898,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "Please tell me where can I find drinking water please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 976,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "Please tell me where can I find the lift please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 919,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "Please tell me where can I find drinking water?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 876,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "Can you tell me where is the pharmacy?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 240,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 5,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 42000,
+      "remaining_micro_usd": 54000,
+      "validated": 42,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 3154200,
+      "reservation_ms_p50_p95_p99": [
+        406,
+        888,
+        1124
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 42,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 42,
+          "reserved_micro_usd": 42000,
+          "known_tokens": 7140,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 1180,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 872,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "Can you tell me where is parking?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 795,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "Can you tell me where is the canteen?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 771,
+        "urgent": false,
+        "reply": "You can park outside the main lobby in visitor parking.",
+        "text": "Can you tell me where is parking please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 817,
+        "urgent": false,
+        "reply": "The pharmacy is beside billing on the ground floor.",
+        "text": "Can you tell me where is the pharmacy please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 145,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 0,
+    "model_calls": [],
+    "stage": 5,
+    "ledger": {
+      "breaker": "closed",
+      "cap_micro_usd": 96000,
+      "reserved_micro_usd": 46000,
+      "remaining_micro_usd": 50000,
+      "validated": 46,
+      "failed": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "last_live_answer": null,
+      "live_reservations": 0,
+      "estimated_nano_usd": 3454600,
+      "reservation_ms_p50_p95_p99": [
+        391,
+        888,
+        1124
+      ],
+      "abstained": 0,
+      "unknown_tokens": 0,
+      "requests": 46,
+      "token_cap": 221184,
+      "request_limit": 96,
+      "usage": [
+        {
+          "model": "openai/gpt-oss-20b",
+          "reservations": 46,
+          "reserved_micro_usd": 46000,
+          "known_tokens": 7820,
+          "active": 0,
+          "expired": 0
+        }
+      ]
+    },
+    "phase_ms": 1168,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 861,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "Can you tell me where is the lift please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 731,
+        "urgent": false,
+        "reply": "You'll find toilets and drinking water by the main lobby waiting area on the ground floor.",
+        "text": "Can you tell me where is drinking water?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 894,
+        "urgent": false,
+        "reply": "You'll find the canteen on the ground floor of Block C.",
+        "text": "Can you tell me where is the canteen please?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 827,
+        "urgent": false,
+        "reply": "In every block, the lifts are next to the main lobby.",
+        "text": "Can you tell me where is the lift?",
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 222,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  }
+]

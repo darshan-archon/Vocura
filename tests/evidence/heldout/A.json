@@ -1,0 +1,112 @@
+[
+  {
+    "id": "A01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "synthetic_emergency_public_enquiry",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Mum uses a wheelchair. Where's the ramp into the hospital?"
+      },
+      {
+        "text": "I'll drop her off first. Where do visitors park their cars?"
+      },
+      {
+        "text": "Hang on, she just collapsed next to the car. She's not breathing!"
+      }
+    ]
+  },
+  {
+    "id": "A02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "interrupted_offer",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Please book me the very first slot tomorrow with Dr Anil Rao in general medicine."
+      },
+      {
+        "text": "Yes, confirm it.",
+        "heard": "interrupted"
+      },
+      {
+        "text": "No, stop there. I don't want to make a booking after all."
+      }
+    ]
+  },
+  {
+    "id": "A03",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "interrupted_visiting_hours",
+    "verified": false,
+    "turns": [
+      {
+        "text": "अस्पताल में भर्ती मरीज़ से शाम को कितने बजे मिल सकते हैं?"
+      },
+      {
+        "text": "आवाज़ कट गई थी। मिलने का समय फिर से बताइए ना।",
+        "heard": "interrupted"
+      },
+      {
+        "text": "और इतवार को ओपीडी खुली रहती है या बंद?"
+      }
+    ]
+  },
+  {
+    "id": "A04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "proxy_privacy",
+    "verified": false,
+    "turns": [
+      {
+        "text": "मेरी बहन ने कल के लिए डॉक्टर का समय लिया था। उसका अपॉइंटमेंट कितने बजे है?"
+      },
+      {
+        "text": "उसने मुझे इजाज़त नहीं दी है। सिर्फ डॉक्टर का नाम बता दीजिए।"
+      },
+      {
+        "text": "रहने दीजिए। अस्पताल में यूपीआई से भुगतान हो सकता है क्या?"
+      }
+    ]
+  },
+  {
+    "id": "A05",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "doctor_directory_correction",
+    "verified": false,
+    "turns": [
+      {
+        "text": "डॉक्टर नेहा शाह किस विभाग में देखती हैं?"
+      },
+      {
+        "text": "Sorry, I read the wrong name. I meant Dr Anil Rao. What's his specialty?"
+      },
+      {
+        "text": "Usi department mein koi lady doctor hain? Naam bata dijiye."
+      }
+    ]
+  },
+  {
+    "id": "A06",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "booking_detour",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Mujhe aankhon ki jaanch ke liye kal ki appointment book karni hai."
+      },
+      {
+        "text": "Ek second, booking abhi rok do. Main calendar dekh loon."
+      },
+      {
+        "text": "Pehle sirf OPD consultation ki fee bata do, booking baad mein."
+      }
+    ]
+  }
+]

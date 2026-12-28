@@ -1,5 +1,7 @@
 # Safety and recovery pass
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claims and handoff
 
 Charan · darshan-archon/Vocura · charan's-branch · baseline 4a2e40a · 18–19 December 2026 on the test machine. Scope covers the patient and staff web apps, API, hospital integration, voice service, Compose settings and isolated checks. The recommendation remains **a private, supervised demonstration with synthetic patients**. No hospital deployment, patient contacts, carrier traffic or cloud spending were part of this run.

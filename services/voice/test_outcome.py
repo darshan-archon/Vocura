@@ -121,11 +121,12 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
                 if request.method == "POST":
                     raise httpx.ReadError("reply dropped")
                 self.assertEqual(request.url.params["voice"], "true")
+                self.assertEqual(request.url.params["owner_epoch"], "7")
                 return httpx.Response(200, json={"status":status, "reply":"question", "language":"hi-IN",
                                                  "pending_offer":True,"triage":False,"awaiting_digits":False})
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
                 with self.assertLogs(level="WARNING"):
-                    result = await deliver_turn(client, {**self.body, "bilingual":True}, {}, False,
+                    result = await deliver_turn(client, {**self.body, "bilingual":True, "owner_epoch":7}, {}, False,
                                                 lambda: taken and "GET" in requests, controls.append)
             self.assertEqual(requests, ["POST","GET"])
             self.assertEqual(result, ("", None) if taken else ("question", False if status=="none" else None))

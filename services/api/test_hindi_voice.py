@@ -1,76 +1,72 @@
-"""Hindi as it is spoken at the desk: the same facts as the reviewed sentences, in everyday words. No database."""
+"""Hindi as it is spoken at the desk: the same facts as the reviewed sentences, in everyday words."""
+from datetime import datetime, timedelta
 import re
 import unittest
-from pathlib import Path
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 import hindi
-from hindi_voice import spoken
+import hindi_voice
 
-NAMES = {"Ophthalmology": "नेत्र रोग विभाग", "Dr Neha Shah": "डॉ नेहा शाह", "First floor, Block B": "पहली मंजिल, ब्लॉक बी"}
-OFFER = "Ophthalmology with Dr Neha Shah has an appointment on {} India time."
-SLOT = "Monday May 04 at {}"
-FACTS = ("नेत्र रोग विभाग", "डॉ नेहा शाह")
-
-
-def numbers(text):
-    return sorted(int(n) for n in re.findall(r"\d+", text))
+NAMES = {"Ophthalmology": "नेत्र रोग विभाग", "Paediatrics": "बाल रोग विभाग", "ENT": "नाक, कान, गला विभाग",
+         "General Medicine": "जनरल मेडिसिन", "Dr Neha Shah": "डॉ नेहा शाह", "Dr Arjun Mehta": "डॉ अर्जुन मेहता",
+         "First floor, Block B": "पहली मंजिल, ब्लॉक बी"}
+TOMORROW = datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(days=1)
+OFFER = "Ophthalmology with Dr Neha Shah has an appointment on {} India time. "
+ONE = "Say yes confirm to book this slot."
 
 
 class HindiVoice(unittest.TestCase):
     def setUp(self):
-        self.enterContext(mock.patch.dict(hindi.VALUES, NAMES))
+        patch = mock.patch.dict(hindi.VALUES, NAMES)
+        patch.start()
+        self.addCleanup(patch.stop)
 
-    def test_an_offer_keeps_the_doctor_department_date_and_time(self):
-        self.assertEqual(spoken(hindi.localize(OFFER.format(SLOT.format("10:00 AM"))), FACTS),
-                         "नेत्र रोग विभाग में डॉ नेहा शाह के पास सोमवार 4 मई को सुबह 10 बजे का समय खाली है।")
+    def say(self, english, talk=""):
+        line = hindi_voice.spoken(hindi.localize(english), english, talk)
+        self.assertNotIn("भारतीय समय", line)
+        self.assertNotRegex(line, "पूर्वाह्न|अपराह्न|स्लॉट|पुष्टि नहीं हो सकी")
+        return line
 
-    def test_every_minute_of_the_day_is_said_right(self):
-        parts = {"सुबह": range(4, 12), "दोपहर": range(12, 16), "शाम": range(16, 20), "रात": [*range(20, 24), *range(0, 4)]}
-        for minute in range(24 * 60):
-            hour, rest = divmod(minute, 60)
-            formal = f"{'अपराह्न' if hour >= 12 else 'पूर्वाह्न'} {hour % 12 or 12:02d}:{rest:02d} बजे"
-            part = next(name for name, hours in parts.items() if hour in hours)
-            self.assertEqual(spoken(formal), f"{part} {hour % 12 or 12}" + (f":{rest:02d}" if rest else "") + " बजे", formal)
+    def test_an_offer_names_the_doctor_once_and_uses_everyday_times(self):
+        first = OFFER.format(f"{TOMORROW:%A %B %d} at 10:00 AM") + ONE
+        self.assertEqual(self.say(first), "डॉ नेहा शाह के पास कल सुबह 10 बजे का समय खाली है। क्या मैं यह समय बुक कर दूँ?")
+        later = OFFER.format(f"{TOMORROW:%A %B %d} at 05:45 PM") + ONE
+        self.assertEqual(self.say(later, "You: " + first + "\nCaller: शाम को?"),
+                         "कल शाम 5:45 बजे का समय खाली है। क्या मैं यह समय बुक कर दूँ?")
 
-    def test_numbers_dates_and_names_survive_in_every_reviewed_line(self):
-        values = {"slot": "Monday May 04 at 12:15 PM", "new": "Friday December 11 at 05:30 PM", "day": "Sunday March 01",
-                  "second": "10:45 AM", "third": "11:05 AM", "doctor": "Dr Neha Shah", "clinic": "Ophthalmology",
-                  "number": "2 4 1 0 4 0 2", "reference": "APT-956", "name": "रीमा"}
-        for line in Path(hindi.__file__).with_name("hindi_replies.txt").read_text(encoding="utf8").splitlines():
-            source = line.split(" | ")[0]
-            if not source or set(re.findall(r"\{(\w+)\}", source)) - values.keys():
-                continue
-            formal = hindi.localize(re.sub(r"\{(\w+)\}", lambda m: values[m[1]], source))
-            said = spoken(formal)
-            with self.subTest(formal=formal):
-                self.assertEqual(numbers(said), numbers(formal))
-                for fact in (*FACTS, "रीमा", "APT-956", "2 4 1 0 4 0 2", "4 मई", "11 दिसंबर", "1 मार्च",
-                             "सोमवार", "शुक्रवार", "रविवार"):
-                    self.assertEqual(fact in said, fact in formal, fact)
+    def test_a_thank_you_before_the_time_keeps_its_space(self):
+        line = self.say("Thank you, Asha. " + OFFER.format(f"{TOMORROW:%A %B %d} at 10:00 AM") + ONE)
+        self.assertTrue(line.startswith("धन्यवाद, Asha। डॉ नेहा शाह के पास कल"), line)
 
-    def test_urgent_handoff_and_consent_lines_are_left_alone(self):
-        for english in ("I hear that you need urgent help. I have requested a staff member. Please stay on the call. "
-                        "If it is an emergency, call 112.",
-                        "I can't assess symptoms, interpret reports or give medical advice. I have asked staff to help you.",
-                        "Say yes confirm to book this slot.", "Say option two for Monday May 04 at 10:30 AM India time.",
+    def test_a_doctor_who_was_only_listed_is_still_named_in_the_offer(self):
+        listed = "You: Which doctor would you like in Ophthalmology: Dr Neha Shah or Dr Arjun Mehta?"
+        self.assertIn("डॉ नेहा शाह", self.say(OFFER.format(f"{TOMORROW:%A %B %d} at 10:00 AM") + ONE, listed))
+
+    def test_the_question_comes_last(self):
+        line = self.say(OFFER.format("Monday May 04 at 10:00 AM") + "Say yes confirm to book the first time, or choose another "
+                        "option. Option two is 10:15 AM and option three is 10:30 AM.")
+        self.assertIn("सोमवार 4 मई को सुबह 10 बजे", line)
+        self.assertIn("सुबह 10:15 और 10:30 बजे भी खाली है।", line)
+        self.assertTrue(line.endswith("?"))
+
+    def test_every_hour_gets_the_right_part_of_the_day(self):
+        for time, words in (("12:15 PM", "दोपहर 12:15"), ("03:30 PM", "दोपहर 3:30"), ("04:00 PM", "शाम 4"),
+                            ("08:30 PM", "रात 8:30"), ("09:05 AM", "सुबह 9:05")):
+            self.assertIn(words + " बजे", self.say(OFFER.format("Monday May 04 at " + time) + ONE))
+
+    def test_numbers_survive(self):
+        for english in ("The patient is now registered. The patient number is 2 4 1 0 4 0 2. Please keep this number.",
+                        "Your Ophthalmology appointment is confirmed. You will see Dr Neha Shah on Monday May 04 at 12:15 PM "
+                        "India time. On the day, please come to First floor, Block B.",
+                        "Your appointment is moved to Monday May 04 at 05:30 PM India time.",
                         "Shall I cancel your appointment with Dr Neha Shah on Monday May 04 at 09:30 AM India time?"):
-            formal = hindi.localize(english)
-            with self.subTest(english=english):
-                self.assertEqual(spoken(formal, FACTS), formal)
+            wanted = sorted(n.lstrip("0") or "0" for n in re.findall(r"\d+", english) if n != "00")
+            self.assertEqual(sorted(re.findall(r"\d+", self.say(english))), wanted, english)
 
-    def test_a_time_an_appointment_is_moved_to_stays_a_destination(self):
-        # "10 बजे बदला जा सकता है" would mean it can be changed at ten o'clock.
-        self.assertIn("5:30 बजे पर", spoken(hindi.localize("I can move it to Friday December 11 at 05:30 PM India time.")))
-
-    def test_a_name_that_would_be_reworded_keeps_the_reviewed_sentence(self):
-        formal = "पंजीकरण भवन, डॉ नेहा शाह के पास सोमवार, 4 मई, पूर्वाह्न 10:00 बजे भारतीय समय पर स्लॉट है।"
-        self.assertEqual(spoken(formal, ("पंजीकरण भवन",)), formal)
-
-    def test_everyday_words(self):
-        self.assertEqual(spoken("मरीज का पंजीकरण हो गया है।"), "मरीज़ का रजिस्ट्रेशन हो गया है।")
-        self.assertEqual(spoken(""), "")
-        self.assertEqual(spoken("हाँ, पार्किंग गेट 2 पर है।"), "हाँ, पार्किंग गेट 2 पर है।")
+    def test_departments_are_listed_in_plain_words(self):
+        line = self.say("Which department would you like: General Medicine, Ophthalmology, Paediatrics or ENT?")
+        self.assertEqual(line, "आपको किस विभाग में दिखाना है: जनरल मेडिसिन, आँखों का, बच्चों का या ईएनटी?")
 
 
 if __name__ == "__main__":

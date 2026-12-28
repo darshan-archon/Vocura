@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 const tls = process.env.VOCURA_TLS === '1'
+// The copy of the site behind the public link (compose.phone-test.yaml). Its requests are marked, so the API asks for a
+// real staff password even when passwords are off on this computer. The mark replaces anything the visitor sent.
+const open = process.env.VOCURA_PUBLIC === '1'
 
 // Pages must be checked on every load, or a browser keeps the old page after an update and loads the old bundle.
 // Files under /assets/ carry a content hash in their name, so they can be cached for good.
@@ -28,7 +31,14 @@ export default defineConfig({
     } : undefined,
     // API_TARGET / MEDIA_TARGET let a local `npm start` reach a stack whose ports are published on the host.
     proxy: {
-      '/api': process.env.API_TARGET || 'http://api:8000',
+      // xfwd appends the browser's address to X-Forwarded-For for the API's per-caller limits.
+      '/api': {target: process.env.API_TARGET || 'http://api:8000', changeOrigin: true, xfwd: true,
+        headers: open ? {'x-vocura-public': '1'} : undefined,
+        // Cloudflare names the visitor's own address; without it every visitor would share the tunnel's limits.
+        configure: proxy => open && proxy.on('proxyReq', (out, req) => {
+          const visitor = req.headers['cf-connecting-ip']
+          if (visitor) out.setHeader('x-forwarded-for', visitor)
+        })},
       '/media': {
         target: process.env.MEDIA_TARGET || 'ws://livekit:7880',
         ws: true,

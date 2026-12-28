@@ -130,14 +130,28 @@ CREATE TABLE IF NOT EXISTS booking_updates (
     seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ref text NOT NULL REFERENCES bookings(ref), starts timestamp NOT NULL
 );
-CREATE OR REPLACE FUNCTION publish_booking_change() RETURNS trigger LANGUAGE plpgsql AS $$
+-- The staff feed is read by position, so positions must follow commit order. One lock (870042) gives that, and it is taken
+-- by deferred triggers: only while a transaction commits, never while it waits for the hospital or for the model. Taken
+-- at the insert, as it was before, one slow booking held up every other call, an emergency included.
+-- The names are new on purpose. The version before this one replaces its own triggers (booking_changed, visit_changed) when
+-- it starts, and PostgreSQL refuses to do that to a deferred one: it could not have been put back. When it is put back, its
+-- triggers do the work and these do nothing.
+CREATE OR REPLACE FUNCTION announce_booking() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid=TG_RELID AND tgname='booking_changed') THEN RETURN NULL; END IF;
     PERFORM pg_advisory_xact_lock(870042);
     INSERT INTO booking_updates(ref,starts) VALUES (NEW.ref,NEW.starts);
-    RETURN NEW;
+    RETURN NULL;
 END $$;
-CREATE OR REPLACE TRIGGER booking_changed AFTER INSERT OR UPDATE OF starts ON bookings
-FOR EACH ROW EXECUTE FUNCTION publish_booking_change();
+DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='bookings'::regclass AND tgname='booking_changed') THEN
+    DROP TRIGGER booking_changed ON bookings;
+END IF;
+IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='bookings'::regclass AND tgname='booking_announced') THEN
+    CREATE CONSTRAINT TRIGGER booking_announced AFTER INSERT OR UPDATE OF starts ON bookings
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION announce_booking();
+END IF;
+END $$;
 
 ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS reviewed_by text;
 ALTER TABLE knowledge_sections ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
@@ -185,6 +199,7 @@ CREATE TABLE IF NOT EXISTS clinic_closures (
 ALTER TABLE slots ADD COLUMN IF NOT EXISTS clinic text NOT NULL DEFAULT 'general' REFERENCES clinics;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS clinic text NOT NULL DEFAULT 'general' REFERENCES clinics;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS preferred_date date;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS wanted_time text; -- "at 16:00", "after 11:00": the clock time they asked for (spoken_time.py)
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS period text NOT NULL DEFAULT 'any';
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_alias text;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intake_reason text;
@@ -197,6 +212,10 @@ ALTER TABLE clinics ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT tru
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_code text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS department_hi text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS clinician_hi text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS clinician_gender text;  -- as the hospital publishes it (female/male)
+-- What callers ask about a doctor (doctor_facts.py), copied from the hospital's directory. Empty = the hospital does not say.
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS qualification text, ADD COLUMN IF NOT EXISTS languages text[],
+    ADD COLUMN IF NOT EXISTS room text, ADD COLUMN IF NOT EXISTS treats text, ADD COLUMN IF NOT EXISTS treats_hi text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS his_doctor integer UNIQUE;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS location_hi text;
@@ -207,6 +226,19 @@ ALTER TABLE slots ADD COLUMN IF NOT EXISTS his_id bigint UNIQUE;
 ALTER TABLE slots ADD COLUMN IF NOT EXISTS his_status text;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS his_appointment bigint UNIQUE;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS his_patient bigint;
+-- Several visits on one call (more_visits.py): each hospital booking keeps whose it is. Vocura's own demo clinics,
+-- which know a patient by the call, still have one booking for each call.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS his_patient bigint;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS his_name text; -- the patient's first name
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS made_at timestamptz;
+ALTER TABLE bookings ALTER COLUMN made_at SET DEFAULT clock_timestamp();
+UPDATE bookings b SET his_patient=c.his_patient FROM calls c
+    WHERE c.id=b.call_id AND b.his_patient IS NULL AND b.his_appointment IS NOT NULL AND c.his_patient IS NOT NULL;
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_call_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_one_demo_visit ON bookings(call_id) WHERE his_patient IS NULL;
+CREATE INDEX IF NOT EXISTS bookings_by_call ON bookings(call_id);
+CREATE INDEX IF NOT EXISTS bookings_by_patient ON bookings(his_patient) WHERE his_patient IS NOT NULL;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS next_visit timestamptz; -- another visit is being arranged, since this moment
 CREATE TABLE IF NOT EXISTS hospital_link (
     id boolean PRIMARY KEY DEFAULT true CHECK (id), cursor bigint NOT NULL DEFAULT 0,
     enabled boolean NOT NULL DEFAULT true, synced_at timestamptz, full_sync_at timestamptz, problem text
@@ -219,9 +251,16 @@ CREATE TABLE IF NOT EXISTS hospital_sessions (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS request text;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS relations jsonb NOT NULL DEFAULT '{}'; -- who the caller says they are to each patient (on_behalf.py)
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS standing jsonb NOT NULL DEFAULT '{}'; -- per patient: a child, and whether their own phone gave a code (permission.py)
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS last_phone text;   -- the number confirmed for the visit before: "same number"
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS other_than bigint; -- they said this patient is not the one
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS born_part text; -- "4 April", until the year is said
 -- A hospital slot is offered while the hospital has it open; Vocura's own clinics keep their weekday hours.
 CREATE OR REPLACE VIEW schedulable_slots AS SELECT s.starts,s.clinic FROM slots s JOIN clinics c ON c.id=s.clinic
-    WHERE c.active AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'
+    WHERE c.active
+      AND s.starts < (now() AT TIME ZONE 'Asia/Kolkata')::date + 22
+      AND CASE WHEN c.source='hospital' THEN s.his_status IS NOT DISTINCT FROM 'open'
         ELSE extract(isodow from starts)<6 AND starts::time=ANY(c.hours) END
     AND NOT EXISTS(SELECT 1 FROM clinic_closures x WHERE x.clinic=s.clinic AND x.day=starts::date);
 
@@ -239,14 +278,22 @@ CREATE TABLE IF NOT EXISTS demo_notification_receipts (
     delivered_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE OR REPLACE FUNCTION publish_visit_change() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION announce_visit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid=TG_RELID AND tgname='visit_changed') THEN RETURN NULL; END IF;
     PERFORM pg_advisory_xact_lock(870042);
     INSERT INTO booking_updates(ref,starts) SELECT ref,starts FROM bookings WHERE ref=NEW.ref;
-    RETURN NEW;
+    RETURN NULL;
 END $$;
-CREATE OR REPLACE TRIGGER visit_changed AFTER INSERT OR UPDATE OF status,follow_up ON visits
-FOR EACH ROW EXECUTE FUNCTION publish_visit_change();
+DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='visits'::regclass AND tgname='visit_changed') THEN
+    DROP TRIGGER visit_changed ON visits;
+END IF;
+IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='visits'::regclass AND tgname='visit_announced') THEN
+    CREATE CONSTRAINT TRIGGER visit_announced AFTER INSERT OR UPDATE OF status,follow_up ON visits
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION announce_visit();
+END IF;
+END $$;
 
 
 ALTER TABLE staff_accounts DROP CONSTRAINT IF EXISTS staff_accounts_role_check;
@@ -281,6 +328,15 @@ ALTER TABLE appointment_waitlist ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
 ALTER TABLE appointment_waitlist ADD COLUMN IF NOT EXISTS retry_after timestamptz;
 ALTER TABLE visit_messages ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
 ALTER TABLE visit_messages ADD COLUMN IF NOT EXISTS retry_after timestamptz;
+
+-- This journal is committed independently BEFORE the external side effect.
+-- No contact details, content or credentials. Uncertain attempts require review.
+CREATE TABLE IF NOT EXISTS appointment_mail_guard (
+    source text NOT NULL CHECK (source IN ('appointment_waitlist','visit_messages')),
+    message_id bigint NOT NULL,
+    reserved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY(source, message_id)
+);
 CREATE TABLE IF NOT EXISTS reminder_guides (
     clinic text REFERENCES clinics, visit_type text NOT NULL, documents text NOT NULL,
     preparation text NOT NULL, location text NOT NULL, approved_by text NOT NULL,
@@ -328,6 +384,29 @@ CREATE TABLE IF NOT EXISTS call_events (
     at timestamptz NOT NULL DEFAULT clock_timestamp(), data jsonb NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS call_events_by_call ON call_events(call_id, seq);
+-- `seq` numbers an event as it is written; `pos` is its place in the staff feed, given as its transaction commits.
+DO $$ BEGIN
+IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='call_events'::regclass AND attname='pos' AND NOT attisdropped) THEN
+    ALTER TABLE call_events ADD COLUMN pos bigint;
+    UPDATE call_events SET pos=seq;
+    CREATE SEQUENCE call_event_order;
+    PERFORM setval('call_event_order', (SELECT coalesce(max(seq),0)+1 FROM call_events), false);
+END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS call_events_feed ON call_events(pos);
+CREATE OR REPLACE FUNCTION publish_call_event() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(870042);
+    UPDATE call_events SET pos=nextval('call_event_order') WHERE seq=NEW.seq;
+    RETURN NULL;
+END $$;
+DO $$ BEGIN
+IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='call_events'::regclass AND tgname='call_event_written') THEN
+    CREATE CONSTRAINT TRIGGER call_event_written AFTER INSERT ON call_events
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION publish_call_event();
+END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS call_events_unanswered ON call_events(at) WHERE kind='booking.unknown'; -- booking_check.settle_open
 
 -- Bilingual approved knowledge. Language lives on the row and, by convention, in doc_id (HOSP-GUIDE-<CATEGORY>-<lang>),
 -- so versions, withdrawal and the answer_sources key stay per document and language without touching the primary key.
@@ -356,6 +435,12 @@ CREATE INDEX IF NOT EXISTS booking_attempts_by_call ON booking_attempts(call_id,
 ALTER TABLE handoffs ADD COLUMN IF NOT EXISTS ended_at timestamptz;
 
 -- Keep existing row identifiers. Older attempts used op_id as their confirming turn.
+-- The time a caller is deciding on is kept for them while they decide (waitlist.py). One row a time; no patient data.
+-- call_id is not a foreign key: it is written on its own connection while the turn holds the call's row.
+CREATE TABLE IF NOT EXISTS slot_holds (
+    clinic text NOT NULL, starts timestamp NOT NULL, call_id uuid NOT NULL,
+    claimed_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY (clinic, starts)
+);
 ALTER TABLE booking_attempts ADD COLUMN IF NOT EXISTS turn_id uuid;
 ALTER TABLE booking_attempts ALTER COLUMN op_id SET DEFAULT gen_random_uuid();
 CREATE UNIQUE INDEX IF NOT EXISTS booking_attempts_by_call_turn
@@ -411,6 +496,27 @@ IF (SELECT array_length(conkey,1) FROM pg_constraint WHERE conname='slots_pkey' 
     ALTER TABLE calls ADD CONSTRAINT calls_offer_fkey FOREIGN KEY (clinic, offered) REFERENCES slots;
 END IF;
 END $$;
+-- Cancelled HIS visits retain their time for history. Only current commitments
+-- occupy a slot. Build the replacement before retiring the old constraint.
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_active_slot
+    ON bookings(clinic, starts) WHERE cancelled_at IS NULL;
+-- IF NOT EXISTS alone says nothing about an existing index's validity
+-- (e.g. after an interrupted concurrent prebuild). Reject a name collision.
+DO $check$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_index i
+        WHERE i.indexrelid='bookings_active_slot'::regclass AND i.indrelid='bookings'::regclass
+          AND i.indisvalid AND i.indisready AND i.indisunique AND i.indimmediate
+          AND i.indnkeyatts=2 AND i.indexprs IS NULL
+          AND pg_get_indexdef(i.indexrelid,1,true)='clinic'
+          AND pg_get_indexdef(i.indexrelid,2,true)='starts'
+          AND pg_get_expr(i.indpred,i.indrelid,true)='cancelled_at IS NULL'
+    ) THEN
+        RAISE EXCEPTION 'Invalid bookings_active_slot. Pause migration and verify active allocations.';
+    END IF;
+END $check$;
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_slot_key;
 -- Older scripts and fixtures insert a booking by time only; that still works while the time belongs to one clinic.
 CREATE OR REPLACE FUNCTION fill_booking_clinic() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -484,6 +590,12 @@ CREATE TABLE IF NOT EXISTS day_requests (
     created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz
 );
 CREATE UNIQUE INDEX IF NOT EXISTS day_requests_one ON day_requests(his_appointment) WHERE status='waiting';
+-- The caller said "whoever is free": a colleague in the same department will do. Otherwise only the doctor they were told.
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS any_doctor boolean NOT NULL DEFAULT false;
+-- The move being made, written down before the hospital is asked: a lost answer is asked for again, never planned anew.
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS from_slot bigint;
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS to_slot bigint;
+ALTER TABLE day_requests ADD COLUMN IF NOT EXISTS tries int NOT NULL DEFAULT 0;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS wants_day date;
 -- The caller asked about times on this call: their screen shows the free times (public: doctor, department, time).
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS slots_asked boolean NOT NULL DEFAULT false;
@@ -608,6 +720,7 @@ CREATE TABLE IF NOT EXISTS alert_delivery (
 );
 
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS code_until timestamptz;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS edit_patient bigint;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS original_slot bigint;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS change_ref text;
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS changed_to timestamp;
@@ -734,3 +847,167 @@ CREATE TABLE IF NOT EXISTS document_events (  -- the audit: ids and fixed codes 
   username text, role text  -- a document role given to or taken from this staff login
 );
 CREATE INDEX IF NOT EXISTS document_events_request ON document_events(request_id, seq);
+-- How long a call may last, in one place. A caller talks to the machine for 15 minutes at most (the voice service warns
+-- them a minute before and ends it; the 16th minute is for what was said at the last moment). While staff are wanted or
+-- on the line there is no such limit, and the clock starts again when they hand the caller back. Two hours ends any call.
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS clock_from timestamptz;
+CREATE OR REPLACE FUNCTION restart_call_clock() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.clock_from := now();
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER call_clock BEFORE UPDATE OF paused ON calls
+FOR EACH ROW WHEN (OLD.paused AND NOT NEW.paused) EXECUTE FUNCTION restart_call_clock();
+CREATE OR REPLACE FUNCTION call_with_staff(c calls) RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT c.paused OR EXISTS (SELECT 1 FROM handoffs h WHERE h.call_id=c.id AND h.resolved_at IS NULL AND h.ended_at IS NULL) $$;
+CREATE OR REPLACE FUNCTION call_live(c calls) RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT c.closed_at IS NULL AND (c.opened_at IS NULL OR c.opened_at>now()-interval '2 hours'
+        AND (greatest(c.opened_at,c.clock_from)>now()-interval '16 minutes' OR call_with_staff(c))) $$;
+-- Seconds until the voice service ends the call; NULL while no limit applies.
+CREATE OR REPLACE FUNCTION call_seconds_left(c calls) RETURNS double precision LANGUAGE sql STABLE AS $$
+    SELECT CASE WHEN c.opened_at IS NULL OR call_with_staff(c) THEN NULL
+        ELSE extract(epoch FROM greatest(c.opened_at,c.clock_from)+interval '15 minutes'-now()) END $$;
+
+-- The controller of a call (services/api/control, docs/UNIFIED_ARCHITECTURE.md): its state, every event that led to it, and
+-- where it disagreed. Identifiers, keyed digests and reason codes only, never what anybody said. Only added to, so the
+-- version before this one runs on the same database and ignores all three tables.
+CREATE TABLE IF NOT EXISTS call_control (
+  call_id uuid PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+  mode text NOT NULL CHECK (mode IN ('off','shadow','on')),      -- decided when the call begins, and kept
+  revision integer NOT NULL DEFAULT 0,
+  owner_epoch integer NOT NULL DEFAULT 0,
+  refusals integer NOT NULL DEFAULT 0,                           -- writes refused one after the other
+  state jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS control_events (
+  call_id uuid REFERENCES call_control(call_id) ON DELETE CASCADE,
+  revision integer NOT NULL,
+  event_id uuid UNIQUE NOT NULL,
+  event jsonb NOT NULL,
+  effects jsonb NOT NULL,
+  PRIMARY KEY (call_id, revision)
+);
+CREATE TABLE IF NOT EXISTS control_checks (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+  turn_id uuid,
+  point text NOT NULL,
+  reason text NOT NULL,
+  enforced boolean NOT NULL,
+  at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS control_checks_call ON control_checks(call_id);
+
+-- What a caller's turn is about to change at the hospital, noted on a connection of its own before the request is sent, and
+-- removed by that turn when it commits. A row that stays belongs to a turn that died in between (booking_check.after_a_crash).
+-- No foreign key on purpose: the turn holds the call's row, and a key check from this other connection would wait for it.
+CREATE TABLE IF NOT EXISTS open_writes (
+  call_id uuid NOT NULL, turn_id uuid NOT NULL, operation text NOT NULL CHECK (operation IN ('book','move','cancel')),
+  data jsonb NOT NULL, at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY (call_id, turn_id, operation)
+);
+ALTER TABLE sign_in_failures ADD COLUMN IF NOT EXISTS address text NOT NULL DEFAULT '';
+
+-- One optional public-provider attempt per call, including across API restarts.
+-- No text, answer, account key or patient data belongs in this table.
+CREATE TABLE IF NOT EXISTS public_dispatches (
+    call_id uuid PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+    turn_id uuid NOT NULL
+);
+
+-- Deliberately no call, patient, transcript, credential or raw provider response.
+CREATE TABLE IF NOT EXISTS groq_control (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    policy bigint[] NOT NULL, blocked_until timestamptz, failures integer NOT NULL DEFAULT 0,
+    disabled boolean NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS groq_attempts (
+    ticket uuid PRIMARY KEY, model text NOT NULL, charge bigint NOT NULL CHECK(charge>0),
+    started timestamptz NOT NULL DEFAULT clock_timestamp(),
+    expires timestamptz NOT NULL DEFAULT (clock_timestamp()+interval '10 seconds'),
+    probe boolean NOT NULL, finished timestamptz, outcome text, tokens int,
+    completion int, estimated_nano_usd bigint, duration_ms int, simulated boolean
+);
+ALTER TABLE groq_control ADD COLUMN IF NOT EXISTS disabled boolean NOT NULL DEFAULT false;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS completion int;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS estimated_nano_usd bigint;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS duration_ms int;
+ALTER TABLE groq_attempts ADD COLUMN IF NOT EXISTS simulated boolean;
+
+-- Current verified move draft. Never replay a past slot or a previous patient's draft.
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_day date;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_clinic text;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_part smallint;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_period text;
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_choices bigint[];
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS move_reference text;
+
+-- V4 additive desk receipts. No patient or appointment copies.
+CREATE TABLE IF NOT EXISTS desk_seen (
+    username text REFERENCES staff_accounts(username) ON DELETE CASCADE,
+    call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+    event_key text NOT NULL,
+    PRIMARY KEY(username,call_id)
+);
+CREATE TABLE IF NOT EXISTS desk_devices (
+    digest text PRIMARY KEY REFERENCES desk_sessions(digest) ON DELETE CASCADE,
+    endpoint text UNIQUE NOT NULL, subscription jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS desk_dispatch (
+    digest text REFERENCES desk_devices(digest) ON DELETE CASCADE,
+    call_id uuid REFERENCES calls(id) ON DELETE CASCADE,
+    event_key text NOT NULL, tries int NOT NULL DEFAULT 0,
+    next_try timestamptz NOT NULL DEFAULT now(), sent_at timestamptz,
+    PRIMARY KEY(digest,call_id,event_key)
+);
+
+-- Which hospital patient a signed-in Google account has proved to be (account.py). The match only: no name, address,
+-- number typed, visit or token is kept here.
+CREATE TABLE IF NOT EXISTS account_patients (
+    subject uuid PRIMARY KEY, his_patient bigint NOT NULL, mrn text NOT NULL,
+    checked text NOT NULL CHECK (checked IN ('code','demo')), linked_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS account_checks (
+    subject uuid PRIMARY KEY, his_patient bigint, mrn text, digest text, until timestamptz NOT NULL,
+    failures int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS account_devices (
+    endpoint text PRIMARY KEY, subject uuid NOT NULL REFERENCES account_patients(subject) ON DELETE CASCADE,
+    subscription jsonb NOT NULL, language text NOT NULL DEFAULT 'en',
+    seen jsonb, cursor bigint, tries int NOT NULL DEFAULT 0, checked_at timestamptz NOT NULL DEFAULT '-infinity'
+);
+
+-- Signing in with a mobile number and date of birth instead of Google (account.py). Only a digest of the session is kept.
+CREATE TABLE IF NOT EXISTS account_sessions (
+    digest text PRIMARY KEY, subject uuid NOT NULL, expires_at timestamptz NOT NULL
+);
+
+-- WhatsApp (whatsapp.py). The number is proved by WhatsApp itself; the patient is matched once with a date of birth, which
+-- is not kept. `seen` is what this person has been told about their visits. A person not heard from for 30 days is removed.
+CREATE TABLE IF NOT EXISTS whatsapp_people (
+    phone text PRIMARY KEY, his_patient bigint, mrn text, language text NOT NULL DEFAULT 'en',
+    heard_at timestamptz NOT NULL DEFAULT now(), seen jsonb, cursor bigint, tries int NOT NULL DEFAULT 0,
+    checked_at timestamptz NOT NULL DEFAULT '-infinity'
+);
+-- What a typed "1" or "yes" stands for, where WhatsApp shows no buttons (whatsapp.py, numbered).
+ALTER TABLE whatsapp_people ADD COLUMN IF NOT EXISTS choices jsonb;
+-- Notices already given: a visit about to start ("soon<visit>"), and the place in line ("line<visit>": in, next).
+ALTER TABLE whatsapp_people ADD COLUMN IF NOT EXISTS told jsonb NOT NULL DEFAULT '{}';
+-- Visits whose patient wants to hear when an earlier time with the same doctor opens.
+CREATE TABLE IF NOT EXISTS whatsapp_watches (
+    his_appointment bigint PRIMARY KEY, phone text NOT NULL REFERENCES whatsapp_people(phone) ON DELETE CASCADE,
+    clinic text NOT NULL, slot bigint NOT NULL, starts timestamp NOT NULL, offered bigint[] NOT NULL DEFAULT '{}',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Patients a phone hears about because of a call, without having given the date of birth (whatsapp.py, after_call): the
+-- number was confirmed on the call and is the hospital's own for that patient. Linked account (WAHA) only.
+CREATE TABLE IF NOT EXISTS whatsapp_follows (
+    phone text NOT NULL, his_patient bigint NOT NULL, mrn text NOT NULL, language text NOT NULL DEFAULT 'en',
+    seen jsonb, cursor bigint, tries int NOT NULL DEFAULT 0, told jsonb NOT NULL DEFAULT '{}',
+    checked_at timestamptz NOT NULL DEFAULT '-infinity', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (phone, his_patient)
+);
+-- Calls already looked at for that, and numbers that sent STOP (a digest, never the number).
+CREATE TABLE IF NOT EXISTS whatsapp_calls (call_id uuid PRIMARY KEY REFERENCES calls ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS whatsapp_quiet (who text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
+-- Messages already taken in: WhatsApp delivers one again when an answer is slow. The id only, never the words.
+CREATE TABLE IF NOT EXISTS whatsapp_inbox (id text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());

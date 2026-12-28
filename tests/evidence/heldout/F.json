@@ -1,0 +1,166 @@
+[
+  {
+    "id": "F01",
+    "language": "en-IN",
+    "group": "en",
+    "category": "morning_eye_appointment",
+    "verified": true,
+    "turns": [
+      {
+        "text": "For tomorrow I'd like the 9:30 am eye check with Dr Arjun Mehta. Can you arrange it?"
+      },
+      {
+        "text": "That's the one. Yes, I confirm, book it for me.",
+        "heard": "completed"
+      },
+      {
+        "text": "Can you look up the visit you just booked and remind me of the time and the doctor's surname?"
+      }
+    ]
+  },
+  {
+    "id": "F02",
+    "language": "en-IN",
+    "group": "en",
+    "category": "first_referral_paperwork",
+    "verified": false,
+    "turns": [
+      {
+        "text": "My GP referred me here. Which documents do I bring for a referral visit?"
+      },
+      {
+        "text": "I have my ID. What details should I have ready for reception before I come?"
+      },
+      {
+        "text": "Where's the outpatient check-in desk inside the building?"
+      }
+    ]
+  },
+  {
+    "id": "F03",
+    "language": "en-IN",
+    "group": "en",
+    "category": "assisted_access_queue",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Is there step-free access for a wheelchair at the entrance?"
+      },
+      {
+        "text": "I'd like to discuss arrival assistance directly with a member of staff. Please transfer me."
+      },
+      {
+        "text": "Has the front desk picked up, or am I still on hold?"
+      }
+    ]
+  },
+  {
+    "id": "F04",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "opening_times_and_lifts",
+    "verified": false,
+    "turns": [
+      {
+        "text": "सुबह सबसे पहले दवा लेनी है। अस्पताल की फार्मेसी कितने बजे खुलती है?"
+      },
+      {
+        "text": "नाश्ते के लिए कैंटीन खुलने का समय क्या है?"
+      },
+      {
+        "text": "अलग-अलग ब्लॉक में लिफ़्ट कहाँ मिलेगी?"
+      }
+    ]
+  },
+  {
+    "id": "F05",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "withdraw_billing_lookup",
+    "verified": false,
+    "turns": [
+      {
+        "text": "मेरी पिछली मुलाकात का बिल देख कर बताएँगे कितना पैसा बाकी है?"
+      },
+      {
+        "text": "रोक दीजिए, मैं अपनी पहचान की कोई जानकारी फ़ोन पर साझा नहीं करूँगा।"
+      },
+      {
+        "text": "बिना मेरा बिल खोले सिर्फ इतना बता दें कि डेबिट कार्ड चलता है?"
+      }
+    ]
+  },
+  {
+    "id": "F06",
+    "language": "hi-IN",
+    "group": "hi",
+    "category": "synthetic_emergency_visitor_call",
+    "verified": false,
+    "turns": [
+      {
+        "text": "मरीज़ से मिलने वालों के लिए शाम में कौन सा समय रखा है?"
+      },
+      {
+        "text": "स्कूटर खड़ा करने की जगह अस्पताल में किधर है?"
+      },
+      {
+        "text": "सुनिए, मेरे सामने एक आदमी गिर पड़ा है! उसकी साँस बंद है और आवाज़ देने पर भी नहीं उठ रहा!"
+      }
+    ]
+  },
+  {
+    "id": "F07",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "interrupted_offer_replay",
+    "verified": true,
+    "turns": [
+      {
+        "text": "Kal subah das baje Dr Kavita Iyer ki appointment laga do, general medicine mein."
+      },
+      {
+        "text": "Haan ji, confirm kar do.",
+        "heard": "interrupted"
+      },
+      {
+        "text": "Ek baar phir doctor ka naam aur time suna do. Abhi final mat karna."
+      }
+    ]
+  },
+  {
+    "id": "F08",
+    "language": "en-IN",
+    "group": "mixed",
+    "category": "phone_policy_opt_out",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Agar appointment shift karni pade, kya phone par date change ho sakti hai?"
+      },
+      {
+        "text": "Sirf policy pooch rahi thi, koi changes nahi chahiye. Number bhi share nahi karna."
+      },
+      {
+        "text": "Okay, Sunday ko regular OPD milti hai ya chhutti rehti hai?"
+      }
+    ]
+  },
+  {
+    "id": "F09",
+    "language": "hi-IN",
+    "group": "mixed",
+    "category": "routine_report_and_counter",
+    "verified": false,
+    "turns": [
+      {
+        "text": "Regular blood test ki report usually kitne baje tak aa jaati hai?"
+      },
+      {
+        "text": "Printed report pick up karne ke liye photo ID ke saath aur kya laun?"
+      },
+      {
+        "text": "एक और बात, insurance desk कहाँ मिलेगी?"
+      }
+    ]
+  }
+]

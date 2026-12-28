@@ -237,6 +237,7 @@ class TrialTests(unittest.TestCase):
             self.assertEqual(ask(), {"about":[]})
         self.assertEqual(self.post.call_count, 1)
 
+    @unittest.skipUnless(hasattr(main, "EVENT_DESK"), "The event engine is not connected to main.py in this version")
     def test_event_plan_deferred_once_never_reads_or_writes_durable_memory(self):
         db, ready = Mock(), {}
         turn = SimpleNamespace(text="Actually Monday, and is parking free?")

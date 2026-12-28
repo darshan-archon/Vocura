@@ -1,5 +1,7 @@
 # Cross-service recovery checks
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Charan’s branch, starting at 57229bc. Work covers the voice worker and turn recovery, linked scheduling and its regression tests, patient call status, staff polling and offline evaluation. Keep existing authentication, provider limits and stored records. Use only synthetic hospital records and isolated services.
 
 ## Release judgement

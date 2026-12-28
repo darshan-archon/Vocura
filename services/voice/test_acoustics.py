@@ -2,7 +2,6 @@ import asyncio
 from types import SimpleNamespace
 from unittest import TestCase, IsolatedAsyncioTestCase
 from unittest.mock import Mock, AsyncMock, PropertyMock, patch
-from uuid import uuid4
 
 from acoustics import Pattern, Monitor
 
@@ -40,6 +39,24 @@ class PatternTests(TestCase):
         self.assertEqual(p.sample({"Speech":.7},-40,12),"fading_speech")
 
 
+    def test_other_people_in_the_room_are_not_a_caller_fading_away(self):
+        # A crowd 16 dB below the caller, who speaks for a few seconds, waits for the answer, speaks again. A test call
+        # like this was asked "Can you hear me?" and then sent to staff for answering with a date of birth.
+        crowd, caller = [-37, -35, -38, -36, -34, -37], [-20, -21, -19, -20, -22, -20, -21]
+        for opening in ([], crowd * 2):
+            p, now = Pattern(), 0
+            for level in [*opening, *caller, *caller, *crowd[:3], *caller, *(crowd * 4), *caller, *(crowd * 4)]:
+                now += .5
+                self.assertIsNone(p.sample({"Speech":.8}, level, now))
+
+    def test_a_caller_who_fades_is_still_noticed_in_a_room_with_people(self):
+        p, now, cues = Pattern(), 0, []
+        for level in [*([-48] * 8), *([-18] * 14), *([-48] * 3), *([-19] * 6), *([-36] * 6)]:
+            now += .5
+            cues.append(p.sample({"Speech":.8}, level, now))
+        self.assertIn("fading_speech", cues)
+
+
 class WorkflowTests(IsolatedAsyncioTestCase):
     async def test_cough_caption_cannot_answer_an_active_check(self):
         import worker
@@ -62,7 +79,6 @@ class WorkflowTests(IsolatedAsyncioTestCase):
             response.json.return_value = {"reply":""}
             post = AsyncMock(return_value=response)
             client.return_value.__aenter__.return_value.post = post
-            agent.timings = Mock()  # only the turn request counts here
             for active, phrase in [(False,"Cough Cough"), (True,"cough help"), (True,"cough chest pain"),
                                    (True,"खांसी साँस नहीं आ रही"), (True,"gasping"), (True,"I can hear you")]:
                 agent.audio_pending = active
@@ -85,12 +101,11 @@ class WorkflowTests(IsolatedAsyncioTestCase):
     async def test_response_or_takeover_during_check_suppresses_review(self):
         import worker
         import os
-        from test_takeover_media import captions, ready, spoken
         for action in ("answer","takeover","muted","none","noise","late_reply","late_mute"):
-            agent=worker.Receptionist(SimpleNamespace(name=str(uuid4()),remote_participants={}),"en-IN",Mock())
+            agent=worker.Receptionist(SimpleNamespace(name="fixture",remote_participants={}),"en-IN",Mock())
             session=Mock(agent_state="listening",user_state="listening")
             publication=Mock(muted=False)
-            ready(agent, session)
+            session.say.return_value.wait_for_playout=AsyncMock()
             waits = []
             async def change(delay):
                 waits.append(delay)
@@ -115,9 +130,8 @@ class WorkflowTests(IsolatedAsyncioTestCase):
                 post=AsyncMock(side_effect=responses)
                 client.return_value.__aenter__.return_value.post=post
                 await agent.audio_check("repeated_sound",publication)
-                await spoken(agent)
                 self.assertFalse(agent.audio_pending)
                 self.assertEqual(waits, [12, 8] if action in ("noise","late_reply","late_mute") else [12])
                 self.assertEqual(post.await_count, 2 if action in ("none","noise") else 1)
-                self.assertEqual(len(captions(session)), post.await_count)
+                self.assertEqual(session.say.call_count, post.await_count)
                 self.assertEqual(post.await_args_list[0].kwargs["json"],{"cue":"repeated_sound"})

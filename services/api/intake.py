@@ -68,6 +68,9 @@ def intake_turn(db, turn, words, request_handoff):
     if words in {"cancel", "cancel registration", "never mind"}:
         db.execute("DELETE FROM intake WHERE call_id=%s", (owner,))
         return "I cancelled the registration draft."
+    from control.navigation import intake_edit
+    if moved := intake_edit(db, turn.call_id, words, owner, stage):
+        return moved
     if stage == "name":
         match = re.fullmatch(r"(?:call me|my name is) (.{1,60})", words)
         if (not match or len(match[1].split()) > 4 or not match[1][0].isalpha()

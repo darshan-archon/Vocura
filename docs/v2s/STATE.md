@@ -1,5 +1,7 @@
 # State
 
+**28 December:** the 4.0 branch is joined into this one. What runs by default and what is not connected: [MERGE-2.0-PLUS.md](../MERGE-2.0-PLUS.md). The notes below were written before that.
+
 Updated 2026-12-25. **M0 to M5 and M7 are done. M9 is in as a simulation, off by default. M8.1 is built but not connected, and its trial needs the owner's approval.** The newest website from Charan's branch is in. M6 (natural conversation) is in, off by default (`V2S_ENGINE=legacy`). On 2026-12-23 the owner asked to continue automatically until M9, so M6, M7 and M8 need no further go-ahead. Paid or outside services, spending and live hosting still need separate approval. Commit messages must not mention any AI tool.
 
 

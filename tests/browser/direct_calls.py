@@ -1,6 +1,7 @@
 """Quiet synthetic calls through the offline worker, real RTC and linked demo hospital."""
 import asyncio
 import os
+import re
 import sys
 
 import httpx
@@ -38,7 +39,7 @@ async def test(client, name):
         print("Testing", name, label, flush=True)
         heard = await emit(caller, audio(hindi_voice if use_hindi else voice, phrase), expected, timeout=58)
         last_reply = heard
-        holds += heard.count("One moment, please.") + heard.count("एक पल रुकिए")
+        holds += len(re.findall(r"One moment\.|Just a second, please\.|Bear with me\.|एक पल।|बस एक सेकंड।|ज़रा रुकिए।", heard))
         assert holds <= 1, "repeated waiting message"
         assert "हिंदी भाषा में पुष्टि नहीं" not in heard, "untranslated reply"
         if label == "number":
@@ -54,7 +55,7 @@ async def test(client, name):
 
     try:
         await caller.connect()
-        await caller.hear("कैसे मदद" if hi else "help you today", timeout=80)
+        await caller.hear("(?:कैसे|क्या) मदद" if hi else "help you today|How can I help", timeout=80)
         if name in ("check-mixed", "repair-mixed"):
             # Run after register-hi on the same disposable hospital. No new
             # offer or commitment should be made while looking up that visit.
@@ -94,7 +95,9 @@ async def test(client, name):
                       "हेलो मुझे जनरल मेडिसिन का अपॉइंटमेंट चाहिए।", "मोबाइल")
             await say("number", "नौ नौ आठ आठ सात सात छह छह पांच पांच।" if new else
                       "नाइन एट सेवन सिक्स फाइव फोर थ्री टू वन जीरो।", "क्या यह सही")
-            await say("number check", "जी हाँ सही है।", "पूरा नाम" if new else "जन्म")
+            await say("number check", "जी हाँ सही है।", "जन्म")
+            if new:
+                await say("new patient", "मैं नया मरीज हूँ।", "पूरा नाम")
             if new:
                 await say("name", "मेरा नाम प्रिया गुप्ता है।", "क्या यह सही")
                 await say("name check", "जी हाँ सही है।", "जन्म")

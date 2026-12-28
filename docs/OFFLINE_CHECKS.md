@@ -1,5 +1,7 @@
 # Free voice and communication checks
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 18 December 2026 · darshan-archon/Vocura · charan's-branch
 
 Use the synthetic demo and separate test project only. This work exercises voice reception,

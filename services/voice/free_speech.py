@@ -130,6 +130,7 @@ class FreeSpeech:
                         await asyncio.to_thread(pause_key, self.path, key, 300, exhausted=True)
                         self.keys.remove(key)
                         continue
+                    hint=getattr(text,"language_hint",None)
                     text = text.strip()
                     # Reject invalid text before it can block the API or bypass local recovery.
                     if (len(text) > 3000 or not any(ch.isalnum() for ch in text)
@@ -138,6 +139,9 @@ class FreeSpeech:
                     if self.language_code == "unknown" and hindi_context(text):
                         self.hindi_until = time.monotonic() + 45
                     logging.info("Hybrid speech recognized via Saaras (%s)", language)
+                    if hint:
+                        from sarvam_rest import Transcript
+                        return Transcript(text,hint)
                     return text
         except Exception as exc:
             # Network failures affect other calls too. Do not let each new

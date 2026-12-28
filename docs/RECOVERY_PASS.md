@@ -1,5 +1,7 @@
 # Vocura recovery and communication checks
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 18 December 2026 · `darshan-archon/Vocura` · `charan's-branch` · base `320d479`
 
 This is a synthetic hospital demo. A displayed alert, an accepted call, audible communication and an outcome

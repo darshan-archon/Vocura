@@ -1,0 +1,36 @@
+{
+  "bus": [
+    "We are coming by auto. Which entrance should we aim for?",
+    "Does the hospital have somewhere for a visitor to get drinking water?",
+    "Could you remind me where to get dropped off?"
+  ],
+  "pause": [
+    "I would like to make an appointment.",
+    "Can I understand how you use the contact number before I decide?",
+    "No thanks, just tell me when the canteen closes."
+  ],
+  "two": [
+    "My sister can only come in the morning and my brother prefers the evening.",
+    "My sister first.",
+    "Actually my sister prefers afternoons.",
+    "Which time did I say for my brother?"
+  ],
+  "extra": [
+    "Can I recharge an electric scooter in your parking area?",
+    "Would that cost extra?"
+  ],
+  "language": [
+    "दवा की दुकान कितने बजे बंद होती है?",
+    "Aur gaadi kidhar park karu?",
+    "Please switch to English."
+  ],
+  "warn": [
+    "I was going to ask about parking but my daughter isn't responding now"
+  ],
+  "separate": [
+    "Could you print another patient's results for me?"
+  ],
+  "switching": [
+    "Is there a skin specialist and can I pay with UPI?"
+  ]
+}

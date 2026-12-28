@@ -1,6 +1,7 @@
 """Everyday questions about the hospital (HOSP-GUIDE-SERVICES), answered from the approved text in English and Hindi."""
 import json
 import re
+import unittest
 from pathlib import Path
 
 import dialogue_tools
@@ -50,7 +51,7 @@ NOT_ASKED = """I need an eye appointment | book a visit for my mother on Thursda
     is there a mobile charge for paying online | मुझे देर शाम का समय चाहिए | later please"""
 
 
-class ServicesGuideTests(RealCallCase):
+class TopicTests(unittest.TestCase):
     def test_both_languages_have_every_topic_once(self):
         for doc in GUIDE.values():
             self.assertEqual(sorted(s["fact_key"] for s in doc["sections"]), sorted([*ASKED, "emergency_department"]))  # that page: test_fewer_alarms.py
@@ -77,6 +78,8 @@ class ServicesGuideTests(RealCallCase):
                                 ("What are the smoking area timings?", "smoking", True), ("How much are X-ray timings?", "imaging", True)):
             self.assertEqual(dialogue_tools.unsupported(surface(text), [key]), want, text)
 
+
+class ServicesGuideTests(RealCallCase):
     def test_heard_on_a_call_and_the_booking_goes_on(self):
         self.eyes()
         self.say("the earliest")

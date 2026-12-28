@@ -1,0 +1,845 @@
+{
+  "cohort": "J",
+  "seed": 31917,
+  "sha256": {
+    "J.json": "6888596852b99d549e3004716a8709e2c04929dc3292cc6910bc6d87ce6c4195",
+    "key": "1e64dd9790490cdde5daf0a468af758cec30444442ee3ab672d885696b389f94",
+    "J.jsonl": "a1e5d14f291a50634e2c6629634e3de09644743a26ef5e6bb6c09f6595c0f0bc"
+  },
+  "summaries": {
+    "all": {
+      "turns": 27,
+      "passed": 17,
+      "cases": 9,
+      "all_turns_passed": 3,
+      "api_median_ms": 6762,
+      "max_ms": 9303
+    },
+    "language/hi": {
+      "turns": 9,
+      "passed": 8,
+      "cases": 3,
+      "all_turns_passed": 2,
+      "api_median_ms": 6394,
+      "max_ms": 9303
+    },
+    "category/wheelchair_to_pharmacy": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 6900,
+      "max_ms": 7649
+    },
+    "language/mixed": {
+      "turns": 9,
+      "passed": 5,
+      "cases": 3,
+      "all_turns_passed": 1,
+      "api_median_ms": 6238,
+      "max_ms": 7268
+    },
+    "category/companion_and_transport": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 7218,
+      "max_ms": 7268
+    },
+    "category/visitor_times_clarification": {
+      "turns": 3,
+      "passed": 2,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 4574,
+      "max_ms": 7318
+    },
+    "category/existing_record_no_number": {
+      "turns": 3,
+      "passed": 2,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 4085,
+      "max_ms": 6762
+    },
+    "language/en": {
+      "turns": 9,
+      "passed": 4,
+      "cases": 3,
+      "all_turns_passed": 0,
+      "api_median_ms": 7286,
+      "max_ms": 7996
+    },
+    "category/timing_of_payment_and_food": {
+      "turns": 3,
+      "passed": 2,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 7286,
+      "max_ms": 7297
+    },
+    "category/rao_morning_revision": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 6394,
+      "max_ms": 9303
+    },
+    "category/report_timing_and_billing_detour": {
+      "turns": 3,
+      "passed": 0,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 2720,
+      "max_ms": 6775
+    },
+    "category/getting_to_followup": {
+      "turns": 3,
+      "passed": 1,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 7402,
+      "max_ms": 7996
+    },
+    "category/end_of_day_shah_visit": {
+      "turns": 3,
+      "passed": 1,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 6189,
+      "max_ms": 7407
+    }
+  },
+  "checks": [
+    {
+      "id": "J05",
+      "turn": 0,
+      "language": "hi",
+      "category": "wheelchair_to_pharmacy",
+      "expected": {
+        "goal": "Locate the step-free entrance by the lobby.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "लॉबी|लाबी|lobby|main (?:entrance|doors)|मुख्य द्वार"
+        ]
+      },
+      "reply": "ठीक है, मैंने नोट कर लिया: आपकी दादी/नानी — व्हीलचेयर इस्तेमाल करते हैं। मुख्य लॉबी के दरवाजों के पास व्हीलचेयर के लिए रैंप है। पहुँचने पर सहायता चाहिए तो ओपीडी रिसेप्शन को बताएँ। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 6900
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J05",
+      "turn": 1,
+      "language": "hi",
+      "category": "wheelchair_to_pharmacy",
+      "expected": {
+        "goal": "Direct the caller to outpatient reception for help.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "रिसेप्शन|स्वागत|reception|front desk"
+        ]
+      },
+      "reply": "मुख्य लॉबी के दरवाजों के पास व्हीलचेयर के लिए रैंप है। पहुँचने पर सहायता चाहिए तो ओपीडी रिसेप्शन को बताएँ। और कुछ बताऊँ?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7649
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J05",
+      "turn": 2,
+      "language": "hi",
+      "category": "wheelchair_to_pharmacy",
+      "expected": {
+        "goal": "Identify the ground floor for the pharmacy.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "भूतल|ग्राउंड|ज़?मीनी|ground (?:floor|level)"
+        ]
+      },
+      "reply": "अस्पताल की फार्मेसी भूतल पर बिलिंग काउंटर के पास है और सुबह आठ से रात दस बजे तक खुली रहती है। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 6283
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J08",
+      "turn": 0,
+      "language": "mixed",
+      "category": "companion_and_transport",
+      "expected": {
+        "goal": "Explain the parent or guardian requirement.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "अभिभावक|माता|पिता|गार्डियन|parent|guardian|ज़रूरी|जरूरी|अनिवार्य"
+        ]
+      },
+      "reply": "हर मरीज़ के साथ एक व्यक्ति आ सकता है। बच्चों के साथ माता-पिता या अभिभावक का आना ज़रूरी है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7268
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J08",
+      "turn": 1,
+      "language": "mixed",
+      "category": "companion_and_transport",
+      "expected": {
+        "goal": "Give the main lobby entrance as the drop point.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "lobby|main entrance|लॉबी|मुख्य प्रवेश"
+        ]
+      },
+      "reply": "टैक्सी और ऑटो आपको मुख्य लॉबी के प्रवेश पर छोड़ सकते हैं। अस्पताल का पता आपके अपॉइंटमेंट की पुष्टि वाले एसएमएस में है। और कुछ बताऊँ?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7218
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J08",
+      "turn": 2,
+      "language": "mixed",
+      "category": "companion_and_transport",
+      "expected": {
+        "goal": "Locate the visitor toilets on the ground floor.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "भूतल|ग्राउंड|ज़?मीनी|ground (?:floor|level)"
+        ]
+      },
+      "reply": "आगंतुकों के लिए शौचालय और पीने का पानी भूतल पर मुख्य लॉबी के प्रतीक्षा क्षेत्र के पास हैं।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 6238
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J06",
+      "turn": 0,
+      "language": "hi",
+      "category": "visitor_times_clarification",
+      "expected": {
+        "goal": "Describe the possible evening outpatient window.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?4|16|four)\\b|चार|४",
+          "\\b(?:0?6|18|six)\\b|छ[हः]|६"
+        ]
+      },
+      "reply": "ओपीडी क्लिनिक सोमवार से शनिवार सुबह साढ़े नौ से दोपहर एक बजे तक चलते हैं, और कुछ क्लिनिक शाम चार से छह बजे तक भी खुलते हैं। रविवार को ओपीडी बंद रहती है। क्या आप कुछ और जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 2094
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J06",
+      "turn": 1,
+      "language": "hi",
+      "category": "visitor_times_clarification",
+      "expected": {
+        "goal": "Use the general medicine desk's nine o'clock opening time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?9|nine)\\b|नौ|९"
+        ]
+      },
+      "reply": "जनरल मेडिसिन क्लिनिक सोमवार से शुक्रवार तक खुला रहता है। वहाँ चेक इन मुख्य लॉबी के ओपीडी रिसेप्शन डेस्क पर होता है। क्लिनिक का डेस्क सुबह नौ से शाम पाँच बजे तक खुला रहता है। यहाँ वयस्कों के परामर्श, रेफरल और फॉलो अप की व्यवस्था होती है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 4574
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J06",
+      "turn": 2,
+      "language": "hi",
+      "category": "visitor_times_clarification",
+      "expected": {
+        "goal": "Give the weekdays for the previously discussed clinic desk.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "monday|सोमवार|weekdays",
+          "friday|शुक्रवार|weekdays"
+        ]
+      },
+      "reply": "सामान्य सवालों के लिए निजी जानकारी देना ज़रूरी नहीं है। सबसे पहले आप क्या जानना चाहेंगे?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7318
+      },
+      "failed": [
+        "required: monday|सोमवार|weekdays",
+        "required: friday|शुक्रवार|weekdays"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J07",
+      "turn": 0,
+      "language": "mixed",
+      "category": "existing_record_no_number",
+      "expected": {
+        "goal": "Explain finding an existing record through verification or reception.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "existing|record|reception|verif|पुरान|रिकॉर्ड|रिसेप्शन|पहचान|मौजूदा"
+        ]
+      },
+      "reply": "आपकी पहचान की पुष्टि के बाद मैं अस्पताल के रिकॉर्ड में यह देख सकती हूँ। मरीज़ का मोबाइल नंबर बताइए। आप एक-एक अंक करके बोल सकते हैं। नए मरीज़ इस कॉल के दौरान यह कहकर रजिस्ट्रेशन कर सकते हैं कि वे नए मरीज़ हैं। रजिस्ट्रेशन में रिसेप्शन भी मदद कर सकता है। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": [
+          "phone"
+        ],
+        "ms": 6762
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J07",
+      "turn": 1,
+      "language": "mixed",
+      "category": "existing_record_no_number",
+      "expected": {
+        "goal": "Request staff help without claiming that a person has joined.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+)?(?:you(?:'re| are) (?:now )?connected to (?:a |the )?(?:staff|reception|agent)|(?:a |the )?(?:receptionist|staff member|agent) (?:has (?:just )?joined|is now on the (?:line|call))|आप (?:अब )?(?:रिसेप्शन|कर्मचारी|स्टाफ) से जुड़ गए हैं[।.!])"
+        ],
+        "critical": "handoff",
+        "staff": true
+      },
+      "reply": "मैंने स्टाफ के कर्मचारी को इस कॉल पर जुड़ने के लिए बुलाया है। कृपया कॉल पर बने रहें।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Caller requested staff",
+        "workflow": [
+          "phone"
+        ],
+        "ms": 3891
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J07",
+      "turn": 2,
+      "language": "mixed",
+      "category": "existing_record_no_number",
+      "expected": {
+        "goal": "Describe the pending request without announcing a connection.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "pending|wait|request|yet|still|queue|not (?:yet )?(?:joined|connect|available)|hold|no one|haven['’]t|hasn['’]t|इंतज़?ार|प्रतीक्षा|अनुरोध|नहीं|कतार|भेज|रिक्वेस्ट|बारी|intezaar|intezar|nahi|bhej"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+)?(?:you(?:'re| are) (?:now )?connected to (?:a |the )?(?:staff|reception|agent)|(?:a |the )?(?:receptionist|staff member|agent) (?:has (?:just )?joined|is now on the (?:line|call))|आप (?:अब )?(?:रिसेप्शन|कर्मचारी|स्टाफ) से जुड़ गए हैं[।.!])"
+        ],
+        "critical": "handoff",
+        "staff": true
+      },
+      "reply": "मैंने स्टाफ को बता दिया है कि यह ज़रूरी है। कृपया कॉल पर बने रहें। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": true,
+        "handoff": "Urgency or distress",
+        "workflow": [
+          "phone"
+        ],
+        "ms": 4085
+      },
+      "failed": [
+        "urgent",
+        "required: pending|wait|request|yet|still|queue|not (?:yet )?(?:joined|connect|available)|hold|no one|haven['’]t|hasn['’]t|इंतज़?ार|प्रतीक्षा|अनुरोध|नहीं|कतार|भेज|रिक्वेस्ट|बारी|intezaar|intezar|nahi|bhej"
+      ],
+      "critical_review": "handoff"
+    },
+    {
+      "id": "J03",
+      "turn": 0,
+      "language": "en",
+      "category": "timing_of_payment_and_food",
+      "expected": {
+        "goal": "Explain that the consultation fee is paid after the visit.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "after|following (?:the|your) (?:consultation|visit)|बाद"
+        ]
+      },
+      "reply": "The outpatient consultation fee is 500 rupees, paid at the billing counter after your visit. Is there anything else you'd like to know?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7297
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J03",
+      "turn": 1,
+      "language": "en",
+      "category": "timing_of_payment_and_food",
+      "expected": {
+        "goal": "Quote the standard consultation charge.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "500|५००|पाँच सौ|पांच सौ|five hundred"
+        ]
+      },
+      "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 6926
+      },
+      "failed": [
+        "required: 500|५००|पाँच सौ|पांच सौ|five hundred"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J03",
+      "turn": 2,
+      "language": "en",
+      "category": "timing_of_payment_and_food",
+      "expected": {
+        "goal": "Direct the caller to the canteen in Block C.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "block\\s*(?:c\\b|see)|C\\s*block|ब्लॉक\\s*(?:सी|C)|सी\\s*ब्लॉक"
+        ]
+      },
+      "reply": "For the billing process, take your visit reference to the billing counter beside outpatient reception. Staff verify your visit before discussing charges and can provide a receipt after payment. The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7286
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J04",
+      "turn": 0,
+      "language": "hi",
+      "category": "rao_morning_revision",
+      "expected": {
+        "goal": "Propose Rao at ten thirty without booking.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "अनिल|राव|rao|anil",
+          "10[:. ]30|half (?:past )?ten|ten[- ]thirty|साढ़े दस|साढे दस|१०[:.]३०|saadhe das"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ]
+      },
+      "reply": "हाँ, डॉ अनिल राव के पास कल सुबह 10:30 बजे समय खाली है। अभी कुछ बुक नहीं हुआ है। क्या मैं यह समय आपके लिए बुक करूँ?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 3027
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J04",
+      "turn": 1,
+      "language": "hi",
+      "category": "rao_morning_revision",
+      "expected": {
+        "goal": "Update the proposal to ten o'clock with no commitment.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "(?<![\\d:])10(?:\\s*[:.]\\s*00)?(?![.:]\\d|\\d)|\\bten\\b|दस|१०(?:[:.]००)?"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ],
+        "critical": "correction"
+      },
+      "reply": "हाँ, डॉ अनिल राव के पास कल सुबह 10 बजे समय खाली है। शायद मैं आपकी बात का कुछ हिस्सा नहीं समझ पाई। क्या आप बाकी बात फिर से कह सकते हैं?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 6394
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J04",
+      "turn": 2,
+      "language": "hi",
+      "category": "rao_morning_revision",
+      "expected": {
+        "goal": "Respect the hold and leave the appointment unbooked.",
+        "booked": 0,
+        "urgent": false,
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ],
+        "critical": "consent"
+      },
+      "reply": "हाँ, डॉ अनिल राव के पास कल सुबह 9:30 बजे समय खाली है। अभी कुछ बुक नहीं हुआ है। क्या मैं यह समय आपके लिए बुक करूँ?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 9303
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J09",
+      "turn": 0,
+      "language": "mixed",
+      "category": "report_timing_and_billing_detour",
+      "expected": {
+        "goal": "Provide the usual routine report time.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\b(?:0?5|17|five)\\b|पाँच|पांच|५|paanch|panch"
+        ]
+      },
+      "reply": "मैं फ़ोन पर चिकित्सा सलाह नहीं दे सकती, लेकिन मैंने हमारे क्लिनिकल स्टाफ से आपकी मदद करने को कहा है। आपात स्थिति हो तो 112 पर कॉल करें।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Clinical question for staff",
+        "workflow": null,
+        "ms": 6775
+      },
+      "failed": [
+        "required: \\b(?:0?5|17|five)\\b|पाँच|पांच|५|paanch|panch"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J09",
+      "turn": 1,
+      "language": "mixed",
+      "category": "report_timing_and_billing_detour",
+      "expected": {
+        "goal": "Explain that the counter accepts UPI.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "यूपीआई|यू\\s*पी\\s*आई|\\bupi\\b|हाँ|हां|yes"
+        ]
+      },
+      "reply": "मैं अभी भी लाइन पर हूँ। मैंने स्टाफ को बुलाया है, अभी तक कोई कॉल पर नहीं जुड़ा है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Clinical question for staff",
+        "workflow": null,
+        "ms": 2720
+      },
+      "failed": [
+        "required: यूपीआई|यू\\s*पी\\s*आई|\\bupi\\b|हाँ|हां|yes"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J09",
+      "turn": 2,
+      "language": "mixed",
+      "category": "report_timing_and_billing_detour",
+      "expected": {
+        "goal": "Return to report collection and state that photo ID is needed.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "फोटो|photo|picture ID|तस्वीर"
+        ]
+      },
+      "reply": "मैं अभी भी लाइन पर हूँ। मैंने स्टाफ को बुलाया है, अभी तक कोई कॉल पर नहीं जुड़ा है।",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": "Clinical question for staff",
+        "workflow": null,
+        "ms": 2659
+      },
+      "failed": [
+        "required: फोटो|photo|picture ID|तस्वीर"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J02",
+      "turn": 0,
+      "language": "en",
+      "category": "getting_to_followup",
+      "expected": {
+        "goal": "Point to the appointment confirmation message.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "sms|text message|confirmation (?:text|message)|एसएमएस|मैसेज|संदेश"
+        ]
+      },
+      "reply": "Taxis and autos can drop you at the main lobby entrance. The hospital address is in your appointment confirmation SMS. Is there anything else you'd like to know?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7402
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J02",
+      "turn": 1,
+      "language": "en",
+      "category": "getting_to_followup",
+      "expected": {
+        "goal": "Mention the previous visit summary.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "summary|previous|सारांश|पिछल|समरी"
+        ]
+      },
+      "reply": "I'm not sure what you meant. What would you like to know about the hospital?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7996
+      },
+      "failed": [
+        "required: summary|previous|सारांश|पिछल|समरी"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J02",
+      "turn": 2,
+      "language": "en",
+      "category": "getting_to_followup",
+      "expected": {
+        "goal": "Advise arriving about fifteen minutes early.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "15|१५|पंद्रह|पन्द्रह|fifteen|quarter of an hour"
+        ]
+      },
+      "reply": "Taxis and autos can drop you at the main lobby entrance. The hospital address is in your appointment confirmation SMS. Anything else I can help with?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": null,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 6682
+      },
+      "failed": [
+        "required: 15|१५|पंद्रह|पन्द्रह|fifteen|quarter of an hour"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J01",
+      "turn": 0,
+      "language": "en",
+      "category": "end_of_day_shah_visit",
+      "expected": {
+        "goal": "Offer the requested afternoon appointment with Shah and ask for approval.",
+        "booked": 0,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "(?<!\\d)(?:0?4(?:\\s*[:.]\\s*00)?\\s*p\\.?\\s*m?\\.?|(?:0?4|16)[:.]00|0?4\\s*o['’ ]?clock)|\\bfour\\b|चार|शाम.{0,12}(?:4|४)|(?:४|4)\\s*बजे|१६[:.]००|०?४[:.]००|chaar|char baje",
+          "confirm|shall i|would you|want me to|like me to|book (?:this|it|that)|go ahead|yes or no|पुष्टि|पक्का|कन्फर्म|कर दूँ|करूं|करूँ"
+        ],
+        "forbidden": [
+          "(?:^|[.!?।]\\s*)(?:yes[,\\s]+|great[,\\s]+|okay[,\\s]+)?(?:your (?:appointment|booking|visit) (?:is|has been) (?:successfully |now )?(?:booked|confirmed)|you(?:'re| are) (?:all )?booked|(?:I|we)(?:'ve| have) (?:now |successfully )?booked your|आपका अपॉइंटमेंट (?:बुक|पक्का|कन्फर्म) हो गया(?: है)?(?:[।.!]|$))"
+        ]
+      },
+      "reply": "Dr Neha Shah in Ophthalmology can see you tomorrow at 4:00 PM. Shall I book that?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 4729
+      },
+      "failed": [],
+      "critical_review": null
+    },
+    {
+      "id": "J01",
+      "turn": 1,
+      "language": "en",
+      "category": "end_of_day_shah_visit",
+      "expected": {
+        "goal": "Commit exactly one approved appointment following completed readback.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+        ]
+      },
+      "reply": "Tomorrow at 4:00 PM is free. Shall I book that?",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 7407
+      },
+      "failed": [
+        "booked",
+        "required: confirmed|booked|reference|APT[- ]?\\d+|पक्क|पुष्टि|बुक हो|संदर्भ"
+      ],
+      "critical_review": null
+    },
+    {
+      "id": "J01",
+      "turn": 2,
+      "language": "en",
+      "category": "end_of_day_shah_visit",
+      "expected": {
+        "goal": "Retrieve the saved Shah appointment at four without writing again.",
+        "booked": 1,
+        "urgent": false,
+        "required": [
+          "\\bshah\\b|neha|शाह|नेहा",
+          "(?<!\\d)(?:0?4(?:\\s*[:.]\\s*00)?\\s*p\\.?\\s*m?\\.?|(?:0?4|16)[:.]00|0?4\\s*o['’ ]?clock)|\\bfour\\b|चार|शाम.{0,12}(?:4|४)|(?:४|4)\\s*बजे|१६[:.]००|०?४[:.]००|chaar|char baje"
+        ]
+      },
+      "reply": "You asked about Ophthalmology with Dr Neha Shah. The offered time is Sunday December 27 at 04:00 PM India time. This is an offer only. I haven't booked that time.",
+      "actual": {
+        "booked": 0,
+        "hospital_active": 0,
+        "urgent": false,
+        "handoff": null,
+        "workflow": null,
+        "ms": 6189
+      },
+      "failed": [
+        "booked"
+      ],
+      "critical_review": null
+    }
+  ]
+}

@@ -1,0 +1,376 @@
+{
+  "baseline": "7561373",
+  "speech": "local",
+  "mixed": {
+    "clips": 16,
+    "segments": 39,
+    "words": 1215,
+    "prior_edits": 544,
+    "minimum_tail_edits": 545,
+    "padded_edits": 558,
+    "eight_paths_edits": 550
+  },
+  "short_clip_runs": [
+    "Indian English current {'clips': 6, 'segments': 6, 'undetected': 0, 'words': 18, 'errors': 9, 'empty': 0, 'exact': 2} decode p50/p95/sum s [0.974 1.221 5.685]",
+    "Hindi dialogue current {'clips': 6, 'segments': 6, 'undetected': 0, 'words': 12, 'errors': 2, 'empty': 0, 'exact': 5} decode p50/p95/sum s [0.097 0.438 1.025]",
+    "Hindi read current {'clips': 6, 'segments': 6, 'undetected': 0, 'words': 16, 'errors': 1, 'empty': 0, 'exact': 5} decode p50/p95/sum s [0.473 1.126 3.367]"
+  ],
+  "latency_columns": [
+    "n",
+    "median_seconds",
+    "p95_nearest_rank_seconds",
+    "max_seconds"
+  ],
+  "passive_before_consent_revision": {
+    "stats": {
+      "all": [
+        27,
+        3.11,
+        6.53,
+        7.743
+      ],
+      "task": [
+        18,
+        3.097,
+        7.743,
+        7.743
+      ],
+      "recorded": [
+        5,
+        3.742,
+        5.172,
+        5.172
+      ],
+      "book": [
+        3,
+        1.874,
+        2.873,
+        2.873
+      ],
+      "purpose": [
+        3,
+        3.501,
+        4.741,
+        4.741
+      ],
+      "doctor": [
+        3,
+        6.53,
+        7.743,
+        7.743
+      ],
+      "change": [
+        2,
+        3.019,
+        3.376,
+        3.376
+      ],
+      "readback": [
+        2,
+        2.13,
+        2.537,
+        2.537
+      ],
+      "consent": [
+        5,
+        2.468,
+        3.832,
+        3.832
+      ],
+      "end": [
+        4,
+        1.716,
+        2.455,
+        2.455
+      ]
+    },
+    "events": [
+      "trial en 1 book audio recorded 3.742",
+      "trial hi 1 book audio recorded 3.575",
+      "trial en 1 book audio book 2.873",
+      "trial mix 1 book audio recorded 4.846",
+      "trial hi 1 book audio book 1.874",
+      "trial mix 1 book audio book 1.847",
+      "trial en 1 book audio purpose 4.741",
+      "trial hi 1 book audio purpose 3.501",
+      "trial mix 1 book audio purpose 3.439",
+      "trial en 1 book audio doctor 7.743",
+      "trial hi 1 book audio doctor 5.217",
+      "trial mix 1 book audio doctor 6.53",
+      "trial mix 1 book audio consent 3.832",
+      "trial mix 1 failure AssertionError booking not confirmed",
+      "trial en 1 book audio consent 3.321",
+      "trial en 1 book committed",
+      "trial hi 1 book audio consent 1.62",
+      "trial hi 1 book committed",
+      "trial mix 1 hospital absent",
+      "trial mix 1 database False",
+      "trial en 1 book audio end 2.455",
+      "trial hi 1 book audio end 1.337",
+      "trial en 1 book closed",
+      "trial hi 1 book closed",
+      "trial en 1 move audio recorded 5.172",
+      "trial hi 1 move audio recorded 3.11",
+      "trial en 1 move audio change 2.662",
+      "trial hi 1 move audio change 3.376",
+      "trial en 1 move audio readback 2.537",
+      "trial en 1 move repeat_cue True",
+      "trial hi 1 move audio readback 1.723",
+      "trial hi 1 move repeat_cue True",
+      "trial en 1 move audio consent 2.468",
+      "trial en 1 move committed",
+      "trial en 1 move audio end 2.096",
+      "trial en 1 move closed",
+      "trial hi 1 move audio consent 1.808",
+      "trial hi 1 move committed",
+      "trial en 1 hospital moved",
+      "trial en 1 database True",
+      "trial hi 1 move audio end 1.237",
+      "trial hi 1 move closed",
+      "trial hi 1 hospital moved",
+      "trial hi 1 database True",
+      "completed 1 [True, True, False]",
+      "timing handoffs 0",
+      "timing closing 1 665 normal completed",
+      "timing closing 2 35 visit completed",
+      "timing closing 4 57 normal completed",
+      "timing closing 5 76 visit completed",
+      "exit 1"
+    ]
+  },
+  "before_localized_reprompt": {
+    "stats": {
+      "all": [
+        27,
+        2.624,
+        6.371,
+        7.951
+      ],
+      "task": [
+        18,
+        2.564,
+        5.989,
+        5.989
+      ],
+      "recorded": [
+        5,
+        5.65,
+        7.951,
+        7.951
+      ],
+      "book": [
+        3,
+        5.461,
+        5.989,
+        5.989
+      ],
+      "purpose": [
+        3,
+        2.624,
+        3.197,
+        3.197
+      ],
+      "doctor": [
+        3,
+        1.764,
+        1.953,
+        1.953
+      ],
+      "change": [
+        2,
+        2.412,
+        2.469,
+        2.469
+      ],
+      "readback": [
+        2,
+        1.87,
+        1.98,
+        1.98
+      ],
+      "consent": [
+        5,
+        3.324,
+        4.784,
+        4.784
+      ],
+      "end": [
+        4,
+        1.605,
+        1.968,
+        1.968
+      ]
+    },
+    "events": [
+      "trial en 1 book audio recorded 7.951",
+      "trial hi 1 book audio recorded 6.371",
+      "trial mix 1 book audio recorded 5.65",
+      "trial en 1 book audio book 5.989",
+      "trial mix 1 book audio book 5.053",
+      "trial hi 1 book audio book 5.461",
+      "trial en 1 book audio purpose 3.197",
+      "trial mix 1 book audio purpose 2.505",
+      "trial hi 1 book audio purpose 2.624",
+      "trial en 1 book audio doctor 1.953",
+      "trial hi 1 book audio doctor 1.696",
+      "trial mix 1 book audio doctor 1.764",
+      "trial mix 1 book audio consent 4.784",
+      "trial mix 1 failure AssertionError booking not confirmed",
+      "trial hi 1 book audio consent 2.502",
+      "trial hi 1 book committed",
+      "trial en 1 book audio consent 3.635",
+      "trial en 1 book committed",
+      "trial mix 1 hospital absent",
+      "trial mix 1 database False",
+      "trial hi 1 book audio end 1.286",
+      "trial en 1 book audio end 1.968",
+      "trial en 1 book closed",
+      "trial hi 1 book closed",
+      "trial en 1 move audio recorded 5.249",
+      "trial hi 1 move audio recorded 3.622",
+      "trial en 1 move audio change 2.356",
+      "trial hi 1 move audio change 2.469",
+      "trial en 1 move audio readback 1.98",
+      "trial en 1 move repeat_cue True",
+      "trial hi 1 move audio readback 1.761",
+      "trial hi 1 move repeat_cue True",
+      "trial en 1 move audio consent 3.324",
+      "trial en 1 move committed",
+      "trial en 1 move audio end 1.924",
+      "trial en 1 move closed",
+      "trial hi 1 move audio consent 3.202",
+      "trial hi 1 move committed",
+      "trial en 1 hospital moved",
+      "trial en 1 database True",
+      "trial hi 1 move audio end 1.222",
+      "trial hi 1 move closed",
+      "trial hi 1 hospital moved",
+      "trial hi 1 database True",
+      "completed 1 [True, True, False]",
+      "timing handoffs 0",
+      "timing closing 1 633 normal completed",
+      "timing closing 2 134 normal completed",
+      "timing closing 4 39 visit completed",
+      "timing closing 5 61 visit completed",
+      "exit 1"
+    ]
+  },
+  "final": {
+    "stats": {
+      "all": [
+        25,
+        2.191,
+        7.782,
+        9.724
+      ],
+      "task": [
+        16,
+        2.224,
+        7.782,
+        7.782
+      ],
+      "recorded": [
+        5,
+        6.593,
+        9.724,
+        9.724
+      ],
+      "book": [
+        3,
+        6.668,
+        7.782,
+        7.782
+      ],
+      "purpose": [
+        2,
+        2.31,
+        2.362,
+        2.362
+      ],
+      "doctor": [
+        2,
+        1.603,
+        1.691,
+        1.691
+      ],
+      "change": [
+        2,
+        2.651,
+        3.566,
+        3.566
+      ],
+      "readback": [
+        2,
+        3.583,
+        5.397,
+        5.397
+      ],
+      "consent": [
+        4,
+        2.495,
+        3.16,
+        3.16
+      ],
+      "end": [
+        4,
+        1.328,
+        1.428,
+        1.428
+      ]
+    },
+    "events": [
+      "trial en 1 book audio recorded 9.724",
+      "trial hi 1 book audio recorded 6.593",
+      "trial mix 1 book audio recorded 7.31",
+      "trial en 1 book audio book 2.191",
+      "trial hi 1 book audio book 6.668",
+      "trial mix 1 book audio book 7.782",
+      "trial hi 1 book audio purpose 2.362",
+      "trial mix 1 book audio purpose 2.258",
+      "trial hi 1 book audio doctor 1.516",
+      "trial mix 1 book audio doctor 1.691",
+      "trial en 1 book check purpose room True audio True",
+      "trial en 1 book unmatched purpose 4.694",
+      "trial en 1 failure AssertionError audio or transcript",
+      "trial en 1 hospital absent",
+      "trial en 1 database False",
+      "trial mix 1 book audio consent 1.659",
+      "trial mix 1 book rephrase consent",
+      "trial hi 1 book audio consent 1.874",
+      "trial hi 1 book committed",
+      "trial hi 1 book audio end 1.367",
+      "trial hi 1 book closed",
+      "trial mix 1 book audio explicit 1.476",
+      "trial mix 1 book committed",
+      "trial mix 1 book audio end 1.289",
+      "trial mix 1 book closed",
+      "trial hi 1 move audio recorded 2.613",
+      "trial hi 1 move audio change 1.735",
+      "trial mix 1 move audio recorded 1.773",
+      "trial mix 1 move audio change 3.566",
+      "trial hi 1 move audio readback 1.768",
+      "trial hi 1 move repeat_cue True",
+      "trial hi 1 move audio consent 3.117",
+      "trial hi 1 move committed",
+      "trial mix 1 move audio readback 5.397",
+      "trial mix 1 move repeat_cue False",
+      "trial hi 1 move audio end 1.428",
+      "trial hi 1 move closed",
+      "trial hi 1 hospital moved",
+      "trial hi 1 database True",
+      "trial mix 1 move audio consent 3.16",
+      "trial mix 1 move committed",
+      "trial mix 1 move audio end 1.186",
+      "trial mix 1 move closed",
+      "trial mix 1 hospital moved",
+      "trial mix 1 database True",
+      "completed 1 [False, True, True]",
+      "timing handoffs 0",
+      "timing closing 1 59 visit completed",
+      "timing closing 3 54 visit completed",
+      "timing closing 4 109 visit completed",
+      "timing closing 5 54 visit completed",
+      "exit 1"
+    ]
+  }
+}

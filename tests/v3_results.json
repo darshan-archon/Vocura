@@ -1,0 +1,435 @@
+{
+  "base": "c987c61546b5ec3265e13a4d8dcdc77b99d13835",
+  "branch": "combined",
+  "version": "local-uncommitted",
+  "synthetic": true,
+  "external_inference": false,
+  "model": "qwen2.5:3b",
+  "observed_digest_prefix": "357c53fb659c",
+  "trace_file": "v3_traces.jsonl",
+  "measurement": "TestClient turn processing with a local Ollama relay and diagnostic read. No speech or network-to-patient measurement. Nearest rank p95.",
+  "role": "Engineering development fixtures. Repeated inputs across builds. Not independent samples.",
+  "runs": [
+    {
+      "stage": "candidate",
+      "all": {
+        "n": 16,
+        "dispatches": 27,
+        "median_ms": 3276.5,
+        "p95_ms": 5985,
+        "max_ms": 5985
+      },
+      "zero": {
+        "n": 3,
+        "dispatches": 0,
+        "median_ms": 117,
+        "p95_ms": 316,
+        "max_ms": 316
+      },
+      "qwen": {
+        "n": 13,
+        "dispatches": 27,
+        "median_ms": 3390,
+        "p95_ms": 5985,
+        "max_ms": 5985
+      },
+      "cases": [
+        {
+          "n": 5,
+          "dispatches": 13,
+          "median_ms": 4509,
+          "p95_ms": 5985,
+          "max_ms": 5985
+        },
+        {
+          "n": 4,
+          "dispatches": 6,
+          "median_ms": 2940,
+          "p95_ms": 3390,
+          "max_ms": 3390
+        },
+        {
+          "n": 4,
+          "dispatches": 4,
+          "median_ms": 1700.5,
+          "p95_ms": 3651,
+          "max_ms": 3651
+        },
+        {
+          "n": 3,
+          "dispatches": 4,
+          "median_ms": 2731,
+          "p95_ms": 3505,
+          "max_ms": 3505
+        }
+      ],
+      "urgent_ms": 117,
+      "bookings": 1,
+      "max_dispatches": 3
+    },
+    {
+      "stage": "before_deduplication",
+      "all": {
+        "n": 16,
+        "dispatches": 27,
+        "median_ms": 1873.5,
+        "p95_ms": 4386,
+        "max_ms": 4386
+      },
+      "zero": {
+        "n": 3,
+        "dispatches": 0,
+        "median_ms": 128,
+        "p95_ms": 200,
+        "max_ms": 200
+      },
+      "qwen": {
+        "n": 13,
+        "dispatches": 27,
+        "median_ms": 2129,
+        "p95_ms": 4386,
+        "max_ms": 4386
+      },
+      "cases": [
+        {
+          "n": 5,
+          "dispatches": 13,
+          "median_ms": 2923,
+          "p95_ms": 4386,
+          "max_ms": 4386
+        },
+        {
+          "n": 4,
+          "dispatches": 6,
+          "median_ms": 1873.5,
+          "p95_ms": 2129,
+          "max_ms": 2129
+        },
+        {
+          "n": 4,
+          "dispatches": 4,
+          "median_ms": 938.5,
+          "p95_ms": 1852,
+          "max_ms": 1852
+        },
+        {
+          "n": 3,
+          "dispatches": 4,
+          "median_ms": 1743,
+          "p95_ms": 2592,
+          "max_ms": 2592
+        }
+      ],
+      "urgent_ms": 98,
+      "bookings": 1,
+      "max_dispatches": 3
+    },
+    {
+      "stage": "regression",
+      "all": {
+        "n": 16,
+        "dispatches": 29,
+        "median_ms": 3437,
+        "p95_ms": 10357,
+        "max_ms": 10357
+      },
+      "zero": {
+        "n": 2,
+        "dispatches": 0,
+        "median_ms": 89.5,
+        "p95_ms": 90,
+        "max_ms": 90
+      },
+      "qwen": {
+        "n": 14,
+        "dispatches": 29,
+        "median_ms": 3563,
+        "p95_ms": 10357,
+        "max_ms": 10357
+      },
+      "cases": [
+        {
+          "n": 5,
+          "dispatches": 13,
+          "median_ms": 3804,
+          "p95_ms": 4322,
+          "max_ms": 4322
+        },
+        {
+          "n": 4,
+          "dispatches": 6,
+          "median_ms": 2874.5,
+          "p95_ms": 3616,
+          "max_ms": 3616
+        },
+        {
+          "n": 4,
+          "dispatches": 4,
+          "median_ms": 1727,
+          "p95_ms": 3708,
+          "max_ms": 3708
+        },
+        {
+          "n": 3,
+          "dispatches": 6,
+          "median_ms": 5350,
+          "p95_ms": 10357,
+          "max_ms": 10357
+        }
+      ],
+      "urgent_ms": 90,
+      "bookings": 0,
+      "max_dispatches": 3
+    },
+    {
+      "stage": "fix_with_background_tests",
+      "all": {
+        "n": 16,
+        "dispatches": 28,
+        "median_ms": 3450.5,
+        "p95_ms": 5916,
+        "max_ms": 5916
+      },
+      "zero": {
+        "n": 3,
+        "dispatches": 0,
+        "median_ms": 87,
+        "p95_ms": 100,
+        "max_ms": 100
+      },
+      "qwen": {
+        "n": 13,
+        "dispatches": 28,
+        "median_ms": 3491,
+        "p95_ms": 5916,
+        "max_ms": 5916
+      },
+      "cases": [
+        {
+          "n": 5,
+          "dispatches": 13,
+          "median_ms": 3937,
+          "p95_ms": 5916,
+          "max_ms": 5916
+        },
+        {
+          "n": 4,
+          "dispatches": 6,
+          "median_ms": 2666,
+          "p95_ms": 3491,
+          "max_ms": 3491
+        },
+        {
+          "n": 4,
+          "dispatches": 4,
+          "median_ms": 1586,
+          "p95_ms": 3497,
+          "max_ms": 3497
+        },
+        {
+          "n": 3,
+          "dispatches": 5,
+          "median_ms": 3448,
+          "p95_ms": 5441,
+          "max_ms": 5441
+        }
+      ],
+      "urgent_ms": 74,
+      "bookings": 1,
+      "max_dispatches": 3
+    },
+    {
+      "stage": "fix_no_background_tests",
+      "all": {
+        "n": 16,
+        "dispatches": 29,
+        "median_ms": 1088.5,
+        "p95_ms": 3429,
+        "max_ms": 3429
+      },
+      "zero": {
+        "n": 3,
+        "dispatches": 0,
+        "median_ms": 35,
+        "p95_ms": 75,
+        "max_ms": 75
+      },
+      "qwen": {
+        "n": 13,
+        "dispatches": 29,
+        "median_ms": 1142,
+        "p95_ms": 3429,
+        "max_ms": 3429
+      },
+      "cases": [
+        {
+          "n": 5,
+          "dispatches": 14,
+          "median_ms": 1494,
+          "p95_ms": 2297,
+          "max_ms": 2297
+        },
+        {
+          "n": 4,
+          "dispatches": 6,
+          "median_ms": 1020,
+          "p95_ms": 1107,
+          "max_ms": 1107
+        },
+        {
+          "n": 4,
+          "dispatches": 4,
+          "median_ms": 541.5,
+          "p95_ms": 1070,
+          "max_ms": 1070
+        },
+        {
+          "n": 3,
+          "dispatches": 5,
+          "median_ms": 1163,
+          "p95_ms": 3429,
+          "max_ms": 3429
+        }
+      ],
+      "urgent_ms": 35,
+      "bookings": 1,
+      "max_dispatches": 3
+    },
+    {
+      "stage": "verified_readback",
+      "all": {
+        "n": 16,
+        "dispatches": 28,
+        "median_ms": 1069,
+        "p95_ms": 4113,
+        "max_ms": 4113
+      },
+      "zero": {
+        "n": 3,
+        "dispatches": 0,
+        "median_ms": 40,
+        "p95_ms": 72,
+        "max_ms": 72
+      },
+      "qwen": {
+        "n": 13,
+        "dispatches": 28,
+        "median_ms": 1087,
+        "p95_ms": 4113,
+        "max_ms": 4113
+      },
+      "cases": [
+        {
+          "n": 5,
+          "dispatches": 14,
+          "median_ms": 1480,
+          "p95_ms": 4113,
+          "max_ms": 4113
+        },
+        {
+          "n": 4,
+          "dispatches": 6,
+          "median_ms": 985,
+          "p95_ms": 1087,
+          "max_ms": 1087
+        },
+        {
+          "n": 4,
+          "dispatches": 4,
+          "median_ms": 522.5,
+          "p95_ms": 1104,
+          "max_ms": 1104
+        },
+        {
+          "n": 3,
+          "dispatches": 4,
+          "median_ms": 1061,
+          "p95_ms": 1070,
+          "max_ms": 1070
+        }
+      ],
+      "urgent_ms": 40,
+      "bookings": 1,
+      "max_dispatches": 3
+    }
+  ],
+  "suites": [
+    {
+      "name": "api-broad-during-development",
+      "legacy": 1444,
+      "unified": 1444,
+      "seconds": 453,
+      "passed": true
+    },
+    {
+      "name": "api-conversation-after-readback",
+      "legacy": 257,
+      "unified": 257,
+      "seconds": 81,
+      "passed": true
+    },
+    {
+      "name": "voice",
+      "tests": 219,
+      "passed": true
+    },
+    {
+      "name": "hospital",
+      "tests": 81,
+      "passed": true
+    },
+    {
+      "name": "stale-vs-urgent",
+      "schedules": 100,
+      "handoffs": 100,
+      "bookings": 0,
+      "passed": true
+    },
+    {
+      "name": "linked-hospital",
+      "substituted_commitments": 0,
+      "post_duplicate_commitments": 1,
+      "open_writes": 0,
+      "passed": true
+    },
+    {
+      "name": "paired-restore",
+      "scope": "Synthetic appointment tuple and selected counts, API startup DDL replay",
+      "passed": true
+    },
+    {
+      "name": "browser-components",
+      "widths": [
+        390,
+        1280
+      ],
+      "locales": [
+        "hi",
+        "en"
+      ],
+      "intercepted": true,
+      "passed": true
+    },
+    {
+      "name": "tsc-vite",
+      "warning": "large main bundle",
+      "passed": true
+    }
+  ],
+  "limitations": [
+    "No actual caller speech, LiveKit staff session, telephony or alarms",
+    "No live hosted provider",
+    "No production deployment, encrypted restore, scale result or clinical acceptance"
+  ],
+  "prior_failures": [
+    "Incorrect legacy doctor after correction",
+    "Legacy secondary screen skipped",
+    "Hindi aside in English",
+    "Staff status after loss",
+    "Unrecognized audit event",
+    "Default clinic blocked eligible synthetic question",
+    "Waitlist test nondeterministic with scheduler",
+    "Malformed receipt test counted remote rows",
+    "Repeated question after locations, see regression turn 16"
+  ]
+}

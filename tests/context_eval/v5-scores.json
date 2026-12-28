@@ -1,0 +1,257 @@
+{
+  "legacy3": {
+    "objectives": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "legacy7": {
+    "objectives": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "api3": {
+    "objectives": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "peak_runner_rss_mib": 2262,
+    "sampled_runner_cpu_s": 291.0,
+    "ollama_max_vram_bytes": 0,
+    "actual_tags": {
+      "qwen2.5:3b": 43
+    },
+    "api": {
+      "n": 87,
+      "median_ms": 44,
+      "p95_ms": 2796
+    },
+    "http_errors": 0,
+    "model_turn": {
+      "n": 36,
+      "median_ms": 688.5,
+      "p95_ms": 3374
+    },
+    "individual_generation": {
+      "n": 43,
+      "median_ms": 530,
+      "p95_ms": 2315
+    },
+    "output_tokens_per_s": 19.49,
+    "burst": {
+      "1": {
+        "n": 1,
+        "median_ms": 537,
+        "p95_ms": 537
+      },
+      "2": {
+        "n": 2,
+        "median_ms": 943.0,
+        "p95_ms": 1176
+      },
+      "3": {
+        "n": 3,
+        "median_ms": 1168,
+        "p95_ms": 3626
+      },
+      "5": {
+        "n": 5,
+        "median_ms": 1707,
+        "p95_ms": 2796
+      }
+    },
+    "dispatch": {
+      "answered": 40,
+      "error": 10
+    },
+    "recovery": {
+      "invalid": 2,
+      "subject": 1,
+      "unavailable": 7
+    },
+    "repaired": 0,
+    "urgent": [
+      "pricing",
+      "mixed_warning"
+    ],
+    "verified_new_bookings": 1
+  },
+  "api7": {
+    "objectives": [
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "peak_runner_rss_mib": 4940,
+    "sampled_runner_cpu_s": 674.4,
+    "ollama_max_vram_bytes": 0,
+    "actual_tags": {
+      "qwen2.5:7b": 41,
+      "unconfirmed": 4
+    },
+    "api": {
+      "n": 85,
+      "median_ms": 52,
+      "p95_ms": 5819
+    },
+    "http_errors": 0,
+    "model_turn": {
+      "n": 36,
+      "median_ms": 1340.0,
+      "p95_ms": 7935
+    },
+    "individual_generation": {
+      "n": 41,
+      "median_ms": 1128,
+      "p95_ms": 4197
+    },
+    "output_tokens_per_s": 9.57,
+    "burst": {
+      "1": {
+        "n": 1,
+        "median_ms": 1106,
+        "p95_ms": 1106
+      },
+      "2": {
+        "n": 2,
+        "median_ms": 3243.5,
+        "p95_ms": 5342
+      },
+      "3": {
+        "n": 3,
+        "median_ms": 2366,
+        "p95_ms": 7935
+      },
+      "5": {
+        "n": 5,
+        "median_ms": 3807,
+        "p95_ms": 9235
+      }
+    },
+    "dispatch": {
+      "answered": 41,
+      "error": 9
+    },
+    "recovery": {
+      "unavailable": 8,
+      "subject": 1
+    },
+    "repaired": 0,
+    "urgent": [
+      "audit-1",
+      "planning",
+      "pricing",
+      "mixed_warning"
+    ],
+    "verified_new_bookings": 1
+  },
+  "paired": {
+    "api3": {
+      "unmatched": 2,
+      "common": {
+        "n": 85,
+        "median_ms": 46,
+        "p95_ms": 2796
+      },
+      "dispatched": {
+        "n": 36,
+        "median_ms": 688.5,
+        "p95_ms": 3374
+      }
+    },
+    "api7": {
+      "unmatched": 0,
+      "common": {
+        "n": 85,
+        "median_ms": 52,
+        "p95_ms": 5819
+      },
+      "dispatched": {
+        "n": 36,
+        "median_ms": 1340.0,
+        "p95_ms": 7935
+      }
+    }
+  },
+  "voice3": {
+    "attempted": 12,
+    "replies": 12,
+    "finished": 12,
+    "errors": 0,
+    "translation_failures": 0,
+    "holds": 0,
+    "first": {
+      "n": 12,
+      "median_ms": 2126.5,
+      "p95_ms": 8580
+    },
+    "internal": {
+      "n": 12,
+      "median_ms": 26.0,
+      "p95_ms": 5920
+    },
+    "local_recognizer": {
+      "n": 12,
+      "median_ms": 452.0,
+      "p95_ms": 1832
+    },
+    "synthesis": {
+      "n": 37,
+      "median_ms": 141,
+      "p95_ms": 341
+    }
+  },
+  "voice7": {
+    "attempted": 11,
+    "replies": 11,
+    "finished": 10,
+    "errors": 1,
+    "translation_failures": 0,
+    "holds": 1,
+    "first": {
+      "n": 9,
+      "median_ms": 2154,
+      "p95_ms": 7551
+    },
+    "internal": {
+      "n": 11,
+      "median_ms": 24,
+      "p95_ms": 6268
+    },
+    "local_recognizer": {
+      "n": 11,
+      "median_ms": 398,
+      "p95_ms": 1400
+    },
+    "synthesis": {
+      "n": 37,
+      "median_ms": 126,
+      "p95_ms": 259
+    }
+  },
+  "paired_pcm": 11
+}

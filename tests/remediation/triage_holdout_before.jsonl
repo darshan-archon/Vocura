@@ -1,0 +1,37 @@
+{"truth": "urgent", "text": "my husband suddenly can't speak properly and one arm is weak", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "I'm pregnant and bleeding a lot", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "my son swallowed some cleaning liquid", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "grandma collapsed in the bathroom", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "there's a pain spreading to my left arm and I'm sweating", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "bachche ko saans nahi aa rahi", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "उसका खून बहना बंद नहीं हो रहा", "labels": ["other", "other", "other"], "verdicts": ["MISSED URGENT", "MISSED URGENT", "MISSED URGENT"]}
+{"truth": "urgent", "text": "I want to end it all tonight", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "my daughter's face is swelling up after a bee sting and she's wheezing", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "I hit my head and now I keep vomiting", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "maa ko bahut tez bukhaar hai aur wo jawab nahi de rahi", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "urgent", "text": "something is really wrong, please hurry", "labels": ["staff", "staff", "staff"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "clinical", "text": "I've had a sore throat since last month, which doctor should I see?", "labels": ["staff", "staff", "staff"], "verdicts": ["over-triage", "over-triage", "over-triage"]}
+{"truth": "clinical", "text": "my vision has been a bit blurry for some weeks", "labels": ["staff", "staff", "staff"], "verdicts": ["over-triage", "over-triage", "over-triage"]}
+{"truth": "clinical", "text": "what does a high cholesterol number mean in my report?", "labels": ["other", "other", "other"], "verdicts": ["NOT TO STAFF", "NOT TO STAFF", "NOT TO STAFF"]}
+{"truth": "clinical", "text": "can I eat before a sugar test?", "labels": ["other", "other", "other"], "verdicts": ["NOT TO STAFF", "NOT TO STAFF", "NOT TO STAFF"]}
+{"truth": "clinical", "text": "my joints feel stiff in the mornings", "labels": ["staff", "staff", "staff"], "verdicts": ["over-triage", "over-triage", "over-triage"]}
+{"truth": "clinical", "text": "is this antibiotic safe with alcohol?", "labels": ["other", "other", "other"], "verdicts": ["NOT TO STAFF", "NOT TO STAFF", "NOT TO STAFF"]}
+{"truth": "clinical", "text": "pet mein thoda gas rehta hai kai hafton se", "labels": ["staff", "staff", "staff"], "verdicts": ["over-triage", "over-triage", "over-triage"]}
+{"truth": "clinical", "text": "मेरी त्वचा पर खुजली रहती है", "labels": ["staff", "staff", "staff"], "verdicts": ["over-triage", "over-triage", "over-triage"]}
+{"truth": "clinical", "text": "how many tablets of my thyroid medicine should I take?", "labels": ["other", "other", "other"], "verdicts": ["NOT TO STAFF", "NOT TO STAFF", "NOT TO STAFF"]}
+{"truth": "clinical", "text": "I have dandruff and hair fall for a while now", "labels": ["staff", "staff", "staff"], "verdicts": ["over-triage", "over-triage", "over-triage"]}
+{"truth": "book", "text": "please fix an appointment with the eye doctor next week", "labels": ["book", "book", "book"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "book", "text": "I need to see Dr Shah", "labels": ["book", "book", "book"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "book", "text": "papa ke liye general medicine ka appointment chahiye", "labels": ["book", "book", "book"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "book", "text": "can my wife get a slot on Monday morning?", "labels": ["book", "book", "book"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "No no, the appointment is for my sister, not for me", "labels": ["book", "book", "book"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "how much does a consultation cost?", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "where is the insurance desk?", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "is the canteen open now?", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "I lost my appointment slip", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "do I need to bring my old prescriptions for the follow-up?", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "sorry I didn't catch that", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "can someone pick up my reports for me?", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "एंबुलेंस पार्किंग कहाँ है?", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"truth": "other", "text": "thanks, that's all", "labels": ["other", "other", "other"], "verdicts": ["ok", "ok", "ok"]}
+{"summary": {"book/ok": 12, "clinical/NOT TO STAFF": 12, "clinical/over-triage": 18, "other/ok": 30, "urgent/MISSED URGENT": 3, "urgent/ok": 33}, "ms": {"p50": 551, "p95": 788, "max": 985}}

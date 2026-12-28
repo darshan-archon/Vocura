@@ -1,6 +1,7 @@
 """Optional CPU recognizer for public Hindi-selected openings."""
 import hashlib
 import logging
+import os
 import re
 
 
@@ -54,12 +55,58 @@ def protected(text, original):
 
 
 # Direct Hindi greetings and time requests are already complete. Preserve
-# them without a second model. No "yes", numbers, or booking commands.
-DIRECT_HINDI = re.compile(
+# them without a second model. No consent, credentials or slot selection.
+# A caller may clarify the intended operation several turns after the
+# opening. Share the exact language boundary, never a fuzzy command.
+_VISIT_REQUEST = (
+    r"(?:(?:मुझे |मेरा |मेरी |मुझे अपनी )?(?:जनरल मेडिसि?न (?:में |का |की )?)?"
+    r"अ?पॉ(?:इ?ं्?ट(?:्ट)?|इन्ट)मे{1,2}ं?ट (?:चाहि(?:ए|ये)|बुक करन[ाी] है|"
+    r"र[िी] ?शेड्यूल करन[ाी] है|का समय बदलना है|की तारीख बदलनी है))"
+)
+DIRECT_HINDI = re.compile(_VISIT_REQUEST + "|" +
     r"(?:नमस्ते|नमस्कार|हैलो|हेलो)(?: जी| हैलो| हेलो)?|"
     r"(?:आज|कल) (?:सुबह|दोपहर|शाम)(?: में)?(?: चाहिए)?|"
     r"(?:जी )?(?:फिर से बोलिए|फिर से बताइए|दोबारा बताइए)|"
     r"मुझे (?:सांस|साँस) नहीं आ रही है|मेरे सीने में दर्द है")
+
+
+# Whole public requests only. A complete Hindi reading can skip the
+# language probe, never server checks, identity or confirmation.
+# A read-only place question may be slower than a short reply. Keep
+# its native text intact for the API, including disfluencies. This rule
+# cannot supply an answer, a time, a personal detail or a tool argument.
+PUBLIC_FACILITY = re.compile(
+    r"(?:(?:अस्पताल|हॉस्पिटल) में )?"
+    r"(?:रिसेप्शन के लिए )?"
+    r"(?:(?:विज़िटर |विजिटर |गाड़ी की )?पार्किंग|फ़?(?:ॉ?ा|ॉ)र्मेसी|कैं?्?टीन|लिफ़?्ट|शौचालय|टॉयलेट|बाथरूम|दवा की दुकान)"
+    r" (?:(?:की )?लोकेशन )?(?:कहाँ|कहां|किधर)(?: पर)? (?:स्थित |आती |आता )?(?:है|हैं)(?: कृपया बताइए)?|"
+    r"(?:(?:(?:विज़िटर |विजिटर )?पार्किंग )?(?:का |की |के )?(?:शुल्क|चार्ज|फीस) (?:कितना|कितनी|क्या) है|"
+    r"(?:फ़?ॉ?ार्मेसी|कैं?्?टीन|दवा की दुकान) का रास्ता (?:कहाँ|कहां|किधर) है|"
+    r"(?:कैं?्?टीं?ग|कैन्टीन|पार्किंग|दवा की दुकान) (?:का समय )?(?:कब|कितने समय में) (?:खुलता|खुलती|बंद होता|बंद होती) है|"
+    r"(?:फ़?ार्मेसी|[थह]ार्?मेसी) कितनी बजाव[ूो] रही हैं|"
+    r"(?:दवा की दुकान|फ़?ार्मेसी|कैंटीन) (?:सुबह|दोपहर|शाम) से (?:कब )?तक खुलती है|"
+    r"(?P<place>फ़?ॉ?ार्मेसी|[थह]ार्?मेसी|कैं?्?टीन|दवा की दुकान) "
+    r"(?:(?:की बात पर (?:आप )?|के बारे में )(?P=place) )?"
+    r"(?:की |के )?(?:कितनी|कितना|कितने) (?:बजे|बजा|बजाव|समय) "
+    r"(?:प्राप्त |में )?(?:होती|होता|खुलती|खुलता|बंद होती|बंद होता) है)")
+
+
+DIRECT_FOLLOWUP = re.compile(_VISIT_REQUEST + "|" +
+    # Short, fully accounted public turns. No numbers, modifiers,
+    # confirmations or free-form suffixes may use this path.
+    r"(?:हेलो|हैलो|हलो|नमस्ते)(?: (?:हेलो|हैलो|हलो|नमस्ते|जी))?|"
+    r"ध[ा]?न्य[वर]ा[दध] अलविदा|"
+    r"(?:हैल|हैो) (?:हैलो|हेलो)|"
+    r"(?:धन्यवाद |शुक्रिया )?अलवेदा|"
+    # Public hours questions with an intact subject and no extra clause.
+    r"(?:फार्मेसी|फ़ार्मेसी|दवा की दुकान|कैं?्?टीन|कैफेटेरिया) "
+    r"(?:(?:कब|कितने बजे) (?:बंद होती|बंद होता|खुलती|खुलता) है|"
+    r"कब तक (?:खुली रहती|खुला रहता) है|के खुलने का समय क्या है)|"
+    r"(?:(?:प्लीज|प्लीज़) )?(?:पहला|पहले|दूसरा|दूसरे|तीसरा|तीसरे|फ़?र्सस?्ट|फ़?र्सट|सेकंड|थर्ड)"
+    r"(?: वाल[ेा])? डॉक्टर(?: प्लीज| प्लीज़)?|"
+    r"(?:मोबाइल|फ़?ोन) न(?:ं|म्)बर क्यों चाहि(?:ए|ये)|"
+    r"(?:जी )?(?:एक बार )?(?:फिर से|दोबारा) (?:बोलिए|बताइए|बताइय|बताइये)|"
+    r"रिपीट प्लीज़?|(?:धन्यवाद|शुक्रिया) अलविदा")
 
 
 HINDI_CUES = frozenset("""
@@ -75,6 +122,11 @@ LOAN_SOUND = re.compile(
     r"माई|वी|आईम|माय|हाउ|हू|आर|ऑफ|प्लीज|प्लीज़|थैंक|यस|हेल्प|नो|गुड|मॉर्निंग|मिस)(?!\S)")
 
 
+def speech_threads():
+    """Honor a one-thread worker budget across the local speech sessions."""
+    return 1 if os.getenv("VOCURA_DECODER_THREADS")=="1" else 2
+
+
 class MixedSpeech:
     def __init__(self, root):
         import sherpa_onnx
@@ -85,7 +137,9 @@ class MixedSpeech:
         self.model = sherpa_onnx.OnlineRecognizer.from_transducer(
             encoder=str(root / "encoder.int8.onnx"), decoder=str(root / "decoder.int8.onnx"),
             joiner=str(root / "joiner.int8.onnx"), tokens=str(root / "tokens.txt"),
-            num_threads=2, provider="cpu", decoding_method="greedy_search")
+            num_threads=speech_threads(), provider="cpu", max_active_paths=4,
+            decoding_method=("modified_beam_search" if os.getenv("VOCURA_MIXED_BEAM","1")=="1"
+                             else "greedy_search"))
 
     def transcribe(self, audio):
         # One stream per utterance. Supply decoder lookahead *after*
@@ -95,7 +149,10 @@ class MixedSpeech:
         # Two fewer 560 ms encoder steps on short turns. Input already
         # includes the VAD tail. Never truncate the caller's samples.
         tail = 7680 if len(audio) < 48000 else 25600
-        stream.accept_waveform(16000, np.pad(audio, (0, tail)))
+        # Shift the streaming encoder's frame alignment by 160 ms for
+        # longer mixed speech only. Feed zeros offline, never delay capture.
+        lead = 2560 if len(audio) >= 48000 else 0
+        stream.accept_waveform(16000, np.pad(audio, (lead, tail)))
         stream.input_finished()
         while self.model.is_ready(stream):
             self.model.decode_stream(stream)

@@ -1,0 +1,29 @@
+check-legacy
+Ran 707 tests in 348.095s
+OK
+
+check-contextual
+Ran 707 tests in 346.096s
+OK
+
+focused-contextual
+Ran 28 tests in 6.132s
+OK
+
+finaltest
+Ran 257 tests in 136.461s
+OK
+
+voice-suite
+Ran 145 tests in 4.748s
+OK
+
+hostsuite
+Ran 4 tests in 0.065s
+OK
+
+human
+hi_000008.mp3 116
+{'hi': 115, 'empty': 12, 'empty under 1.5s': 11, 'en': 1}
+hi_000004.mp3 139
+{'hi': 139, 'empty': 12, 'empty under 1.5s': 8}

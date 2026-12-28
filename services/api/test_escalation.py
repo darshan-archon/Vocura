@@ -7,8 +7,10 @@ from uuid import uuid4
 import httpx
 import psycopg
 from fastapi.testclient import TestClient
+from synthetic_media import SpokenClient
 
 from main import app
+import model_gate
 
 
 class ReceptionApiCase(unittest.TestCase):
@@ -19,7 +21,7 @@ class ReceptionApiCase(unittest.TestCase):
             db.execute("CREATE SCHEMA " + cls.schema)
         cls.addClassCleanup(cls.drop_schema)
         cls.enterClassContext(patch.dict(os.environ, PGOPTIONS="-c search_path=" + cls.schema))
-        cls.client = cls.enterClassContext(TestClient(app))
+        cls.client = cls.enterClassContext(SpokenClient(app))
 
     @classmethod
     def drop_schema(cls):
@@ -31,6 +33,9 @@ class ReceptionApiCase(unittest.TestCase):
         self.db = self.enterContext(psycopg.connect(autocommit=True))
         self.db.execute("INSERT INTO calls(id) VALUES (%s)", (self.call,))
         self.db.execute("TRUNCATE model_memory")  # each test decides what the model says
+        # A previous test's offline draft must not open the shared provider
+        # circuit for this test's controlled hospital guide or safety model.
+        self.enterContext(patch.object(model_gate, "BREAKER", model_gate.Breaker()))
         self.intent = self.enterContext(patch("main.booking_intent", return_value="other"))
 
     def reviewed_identity(self, reference, record=None):
@@ -126,7 +131,7 @@ class EscalationTests(ReceptionApiCase):
         self.turn("A human please")
         self.assert_paused("Caller requested staff")
         self.intent.return_value = "staff"
-        self.assertEqual(self.turn("Something is very wrong"), "")
+        self.assertIn("it is urgent", self.turn("Something is very wrong"))      # raised, and they are told so
         self.assert_paused()
 
     def test_numeric_verification_stays_local(self):

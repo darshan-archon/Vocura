@@ -45,6 +45,26 @@ class LeaderTests(unittest.IsolatedAsyncioTestCase):
         second.cancel()
         await asyncio.gather(second, return_exceptions=True)
 
+    async def test_a_job_that_hangs_is_logged_once(self):
+        self.enterContext(patch.object(leader, "STALE", 2))
+        self.enterContext(patch.object(leader, "GRACE", 0))
+
+        async def hangs():
+            leader.passed(hangs)
+            await asyncio.Event().wait()
+
+        hangs.every = 0.05
+        key = leader.name(hangs)
+        with self.assertLogs("leader", "ERROR") as logged:
+            task = asyncio.create_task(leader.hold_and_run([hangs]))
+            await asyncio.sleep(1)
+            self.assertIn(key, leader.since())
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        self.assertEqual(len(logged.output), 1)
+        self.assertIn("has not completed a pass", logged.output[0])
+        self.assertEqual(leader.since(), {})
+
     async def test_crashed_job_restarts_while_leader_stays_alive(self):
         running = asyncio.Event()
         starts = []

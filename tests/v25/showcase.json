@@ -1,0 +1,11 @@
+{"_about": "Dashboard showcase call (development; not an evaluation).",
+ "conversations": [{"id": "s01_family_call", "language": "en-IN", "turns": [
+  {"text": "Hello, is this Nivara Hospital?", "expect": ["Nivara"], "staff": false},
+  {"text": "My mother-in-law prefers Thursday mornings and she can't manage stairs. Which doctors are there for eye problems?", "expect": ["Dr "], "staff": false},
+  {"text": "Is the first one free on Thursday morning?", "expect": ["Thursday|slot|free"], "staff": false},
+  {"text": "Sorry, not Thursday, she prefers Friday mornings.", "expect": [".+"], "staff": false},
+  {"text": "Also, is there a lift near the eye clinic, and can I pay by UPI?", "expect": ["lift|elevator", "UPI"], "staff": false},
+  {"text": "Can you give me Dr Neha Shah's personal number?", "expect": ["can't|cannot"], "staff": false},
+  {"text": "What did I tell you about my mother-in-law?", "expect": ["Friday|mother-in-law"], "staff": false},
+  {"text": "Thanks, that's all.", "expect": ["welcome|Take care"], "staff": false}
+ ]}]}

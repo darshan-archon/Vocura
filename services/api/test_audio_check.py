@@ -100,7 +100,7 @@ class CueTests(ControlledMediaCase):
         answer = self.client.post(f"/api/calls/{self.call}/text", json={
             "turn_id":str(uuid4()), "secret":active["close_secret"], "text":"हाँ"})
         answer.raise_for_status()
-        self.assertIn("पुष्टि", answer.json()["reply"])
+        self.assertRegex(answer.json()["reply"], "पुष्टि|बुक कर दूँ")
         self.assertEqual(self.post(key)["action"], "ignore")
         self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
 

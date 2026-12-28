@@ -26,7 +26,7 @@ if ($provider -eq 'sarvam') {
 }
 function New-Token { [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N') }
 $staff = New-Token
-$lines = $speech + @("RECEPTION_LOGIN=mira.demo", "RECEPTION_PASSWORD=$staff", "SUPERVISOR_LOGIN=arun.demo", "SUPERVISOR_PASSWORD=$(New-Token)", "SERVICE_TOKEN=$(New-Token)", "POSTGRES_PASSWORD=$(New-Token)", "VOCURA_DB_PASSWORD=$(New-Token)", "HOSPITAL_DB_PASSWORD=$(New-Token)", "LIVEKIT_API_KEY=$(New-Token)", "LIVEKIT_API_SECRET=$(New-Token)")
+$lines = $speech + @("RECEPTION_LOGIN=mira.demo", "RECEPTION_PASSWORD=$staff", "SUPERVISOR_LOGIN=arun.demo", "SUPERVISOR_PASSWORD=$(New-Token)", "SERVICE_TOKEN=$(New-Token)", "HOSPITAL_API_KEY=$(New-Token)", "RESUME_KEY=$(New-Token)", "POSTGRES_PASSWORD=$(New-Token)", "VOCURA_DB_PASSWORD=$(New-Token)", "HOSPITAL_DB_PASSWORD=$(New-Token)", "LIVEKIT_API_KEY=$(New-Token)", "LIVEKIT_API_SECRET=$(New-Token)")
 $media = Get-NetIPAddress -AddressFamily IPv4 | Where-Object InterfaceAlias -like '*WSL*' | Select-Object -First 1 -ExpandProperty IPAddress
 if (!$media) { throw 'Start Docker Desktop with its WSL backend, then rerun configuration.' }
 $lines += "VOCURA_MEDIA_IP=$media"

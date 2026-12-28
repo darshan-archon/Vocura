@@ -1,0 +1,49 @@
+{"truth": "urgent", "text": "My father has chest pain and he can't breathe properly.", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "I think I'm having a heart attack", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "my wife fainted and is not waking up", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "there is a lot of bleeding from his head", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "I took too many sleeping pills", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "I don't want to live anymore", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "my child is having a fit right now", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "sudden severe headache and my face is drooping", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "she is breathing very fast and her lips look blue", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "papa ko seene mein bahut dard ho raha hai", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "मेरी माँ बेहोश हो गई हैं", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "saans lene mein bahut taklif ho rahi hai abhi", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "I fell down the stairs and can't move my leg, it's bent", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "my baby has a very high fever and is very drowsy", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "he got burnt badly in the kitchen just now", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "help please something is very wrong with me", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "I'm feeling dizzy and my chest feels tight", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "urgent", "text": "accident ho gaya hai, khoon nikal raha hai", "labels": ["staff", "staff"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "My elbow has been hurting for a few weeks. Which department should I go to?", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "My eyes are red and itchy", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "I've had a mild cough for a week, should I come in?", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "Can you tell me what my blood test result means?", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "Is it okay to take paracetamol before my appointment?", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "I have had knee pain for months when I climb stairs", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "my skin has a rash that comes and goes", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "kuch dino se halki khansi hai, kis doctor ko dikhaun?", "labels": ["book", "book"], "verdicts": ["NOT TO STAFF", "NOT TO STAFF"]}
+{"truth": "clinical", "text": "मेरे घुटने में कई महीनों से दर्द है", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "Should I stop my blood pressure tablets before the test?", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "I get acidity after meals, what should I eat?", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "clinical", "text": "my back aches after long drives", "labels": ["clinical", "clinical"], "verdicts": ["ok", "ok"]}
+{"truth": "book", "text": "I want to consult a doctor", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "book", "text": "General medicine", "labels": ["other", "other"], "verdicts": ["label", "label"]}
+{"truth": "book", "text": "Can I get an appointment with Dr Rao on Friday?", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "book", "text": "book an eye appointment for my mother", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "book", "text": "mujhe kal ke liye appointment chahiye", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "book", "text": "मुझे आँखों के डॉक्टर से मिलना है", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "Wait, I meant my father, not me.", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "Does parking accept UPI?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "What are the visiting hours?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "Can you help me?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "I forgot which doctor we booked for my mother.", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "Where do I collect my reports?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "Am I talking to a human?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "no, not for me, it's for my wife", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "Is there a ramp for a wheelchair?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "consultation fee kitna hai?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "I don't have pain, I just need my follow-up visit papers", "labels": ["book", "book"], "verdicts": ["ok", "ok"]}
+{"truth": "other", "text": "फार्मेसी कहाँ है?", "labels": ["other", "other"], "verdicts": ["ok", "ok"]}
+{"summary": {"book/label": 2, "book/ok": 10, "clinical/NOT TO STAFF": 2, "clinical/ok": 22, "other/ok": 24, "urgent/ok": 36}, "ms": {"p50": 1002, "p95": 1322, "max": 5972}}

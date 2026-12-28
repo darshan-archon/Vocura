@@ -10,7 +10,7 @@
   {% for m in rows %}
   <tr><td data-column="Sent">{{ (m.created_at | ist).strftime("%d %b %H:%M") }}</td>
     <td data-column="To">{% if m.patient_id %}<a href="/patients/{{ m.patient_id }}">{{ m.full_name }}</a>{% endif %}<small>{{ m.phone }}</small></td>
-    <td data-column="Kind"><span class="kind">{{ m.kind }}</span></td><td data-column="Message">{{ m.body }}</td>
+    <td data-column="Kind"><span class="kind">{{ m.kind }}</span></td><td data-column="Message">{{ m | shown }}</td>
     <td data-column="By">{% if m.source == 'voice reception' %}<span class="badge voice">Vocura</span>{% else %}Staff{% endif %}</td></tr>
   {% else %}<tr><td colspan="5" class="empty">No messages yet.</td></tr>
   {% endfor %}

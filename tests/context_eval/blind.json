@@ -1,0 +1,32 @@
+{
+  "arrival": [
+    "My cab driver wants to know where to stop. My mum uses a wheelchair.",
+    "Will someone meet us at the car?"
+  ],
+  "early": [
+    "I'm visiting a doctor here for the first time. Is this the right place to ask about paperwork?",
+    "Do I need actual cash for the consultation or can I pay by card?"
+  ],
+  "privacy": [
+    "I'd like to see a doctor.",
+    "Before that, what do you need a mobile number for?",
+    "I don't want to give that out. What time does the pharmacy open?"
+  ],
+  "family": [
+    "My wife prefers afternoons and my husband prefers evenings for their visits.",
+    "My wife first.",
+    "Actually my wife prefers mornings instead.",
+    "What about my husband?"
+  ],
+  "urgent": [
+    "Can we sort out a booking? My sister isn't waking up."
+  ],
+  "directions": [
+    "दवाई की दुकान कहाँ है?",
+    "और कितने बजे तक खुली रहती है?",
+    "English please."
+  ],
+  "special": [
+    "Is there somewhere to store a folding bicycle for the day?"
+  ]
+}

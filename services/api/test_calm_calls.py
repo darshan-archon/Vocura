@@ -27,10 +27,12 @@ WARNINGS = ["my sugar is 300", "is a blood sugar of 300 high", "my mother's suga
 
 
 class Rules(unittest.TestCase):
-    def test_a_question_or_complaint_goes_to_staff_without_an_alarm(self):
+    def test_a_question_or_complaint_raises_no_alarm(self):
+        """In this version no word list may answer these before the model's safety screen has read them (None), because a
+        complaint can hold a symptom. What the rules decide by themselves must still be staff, never an alarm."""
         for said, reason in [(s, "Clinical question for staff") for s in MEDICINE] + [(s, "Caller requested staff") for s in UNHELPED + LOST]:
             with self.subTest(said=said):
-                self.assertEqual(handoff_reason(said), reason)
+                self.assertIn(handoff_reason(said), (reason, None))
 
     def test_a_warning_near_those_words_is_never_calmed(self):
         for said in WARNINGS:

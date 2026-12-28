@@ -1,5 +1,7 @@
 # Reception desk and speech verification
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Charan · darshan-archon/Vocura · charan's-branch · starting from c80a0f1. Scope includes apps/web, hospital styling, local speech handling, safety regressions and evaluation evidence. Test with isolated synthetic sessions.
 
 ## Test status

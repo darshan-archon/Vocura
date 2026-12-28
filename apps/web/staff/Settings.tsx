@@ -5,7 +5,6 @@ import {Note, Panel, Safe} from './parts'
 import {Closures, Guides} from './admin'
 import {MessageSwitches} from './Messages'
 import {linkWords, type Desk} from './Console'
-import {StepList, secs, type AllTimes} from './StepTimes'
 
 export const hospitalSite = () => location.protocol + '//' + location.hostname + ':8100'
 
@@ -22,10 +21,62 @@ export default function Settings({desk}: {desk: Desk}) {
   return <div className="view settings-view">
     <header className="view-head"><div><h1>Settings</h1><p className="lede">Check that everything is working, and choose what happens by itself.</p></div></header>
     <div className="split">
-      <div className="col"><Working desk={desk}/><Safe><Speed/></Safe><Urgent desk={desk}/></div>
-      <div className="col">{connected ? <MessageSwitches/> : <Guides/>}<Screens connected={connected}/>{!connected && <Closures/>}</div>
+      <div className="col"><Working desk={desk}/><Urgent desk={desk}/><PublicAnswers/></div>
+      <div className="col"><Safe>{connected ? <MessageSwitches/> : <Guides/>}</Safe><Screens connected={connected}/>{!connected && <Closures/>}</div>
     </div>
   </div>
+}
+
+type ProviderStatus = {
+  configured: boolean, enabled: boolean, requested?: boolean, model?: string, policy?: string,
+  available?: boolean, mock?: boolean, can_disable?: boolean, live_validated?: boolean,
+  attempts?: number, breaker?: string, shared?: {
+    breaker: string, requests?: number, failed?: number, validated?: number, timeouts?: number,
+    rate_limits?: number, remaining_micro_usd?: number, reserved_micro_usd?: number,
+    last_live_answer?: string, reservation_ms_p50_p95_p99?: number[],
+    usage?: {known_tokens?: number, active: number, expired: number}[]}
+}
+
+function PublicAnswers() {
+  const runtime = usePoll<{groq?: ProviderStatus, model: string}>('/api/staff/runtime', 15000)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const g = runtime.data?.groq
+  const s = g?.shared
+  const pause = async () => {
+    if (busy || !window.confirm('Stop optional Groq answers for every desk? Local reception stays available. An administrator will need to restore Groq.')) return
+    setBusy(true)
+    try {
+      await act('/api/staff/runtime/groq/disable', {})
+      setMessage('Stop recorded. Local reception remains available.')
+      runtime.refresh()
+    } catch { setMessage('Could not verify the stop. Contact the administrator.') }
+    finally { setBusy(false) }
+  }
+  const state = runtime.error || !g ? 'Unknown' : !g.enabled ? (s?.breaker === 'disabled' ? 'Paused' : 'Off')
+    : g.mock ? 'Simulation' : !g.available ? 'Unavailable' : !g.live_validated ? 'Unverified' : 'Previously validated'
+  const rows = s?.usage ?? []
+  return <Panel title="Public answers">
+    <ul className="settings-list">
+      <Row title="Local reception">{runtime.error ? 'Status unavailable' : runtime.data?.model ?? 'Checking…'}</Row>
+      <Row title="Groq" state={['', state]}>
+        {runtime.error ? 'Could not refresh provider information.' : g?.configured
+          ? `${g.model} · ${g.policy ?? 'check configuration'}` : g?.requested ? 'Activation incomplete.' : 'Optional external wording is off.'}
+      </Row>
+      {g?.configured && !runtime.error && <>
+        <Row title="Shared control">{s?.breaker ?? 'Unknown'} · Local circuit {g.breaker ?? 'unknown'} · {g.attempts ?? 0} attempts on this server</Row>
+        {s?.requests !== undefined && <>
+          <Row title="Usage across servers">{s.requests} reserved · {s.validated} answers validated · {s.failed} failed · {s.timeouts} timed out · {s.rate_limits} rate limited</Row>
+          <Row title="Budget in USD">Allocated {((s.reserved_micro_usd ?? 0)/1e6).toFixed(6)} · Remaining {((s.remaining_micro_usd ?? 0)/1e6).toFixed(6)} · {rows.reduce((n,r)=>n+(r.known_tokens ?? 0),0)} reported tokens</Row>
+          <Row title="Reservations">{rows.reduce((n,r)=>n+r.active,0)} active · {rows.reduce((n,r)=>n+r.expired,0)} expired
+            {s.reservation_ms_p50_p95_p99 && ' · Median / 95th / 99th percentile ' + s.reservation_ms_p50_p95_p99.join(' / ') + ' ms'}</Row>
+          <Row title="Last validated live answer">{s.last_live_answer ? new Date(s.last_live_answer).toLocaleString() : 'None recorded'}</Row>
+        </>}
+        {g.enabled && g.can_disable && <Row title="Stop external answers" action={<button className="btn" disabled={busy} onClick={pause}>{busy ? 'Stopping…' : 'Pause Groq'}</button>}>Applies to every server on this database.</Row>}
+      </>}
+    </ul>
+    {message && <p role="status">{message}</p>}
+  </Panel>
 }
 
 function Row({title, children, state, action}: {title: string, children?: React.ReactNode, state?: ['live' | 'wait' | 'alert' | '', string], action?: React.ReactNode}) {
@@ -54,19 +105,6 @@ function Working({desk}: {desk: Desk}) {
       {o?.localLogin && <Row title="Sign-in" state={['wait', 'No passwords']}>This is a demo. Anyone who can open this page can sign in.</Row>}
     </ul>
     <p className="muted hint">Working means the service answers. Make a test call to be sure you can hear and be heard.</p>
-  </Panel>
-}
-
-// How long callers wait, and which step they are waiting for.
-function Speed() {
-  const {data, error} = usePoll<AllTimes>('/api/staff/times', 60000)
-  const total = data?.turns.total, staff = data?.staff
-  return <Panel title="How long callers wait">
-    {error ? <p className="notice warn" role="status"><Icon name="refresh"/>{error}</p> : !data ? <p className="muted" role="status">Loading…</p> : <>
-      {total ? <><p>On average an answer starts <b>{secs(total.average)}</b> after the caller stops speaking. Nine out of ten start within <b>{secs(total.slow)}</b>.</p>
-        <StepList times={data.turns}/></> : <p className="muted">No spoken answers have been timed yet. Make a test call to see this.</p>}
-      {staff?.pickup && <p>When a caller needs a person, staff usually pick up in <b>{secs(staff.pickup.usual * 1000)}</b>{staff.connect && <> and are on the line <b>{secs(staff.connect.usual * 1000)}</b> later</>}.</p>}
-      <p className="muted hint">From the last {data.days} days{total ? ', ' + total.n + (total.n === 1 ? ' answer' : ' answers') : ''}.</p></>}
   </Panel>
 }
 

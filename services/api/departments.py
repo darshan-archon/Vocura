@@ -61,7 +61,7 @@ def suggestions(db, groups, summary):
         if summary["unanswered"]:
             found.append({"tone": "act", "text": f"{summary['unanswered']} question{'s' if summary['unanswered'] != 1 else ''} today had no answer in the hospital guide.",
                           "why": "Add the answers to the guide.", "go": "calls"})
-        missed = [i for i in calls.history(db, limit=400) if "call back" in i["flags"]]
+        missed = [i for i in calls.history(db, limit=400, summed=False) if "call back" in i["flags"]]
         if missed:
             found.append({"tone": "act", "text": f"{len(missed)} caller{'s' if len(missed) != 1 else ''} hung up waiting for staff.",
                           "why": "Call them back.", "go": "calls"})
@@ -78,8 +78,9 @@ def brief(db, doctor, day=None):
         AND his_appointment=ANY(%s)""", (appointments,))} if appointments else set()
     recent = {}
     if patients:
-        for call, patient, opened in db.execute("""SELECT id::text, his_patient, opened_at FROM calls
-                WHERE his_patient=ANY(%s) AND opened_at>now()-interval '30 days' ORDER BY opened_at DESC""", (patients,)):
+        for call, patient, opened in db.execute("""SELECT c.id::text, p.patient, c.opened_at FROM calls c
+                CROSS JOIN LATERAL (SELECT c.his_patient AS patient UNION SELECT b.his_patient FROM bookings b WHERE b.call_id=c.id) p
+                WHERE p.patient=ANY(%s) AND c.opened_at>now()-interval '30 days' ORDER BY c.opened_at DESC""", (patients,)):
             recent.setdefault(patient, []).append({"call": call, "at": opened.isoformat()})
     counts = {"total": len(data["patients"]), "new": 0, "followUp": 0, "hindi": 0, "labs": 0, "missedBefore": 0, "owed": 0}
     for visit in data["patients"]:

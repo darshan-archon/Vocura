@@ -1,0 +1,41 @@
+{
+  "system": "Windows",
+  "arch": "AMD64",
+  "cpu": "AMD64 Family 26 Model 96 Stepping 0, AuthenticAMD",
+  "logical": 16,
+  "free_disk": 605187493888,
+  "Processor": {
+    "Name": "AMD Ryzen AI 7 350 w/ Radeon 860M              ",
+    "NumberOfCores": 8,
+    "NumberOfLogicalProcessors": 16
+  },
+  "OperatingSystem": {
+    "TotalVisibleMemorySize": 32675512,
+    "FreePhysicalMemory": 5030496
+  },
+  "VideoController": {
+    "Name": "AMD Radeon(TM) 860M Graphics",
+    "AdapterRAM": 536870912,
+    "DriverVersion": "32.0.22076.10003"
+  },
+  "docker_cpus_bytes": "16 16326184960",
+  "version": "0.40.25",
+  "ps": [
+    {
+      "name": "qwen2.5:3b",
+      "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+      "size": 2168371280,
+      "size_vram": 0,
+      "context_length": 4096
+    }
+  ],
+  "tags": [
+    {
+      "name": "qwen2.5:3b",
+      "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+      "size": 1929912432,
+      "size_vram": null,
+      "context_length": null
+    }
+  ]
+}

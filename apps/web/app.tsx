@@ -28,5 +28,12 @@ function App() {
   const page = Object.hasOwn(STAFF_PAGES, path) ? STAFF_PAGES[path] : null
   return page ? <Suspense fallback={<div className="boot" role="status"><Brand/>Opening desk…</div>}><Staff page={page}/></Suspense> : path === '/' ? <Patient/> : <NotFound/>
 }
+import './styles/mobile.css'
+import './styles/account.css'
+if ('serviceWorker' in navigator && window.isSecureContext)
+  void navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>console.warn('Push unavailable'))
+navigator.serviceWorker?.addEventListener('message', event => {
+  if(location.pathname==='/staff' && event.data?.type==='vocura-desk')location.hash='live'
+})
 applyTextSize(savedTextSize())
 createRoot(document.getElementById('root')!).render(<App/>)

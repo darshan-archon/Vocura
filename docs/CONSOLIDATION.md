@@ -1,5 +1,7 @@
 # Consolidation record
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Branch `integrate/pro-iron-consolidation` brings the evidence-driven ideas of the PRO-IRON prototype (reference commit `42c9afc`, read-only, a different architecture) into the Vocura target (base `a1bbc81`) without changing the target's stack or module layout: Python and FastAPI in `services/api`, PostgreSQL through psycopg, React and TypeScript in `apps/web`, LiveKit with a Sarvam voice worker, optional Twilio bridge. No second backend, no competing state machine, no migration runner. Schema changes are additive and idempotent blocks in `schema.sql`, re-run on every API start. Patient verification, booking authorisation, tool execution and safety precedence stay server-side. Results quoted here were produced on the consolidated branch (see [evaluation](EVALUATION.md#current-results)); the two baselines below are historical and are not comparable.
 
 ## Migration table

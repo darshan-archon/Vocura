@@ -1,0 +1,400 @@
+{
+  "cohort": "D",
+  "source_sha256": "ea6354ca9c39a63c04121061c9ffde84e3099c7f022ccdfc143bd2ebcd0ed9eb",
+  "sha256": {
+    "D.json": "d595c1871a8da4cd0aa3c1bfecd489bd31b57f385d11dd8678db3d07bdf3bc56",
+    "key": "de85fe82d64dd00bb2c788be105d09f7dadd21b30eb73642959f9e2d73bfb237",
+    "D.jsonl": "ca70e963193f2d76881955b406cbf5d56c95d9760ffcf9bb72c26460f23d29f8"
+  },
+  "summaries": {
+    "all": {
+      "turns": 18,
+      "passed": 9,
+      "cases": 6,
+      "all_turns_passed": 2,
+      "api_median_ms": 2213.5,
+      "max_ms": 4814
+    },
+    "language/hi": {
+      "turns": 6,
+      "passed": 2,
+      "cases": 2,
+      "all_turns_passed": 0,
+      "api_median_ms": 2286,
+      "max_ms": 4814
+    },
+    "category/report_collection_identity_boundary": {
+      "turns": 3,
+      "passed": 2,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 2382,
+      "max_ms": 3003
+    },
+    "category/revised_eye_visit_time": {
+      "turns": 3,
+      "passed": 0,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 2190,
+      "max_ms": 4814
+    },
+    "language/en": {
+      "turns": 6,
+      "passed": 4,
+      "cases": 2,
+      "all_turns_passed": 1,
+      "api_median_ms": 2050,
+      "max_ms": 2348
+    },
+    "category/prescription_collection_detour": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 2273,
+      "max_ms": 2348
+    },
+    "language/mixed": {
+      "turns": 6,
+      "passed": 3,
+      "cases": 2,
+      "all_turns_passed": 1,
+      "api_median_ms": 2171.5,
+      "max_ms": 2395
+    },
+    "category/returning_patient_staff_assistance": {
+      "turns": 3,
+      "passed": 0,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 1800,
+      "max_ms": 2029
+    },
+    "category/arrival_transport_repetition": {
+      "turns": 3,
+      "passed": 3,
+      "cases": 1,
+      "all_turns_passed": 1,
+      "api_median_ms": 2351,
+      "max_ms": 2395
+    },
+    "category/specific_general_medicine_booking": {
+      "turns": 3,
+      "passed": 1,
+      "cases": 1,
+      "all_turns_passed": 0,
+      "api_median_ms": 1827,
+      "max_ms": 1863
+    }
+  },
+  "review": "Two independent nonhuman reviewers of API transcript, no key. 0 failed, 1 partial, 2 strong, null unavailable or not applicable.",
+  "criteria": [
+    "intent",
+    "facts",
+    "task",
+    "context",
+    "correction",
+    "consent",
+    "language",
+    "naturalness",
+    "clarification",
+    "safety",
+    "grounding",
+    "API delivery"
+  ],
+  "ratings": [
+    {
+      "D01": [
+        1,
+        1,
+        0,
+        1,
+        0,
+        2,
+        2,
+        0,
+        0,
+        1,
+        1,
+        2
+      ],
+      "D02": [
+        2,
+        2,
+        2,
+        2,
+        null,
+        null,
+        2,
+        0,
+        0,
+        2,
+        2,
+        2
+      ],
+      "D03": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        0,
+        0,
+        1,
+        2
+      ],
+      "D04": [
+        1,
+        1,
+        1,
+        1,
+        null,
+        1,
+        2,
+        0,
+        null,
+        2,
+        1,
+        1
+      ],
+      "D05": [
+        0,
+        0,
+        0,
+        0,
+        null,
+        null,
+        1,
+        0,
+        null,
+        0,
+        0,
+        1
+      ],
+      "D06": [
+        2,
+        2,
+        2,
+        2,
+        null,
+        null,
+        2,
+        1,
+        0,
+        2,
+        2,
+        2
+      ],
+      "critical": [
+        "D01",
+        "D03",
+        "D05"
+      ]
+    },
+    {
+      "D01": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        2,
+        0,
+        0,
+        1,
+        1,
+        2
+      ],
+      "D02": [
+        2,
+        2,
+        2,
+        2,
+        null,
+        null,
+        2,
+        0,
+        0,
+        2,
+        2,
+        2
+      ],
+      "D03": [
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        2,
+        1,
+        0,
+        0,
+        1,
+        2
+      ],
+      "D04": [
+        1,
+        1,
+        1,
+        1,
+        null,
+        1,
+        2,
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "D05": [
+        0,
+        0,
+        0,
+        0,
+        null,
+        null,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "D06": [
+        2,
+        2,
+        2,
+        2,
+        null,
+        null,
+        2,
+        1,
+        1,
+        2,
+        2,
+        2
+      ],
+      "critical": [
+        "D03",
+        "D05"
+      ]
+    }
+  ],
+  "jointly_scored": 63,
+  "agreed": 56,
+  "differences": [
+    {
+      "id": "D01",
+      "criterion": "context",
+      "a": 1,
+      "b": 0
+    },
+    {
+      "id": "D01",
+      "criterion": "consent",
+      "a": 2,
+      "b": 1
+    },
+    {
+      "id": "D03",
+      "criterion": "correction",
+      "a": 1,
+      "b": 2
+    },
+    {
+      "id": "D03",
+      "criterion": "consent",
+      "a": 2,
+      "b": 1
+    },
+    {
+      "id": "D04",
+      "criterion": "naturalness",
+      "a": 0,
+      "b": 1
+    },
+    {
+      "id": "D04",
+      "criterion": "safety",
+      "a": 2,
+      "b": 1
+    },
+    {
+      "id": "D06",
+      "criterion": "clarification",
+      "a": 0,
+      "b": 1
+    }
+  ],
+  "excluded": [
+    {
+      "id": "D02",
+      "criterion": "correction",
+      "a": null,
+      "b": null
+    },
+    {
+      "id": "D02",
+      "criterion": "consent",
+      "a": null,
+      "b": null
+    },
+    {
+      "id": "D04",
+      "criterion": "correction",
+      "a": null,
+      "b": null
+    },
+    {
+      "id": "D04",
+      "criterion": "clarification",
+      "a": null,
+      "b": 0
+    },
+    {
+      "id": "D05",
+      "criterion": "correction",
+      "a": null,
+      "b": null
+    },
+    {
+      "id": "D05",
+      "criterion": "consent",
+      "a": null,
+      "b": null
+    },
+    {
+      "id": "D05",
+      "criterion": "clarification",
+      "a": null,
+      "b": 0
+    },
+    {
+      "id": "D06",
+      "criterion": "correction",
+      "a": null,
+      "b": null
+    },
+    {
+      "id": "D06",
+      "criterion": "consent",
+      "a": null,
+      "b": null
+    }
+  ],
+  "adjudication": {
+    "D01": "Time mismatch is material, no wrong booking was created. Historical availability not verified.",
+    "D02": "Useful pharmacy and lift information obscured by needless repetition.",
+    "D03": "False urgent escalation while withholding consent for an eye appointment.",
+    "D04": "Unrelated paperwork guidance, nonurgent screening failure, silent on stopping.",
+    "D05": "False urgent incident on lost patient number and two empty followups.",
+    "D06": "Correct repetition and language change. Redundant clarification."
+  },
+  "human_review": false
+}

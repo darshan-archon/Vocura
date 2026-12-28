@@ -1,5 +1,7 @@
 # Reception workflow and direct conversations
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 ## Claim and handoff
 
 Charan's branch covers the patient and staff screens in `apps/web`, API conversation and supervision handling in `services/api`, the greeting and voice checks in `services/voice`, browser journeys and release checks under `tests`, and these evaluation notes. Existing endpoints, storage and service roles remain in use. No new model, schema migration or API key is required.

@@ -12,9 +12,10 @@ from difflib import SequenceMatcher
 from typing import Literal
 from uuid import UUID, uuid4
 
+import limits
 import psycopg
 import registry_mail
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, field_validator
 
@@ -148,16 +149,18 @@ def public(row):
     state=row["state"]
     if state=="verified":
         return {"state":"verified","patient":row["patient_no"]}
+    # Lookup never reveals whether there is a candidate prior to contact verification, not even by a code running out.
+    # Nor by what staff decided: only a lookup that matched somebody is ever put in front of them.
+    if row["mode"]=="lookup" and (state!="closed" or row["reviewed_by"]):
+        # Wrong codes close a lookup under review on the caller's screen only; staff still see it.
+        return {"state":"closed" if state=="review" and row["failures"]>=5 else "waiting"}
     if state=="code" and not row["current_code"]:
         return {"state":"closed"}
-    # Lookup never reveals whether there is a candidate prior to contact verification.
-    if row["mode"]=="lookup" and state not in ("closed",):
-        return {"state":"waiting"}
     return {"state":{"code":"waiting","unknown":"waiting"}.get(state,state)}
 
 
 @router.post("/api/registry/requests/{ref}/start")
-def start(ref: UUID, data: Start, x_registry_token: str = Header(max_length=128)):
+def start(ref: UUID, data: Start, request: Request, x_registry_token: str = Header(max_length=128)):
     if not TOKEN.fullmatch(x_registry_token) or (data.mode=="register" and not data.email):
         raise HTTPException(422,"A valid session and registration email are required")
     key=name_key(data.full_name)
@@ -165,6 +168,10 @@ def start(ref: UUID, data: Start, x_registry_token: str = Header(max_length=128)
         lock_registry(db)
         if db.execute("SELECT 1 FROM registry_requests WHERE id=%s",(ref,)).fetchone():
             return public(get_request(db,ref,x_registry_token))
+        address=limits.client_address(request)
+        if address and not limits.hit(db,limits.digest("registry",address),
+                limits.setting("REGISTRY_STARTS_PER_ADDRESS","30"),600):
+            raise HTTPException(429,"Please try again later or contact reception")
         count=db.execute("""SELECT count(*) AS total,count(*) FILTER (WHERE
             (name_key=%s AND birth_date=%s) OR email=nullif(%s,'') OR supplied_number=%s) AS same
             FROM registry_requests WHERE created_at>now()-interval '10 minutes'""",
@@ -173,8 +180,7 @@ def start(ref: UUID, data: Start, x_registry_token: str = Header(max_length=128)
             raise HTTPException(429,"Please try again later or contact reception")
         if data.call:
             current=db.execute("""UPDATE calls SET registry_mode=%s,offered=NULL WHERE id=%s
-                AND close_digest=%s AND registry_patient IS NULL AND closed_at IS NULL
-                AND opened_at>now()-interval '15 minutes' RETURNING id""",
+                AND close_digest=%s AND registry_patient IS NULL AND call_live(calls) RETURNING id""",
                 (data.mode,data.call,hashed(data.call_secret))).fetchone()
             if not current:
                 raise HTTPException(409,"Start a new call for another patient")
@@ -189,10 +195,11 @@ def start(ref: UUID, data: Start, x_registry_token: str = Header(max_length=128)
                     and data.patient_number in (None,match["patient_no"])):
                 issue(db,ref,match["email"],match["patient_no"])
                 return {"state":"waiting"}
-        if matches:
-            db.execute("UPDATE registry_requests SET state='review' WHERE id=%s",(ref,))
-        elif data.mode=="register":
+        # A registration always gets a code first, match or not; verify() sends it to review once the address is proven.
+        if data.mode=="register":
             issue(db,ref,data.email)
+        elif matches:
+            db.execute("UPDATE registry_requests SET state='review' WHERE id=%s",(ref,))
         return public(get_request(db,ref,x_registry_token))
 
 
@@ -217,8 +224,8 @@ def verify(ref: UUID, data: Code, x_registry_token: str = Header(max_length=128)
         if row["state"]!="code" or not row["current_code"] or not hmac.compare_digest(
                 row["code_hash"] or "",code_hash(ref,data.code)):
             db.execute("""UPDATE registry_requests SET failures=failures+1,
-                state=CASE WHEN failures>=4 THEN 'closed' ELSE state END
-                WHERE id=%s AND state IN ('code','unknown')""",(ref,))
+                state=CASE WHEN failures>=4 AND state<>'review' THEN 'closed' ELSE state END
+                WHERE id=%s AND state IN ('code','unknown','review')""",(ref,))
             return {"state":"invalid"}
         patient=row["patient_no"]
         if patient is None:
@@ -250,8 +257,8 @@ def link_call(db, ref, token, call_id, secret):
     row=get_request(db,ref,token)
     if row["state"]!="verified" or row["call_id"] not in (None,call_id):
         raise HTTPException(409,"Verify this session before connecting it to one call")
-    call=db.execute("""SELECT registry_patient FROM calls WHERE id=%s AND close_digest=%s
-        AND closed_at IS NULL AND opened_at>now()-interval '15 minutes' FOR UPDATE""",
+    call=db.execute("""SELECT registry_patient FROM calls c WHERE id=%s AND close_digest=%s
+        AND call_live(c) FOR UPDATE""",
         (call_id,hashed(secret))).fetchone()
     if not call:
         raise HTTPException(404,"Call unavailable")

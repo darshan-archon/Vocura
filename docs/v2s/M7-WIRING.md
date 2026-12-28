@@ -3,7 +3,8 @@
 Everything else is in the code. The design is in `M7-DESIGN.md`.
 
 ## Tapped times and suggestions (`services/voice/worker.py`)
-**Not tested.** The page offers taps only while the agent participant has the attribute
+**Connected since the 4.0 branch was joined** (see `docs/MERGE-2.0-PLUS.md`): the worker listens first and then announces `vocura.ask`. The two steps below
+describe what it does. The page offers taps only while the agent participant has the attribute
 `vocura.ask` = `1`. Do both steps in one change, so that the page never offers a tap that nobody hears:
 
 1. Register a `data_received` listener that accepts only topic `vocura.ask` from the patient's own identity, limits the

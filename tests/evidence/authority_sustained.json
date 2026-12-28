@@ -1,0 +1,7274 @@
+[
+  {
+    "dispatches": 7,
+    "model_calls": [
+      {
+        "ms": 913,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 834,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 849,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 881,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 403,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 367,
+        "tokens": 2,
+        "prompt_tokens": 852,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 956,
+        "tokens": 13,
+        "prompt_tokens": 662,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5650,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 2788,
+        "urgent": false,
+        "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Is there anything else you'd like to know?",
+        "text": "Please tell me how do I reach the pharmacy?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 1759,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 56
+          },
+          {
+            "ms": 853,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1815
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2668
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2674
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2687
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 2698
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 2708
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 2710
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 2710
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 2710
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 2713
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 2713
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2698
+          }
+        ],
+        "spent": {
+          "model": 2618,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3639,
+        "urgent": false,
+        "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+        "text": "Please tell me where is the canteen?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 49,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 49
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 70
+          },
+          {
+            "ms": 2590,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 76
+          },
+          {
+            "ms": 886,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2665
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3551
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3557
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3570
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3581
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3592
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 3595
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 3595
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 3595
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 3598
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 3598
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3581
+          }
+        ],
+        "spent": {
+          "model": 3475,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4075,
+        "urgent": false,
+        "reply": "One companion may come with each patient. Children must come with a parent or guardian.",
+        "text": "Please tell me can I bring my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 32
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 56
+          },
+          {
+            "ms": 917,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 56
+          },
+          {
+            "ms": 10,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 974
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 984
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1000
+          },
+          {
+            "ms": 2540,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 1017
+          },
+          {
+            "ms": 408,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3557
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3965
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3971
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3984
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4002
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4019
+          },
+          {
+            "ms": 21,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4002
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4036
+          }
+        ],
+        "spent": {
+          "model": 3874,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5417,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby. Is there anything else you'd like to know?",
+        "text": "Please tell me where do visitors park?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 7,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 31
+          },
+          {
+            "ms": 917,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 57
+          },
+          {
+            "ms": 840,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 974
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1815
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1822
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1836
+          },
+          {
+            "ms": 2120,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 1844
+          },
+          {
+            "ms": 371,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3965
+          },
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4336
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4340
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4351
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4362
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4372
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4374
+          },
+          {
+            "ms": 959,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 4374
+          },
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 5334
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5339
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 5352
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 5367
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 5378
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 5379
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 5380
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 5381
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 5381
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 5381
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 5383
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 5383
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5366
+          }
+        ],
+        "spent": {
+          "model": 5217,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 100,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 954,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 849,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 836,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 970,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 341,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 888,
+        "tokens": 12,
+        "prompt_tokens": 663,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5162,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1093,
+        "urgent": false,
+        "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+        "text": "Please tell me when does the outpatient clinic open?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 32
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 54
+          },
+          {
+            "ms": 958,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 54
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1012
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1018
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1036
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1048
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1057
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1059
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1059
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1059
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1062
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1062
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1048
+          }
+        ],
+        "spent": {
+          "model": 959,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3740,
+        "urgent": false,
+        "reply": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference.",
+        "text": "Please tell me where is check in?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 55,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 55
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 71
+          },
+          {
+            "ms": 2624,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 80
+          },
+          {
+            "ms": 974,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2704
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3678
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3684
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3698
+          }
+        ],
+        "spent": {
+          "model": 3599,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5039,
+        "urgent": false,
+        "reply": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary. Is there anything else you'd like to know?",
+        "text": "Please tell me what ID should I carry?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 3,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 31
+          },
+          {
+            "ms": 958,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 51
+          },
+          {
+            "ms": 853,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1009
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1862
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1869
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1888
+          },
+          {
+            "ms": 1780,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 1899
+          },
+          {
+            "ms": 346,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3679
+          },
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4024
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4029
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4040
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4053
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4064
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4067
+          },
+          {
+            "ms": 891,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 4067
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4958
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4965
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4978
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4990
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 5001
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 5002
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 5002
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 5003
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 5003
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 5003
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 5006
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 5006
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4990
+          }
+        ],
+        "spent": {
+          "model": 4827,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2796,
+        "urgent": false,
+        "reply": "The hospital has General Medicine and Ophthalmology. Which one would you like?",
+        "text": "Please tell me which departments are available?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 35
+          },
+          {
+            "ms": 1810,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 56
+          },
+          {
+            "ms": 841,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1866
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2707
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2715
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2733
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 2747
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 2759
+          },
+          {
+            "ms": 0,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 2761
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 2762
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 2762
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2747
+          }
+        ],
+        "spent": {
+          "model": 2651,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 88,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 28
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 920,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 747,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 932,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 874,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 397,
+        "tokens": 2,
+        "prompt_tokens": 852,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 348,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 4468,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4051,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby. Is there anything else you'd like to know?",
+        "text": "Can you explain where do visitors park?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 22
+          },
+          {
+            "ms": 924,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 33
+          },
+          {
+            "ms": 751,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 957
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1708
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1715
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1733
+          },
+          {
+            "ms": 1783,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 1741
+          },
+          {
+            "ms": 401,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3524
+          },
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3925
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3930
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3941
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3954
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3964
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 3967
+          },
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3967
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3971
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3982
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3996
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4007
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 4009
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4010
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 4010
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 4010
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 4014
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 4014
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3996
+          }
+        ],
+        "spent": {
+          "model": 3859,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3621,
+        "urgent": false,
+        "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Is there anything else you'd like to know?",
+        "text": "Can you explain how do I reach the pharmacy?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 36,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 36
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 2591,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 53
+          },
+          {
+            "ms": 878,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2644
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3523
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3529
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3544
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3559
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3574
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 3578
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 3578
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 3578
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 3581
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 3581
+          },
+          {
+            "ms": 23,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3558
+          }
+        ],
+        "spent": {
+          "model": 3470,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4367,
+        "urgent": false,
+        "reply": "One companion may come with each patient. Children must come with a parent or guardian.",
+        "text": "Can you explain can I bring my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 6,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 26
+          },
+          {
+            "ms": 1671,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 39
+          },
+          {
+            "ms": 936,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1710
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2646
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2652
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2670
+          },
+          {
+            "ms": 1246,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2681
+          },
+          {
+            "ms": 351,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3927
+          },
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4278
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4283
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4295
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4311
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4326
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4310
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4334
+          }
+        ],
+        "spent": {
+          "model": 4205,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1042,
+        "urgent": false,
+        "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+        "text": "Can you explain where is the canteen?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 22
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 35
+          },
+          {
+            "ms": 925,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 35
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 960
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 967
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 981
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 995
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1007
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1009
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1009
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1009
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1011
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1011
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 995
+          }
+        ],
+        "spent": {
+          "model": 925,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 68,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 3,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 28
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 937,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 941,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 874,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 828,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 333,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 886,
+        "tokens": 12,
+        "prompt_tokens": 663,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5115,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1992,
+        "urgent": false,
+        "reply": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference.",
+        "text": "Can you explain where is check in?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 3,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 26
+          },
+          {
+            "ms": 940,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 43
+          },
+          {
+            "ms": 945,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 983
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1928
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1936
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1953
+          }
+        ],
+        "spent": {
+          "model": 1885,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4991,
+        "urgent": false,
+        "reply": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary. Is there anything else you'd like to know?",
+        "text": "Can you explain what ID should I carry?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6
+          },
+          {
+            "ms": 6,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 32
+          },
+          {
+            "ms": 1883,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 49
+          },
+          {
+            "ms": 878,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1932
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2810
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2816
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2835
+          },
+          {
+            "ms": 798,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2845
+          },
+          {
+            "ms": 337,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3643
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3980
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3987
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4001
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4013
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4022
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4025
+          },
+          {
+            "ms": 890,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 4025
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4915
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4920
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4937
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4949
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4958
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 4959
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 4959
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4960
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 4960
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 4960
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 4963
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 4963
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4949
+          }
+        ],
+        "spent": {
+          "model": 4787,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3729,
+        "urgent": false,
+        "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+        "text": "Can you explain when does the outpatient clinic open?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 47,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 61
+          },
+          {
+            "ms": 2737,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 70
+          },
+          {
+            "ms": 832,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2807
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3639
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3645
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3663
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3679
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3690
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 3692
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 3692
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 3692
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 3694
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 3694
+          },
+          {
+            "ms": 16,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3678
+          }
+        ],
+        "spent": {
+          "model": 3569,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1062,
+        "urgent": false,
+        "reply": "The hospital has General Medicine and Ophthalmology. Which one would you like?",
+        "text": "Can you explain which departments are available?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 941,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 46
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 987
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 993
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1010
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1021
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1032
+          },
+          {
+            "ms": 0,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1033
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1034
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1034
+          },
+          {
+            "ms": 13,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1020
+          }
+        ],
+        "spent": {
+          "model": 941,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 86,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 35
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 7,
+    "model_calls": [
+      {
+        "ms": 976,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 845,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 872,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 862,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 342,
+        "tokens": 2,
+        "prompt_tokens": 854,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 325,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 942,
+        "tokens": 13,
+        "prompt_tokens": 663,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5464,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 5356,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby. Is there anything else you'd like to know?",
+        "text": "Could you tell me where do visitors park?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 33
+          },
+          {
+            "ms": 1826,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 43
+          },
+          {
+            "ms": 877,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1868
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2745
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2751
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2770
+          },
+          {
+            "ms": 1180,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2780
+          },
+          {
+            "ms": 330,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3960
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4290
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4297
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4308
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4318
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4329
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4331
+          },
+          {
+            "ms": 946,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 4331
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 5278
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5284
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 5298
+          },
+          {
+            "ms": 8,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 5308
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 5316
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 5318
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 5318
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 5318
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 5318
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 5318
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 5321
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 5321
+          },
+          {
+            "ms": 13,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5308
+          }
+        ],
+        "spent": {
+          "model": 5159,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1112,
+        "urgent": false,
+        "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Is there anything else you'd like to know?",
+        "text": "Could you tell me how do I reach the pharmacy?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 24
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 39
+          },
+          {
+            "ms": 980,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 39
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1019
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1026
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1044
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1055
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1065
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1067
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1067
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1067
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1070
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1070
+          },
+          {
+            "ms": 16,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1054
+          }
+        ],
+        "spent": {
+          "model": 981,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3697,
+        "urgent": false,
+        "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+        "text": "Could you tell me where is the canteen?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 42,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 42
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 57
+          },
+          {
+            "ms": 2679,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 65
+          },
+          {
+            "ms": 866,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2744
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3611
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3618
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3635
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3646
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3657
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 3659
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 3659
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 3659
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 3661
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 3662
+          },
+          {
+            "ms": 16,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3646
+          }
+        ],
+        "spent": {
+          "model": 3546,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4069,
+        "urgent": false,
+        "reply": "One companion may come with each patient. Children must come with a parent or guardian.",
+        "text": "Could you tell me can I bring my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 979,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 45
+          },
+          {
+            "ms": 849,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1024
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1873
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1879
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1898
+          },
+          {
+            "ms": 1708,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 1910
+          },
+          {
+            "ms": 347,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3617
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3965
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3972
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3988
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4004
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4018
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4003
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4027
+          }
+        ],
+        "spent": {
+          "model": 3884,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 74,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 28
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 933,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 852,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 875,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 916,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 359,
+        "tokens": 2,
+        "prompt_tokens": 854,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 947,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5212,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 1073,
+        "urgent": false,
+        "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+        "text": "Could you tell me when does the outpatient clinic open?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 33
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 47
+          },
+          {
+            "ms": 937,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 47
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 984
+          },
+          {
+            "ms": 5,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 990
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1010
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1020
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1030
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1033
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1033
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1033
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1036
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1036
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1020
+          }
+        ],
+        "spent": {
+          "model": 937,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5087,
+        "urgent": false,
+        "reply": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary. Is there anything else you'd like to know?",
+        "text": "Could you tell me what ID should I carry?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 7,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 33
+          },
+          {
+            "ms": 1789,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 51
+          },
+          {
+            "ms": 880,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1840
+          },
+          {
+            "ms": 9,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2720
+          },
+          {
+            "ms": 6,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2729
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2759
+          },
+          {
+            "ms": 866,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2777
+          },
+          {
+            "ms": 363,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3643
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4007
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4013
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4028
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4042
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4052
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4055
+          },
+          {
+            "ms": 951,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 4055
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 5005
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5012
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 5030
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 5042
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 5052
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 5053
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 5053
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 5054
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 5054
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 5054
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 5057
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 5057
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5042
+          }
+        ],
+        "spent": {
+          "model": 4849,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1918,
+        "urgent": false,
+        "reply": "The hospital has General Medicine and Ophthalmology. Which one would you like?",
+        "text": "Could you tell me which departments are available?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 35
+          },
+          {
+            "ms": 934,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 51
+          },
+          {
+            "ms": 856,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 985
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1841
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1848
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1863
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1874
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1885
+          },
+          {
+            "ms": 0,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1887
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1887
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1887
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1873
+          }
+        ],
+        "spent": {
+          "model": 1790,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3709,
+        "urgent": false,
+        "reply": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference.",
+        "text": "Could you tell me where is check in?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 51,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 51
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 66
+          },
+          {
+            "ms": 2644,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 75
+          },
+          {
+            "ms": 923,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2719
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3642
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3648
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3668
+          }
+        ],
+        "spent": {
+          "model": 3567,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 86,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 36
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 7,
+    "model_calls": [
+      {
+        "ms": 893,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 864,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 906,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 819,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 389,
+        "tokens": 2,
+        "prompt_tokens": 854,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 343,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 971,
+        "tokens": 13,
+        "prompt_tokens": 663,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5518,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4029,
+        "urgent": false,
+        "reply": "One companion may come with each patient. Children must come with a parent or guardian.",
+        "text": "I want to know can I bring my daughter?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 34
+          },
+          {
+            "ms": 1763,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 910,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1809
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2720
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2726
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2745
+          },
+          {
+            "ms": 788,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2755
+          },
+          {
+            "ms": 393,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3543
+          },
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3937
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3942
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3953
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3968
+          },
+          {
+            "ms": 3,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3982
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3968
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 3992
+          }
+        ],
+        "spent": {
+          "model": 3855,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5404,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby. Is there anything else you'd like to know?",
+        "text": "I want to know where do visitors park?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 45,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 45
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 61
+          },
+          {
+            "ms": 2648,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 68
+          },
+          {
+            "ms": 823,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2716
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3539
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3545
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3555
+          },
+          {
+            "ms": 370,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 3563
+          },
+          {
+            "ms": 347,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3933
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4280
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4287
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4303
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4319
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4333
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4336
+          },
+          {
+            "ms": 975,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 4336
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 5311
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5318
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 5336
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 5351
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 5363
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 5364
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 5364
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 5365
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 5365
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 5365
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 5367
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 5367
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5350
+          }
+        ],
+        "spent": {
+          "model": 5163,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1024,
+        "urgent": false,
+        "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Is there anything else you'd like to know?",
+        "text": "I want to know how do I reach the pharmacy?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 25
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 39
+          },
+          {
+            "ms": 897,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 39
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 936
+          },
+          {
+            "ms": 6,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 943
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 960
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 971
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 983
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 985
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 985
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 985
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 987
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 987
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 970
+          }
+        ],
+        "spent": {
+          "model": 897,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1887,
+        "urgent": false,
+        "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+        "text": "I want to know where is the canteen?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 26
+          },
+          {
+            "ms": 896,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 42
+          },
+          {
+            "ms": 868,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 938
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1806
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1813
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1826
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1837
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1849
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1851
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1851
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1851
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1854
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1854
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1837
+          }
+        ],
+        "spent": {
+          "model": 1764,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 75,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 6,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 836,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 829,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 848,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 976,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 385,
+        "tokens": 2,
+        "prompt_tokens": 854,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 921,
+        "tokens": 12,
+        "prompt_tokens": 664,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5099,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4980,
+        "urgent": false,
+        "reply": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary. Is there anything else you'd like to know?",
+        "text": "I want to know what ID should I carry?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 26
+          },
+          {
+            "ms": 837,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 42
+          },
+          {
+            "ms": 833,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 880
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1712
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1720
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1737
+          },
+          {
+            "ms": 1801,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 1745
+          },
+          {
+            "ms": 389,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3546
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3935
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3941
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3959
+          },
+          {
+            "ms": 8,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3970
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3978
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 3980
+          },
+          {
+            "ms": 925,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 3980
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4905
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4911
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4929
+          },
+          {
+            "ms": 7,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4941
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4948
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 4949
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 4949
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4950
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 4950
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 4950
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 4953
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 4953
+          },
+          {
+            "ms": 13,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4941
+          }
+        ],
+        "spent": {
+          "model": 4786,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2662,
+        "urgent": false,
+        "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+        "text": "I want to know when does the outpatient clinic open?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 29
+          },
+          {
+            "ms": 1669,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 43
+          },
+          {
+            "ms": 852,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1712
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2564
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2571
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2592
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 2605
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 2617
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 2620
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 2620
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 2620
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 2623
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 2623
+          },
+          {
+            "ms": 18,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2605
+          }
+        ],
+        "spent": {
+          "model": 2521,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 935,
+        "urgent": false,
+        "reply": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference.",
+        "text": "I want to know where is check in?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 27
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 40
+          },
+          {
+            "ms": 840,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 40
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 879
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 886
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 900
+          }
+        ],
+        "spent": {
+          "model": 840,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 3631,
+        "urgent": false,
+        "reply": "The hospital has General Medicine and Ophthalmology. Which one would you like?",
+        "text": "I want to know which departments are available?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 44,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 44
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 59
+          },
+          {
+            "ms": 2499,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 65
+          },
+          {
+            "ms": 980,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2564
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3544
+          },
+          {
+            "ms": 6,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3552
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3569
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3583
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3595
+          },
+          {
+            "ms": 0,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 3597
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 3597
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 3597
+          },
+          {
+            "ms": 16,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3581
+          }
+        ],
+        "spent": {
+          "model": 3479,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 75,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 27
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 960,
+        "tokens": 12,
+        "prompt_tokens": 661,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 904,
+        "tokens": 12,
+        "prompt_tokens": 661,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 897,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 866,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 391,
+        "tokens": 2,
+        "prompt_tokens": 854,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 336,
+        "tokens": 2,
+        "prompt_tokens": 855,
+        "limit": 2,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 4608,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4204,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby. I may have missed part of what you said. Could you say the rest again?",
+        "text": "I'd like to check where do visitors park?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 30
+          },
+          {
+            "ms": 1870,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 42
+          },
+          {
+            "ms": 901,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1912
+          },
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2814
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2819
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2831
+          },
+          {
+            "ms": 845,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2839
+          },
+          {
+            "ms": 395,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3684
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4080
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4087
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4098
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4109
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4120
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 4122
+          },
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4122
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4126
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4137
+          },
+          {
+            "ms": 11,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4152
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4163
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 4164
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4165
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 4165
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 4165
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 4169
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 4169
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4152
+          }
+        ],
+        "spent": {
+          "model": 4012,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4513,
+        "urgent": false,
+        "reply": "One companion may come with each patient. Children must come with a parent or guardian.",
+        "text": "I'd like to check can I bring my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 43,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 43
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 56
+          },
+          {
+            "ms": 2750,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 62
+          },
+          {
+            "ms": 870,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2812
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3682
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3690
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3709
+          },
+          {
+            "ms": 356,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 3722
+          },
+          {
+            "ms": 341,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4078
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4419
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4426
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4445
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4462
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4475
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4462
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4482
+          }
+        ],
+        "spent": {
+          "model": 4317,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1992,
+        "urgent": false,
+        "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Is there anything else you'd like to know?",
+        "text": "I'd like to check how do I reach the pharmacy?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 28
+          },
+          {
+            "ms": 963,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 39
+          },
+          {
+            "ms": 908,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1002
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1911
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1917
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1931
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1946
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1956
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1959
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1959
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1959
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1962
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1962
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1945
+          }
+        ],
+        "spent": {
+          "model": 1872,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1104,
+        "urgent": false,
+        "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+        "text": "I'd like to check where is the canteen?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 25
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 38
+          },
+          {
+            "ms": 965,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 38
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1003
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1011
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1027
+          },
+          {
+            "ms": 19,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1042
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1061
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1064
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1064
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1064
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1067
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1067
+          },
+          {
+            "ms": 27,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1040
+          }
+        ],
+        "spent": {
+          "model": 965,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 68,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 26
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 949,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 902,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 875,
+        "tokens": 12,
+        "prompt_tokens": 661,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 872,
+        "tokens": 12,
+        "prompt_tokens": 660,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 309,
+        "tokens": 2,
+        "prompt_tokens": 855,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 964,
+        "tokens": 12,
+        "prompt_tokens": 665,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 5220,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 2868,
+        "urgent": false,
+        "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+        "text": "I'd like to check when does the outpatient clinic open?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 3,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 32
+          },
+          {
+            "ms": 1857,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 879,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1902
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2782
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2788
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2803
+          },
+          {
+            "ms": 8,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 2812
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 2821
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 2823
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 2823
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 2823
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 2826
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 2826
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2812
+          }
+        ],
+        "spent": {
+          "model": 2736,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1960,
+        "urgent": false,
+        "reply": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference.",
+        "text": "I'd like to check where is check in?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 30
+          },
+          {
+            "ms": 951,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 51
+          },
+          {
+            "ms": 906,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1002
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1908
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1915
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1929
+          }
+        ],
+        "spent": {
+          "model": 1857,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 5109,
+        "urgent": false,
+        "reply": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary. Is there anything else you'd like to know?",
+        "text": "I'd like to check what ID should I carry?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 46,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 59
+          },
+          {
+            "ms": 2718,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 64
+          },
+          {
+            "ms": 875,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2782
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3657
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3663
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3683
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 3695
+          },
+          {
+            "ms": 313,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3695
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4008
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4014
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4030
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4042
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4051
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 4053
+          },
+          {
+            "ms": 968,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 4053
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 5021
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5027
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 5045
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 5063
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 5072
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 5074
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 5074
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 5074
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 5074
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 5074
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 5077
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 5077
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 5062
+          }
+        ],
+        "spent": {
+          "model": 4874,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1078,
+        "urgent": false,
+        "reply": "The hospital has General Medicine and Ophthalmology. Which one would you like?",
+        "text": "I'd like to check which departments are available?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 9,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 27
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 954,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 46
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1000
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1006
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1025
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1039
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1048
+          },
+          {
+            "ms": 0,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1049
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1050
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1050
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1038
+          }
+        ],
+        "spent": {
+          "model": 954,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 76,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 26
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 920,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 858,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 939,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 1127,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 477,
+        "tokens": 2,
+        "prompt_tokens": 852,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 396,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 4983,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4516,
+        "urgent": false,
+        "reply": "Visitor parking is outside the main lobby. Is there anything else you'd like to know?",
+        "text": "Do you know where do visitors park?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 30
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 43
+          },
+          {
+            "ms": 924,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 43
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 968
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 974
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 993
+          },
+          {
+            "ms": 2901,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 1005
+          },
+          {
+            "ms": 481,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3906
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4387
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4393
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4405
+          },
+          {
+            "ms": 8,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4416
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4424
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "busy",
+            "offset_ms": 4426
+          },
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4426
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4429
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4441
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4455
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4470
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "failed",
+            "offset_ms": 4472
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4473
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 4473
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 4473
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 4476
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 4476
+          },
+          {
+            "ms": 21,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4455
+          }
+        ],
+        "spent": {
+          "model": 4306,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4026,
+        "urgent": false,
+        "reply": "The canteen is on the ground floor of Block C and is open from 7 a.m. to 9 p.m. Is there anything else you'd like to know?",
+        "text": "Do you know where is the canteen?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 46,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 46
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 60
+          },
+          {
+            "ms": 2704,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 67
+          },
+          {
+            "ms": 1131,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2772
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3903
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3909
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3924
+          },
+          {
+            "ms": 17,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3956
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3973
+          },
+          {
+            "ms": 3,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 3976
+          },
+          {
+            "ms": 3,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 3976
+          },
+          {
+            "ms": 4,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 3976
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 3980
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 3980
+          },
+          {
+            "ms": 26,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 3955
+          }
+        ],
+        "spent": {
+          "model": 3836,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1902,
+        "urgent": false,
+        "reply": "The hospital pharmacy is on the ground floor beside the billing counter and is open from 8 a.m. to 10 p.m. Is there anything else you'd like to know?",
+        "text": "Do you know how do I reach the pharmacy?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 3,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3
+          },
+          {
+            "ms": 5,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 27
+          },
+          {
+            "ms": 920,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 45
+          },
+          {
+            "ms": 862,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 965
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1828
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1834
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1847
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 1856
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1866
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 1868
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 1868
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1868
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1870
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1870
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 1856
+          }
+        ],
+        "spent": {
+          "model": 1782,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 4871,
+        "urgent": false,
+        "reply": "One companion may come with each patient. Children must come with a parent or guardian.",
+        "text": "Do you know can I bring my daughter?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 37
+          },
+          {
+            "ms": 1782,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 49
+          },
+          {
+            "ms": 943,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1831
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2774
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2781
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2796
+          },
+          {
+            "ms": 1579,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 2808
+          },
+          {
+            "ms": 400,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 4387
+          },
+          {
+            "ms": 7,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4788
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4794
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4807
+          },
+          {
+            "ms": 13,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4820
+          },
+          {
+            "ms": 2,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4833
+          },
+          {
+            "ms": 16,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4820
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4840
+          }
+        ],
+        "spent": {
+          "model": 4704,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 76,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 32
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  },
+  {
+    "dispatches": 6,
+    "model_calls": [
+      {
+        "ms": 914,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 753,
+        "tokens": 12,
+        "prompt_tokens": 657,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 897,
+        "tokens": 12,
+        "prompt_tokens": 659,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 872,
+        "tokens": 12,
+        "prompt_tokens": 658,
+        "limit": 96,
+        "failed": false
+      },
+      {
+        "ms": 308,
+        "tokens": 2,
+        "prompt_tokens": 853,
+        "limit": 2,
+        "failed": false
+      },
+      {
+        "ms": 921,
+        "tokens": 12,
+        "prompt_tokens": 663,
+        "limit": 120,
+        "failed": false
+      }
+    ],
+    "stage": 5,
+    "ledger": null,
+    "phase_ms": 4999,
+    "rows": [
+      {
+        "status": 200,
+        "ms": 4881,
+        "urgent": false,
+        "reply": "Bring a photo ID and your appointment confirmation. If you were referred, also bring your referral letter. For a follow-up visit, also bring your previous visit summary. Is there anything else you'd like to know?",
+        "text": "Do you know what ID should I carry?",
+        "interrupted": true,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 42,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 42
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 54
+          },
+          {
+            "ms": 2554,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 60
+          },
+          {
+            "ms": 876,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 2615
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3491
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3497
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3515
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 3523
+          },
+          {
+            "ms": 312,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 3523
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 3835
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 3841
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 3857
+          },
+          {
+            "ms": 8,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 3866
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 3874
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 3876
+          },
+          {
+            "ms": 925,
+            "name": "inference",
+            "status": "ok",
+            "priority": 2,
+            "offset_ms": 3876
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 4801
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4807
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 4825
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 4837
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 4845
+          },
+          {
+            "ms": 0,
+            "name": "plan.model",
+            "status": "ok",
+            "offset_ms": 4846
+          },
+          {
+            "ms": 0,
+            "name": "plan.validate",
+            "status": "ok",
+            "offset_ms": 4847
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 4847
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 4847
+          },
+          {
+            "ms": 3,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 4847
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 4850
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 4850
+          },
+          {
+            "ms": 14,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 4837
+          }
+        ],
+        "spent": {
+          "model": 4668,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 2703,
+        "urgent": false,
+        "reply": "Outpatient clinics run Monday to Saturday from 9:30 a.m. to 1 p.m., and some clinics also have evening sessions from 4 to 6 p.m. Outpatient clinics are closed on Sunday. Is there anything else you'd like to know?",
+        "text": "Do you know when does the outpatient clinic open?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 6
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 30
+          },
+          {
+            "ms": 1671,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 45
+          },
+          {
+            "ms": 902,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 1716
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 2618
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 2624
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 2643
+          },
+          {
+            "ms": 10,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 2654
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 2664
+          },
+          {
+            "ms": 2,
+            "name": "public_read",
+            "status": "ok",
+            "offset_ms": 2666
+          },
+          {
+            "ms": 2,
+            "name": "retrieve.public",
+            "status": "ok",
+            "offset_ms": 2666
+          },
+          {
+            "ms": 2,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 2666
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 2668
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 2668
+          },
+          {
+            "ms": 15,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 2653
+          }
+        ],
+        "spent": {
+          "model": 2573,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1034,
+        "urgent": false,
+        "reply": "The hospital has General Medicine and Ophthalmology. Which one would you like?",
+        "text": "Do you know which departments are available?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 2,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 3,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 25
+          },
+          {
+            "ms": 0,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 38
+          },
+          {
+            "ms": 918,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 39
+          },
+          {
+            "ms": 6,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 957
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 963
+          },
+          {
+            "ms": 1,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 981
+          },
+          {
+            "ms": 9,
+            "name": "orchestrator.context",
+            "status": "ok",
+            "offset_ms": 991
+          },
+          {
+            "ms": 1,
+            "name": "plan.words",
+            "status": "ok",
+            "offset_ms": 1000
+          },
+          {
+            "ms": 0,
+            "name": "execute",
+            "status": "ok",
+            "offset_ms": 1002
+          },
+          {
+            "ms": 0,
+            "name": "coverage",
+            "status": "ok",
+            "offset_ms": 1003
+          },
+          {
+            "ms": 0,
+            "name": "compose",
+            "status": "ok",
+            "offset_ms": 1003
+          },
+          {
+            "ms": 12,
+            "name": "orchestrator",
+            "status": "ok",
+            "offset_ms": 991
+          }
+        ],
+        "spent": {
+          "model": 919,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 1789,
+        "urgent": false,
+        "reply": "On the day of your visit, check in at the outpatient reception desk in the main lobby and give your appointment reference.",
+        "text": "Do you know where is check in?",
+        "interrupted": false,
+        "screen": "other",
+        "error": null,
+        "spans": [
+          {
+            "ms": 4,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 4
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 31
+          },
+          {
+            "ms": 914,
+            "name": "model_queue",
+            "status": "ok",
+            "offset_ms": 43
+          },
+          {
+            "ms": 757,
+            "name": "inference",
+            "status": "ok",
+            "priority": 0,
+            "offset_ms": 957
+          },
+          {
+            "ms": 8,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 1714
+          },
+          {
+            "ms": 4,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 1722
+          },
+          {
+            "ms": 2,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 1739
+          }
+        ],
+        "spent": {
+          "model": 1671,
+          "hospital": 0
+        },
+        "scripted_urgent": false,
+        "handoff": null
+      },
+      {
+        "status": 200,
+        "ms": 75,
+        "urgent": true,
+        "reply": "I hear that you need urgent help. I have requested a staff member. Please stay on the call. If it is an emergency, call 112.",
+        "text": "My father is unconscious",
+        "interrupted": false,
+        "screen": null,
+        "error": null,
+        "spans": [
+          {
+            "ms": 5,
+            "name": "db_admission",
+            "status": "ok",
+            "offset_ms": 0
+          },
+          {
+            "ms": 3,
+            "name": "call_lock",
+            "status": "ok",
+            "offset_ms": 5
+          },
+          {
+            "ms": 4,
+            "name": "resolve",
+            "status": "ok",
+            "offset_ms": 28
+          }
+        ],
+        "spent": {
+          "model": 0,
+          "hospital": 0
+        },
+        "scripted_urgent": true,
+        "handoff": "Urgency or distress"
+      }
+    ]
+  }
+]

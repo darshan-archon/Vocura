@@ -7,3 +7,6 @@ services:
       - "127.0.0.1:7880:7880"
       - "127.0.0.1:7881:7881"
       - "127.0.0.1:7882:7882/udp"
+  api:
+    environment:
+      DEV_NO_PASSWORD: "1"   # local demo only: staff screens open without a password

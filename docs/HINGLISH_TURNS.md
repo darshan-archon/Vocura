@@ -1,5 +1,7 @@
 # Quiet Hinglish turns
 
+> **Historical record.** Written during development; its numbers, models and branch names belong to that time. For today's results see [EVIDENCE.md](EVIDENCE.md).
+
 Charan's branch. Local language routing, administrative requests, service tests, offline replay and linked room checks. No change to the database schema, billing, external interfaces, voice models or cloud settings.
 
 ## What was heard

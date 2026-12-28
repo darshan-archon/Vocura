@@ -22,10 +22,16 @@ TABLES = "call_runtime, reception_events, shadow_checks, call_memory, conversati
 DOB = "2 april 1985"
 
 
+NOT_WIRED = ("The event engine (reception/) is not connected to main.py in this version: the unified engine answers calls "
+             "(docs/MERGE-2.0-PLUS.md). These tests run again once main.EVENT_DESK exists.")
+
+
 class EventCase(ConnectedCase):
     natural = False
 
     def setUp(self):
+        if not hasattr(main, "EVENT_DESK"):
+            self.skipTest(NOT_WIRED)
         super().setUp()
         self.db.execute("TRUNCATE " + TABLES)
         self.enterContext(patch.multiple(orchestrator, ENGINE="event", NATURAL=self.natural))
