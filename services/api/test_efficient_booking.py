@@ -54,6 +54,35 @@ class EfficientBooking(ConnectedCase):
         self.enterContext(patch.dict(os.environ, VOCURA_CONVERSATION_ENGINE="unified"))
         self.tomorrow = datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=1)
 
+    def test_guest_hears_matching_public_time_before_identity_without_reserving_it(self):
+        self.new_call(patient=False)
+        reply = self.turn("Book an appointment with Dr Rao tomorrow at 10:30 AM")
+        self.assertRegex(reply, r"Dr Anil Rao in General Medicine .*tomorrow at 10:30 AM.*mobile")
+        self.assertNotIn("Shall I book", reply)
+        self.assertIsNone(self.offered())
+        self.assertFalse(self.db.execute("SELECT 1 FROM slot_holds WHERE call_id=%s", (self.call,)).fetchone())
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+        self.turn("Yes")
+        self.assertIsNone(self.offered())
+
+    def test_preview_respects_another_callers_hold_and_stale_schedule(self):
+        self.new_call()
+        self.turn("Book an appointment with Dr Rao tomorrow morning")
+        self.assertEqual(self.offered()[1].strftime("%H:%M"), "09:30")
+        self.new_call(patient=False)
+        reply = self.turn("Book an appointment with Dr Rao tomorrow morning")
+        self.assertIn("tomorrow at 10:00 AM", reply)
+        with patch("public_schedule.current", return_value=False):
+            self.assertEqual(public_schedule.booking_preview(self.db, self.call, "en-IN"), "")
+
+    def test_guest_preview_is_localized_in_hindi(self):
+        self.new_call("hi-IN", patient=False)
+        reply = self.turn("मुझे कल सुबह 10:30 बजे डॉ अनिल राव से मिलना है")
+        self.assertIn("अनिल राव", reply)
+        self.assertIn("10:30", reply)
+        self.assertNotIn("पुष्टि नहीं हो सकी", reply)
+        self.assertIsNone(self.offered())
+
     def test_direct_request_offers_a_time_without_an_extra_doctor_menu(self):
         self.new_call()
         reply = self.turn("Book an eye appointment tomorrow morning")

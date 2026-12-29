@@ -32,7 +32,9 @@ class PhoneCall(Base):
 
     def read_back(self):
         self.asked_for_number()
-        self.assertEqual(self.turn(NUMBER), READ_BACK)
+        # A number assembled from separate turns still needs a read-back.
+        self.assertIn("last 5 digits", self.turn(NUMBER[:5]))
+        self.assertEqual(self.turn(NUMBER[5:]), READ_BACK)
 
     def test_a_yes_over_the_number_hears_the_whole_number_again(self):
         for text in ("जी।", "yes", "Right."):

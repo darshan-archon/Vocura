@@ -123,6 +123,31 @@ def openings(db, clinic, day, period, limit=1):
     return [slot for slot in slots if slot.time() >= spoken_time.FROM_EVENING][:limit]
 
 
+def booking_preview(db, call, language):
+    """Read the first matching opening while asking for identity. Never hold it or prompt for consent."""
+    row = db.execute("""SELECT k.id,k.clinician,k.department,c.preferred_date,c.period,c.wanted_time
+        FROM calls c JOIN clinics k ON k.id=c.clinic JOIN hospital_sessions h ON h.call_id=c.id
+        WHERE c.id=%s AND c.doctor_choice IN ('named','any') AND k.active AND k.source='hospital'
+        AND h.purpose='book' AND h.stage IN ('phone','dob','new_dob','name','code')
+        AND c.his_patient IS NULL AND h.patient IS NULL AND h.edit_patient IS NULL AND h.other_than IS NULL
+        AND NOT c.identity_disputed AND NOT c.paused AND c.offered IS NULL AND c.next_visit IS NULL""",
+        (call,)).fetchone()
+    if not row or not current(db):
+        return ""
+    clinic, doctor, department, day, period, requested = row
+    want = spoken_time.read_note(requested)
+    free = waitlist.to_offer(db, call, clinic, day, period, limit=400 if want else 1)
+    slots = spoken_time.near(free, want, 1)
+    if not slots:
+        return ""
+    first = slots[0]
+    line = spoken_time.missed(first, want) + f"{doctor} in {department} is free on {spoken(first)}."
+    if language == "en-IN":
+        import voice
+        line = voice.plain(line)
+    return line + " "
+
+
 def describe(db, rows, day, period, directory=False):
     if not current(db):
         return clarify(STALE)

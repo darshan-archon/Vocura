@@ -222,7 +222,7 @@ def answer(db,turn,choice,language):
     if req.action=="greet":
         dialogue_state.aside(mode="public",author="backend")
         dialogue_state.record(public_greeting=True,scope="public_only")
-        return say("Hello! How can I help you?", "नमस्ते! मैं आपकी कैसे मदद करूँ?")
+        return say("How can I help you today?", "मैं आपकी कैसे मदद करूँ?")
     if req.action=="preference":
         return preference(db,turn.call_id,req,hi)
     if req.action=="recap":

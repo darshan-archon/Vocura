@@ -182,7 +182,8 @@ Born {born}, mobile ending in {digits}. | जन्म तारीख {born}, �
 Is that correct? | क्या यह सही है?
 Which detail should I change? | कौन सी जानकारी बदलूँ?
 The appointment you selected is no longer available. | चुना हुआ अपॉइंटमेंट अब उपलब्ध नहीं है।
-What's your patient ID? If you don't have it, say so. | आपकी मरीज़ आईडी क्या है? अगर याद नहीं है तो बता दें।
+Could I have your patient ID or registered mobile number? | अपनी मरीज़ आईडी या रजिस्टर्ड मोबाइल नंबर बताइए।
+Is that your patient ID? For a mobile number, say the last 3 digits. | क्या यह आपकी मरीज़ आईडी है? मोबाइल नंबर के लिए आखिरी तीन अंक बताइए।
 Please reopen the appointment from your account. | कृपया अपने खाते से अपॉइंटमेंट दोबारा खोलें।
 You can say it one digit at a time. | आप एक-एक अंक करके बोल सकते हैं।
 You can say it slowly, one digit at a time. | आप इसे धीरे-धीरे, एक-एक अंक करके बोल सकते हैं।

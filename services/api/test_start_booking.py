@@ -24,7 +24,8 @@ class StartBooking(ConnectedCase):
     def test_the_day_they_ask_for_is_kept(self):
         self.new_call(patient=False)
         reply = self.say("My eyes have been blurry since Monday, can I see someone tomorrow morning?")
-        self.assertIn("I can book you with Ophthalmology. What mobile number", reply)
+        self.assertRegex(reply, r"Ophthalmology .*tomorrow at .* AM.*patient ID or registered mobile number")
+        self.assertIsNone(self.offered())
         tomorrow = datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=1)
         self.assertEqual(self.preference(), ("Ophthalmology", tomorrow, "morning"))
 

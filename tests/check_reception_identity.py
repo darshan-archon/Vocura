@@ -1,9 +1,11 @@
 """Offline cross-service regression. Run from the repo with both Python dependency sets and local test Postgres.
 Use the API test environment (PGHOST=127.0.0.1, PGPORT, PGUSER, PGPASSWORD). No real external providers.
+Optional REPLAY_MOBILE and REPLAY_BIRTHDAY override the synthetic transcript data locally.
 """
 import os
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -26,7 +28,7 @@ def exercise(client, db, hospital):
             return reply.json()["reply"]
         return call, say
 
-    def code():
+    def code(patient):
         body = hospital.execute("""SELECT body FROM messages WHERE patient_id=%s AND kind='verification'
             ORDER BY id DESC LIMIT 1""", (patient,)).fetchone()[0]
         return re.search(r"\d{6}", body)[0]
@@ -39,7 +41,7 @@ def exercise(client, db, hospital):
     login = client.post("/api/account/phone", json={"phone": "9876528031", "date_of_birth": "1998-05-14"})
     login.raise_for_status()
     headers = {"Authorization": "Bearer " + login.json()["token"]}
-    answer = client.post("/api/account/record/code", json={"code": code()}, headers=headers)
+    answer = client.post("/api/account/record/code", json={"code": code(patient)}, headers=headers)
     assert answer.json()["state"] == "linked"
     _, say = start(headers=headers)
     assert "Dr Neha Shah" in say("Book a visit with Dr Neha Shah")
@@ -52,10 +54,73 @@ def exercise(client, db, hospital):
     call, say = start()
     assert "code" in say("My patient ID is " + mrn + ", book Dr Anil Rao")
     assert db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0] is None
-    say(code())
+    say(code(patient))
     assert db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0] == patient
     assert not db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (call,)).fetchone()
     print("PASS registration, phone login, linked booking, two hospital receipts and patient ID verification")
+
+    request = "Book appointment for skin allergy."
+
+    def dermatology_time(reply):
+        assert "Dr Meera Kapoor" in reply and "Dermatology" in reply
+        clock = re.search(r"\b(\d{1,2}:\d\d [AP]M)\b", reply)
+        assert clock, "Expected an available appointment time"
+        return datetime.strptime(clock[1], "%I:%M %p").time()
+
+    def replay(phone, birthday, *, old_yes=False, by_id=False, demo=False):
+        born = datetime.strptime(re.sub(r"(?<=\d)(?:st|nd|rd|th)\b", "", birthday), "%d %B, %Y").date()
+        who, number = hospital.execute("""INSERT INTO patients(mrn,full_name,date_of_birth,phone)
+            VALUES (nextval('mrn_numbers')::text,'Demo Patient',%s,%s) RETURNING id,mrn""", (born, phone)).fetchone()
+        call, say = start()
+        if old_yes:
+            greeting = say("Hello.")
+            assert "help" in greeting.lower() and "hello" not in greeting.lower()
+        preview = say(request)
+        available = dermatology_time(preview)
+        assert "patient id" in preview.lower() and "mobile" in preview.lower()
+        assert "Demo" not in preview
+        if by_id:
+            challenge = say(number)
+            assert db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0] is None
+            if demo:
+                assert "mobile" in challenge.lower()
+                offer = say(phone)
+            else:
+                assert "code" in challenge.lower()
+                otp = code(who)
+                offer = say(otp)
+        else:
+            lookup = say(phone + ".")
+            assert "birth" in lookup.lower() and "is that right" not in lookup.lower()
+            assert "Demo" not in lookup
+            assert db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0] is None
+            # Replay the obsolete number-confirmation turn. It cannot verify identity or book a visit.
+            if old_yes:
+                say("Yes.")
+                assert db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0] is None
+            offer = say(birthday + ".")
+        assert dermatology_time(offer) == available
+        assert db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0] == who
+        transcript = " ".join(row[0] for row in db.execute("SELECT said FROM turns WHERE call_id=%s", (call,)))
+        assert phone not in transcript and birthday not in transcript
+        if by_id:
+            assert number not in transcript and (demo or otp not in transcript)
+        assert not hospital.execute("SELECT 1 FROM appointments WHERE patient_id=%s", (who,)).fetchone()
+        assert not db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (call,)).fetchone()
+        assert "confirmed" in say("Yes.").lower()
+        receipts = hospital.execute("""SELECT a.id,s.starts FROM appointments a JOIN slots s ON s.id=a.slot_id
+            JOIN doctors d ON d.id=s.doctor_id WHERE a.patient_id=%s AND d.code='kapoor'""", (who,)).fetchall()
+        assert len(receipts) == 1 and receipts[0][1].time() == available
+        assert receipts == db.execute("SELECT his_appointment,starts FROM bookings WHERE call_id=%s AND his_patient=%s",
+                                      (call, who)).fetchall()
+
+    replay(os.getenv("REPLAY_MOBILE", "9444433333"), os.getenv("REPLAY_BIRTHDAY", "18th April, 1999"), old_yes=True)
+    replay("9444433334", "3rd May, 1990")
+    replay("9444433335", "9th June, 1987", by_id=True)
+    with patch.dict(os.environ, VOCURA_ENV="development", DEV_NO_PASSWORD="1", VOCURA_DEMO_NO_SMS="1",
+                    HOSPITAL_API_URL="http://hospital:8100"):
+        replay("9444433336", "20th May, 1986", by_id=True, demo=True)
+    print("PASS skin-allergy transcript, shorter mobile fallback, patient ID with code and demo ID with mobile")
 
 
 def main():
@@ -66,7 +131,8 @@ def main():
     sys.path[:0] = [os.getcwd(), str(root / "services" / "hospital"), str(root / "contracts" / "v2")]
     from run_tests import SETTINGS
     # Keep only OS and local database connection settings. Never inherit live integrations.
-    keep = {"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "SYSTEMROOT", "PATH", "TEMP", "TMP", "HOME", "USERPROFILE"}
+    keep = {"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "SYSTEMROOT", "PATH", "TEMP", "TMP", "HOME", "USERPROFILE",
+            "REPLAY_MOBILE", "REPLAY_BIRTHDAY"}
     env = {k: v for k, v in os.environ.items() if k.upper() in keep}
     ident, key = uuid4().hex, uuid4().hex
     hdb, adb = "test_hospital_" + ident, "test_reception_" + ident

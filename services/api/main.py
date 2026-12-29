@@ -2005,14 +2005,18 @@ def direct_response(db, call, raw, offered, *, previous="", current_question=Fal
                 return "I need the number before I can check it. " + hospital_desk.ASK_FIRST_HALF
             if conversation.FIELD_START.fullmatch(raw) or conversation.REVISION.fullmatch(raw):
                 return question
-            if row[0] == "confirm_phone" and (repair := conversation.CORRECT_DIGITS.fullmatch(raw)):
+            if row[0] in ("confirm_phone", "dob") and (repair := conversation.CORRECT_DIGITS.fullmatch(raw)):
                 replacement = hospital_desk.phone_piece(repair["digits"])
                 count = repair["count"]
                 n = {"two":2, "three":3, "four":4, "five":5}.get(count, int(count) if count and count.isdigit() else 10)
                 if len(replacement) == n:
-                    old = db.execute("SELECT phone FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
+                    old, marker, draft = db.execute("SELECT phone, recognition, draft_kind FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+                    if row[0] == "dob" and (row[1] != "book" or marker != "mobile" or draft):
+                        return question
                     corrected = (old or "")[:-n] + replacement
                     if len(corrected) == 10 and corrected[0] in "6789":
+                        if row[0] == "dob":
+                            return recognition.review_correction(db, call, corrected)
                         hospital_desk.save(db, call, phone=corrected, failures=0)
                         return f"I heard {hospital_desk.grouped(corrected)}. Is that right?"
             if conversation.ALREADY.fullmatch(raw):
@@ -4116,7 +4120,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         privacy_prompt = previous
         turn = call_control.begin(db, turn, fingerprint)
         if (stage and stage[0] in ("code","dob","new_dob","phone")
-                and not previous.endswith(hospital_desk.DIGIT_PROMPTS + (recognition.ASK, recognition.ASK_HI))):
+                and not previous.endswith(hospital_desk.DIGIT_PROMPTS)):
             privacy_prompt = hospital_desk.REASK[stage[0]]
         prior_meta = db.execute("""SELECT dialogue FROM turns WHERE call_id=%s
                                   ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
@@ -4157,18 +4161,26 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
                 reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
         except hospital_desk.TooManyVisits:
             reply = request_handoff(db, turn.call_id, hospital_desk.ANOTHER_VISIT)
-        if (reply and not state[1] and not state[0] and hospital_link.connected() and not other_screen
+        starting_lookup = (reply and not state[1] and not state[0] and hospital_link.connected() and not other_screen
                 and not turn.interrupted and not turn.late and not turn.language_uncertain and not check
                 and (not stage or stage[0] == "done")
-                and any(prompt in reply for prompt in (hospital_desk.ASK_PHONE, hospital_desk.ASK_PHONE_AGAIN))):
+                and any(prompt in reply for prompt in (hospital_desk.ASK_PHONE, hospital_desk.ASK_PHONE_AGAIN)))
+        if starting_lookup:
             result = registration_flow.start(db, turn, state[2], request_handoff)
             if result is not None:
                 dialogue_state.record(exact_policy=True, author="backend")
-                reply = after_identification(db, turn, state[2], result)
+                if result in (recognition.ASK, recognition.ASK_HI):
+                    # Keep answers to other questions asked in the same breath.
+                    reply = reply.replace(hospital_desk.ASK_PHONE, result).replace(hospital_desk.ASK_PHONE_AGAIN, result)
+                else:
+                    reply = after_identification(db, turn, state[2], result)
         if number and reply:
             reply = hospital_desk.use_number(db, turn.call_id, number, reply, bool(aside))
             if aside:
                 dialogue_state.record(suspended=False, mode="workflow", expects="")     # the readback is the open question
+        if (starting_lookup and reply and public_schedule.NOT_HELD not in reply
+                and (preview := public_schedule.booking_preview(db, turn.call_id, state[2]))):
+            reply = preview + re.sub(r"^I (?:can book you with|have your request for) [^.]+\. ", "", reply)
         if (not orchestrator.enabled() and state[0] and not state[1] and reply == knowledge.ABSTAIN
                 and offer_open(db, turn.call_id)):
             # A public detour must end in an explicit readback before a subsequent yes.

@@ -155,13 +155,19 @@ def transcript(text, prompt=""):
         masked = _without_ids(raw)
         if masked != raw:
             return redact(masked, prompt)
-    elif (ASK in (prompt or "") or ASK_HI in (prompt or "")) and _number(surface(text), whole=True):
-        return "(patient ID)"
+    if any(q in (prompt or "") for q in (ASK, ASK_HI, SEVEN)):
+        from hospital_desk import ASK_PHONE
+        number = _number(raw, whole=True)
+        if number and len(number) == 7:
+            return "(patient ID)"
+        # A caller may pause halfway through a mobile number. Mask even the first few digits.
+        prompt = ASK_PHONE
     return redact(text, prompt)
 
 
-ASK = "What's your patient ID? If you don't have it, say so."
-ASK_HI = "आपकी मरीज़ आईडी क्या है? अगर याद नहीं है तो बता दें।"
+ASK = "Could I have your patient ID or registered mobile number?"
+ASK_HI = "अपनी मरीज़ आईडी या रजिस्टर्ड मोबाइल नंबर बताइए।"
+SEVEN = "Is that your patient ID? For a mobile number, say the last 3 digits."
 MOBILE = "What's the patient's registered mobile number?"
 MOBILE_HI = "मरीज़ का रजिस्टर्ड मोबाइल नंबर क्या है?"
 CODE = "If the ID matches, a code will go to the registered mobile. "
@@ -262,13 +268,15 @@ def expired(db, call):
     return bool(adopted and adopted[0] == "true" and linked_patient(db, call) is None)
 
 
-def _guard(db, call):
+def _guard(db, call, partial=None):
     """Never replace an existing patient, an edit, a disputed identity or a second patient's draft."""
     return db.execute("""SELECT c.line_number,h.recognition FROM calls c JOIN hospital_sessions h ON c.id=h.call_id
         WHERE c.id=%s AND c.closed_at IS NULL AND NOT c.identity_disputed AND NOT c.paused
         AND c.his_patient IS NULL AND h.stage='phone' AND h.patient IS NULL AND h.edit_patient IS NULL
         AND h.recognition IS DISTINCT FROM 'blocked' AND h.draft_kind IS NULL
-        AND h.other_than IS NULL AND c.next_visit IS NULL AND h.phone IS NULL""", (call,)).fetchone()
+        AND h.other_than IS NULL AND c.next_visit IS NULL
+        AND (h.phone IS NULL OR (h.phone=%s AND h.recognition='ask' AND length(h.phone)=7
+        AND h.updated_at>now()-interval '60 seconds'))""", (call, partial)).fetchone()
 
 
 def _another(db, call, text):
@@ -291,7 +299,9 @@ def begin(db, call_turn, purpose, request, language, handoff):
     mrn = patient_id(raw)
     if mrn and request:
         desk.save(db, call, request=transcript(request))
-    if not mrn and desk.number_in(raw)[0]:
+    if not mrn and (mobile := desk.number_in(raw)[0]):
+        if purpose == "book" and not LABEL.search(raw):
+            return _mobile_lookup(db, call_turn, mobile, purpose, handoff)
         return None
     if not row[0] and not _another(db, call, raw):
         card = _linked(db, call)
@@ -302,10 +312,8 @@ def begin(db, call_turn, purpose, request, language, handoff):
         return _challenge(db, call_turn, purpose, language, handoff, mrn, row[0])
     if FORGOT.search(raw) and LABEL.search(raw):
         return _forgot(db, call, language, row[0], purpose, handoff)
-    if row[0] or LABEL.search(raw) or RETURNING.search(raw):
-        desk.save(db, call, recognition="ask")
-        return ASK_HI if language == "hi-IN" else ASK
-    return None
+    desk.save(db, call, recognition="ask")
+    return ASK_HI if language == "hi-IN" else ASK
 
 
 def _forgot(db, call, language, line, purpose, handoff):
@@ -316,34 +324,85 @@ def _forgot(db, call, language, line, purpose, handoff):
     return desk.look_up(db, call, line, purpose, handoff)
 
 
+def _mobile_lookup(db, turn, mobile, purpose, handoff):
+    """A complete number can go straight to the same private DOB check. It proves nothing alone."""
+    import hospital_desk as desk
+    if turn.interrupted or turn.late or turn.language_uncertain:
+        return None
+    desk.save(db, turn.call_id, recognition="mobile", phone=mobile, born_part=None, failures=0)
+    return desk.look_up(db, turn.call_id, mobile, purpose, handoff)
+
+
+def correct_mobile(db, turn, phone, language, handoff):
+    """At the DOB fallback the caller can still correct the number or supply a patient ID."""
+    import hospital_desk as desk
+    import steps
+    raw = surface(turn.text)
+    mrn = patient_id(raw)
+    mobile = desk.number_in(raw)[0] if not LABEL.search(raw) else None
+    tail = steps.fix_number(raw, phone) if steps.TAIL_COUNT.search(raw) else None
+    if not (mrn or mobile or tail) or not db.execute("""SELECT 1 FROM hospital_sessions h JOIN calls c ON c.id=h.call_id
+            WHERE h.call_id=%s AND h.recognition='mobile' AND h.stage='dob' AND h.purpose='book'
+            AND h.patient IS NULL AND h.other_than IS NULL AND h.edit_patient IS NULL AND h.draft_kind IS NULL
+            AND c.his_patient IS NULL AND NOT c.paused AND NOT c.identity_disputed AND c.next_visit IS NULL""",
+            (turn.call_id,)).fetchone():
+        return None
+    if mrn:
+        desk.save(db, turn.call_id, stage="phone", candidates=[], born=None, born_part=None, phone=None)
+        return _challenge(db, turn, "book", language, handoff, mrn, phone, typed=True)
+    if tail:
+        return review_correction(db, turn.call_id, tail)
+    return _mobile_lookup(db, turn, mobile, "book", handoff)
+
+
+def review_correction(db, call, corrected):
+    import hospital_desk as desk
+    # Retire the previous lookup before accepting replacement digits.
+    desk.save(db, call, stage="confirm_phone", phone=corrected, failures=0,
+              candidates=[], born=None, born_part=None)
+    return f"I heard {desk.grouped(corrected)}. Is that right?"
+
+
 def reply(db, call_turn, words, language, handoff, purpose, phone):
     import hospital_desk as desk
-    if phone:
+    if phone and len(phone) != 7:
         return None
     raw = surface(call_turn.text or words)
     call = call_turn.call_id
-    row = _guard(db, call)
+    row = _guard(db, call, phone)
     if not row:
         return None
     line, mode = row
+    if phone:
+        if desk.agreed(words) or LABEL.fullmatch(raw):
+            return _challenge(db, call_turn, purpose, language, handoff, phone, line)
+        if not patient_id(raw):
+            return None
     if (mode or "").startswith("mobile:"):
         if number := desk.phone_number(raw):
             return _challenge(db, call_turn, purpose, language, handoff, mode[7:], number, typed=True)
     if mrn := patient_id(raw):
         return _challenge(db, call_turn, purpose, language, handoff, mrn, line)
-    if not mode and (RETURNING.search(raw) or HAS_ID.fullmatch(raw)) and not desk.number_in(raw)[0]:
+    if mode in (None, "ask") and (RETURNING.search(raw) or HAS_ID.fullmatch(raw)) and not desk.number_in(raw)[0]:
         desk.save(db, call, recognition="ask")
         return ASK_HI if language == "hi-IN" else ASK
+    if mode in ("ask", "mobile") and purpose == "book" and not NEW.search(raw):
+        if ((mobile := desk.phone_number(words)) and not LABEL.search(raw)
+                and mobile in (desk.number_in(raw)[0], _number(raw, whole=True))):
+            return _mobile_lookup(db, call_turn, mobile, purpose, handoff)
     if mode == "ask":
         if FORGOT.search(raw) or desk.NO.fullmatch(raw):
             return _forgot(db, call, language, line, purpose, handoff)
         number = _number(raw.removesuffix(" है").removesuffix(" hai"), whole=True)
         if number and len(number) == 7:
+            if number[0] in "6789":
+                desk.save(db, call, phone=number)
+                return SEVEN
             return _challenge(db, call_turn, purpose, language, handoff, number, line)
         if desk.phone_number(raw) or NEW.search(raw):
             desk.save(db, call, recognition="mobile")
             return None
-        if LABEL.search(raw) or desk.phone_piece(raw):
+        if LABEL.search(raw):
             return _fallback(db, call, language)
     return None
 

@@ -102,7 +102,7 @@ def earliest(db, rows, day, period, want=None):
 
 # A direct request to see a department is enough to suggest a time. A question
 # about which doctor, a preference or a conflict still needs a choice.
-VISIT = re.compile(r"\b(?:book|appointment|visit|reserve|see a|see an|dikhana|milna)\b|अपॉइंटमेंट|बुक|दिखाना|मिलना")
+VISIT = re.compile(r"\b(?:book|appointment|visit|reserve|see (?:a|an|someone|somebody)|dikhana|milna)\b|अपॉइंटमेंट|बुक|दिखाना|मिलना")
 QUALIFIED = re.compile(
     r"\b(?:not|except|no|don't|dont|which|who|specific|particular|prefer|only|same|previous|last|female|male|"
     r"lady|woman|man|women|nahi|nahin|kaun|wahi|pichle|pichli)\b|नहीं|नही|पिछल|वही|महिला|पुरुष|कौन")

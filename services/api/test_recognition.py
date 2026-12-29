@@ -10,6 +10,10 @@ from test_hospital_link import ConnectedCase, SERVICE
 
 
 class Numbers(unittest.TestCase):
+    def test_private_answers_to_default_question(self):
+        for text in ("2410001", "96326", "9632678901", "nine six three two six"):
+            self.assertNotIn(text, recognition.transcript(text, "There's a slot tomorrow. " + recognition.ASK))
+
     def test_patient_ids(self):
         for text in ("My patient ID is 2410001, book tomorrow at 11", "मेरा पेशेंट आईडी २४१०००१ है",
                      "patient id two four one triple zero one", "mrn 24 10 001", "mera patient id hai 2410001"):
@@ -207,6 +211,76 @@ class Recognized(ConnectedCase):
         self.turn(self.otp())
         self.assertEqual(self.attached(), self.patient)
         self.assertIsNotNone(self.offered())
+
+    def test_guest_can_answer_with_bare_id_immediately(self):
+        self.open()
+        answer = self.turn("Book an eye appointment tomorrow")
+        self.assertIn("patient ID or registered mobile number", answer)
+        self.assertIn("code", self.turn(self.mrn))
+        self.assertIsNone(self.attached())
+        self.turn(self.otp())
+        self.assertEqual(self.attached(), self.patient)
+        self.assertIsNotNone(self.offered())
+
+    def test_visit_check_accepts_patient_id_by_default(self):
+        self.open()
+        self.assertIn("patient ID or registered mobile", self.turn("Check my appointment"))
+        self.assertIn("code", self.turn(self.mrn))
+        self.assertIsNone(self.attached())
+
+    def test_ambiguous_id_requires_clarification(self):
+        self.open()
+        self.hospital.patients[self.patient]["mrn"] = self.phone[:7]
+        self.turn("Book an eye appointment tomorrow")
+        self.assertIn("last 3 digits", self.turn(self.phone[:7]))
+        self.assertFalse(any(m["patient_id"] == self.patient for m in self.hospital.messages))
+        self.assertIn("code", self.turn("yes"))
+        self.assertIsNone(self.attached())
+        self.turn(self.otp())
+        self.assertEqual(self.attached(), self.patient)
+
+    def test_ambiguous_mobile_accepts_last_three(self):
+        self.open()
+        self.turn("Book an eye appointment tomorrow")
+        self.assertIn("last 3 digits", self.turn(self.phone[:7]))
+        self.assertIn("Is that right", self.turn(self.phone[7:]))
+        self.assertIsNone(self.attached())
+
+    def test_guest_mobile_skips_readback_but_needs_dob(self):
+        self.open()
+        self.turn("Book an eye appointment tomorrow")
+        answer = self.turn(self.phone + ".")
+        self.assertIn("date of birth", answer)
+        self.assertNotIn("Is that right", answer)
+        self.assertIsNone(self.attached())
+        self.turn("2nd April, 1985.")
+        self.assertEqual(self.attached(), self.patient)
+        self.assertIsNotNone(self.offered())
+
+    def test_volunteered_mobile_not_asked_twice(self):
+        self.open()
+        answer = self.turn("Book an eye appointment tomorrow, my mobile number is " + self.phone)
+        self.assertIn("date of birth", answer)
+        self.assertIsNone(self.attached())
+
+    def test_correct_mobile_before_dob(self):
+        self.open()
+        self.turn("Book an eye appointment tomorrow")
+        self.turn("87" + self.phone[2:])
+        answer = self.turn("Sorry my mobile number is " + self.phone)
+        self.assertIn("date of birth", answer)
+        self.assertIsNone(self.attached())
+        self.turn("2nd April, 1985.")
+        self.assertEqual(self.attached(), self.patient)
+
+    def test_patient_finds_id_after_giving_mobile(self):
+        self.open()
+        self.turn("Book an eye appointment tomorrow")
+        self.turn(self.phone)
+        self.assertIn("code", self.turn("Actually my patient ID is " + self.mrn))
+        self.assertIsNone(self.attached())
+        self.turn(self.otp())
+        self.assertEqual(self.attached(), self.patient)
 
     def test_volunteering_an_id_during_mobile_prompt(self):
         self.open()

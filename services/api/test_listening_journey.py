@@ -59,7 +59,8 @@ class WrongModel(ConnectedCase):
         self.new_call(patient=False)
         self.turn("book an appointment")
         phone = "98" + str(uuid4().int)[:8]
-        self.turn(phone)
+        self.turn(phone[:5])  # A partial number still needs readback.
+        self.turn(phone[5:])
         self.assertEqual(self.stage()[0], "confirm_phone")
         return phone
 
@@ -439,7 +440,7 @@ class WrongModel(ConnectedCase):
                     self.hospital.register(name, "1985-04-02", phone)
                 self.turn("book an appointment")
                 self.assertNotIn("asks_name", self.reply_data(phone))
-                self.assertNotIn("asks_name", self.reply_data("yes"))
+                self.assertEqual(self.stage()[0], "dob")
                 self.assertTrue(self.reply_data("2 April 1985")["asks_name"])     # two people with one date of birth
                 state = self.client.get(f"/internal/calls/{self.call}/transfer", headers=SERVICE).json()
                 self.assertTrue(state["asks_name"])
@@ -452,7 +453,7 @@ class WrongModel(ConnectedCase):
         self.new_call("hi-IN", patient=False)
         self.turn("book an appointment")
         self.turn("98" + str(uuid4().int)[:8])
-        self.turn("haan")
+        self.assertEqual(self.stage()[0], "dob")
         self.turn("new patient")
         self.assertEqual(self.stage()[0], "name")
         self.turn("Mera naam Charan Reddy hai.")
@@ -632,7 +633,7 @@ class WrongModel(ConnectedCase):
         self.listener.side_effect = httpx.ReadTimeout("slow")
         replies = [self.turn(t) for t in ("I have not registered before.", "I told you.")]
         self.assertNotEqual([asked, asked], replies)
-        self.assertIn("Is that right", self.turn("98" + str(uuid4().int)[:8]))
+        self.assertIn("date of birth", self.turn("98" + str(uuid4().int)[:8]))
 
 
 del ConnectedCase   # its own tests run in test_hospital_link

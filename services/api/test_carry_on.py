@@ -146,11 +146,11 @@ class CarryOn(ConnectedCase):
                 self.listener.side_effect = model_gate.Unavailable("off")
                 if listener:
                     self.hears(listener)
-                self.turn("98" + str(uuid4().int)[:8])
+                self.assertIn("birth", self.turn("98" + str(uuid4().int)[:8]))
                 reply = self.turn("Actually make it tomorrow afternoon")
                 self.assertIn("afternoon", reply)
                 self.assertEqual(self.wanted(), ("h-rao", "named", TOMORROW, "afternoon"))
-                self.assertEqual(self.one("SELECT stage FROM hospital_sessions WHERE call_id=%s")[0], "confirm_phone")
+                self.assertEqual(self.one("SELECT stage FROM hospital_sessions WHERE call_id=%s")[0], "dob")
 
     def test_any_doctor_means_whoever_is_free_first(self):
         self.start("Book a general medicine appointment")

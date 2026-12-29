@@ -3,7 +3,7 @@ import os
 from psycopg.types.json import Jsonb
 
 import calls
-from hospital_desk import ASK_PHONE
+import recognition
 from test_hospital_link import ConnectedCase
 
 
@@ -129,7 +129,7 @@ class CallHistoryTests(ConnectedCase):
     def test_private_answers_never_reach_the_transcript(self):
         call = self.new_call(patient=False)
         asked = self.turn("I want to book an appointment")
-        self.assertIn(ASK_PHONE.split("?")[0], asked)
+        self.assertIn(recognition.ASK, asked)
         self.turn("9 8 4 5 0 1 2 3 4 5")
         said = [line["text"] for line in self.transcript(call)["lines"] if line["who"] == "caller"]
         self.assertEqual(said[1], "••••••2345")

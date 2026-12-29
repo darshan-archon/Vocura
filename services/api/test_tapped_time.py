@@ -84,7 +84,7 @@ class TappedTime(ConnectedCase):
         times = self.progress()["times"]
         self.assertEqual(times["noted"], slot.isoformat())
         self.assertIn(slot.isoformat(), times["slots"])
-        for said in (PHONE, "yes", "2 April 1985"):
+        for said in (PHONE, "2 April 1985"):
             reply = self.turn(said)
         for _ in range(3):
             if self.offered():
@@ -102,7 +102,8 @@ class TappedTime(ConnectedCase):
 
     def test_a_number_is_still_a_number(self):
         self.begin()
-        self.assertIn("9 8 4 5 0, 1 2 3 4 5", self.turn("my number is 98450 12345"))
+        self.assertIn("date of birth", self.turn("my number is 98450 12345"))
+        self.assertEqual(self.state()[2:4], ("dob", PHONE))
 
     def test_a_question_about_a_time_is_not_a_wrong_number(self):
         self.begin()

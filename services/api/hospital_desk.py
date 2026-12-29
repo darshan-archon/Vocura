@@ -31,6 +31,7 @@ import more_visits
 import natural
 import on_behalf
 import permission
+import recognition
 import resume
 import waitlist
 from control import gate as call_control
@@ -58,7 +59,8 @@ ASK_CALL_BACK = "What mobile number should they call you on?"      # pass_on.py
 PARTIAL_PHONE = {n: f"I got {n} digits. Please say the last {10-n} digits." for n in range(3, 9)} | {
     9: "I got 9 digits. Please say the last digit."}
 WAIT_FOR_DIGITS = "Of course. Take your time."
-DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, ASK_CODE, ASK_CALL_BACK,
+DIGIT_PROMPTS = (WAIT_FOR_DIGITS, ASK_PHONE, recognition.ASK, recognition.ASK_HI, recognition.SEVEN,
+                 ASK_PHONE_AGAIN, ASK_FIRST_HALF, TYPE_PHONE, SPEAK_PHONE, NOT_TEN, ASK_DOB, ASK_DOB_AGAIN, ASK_YEAR, ASK_CODE, ASK_CALL_BACK,
                  *PARTIAL_PHONE.values())
 ASK_NAME = "What is the patient's full name?"
 ASK_WHO = "Please say the patient's first name."
@@ -754,11 +756,12 @@ REASK = {
 def reask(db, call, stage):
     """The open question again. Digits already given are kept, so only the rest of the number is asked for."""
     if stage == "phone":
-        import recognition
         row = db.execute("""SELECT length(phone),recognition FROM hospital_sessions
             WHERE call_id=%s AND stage='phone' AND updated_at>now()-interval '60 seconds'""", (call,)).fetchone()
-        if row and row[1] == "ask":
+        if row and row[1] == "ask" and not row[0]:
             return recognition.ASK
+        if row and row[1] == "ask" and row[0] == 7:
+            return recognition.SEVEN
         if row and row[0] in PARTIAL_PHONE:
             return PARTIAL_PHONE[row[0]]
     return REASK[stage]
@@ -772,7 +775,7 @@ def keep_digits(db, call, held):
 
 
 def look_up(db, call, phone, purpose, handoff):
-    """The records on a confirmed number, and the next question."""
+    """The records on a supplied number, and the next question. DOB must still match."""
     found = hospital_link.request("GET", "/patients/lookup", params={"phone": phone})["patients"]
     audit.record(db, call, "hospital.lookup", matches=len(found))
     bound = db.execute("SELECT edit_patient FROM hospital_sessions WHERE call_id=%s",(call,)).fetchone()[0]
@@ -964,7 +967,6 @@ def converse(db, call_turn, words, language, handoff, row):
         save(db, call, other_than=last["patient"])
         return more_visits.SAME_NUMBER_HINT + question
     if stage == "phone":
-        import recognition
         result = recognition.reply(db, call_turn, words, language, handoff, purpose, phone)
         if result is not None:
             return result
@@ -1114,7 +1116,6 @@ def converse(db, call_turn, words, language, handoff, row):
         return registered(db, call_turn, language, handoff, purpose, phone, name, said, words)
     if stage == "code":
         said = phone_piece(CODE_LEAD.sub("", words)) or digits(words)
-        import recognition
         valid, request, marker = db.execute("SELECT code_until>clock_timestamp(),request,recognition FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
         if patient is None:
             patient = recognition.pending(marker)

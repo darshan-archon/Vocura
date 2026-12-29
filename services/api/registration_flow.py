@@ -150,6 +150,16 @@ def continue_details(db, turn, words, language, handoff):
                 or CORRECT_YEAR.fullmatch(raw) or stage in ("new_dob", "dob") and desk.date_of_birth(words)):
             return None
         return desk.turn(db, turn, words, language, handoff)
+    if stage == "dob" and purpose == "book" and phone:
+        try:
+            return recognition.correct_mobile(db, turn, phone, language, handoff)
+        except recognition.FAILED:
+            return handoff(db, call, "Hospital records unavailable")
+    if stage == "phone" and phone and len(phone) == 7 and (desk.agreed(words) or recognition.LABEL.search(raw)):
+        try:
+            return recognition.reply(db, turn, words, language, handoff, purpose, phone)
+        except recognition.FAILED:
+            return handoff(db, call, "Hospital records unavailable")
     if stage not in ("phone", "confirm_phone") or (stage == "phone" and phone):
         return None
     if stage == "phone" and (recognition.patient_id(raw) or recognition.FORGOT.search(raw)
@@ -170,6 +180,8 @@ def continue_details(db, turn, words, language, handoff):
     if not eligible:
         return None
     new = purpose == "book" and (NEW.search(raw) or NEW.search(eligible[0] or ""))
+    if new and stage == "phone" and not (number or name or born or eligible[1]) and desk.NEW_REQUEST.fullmatch(raw):
+        return "I can help you register. " + prompt(db, call, "new", None, None, None)
     if new and (number or name or born or eligible[1]):
         return prompt(db, call, "new", number or phone or eligible[1], name, born)
     if born and (number or phone):

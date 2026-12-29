@@ -10,6 +10,7 @@ import hindi
 import hospital_desk
 import hospital_link
 import orchestrator
+import recognition
 from test_hospital_link import SERVICE, ConnectedCase
 
 # These tests run on both conversation engines. Where the two rightly say or keep something differently, the test names
@@ -130,9 +131,11 @@ class VoiceJourneyTests(ConnectedCase):
 
     def identify(self, phone, born="2 april 1985", ask="I want to book an appointment"):
         asked = self.turn_full(ask)
-        self.assertTrue(asked["reply"].endswith(hospital_desk.ASK_PHONE), asked["reply"])
+        self.assertTrue(asked["reply"].endswith((recognition.ASK, recognition.ASK_HI, hospital_desk.ASK_PHONE)), asked["reply"])
         self.assertTrue(asked["awaiting_digits"])
         heard = self.turn(say_digits(phone))
+        if heard.endswith(hospital_desk.ASK_DOB):
+            return heard
         self.assertEqual(heard, f"I heard {hospital_desk.grouped(phone)}. Is that right?")
         return self.turn("yes")
 
@@ -279,7 +282,8 @@ class VoiceJourneyTests(ConnectedCase):
     def test_action_words_cannot_acknowledge_an_identity_readback(self):
         self.new_call(patient=False)
         self.turn("book an appointment")
-        self.turn("96" + str(uuid4().int)[:8])
+        self.turn("96" + str(uuid4().int)[:3])
+        self.turn("12345")
         self.spoken("yes book it")
         self.assertEqual(hospital_desk.session(self.db,self.call)[0], "confirm_phone")
         self.assertIn("date of birth",self.turn("yes"))
@@ -297,7 +301,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertFalse(hospital_desk.readback_yes("confirm_phone", "yes that is my number but i cannot breathe"))
         self.new_call(patient=False)
         self.turn("book an appointment")
-        self.turn("96" + str(uuid4().int)[:8])
+        self.turn("96" + str(uuid4().int)[:3])
+        self.turn("12345")
         self.assertIn("date of birth", self.turn("Yes, that's my mobile number"))
         self.assertIn("full name", self.turn("new patient"))
         self.turn("My name is Meera Joshi")
@@ -314,13 +319,10 @@ class VoiceJourneyTests(ConnectedCase):
         self.turn("book an appointment")
         self.assertIn("register",self.turn("I am a new patient"))
         phone = "96" + str(uuid4().int)[:8]
-        self.assertIn("right", self.turn(phone))
-        self.assertIn("matches", self.turn(phone))
-        self.assertIn("date of birth",self.turn("yes"))
-        self.assertIn("full name",self.turn("new patient"))
-        self.assertIn("right", self.turn("My name is Mira Verma"))
-        self.assertIn("right" if UNIFIED else "matches", self.turn("My name is Mira Verma"))
-        self.assertIn("date of birth",self.turn("yes"))
+        self.assertIn("full name and date of birth", self.turn(phone))
+        self.assertIn("full name and date of birth", self.turn(phone))
+        self.assertIn("date of birth", self.turn("My name is Mira Verma"))
+        self.assertIn("date of birth", self.turn("My name is Mira Verma"))
         self.assertEqual(self.db.execute("SELECT stage, failures FROM hospital_sessions WHERE call_id=%s",
                                          (self.call,)).fetchone(), ("new_dob",0))
 
@@ -411,7 +413,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.assertIn("I am here", self.turn("Can you hear me?"))
         self.assertIn("help", self.turn("I am fine."))
-        self.assertEqual(self.turn("book an appointment"), hospital_desk.ASK_PHONE)
+        self.assertEqual(self.turn("book an appointment"), recognition.ASK)
         for text in ("Could you please repeat that?", "tomorrow please", "morning please",
                      "General Medicine", "which doctors are available", "phir se bolo", "why do you need that"):
             answer = self.turn_full(text)
@@ -427,9 +429,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(self.db.execute("""SELECT failures,his_patient,offered,period,preferred_date IS NOT NULL
             FROM hospital_sessions h JOIN calls c ON c.id=h.call_id WHERE c.id=%s""",
             (self.call,)).fetchone(), (0,None,None,"morning",True))
-        self.assertIn("Is that right", self.turn(phone))
+        self.assertIn("date of birth", self.turn(phone))
         self.assertNotIn(hospital_desk.grouped(phone), self.turn("repeat"))
-        self.assertIn("date of birth", self.turn("yes"))
         self.assertEqual(self.turn("say that again"), hospital_desk.ASK_DOB_AGAIN)
         self.assertIn("Dr Anil Rao", self.turn("2 April 1985"))
         self.assertIn("confirm to book", self.turn("Dr Anil Rao"))
@@ -989,7 +990,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
         self.new_call("hi-IN", patient=False)
         self.spoken("मुझे सिर में दर्द है कल अपॉइंटमेंट बुक करनी है")
-        self.assertIn("आखिरी 3", self.spoken("9987766")["reply"])       # kept; the number said again replaces it
+        self.assertIn("आखिरी तीन", self.spoken("9987766")["reply"])       # kept; the number said again replaces it
         self.assertIn("आखिरी 5", self.spoken("99887")["reply"])
         heard = self.spoken("76655")
         self.assertIn("क्या यह सही", heard["reply"])
@@ -1367,8 +1368,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.turn("move my appointment to friday")
         row = self.db.execute("SELECT purpose, stage, request, phone, failures FROM hospital_sessions WHERE call_id=%s",
                               (self.call,)).fetchone()
-        self.assertEqual(row, ("reschedule","confirm_phone","move my appointment to friday",phone,0))
-        self.assertIn("date of birth", self.turn("yes"))
+        self.assertEqual(row, ("reschedule","dob","move my appointment to friday",phone,0))
         self.assertIn("date of birth", self.turn("check my appointment"))
         self.assertIn("no upcoming appointments", self.turn("2 april 1985"))
         self.assertEqual(len(self.hospital.messages),sent)
@@ -1389,7 +1389,8 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.spoken("book an appointment")
         key = str(uuid4())
-        body = {"call_id": self.call, "turn_id": key, "text": phone, "bilingual": True}
+        self.spoken(phone[:5])
+        body = {"call_id": self.call, "turn_id": key, "text": phone[5:], "bilingual": True}
         readback = self.client.post("/internal/turn", headers=SERVICE, json=body).json()
         self.assertTrue(readback["pending_offer"])
         params = {"turn_id": key, "voice": "true"}
@@ -1689,10 +1690,9 @@ class VoiceJourneyTests(ConnectedCase):
         patient, phone = self.known_caller()
         self.new_call("hi-IN", patient=False)
         asked = self.turn("मुझे कल आँखों के डॉक्टर को दिखाना है")
-        self.assertEqual(asked, "मरीज़ का मोबाइल नंबर बताइए। आप एक-एक अंक करके बोल सकते हैं।")
+        self.assertTrue(asked.endswith(recognition.ASK_HI), asked)
         heard = self.turn(" ".join("शून्य एक दो तीन चार पांच छह सात आठ नौ".split()[int(d)] for d in phone))
-        self.assertTrue(heard.startswith("मैंने ") and heard.endswith("सुना। क्या यह सही है?"), heard)
-        self.assertEqual(self.turn("हाँ"), ("" if UNIFIED else "अगर मरीज अस्पताल में नए हैं, तो कहें, नया मरीज। ")
+        self.assertEqual(heard, ("" if UNIFIED else "अगर मरीज अस्पताल में नए हैं, तो कहें, नया मरीज। ")
                          + "मरीज की जन्म तिथि क्या है?")
         offer = self.turn("2 अप्रैल 1985")
         self.assertTrue(offer.startswith("धन्यवाद, Asha।"), offer)
@@ -1735,7 +1735,7 @@ class HospitalInformationTests(ConnectedCase):
         self.assertIn("Dr Neha Shah or Dr Arjun Mehta in Ophthalmology", reply)
         self.assertIn("Dr Arjun Mehta", call_progress(self.db, self.call)["selection"]["names"])
         self.assertIsNone(self.offered())
-        self.assertIn(hospital_desk.ASK_PHONE, self.turn("Dr Mehta"))
+        self.assertIn(recognition.ASK, self.turn("Dr Mehta"))
         self.assertIsNone(call_progress(self.db, self.call)["selection"])
         self.assertIsNone(self.offered())
         self.assertEqual(self.db.execute("SELECT clinic FROM calls WHERE id=%s", (self.call,)).fetchone()[0], "h-mehta")
@@ -1764,7 +1764,9 @@ class HospitalInformationTests(ConnectedCase):
         self.assertIn("Nothing is reserved", reply)
         self.assertNotIn(hospital_desk.ASK_PHONE, reply)
         self.assertIsNone(self.db.execute("SELECT 1 FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone())
-        self.assertIn(hospital_desk.ASK_PHONE, self.turn("Book the second one"))
+        selected = self.turn("Book the second one")
+        self.assertIn(recognition.ASK, selected)
+        self.assertNotIn("is free", selected)
         self.assertEqual(self.db.execute("SELECT clinic,offered FROM calls WHERE id=%s",
                                          (self.call,)).fetchone(), ("h-mehta", None))
         self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())

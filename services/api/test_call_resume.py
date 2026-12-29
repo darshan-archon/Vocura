@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import audit
 import hospital_desk
+import recognition
 from test_hospital_link import SERVICE, ConnectedCase
 
 
@@ -49,7 +50,7 @@ class CallBackTests(ConnectedCase):
                          (earlier, None))
         self.assertTrue(self.db.execute("SELECT 1 FROM call_events WHERE call_id=%s AND kind='call.resumed'", (self.call,)).fetchone())
         reply = self.turn("yes please")
-        self.assertEqual(reply, hospital_desk.ASK_PHONE)
+        self.assertEqual(reply, recognition.ASK)
         self.assertFalse(self.db.execute("SELECT resume_pending FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
 
     def test_saying_no_starts_afresh_and_forgets_who_called(self):
@@ -68,7 +69,7 @@ class CallBackTests(ConnectedCase):
         self.assertEqual(self.opening()["welcome"],
                          "Welcome back. Shall we continue the previous request, or start fresh?")
         self.assertIsNone(self.db.execute("SELECT his_patient FROM calls WHERE id=%s", (self.call,)).fetchone()[0])
-        self.assertEqual(self.turn("yes"), hospital_desk.ASK_PHONE)
+        self.assertEqual(self.turn("yes"), recognition.ASK)
         self.assertEqual(self.db.execute("SELECT purpose, request FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone(),
                          ("reschedule", None))
 
@@ -219,8 +220,7 @@ class CallBackTests(ConnectedCase):
         number = "98" + str(uuid4().int)[:8]
         patient = self.hospital.register("Asha Verma","1985-04-02",number)
         self.assertIn("mobile", self.turn("Book an appointment with Dr Rao tomorrow morning"))
-        self.assertIn("Is that right", self.turn(number))
-        self.assertIn("birth", self.turn("yes"))
+        self.assertIn("birth", self.turn(number))
         self.assertIn("confirm", self.turn("2 April 1985"))
         self.assertTrue(self.offered())
         self.close(body)
@@ -232,17 +232,16 @@ class CallBackTests(ConnectedCase):
         second = self.call_from(device)
         self.assertIn("start fresh", self.turn("Hello"))
         self.assertIn("start fresh", self.turn("My call got disconnected"))
-        self.assertEqual(self.turn("continue please"),hospital_desk.ASK_PHONE)
+        self.assertEqual(self.turn("continue please"),recognition.ASK)
         self.assertIn("last 5 digits",self.turn(phone[:5]))
         self.close(second)
         self.call_from(device)
         self.assertIn("start fresh",self.opening()["welcome"])
-        self.assertEqual(self.turn("pick up where we left off"),hospital_desk.ASK_PHONE)
+        self.assertEqual(self.turn("pick up where we left off"),recognition.ASK)
         self.assertEqual(self.db.execute("""SELECT resumed_from::text,his_patient,doctor_choice,period,
             offered,preferred_date FROM calls WHERE id=%s""",(self.call,)).fetchone(),
             (source,None,None,"any",None,None))
-        self.turn(phone)
-        self.turn("yes")
+        self.assertIn("birth", self.turn(phone))
         self.assertIn("verification",self.turn("Actually make that afternoon"))
         reply = self.turn("2 April 1985")
         self.assertIn("Dr Anil Rao",reply)
@@ -263,8 +262,7 @@ class CallBackTests(ConnectedCase):
         self.hospital.register("Maya Singh","1980-01-15",phone)
         self.call_from(device)
         self.turn("continue")
-        self.turn(phone)
-        self.turn("yes")
+        self.assertIn("birth", self.turn(phone))
         reply = self.turn("15 January 1980")
         self.assertIn("How can I help", reply)
         self.assertNotIn("Rao",reply)
@@ -333,7 +331,7 @@ class CallBackTests(ConnectedCase):
         self.assertIn("cannot safely resume",self.turn("My call dropped"))
         self.close(first)
         self.assertIn("start fresh", self.turn("We got disconnected"))
-        self.assertEqual(self.turn("continue"),hospital_desk.ASK_PHONE)
+        self.assertEqual(self.turn("continue"),recognition.ASK)
         self.assertEqual(self.turn("hold on"),hospital_desk.WAIT_FOR_DIGITS)
         self.assertIn("stopped", self.turn("never mind"))
         self.assertEqual(self.db.execute("SELECT stage,phone FROM hospital_sessions WHERE call_id=%s",

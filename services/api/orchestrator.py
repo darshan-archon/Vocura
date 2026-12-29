@@ -215,7 +215,7 @@ TEXT = {
     "resume": ("Whenever you're ready, we can carry on with the booking.", "जब आप तैयार हों, हम बुकिंग जारी रख सकते हैं।"),
     "greet_nivara": (f"Yes, this is {hospital_name.NAME}. How can I help you today?",
                      f"जी हाँ, यह {hospital_name.NAME_HI} है। बताइए, मैं आपकी क्या मदद कर सकती हूँ?"),
-    "greet_first": ("Hello! How can I help you today?", "नमस्ते! बताइए, मैं आपकी क्या मदद कर सकती हूँ?"),
+    "greet_first": ("How can I help you today?", "बताइए, मैं आपकी क्या मदद कर सकती हूँ?"),
     "greet_again": ("Yes, I'm here. What can I help you with?", "जी, मैं सुन रही हूँ। बताइए, क्या मदद चाहिए?"),
     "how": ("I'm doing well, thank you for asking! How can I help you today?",
             "मैं ठीक हूँ, पूछने के लिए धन्यवाद! बताइए, मैं आपकी क्या मदद कर सकती हूँ?"),
