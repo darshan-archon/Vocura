@@ -2334,10 +2334,13 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         audit.record(db, turn.call_id, "call.withdrawn")
         return ("मैंने रद्द करने का अनुरोध नहीं भेजा है।" if language == "hi-IN" else
                 "I have not sent a cancellation request.")
+    import returning
     if (not paused and turn.interrupted and not turn.typed
             and (words in CONFIRM or hospital_desk.agreed(words)
                  or any(hospital_desk.readback_yes(stage, words) for stage in ("confirm_phone","confirm_name"))
+                 # "cancel my appointment" over the greeting is a request: it answers nothing unless a change was read out
                  or any(hospital_desk.change_consent(stage, words) for stage in ("move","cancel"))
+                 and (offered or hospital_desk.pending_change(db, turn.call_id) or returning.pending_question(db, turn.call_id))
                  or words in {"yes confirm to cancel", "confirm to cancel"})):
         # A caller responding before the prompt finished may be acknowledging
         # a partial statement. Never interpret that as consent to a write.
@@ -2345,8 +2348,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return conversation.repeat_selection(db, turn.call_id, offered)
         if hospital_link.connected() and hospital_desk.pending_change(db, turn.call_id):
             question = hospital_desk.turn(db, turn, "repeat", language, request_handoff)
+            dialogue_state.record(exact_policy=True)        # the same question again, at once and in the same words
             return conversation.CUT_OFF + question
-        import returning
         if question := returning.pending_question(db, turn.call_id):
             return conversation.CUT_OFF + question
         if orchestrator.enabled() and hospital_link.connected():
@@ -4259,7 +4262,8 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         # never go to the dialogue model. Render their booking command with
         # the same plain wording used for speech and save it for retries.
         if (state[2] == "en-IN" and orchestrator.enabled() and reply
-                and (preview or "has an appointment on" in reply and "Say yes confirm to book" in reply)
+                and (preview or "has an appointment on" in reply and "Say yes confirm to book" in reply
+                     or "Shall I cancel your appointment with" in reply)
                 and dialogue_state.snapshot().get("exact_policy")):
             said_as = voice.plain(reply)
             dialogue_state.record(spoken=said_as)

@@ -86,6 +86,26 @@ class Link(IsolatedAsyncioTestCase):
         self.agent.check_in(SimpleNamespace(new_state="speaking"))
         self.assertTrue((await self.turn())["heard"]["after_playout"])
 
+    async def test_a_cough_during_the_question_does_not_spoil_the_yes_after_it(self):
+        """A real call: "Yes", said two seconds after the question had ended, was refused as talking over it, twice."""
+        for ended, words, cut_in in ((9, [], False), (11.9, [], True), (9, ["yes"], True)):
+            with self.subTest(ended=ended, words=words):
+                self.agent.epoch = 1
+                await self.turn()
+                def sound(at, state):
+                    with patch("worker.time.monotonic", return_value=at):
+                        self.agent.check_in(SimpleNamespace(new_state=state))
+                sound(8, "speaking")
+                sound(ended, "listening")
+                self.agent.heard[:] = words         # what the recogniser made of that first sound
+                with patch("worker.time.monotonic", return_value=10):
+                    self.play()
+                sound(12, "speaking")
+                sound(12.5, "listening")
+                body = await self.turn()
+                self.assertEqual(bool(body.get("interrupted")), cut_in)
+                self.assertEqual(body["heard"]["after_playout"], not cut_in)
+
     async def test_simulated_callback_offsets_never_authorize_overlap(self):
         self.agent.epoch = 2
         await self.turn()

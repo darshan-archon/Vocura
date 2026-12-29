@@ -89,7 +89,8 @@ CHECK = re.compile(r"\b(?:check|when is|what time is|tell me|details of) (?:my|t
 RESCHEDULE = re.compile(r"\breschedule\b|\b(?:change|move|shift|postpone|prepone) (?:my |the )?(?:appointment|booking|visit)\b"
                         r"|अपॉइंटमेंट (?:को )?(?:बदल|आगे|पीछे|शिफ्ट|रीशेड्यूल|किसी और दिन)|(?:समय|तारीख|दिन|टाइम) बदल"
                         r"|\bappointment (?:badal|change kar|shift kar)")
-CANCEL = re.compile(r"\bcancel (?:my|the) (?:appointment|booking|visit)\b|अपॉइंटमेंट (?:को )?(?:रद्द|कैंसल|कैंसिल|केंसल)"
+# "Cancel में appoint" is how the recogniser wrote "cancel my appointment" on a real call
+CANCEL = re.compile(r"\bcancel (?:my|the) (?:appointment|booking|visit)\b|(?<!\w)(?:cancel|कैंसल|कैंसिल) (?:(?:में|मे|मेरा|मेरी|माय|माई|mein|me|mera|meri|my|the) )?(?:appoint(?:ment)?|अपॉइंटमेंट)(?!\w)|अपॉइंटमेंट (?:को )?(?:रद्द|कैंसल|कैंसिल|केंसल)"
                     r"|\bappointment (?:cancel|radd) kar")
 BILL = re.compile(r"\bbill(?:ing)?(?: status)?\b|\binvoice\b|\bhow much (?:do i|to) pay\b|(?<![\u0900-\u097f])बिल(?![\u0900-\u097f])")
 REPORT = re.compile(r"\breport status\b|\b(?:my|lab|test|blood) (?:reports?|results?)\b|मेरी रिपोर्ट|(?:जांच|जाँच|टेस्ट) की रिपोर्ट"

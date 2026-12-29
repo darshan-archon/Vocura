@@ -1140,6 +1140,10 @@ def answer(db, turn, words, ctx, offered, previous, language, step, value):
             return Heard("someone else")
         return Heard("yes") if agrees(text, hedged=True) else ASK[step][hindi]
     if step in {"move", "cancel"}:
+        if meaning in {"no", "stop"} and len(words.split()) <= 2 and not (
+                TURNS_AWAY.search(text) or KEEPS.search(text) or hospital_desk.answer_words(words) == "no"):
+            meaning = "repeat"          # "केस" was a "yes" the recogniser misheard: a word that refuses nothing is asked about again
+            state.record(heard_as=meaning)
         if meaning in {"no", "stop"}:
             return Heard("no")
         if meaning in {"yes", "repeat", "later", "earlier", "other_doctor", "other_day"}:

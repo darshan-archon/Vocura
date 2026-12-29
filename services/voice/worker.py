@@ -35,6 +35,7 @@ CATCH_UP_SECONDS = 2.0  # how long this turn waits for older words to be read fi
 SPEECH_PAUSE = 0.52
 DIGIT_PAUSE = 1.6
 HOLD_AFTER = 2.6  # A person says something when they need longer than this. Never on two turns in a row.
+WORDLESS_AFTER = 1.5   # seconds after a sound ends by which any words in it have been written down (usually half a second)
 OWED_AFTER = 2.5  # Speech recognition has answered by then if the sound was words.
 HEARD_AFTER = 2.0  # An answer cut off sooner than this has not been heard.
 REPEAT = ("Sorry, I didn't catch that. Could you say it again?", "माफ़ कीजिए, मैं समझ नहीं पाई। एक बार फिर बोलिए।")
@@ -255,6 +256,7 @@ class Receptionist(Agent):
         self.last_hold = -1
         self.last_reply = None
         self.unheard_question = False
+        self.quiet_at = None
         self.delivering = set()
         self.playouts = {}
         self.render_baselines = {}
@@ -500,6 +502,11 @@ class Receptionist(Agent):
         self.sound_at = time.monotonic()
         if event.new_state == "speaking":
             self.stop_waiting_line()
+            # A cough or our own voice in their speaker, long enough ago for its words to have come if it had any, is not
+            # part of what they start to say now: without this, one such sound made the next clear "yes" count as cutting in.
+            if not self.heard and self.quiet_at is not None and self.sound_at - self.quiet_at >= WORDLESS_AFTER:
+                self.overlapped_playout = False
+            self.quiet_at = None
             # Remember the start, even if a short yes finalizes after the last syllable.
             self.overlapped_playout |= bool(self.playouts or self.delivering)
             self.onset_turn = self.reply_turn
@@ -511,6 +518,8 @@ class Receptionist(Agent):
                 self.blank_timer.cancel()
                 self.blank_timer = None
             return
+        if self.quiet_at is None:
+            self.quiet_at = self.sound_at
         self.pay_owed_soon()
         # One gentle prompt per quiet stretch. Silence alone never determines urgency.
         if (event.new_state != "away" or self.checked_in or self.transfer_phase is not None

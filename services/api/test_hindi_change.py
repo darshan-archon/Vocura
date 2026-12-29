@@ -22,7 +22,8 @@ MOVE = """प्लीज़ मेरा अपॉइंटमेंट री 
 appointment badalna hai
 mera appointment aage badha do
 appointment ka time change karna hai""".splitlines()
-CANCEL = ["मेरा अपॉइंटमेंट रद्द कर दीजिए", "मुझे अपॉइंटमेंट कैंसिल करवाना है", "mujhe appointment cancel karwani hai"]
+CANCEL = ["मेरा अपॉइंटमेंट रद्द कर दीजिए", "मुझे अपॉइंटमेंट कैंसिल करवाना है", "mujhe appointment cancel karwani hai",
+          "Cancel में appoint।", "cancel mein appointment", "कैंसल माय अपॉइंटमेंट", "Cancel मेरा appointment"]
 BOOK = ["मुझे अपॉइंटमेंट चाहिए", "मुझे शुक्रवार को अपॉइंटमेंट चाहिए", "अपॉइंटमेंट बुक कर दीजिए", "mujhe appointment chahiye",
         "कल के लिए अपॉइंटमेंट बुक करना है"]
 FEE = ["OPD ki fees kitni hai?", "ओपीडी की फीस कितनी है", "OPD charges", "what is the opd consultation fee"]

@@ -481,7 +481,9 @@ CHANGE = re.compile(rf"\b(?:reschedul\w*|(?:postpone|prepone)\w*|move my|shift m
                     r"(?:badal|badla|shift|change|aage|age badh|peeche|piche|khiska|taal|(?:ki|ke) (?:jagah|bajay)))|"
                     r"(?:समय|टाइम|तारीख|दिन|\b(?:time|date|day|samay|tareekh|din)) (?:को |ko )?(?:बदल|चेंज|badal|badla|change (?:kar|kr))")
 CANCEL = re.compile(rf"\b(?:cancel(?:l?ing|led)?|call(?:ing)? off) (?:{WHOSE}(?:appointment|booking|visit)|it|that|this|them)\b|"
-                    r"\b(?:appointment|booking|visit) (?:ko )?(?:cancel|radd) (?:kar|kr)\w*|(?:रद्द|कैंसल|कैंसिल) (?:कर|हो)")
+                    r"\b(?:appointment|booking|visit) (?:ko )?(?:cancel|radd) (?:kar|kr)\w*|(?:रद्द|कैंसल|कैंसिल) (?:कर|हो)|"
+                    # an English "cancel my appointment" as the Hindi recogniser writes it: "Cancel में appoint"
+                    r"(?<!\w)(?:cancel|कैंसल|कैंसिल) (?:(?:में|मे|मेरा|मेरी|माय|माई|mein|me|mera|meri|my|the) )?(?:appoint(?:ment)?|अपॉइंटमेंट)(?!\w)")
 CANCEL_RULE = re.compile(r"\b(?:cancel|reschedul|chang|mov|postpon)\w* (?:an |any )(?:appointments?|bookings?|visits?)\b")
 # "My friend has booked an appointment" tells us about one that exists. It is not a request to book another.
 BOOKED = re.compile(r"(?<!can )(?<!could )(?<!may )(?<!shall )(?<!should )(?<!might )(?<!do )(?<!does )\b(?:i|we|he|she|they|there|"

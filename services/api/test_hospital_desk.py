@@ -1547,6 +1547,35 @@ class VoiceJourneyTests(ConnectedCase):
         expected = f"You will see Dr Anil Rao on {now:%A %B %d}" if orchestrator.enabled() else "Your next appointment is with"
         self.assertIn(expected, self.turn("what time is my appointment now?"))
 
+    def test_a_cancellation_asked_for_over_the_greeting(self):
+        """A real call, 29 December 2026: four things went wrong in it, and the visit was never cancelled."""
+        self.intent.return_value = "book"
+        for said in ("Cancel my appointment.", "Cancel में appoint।"):
+            with self.subTest(said):
+                self.new_call(patient=False)
+                reply = self.spoken(said, interrupted=True)["reply"]
+                self.assertNotIn("same time", reply)
+                self.assertNotIn("department", reply)
+                self.assertEqual(self.db.execute("SELECT purpose FROM hospital_sessions WHERE call_id=%s", (self.call,)).fetchone(), ("cancel",))
+
+    def test_a_misheard_yes_does_not_drop_the_cancellation(self):
+        self.intent.return_value = "other"
+        asked, visits = self.several_visits("cancel my appointment", 1)
+        with patch("listen.ask", return_value={"meaning": "no", "say": ""}):
+            self.assertIn("Shall I cancel", self.turn("केस।"))
+        self.assertEqual(self.state_of(visits), ["booked"])
+        self.assertIn("Shall I cancel", self.spoken("Yes.", interrupted=True)["reply"])      # cut in: asked again, not done
+        self.assertEqual(self.state_of(visits), ["booked"])
+        self.assertEqual(self.turn("yes"), "Your appointment is cancelled.")
+
+    def test_the_cancel_question_is_short_enough_to_wait_for(self):
+        self.intent.return_value = "other"
+        self.several_visits("cancel my appointment", 1)
+        self.spoken("Yes.", interrupted=True)       # read out in the desk's exact words, like the question after a patient ID
+        said = self.db.execute("SELECT dialogue->>'spoken' FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (self.call,)).fetchone()[0]
+        self.assertIn("Shall I cancel", said or "")
+        self.assertNotIn("India time", said)
+
     def test_words_at_the_code_question_use_up_no_try(self):
         self.intent.return_value = "other"
         patient, phone = self.known_caller()
