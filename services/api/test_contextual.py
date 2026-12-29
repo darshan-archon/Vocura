@@ -51,7 +51,7 @@ class PublicConversation(ConnectedCase):
         self.assertIsNone(self.draft())
 
     def test_draft_survives_information_request(self):
-        self.spoken("I want to book an appointment.")
+        self.spoken("I want to book an appointment with Dr Rao.")
         self.spoken("98765")
         line = self.spoken("Actually, what documents should I bring for my first visit?")["reply"]
         self.assertIn("photo", line)
@@ -63,7 +63,7 @@ class PublicConversation(ConnectedCase):
         self.assertIn("Is that right", self.spoken("43210")["reply"])
 
     def test_abandon_draft_but_answer_new_request(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("98765")
         line = self.spoken("Actually, never mind. I just want to know where the hospital is.")["reply"]
         self.assertIn("lobby", line)
@@ -114,7 +114,7 @@ class PublicConversation(ConnectedCase):
         self.assertIsNone(self.draft())
 
     def test_unclear_goal_while_booking_is_short_and_not_repeated(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         with patch("dialogue_tools.draft", side_effect=AssertionError("Closed guidance must be fast")):
             question = "I'm not sure where to start."
             first = self.spoken(question)["reply"]
@@ -125,7 +125,7 @@ class PublicConversation(ConnectedCase):
 
     def test_hindi_mixed_guide_during_booking(self):
         import hindi
-        self.spoken("मुझे डॉक्टर से मिलना है")
+        self.spoken("मुझे डॉक्टर राव से मिलना है")
         answer = self.spoken("फीस और पार्किन बताओ")["reply"]
         localized = hindi.localize(answer)
         self.assertIn("500", localized)
@@ -134,14 +134,14 @@ class PublicConversation(ConnectedCase):
         self.assertEqual(self.draft(), ("phone", None))
 
     def test_no_swallowing_refusals(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("98765")
         self.spoken("I won't share my number, where can I park?")
         self.assertEqual(self.draft(), ("done", None))
 
 
     def test_unpriced_facility_is_not_a_fee_quote(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("Where can I park?")
         answer = self.spoken("Is it free?")["reply"]
         self.assertIn("can't verify", answer)
@@ -149,7 +149,7 @@ class PublicConversation(ConnectedCase):
         self.assertEqual(self.draft(), ("phone", None))
 
     def test_companion_change_is_not_a_patient_change(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("Can I bring my father?")
         self.assertIn("companion", self.spoken("I meant my sister.")["reply"])
         self.assertEqual(self.draft(), ("phone", None))
@@ -188,7 +188,7 @@ class PublicConversation(ConnectedCase):
 
 
     def test_location_has_verified_source_without_model_and_keeps_draft(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("98765")
         with patch("model_gate.chat", side_effect=AssertionError("Unexpected model request")):
             for question, key in (("Where is the pharmacy?", "pharmacy"),
@@ -210,7 +210,7 @@ class PublicConversation(ConnectedCase):
         self.assertIn("verify", self.spoken("Can a relative collect reports on my behalf?")["reply"])
 
     def test_partial_public_reply_does_not_push_identity(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         answer = self.spoken("consultation fee and a shuttle please")["reply"]
         self.assertIn("500", answer)
         self.assertIn("What else", answer)
@@ -223,7 +223,9 @@ class PublicConversation(ConnectedCase):
         self.assertIn("photo", reply)
         self.assertIsNone(self.draft())
         self.assertIn("start a booking", reply)
-        self.spoken("yes")
+        self.assertIn("Which department", self.spoken("yes")["reply"])
+        self.assertIsNone(self.draft())
+        self.spoken("Dr Rao")
         self.assertEqual(self.draft(), ("phone", None))
 
     def test_declared_booking_is_not_evidence(self):
@@ -245,7 +247,7 @@ class PublicConversation(ConnectedCase):
         self.assertIsNone(self.draft())
 
     def test_public_multi_preserves_partial(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("98765")
         answer = self.spoken("Wait, is there a dermatologist and what's the fee?")["reply"]
         self.assertIn("Dermatology", answer)

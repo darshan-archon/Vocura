@@ -94,9 +94,9 @@ class Navigation(ConnectedCase):
         self.new_call(patient=False)
 
     def test_complete_detour(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.assertIn("registration",self.spoken("I have never been to this hospital before.")["reply"])
-        self.spoken("I want to book an appointment")
+        self.spoken("I want to book an appointment with Dr Rao")
         self.spoken("98765")
         stop=self.spoken("We can leave that. Tell me which doctor should I go to?")
         self.assertIn("stopped",stop["reply"])
@@ -133,7 +133,7 @@ class Navigation(ConnectedCase):
         self.assertTrue(self.spoken("Which doctor handles knee pain? My mother is not responding.")["triage"])
 
     def test_directory_does_not_consume_partial_verification(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("9876")
         self.assertIn("Orthopaedics",self.spoken("Ghutne ke dard ke liye kis doctor ko dikhau?")["reply"])
         self.assertEqual(self.db.execute("SELECT stage,phone FROM hospital_sessions WHERE call_id=%s",

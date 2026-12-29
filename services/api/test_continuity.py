@@ -18,7 +18,7 @@ class ContinuityTests(ConnectedCase):
         super().setUp()
         self.new_call(patient=False)
         self.intent.return_value = "other"
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
 
     def last(self):
         return self.db.execute("""SELECT dialogue FROM turns WHERE call_id=%s

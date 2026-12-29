@@ -73,7 +73,7 @@ class EfficientBooking(ConnectedCase):
         reply = self.turn("Book an appointment with Dr Rao tomorrow morning")
         self.assertIn("tomorrow at 10:00 AM", reply)
         with patch("public_schedule.current", return_value=False):
-            self.assertEqual(public_schedule.booking_preview(self.db, self.call, "en-IN"), "")
+            self.assertEqual(public_schedule.booking_preview(self.db, self.call), "")
 
     def test_guest_preview_is_localized_in_hindi(self):
         self.new_call("hi-IN", patient=False)

@@ -67,7 +67,7 @@ class ReceptionBoundaries(ConnectedCase):
 
     def test_privacy_objection_and_feedback_do_not_depend_on_model(self):
         self.new_call(patient=False)
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("98765")
         self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         self.assertIn("stop asking", self.spoken("I really don't feel comfortable giving that out")["reply"])
@@ -85,7 +85,7 @@ class ReceptionBoundaries(ConnectedCase):
 
     def test_pause_never_consumes_digits_or_masks_a_warning(self):
         self.new_call(patient=False)
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         self.spoken("98765")
         self.intent.side_effect = AssertionError("No model needed")
         self.assertIn("Take your time", self.spoken("I need a moment")["reply"])

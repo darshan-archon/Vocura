@@ -179,7 +179,7 @@ class NavigationTests(ConnectedCase):
         from uuid import uuid4
         made = self.client.post("/api/calls",json={"language":"en-IN"}).json()
         self.call = made["call"]
-        self.turn("Book an appointment")
+        self.turn("Book an appointment with Dr Rao")
         self.turn("9876543210")
         response=self.client.post(f"/api/calls/{self.call}/text", json={
             "secret":made["close_secret"],"turn_id":str(uuid4()),"text":"no go back"})
@@ -275,7 +275,7 @@ class MoveDraftTests(ConnectedCase):
 
     def move_fixture(self, booking=False):
         self.demo()
-        visit, _ = self.visit("book an appointment" if booking else "reschedule my appointment")
+        visit, _ = self.visit("book an appointment with Dr Rao" if booking else "reschedule my appointment")
         self.turn("2 april 1985")
         return visit, min(s["starts"].date() for s in self.hospital.slots.values())
 

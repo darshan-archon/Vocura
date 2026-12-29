@@ -33,7 +33,7 @@ class CallerControlTests(ConnectedCase):
         return self.db.execute(query, (self.call,)).fetchone()
 
     def test_unclaimed_voluntary_request_can_resume_original_draft(self):
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.spoken("98765")
         attempt = self.assist("staff").json()["attempt"]
         self.assertEqual(self.state()["correctionMode"], "withdraw")
@@ -60,7 +60,7 @@ class CallerControlTests(ConnectedCase):
         self.assertEqual(self.one("SELECT count(*) FROM call_events WHERE call_id=%s AND kind='handoff.correction'"), (1,))
         self.assertTrue(self.one("SELECT context ? 'Caller correction' FROM handoffs WHERE call_id=%s")[0])
         self.assertIn("UPI", self.spoken("what about payment")["reply"])
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.assertTrue(self.one("SELECT paused FROM calls WHERE id=%s")[0])
         self.assertIsNone(self.one("SELECT 1 FROM bookings WHERE call_id=%s"))
         self.assertTrue(self.state()["urgentRecorded"])
@@ -135,7 +135,7 @@ class CallerControlTests(ConnectedCase):
                                   "FROM handoffs WHERE call_id=%s"), (True, True, True))
 
     def test_explicit_private_preference_stops_collection_even_during_outage(self):
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.spoken("98765")
         self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         self.assertIn("stop asking", self.spoken("I'd prefer to keep my information private for now")["reply"])
@@ -182,7 +182,7 @@ class CallerControlTests(ConnectedCase):
         self.assertTrue(self.state()["urgentRecorded"])
 
     def test_audio_collision_clarifies_before_a_model_or_a_write(self):
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.spoken("98765")
         self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         for text in ("What about peeing?", "What about Ping?"):
@@ -248,7 +248,7 @@ class CallerControlTests(ConnectedCase):
                     post.assert_called_once()
 
     def test_hindi_pause_on_ctc_variants_does_not_consume_a_number(self):
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.spoken("98765")
         self.intent.side_effect = AssertionError("closed pause")
         for phrase in ("एक सेकेड प्लीज़", "एक सेकेणड प्लीज़"):
@@ -277,7 +277,7 @@ class CallerControlTests(ConnectedCase):
         self.assertIn("parking", reply)
         self.assertNotIn("mobile", reply)
         self.assertIsNone(self.one("SELECT 1 FROM hospital_sessions WHERE call_id=%s"))
-        self.assertIn("mobile", self.spoken("Before travelling I would like to book an appointment")["reply"])
+        self.assertIn("Which department", self.spoken("Before travelling I would like to book an appointment")["reply"])
 
     def test_logistics_cannot_override_safety_screen(self):
         self.intent.return_value = "staff"
@@ -315,14 +315,14 @@ class CallerControlTests(ConnectedCase):
         self.assertIsNone(self.state()["phase"])
 
     def test_payment_correction_must_not_swallow_negation_or_pain(self):
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.spoken("what about ping")
         self.spoken("I said pain")
         self.assertTrue(self.state()["phase"])
         self.assertIsNone(self.one("SELECT 1 FROM bookings WHERE call_id=%s"))
 
     def test_process_questions_under_pressure_keep_draft(self):
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.intent.side_effect = httpx.ReadTimeout("model unavailable")  # every turn is screened first; this must still work with the model down
         with patch("desk_dialogue.plan", side_effect=httpx.ReadTimeout("loaded")):
             self.assertIn("identity check", self.spoken("I'm finding this a little confusing")["reply"])

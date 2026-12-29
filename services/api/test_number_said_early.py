@@ -25,13 +25,12 @@ class NumberSaidEarly(ConnectedCase):
 
     def test_with_the_request(self):
         reply = self.turn("My number is 9876502201, I need to see an eye doctor")
-        self.assertIn("9 8 7 6 5, 0 2 2 0 1", reply)
-        self.assertIn("date of birth", self.turn("yes"))
+        self.assertIn("date of birth", reply)           # a whole number needs no readback: the date of birth has to match it
 
     def test_as_the_answer_to_an_offer_to_book(self):
         self.assertIn("?", self.turn("Is Dr Neha Shah free tomorrow?"))
         reply = self.turn("9876502202")
-        self.assertIn("9 8 7 6 5, 0 2 2 0 2", reply)
+        self.assertIn("date of birth", reply)
 
     def test_together_with_a_question(self):
         self.turn("I want to see Dr Neha Shah")

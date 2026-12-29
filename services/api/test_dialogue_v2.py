@@ -18,7 +18,7 @@ class DialogueTests(ConnectedCase):
         super().setUp()
         self.new_call(patient=False)
         self.intent.return_value = "other"
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
 
     def last(self):
         return self.db.execute("""SELECT dialogue FROM turns WHERE call_id=%s
@@ -71,7 +71,7 @@ class DialogueTests(ConnectedCase):
         self.spoken("resume booking")
         self.assertIn("mobile", self.spoken("yes")["reply"])
         self.assertFalse(self.last().get("suspended"))
-        self.assertIn("Is that right", self.spoken("9876543210")["reply"])
+        self.assertIn("date of birth", self.spoken("9876543210")["reply"])
 
     def test_unexpected_query_reaches_model_and_remembers_verified_topics(self):
         self.spoken("parking aur pharmacy kahan hai")
@@ -182,7 +182,7 @@ class DialogueTests(ConnectedCase):
         self.assertIn("morning", recap)
         self.assertEqual(self.workflow(), ("phone", 0, None))
         self.new_call(patient=False)
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
         self.assertNotIn("Ophthalmology", self.spoken("What do you remember from earlier?")["reply"])
 
     def test_hindi_refusal_after_partial_and_language_switch(self):

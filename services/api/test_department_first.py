@@ -68,3 +68,17 @@ class DepartmentFirst(ConnectedCase):
         self.assertIn("मीरा कपूर", preview)
         self.assertIn("आईडी", preview)
         self.assertIsNone(self.offered())
+
+    def test_a_known_patient_hears_once_about_the_visit_they_already_have(self):
+        """Identified first, department after: a second skin visit was booked 45 minutes after the first, without a word."""
+        self.new_call()
+        self.turn("Book an appointment with Dr Meera Kapoor")
+        self.assertIn("confirmed", self.turn("yes confirm"))
+        first = self.patient
+        self.new_call()
+        self.db.execute("UPDATE calls SET his_patient=%s WHERE id=%s", (first, self.call))      # the same person calls again
+        self.assertIn("department", self.turn("appointment.").lower())
+        reply = self.turn("Dermatologist.")
+        self.assertIn("already a visit booked with Dr Meera Kapoor", reply)
+        self.assertIsNotNone(self.offered())            # they may still want a second one, and say so
+        self.assertNotIn("already a visit booked", self.turn("Dermatology tomorrow please"))

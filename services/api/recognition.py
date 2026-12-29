@@ -334,12 +334,14 @@ def _mobile_lookup(db, turn, mobile, purpose, handoff):
 def correct_mobile(db, turn, phone, language, handoff):
     """At the DOB fallback the caller can still correct the number or supply a patient ID."""
     import hospital_desk as desk
+    import reception_memory
     import steps
     raw = surface(turn.text)
     mrn = patient_id(raw)
     mobile = desk.number_in(raw)[0] if not LABEL.search(raw) else None
     tail = steps.fix_number(raw, phone) if steps.TAIL_COUNT.search(raw) else None
-    if not (mrn or mobile or tail) or not db.execute("""SELECT 1 FROM hospital_sessions h JOIN calls c ON c.id=h.call_id
+    one = None if turn.interrupted else reception_memory.EDIT.fullmatch(raw)              # "change the fourth digit", with or without the right one
+    if not (mrn or mobile or tail or one) or not db.execute("""SELECT 1 FROM hospital_sessions h JOIN calls c ON c.id=h.call_id
             WHERE h.call_id=%s AND h.recognition='mobile' AND h.stage='dob' AND h.purpose='book'
             AND h.patient IS NULL AND h.other_than IS NULL AND h.edit_patient IS NULL AND h.draft_kind IS NULL
             AND c.his_patient IS NULL AND NOT c.paused AND NOT c.identity_disputed AND c.next_visit IS NULL""",
@@ -348,6 +350,14 @@ def correct_mobile(db, turn, phone, language, handoff):
     if mrn:
         desk.save(db, turn.call_id, stage="phone", candidates=[], born=None, born_part=None, phone=None)
         return _challenge(db, turn, "book", language, handoff, mrn, phone, typed=True)
+    if one and not tail:
+        place, digit = reception_memory.ORDINAL.index(one["position"]), one["digit"] or ""
+        digit = desk.WORD_DIGITS.get(digit, digit)
+        if re.fullmatch("[0-9]", digit) and len(phone) == 10:
+            tail = phone[:place] + digit + phone[place + 1:]
+        if not tail or tail[0] not in "6789":
+            desk.save(db, turn.call_id, stage="phone", phone=None, failures=0, candidates=[], born=None, born_part=None)
+            return reception_memory.ASK_AGAIN
     if tail:
         return review_correction(db, turn.call_id, tail)
     return _mobile_lookup(db, turn, mobile, "book", handoff)

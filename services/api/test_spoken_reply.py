@@ -110,7 +110,7 @@ class Conversations(ConnectedCase):
 
     def test_no_composition_on_verification_or_staff(self):
         with patch("spoken_reply.compose",side_effect=AssertionError("protected")):
-            self.spoken("Book an appointment")
+            self.spoken("Book an appointment with Dr Rao")
             self.spoken("98765")
             reply=self.spoken("How does registration work?")["reply"]
             self.assertIn("register",reply.lower())
@@ -139,7 +139,7 @@ class Conversations(ConnectedCase):
         self.assertFalse(routing.URGENT.search("my phone is not responding"))
 
     def test_contact_use_then_refusal_with_public_question(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an appointment with Dr Rao")
         answer=self.spoken("Could you explain how you use my contact number before I decide?")["reply"]
         self.assertIn("record",answer.lower())
         answer=self.spoken("No thanks, just tell me where the canteen is")["reply"]
@@ -149,7 +149,7 @@ class Conversations(ConnectedCase):
                                          (self.call,)).fetchone(),("done",None))
 
     def test_purpose_and_pronoun_refusal_survive_topic_change(self):
-        self.spoken("I'd like to see a doctor")
+        self.spoken("I'd like to see Dr Rao")
         why=self.spoken("Before that what do you need a mobile number for?")["reply"]
         self.assertIn("record",why.lower())
         line=self.spoken("I don't want to give that out. What time does the pharmacy open?")["reply"]

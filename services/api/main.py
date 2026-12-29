@@ -3647,7 +3647,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             return f"There are no available slots with {doctor}." + hint
         return "There are no available slots." + hint
     if connected:
-        return steps.describe_offer(db, turn.call_id, clinic, slots, want=waitlist.wanted(db, turn.call_id))
+        # Someone identified before choosing the department hears about a visit they already have here, once.
+        known = "" if continuing else hospital_desk.already_booked(db, turn.call_id)
+        if known and db.execute("SELECT 1 FROM turns WHERE call_id=%s AND strpos(reply,%s)>0",
+                                (turn.call_id, known.strip())).fetchone():
+            known = ""
+        return steps.describe_offer(db, turn.call_id, clinic, slots, lead=known, want=waitlist.wanted(db, turn.call_id))
     db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',wants_day=NULL
         WHERE id=%s""", (slots[0], slots, turn.call_id))
     first = (spoken_time.missed(slots[0], waitlist.wanted(db, turn.call_id))
@@ -4189,8 +4194,9 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             reply = hospital_desk.use_number(db, turn.call_id, number, reply, bool(aside))
             if aside:
                 dialogue_state.record(suspended=False, mode="workflow", expects="")     # the readback is the open question
+        preview = ""
         if (starting_lookup and reply and public_schedule.NOT_HELD not in reply
-                and (preview := public_schedule.booking_preview(db, turn.call_id, state[2]))):
+                and (preview := public_schedule.booking_preview(db, turn.call_id))):
             reply = preview + re.sub(r"^I (?:can book you with|have your request for) [^.]+\. ", "", reply)
         if (not orchestrator.enabled() and state[0] and not state[1] and reply == knowledge.ABSTAIN
                 and offer_open(db, turn.call_id)):
@@ -4253,7 +4259,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         # never go to the dialogue model. Render their booking command with
         # the same plain wording used for speech and save it for retries.
         if (state[2] == "en-IN" and orchestrator.enabled() and reply
-                and "has an appointment on" in reply and "Say yes confirm to book" in reply
+                and (preview or "has an appointment on" in reply and "Say yes confirm to book" in reply)
                 and dialogue_state.snapshot().get("exact_policy")):
             said_as = voice.plain(reply)
             dialogue_state.record(spoken=said_as)

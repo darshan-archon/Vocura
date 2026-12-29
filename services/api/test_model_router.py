@@ -428,7 +428,7 @@ class Public(ConnectedCase):
         self.enterContext(patch.dict(os.environ,VOCURA_GROQ_DIALOGUE="1",VOCURA_GROQ_WORKFLOW="1"))
         self.intent.return_value="book"
         uid=str(uuid4())
-        self.send("book an appointment",turn_id=uid).raise_for_status()
+        self.send("book an appointment with Dr Rao",turn_id=uid).raise_for_status()
         self.intent.return_value="other"
         def compose(req):
             body=json.loads(req.content)
@@ -451,7 +451,9 @@ class Public(ConnectedCase):
     def test_workflow_help_does_not_confirm_number(self):
         start=self.enable_help()
         number=str(uuid4())
-        self.heard_help(start,"9876543210",turn_id=number)
+        first=str(uuid4())
+        self.heard_help(start,"98765",turn_id=first)
+        self.heard_help(first,"43210",turn_id=number)
         before=self.help_state()
         self.assertEqual(before[0],"confirm_phone")
         inquiry=str(uuid4())
@@ -530,7 +532,8 @@ class Public(ConnectedCase):
             self.assertFalse(reply["triage"])
             return reply["reply"]
         self.assertIn("hospital record",speak("Why is my phone number required?"))
-        speak(phone)
+        speak(phone[:5])
+        speak(phone[5:])
         self.assertEqual(self.help_state()[0],"confirm_phone")
         speak("yes")
         self.assertEqual(self.help_state()[0],"dob")

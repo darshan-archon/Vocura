@@ -52,7 +52,8 @@ class NextVisitTests(ConnectedCase):
         if self.hindi:                  # already in Hindi: nothing in it may be missing a translation
             self.assertNotIn("इस उत्तर", reply)
         elif "is confirmed" not in reply:
-            self.assertNotIn("इस उत्तर", hindi.localize(reply), reply)
+            kept = self.db.execute("SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (self.call,)).fetchone()[0]
+            self.assertNotIn("इस उत्तर", hindi.localize(kept), kept)        # what a caller who changes to Hindi would hear
         return reply
 
     def first(self, language="en-IN"):

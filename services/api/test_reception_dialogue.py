@@ -19,7 +19,7 @@ class ConversationTests(ConnectedCase):
     def setUp(self):
         super().setUp()
         self.new_call(patient=False)
-        self.spoken("book an appointment")
+        self.spoken("book an appointment with Dr Rao")
 
     def state(self):
         return self.db.execute("""SELECT stage,failures,phone,patient,name,code_digest,offered
@@ -52,7 +52,7 @@ class ConversationTests(ConnectedCase):
             self.assertIn("reschedule",self.spoken(heard)["reply"])
             self.assertIsNone(self.state())
             self.assertFalse(steps.ambiguous_booking(heard.lower()+" i cannot breathe"))
-            self.assertTrue(self.spoken("book an appointment")["awaiting_digits"])
+            self.assertTrue(self.spoken("book an appointment with Dr Rao")["awaiting_digits"])
 
     def test_clipped_fee_after_parking_is_not_consultation(self):
         import os
@@ -191,7 +191,8 @@ class ConversationTests(ConnectedCase):
         self.assertIn("Is that right", self.spoken("43210")["reply"])
 
     def test_readback_aside_cannot_authorize_lookup(self):
-        self.spoken("9888888888")
+        self.spoken("98888")
+        self.spoken("88888")
         self.spoken("could i ask a question")
         self.assertIn("Was the number correct", self.spoken("yes")["reply"])
         self.assertEqual(self.state()[0], "confirm_phone")
@@ -479,7 +480,7 @@ class CallCompletion(ConnectedCase):
                 call_id=self.call,turn_id=uid,text="thanks, bye",bilingual=True))
             res.raise_for_status()
             if follow:
-                self.spoken("book an appointment")
+                self.spoken("book an appointment with Dr Rao")
             r=self.client.post(f"/internal/calls/{self.call}/playback",headers=journey.SERVICE,
                                json=dict(turn_id=uid,phase=phase))
             r.raise_for_status()

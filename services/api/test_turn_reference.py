@@ -147,8 +147,9 @@ class Continuity(Controlled):
     def test_public_aside_does_not_freeze_unverified_draft(self):
         self.new_call(patient=False)
         self.intent.return_value="other"
-        self.say("Book an appointment")
-        self.say("9876543210")
+        self.say("Book an appointment with Dr Rao")
+        self.say("98765")
+        self.say("43210")
         self.say("What are visiting hours?")
         response=self.say("Please change the fourth digit")
         self.assertIn("digit",response["reply"])
