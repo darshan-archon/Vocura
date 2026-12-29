@@ -1,4 +1,4 @@
-"""Match the patient when reception needs a record. Caller ID and MRN are routing hints, never grants.
+"""Match the patient when reception needs a record. Only a confirmed synthetic demo accepts MRN alone.
 No signed-in identity is attached to a public enquiry or automatically inherited by a family booking.
 """
 import re
@@ -201,19 +201,17 @@ def _challenge(db, turn, purpose, language, handoff, mrn, line, *, typed=False):
         supplied, _ = desk.number_in(_without_ids(surface(turn.text)))
         if supplied:
             line, typed = supplied, True
-    if demo and not line:
-        desk.save(db, call, recognition="mobile:" + mrn, phone=None)
-        return MOBILE_HI if language == "hi-IN" else MOBILE
     try:
         card = _find(mrn, line)
     except FAILED:
         return _fallback(db, call, language)
     if demo:
-        if card and card.get("same_line") is True:
-            return _adopt(db, turn, purpose, language, handoff, card, "demo", line)
+        # Caller ID is incidental. A deliberately supplied, conflicting number still needs checking.
+        if card and (not typed or card.get("same_line") is True):
+            matched_line = line if card.get("same_line") is True else None
+            return _adopt(db, turn, purpose, language, handoff, card, "demo", matched_line)
         if not typed:
-            desk.save(db, call, recognition="mobile:" + mrn, phone=None)
-            return MOBILE_HI if language == "hi-IN" else MOBILE
+            return _fallback(db, call, language)
         # Continue the ordinary phone + DOB fallback without asking for this number again.
         desk.save(db, call, recognition="mobile", phone=line, stage="confirm_phone")
         return f"I heard {desk.grouped(line)}. Is that right?"
@@ -378,9 +376,6 @@ def reply(db, call_turn, words, language, handoff, purpose, phone):
             return _challenge(db, call_turn, purpose, language, handoff, phone, line)
         if not patient_id(raw):
             return None
-    if (mode or "").startswith("mobile:"):
-        if number := desk.phone_number(raw):
-            return _challenge(db, call_turn, purpose, language, handoff, mode[7:], number, typed=True)
     if mrn := patient_id(raw):
         return _challenge(db, call_turn, purpose, language, handoff, mrn, line)
     if mode in (None, "ask") and (RETURNING.search(raw) or HAS_ID.fullmatch(raw)) and not desk.number_in(raw)[0]:

@@ -57,7 +57,7 @@ class WrongModel(ConnectedCase):
 
     def number(self):
         self.new_call(patient=False)
-        self.turn("book an appointment")
+        self.turn("book an eye appointment")
         phone = "98" + str(uuid4().int)[:8]
         self.turn(phone[:5])  # A partial number still needs readback.
         self.turn(phone[5:])
@@ -389,7 +389,7 @@ class WrongModel(ConnectedCase):
 
     def asked_for_number(self):
         self.new_call(patient=False)
-        self.turn("book an appointment")
+        self.turn("book an eye appointment")
         self.assertEqual(self.stage()[0], "phone")
 
     def test_backing_out_ends_it_whatever_the_model_heard(self):
@@ -438,7 +438,7 @@ class WrongModel(ConnectedCase):
                 phone = "98" + str(uuid4().int)[:8]
                 for name in ("Charan Reddy", "Asha Reddy"):
                     self.hospital.register(name, "1985-04-02", phone)
-                self.turn("book an appointment")
+                self.turn("book an eye appointment")
                 self.assertNotIn("asks_name", self.reply_data(phone))
                 self.assertEqual(self.stage()[0], "dob")
                 self.assertTrue(self.reply_data("2 April 1985")["asks_name"])     # two people with one date of birth
@@ -451,7 +451,7 @@ class WrongModel(ConnectedCase):
 
     def test_a_hindi_caller_is_registered_under_a_name_staff_can_read(self):
         self.new_call("hi-IN", patient=False)
-        self.turn("book an appointment")
+        self.turn("book an eye appointment")
         self.turn("98" + str(uuid4().int)[:8])
         self.assertEqual(self.stage()[0], "dob")
         self.turn("new patient")
@@ -629,7 +629,7 @@ class WrongModel(ConnectedCase):
 
     def test_with_the_model_down_the_call_still_moves(self):
         self.new_call(patient=False)
-        asked = self.turn("book an appointment")
+        asked = self.turn("book an eye appointment")
         self.listener.side_effect = httpx.ReadTimeout("slow")
         replies = [self.turn(t) for t in ("I have not registered before.", "I told you.")]
         self.assertNotEqual([asked, asked], replies)

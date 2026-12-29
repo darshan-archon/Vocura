@@ -1844,6 +1844,11 @@ def start_booking(db, turn, plan, ctx, offered, screen, rows, language, previous
             return steps.book_with(found[0], False, words)
         steps.note_preference(db, turn.call_id, words)
         return steps.Heard("book an appointment")               # in the workflow's own words: it asks which department
+    if not found and not natural.mentioned_clinics(rows, natural.fold(words)):
+        import registration_flow
+        if registration_flow.department_first(turn.text):
+            steps.note_preference(db, turn.call_id, words)
+            return steps.Heard("book an appointment")
     steps.note_preference(db, turn.call_id, f"{found[0][1]} {words}" if found else words)
     question = hospital_desk.begin(db, turn.call_id, "book")
     return f"I can book you with {found[0][1]}. " + question if found else question

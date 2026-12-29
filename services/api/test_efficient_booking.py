@@ -88,10 +88,39 @@ class EfficientBooking(ConnectedCase):
         reply = self.turn("Book an eye appointment tomorrow morning")
         self.assertIn("Ophthalmology with", reply)
         self.assertNotIn("Which doctor", reply)
-        self.assertNotIn("option three", reply.lower())
+        self.assertNotIn("option two", reply.lower())
         self.assertEqual(self.offered()[1].date(), self.tomorrow)
         self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
         self.assertIn("confirmed", self.turn("Yes"))
+
+    def test_decline_or_another_slot_changes_offer_and_still_needs_consent(self):
+        for request, refusal in (("Book a visit with Dr Iyer tomorrow morning", "No."),
+                                 ("Book an eye appointment tomorrow morning", "Another time please")):
+            with self.subTest(request=request):
+                self.new_call()
+                first = self.turn(request)
+                self.assertEqual(first.count(" AM"), 1, first)
+                clinic, before, _ = self.offered()
+                alternative = self.turn(refusal)
+                self.assertEqual(alternative.count(" AM"), 1, alternative)
+                current, after, _ = self.offered()
+                self.assertEqual((current, after.date()), (clinic, before.date()))
+                self.assertGreater(after, before)
+                self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
+                self.assertIn("confirmed", self.turn("Yes"))
+                self.assertEqual(self.db.execute("SELECT starts FROM bookings WHERE call_id=%s",
+                                                 (self.call,)).fetchall(), [(after,)])
+
+    def test_hindi_decline_and_ambiguous_alternative_do_not_consent(self):
+        self.new_call("hi-IN")
+        self.turn("मुझे कल सुबह डॉ अनिल राव से मिलना है")
+        before = self.offered()[1]
+        reply = self.turn("नहीं।")
+        self.assertTrue(self.offered(), reply)
+        self.assertGreater(self.offered()[1], before)
+        self.assertNotIn("दूसरा विकल्प", reply)
+        self.turn("पहला या दूसरा")
+        self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_a_caller_who_wants_a_certain_kind_of_doctor_is_asked(self):
         for said in ("I want to see a specific eye specialist", "Book an eye appointment with a female doctor"):

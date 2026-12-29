@@ -3308,6 +3308,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 return line
         return answer_question(db, turn, language)
     connected = hospital_link.connected()
+    if (connected and intent == "other" and not offered and not paused
+            and spoken_time.clock(original_utterance)
+            and natural.routine_booking(spoken_time.strip(surface(original_utterance)))):
+        # The clock can obscure a plain booking request. Keep it for slot selection.
+        intent = "book"
     if (intent in {"availability", "book"} or offered) and hospital_link.switched_off(db):
         # The hospital switched voice booking off: staff take the call.
         return request_handoff(db, turn.call_id, BOOKING_SWITCHED_OFF)
@@ -3346,8 +3351,11 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if ((purpose == "book" or (not purpose and intent == "book"))
                 and not hospital_desk.identifying(db, turn.call_id)
                 and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]):
-            select_doctor(db, turn.call_id, preference,
-                          said=original_utterance if spoken_time.clock(original_utterance) else None, heard=original_utterance)
+            prompt = select_doctor(db, turn.call_id, preference,
+                                   said=original_utterance if spoken_time.clock(original_utterance) else None, heard=original_utterance)
+            if (prompt and prompt.startswith("Which department") and
+                    registration_flow.department_first(turn.text)):
+                return prompt
             question = hospital_desk.begin(db, turn.call_id, "book", words)
             if visit_preference:
                 progress = booking_progress(db, turn.call_id)
@@ -3446,6 +3454,9 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         question = select_doctor(db, turn.call_id, preference, availability=bool(availability),
                                  said=original_utterance if spoken_time.clock(original_utterance) else None, heard=original_utterance)
         if question:
+            if (not availability and question.startswith("Which department")
+                    and registration_flow.department_first(turn.text)):
+                return question
             if not availability and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
                 return hospital_desk.begin(db, turn.call_id, "book")
             return question

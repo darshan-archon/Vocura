@@ -75,20 +75,24 @@ def exercise(client, db, hospital):
         if old_yes:
             greeting = say("Hello.")
             assert "help" in greeting.lower() and "hello" not in greeting.lower()
-        preview = say(request)
+        if demo:
+            department = say("appointment.").lower()
+            assert "department" in department and "mobile" not in department and "patient id" not in department
+        preview = say("Dermatologist." if demo else request)
         available = dermatology_time(preview)
         assert "patient id" in preview.lower() and "mobile" in preview.lower()
         assert "Demo" not in preview
-        if by_id:
+        if demo:
+            offer = say(f"Patient ID is {number}.")
+            assert "mobile" not in offer.lower() and "birth" not in offer.lower()
+            assert len(re.findall(r"\b\d{1,2}:\d\d [AP]M\b", offer)) == 1
+            assert not hospital.execute("SELECT 1 FROM messages WHERE patient_id=%s AND kind='verification'", (who,)).fetchone()
+        elif by_id:
             challenge = say(number)
             assert db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0] is None
-            if demo:
-                assert "mobile" in challenge.lower()
-                offer = say(phone)
-            else:
-                assert "code" in challenge.lower()
-                otp = code(who)
-                offer = say(otp)
+            assert "code" in challenge.lower()
+            otp = code(who)
+            offer = say(otp)
         else:
             lookup = say(phone + ".")
             assert "birth" in lookup.lower() and "is that right" not in lookup.lower()
@@ -107,7 +111,7 @@ def exercise(client, db, hospital):
             assert number not in transcript and (demo or otp not in transcript)
         assert not hospital.execute("SELECT 1 FROM appointments WHERE patient_id=%s", (who,)).fetchone()
         assert not db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (call,)).fetchone()
-        assert "confirmed" in say("Yes.").lower()
+        assert "confirmed" in say("जी।" if demo else "Yes.").lower()
         receipts = hospital.execute("""SELECT a.id,s.starts FROM appointments a JOIN slots s ON s.id=a.slot_id
             JOIN doctors d ON d.id=s.doctor_id WHERE a.patient_id=%s AND d.code='kapoor'""", (who,)).fetchall()
         assert len(receipts) == 1 and receipts[0][1].time() == available
@@ -120,7 +124,7 @@ def exercise(client, db, hospital):
     with patch.dict(os.environ, VOCURA_ENV="development", DEV_NO_PASSWORD="1", VOCURA_DEMO_NO_SMS="1",
                     HOSPITAL_API_URL="http://hospital:8100"):
         replay("9444433336", "20th May, 1986", by_id=True, demo=True)
-    print("PASS skin-allergy transcript, shorter mobile fallback, patient ID with code and demo ID with mobile")
+    print("PASS skin-allergy transcript, shorter mobile fallback, patient ID with code and department-first demo ID alone")
 
 
 def main():

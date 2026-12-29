@@ -118,6 +118,8 @@ class Recognized(ConnectedCase):
             token = reply.json()["token"]
             self.open({"Authorization": "Bearer " + token})
             answer = self.turn("Book an appointment tomorrow")
+            self.assertIn("department", answer.lower())
+            answer = self.turn("Eye clinic")
             self.assertEqual(self.attached(), self.patient, answer)
             self.client.delete("/api/account/session", headers={"Authorization": "Bearer " + token}).raise_for_status()
             self.assertIsNone(recognition.linked_patient(self.db, self.call))
@@ -126,10 +128,26 @@ class Recognized(ConnectedCase):
         self.open()
         with patch("permission.synthetic_hospital", return_value=True):
             answer = self.turn("Book an eye appointment, my patient ID is " + self.mrn)
-            self.assertIn("mobile", answer)
-            self.assertIsNone(self.attached())
-            answer = self.turn(self.phone)
-            self.assertEqual(self.attached(), self.patient, answer)
+        self.assertEqual(self.attached(), self.patient, answer)
+        self.assertIsNotNone(self.offered())
+        self.assertNotIn("mobile", answer.lower())
+        self.assertFalse(any(m["patient_id"] == self.patient for m in self.hospital.messages))
+
+    def test_demo_unknown_id_does_not_attach(self):
+        self.open()
+        with patch("permission.synthetic_hospital", return_value=True):
+            self.turn("Book an eye appointment tomorrow")
+            self.assertIn("mobile", self.turn("Patient ID is 999999999999."))
+        self.assertIsNone(self.attached())
+        self.assertIsNone(self.offered())
+
+    def test_local_demo_setting_without_hospital_confirmation_still_requires_code(self):
+        self.open()
+        with patch("permission.demo_enabled", return_value=True), patch("permission.synthetic_hospital", return_value=False):
+            self.turn("Book an eye appointment tomorrow")
+            self.assertIn("code", self.turn(f"Patient ID is {self.mrn}."))
+        self.assertIsNone(self.attached())
+        self.assertIsNone(self.offered())
 
     def test_combined_demo_id_and_mobile(self):
         self.open()

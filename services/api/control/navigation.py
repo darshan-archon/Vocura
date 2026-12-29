@@ -153,6 +153,10 @@ def classify(raw, stage, offered, prior):
     if field in {"date of birth","birth date","birthday","dob","जन्म तारीख"}:
         return Edit.DOB
     if field in {"slot","समय","तारीख"} or field.endswith(("date","time")):
+        if offered:
+            import steps
+            if steps.NEXT_SLOT.fullmatch(text):
+                return None  # The open offer can suggest a different slot directly.
         return Edit.WHEN
     return Edit.PHONE
 

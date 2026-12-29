@@ -59,16 +59,14 @@ def talk(db, call, turns=3):
 
 
 def offer_value(db, call, offered):
-    """The offer in words for the model: who, where, when, and the other times that were read out."""
-    row = db.execute("""SELECT k.clinician, k.department, k.clinician_gender, c.slot_choices FROM calls c
+    """Give the model only the offer the patient heard. Other page times were not read out."""
+    row = db.execute("""SELECT k.clinician, k.department, k.clinician_gender FROM calls c
         JOIN clinics k ON k.id=c.clinic WHERE c.id=%s""", (call,)).fetchone()
     if not row:
         return ""
-    doctor, department, gender, slots = row
+    doctor, department, gender = row
     who = f"{doctor} ({gender} doctor)" if gender else doctor
-    others = [s for s in (slots or []) if s != offered]
-    return voice.near(f"{who}, {department}, on {spoken(offered)}") + (
-        ", or at " + " or ".join(f"{s:%I:%M %p}".lstrip("0") for s in others) if others else "")
+    return voice.near(f"{who}, {department}, on {spoken(offered)}")
 
 
 def current(db, turn, ctx, offered, previous):
@@ -97,14 +95,14 @@ def current(db, turn, ctx, offered, previous):
         return ctx.field, ""
     if ctx.field in {"move", "cancel"}:
         return ctx.field, ""
-    verified = db.execute("SELECT his_patient IS NOT NULL FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    verified, choosing = db.execute("SELECT his_patient IS NOT NULL, doctor_choice='department' FROM calls WHERE id=%s", (call,)).fetchone()
     if verified:
         menu = doctor_choice.pending_menu(db, call)
         if menu:
             return "doctor", " or ".join(r[2] for r in menu)
-        if "Which department would you like" in previous or open_step == "department":
-            rows = doctor_choice.catalogue(db)
-            return "department", ", ".join(dict.fromkeys(r[1] for r in rows))
+    if (verified or choosing) and ("Which department would you like" in previous or open_step == "department"):
+        rows = doctor_choice.catalogue(db)
+        return "department", ", ".join(dict.fromkeys(r[1] for r in rows))
     return None
 
 
@@ -408,7 +406,7 @@ def offer(db, call, clinic, slots, lead="", want=None):
 
 def describe_offer(db,call,clinic,slots,lead="",want=None):
     """Persist the selected slots after claim, without a second selection race."""
-    # An exact request gets one confirmation. Otherwise give one alternative.
+    # Keep a second selectable time for the page, but ask about one time aloud.
     exact = want and want[1] == "at" and slots[0].time() == want[0]
     slots = [s for s in slots if s.date() == slots[0].date()][:1 if exact else 2]
     lead += spoken_time.missed(slots[0], want)      # the clock time just asked for, when this is not it
@@ -416,10 +414,29 @@ def describe_offer(db,call,clinic,slots,lead="",want=None):
         offer_expires_at=now()+interval '3 minutes' WHERE id=%s""", (clinic, slots[0], slots, call))
     department, doctor = db.execute("SELECT department, clinician FROM clinics WHERE id=%s", (clinic,)).fetchone()
     first = f"{department} with {doctor} has an appointment on {spoken(slots[0])}."
-    if len(slots) > 1:
-        more = f"Option two is {slots[1]:%I:%M %p}"
-        return f"{lead}{first} {more}. Say yes confirm to book the first time, or choose another option."
     return f"{lead}{first} Say yes confirm to book this slot."
+
+
+NEXT_SLOT = re.compile(
+    r"(?:(?:no|nope|nah|nahi|nahin|नहीं|नही) )?(?:(?:can i have |do you have |is there )?"
+    r"(?:another|a different|the next|any other|other|different|next) (?:time|slot|option)s?(?: please)?"
+    r"|(?:कोई )?(?:और|दूसरा|अगला) (?:समय|स्लॉट)(?: बताइए| है)?|(?:koi )?(?:aur|dusra|agla) (?:time|slot))")
+
+
+def next_slot(db, call, offered):
+    """Find a fresh alternative in the same session. Never recycle the rejected time."""
+    row = db.execute("""SELECT clinic,period FROM calls WHERE id=%s AND offered=%s
+        AND offer_expires_at > clock_timestamp() AND wants_day IS NULL""", (call, offered)).fetchone()
+    if not row:
+        return None
+    clinic, period = row
+    want = waitlist.wanted(db, call)
+    free = waitlist.to_offer(db, call, clinic, offered.date(), period, limit=400)
+    later = [s for s in free if s > offered and spoken_time.meets(s, want)]
+    choices = waitlist.secure(call, clinic, later[:2])
+    if choices:
+        state.record(open_step="offer")
+        return describe_offer(db, call, clinic, choices)
 
 
 RANKS = re.compile(r"\b(?:better|best|recommend|more experienced|senior)\b|अच्छे|अच्छा|बेहतर", re.I)
@@ -894,6 +911,11 @@ def plain(db, turn, words, ctx, offered, step, value, language):
     if step == "offer":
         if words in {"cancel", "never mind"}:
             return offered_answer(db, turn, "stop", offered, ctx, language)
+        if (not turn.interrupted and (raw in {"no", "nope", "nah", "nahi", "nahin", "नहीं", "नही"}
+                                      or NEXT_SLOT.fullmatch(raw))):
+            if alternative := next_slot(db, call, offered):
+                return alternative
+            return offered_answer(db, turn, "no", offered, ctx, language)
         if refused:
             return offered_answer(db, turn, "no", offered, ctx, language)
         if not turn.interrupted and (only_agrees(text) or hospital_desk.agreed(words)):

@@ -167,6 +167,7 @@ Your reminder is in your messages. | आपका रिमाइंडर आ�
 I cannot book appointments by phone right now. | मैं अभी फ़ोन पर अपॉइंटमेंट बुक नहीं कर सकती।
 I have asked a staff member to take your call. | मैंने स्टाफ के एक सदस्य से आपकी कॉल लेने के लिए कहा है।
 Please stay on the line. | कृपया लाइन पर बने रहें।
+Which department would you like? | आप किस विभाग में दिखाना चाहेंगे?
 Which department would you like: {departments}? | आप किस विभाग में दिखाना चाहेंगे: {departments}?
 Your {clinic} appointment is confirmed. | {clinic} में आपके अपॉइंटमेंट की पुष्टि हो गई है।
 The details are in a text message to your phone. | पूरी जानकारी आपके फ़ोन पर मैसेज से भेज दी गई है।

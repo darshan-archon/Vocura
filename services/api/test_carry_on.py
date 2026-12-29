@@ -194,12 +194,15 @@ class BegunByTheModel(ConnectedCase):
         self.enterContext(patch("model_gate.chat", side_effect=model_gate.Unavailable("no other model in this test")))
         self.enterContext(patch("turn_plan.ask_model", side_effect=lambda *a, **k: {"g": self.model}))
 
-    def test_an_unlisted_wish_asks_for_the_number_and_writes_nothing(self):
-        for identified, asked in ((False, "mobile number"), (True, "department")):
+    def test_an_unlisted_wish_asks_for_the_department_and_writes_nothing(self):
+        for identified in (False, True):
             with self.subTest(identified=identified):
                 self.new_call(patient=identified)
                 self.intent.return_value, self.model = "book", [["staff"]]
-                self.assertIn(asked, self.turn("My wife told me to ring and sort out her check-up."))
+                reply = self.turn("My wife told me to ring and sort out her check-up.")
+                self.assertIn("department", reply)
+                self.assertNotIn("mobile", reply)
+                self.assertNotIn("patient ID", reply)
         self.assertEqual(self.db.execute("SELECT count(*) FROM bookings WHERE call_id=%s", (self.call,)).fetchone()[0], 0)
         self.assertIsNone(self.offered())
 

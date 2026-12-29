@@ -111,6 +111,15 @@ def prompt(db, call, kind, phone, name, born):
     return line
 
 
+def department_first(text):
+    """Keep volunteered registration details and requests for the previous doctor on their own paths."""
+    import doctor_choice
+    raw = surface(text)
+    return not (recognition.LABEL.search(raw) or recognition.RETURNING.search(raw)
+                or NEW.search(raw) or doctor_choice.PREVIOUS.search(natural.fold(raw))
+                or any(details(text)) or desk.number_in(raw)[0])
+
+
 def start(db, turn, language, handoff):
     """Only after the normal decision path has actually requested identity."""
     call = turn.call_id

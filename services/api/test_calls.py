@@ -128,7 +128,7 @@ class CallHistoryTests(ConnectedCase):
 
     def test_private_answers_never_reach_the_transcript(self):
         call = self.new_call(patient=False)
-        asked = self.turn("I want to book an appointment")
+        asked = self.turn("I want to book an eye appointment")
         self.assertIn(recognition.ASK, asked)
         self.turn("9 8 4 5 0 1 2 3 4 5")
         said = [line["text"] for line in self.transcript(call)["lines"] if line["who"] == "caller"]

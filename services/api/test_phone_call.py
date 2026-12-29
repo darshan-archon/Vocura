@@ -27,7 +27,7 @@ class PhoneCall(Base):
     def asked_for_number(self):
         self.new_call(patient=False)
         self.intent.return_value = "book"
-        self.turn("I want an appointment")
+        self.turn("I want an eye appointment")
         self.assertEqual(self.stage()[0], "phone")
 
     def read_back(self):

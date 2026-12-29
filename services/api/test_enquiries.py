@@ -39,7 +39,7 @@ class EnquiryTests(ConnectedCase):
             text=text, secret=self.secret, turn_id=str(uuid4()))).raise_for_status().json()
 
     def test_public_times_leave_private_state_untouched_even_through_a_detour(self):
-        self.spoken("I need an appointment for my father")
+        self.spoken("I need an eye appointment for my father")
         self.spoken("98765")
         before = self.one("SELECT clinic,doctor_choice,preferred_date,period,offered FROM calls WHERE id=%s")
         self.intent.configure_mock(side_effect=None, return_value="other")  # only the safety screen asks
@@ -136,7 +136,7 @@ class EnquiryTests(ConnectedCase):
         self.assertIsNotNone(self.one("SELECT 1 FROM handoffs WHERE call_id=%s"))
 
     def test_clarification_uses_the_prior_choice_contract_even_if_its_words_change(self):
-        self.spoken("book an appointment")
+        self.spoken("book an eye appointment")
         self.spoken("can i ask a question")
         self.spoken("I still don't get it")
         self.assertEqual(self.meta()["expects"], "identity_or_schedule")
@@ -155,7 +155,7 @@ class EnquiryTests(ConnectedCase):
         self.assertIsNone(self.one("SELECT 1 FROM bookings WHERE call_id=%s"))
 
     def test_credential_is_not_consent_and_interruption_does_not_resume(self):
-        self.spoken("book an appointment")
+        self.spoken("book an eye appointment")
         self.spoken("98765")
         self.spoken("I would rather not say it aloud")
         self.assertTrue(self.transfer()["verificationPaused"])
@@ -210,7 +210,7 @@ class EnquiryTests(ConnectedCase):
         self.assertNotEqual(self.meta().get("presented"), ["h-shah", "h-mehta"])
 
     def test_paused_browse_selection_is_bound_to_an_uninterrupted_consent(self):
-        self.spoken("book an appointment")
+        self.spoken("book an eye appointment")
         self.spoken("98765")
         self.spoken("I would rather not say it out loud")
         before = self.one("SELECT clinic,preferred_date FROM calls WHERE id=%s")
@@ -222,14 +222,14 @@ class EnquiryTests(ConnectedCase):
         self.assertEqual(self.draft(), ("phone", "98765", 0))
 
     def test_a_staff_request_is_distinct_from_asking_about_someones_schedule(self):
-        self.spoken("book an appointment")
+        self.spoken("book an eye appointment")
         self.spoken("Do I need to share my number just to see when someone is free?")
         self.assertIsNone(self.one("SELECT 1 FROM handoffs WHERE call_id=%s"))
         self.spoken("Could you get me someone please")
         self.assertIsNotNone(self.one("SELECT 1 FROM handoffs WHERE call_id=%s"))
 
     def test_short_spoken_collision_cannot_fall_into_the_guide_after_documents(self):
-        self.spoken("book an appointment")
+        self.spoken("book an eye appointment")
         self.spoken("98765")
         self.spoken("What should I bring?")
         if UNIFIED:     # after "what should I bring?" the unified engine hears a question about paying
@@ -255,7 +255,7 @@ class EnquiryTests(ConnectedCase):
         self.assertEqual(self.draft()[0], "phone")
 
     def test_public_fee_is_scoped_and_acknowledgement_does_not_restart(self):
-        self.spoken("Book an appointment")
+        self.spoken("Book an eye appointment")
         self.spoken("98765")
         for query in ("Could you tell me the fees before we decide?", "OPD ki fees kitni hai?"):
             answer = self.spoken(query)["reply"]
