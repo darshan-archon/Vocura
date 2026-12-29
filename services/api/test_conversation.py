@@ -103,7 +103,7 @@ class InterruptedVisitTests(VisitCase):
 class ConnectedMemoryTests(ConnectedCase):
     def test_directory_followups_keep_department_until_changed(self):
         self.new_call()
-        self.assertIn("Which doctor", self.turn("I am not sure which eye specialist to see"))
+        self.assertIn("Which doctor", self.turn("I want to see a specific eye specialist"))
         self.assertIn("Dr Arjun Mehta",self.turn("which doctor was that"))
         self.turn("Dr Shah please")
         self.assertIn("Dr Neha Shah",self.turn("who is it with"))

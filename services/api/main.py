@@ -1762,8 +1762,9 @@ def choose_department(db):
     return "Which department would you like: " + (", ".join(names[:-1]) + " or " + names[-1] if len(names) > 1 else "".join(names)) + "?"
 
 
-def select_doctor(db, call, words, *, availability=False, said=None):
-    """Store the preference across identity checks. Invalidate every part of a replaced offer."""
+def select_doctor(db, call, words, *, availability=False, said=None, heard=None):
+    """Store the preference across identity checks. Invalidate every part of a replaced offer. `heard` is the whole of what
+    the caller said: `words` can be a shorter version that has lost "a female doctor" or "a specific one"."""
     clinic, state, day, period = db.execute("""SELECT clinic, doctor_choice, preferred_date, period
         FROM calls WHERE id=%s""", (call,)).fetchone()
     asked_day, asked_period = natural.when(words, datetime.now(ZoneInfo("Asia/Kolkata")).date())
@@ -1778,7 +1779,7 @@ def select_doctor(db, call, words, *, availability=False, said=None):
         db.execute("UPDATE calls SET preferred_date=%s, period=%s WHERE id=%s", (day, period, call))
         return None
     clinic, state = doctor_choice.resolve(db, rows, words, clinic, state, day, period, availability=availability,
-                                          want=waitlist.wanted(db, call))
+                                          want=waitlist.wanted(db, call), ask=doctor_choice.qualified(heard))
     db.execute("""UPDATE calls SET clinic=%s, doctor_choice=%s, preferred_date=%s, period=%s, slots_asked=true,
         offered=NULL, slot_choices=NULL, offer_expires_at=NULL, wants_day=NULL WHERE id=%s""",
         (clinic, state, day, period, call))
@@ -3342,7 +3343,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
                 and not hospital_desk.identifying(db, turn.call_id)
                 and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]):
             select_doctor(db, turn.call_id, preference,
-                          said=original_utterance if spoken_time.clock(original_utterance) else None)
+                          said=original_utterance if spoken_time.clock(original_utterance) else None, heard=original_utterance)
             question = hospital_desk.begin(db, turn.call_id, "book", words)
             if visit_preference:
                 progress = booking_progress(db, turn.call_id)
@@ -3439,7 +3440,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     stands = offered and valid and connected and orchestrator.enabled() and steps.adds_nothing(db, turn.text)
     if connected and intent in {"availability", "book"} and not stands:
         question = select_doctor(db, turn.call_id, preference, availability=bool(availability),
-                                 said=original_utterance if spoken_time.clock(original_utterance) else None)
+                                 said=original_utterance if spoken_time.clock(original_utterance) else None, heard=original_utterance)
         if question:
             if not availability and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
                 return hospital_desk.begin(db, turn.call_id, "book")

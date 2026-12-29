@@ -108,6 +108,11 @@ QUALIFIED = re.compile(
     r"lady|woman|man|women|nahi|nahin|kaun|wahi|pichle|pichli)\b|नहीं|नही|पिछल|वही|महिला|पुरुष|कौन")
 
 
+def qualified(said):
+    """Did the caller ask for a kind of doctor, or rule one out? Then they choose."""
+    return bool(said and QUALIFIED.search(natural.fold(surface(said))))
+
+
 def direct_booking(text):
     return bool(VISIT.search(text) and not QUALIFIED.search(text))
 
@@ -225,7 +230,7 @@ def position(words):
     return INDEX[match[1]] if match else None
 
 
-def resolve(db, rows, words, clinic, state, day, period, *, availability=False, want=None):
+def resolve(db, rows, words, clinic, state, day, period, *, availability=False, want=None, ask=False):
     """Return a clinic and selection state. A pending state's clinic only scopes the list of choices."""
     text = natural.fold(words)
     current = next((r for r in rows if r[0] == clinic), None)
@@ -261,7 +266,7 @@ def resolve(db, rows, words, clinic, state, day, period, *, availability=False, 
     if ANY.search(text) or availability:
         return earliest(db, group, day, period, want)[0], "any"
     if matches:
-        if len(group) > 1 and direct_booking(text):
+        if len(group) > 1 and direct_booking(text) and not ask:
             return earliest(db, group, day, period, want)[0], "any"
         return group[0][0], "doctor" if len(group) > 1 else "named"
     if state == "any":

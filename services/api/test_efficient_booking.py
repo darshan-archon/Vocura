@@ -64,6 +64,13 @@ class EfficientBooking(ConnectedCase):
         self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
         self.assertIn("confirmed", self.turn("Yes"))
 
+    def test_a_caller_who_wants_a_certain_kind_of_doctor_is_asked(self):
+        for said in ("I want to see a specific eye specialist", "Book an eye appointment with a female doctor"):
+            with self.subTest(said):
+                self.new_call()
+                self.assertIn("Which doctor", self.turn(said))
+                self.assertIsNone(self.offered())
+
     def test_recognized_patient_hears_one_natural_offer_and_can_retry(self):
         patient = self.hospital.register("Sita Verma", "1985-04-02", "97" + str(uuid4().int)[:8])
         subject = str(uuid4())
