@@ -97,6 +97,10 @@ def synthetic_hospital():
 def to_book(db, call):
     """May this caller book for the patient this call is about, in the department now chosen?"""
     relation, standing, department, code = _known(db, call)
+    if standing.get("account"):
+        import recognition
+        if recognition.linked_patient(db, call) is None:
+            return "expired"
     result = rule(relation, standing.get("child"), standing.get("code"), is_sensitive(department, code),
                 os.environ.get("VOCURA_FAMILY_BOOKING", "yes").strip().lower())
     if result == "code" and synthetic_hospital():

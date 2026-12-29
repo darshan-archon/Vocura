@@ -16,6 +16,8 @@ import turn_reference
 import waitlist
 import hospital_link
 import hospital_desk
+import registration_flow
+import recognition
 import danger
 import desk_dialogue
 import patient_scope
@@ -291,6 +293,7 @@ control_stream.mount(app, lambda call: voice_transfer(call, os.environ["SERVICE_
 
 class Intake(BaseModel):
     request_id: UUID | None = None
+    appointment_id: int | None = Field(default=None, gt=0, le=9223372036854775807)
     channel: Literal["web","phone"] = "web"
     registry_ref: UUID | None = None
     registry_token: str = Field(default="", max_length=128, repr=False)
@@ -574,6 +577,7 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
     if intake.channel != "phone" and intake.caller:
         raise HTTPException(422, "Phone metadata is reserved for the bridge")
     language = language or intake.language
+    visitor = recognition.visitor(request, intake.channel)
     call = str(uuid4())
     close_secret = secrets.token_urlsafe(32)
     admission = payload = None
@@ -584,7 +588,8 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
         def digest(value):
             return hmac.digest(key, value.encode(), "sha256").hex()
         admission = digest("admission:" + str(intake.request_id))
-        payload = digest("body:" + language + intake.model_dump_json())
+        body = intake.model_dump_json(exclude={"appointment_id"} if intake.appointment_id is None else set())
+        payload = digest("body:" + language + body + (":subject:" + visitor if visitor else ""))
         close_secret = digest("close:" + admission)
     with psycopg.connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(870041)")
@@ -614,6 +619,12 @@ def join(request: Request, intake: Intake = Intake(), language: Literal["en-IN",
         db.execute("""INSERT INTO calls(id,opened_at,close_digest,clinic,preferred_date,period,intake_alias,intake_reason,language,channel,line_number)
             VALUES (%s,now(),%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             (call,hashlib.sha256(close_secret.encode()).hexdigest(),intake.clinic,intake.preferred_date,intake.period,intake.alias.strip(),intake.reason,language,intake.channel,callbacks.line_digits(intake.caller)))
+        if visitor:
+            recognition.bind(db, call, visitor, intake.appointment_id)
+        if intake.appointment_id is not None and not db.execute(
+                """SELECT 1 FROM call_accounts WHERE call_id=%s AND appointment_id=%s
+                   AND expires_at>clock_timestamp()""", (call, intake.appointment_id)).fetchone():
+            raise HTTPException(409, "Reopen this appointment from your linked account")
         if admission:
             db.execute("UPDATE calls SET admission_digest=%s,admission_body=%s,browser_seen=now() WHERE id=%s",
                        (admission,payload,call))
@@ -1746,6 +1757,8 @@ def choose_department(db):
         return "Please choose General medicine with Dr Rao or Eye clinic with Dr Shah."
     names = [row[0] for row in db.execute("""SELECT department FROM clinics WHERE active
         GROUP BY department ORDER BY min(his_doctor)""")]
+    if len(names) > 3 and orchestrator.enabled():
+        return "Which department would you like?"
     return "Which department would you like: " + (", ".join(names[:-1]) + " or " + names[-1] if len(names) > 1 else "".join(names)) + "?"
 
 
@@ -1761,6 +1774,9 @@ def select_doctor(db, call, words, *, availability=False, said=None):
     day, period = asked_day or day, asked_period or period
     rows = doctor_choice.catalogue(db)
     waitlist.want(db, call, said or words)
+    if not availability and doctor_choice.recall_previous(db, call, said or words):
+        db.execute("UPDATE calls SET preferred_date=%s, period=%s WHERE id=%s", (day, period, call))
+        return None
     clinic, state = doctor_choice.resolve(db, rows, words, clinic, state, day, period, availability=availability,
                                           want=waitlist.wanted(db, call))
     db.execute("""UPDATE calls SET clinic=%s, doctor_choice=%s, preferred_date=%s, period=%s, slots_asked=true,
@@ -2100,6 +2116,15 @@ def rings(screened, reason):
                 or MORE_FLAGS.search(screened) or UNHEARD.search(screened) or red_flags.found(screened))
 
 
+def after_identification(db, turn, language, result):
+    if result is not hospital_desk.READY:
+        return result
+    doctor_choice.recall_previous(db, turn.call_id, turn.text)
+    follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}),
+                       None, False, language, continuing=True)
+    return hospital_desk.greeting(db, turn.call_id) + " " + hospital_desk.already_booked(db, turn.call_id) + follow
+
+
 def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", hearing_check=False, continuing=False):
     if turn.late:
         return read_late(db, turn, paused, previous)
@@ -2387,7 +2412,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         db.execute("""UPDATE return_sessions SET pending_cancel=NULL,target_ref=NULL,old_slot=NULL,new_slot=NULL
             WHERE call_id=%s""", (turn.call_id,))
         db.execute("""UPDATE hospital_sessions SET stage='done', target=NULL, new_slot=NULL, code_digest=NULL,
-            code_until=NULL, phone=NULL, candidates=NULL, name=NULL, updated_at=now()
+            code_until=NULL, phone=NULL, candidates=NULL, name=NULL, born=NULL, born_part=NULL,
+            draft_kind=NULL, recognition=NULL, updated_at=now()
             WHERE call_id=%s AND stage NOT IN ('failed','done')""",(turn.call_id,))
         more_visits.let_go(db, turn.call_id)
         resume.forget(db, turn.call_id)
@@ -2460,6 +2486,27 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     urgent = None if review or settled else urgent_screen(db, turn, words, paused, None)
     if urgent is not None:
         return urgent
+    identity_turn = (not paused and not continuing and not reason and not review and not hearing_check
+            and not turn.interrupted and not turn.late and not turn.language_uncertain
+            and hospital_link.connected() and choice
+            and dialogue_state.snapshot().get("screen") not in {"clinical", "staff", "unavailable"})
+    if identity_turn and choice.stage and (question := registration_flow.switch_patient(db, turn)):
+        dialogue_state.record(exact_policy=True, author="backend")
+        return question
+    if (identity_turn and not offered and choice.stage is None
+            and (booking := registration_flow.booking_request(turn.text))
+            and not resume.pending(db, turn.call_id)
+            and not db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]
+            and natural.mentioned_clinics(doctor_choice.catalogue(db), natural.fold(booking))):
+        select_doctor(db, turn.call_id, booking, said=booking)
+        return hospital_desk.begin(db, turn.call_id, "book", booking)
+    # Handle only identity answers here. Urgency, staff requests, interruptions,
+    # explicit withdrawals and current question ownership take precedence.
+    if identity_turn and not offered and choice.stage in registration_flow.STAGES:
+        result = registration_flow.continue_details(db, turn, words, language, request_handoff)
+        if result is not None:
+            dialogue_state.record(exact_policy=True, author="backend")
+            return after_identification(db, turn, language, result)
     if (choice and choice.origin=="unclear_visit_action" and not paused and not reason
             and not review and not continuing and not hearing_check and not turn_limited.get()):
         dialogue_state.record(exact_policy=True,author="backend")
@@ -3315,11 +3362,8 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
             dialogue_state.aside("decline", mode="objection")
             return desk_dialogue.say("refused", "how")
         desk = hospital_desk.turn(db, turn, words, language, request_handoff)
-        if desk is hospital_desk.READY:
-            follow = reply_for(db, turn.model_copy(update={"text": "book the next available appointment"}), None, False, language, continuing=True)
-            return hospital_desk.greeting(db, turn.call_id) + " " + hospital_desk.already_booked(db, turn.call_id) + follow
         if desk is not None:
-            return desk
+            return after_identification(db, turn, language, desk)
         linked = mode = None
     asked = None if connected else "lookup" if registry.LOOKUP.search(words) else None
     if channel=="phone" and not linked and (asked or mode):
@@ -3555,7 +3599,7 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
     if connected and (first := hospital_desk.permitted(db, turn.call_id, language, request_handoff)) is not hospital_desk.READY:
         return first                    # the department is known now, and some need more than others
     ensure_slots(db)
-    slots = waitlist.keep(db, turn.call_id, clinic, day, period)
+    slots = waitlist.keep(db, turn.call_id, clinic, day, period, limit=2 if connected else 3)
     department, doctor = db.execute("SELECT department,clinician FROM clinics WHERE id=%s",(clinic,)).fetchone()
     if not slots and (day or period != "any"):
         # Nothing on the asked day or time of day: offer the nearest free time, the same time of day first, as a
@@ -3586,17 +3630,12 @@ def reply_for(db, turn, offered, paused, language="en-IN", *, previous="", heari
         if connected:
             return f"There are no available slots with {doctor}." + hint
         return "There are no available slots." + hint
+    if connected:
+        return steps.describe_offer(db, turn.call_id, clinic, slots, want=waitlist.wanted(db, turn.call_id))
     db.execute("""UPDATE calls SET offered=%s,slot_choices=%s,offer_expires_at=now()+interval '3 minutes',wants_day=NULL
         WHERE id=%s""", (slots[0], slots, turn.call_id))
     first = (spoken_time.missed(slots[0], waitlist.wanted(db, turn.call_id))
              + f"{department} with {doctor} has an appointment on {spoken(slots[0])}.")
-    # Only omit a repeated date when every option is on that exact day.
-    # Keep the default choice explicit, particularly after reading other times.
-    if connected and len(slots) in (2, 3) and all(s.date() == slots[0].date() for s in slots):
-        choices = f"Option two is {slots[1]:%I:%M %p}"
-        if len(slots) == 3:
-            choices += f" and option three is {slots[2]:%I:%M %p}"
-        return f"{first} {choices}. Say yes confirm to book the first time, or choose another option."
     reply = first + " Say yes confirm to book this slot."
     for label, slot in zip(("two","three"),slots[1:]):
         reply += f" Say option {label} for {spoken(slot)}."
@@ -4076,7 +4115,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
         privacy_prompt = previous
         turn = call_control.begin(db, turn, fingerprint)
         if (stage and stage[0] in ("code","dob","new_dob","phone")
-                and not previous.endswith(hospital_desk.DIGIT_PROMPTS)):
+                and not previous.endswith(hospital_desk.DIGIT_PROMPTS + (recognition.ASK, recognition.ASK_HI))):
             privacy_prompt = hospital_desk.REASK[stage[0]]
         prior_meta = db.execute("""SELECT dialogue FROM turns WHERE call_id=%s
                                   ORDER BY at DESC LIMIT 1""", (turn.call_id,)).fetchone()
@@ -4117,6 +4156,14 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
                 reply = reply_for(db, heard, *state, previous=previous, hearing_check=check)
         except hospital_desk.TooManyVisits:
             reply = request_handoff(db, turn.call_id, hospital_desk.ANOTHER_VISIT)
+        if (reply and not state[1] and not state[0] and hospital_link.connected() and not other_screen
+                and not turn.interrupted and not turn.late and not turn.language_uncertain and not check
+                and (not stage or stage[0] == "done")
+                and any(prompt in reply for prompt in (hospital_desk.ASK_PHONE, hospital_desk.ASK_PHONE_AGAIN))):
+            result = registration_flow.start(db, turn, state[2], request_handoff)
+            if result is not None:
+                dialogue_state.record(exact_policy=True, author="backend")
+                reply = after_identification(db, turn, state[2], result)
         if number and reply:
             reply = hospital_desk.use_number(db, turn.call_id, number, reply, bool(aside))
             if aside:
@@ -4178,11 +4225,19 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
             db.execute("SELECT 1 FROM handoffs WHERE call_id=%s AND resolved_at IS NULL", (turn.call_id,)).fetchone()))
         decision.outcome(choice,db,turn,reply)
         lines = steps.talk(db, turn.call_id)
+        # Linked and registration turns keep the workflow's exact facts and
+        # never go to the dialogue model. Render their booking command with
+        # the same plain wording used for speech and save it for retries.
+        if (state[2] == "en-IN" and orchestrator.enabled() and reply
+                and "has an appointment on" in reply and "Say yes confirm to book" in reply
+                and dialogue_state.snapshot().get("exact_policy")):
+            said_as = voice.plain(reply)
+            dialogue_state.record(spoken=said_as)
         # The transcript keeps what the caller said with codes, phone numbers and dates of birth hidden (redact.py).
         db.execute("""INSERT INTO turns(call_id,turn_id,reply,input_digest,grant_id,said,decided_by,ms,at,dialogue,first_event,last_event,stored_in)
             VALUES (%s,%s,%s,%s,(SELECT access_id FROM return_sessions WHERE call_id=%s),%s,%s,%s,%s,%s,%s,
             (SELECT coalesce(max(seq),0) FROM call_events WHERE call_id=%s),now())""",
-            (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,redact(turn.text, privacy_prompt),
+            (turn.call_id,turn.turn_id,reply,fingerprint,turn.call_id,recognition.transcript(turn.text, privacy_prompt),
              model_memory.decided.get(),round((time.monotonic()-started)*1000),received,
              Jsonb(dialogue_state.snapshot()),first_event,turn.call_id))
         tracing.save(db, turn.call_id, turn.turn_id, ms=round((time.monotonic() - started) * 1000),
@@ -4220,7 +4275,7 @@ def _locked_turn(db, turn, state, started, fingerprint, other_screen, finishing)
     if (reply and not prior and orchestrator.enabled() and language == "en-IN" and not handoff and not state[1]
             and not dialogue_state.snapshot().get("exact_policy")
             and dialogue_state.snapshot().get("voiced") != "listen"):
-        result["_draft"] = {"text": reply, "talk": lines, "caller": redact(turn.text, privacy_prompt)}
+        result["_draft"] = {"text": reply, "talk": lines, "caller": recognition.transcript(turn.text, privacy_prompt)}
     return result
 
 

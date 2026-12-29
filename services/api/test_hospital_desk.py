@@ -679,8 +679,12 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call(patient=False)
         self.assertEqual(self.identify(phone, ask="Hi, I'm having a headache and need an appointment tomorrow"),
                          HINT + hospital_desk.ASK_DOB)
-        self.assertIn("Dr Kavita Iyer", self.turn("2nd April 1985"))
-        self.assertIn("Dr Anil Rao", self.turn("first doctor"))
+        offer = self.turn("2nd April 1985")
+        if UNIFIED:
+            self.assertIn("General Medicine with", offer)
+        else:
+            self.assertIn("Dr Kavita Iyer", offer)
+            self.assertIn("Dr Anil Rao", self.turn("first doctor"))
         self.assertTrue(self.offered())
         self.assertFalse(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
         self.assertIn("confirmed", self.turn("yes please"))
@@ -697,7 +701,8 @@ class VoiceJourneyTests(ConnectedCase):
                 self.new_call(patient=False)
                 self.assertTrue(self.spoken(phrase)["awaiting_digits"])
                 self.assertEqual(self.db.execute("""SELECT doctor_choice,period,preferred_date IS NOT NULL
-                    FROM calls WHERE id=%s""", (self.call,)).fetchone(), ("doctor","morning",True))
+                    FROM calls WHERE id=%s""", (self.call,)).fetchone(), ("any" if UNIFIED else "doctor","morning",True))
+                self.assertIsNone(self.offered())    # preference only, identity is still pending
                 self.assertFalse(self.db.execute("SELECT 1 FROM handoffs WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_split_filler_in_time_correction_cannot_spend_phone_attempt(self):
@@ -959,8 +964,11 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertEqual(self.identify(phone), HINT + hospital_desk.ASK_DOB)
         offer = self.turn("2nd April 1985")
         self.assertIn("Thank you, Asha. Which department", offer)
-        self.assertIn("Dr Kavita Iyer", self.turn("General Medicine"))
-        self.assertIn("General Medicine with Dr Anil Rao has an appointment on", self.turn("Dr Rao"))
+        offer = self.turn("General Medicine")
+        if not UNIFIED:
+            self.assertIn("Dr Kavita Iyer", offer)
+            offer = self.turn("Dr Rao")
+        self.assertIn("General Medicine with Dr Anil Rao has an appointment on", offer)
         self.assertIn("Your General Medicine appointment is confirmed.", self.turn("yes please"))
         self.assertEqual([a["source"] for a in self.hospital.appointments.values() if a["patient_id"] == patient],
                          ["voice reception"])
@@ -1100,7 +1108,7 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertTrue(offer.startswith(f"The patient is now registered. The patient number is {' '.join(registered['mrn'])}. "
                                          "Please keep this number. Which department"), offer)
         self.assertIsNone(self.offered())
-        self.assertIn("Dr Arjun Mehta", self.turn("eye clinic"))
+        self.assertIn("Ophthalmology with" if UNIFIED else "Dr Arjun Mehta", self.turn("eye clinic"))
         self.assertIn("Ophthalmology with Dr Arjun Mehta", self.turn("Dr Mehta"))
         self.assertIn("confirmed", self.turn("yes"))
 
@@ -1139,10 +1147,13 @@ class VoiceJourneyTests(ConnectedCase):
         self.new_call()
         self.assertIn("Which department", self.turn("book the next available appointment"))
         self.assertIsNone(self.offered())
-        self.assertIn("Which doctor", self.turn("eye clinic"))
-        self.assertIn("Ophthalmology with", self.turn("earliest"))
+        offer = self.turn("eye clinic")
+        if not UNIFIED:
+            self.assertIn("Which doctor", offer)
+            offer = self.turn("earliest")
+        self.assertIn("Ophthalmology with", offer)
 
-    def test_department_only_hindi_commands_dont_select_a_default(self):
+    def test_hindi_booking_suggests_a_doctor_only_once_the_department_is_known(self):
         from main import call_progress
         self.new_call("hi-IN")
         self.turn("मुझे अपॉइंटमेंट बुक करना है")
@@ -1151,10 +1162,10 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIsNone(progress["clinic"])
         self.turn("नेत्र क्लिनिक में अपॉइंटमेंट बुक करें")
         progress = call_progress(self.db, self.call)
-        self.assertEqual(progress["selection"], {"kind": "doctor", "names": ["Dr Neha Shah", "Dr Arjun Mehta"],
-                                                 "labels": ["डॉ नेहा शाह", "डॉ अर्जुन मेहता"]})
-        self.assertIsNone(progress["times"])
-        self.assertIsNone(progress["offer"])
+        self.assertIsNone(progress["selection"])
+        self.assertTrue(progress["offer"])
+        self.assertIn(self.offered()[0], {"h-shah", "h-mehta"})
+        self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
         self.turn("डॉ अर्जुन मेहता")
         self.assertEqual(self.offered()[0], "h-mehta")
         self.assertIsNone(call_progress(self.db, self.call)["selection"])
@@ -1670,8 +1681,9 @@ class VoiceJourneyTests(ConnectedCase):
         self.assertIn("full name", self.turn("1 january 1990"))      # they said that they are new: not asked again
         self.turn("Kabir Sethi")
         offer = self.turn("yes")
-        self.assertIn("Which doctor would you like in Ophthalmology", offer)
-        self.assertIn("Ophthalmology with", self.turn("earliest"))
+        self.assertIn("Ophthalmology with", offer)
+        self.assertIn(self.offered()[0], {"h-shah", "h-mehta"})
+        self.assertIsNone(self.db.execute("SELECT 1 FROM bookings WHERE call_id=%s", (self.call,)).fetchone())
 
     def test_a_hindi_caller_is_identified_and_booked_in_hindi(self):
         patient, phone = self.known_caller()

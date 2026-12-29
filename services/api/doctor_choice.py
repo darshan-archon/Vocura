@@ -1,9 +1,12 @@
 """Resolve booking preferences from the active hospital catalogue, never a patient assignment."""
 import re
+from datetime import datetime
 
+import hospital_link
 import natural
 import spoken_time
 import waitlist
+from speech_rules import surface
 
 
 ANY = re.compile(r"\b(?:earliest|soonest|first available|next available|any (?:dr|one)|whoever|koi bhi|jo bhi)\b"
@@ -82,14 +85,81 @@ def plain(rows, words):
 
 
 def earliest(db, rows, day, period, want=None):
-    """Whoever is free first; with "after 4" or "in the evening" (`want`), whoever is free first then."""
-    want = want if want and want[1] != "at" else None
+    """Find the earliest suitable doctor, respecting the clock time as well as the day."""
+    def rank(slot):
+        if want and want[1] == "at":
+            delta = abs((slot.hour - want[0].hour) * 60 + slot.minute - want[0].minute)
+            return slot.date(), delta, slot
+        return not spoken_time.meets(slot, want), slot
+
     for wanted in ((day, period), (None, period), (None, "any")):
-        free = [(not spoken_time.meets(slots[0], want), slots[0], index) for index, row in enumerate(rows)
+        free = [(rank(slots[0]), index) for index, row in enumerate(rows)
                 for slots in [spoken_time.near(waitlist.choices(db, row[0], *wanted, limit=400 if want else 1), want, 1)] if slots]
         if free:
-            return rows[min(free)[2]]
+            return rows[min(free)[1]]
     return rows[0]
+
+
+# A direct request to see a department is enough to suggest a time. A question
+# about which doctor, a preference or a conflict still needs a choice.
+VISIT = re.compile(r"\b(?:book|appointment|visit|reserve|see a|see an|dikhana|milna)\b|अपॉइंटमेंट|बुक|दिखाना|मिलना")
+QUALIFIED = re.compile(
+    r"\b(?:not|except|no|don't|dont|which|who|specific|particular|prefer|only|same|previous|last|female|male|"
+    r"lady|woman|man|women|nahi|nahin|kaun|wahi|pichle|pichli)\b|नहीं|नही|पिछल|वही|महिला|पुरुष|कौन")
+
+
+def direct_booking(text):
+    return bool(VISIT.search(text) and not QUALIFIED.search(text))
+
+
+PREVIOUS = re.compile(
+    r"\b(?:same|previous|last|usual) (?:[a-z]+ )?(?:dr|specialist|dentist)\b|"
+    r"\bdr (?:that |who )?i (?:saw|visited|met|consulted) (?:last|before)|"
+    r"\b(?:wahi|pichle|pichli baar wale) (?:dr|doctor)\b|(?:वही|पिछले|पिछली बार वाले) (?:डॉक्टर|डॉ)")
+NOT_SELF = re.compile(r"\b(?:not|other|different|except|without|don't|don't want|his|her|their|nahi|nahin)\b|नहीं|नही")
+REPEAT_TIME = re.compile(r"\b(?:same|usual|previous) time\b|\b(?:usi|wahi) time\b|उसी समय|वही समय")
+
+
+def recall_previous(db, call, words):
+    """Use only an authorized patient's own completed visit for an explicit repeat request."""
+    text = natural.fold(surface(words or ""))
+    if not PREVIOUS.search(text) or NOT_SELF.search(text):
+        return False
+    import on_behalf
+    import permission
+    import recognition
+    if (on_behalf.ANY.search(text) or on_behalf.names_a_patient(text) or on_behalf.someone_else(db, call)
+            or on_behalf.spoken(text) not in (None, "self")):
+        return False
+    rows = catalogue(db)
+    if named(rows, text):
+        return False
+    departments = {r[3] for r in natural.mentioned_clinics(rows, text)}
+    if len(departments) > 1:
+        return False
+    patient = db.execute("SELECT his_patient FROM calls WHERE id=%s", (call,)).fetchone()[0]
+    if not patient or recognition.linked_patient(db, call) != patient:
+        return False
+    try:
+        visits = hospital_link.request("GET", f"/patients/{patient}/appointments", params={"upcoming": False})
+    except (hospital_link.Disabled, hospital_link.Refused, hospital_link.Unreachable):
+        return False
+    recent = max((v for v in visits if v.get("status") == "completed" and v.get("patient_id") == patient
+                  and (not departments or v.get("department_code") in departments)),
+                 key=lambda v: v["starts"], default=None)
+    if not recent or permission.is_sensitive(recent["department"], recent["department_code"]):
+        return False
+    # Use a past time only when requested. A clock or period the caller has
+    # already chosen takes precedence, even if given earlier in this call.
+    clock = None
+    if REPEAT_TIME.search(text) and not spoken_time.clock(words):
+        clock = spoken_time.note((datetime.fromisoformat(recent["starts"]).time(), "at"))
+    return bool(db.execute("""UPDATE calls c SET clinic=k.id, doctor_choice='named', slots_asked=true,
+             wanted_time=CASE WHEN c.period='any' THEN coalesce(c.wanted_time,%s) ELSE c.wanted_time END,
+             offered=NULL, slot_choices=NULL, offer_expires_at=NULL, wants_day=NULL
+        FROM clinics k WHERE c.id=%s AND c.his_patient=%s AND NOT c.identity_disputed
+        AND k.active AND k.source='hospital' AND k.his_doctor=%s AND k.department_code=%s""",
+        (clock, call, patient, recent["doctor_id"], recent["department_code"])).rowcount)
 
 
 def listing(rows):
@@ -191,6 +261,8 @@ def resolve(db, rows, words, clinic, state, day, period, *, availability=False, 
     if ANY.search(text) or availability:
         return earliest(db, group, day, period, want)[0], "any"
     if matches:
+        if len(group) > 1 and direct_booking(text):
+            return earliest(db, group, day, period, want)[0], "any"
         return group[0][0], "doctor" if len(group) > 1 else "named"
     if state == "any":
         return earliest(db, group, day, period, want)[0], "any"

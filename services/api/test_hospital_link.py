@@ -164,9 +164,9 @@ class CatalogueTests(ConnectedCase):
                 self.hospital.desk_book(s["id"])
         hospital_link.step()
         self.new_call()
-        self.assertIn("Which doctor", self.turn("I want to see an eye specialist"))
-        reply = self.turn("earliest")
+        reply = self.turn("I want to see an eye specialist")
         self.assertIn("Ophthalmology with Dr Arjun Mehta has an appointment on", reply)
+        self.assertEqual(self.offered()[0], "h-mehta")
         reply = self.turn("Dr Shah please")
         self.assertIn("Ophthalmology with Dr Neha Shah", reply)
 

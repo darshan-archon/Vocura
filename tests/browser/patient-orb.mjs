@@ -45,7 +45,7 @@ console.log('PASS: orb state mapping')
 // 2. The built page, idle.
 const requireWeb = createRequire(new URL('package.json', web))
 const {preview, createServer} = await import(pathToFileURL(requireWeb.resolve('vite')).href)
-const server = await preview({root: fileURLToPath(web), configFile: false, logLevel: 'error', preview: {host: '127.0.0.1', port: 0}})
+const server = await preview({root: fileURLToPath(web), configFile: false, logLevel: 'error', build: {outDir: process.env.VOCURA_TEST_WEB || 'dist'}, preview: {host: '127.0.0.1', port: 0}})
 const shots = process.env.SHOTS
 const api = route => {
   const url = route.request().url()
@@ -66,7 +66,8 @@ try {
   // Before a call: what the line can do with something to say for each, what to keep ready, that the receptionist
   // is automated, and that this line is not for emergencies.
   assert.ok(await page.getByRole('region', {name: 'What do you need?'}).getByRole('button').count() >= 4)
-  assert.match(await page.locator('.ready').textContent(), /mobile number and date of birth/)
+  assert.match(await page.locator('.ready').textContent(), /patient ID.*First visit/)
+  assert.doesNotMatch(await page.locator('.ready').textContent(), /date of birth/)
   assert.match(await page.locator('.pre-notes').textContent(), /automated receptionist.*staff.*may listen/)
   assert.match(await page.locator('.emergency-band').textContent(), /Call 112/)
   assert.equal(await page.locator('.slip').count(), 0, 'no empty visit slip before a call')

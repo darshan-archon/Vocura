@@ -17,6 +17,33 @@ def call(**kw):
 
 
 class CallSummaryTests(unittest.TestCase):
+    def test_staff_pick_up_move_with_the_current_record_and_only_current_choices(self):
+        session = {"purpose": "reschedule", "stage": "move", "matched": True, "confirmed": True,
+                   "current": VISIT["starts"], "current_doctor": VISIT["doctor"], "doctor": "Dr Anil Rao",
+                   "day": "2026-12-24", "period": "afternoon", "clock": "after 16:00"}
+        def details(override=None, **handoff):
+            return call(live=True, handoff={"reason": "Caller requested staff", **handoff},
+                        session={**session, **(override or {})})["context"]
+        self.assertEqual(details(), ["Phone code confirmed on this call",
+                                    "Current visit · Dr Kavita Iyer, Wed 23 Dec, 9:30 am",
+                                    "Looking for · Dr Anil Rao, Thu 24 Dec, after 04:00 PM"])
+        self.assertEqual(details({"disputed": True}), ["Confirm the patient's identity with staff before continuing."])
+        self.assertEqual(details({"matched": False, "stage": "code"})[:2], ["Phone code pending",
+                                                                          "Looking for · Dr Anil Rao, Thu 24 Dec, after 04:00 PM"])
+        self.assertEqual(details(urgent=True), [])
+        self.assertEqual(details(resolved=True), [])
+        self.assertEqual(call(live=True, session=session)["context"], [])
+        self.assertEqual(call(handoff={"reason": "Caller requested staff"}, session=session)["context"], [])
+
+    def test_booking_handoff_separates_offer_from_booking_and_never_shows_raw_check_values(self):
+        session = {"purpose": "book", "stage": "dob", "period": "morning", "phone": "9876543210",
+                   "clock": "unparsed text", "born": "1970-01-01", "name": "Private"}
+        brief = call(live=True, handoff={"reason": "Caller requested staff"}, session=session, offer=VISIT)
+        self.assertEqual(brief["context"], ["Patient check unfinished", "Looking for · morning",
+                                            "Offered · Wed 23 Dec, 9:30 am (unconfirmed)"])
+        self.assertFalse(call(live=True, handoff={"reason": "Caller requested staff"}, session=session,
+                              bookings=[VISIT])["context"])
+
     def test_a_booking_says_who_when_and_what_is_next(self):
         s = call(turns=[("I want to see a doctor", goals(("book", "", "open")))], bookings=[VISIT])
         self.assertEqual(s["wanted"], "Wanted to book a visit.")

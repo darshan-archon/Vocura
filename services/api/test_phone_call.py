@@ -83,7 +83,9 @@ class PhoneCall(Base):
     def doctors_offered(self):
         self.new_call()
         self.intent.return_value = "book"
-        reply = self.turn("Book an appointment in General Medicine")
+        # A direct booking now offers the earliest time. Asking for the
+        # department's options still opens the actual doctor menu.
+        reply = self.turn("General Medicine")
         self.assertIn("Which doctor would you like", reply)
         self.intent.return_value = "other"
         return reply

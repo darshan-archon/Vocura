@@ -251,8 +251,10 @@ class CallTests(ConnectedCase):
             with patch("hospital_link.book", side_effect=hospital_link.Refused("patient_double_booked")):
                 reply = self.say("yes confirm")
             self.assertEqual("another appointment" in reply, told, reply)
-            self.assertIn("Say yes confirm to book", reply)
-            self.assertNotIn("इस उत्तर", hindi.localize(reply))
+            self.assertRegex(reply, "Say yes confirm to book|Shall I book")
+            kept = self.db.execute("SELECT reply FROM turns WHERE call_id=%s ORDER BY at DESC LIMIT 1", (self.call,)).fetchone()[0]
+            self.assertIn("Say yes confirm to book", kept)      # what a Hindi call is translated from
+            self.assertNotIn("इस उत्तर", hindi.localize(kept))
 
     def test_what_to_bring_does_not_name_the_department_of_another_visit(self):
         self.identified("I need to book Dr Neha Shah for my mother")

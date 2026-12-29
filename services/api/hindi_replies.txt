@@ -175,6 +175,15 @@ The next available time for {clinic} with {doctor} is {slot} India time. | {doct
 What mobile number should I check for the patient? | मरीज का मोबाइल नंबर क्या है?
 Please say it one digit at a time. | कृपया एक-एक अंक करके बोलें।
 What mobile number should I use for the patient? | मरीज़ का मोबाइल नंबर बताइए।
+What's your mobile number and date of birth? | अपना मोबाइल नंबर और जन्म तारीख बताइए।
+What's your full name and date of birth? | अपना पूरा नाम और जन्म तारीख बताइए।
+{name}, born {born}, mobile ending in {digits}. | {name}, जन्म तारीख {born}, मोबाइल के आखिरी अंक {digits}।
+Born {born}, mobile ending in {digits}. | जन्म तारीख {born}, मोबाइल के आखिरी अंक {digits}।
+Is that correct? | क्या यह सही है?
+Which detail should I change? | कौन सी जानकारी बदलूँ?
+The appointment you selected is no longer available. | चुना हुआ अपॉइंटमेंट अब उपलब्ध नहीं है।
+What's your patient ID? If you don't have it, say so. | आपकी मरीज़ आईडी क्या है? अगर याद नहीं है तो बता दें।
+Please reopen the appointment from your account. | कृपया अपने खाते से अपॉइंटमेंट दोबारा खोलें।
 You can say it one digit at a time. | आप एक-एक अंक करके बोल सकते हैं।
 You can say it slowly, one digit at a time. | आप इसे धीरे-धीरे, एक-एक अंक करके बोल सकते हैं।
 Please say the ten digit mobile number, one digit at a time. | कृपया दस अंकों का मोबाइल नंबर एक-एक अंक करके बोलें।

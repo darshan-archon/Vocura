@@ -918,25 +918,27 @@ def availability(db, goal, rows, language, memo):
         return say("which_listed", language)
     day = date.fromisoformat(goal.day) if goal.day else None
     period = goal.period or "any"
+    if memo.get("evening") and period in ("any", "afternoon"):
+        period = "evening"
     clock = memo.get("clock")
 
     def first_free(clinic, on, part):
         """The first free time; for someone who named a clock time, that time or the nearest to it."""
-        free = waitlist.choices(db, clinic, on, part, limit=400 if clock else 1)
+        free = public_schedule.openings(db, clinic, on, part, limit=400 if clock else 1)
         return next(iter(spoken_time.near(free, clock)), None)
     with runtime_trace.measure("retrieve.schedule"):
         if not public_schedule.current(db):
             goal.outcome, goal.detail = "unavailable", "hospital schedule not current"
             return public_schedule.STALE
         lines, free_any, shown, starts = [], False, [], []
-        single = len(found[:3]) == 1
-        if not single and day:
-            first = {row[0]: first_free(row[0], day, period) for row in found[:3]}
-            found = sorted(found[:3], key=lambda r: (first[r[0]] is None, first[r[0]] or datetime.max.replace(
-                tzinfo=ZoneInfo("Asia/Kolkata"))))
-        for row in found[:3]:
+        single = len(found) == 1
+        first = {row[0]: first_free(row[0], day, period) for row in found}
+        # Choose from every matching clinician, then speak at most two options.
+        # Keep exactly the same order for "the second one" on the following turn.
+        found = sorted(found, key=lambda r: (first[r[0]] is None, first[r[0]]))[:2]
+        for row in found:
             name = doctor_name(row, language)
-            free = first_free(row[0], day, period)
+            free = first[row[0]]
             if free:
                 free_any = True
                 shown.append(row[0])
@@ -955,7 +957,7 @@ def availability(db, goal, rows, language, memo):
                 starts.append(same.isoformat())
                 lines.append(say("none_part", language, name=name, day=day_words(day, language), when=when_words(same, language),
                                  part=PERIOD_HI.get(period, period) if hi(language) else period))
-            elif day and (later := waitlist.choices(db, row[0], None, period, limit=1)):
+            elif day and (later := public_schedule.openings(db, row[0], None, period)):
                 free_any = True
                 shown.append(row[0])
                 starts.append(later[0].isoformat())
@@ -965,15 +967,15 @@ def availability(db, goal, rows, language, memo):
                 lines.append(say("none_on", language, name=name, day=day_words(day, language)))
             else:
                 lines.append(say("none_soon", language, name=name))
-    public_schedule.write_focus(found[:3], day, period, "schedule")
+    public_schedule.write_focus(found, day, period, "schedule")
     # The same record the verified workflow reads for "book the second one" or "yes": the doctors whose times
     # were read out, in the order they were read, with the exact times said.
     state.record(presented=shown, displayed_starts=starts)
     memo["presented"] = shown
-    goal.outcome, goal.sources = "answered", [{"schedule": "hospital", "clinics": [r[0] for r in found[:3]]}]
+    goal.outcome, goal.sources = "answered", [{"schedule": "hospital", "clinics": [r[0] for r in found]}]
     on_day = [sid for sid, at in zip(shown, starts) if day and at[:10] == str(day)[:10]]
     memo["last_now"] = {"kind": "availability", "day": goal.day, "period": goal.period,
-                        "clinics": [r[0] for r in found[:3]], "on_day": on_day}
+                        "clinics": [r[0] for r in found], "on_day": on_day}
     memo["slot_free"] = free_any
     memo["slot_single"] = single
     return " ".join(lines)
@@ -1567,7 +1569,14 @@ def follows_doctors(db, turn, ctx, offered, rows, memo):
             return None
         steps.note_preference(db, turn.call_id, *departments)
         return f"I can book you with {departments.pop()}. " + hospital_desk.begin(db, turn.call_id, "book")
-    if len(starts) == len(shown) and THE_EARLIEST.fullmatch(surface(turn.text)):
+    by_time = public_schedule.time_choice(surface(turn.text), starts) if len(starts) == len(shown) else None
+    if by_time is not None:
+        if not by_time:
+            return public_schedule.missing_choice()
+        if len(by_time) > 1:
+            return public_schedule.clarify(public_schedule.ASK_TO_CHOOSE)
+        position = by_time[0]
+    elif len(starts) == len(shown) and THE_EARLIEST.fullmatch(surface(turn.text)):
         position = min(range(len(starts)), key=lambda i: datetime.fromisoformat(starts[i]))
     elif steps.only_agrees(turn.text) and (starts or re.search("book|बुक", surface(turn.text))):
         position = 0
@@ -1585,10 +1594,12 @@ def follows_doctors(db, turn, ctx, offered, rows, memo):
         steps.note_preference(db, turn.call_id, by_id[shown[0]][2])
         return f"I can book that with {by_id[shown[0]][2]}. " + hospital_desk.begin(db, turn.call_id, "book")
     row, start = by_id[shown[position]], datetime.fromisoformat(starts[position])
-    ahead = (start.date() - datetime.now(ZoneInfo("Asia/Kolkata")).date()).days
-    day = {0: "today", 1: "tomorrow"}.get(ahead, f"{start:%A}" if ahead < 7 else "")
-    steps.note_preference(db, turn.call_id, f"{row[2]} {day} {'morning' if start.hour < 12 else 'afternoon'}")
-    return f"I can book that with {row[2]}. " + hospital_desk.begin(db, turn.call_id, "book")
+    # A day or period alone can swap a 10:30 selection for 09:00. Recheck
+    # the precise spoken option, and never treat its selection as consent.
+    if db.execute("SELECT his_patient FROM calls WHERE id=%s", (turn.call_id,)).fetchone()[0]:
+        return steps.Heard(f"book an appointment with {row[2]} on {start:%d %B} at {start:%I:%M %p}")
+    return public_schedule.start(db, turn, ctx, {
+        "clinic": row[0], "start": start.isoformat(), "period": "morning" if start.hour < 12 else "afternoon"})
 
 
 # words that belong to coming for a visit and ask for nothing else
@@ -2347,6 +2358,7 @@ def answer_turn(db, turn, words, language, previous, offered, screen):
                 add(department_location(goal, rows, language, memo))
             elif goal.kind == "availability":
                 memo["clock"] = spoken_time.clock(turn.text)
+                memo["evening"] = bool(waitlist.EVENING.search(natural.set_aside(surface(turn.text))[0]))
                 add(availability(db, goal, rows, language, memo))
             elif goal.kind == "remember":
                 with runtime_trace.measure("memory"):

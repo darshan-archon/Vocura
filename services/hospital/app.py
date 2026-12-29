@@ -461,6 +461,7 @@ ACTIONS = [
     ("GET", r"/slots", "Read open slots"),
     ("GET", r"/patients/lookup", "Looked up a mobile number"),
     ("POST", r"/patients/\d+/verify", "Checked a date of birth"),
+    ("POST", r"/patients/recognize", "Checked a patient number"),
     ("POST", r"/patients/identify", "Checked a date of birth"),
     ("POST", r"/patients", "Registered a patient"),
     ("GET", r"/appointments", "Checked a booking outcome"),
@@ -652,6 +653,31 @@ def lookup(phone: str):
                           (phone_digits(phone),)).fetchall()
     # First names only: enough to tell family members apart, never a full record.
     return {"patients": [{"id": i, "first_name": n} for i, n in rows]}
+
+
+class PatientNumber(BaseModel):
+    mrn: str = Field(pattern=r"^[0-9]{7,12}$", repr=False)
+    line: str | None = Field(None, pattern=r"^[0-9]{10}$", repr=False)
+
+
+@api.post("/patients/recognize")
+def recognize(body: PatientNumber):
+    """Exact lookup for the authenticated reception service. The identifier is never a proof of identity.
+    Return age for child safeguards and a line match, never the date of birth or the registered number."""
+    source = his.active()
+    with connect() as db:
+        if source:
+            column = "mrn" if re.search(r"\bmrn\b", source.queries["patients"], re.I) else "id"
+            matches = source.rows("patients", f"WHERE q.{column} = :mrn", mrn=body.mrn)
+            if len(matches) != 1 or (his.key(matches[0].get("mrn")) or his.key(matches[0]["id"])) != body.mrn:
+                return {"patient": None}
+            his.keep_patient(db, source, matches[0])
+        row = db.execute("""SELECT id, split_part(full_name,' ',1), date_of_birth, phone FROM patients
+            WHERE mrn=%s""", (body.mrn,)).fetchone()
+    if not row or not row[2]:
+        return {"patient": None}
+    return {"patient": {"id": row[0], "first_name": row[1], "age": age(row[2]),
+                        "same_line": bool(body.line and row[3] == body.line)}}
 
 
 class Verify(BaseModel):

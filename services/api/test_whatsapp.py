@@ -912,11 +912,12 @@ class WhatsAppTests(ConnectedCase):
     def look_out(self, hour=11):
         """What goes out by itself about care."""
         self.sent.clear()
-        checkins.last.update(look=0.0, care=0.0)
-        self.db.execute("UPDATE checkins SET due_at=now()-interval '1 minute' WHERE state='waiting' AND kind<>'feeling' AND due_at<now()+interval '1 day'")
         with patch("outreach.now", return_value=datetime.now().replace(hour=hour)), patch.object(checkins.time, "monotonic", return_value=1000.0):
-            while checkins.step():
-                pass
+            for _ in range(2):      # the first look notes what is new, due at the pretended hour; the real clock may be earlier
+                checkins.last.update(look=0.0, care=0.0)
+                self.db.execute("UPDATE checkins SET due_at=now()-interval '1 minute' WHERE state='waiting' AND kind<>'feeling' AND due_at<now()+interval '1 day'")
+                while checkins.step():
+                    pass
         return self.shown()
 
     def care_item(self, kind):

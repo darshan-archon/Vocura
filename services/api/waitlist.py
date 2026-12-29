@@ -123,6 +123,13 @@ def to_offer(db, call, clinic, day, period, limit=3, excluded=()):
     """The times this caller can be offered: free, and nobody else is deciding on them. When others are deciding on every
     time the doctor has left, they are offered all the same and the first yes gets one."""
     others = held(db, call, clinic)
+    if hospital_link.connected():
+        # A free doctor can still be a bad suggestion for this particular
+        # patient. Keep known conflicts out of both the offer and its fallback.
+        busy = db.execute("""SELECT b.starts FROM calls c JOIN bookings b ON b.his_patient=c.his_patient
+            WHERE c.id=%s AND NOT c.identity_disputed AND b.cancelled_at IS NULL
+            AND b.starts >= (now() AT TIME ZONE 'Asia/Kolkata')""", (call,)).fetchall()
+        excluded = [*excluded, *(start for (start,) in busy)]
     found = choices(db, clinic, day, period, limit, [*excluded, *others])
     if found or not others or day or period != "any":
         return found

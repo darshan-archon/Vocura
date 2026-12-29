@@ -68,8 +68,7 @@ class DayWaitTests(ConnectedCase):
 
     def ask_and_book(self, day):
         self.new_call()
-        self.assertIn("Which doctor", self.turn(f"Book a general medicine appointment for {day:%A}"))
-        offer = self.turn("earliest")
+        offer = self.turn(f"Book a general medicine appointment for {day:%A}")      # whoever is free first
         self.assertIn(f"has no free time on {day:%A %B %d}", offer)
         self.assertIn(f"keep you on the waiting list for {day:%A %B %d}", offer)
         self.assertNotIn("इस उत्तर", hindi.localize(offer))
@@ -146,8 +145,7 @@ class DayWaitTests(ConnectedCase):
     def test_a_free_day_books_it_without_a_waiting_list(self):
         self.new_call()
         day = self.wanted_day(4)
-        self.assertIn("Which doctor", self.turn(f"Book a general medicine appointment for {day:%A}"))
-        offer = self.turn("earliest")
+        offer = self.turn(f"Book a general medicine appointment for {day:%A}")      # whoever is free first
         self.assertNotIn("waiting list", offer)
         self.assertNotIn("waiting list", self.turn("yes confirm"))
         self.assertIsNone(self.db.execute("SELECT 1 FROM day_requests WHERE call_id=%s", (self.call,)).fetchone())

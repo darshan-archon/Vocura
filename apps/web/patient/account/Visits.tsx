@@ -20,7 +20,17 @@ function State({state, lang}: {state: string, lang: Lang}) {
   return <span className={'tag noDot ' + tone}>{words}</span>
 }
 
-function Next({visit, lang, onAsk}: {visit: Visit, lang: Lang, onAsk: (text: string) => void}) {
+type Ask = (text: string, appointment?: number) => void
+function Actions({visit, lang, onAsk}: {visit: Visit, lang: Lang, onAsk: Ask}) {
+  const t = A[lang]
+  const label = local(lang === 'hi', visit.doctor, visit.doctor_hi) + ', ' + day(visit, lang, t) + ', ' + slotTime(visit.starts, lang)
+  return <div className="ac-actions" role="group" aria-label={label}>
+    <button type="button" className="btn sm" onClick={() => onAsk(t.changeSay, visit.id)}><Icon name="phone"/>{t.change}</button>
+    <button type="button" className="btn sm" onClick={() => onAsk(t.cancelSay, visit.id)}><Icon name="phone"/>{t.cancel}</button>
+  </div>
+}
+
+function Next({visit, lang, onAsk}: {visit: Visit, lang: Lang, onAsk: Ask}) {
   const t = A[lang], hi = lang === 'hi'
   const place = [local(hi, visit.location, visit.location_hi), visit.room && t.room + ' ' + visit.room].filter(Boolean).join(', ')
   const prepare = local(hi, visit.preparation, visit.preparation_hi)
@@ -31,23 +41,24 @@ function Next({visit, lang, onAsk}: {visit: Visit, lang: Lang, onAsk: (text: str
       {visit.token != null && <div className="ac-token"><span>{t.token}</span><b className="num">{visit.token}</b></div>}</div>
     {prepare && <p className="ac-prepare"><b>{t.prepare}</b>{prepare}</p>}
     <footer><span>{t.ref} <span className="ref">{visit.reference}</span></span>
-      <button type="button" className="btn sm" onClick={() => onAsk(t.changeSay)}><Icon name="phone"/>{t.change}</button></footer>
+      <Actions visit={visit} lang={lang} onAsk={onAsk}/></footer>
   </article>
 }
 
-function Row({visit, lang, time}: {visit: Visit, lang: Lang, time?: boolean}) {
+function Row({visit, lang, onAsk}: {visit: Visit, lang: Lang, onAsk?: Ask}) {
   const t = A[lang]
   return <li className={'d-' + visit.department_code}>
     <span className="dept-icon"><Icon name={DEPT_ICON[visit.department_code ?? ''] ?? 'stetho'}/></span>
     <div><b>{department(visit, lang)}</b><span>{local(lang === 'hi', visit.doctor, visit.doctor_hi)}</span>
-      <time dateTime={visit.starts}>{day(visit, lang, t)}{time ? ', ' + slotTime(visit.starts, lang) : ''}</time>
+      <time dateTime={visit.starts}>{day(visit, lang, t)}{onAsk ? ', ' + slotTime(visit.starts, lang) : ''}</time>
+      {onAsk && <Actions visit={visit} lang={lang} onAsk={onAsk}/>}
       {visit.bill && <span className="ac-extra">{t.bill} {rupees(visit.bill.amount)}<State state={visit.bill.status} lang={lang}/></span>}
       {visit.reports.map(report => <span className="ac-extra" key={report.test}>{t.report}: {report.test}<State state={report.status} lang={lang}/></span>)}</div>
-    {!time && <State state={visit.status} lang={lang}/>}
+    {!onAsk && <State state={visit.status} lang={lang}/>}
   </li>
 }
 
-export function Visits({patient, upcoming, past, lang, onAsk, children}: {children: ReactNode, patient: Patient, upcoming: Visit[], past: Visit[], lang: Lang, onAsk: (text: string) => void}) {
+export function Visits({patient, upcoming, past, lang, onAsk, children}: {children: ReactNode, patient: Patient, upcoming: Visit[], past: Visit[], lang: Lang, onAsk: Ask}) {
   const t = A[lang]
   const [all, setAll] = useState(false)
   const [next, ...later] = upcoming
@@ -61,7 +72,7 @@ export function Visits({patient, upcoming, past, lang, onAsk, children}: {childr
     </div>
     <div className="ac-col">
     {later.length > 0 && <section aria-labelledby="ac-later"><h3 id="ac-later">{t.later}</h3>
-      <ul className="ac-list">{later.map(visit => <Row key={visit.id} visit={visit} lang={lang} time/>)}</ul></section>}
+      <ul className="ac-list">{later.map(visit => <Row key={visit.id} visit={visit} lang={lang} onAsk={onAsk}/>)}</ul></section>}
     <section aria-labelledby="ac-past"><h3 id="ac-past">{t.past}</h3>
       {visits.length ? <ul className="ac-list">{(all ? visits : visits.slice(0, FEW)).map(visit => <Row key={visit.id} visit={visit} lang={lang}/>)}</ul> : <p className="ac-quiet">{t.noPast}</p>}
       {visits.length > FEW && <button type="button" className="ac-link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t.fewer : t.all(visits.length)}</button>}

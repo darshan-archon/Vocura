@@ -53,6 +53,7 @@
 .ac-next footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--t-sm); color: #dbe5ff; }
 .ac-next .ref { color: #fff; }
 .ac-next .btn { border-color: #fff; }
+.ac-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .ac-next :focus-visible { outline-color: #fff; }
 .ac-none { display: grid; gap: 14px; justify-items: start; padding: 20px; border-radius: var(--r-card); background: var(--brand-soft); }
 .ac-none p { margin-top: 4px; }

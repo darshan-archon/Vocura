@@ -1,6 +1,7 @@
 """Callers identify themselves by voice against the hospital system, in connected mode (hospital_link.py).
 
-The receptionist asks for the mobile number registered with the hospital, reads it back, and asks for the
+For an authorized linked account or patient number, see recognition.py. Combined registration details
+and edits are handled by registration_flow.py. Otherwise the receptionist asks for a mobile number and the
 patient's date of birth, which the hospital checks. The question is the same whether or not the number is on file, and so
 is what follows a date that matches nobody: until then the caller learns nothing about who is a patient here. Two people
 with one date of birth are told apart by first name; names on file are never read out. A caller with no record is
@@ -470,7 +471,7 @@ def begin(db, call, purpose, request=None):
     db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,request) VALUES (%s,'phone',%s,%s)
         ON CONFLICT (call_id) DO UPDATE SET stage='phone', purpose=excluded.purpose, candidates=NULL, other_than=NULL,
         last_phone=CASE WHEN length(hospital_sessions.phone)=10 THEN hospital_sessions.phone ELSE hospital_sessions.last_phone END, phone=NULL,
-        patient=NULL, name=NULL, born=NULL, born_part=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, move_choices=NULL,move_day=NULL,move_clinic=NULL,move_part=NULL,move_period=NULL, request=excluded.request,
+        patient=NULL, name=NULL, born=NULL, born_part=NULL, draft_kind=NULL, recognition=NULL, failures=0, code_digest=NULL,code_until=NULL, target=NULL, new_slot=NULL, move_choices=NULL,move_day=NULL,move_clinic=NULL,move_part=NULL,move_period=NULL, request=excluded.request,
         updated_at=now()""", (call, purpose, request))
     db.execute("UPDATE calls SET offered=NULL WHERE id=%s", (call,))
     return ASK_PHONE
@@ -753,8 +754,11 @@ REASK = {
 def reask(db, call, stage):
     """The open question again. Digits already given are kept, so only the rest of the number is asked for."""
     if stage == "phone":
-        row = db.execute("""SELECT length(phone) FROM hospital_sessions
+        import recognition
+        row = db.execute("""SELECT length(phone),recognition FROM hospital_sessions
             WHERE call_id=%s AND stage='phone' AND updated_at>now()-interval '60 seconds'""", (call,)).fetchone()
+        if row and row[1] == "ask":
+            return recognition.ASK
         if row and row[0] in PARTIAL_PHONE:
             return PARTIAL_PHONE[row[0]]
     return REASK[stage]
@@ -931,6 +935,10 @@ def birth_date(db, call, words):
 def converse(db, call_turn, words, language, handoff, row):
     call = call_turn.call_id
     stage, purpose, phone, candidates, patient, name, born, code, failures, target, new_slot = row
+    if stage in ("phone", "confirm_phone", "name", "confirm_name", "new_dob", "dob"):
+        import registration_flow
+        if registration_flow.active(db, call):
+            return registration_flow.answer(db, call_turn, words, language, handoff, row)
     if stage in ("dob", "who") and NEW_REQUEST.fullmatch(words):
         # A new record never opens an old one, so this is safe after a date that did not match, too.
         if purpose != "book":
@@ -956,6 +964,10 @@ def converse(db, call_turn, words, language, handoff, row):
         save(db, call, other_than=last["patient"])
         return more_visits.SAME_NUMBER_HINT + question
     if stage == "phone":
+        import recognition
+        result = recognition.reply(db, call_turn, words, language, handoff, purpose, phone)
+        if result is not None:
+            return result
         if more_visits.SAME_NUMBER.fullmatch(words) and not phone:
             known = db.execute("SELECT last_phone FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()[0]
             if known:                   # read back and confirmed for the visit before
@@ -1102,7 +1114,10 @@ def converse(db, call_turn, words, language, handoff, row):
         return registered(db, call_turn, language, handoff, purpose, phone, name, said, words)
     if stage == "code":
         said = phone_piece(CODE_LEAD.sub("", words)) or digits(words)
-        valid, request = db.execute("SELECT code_until>clock_timestamp(),request FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+        import recognition
+        valid, request, marker = db.execute("SELECT code_until>clock_timestamp(),request,recognition FROM hospital_sessions WHERE call_id=%s", (call,)).fetchone()
+        if patient is None:
+            patient = recognition.pending(marker)
         if not valid:
             save(db,call,stage="failed",code_digest=None)
             return handoff(db,call,"Patient verification failed")
@@ -1117,6 +1132,8 @@ def converse(db, call_turn, words, language, handoff, row):
             save(db, call, failures=failures + 1)
             return "That code does not match. " + ("" if len(said) <= 6 else CODE_LENGTH) + ASK_CODE
         save(db, call, stage="done", failures=0, code_digest="verified")
+        if marker and marker.startswith("code:"):
+            return recognition.finish_code(db, call_turn, words, language, handoff, purpose, patient)
         permission.confirmed(db, call, patient)
         if purpose == "book":
             return permitted(db, call, language, handoff)
@@ -1202,6 +1219,8 @@ def permitted(db, call, language, handoff, thanks=""):
         return READY
     audit.record(db, call, "booking.permission", needs=may)
     db.execute("UPDATE calls SET offered=NULL, slot_choices=NULL, offer_expires_at=NULL WHERE id=%s", (call,))
+    if may == "expired":
+        return account_expired(db, call, language, handoff)
     if may == "ask":
         save(db, call, stage="relation", failures=0)
         return thanks + on_behalf.ASK
@@ -1402,8 +1421,17 @@ def about(db, call, words, heard, language):
     return None
 
 
+def account_expired(db, call, language, handoff):
+    save(db, call, stage="failed", target=None, new_slot=None, code_digest=None, code_until=None)
+    message = ("खाते की फिर से पुष्टि करनी होगी। " if language == "hi-IN" else "Your account needs another check. ")
+    return message + handoff(db, call, "Patient verification needs staff assistance")
+
+
 def act(db, call_turn, words, language, handoff, purpose, patient):
+    import recognition
     call = call_turn.call_id
+    if recognition.expired(db, call):
+        return account_expired(db, call, language, handoff)
     consent = purpose in ("check", "queue") and not permission.to_be_told(db, call)
     if purpose in SENSITIVE or purpose in ("check", "queue"):
         verified = db.execute("""SELECT code_digest='verified' AND code_until>clock_timestamp()
@@ -1425,6 +1453,18 @@ def act(db, call_turn, words, language, handoff, purpose, patient):
             return ("You have no upcoming appointments." if purpose == "check"
                     else "You have no upcoming appointment to change.")
         if purpose != "check":
+            selected = recognition.selected_visit(db, call, patient)
+            if selected is None and db.execute("""SELECT 1 FROM call_accounts
+                    WHERE call_id=%s AND appointment_id IS NOT NULL""", (call,)).fetchone():
+                save(db, call, stage="done")
+                return ("कृपया अपने खाते से अपॉइंटमेंट दोबारा खोलें।" if language == "hi-IN"
+                        else "Please reopen the appointment from your account.")
+            if selected is not None:
+                found = [visit for visit in found if visit["id"] == selected]
+                if not found:
+                    save(db, call, stage="done")
+                    return ("चुना हुआ अपॉइंटमेंट अब उपलब्ध नहीं है।" if language == "hi-IN"
+                            else "The appointment you selected is no longer available.")
             left = which_visits(db, sorted(found, key=starts), words, answering=purpose == "cancel")
             if len(left) == 1:
                 return change(db, call, words, purpose, left[0])
@@ -1636,7 +1676,9 @@ def verified_visit(db, call, patient, target):
         AND code_until>clock_timestamp() AND code_digest=ANY(%s)""",
         (call, target, appointment["slot_id"], permission.accepted_proofs())).fetchone()
     if proof and (proof[0] == "verified" or permission.synthetic_hospital()):
-        return appointment
+        import recognition
+        if not recognition.expired(db, call):
+            return appointment
 
 
 def repeat_change(db, call, patient, stage, target, new_slot):

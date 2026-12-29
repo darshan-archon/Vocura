@@ -251,6 +251,10 @@ CREATE TABLE IF NOT EXISTS hospital_sessions (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS request text;
+-- Draft values stay in the existing short-lived phone/name/born fields.
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS draft_kind text;
+-- A pending choice of patient ID, or the ID awaiting a code or registered phone in the synthetic demo.
+ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS recognition text;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS relations jsonb NOT NULL DEFAULT '{}'; -- who the caller says they are to each patient (on_behalf.py)
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS standing jsonb NOT NULL DEFAULT '{}'; -- per patient: a child, and whether their own phone gave a code (permission.py)
 ALTER TABLE hospital_sessions ADD COLUMN IF NOT EXISTS last_phone text;   -- the number confirmed for the visit before: "same number"
@@ -983,6 +987,12 @@ CREATE TABLE IF NOT EXISTS account_devices (
 -- Signing in with a mobile number and date of birth instead of Google (account.py). Only a digest of the session is kept.
 CREATE TABLE IF NOT EXISTS account_sessions (
     digest text PRIMARY KEY, subject uuid NOT NULL, expires_at timestamptz NOT NULL
+);
+
+-- A short-lived hint scoped to one web call and one version of an account link. No bearer tokens.
+CREATE TABLE IF NOT EXISTS call_accounts (
+    call_id uuid PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+    subject uuid NOT NULL, linked_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, appointment_id bigint
 );
 
 -- WhatsApp (whatsapp.py). The number is proved by WhatsApp itself; the patient is matched once with a date of birth, which

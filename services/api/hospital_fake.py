@@ -120,6 +120,14 @@ class Hospital:
             digits = "".join(c for c in query["phone"] if c.isdigit())[-10:]
             return self.reply(200, {"patients": [{"id": p["id"], "first_name": p["full_name"].split()[0]}
                                                  for p in self.patients.values() if p["phone"] == digits]})
+        if path == "/patients/recognize":
+            patient = next((p for p in self.patients.values() if p["mrn"] == body["mrn"]), None)
+            if not patient:
+                return self.reply(200, {"patient": None})
+            born = patient["date_of_birth"]
+            age = now.year - born.year - ((now.month, now.day) < (born.month, born.day))
+            return self.reply(200, {"patient": {"id": patient["id"], "age": age,
+                "first_name": patient["full_name"].split()[0], "same_line": body.get("line") == patient["phone"]}})
         if path == "/patients/identify":
             tried = "phone:" + body["phone"]
             if self.failures.get(tried, 0) >= 3:
@@ -155,8 +163,10 @@ class Hospital:
             return self.reply(200, found)
         if parts[0] == "patients" and parts[-1] == "appointments":
             patient = int(parts[1])
-            rows = sorted((a for a in self.appointments.values() if a["patient_id"] == patient and a["status"] in ("booked", "arrived")
-                           and self.slots[a["slot_id"]]["starts"] >= now), key=lambda a: self.slots[a["slot_id"]]["starts"])
+            history = query.get("upcoming") == "false"
+            rows = sorted((a for a in self.appointments.values() if a["patient_id"] == patient and
+                           (history or a["status"] in ("booked", "arrived") and self.slots[a["slot_id"]]["starts"] >= now)),
+                          key=lambda a: self.slots[a["slot_id"]]["starts"])
             return self.reply(200, [self.view(a["id"]) for a in rows])
         if parts[0] == "appointments" and len(parts)==4 and parts[2]=="receipt":
             status, saved = self.writes.get(key,(404,{}))

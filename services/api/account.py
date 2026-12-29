@@ -9,8 +9,8 @@ as soon as that rule no longer holds.
 Somebody without a Google account signs in with those same two details (POST /api/account/phone). They get a random
 session of their own, which counts exactly as a Google one does from there on, and the same code is asked for.
 
-Vocura keeps the match and nothing else. The visits are read from the hospital each time they are shown, and nothing can
-be booked, moved or cancelled from here: that stays with reception, which verifies the caller itself.
+The account panel reads visits from the hospital. Reception can reuse the verified match for a short time on a web
+call (recognition.py), while still requiring fresh permission and confirmation for changes.
 """
 import asyncio
 import hashlib
@@ -180,8 +180,9 @@ def mount(app):
     @app.delete("/api/account/session")
     def sign_out(user=Depends(v4.visitor)):
         """Leaving a phone sign-in ends all of it. A Google session is ended with Google, and its match stays."""
-        if user.get("phone"):
-            with psycopg.connect() as db:
+        with psycopg.connect() as db:
+            db.execute("DELETE FROM call_accounts WHERE subject=%s", (user["subject"],))
+            if user.get("phone"):
                 for table in ("account_sessions", "account_checks", "account_patients"):
                     db.execute(f"DELETE FROM {table} WHERE subject=%s", (user["subject"],))
         return {"ok": True}

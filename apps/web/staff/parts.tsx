@@ -52,6 +52,7 @@ export function DidList({items}: {items: Did[]}) {
 export function CallBrief({brief, now = true}: {brief?: Brief | null, now?: boolean}) {
   if (!brief) return null
   return <div className="gist"><p className="gist-want">{brief.wanted}</p>
+    {brief.context?.map(line => <p key={line}>{line}</p>)}
     <DidList items={brief.did.filter(d => !d.handoff && (d.kind === 'done' || d.kind === 'open'))}/>
     {now && brief.now && <p className="gist-now"><span>Now</span>{brief.now}</p>}</div>
 }

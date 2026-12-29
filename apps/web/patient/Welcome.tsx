@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import {DEPT_ICON, Icon, type IconName} from '../ui/Icons'
-import {shiftDay, slotDate, slotDay, slotTime, todayIST} from '../lib/time'
+import {shiftDay, slotDate, slotDay, slotSaid, slotTime, todayIST} from '../lib/time'
 import {PLAIN, T, type Lang} from './copy'
 
 export type Guide = {
@@ -31,6 +31,12 @@ export default function Welcome({lang, guide, onAsk}: {lang: Lang, guide: Guide 
     const day = slotDate(slot)
     return (day === today ? t.today : day === shiftDay(today, 1) ? t.tomorrow : slotDay(slot, lang)) + ', ' + slotTime(slot, lang)
   }
+  function book(doctor: string, slot: string | null) {
+    if (!slot) return onAsk(t.bookSay(doctor))
+    // The slot on the card is a preference. Reception checks availability and asks for confirmation.
+    const time = slotSaid(slot, lang, false)
+    onAsk(lang === 'hi' ? `मुझे ${time} ${doctor} से मिलना है` : `Book an appointment with ${doctor} on ${time}`)
+  }
   return <>
     <section className="choose" aria-labelledby="needs-title">
       <h2 id="needs-title">{t.needsTitle}</h2>
@@ -47,7 +53,7 @@ export default function Welcome({lang, guide, onAsk}: {lang: Lang, guide: Guide 
           <div><h3>{(d.code && PLAIN[lang][d.code]) || d.name}</h3>{d.location && <p>{d.location}</p>}</div></header>
         <ul>{d.doctors.map(doctor => <li key={doctor.name} className={doctor.next ? '' : 'is-full'}>
           <div><b>{doctor.name}</b><span className="num">{doctor.next ? when(doctor.next) : t.full}</span></div>
-          <button type="button" className="btn sm" aria-label={t.bookLabel(doctor.name)} onClick={() => onAsk(t.bookSay(doctor.name))}>{t.book}</button>
+          <button type="button" className="btn sm" aria-label={t.bookLabel(doctor.name) + (doctor.next ? ', ' + when(doctor.next) : '')} onClick={() => book(doctor.name, doctor.next)}>{t.book}</button>
         </li>)}</ul>
       </li>)}</ul>
     </section>}

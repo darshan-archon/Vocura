@@ -167,6 +167,20 @@ class AccessTests(HospitalCase):
 
 
 class PatientTests(HospitalCase):
+    def test_exact_patient_number_recognition(self):
+        patient, phone = self.patient()
+        mrn = self.db.execute("SELECT mrn FROM patients WHERE id=%s", (patient,)).fetchone()[0]
+        path = "/api/v1/patients/recognize"
+        response = self.client.post(path, json={"mrn": mrn, "line": phone})
+        card = response.json()["patient"]
+        self.assertEqual(set(card), {"id", "first_name", "age", "same_line"})
+        self.assertTrue(card["same_line"])
+        self.assertEqual(card["id"], patient)
+        self.assertFalse(self.client.post(path, json={"mrn": mrn}).json()["patient"]["same_line"])
+        self.assertIsNone(self.client.post(path, json={"mrn": "99999999999"}).json()["patient"])
+        self.assertEqual(self.client.post(path, json={"mrn": mrn[:4]}).status_code, 422)
+        self.assertEqual(self.client.post(path, json={"mrn": mrn}, headers={"Authorization": "Bearer wrong"}).status_code, 401)
+
     def test_a_taken_number_and_a_free_one_answer_alike(self):
         taken, free = "98" + str(uuid4().int)[:8], "97" + str(uuid4().int)[:8]
         self.client.post("/api/v1/patients", json={"full_name": "Alike Test", "date_of_birth": "1985-04-02", "phone": taken})

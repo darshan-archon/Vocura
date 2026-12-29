@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref} from 'react'
 import {createPortal} from 'react-dom'
 import type {SupabaseClient} from '@supabase/supabase-js'
 import {Icon} from '../ui/Icons'
@@ -12,6 +12,8 @@ import {WhatsApp} from './account/WhatsApp'
 
 type Me = {email: string | null, name: string | null, picture: string | null}
 const PHONE_USER: Me = {email: null, name: null, picture: null}
+// Available to the start button only while this account panel is mounted.
+export type ReceptionAccount = {token?: string, signOut?: () => Promise<boolean>}
 // Until the hospital has answered, the page is laid out as it nearly always is, so that nothing moves under a finger.
 const USUAL: Config = {google: null, phone: true, demo: false, whatsapp: null}
 
@@ -32,12 +34,15 @@ function Face({picture, name, size}: {picture: string | null, name: string, size
 
 // A patient's own visits, on the page under the call button. Two ways in: the mobile number and date of birth the hospital
 // has, or Google. The button in the header (`header` is its place there) leads here.
-export default function Account({lang, onAsk, header}: {lang: Lang, onAsk: (text: string) => void, header: HTMLElement | null}) {
+export default function Account({lang, onAsk, header, reception, onSignedIn}: {
+  lang: Lang, onAsk: (text: string, appointment?: number) => void, header: HTMLElement | null, reception?: Ref<ReceptionAccount>,
+  onSignedIn?: (signedIn: boolean) => void
+}) {
   const t = A[lang]
   const place = useRef<HTMLElement>(null)
   const [config, setConfig] = useState<Config>(USUAL)
   const [client, setClient] = useState<SupabaseClient>()
-  const [google, setGoogle] = useState<Me>()
+  const [google, setGoogle] = useState<Me & {token: string}>()
   const [phone, setPhone] = useState(phoneSession.get)
   const [record, setRecord] = useState<RecordAnswer>()
   const [lost, setLost] = useState(false)
@@ -48,6 +53,7 @@ export default function Account({lang, onAsk, header}: {lang: Lang, onAsk: (text
   const [open, setOpen] = useState(() => matchMedia('(min-width: 621px)').matches)
   const asked = useRef(0)
   const me = phone ? PHONE_USER : google
+  useEffect(() => { onSignedIn?.(Boolean(me)) }, [me, onSignedIn])
   const send = useMemo(() => sender(async () => phone ?? (await client?.auth.getSession())?.data.session?.access_token), [client, phone])
   const signingIn = useMemo(() => phoneSender(token => { phoneSession.set(token); setFailure(''); setLeft(false); setPhone(token) }), [])
   const show = useCallback(() => {
@@ -93,10 +99,13 @@ export default function Account({lang, onAsk, header}: {lang: Lang, onAsk: (text
           if (event === 'SIGNED_OUT') setLeft(true)
           return
         }
-        if (event === 'TOKEN_REFRESHED') return
+        if (event === 'TOKEN_REFRESHED') {
+          setGoogle(previous => previous && {...previous, token: session.access_token})
+          return
+        }
         void fetch('/api/account/me', {cache: 'no-store', signal: AbortSignal.timeout(8000), headers: {Authorization: 'Bearer ' + session.access_token}})
           .then(async answer => { if (!answer.ok) throw Error(); return answer.json() })
-          .then(found => { if (live && mine === version) { setGoogle(found); setFailure(''); setLeft(false) } })
+          .then(found => { if (live && mine === version) { setGoogle({...found, token: session.access_token}); setFailure(''); setLeft(false) } })
           .catch(() => { if (live && mine === version) { setGoogle(undefined); setFailure('in') } })
       })
       dispose = () => { data.subscription.unsubscribe(); void auth.auth.stopAutoRefresh() }
@@ -135,18 +144,25 @@ export default function Account({lang, onAsk, header}: {lang: Lang, onAsk: (text
     setBusy(true); setFailure('')
     try {
       await silence(send).catch(() => {})       // no news about this person on a device they have left
+      await send('session', 'DELETE').catch(error => { if (!(error instanceof Failed && error.status === 401)) throw error })
       if (phone) {
-        await send('session', 'DELETE').catch(error => { if (!(error instanceof Failed && error.status === 401)) throw error })
         phoneSession.set(); setPhone(undefined); setLeft(true)
       } else {
         const {error} = await client!.auth.signOut({scope: 'local'})
         if (error) throw error
       }
-    } catch { setFailure('out') } finally { setBusy(false) }
+      return true
+    } catch { setFailure('out'); return false } finally { setBusy(false) }
   }
   async function unlink() {
-    try { await send('record', 'DELETE'); await load() } catch { setLost(true) }
+    setBusy(true)
+    try { await send('record', 'DELETE'); await load() } catch { setLost(true) } finally { setBusy(false) }
   }
+
+  useImperativeHandle(reception, () => ({
+    token: record?.linked && !busy && !lost ? phone ?? google?.token : undefined,
+    signOut: me ? logOut : undefined,
+  }))
 
   if (!config.google && !config.phone) return null
   const patient = record?.linked ? record.patient : undefined

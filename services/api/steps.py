@@ -408,14 +408,16 @@ def offer(db, call, clinic, slots, lead="", want=None):
 
 def describe_offer(db,call,clinic,slots,lead="",want=None):
     """Persist the selected slots after claim, without a second selection race."""
-    slots = [s for s in slots if s.date() == slots[0].date()][:3]
+    # An exact request gets one confirmation. Otherwise give one alternative.
+    exact = want and want[1] == "at" and slots[0].time() == want[0]
+    slots = [s for s in slots if s.date() == slots[0].date()][:1 if exact else 2]
     lead += spoken_time.missed(slots[0], want)      # the clock time just asked for, when this is not it
     db.execute("""UPDATE calls SET clinic=%s, offered=%s, slot_choices=%s, wants_day=NULL,
         offer_expires_at=now()+interval '3 minutes' WHERE id=%s""", (clinic, slots[0], slots, call))
     department, doctor = db.execute("SELECT department, clinician FROM clinics WHERE id=%s", (clinic,)).fetchone()
     first = f"{department} with {doctor} has an appointment on {spoken(slots[0])}."
-    if len(slots) > 1 and all(s.date() == slots[0].date() for s in slots):
-        more = f"Option two is {slots[1]:%I:%M %p}" + (f" and option three is {slots[2]:%I:%M %p}" if len(slots) > 2 else "")
+    if len(slots) > 1:
+        more = f"Option two is {slots[1]:%I:%M %p}"
         return f"{lead}{first} {more}. Say yes confirm to book the first time, or choose another option."
     return f"{lead}{first} Say yes confirm to book this slot."
 

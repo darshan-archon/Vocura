@@ -221,6 +221,10 @@ def apply(db, turn, choice, language, handoff):
         return finish(stage,say("The message may be delayed. You can ask to resend it, check the mobile number or speak to staff.",
                                 "संदेश में देर हो सकती है। दोबारा भेजने, नंबर जाँचने या स्टाफ से बात करने के लिए कहें।"))
     if edit == Edit.RESEND:
+        import recognition
+        retry = recognition.resend(db, call, language, handoff)
+        if retry is not None:
+            return finish(stage, retry)
         if not db.execute("""SELECT 1 FROM hospital_sessions WHERE call_id=%s
                 AND code_until>clock_timestamp() AND code_digest IS NOT NULL""",(call,)).fetchone():
             return finish(stage,say("That code expired. Say go back to verify your details again or ask for staff.",
@@ -311,7 +315,7 @@ def apply(db, turn, choice, language, handoff):
                    name=NULL,born=NULL,born_part=NULL,candidates=NULL,request=NULL,original_slot=NULL,
                    move_choices=NULL,move_part=NULL,move_clinic=NULL,move_period=NULL,move_day=NULL,
                    other_than=NULL,edit_patient=NULL,intro=NULL,target=NULL,new_slot=NULL,code_digest=NULL,
-                   code_until=NULL,updated_at=now() WHERE call_id=%s""",(call,))
+                   code_until=NULL,recognition=NULL,draft_kind=NULL,updated_at=now() WHERE call_id=%s""",(call,))
         if dest != Edit.BOOK:
             if desk.more_visits.under_way(db,call):
                 desk.more_visits.let_go(db,call,whatever=True)

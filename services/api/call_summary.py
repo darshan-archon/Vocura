@@ -21,6 +21,7 @@ import psycopg
 
 import on_behalf
 import permission
+import spoken_time
 
 INDIA = ZoneInfo("Asia/Kolkata")
 
@@ -51,7 +52,7 @@ WHY = {"Caller requested staff": "Asked for a person", "Urgency or distress": "U
        permission.REASON: "Check they may book for this patient",
        "Hospital booking system not answering": "The hospital's booking system did not answer"}
 STEP = {"phone": "Giving their mobile number", "confirm_phone": "Checking their mobile number", "dob": "Giving their date of birth",
-        "relation": "Saying who the patient is to them", "who": "Saying which family member it is for", "whose": "Saying who the next visit is for", "name": "Giving their name", "confirm_name": "Checking their name",
+        "relation": "Saying who the patient is to them", "who": "Saying which family member it is for", "whose": "Saying who the next visit is for", "name": "Giving their name", "confirm_name": "Checking registration details",
         "new_dob": "Registering as a new patient", "code": "Reading out the code we texted",
         "move": "Choosing a new time for the visit", "cancel": "Confirming the cancellation"}
 CHOOSING = {"department": "Choosing a department", "doctor": "Choosing a doctor"}
@@ -136,6 +137,43 @@ def day(value):
     except ValueError:
         return value
     return f"{value:%a} {value.day} {value:%b}"
+
+
+def handoff_context(session, offer):
+    """Only current, structured details. A record match is not permission to change a visit."""
+    if not session or session.get("purpose") not in ("book", "reschedule", "cancel"):
+        return []
+    if session.get("disputed"):
+        return ["Confirm the patient's identity with staff before continuing."]
+    if session.get("change_ref"):
+        return []
+    matched = session.get("matched")
+    details = []
+    if session.get("stage") == "code":
+        details.append("Phone code pending")
+    elif matched:
+        details.append("Phone code confirmed on this call" if session.get("confirmed") else "Patient record matched")
+    elif session.get("stage") in ("phone", "confirm_phone", "dob", "name", "confirm_name", "new_dob", "failed", "who"):
+        details.append("Patient check unfinished")
+    if matched and session.get("current"):
+        details.append("Current visit · " + ", ".join(filter(None, [session.get("current_doctor"), day_time(session["current"])])))
+    if session.get("purpose") != "cancel":
+        preferred = [session.get("doctor")]
+        if session.get("day"):
+            preferred.append(day(str(session["day"])))
+        try:
+            clock = spoken_time.read_note(session.get("clock"))
+        except ValueError:
+            clock = None
+        if clock and clock[1] in ("at", "before", "after"):
+            preferred.append(f"{clock[1]} {clock[0]:%I:%M %p}")
+        elif session.get("period") in ("morning", "afternoon", "evening"):
+            preferred.append(session["period"])
+        if any(preferred):
+            details.append("Looking for · " + ", ".join(filter(None, preferred)))
+        if offer and session["purpose"] == "book":
+            details.append("Offered · " + day_time(offer["starts"]) + " (unconfirmed)")
+    return details
 
 
 def calling_back(events):
@@ -316,6 +354,8 @@ def build(call, *, turns=(), events=(), bookings=(), session=None, handoff=None,
     silent = "Has not said what they need yet." if live else "They did not say anything we could make out."
     return {"call": str(call), "wanted": " ".join(filter(None, [" ".join(sentences) or silent, on_behalf.words(relations), permission.words(relations, standing)])), "did": did,
             "now": doing(turns, bookings, session, handoff, offer, choice) if live else None, "next": following, "line": line.rstrip("."), "words": words or None,
+            "context": handoff_context(session, offer) if live and handoff and not (
+                handoff.get("urgent") or handoff.get("resolved") or stopped or visit) else [],
             "answered": bool(asked) and "book" not in wants}
 
 
@@ -336,9 +376,25 @@ def summaries(db, calls):
             c.department, c.clinician, b.his_patient, b.his_name FROM bookings b LEFT JOIN clinics c ON c.id=b.clinic
             WHERE b.call_id=ANY(%s::uuid[]) ORDER BY b.starts""", (calls,)):
         bookings[call].append({"starts": starts, "cancelled": cancelled, "department": department, "doctor": doctor, "patient": patient, "name": name})
-    sessions = {r[0]: {"purpose": r[1], "change_ref": r[2], "changed_to": r[3], "cancelled": r[4], "stage": r[5]} for r in db.execute(
-        """SELECT call_id::text, purpose, change_ref, changed_to, cancelled, stage FROM hospital_sessions
-           WHERE call_id=ANY(%s::uuid[])""", (calls,))}
+    fields = ("purpose", "change_ref", "changed_to", "cancelled", "stage", "disputed", "matched", "confirmed",
+              "current", "current_doctor", "doctor", "day", "period", "clock")
+    sessions = {r[0]: dict(zip(fields, r[1:], strict=True)) for r in db.execute(
+        """SELECT s.call_id::text, s.purpose, s.change_ref, s.changed_to, s.cancelled, s.stage,
+             c.identity_disputed, s.patient=c.his_patient, s.code_digest='verified',
+             b.starts, original.clinician,
+             CASE WHEN s.purpose='reschedule' THEN replacement.clinician
+                  WHEN c.doctor_choice='named' THEN chosen.clinician
+                  WHEN c.doctor_choice IN ('doctor','any') THEN chosen.department END,
+             CASE WHEN s.purpose='reschedule' THEN s.move_day ELSE c.preferred_date END,
+             CASE WHEN s.purpose='reschedule' THEN s.move_period ELSE c.period END,
+             CASE WHEN s.purpose='book' OR s.stage='move' THEN c.wanted_time END
+           FROM hospital_sessions s JOIN calls c ON c.id=s.call_id
+           LEFT JOIN bookings b ON b.his_appointment=s.target AND b.his_patient=s.patient
+             AND s.patient=c.his_patient AND s.stage IN ('move','cancel') AND b.cancelled_at IS NULL
+           LEFT JOIN clinics original ON original.id=b.clinic
+           LEFT JOIN clinics replacement ON replacement.id=s.move_clinic
+           LEFT JOIN clinics chosen ON chosen.id=c.clinic
+           WHERE s.call_id=ANY(%s::uuid[])""", (calls,))}
     handoffs = {r[0]: {"urgent": r[1], "joined": r[2], "ended": r[3], "resolved": r[4], "owner": r[5], "reason": r[6],
                       "note": r[7], "said": r[8], "reach": r[9]} for r in db.execute(
         r"""SELECT call_id::text, triage_at IS NOT NULL, confirmed_at IS NOT NULL, ended_at IS NOT NULL, resolved_at IS NOT NULL,
@@ -359,7 +415,9 @@ def summaries(db, calls):
 def briefs(calls, db=None):
     """What staff need the moment they look at a call or pick it up."""
     with nullcontext(db) if db else psycopg.connect() as db:
-        return {call: {**{k: s[k] for k in ("wanted", "did", "now")}, "todo": s["next"]["todo"]} for call, s in summaries(db, calls).items()}
+        return {call: {**{k: s[k] for k in ("wanted", "did", "now")}, "todo": s["next"]["todo"],
+                       **({"context": s["context"]} if s["context"] else {})}
+                for call, s in summaries(db, calls).items()}
 
 
 def recap(db, call, lang):

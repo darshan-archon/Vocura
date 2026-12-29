@@ -98,7 +98,7 @@ class SlotHoldTests(ConnectedCase):
                 self.hospital.desk_book(slot["id"])
 
     def test_a_day_that_fills_up_is_explained_with_what_is_left_on_it(self):
-        for language, full, other in (("en-IN", "has no free time on", "Dr Arjun Mehta is free then"),
+        for language, full, other in (("en-IN", "has no free time ", "Dr Arjun Mehta is free then"),
                                       ("hi-IN", "कोई समय खाली नहीं", "उस दिन डॉ अर्जुन मेहता खाली हैं")):
             with self.subTest(language):
                 call = self.caller("Late Caller", language)[0]

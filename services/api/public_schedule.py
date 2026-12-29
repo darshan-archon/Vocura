@@ -115,6 +115,14 @@ def clarify(text=WHICH):
     return text
 
 
+def openings(db, clinic, day, period, limit=1):
+    """The hospital divides days at noon. An evening request starts at 4 pm."""
+    if period != "evening":
+        return waitlist.choices(db, clinic, day, period, limit=limit)
+    slots = waitlist.choices(db, clinic, day, "afternoon", limit=400)
+    return [slot for slot in slots if slot.time() >= spoken_time.FROM_EVENING][:limit]
+
+
 def describe(db, rows, day, period, directory=False):
     if not current(db):
         return clarify(STALE)
@@ -129,16 +137,16 @@ def describe(db, rows, day, period, directory=False):
     write_focus(rows, day, period, "schedule")
     # The schedule's public visibility is independent of a caller's
     # assigned doctor. Retain booking/wait-list exclusions from waitlist.
-    openings = []
+    available = []
     for row in rows:
-        free = waitlist.choices(db, row[0], day, period, limit=1)
+        free = openings(db, row[0], day, period)
         if free:
-            openings.append((free[0], row))
-    if not openings:
+            available.append((free[0], row))
+    if not available:
         return NO_TIME
     # Give two real alternatives. Save their spoken order, never use a
     # later roster order to interpret "the second one".
-    options = sorted(openings, key=lambda entry: entry[0])[:2]
+    options = sorted(available, key=lambda entry: entry[0])[:2]
     state.record(presented=[row[0] for _, row in options],
                  displayed_starts=[slot.isoformat() for slot, _ in options])
     slot, first = options[0]
@@ -209,7 +217,7 @@ def resolve(db, turn, ctx, *, screened=False):
         return clarify(CLARIFY)
     if len(days) > 1 or len(list(ORDINAL.finditer(text))) > 1:
         return clarify(CLARIFY)
-    if len(parts) > 1 or re.search(r"\b(?:evening|shaam|noon)\b|शाम", text):
+    if len(parts) > 1 or re.search(r"\bnoon\b", text):
         return clarify("Should I check before noon or after noon?")
     if not named and re.search(r"\bdr (?!on|available|have|has|free|in|for|be|is|would|there|at|tomorrow|today|kal|aaj|parson)", text) and not match:
         return clarify(NO_MATCH)
@@ -241,6 +249,8 @@ def resolve(db, turn, ctx, *, screened=False):
         match = rows
     today = datetime.now(ZONE).date()
     day, period = natural.when(text, today)
+    if waitlist.EVENING.search(text):
+        period = "evening"
     old_day = date.fromisoformat(prior["day"]) if prior.get("day") else None
     if follow:
         if not day and re.search(r"\b(?:earlier|later)\b", text):
@@ -261,6 +271,29 @@ BOOK_FROM_LIST = re.compile(
     r"(?:(?:please|ok|okay|yes|then|actually) )*(?:(?:can|could) (?:i|we|you) |i(?:'d| would) like to )?"
     r"(?:book|reserve) (?:me )?(?:with |for )?(?:the )?"
     r"(?:this|that|it|first|second|third)(?: (?:one|time|slot|doctor|appointment))?(?: please)?")
+BOOK_TIME = re.compile(
+    r"(?:(?:yes|okay|ok|please|then) )*(?:(?:can|could) you )?(?:book|reserve|take|i'll take) (?:me )?(?:the |at )?"
+    r"(?:morning|afternoon|evening|\d{1,2}(?:[: ]\d{2})?(?: ?[ap]m)?)(?: one| slot| appointment)?(?: please)?|"
+    r"(?:subah|dopahar|shaam)(?: wala| ka)?(?: slot)? book (?:kar do|kar dijiye|karo)|"
+    r"(?:सुबह|दोपहर|शाम)(?: वाला| का)?(?: स्लॉट)? बुक (?:कर दो|कर दीजिए|करें)")
+
+
+def time_choice(raw, displayed):
+    """Resolve 'book the morning one' only against the times actually read aloud."""
+    if not BOOK_TIME.fullmatch(raw):
+        return None
+    slots = [datetime.fromisoformat(start) for start in displayed]
+    number = re.search(r"\b(\d{1,2})(?:[: ](\d{2}))? *(am|pm)?", raw)
+    if number:
+        hour, minute, meridian = int(number[1]), int(number[2] or 0), number[3]
+        if meridian and not 1 <= hour <= 12:
+            return []
+        times = {hour % 12 + 12 * (meridian == "pm")} if meridian else (
+            {hour % 12, hour % 12 + 12} if 1 <= hour <= 12 else {hour})
+        return [n for n, slot in enumerate(slots) if slot.hour in times and slot.minute == minute]
+    lo, hi = ((0, 12) if re.search("morning|subah|सुबह", raw) else
+              (16, 24) if re.search("evening|shaam|शाम", raw) else (12, 16))
+    return [n for n, slot in enumerate(slots) if lo <= slot.hour < hi]
 ASK_TO_CHOOSE = "Which doctor did you mean? Please say the doctor's name."
 RECHECK = "I can check with {doctor} again after verification. Nothing is reserved."
 MORE = "Would you like to compare another time or start a booking?"
@@ -270,7 +303,8 @@ def booking_request(db, turn, ctx):
     """Return a prompt or None. Never claim, offer or confirm a slot from the public list."""
     raw = surface(turn.text)
     if (ctx.field not in {"", "phone"} or ctx.declined or ctx.purpose not in {"", "book"}
-            or not (BOOK_FROM_LIST.fullmatch(raw) or raw in {"yes", "ok", "okay", "haan", "हाँ", "हां"})):
+            or not (BOOK_FROM_LIST.fullmatch(raw) or BOOK_TIME.fullmatch(raw)
+                    or raw in {"yes", "ok", "okay", "haan", "हाँ", "हां"})):
         return None
     if ctx.expects == "select_provider":
         state.aside("schedule", mode="clarify")
@@ -282,15 +316,18 @@ def booking_request(db, turn, ctx):
     shown = last[0].get("presented", [])
     if not shown:
         return clarify()
-    if not BOOK_FROM_LIST.fullmatch(raw) or turn.interrupted:
+    by_time = time_choice(raw, last[0].get("displayed_starts", []))
+    if (not BOOK_FROM_LIST.fullmatch(raw) and by_time is None) or turn.interrupted:
         state.aside("schedule", mode="clarify")
         state.record(expects="schedule_detail", enquiry=last[0]["enquiry"], presented=shown,
                      displayed_starts=last[0]["displayed_starts"])
         return MORE
     pos = ORDINAL.search(raw)
-    if not pos and len(shown) > 1:
+    if by_time == []:
+        return missing_choice()
+    if not pos and len(by_time if by_time is not None else shown) > 1:
         return clarify(ASK_TO_CHOOSE)
-    index = doctor_choice.position(pos.group()) if pos else 0
+    index = by_time[0] if by_time else doctor_choice.position(pos.group()) if pos else 0
     if index is None or index >= len(shown):
         return missing_choice()
     selection = {"clinic": shown[index], "start": last[0]["displayed_starts"][index],
@@ -314,14 +351,14 @@ def start(db, turn, ctx, selection):
         return clarify(STALE)
     chosen = datetime.fromisoformat(selection["start"])
     day = chosen.date()
-    period = selection["period"]
+    period = "morning" if chosen.hour < 12 else "afternoon"
     now_free = waitlist.choices(db, row[0], day, "any", limit=400)
     if not now_free:
         return clarify(NO_TIME)
     if chosen not in now_free:
         # Do not swap another time into a caller's request. Read the new
         # availability and require a new selection, even after a consent turn.
-        return "The schedule has changed. " + describe(db, [row], day, period)
+        return "The schedule has changed. " + describe(db, [row], day, selection["period"])
     # Never overwrite a verified session, a return flow, or an existing
     # operation. The normal workflow handles these independently.
     if not db.execute("""UPDATE calls SET clinic=%s,doctor_choice='named',preferred_date=%s,period=%s,wanted_time=%s,

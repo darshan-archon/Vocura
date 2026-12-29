@@ -49,7 +49,6 @@ class WrongModel(ConnectedCase):
     def offer(self):
         self.new_call()
         self.turn("Book an ophthalmology appointment")
-        self.turn("earliest")
         self.assertIsNotNone(self.offered())
 
     def nobody_else_is_choosing(self):
@@ -106,7 +105,7 @@ class WrongModel(ConnectedCase):
     def at_the_choice_of_doctor(self):
         self.nobody_else_is_choosing()
         self.new_call()
-        self.assertIn("Which doctor would you like", self.turn("Book an ophthalmology appointment"))
+        self.assertIn("Which doctor would you like", self.turn("Ophthalmology"))
 
     def test_a_time_said_at_the_choice_of_doctor_is_looked_up(self):
         """"In the evening" says when, so whoever is free then is offered. The model called it another doctor."""
@@ -260,7 +259,6 @@ class WrongModel(ConnectedCase):
                     self.nobody_else_is_choosing()
                     self.new_call(language)
                     self.turn("Book an ophthalmology appointment")
-                    self.turn("earliest")
                     choices = self.db.execute("SELECT slot_choices FROM calls WHERE id=%s", (self.call,)).fetchone()[0]
                     slot = choices[-1]
                     self.assertNotEqual(slot, choices[0])
@@ -409,7 +407,6 @@ class WrongModel(ConnectedCase):
             with self.subTest(language=language):
                 self.new_call(language)
                 self.turn("Book an ophthalmology appointment")
-                self.turn("earliest")
                 clinic, held, slot = self.offered()
                 self.hospital.desk_book(slot)       # somebody else gets it before the caller says yes
                 reply = self.turn("yes confirm")

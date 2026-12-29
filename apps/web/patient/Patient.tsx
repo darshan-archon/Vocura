@@ -4,7 +4,7 @@ import {Brand, Icon} from '../ui/Icons'
 import {useOrbState} from '../useOrbState'
 import {transferText, STAFF_ON, STAFF_WAIT} from '../orbState'
 import VoiceTrace from './VoiceTrace'
-import Account from './Account'
+import Account, {type ReceptionAccount} from './Account'
 import {InstallGuide} from './account/InstallGuide'
 import {VisitUpdates} from './VisitUpdates'
 import VisitSlip, {type Progress} from './VisitSlip'
@@ -20,6 +20,14 @@ import TextSize from '../ui/TextSize'
 import {STATE, T, type Lang} from './copy'
 
 type Access = {call: string, secret: string}
+
+function preferredLanguage() {
+  try {
+    const saved = localStorage.getItem('vocura.language')
+    if (saved === 'hi-IN' || saved === 'en-IN') return saved
+  } catch { /* storage can be unavailable */ }
+  return navigator.language.toLowerCase().startsWith('hi') ? 'hi-IN' : 'en-IN'
+}
 
 // Reading the start screen must not create a caller before the first call.
 function savedDeviceId() {
@@ -37,12 +45,14 @@ function deviceId() {
 }
 
 // Only retry operations with a stable idempotency key. Keep credentials in memory.
-async function sendLifecycle(path: string, payload: object, closing = false) {
+async function sendLifecycle(path: string, payload: object, closing = false, accountToken?: string) {
   const body = JSON.stringify(payload)
+  const headers: Record<string, string> = {'Content-Type': 'application/json'}
+  if (accountToken && path === '/api/calls') headers.Authorization = 'Bearer ' + accountToken
   for (let i = 0; i < 3; i++) {
     if (i) await new Promise(resolve => setTimeout(resolve, i * 450))
     try {
-      const response = await fetch(path, {method: 'POST', headers: {'Content-Type':'application/json'},
+      const response = await fetch(path, {method: 'POST', headers,
         body, keepalive: closing, signal: AbortSignal.timeout(closing ? 3000 : 6000)})
       if (!response.ok && response.status < 500) return {status: response.status, data: null}
       if (response.ok) {
@@ -74,7 +84,9 @@ export default function Patient() {
   const generation = useRef(0)
   const cleanup = useRef<(() => void) | null>(null)
   const [hospital, setHospital] = useState<{name: string, name_hi: string, connected?: boolean} | null>(null)
-  const [language, setLanguage] = useState(() => navigator.language.toLowerCase().startsWith('hi') ? 'hi-IN' : 'en-IN')
+  const [language, setLanguage] = useState<string>(preferredLanguage)
+  const reception = useRef<ReceptionAccount>(null)
+  const [signedIn, setSignedIn] = useState(false)
   const [waitingAccess, setWaitingAccess] = useState<Access | null>(null)
   const [attempt, setAttempt] = useState<string>()
   const [verificationPaused, setVerificationPaused] = useState(false)
@@ -189,8 +201,15 @@ export default function Patient() {
     setActive(false); setAccess(null); setIdentityMode(null); setTransfer(''); setQueue(null); setStatus(message)
   }
 
-  async function start(ask = '') {
+  async function start(ask = '', appointment?: number) {
     if (current.current) return
+    // This is a lookup hint. The server checks the current account link and visit permissions.
+    const accountToken = hospital?.connected === false ? undefined : reception.current?.token
+    if (appointment != null && !accountToken) {
+      setNotice(t.reopenVisit)
+      window.scrollTo({top: 0, behavior: 'smooth'})
+      return
+    }
     asking.current = ask
     greeted.current = false
     window.scrollTo({top: 0, behavior: 'smooth'})
@@ -244,8 +263,9 @@ export default function Patient() {
     room.on(RoomEvent.Disconnected, () => { if (current.current === room) { current.current = null; reset('Call ended') } })
     try {
       const result = await sendLifecycle('/api/calls',
-        {...admissionIdentity(), language, device: deviceId(), request_id: crypto.randomUUID()})
-      if (!result.data) throw Error(result.status === 429 ? t.capacity : t.unavailable)
+        {...(accountToken ? {appointment_id: appointment} : admissionIdentity()), language, device: deviceId(), request_id: crypto.randomUUID()}, false, accountToken)
+      if (!result.data) throw Error(appointment != null && result.status === 409 ? t.reopenVisit
+        : result.status === 429 ? t.capacity : t.unavailable)
       let admission = result.data
       const closeAdmission = async () => {
         if (generation.current === generationId) setClosure('pending')
@@ -305,7 +325,7 @@ export default function Patient() {
       catch { setNotice(lang === 'hi' ? 'माइक उपलब्ध नहीं है। इसी कॉल पर लिखें।' : 'Microphone unavailable. You can type on this call.') }
       if (current.current !== room) { await room.disconnect(); return }
       syncObservers(); syncTaps()
-      markLinked(call)
+      if (!accountToken) markLinked(call)
       setAccess({call, secret: close_secret})
       setStatus('Microphone on · connected to room')
     } catch (e) {
@@ -315,7 +335,7 @@ export default function Patient() {
         const message = (e as Error).message
         setFailure(/permission|NotAllowed|denied/i.test(message)
           ? (lang === 'hi' ? 'माइक्रोफ़ोन की अनुमति नहीं मिली। ब्राउज़र के पता बार में माइक आइकन से अनुमति दें।' : 'The microphone was blocked. Allow it from the mic icon in the address bar, then start again.')
-          : [t.capacity, t.unavailable, t.waitEnded].includes(message) ? message : t.unavailable)
+          : [t.capacity, t.unavailable, t.waitEnded, t.reopenVisit].includes(message) ? message : t.unavailable)
         reset('Call failed')
       }
       await room.disconnect()
@@ -343,7 +363,9 @@ export default function Patient() {
       void room.disconnect().catch(() => {})
     }
   }
-  function newCall() {
+  async function newCall() {
+    const signOut = reception.current?.signOut
+    if (signOut && (!signedIn || !(await signOut()))) return
     try { localStorage.removeItem('vocura.device') } catch {
       if (savedDeviceId()) {
         setNotice(lang === 'hi' ? 'सत्र साफ़ नहीं हुआ। निजी विंडो में खोलें।' : 'Could not clear this session. Open a private window for a new caller.')
@@ -399,9 +421,9 @@ export default function Patient() {
   const staffNote = statusLost ? '' : transfer === 'Resolved' || STAFF_ON.has(transfer) ? headline
     : STAFF_WAIT.has(transfer) ? transferText(lang, transfer) : ''
   // Pressing a suggestion is the caller's own turn: reception hears it as if they had said it, and answers aloud.
-  function ask(text: string) {
+  function ask(text: string, appointment?: number) {
     const room = current.current
-    if (!room) { void start(text); return }
+    if (!room) { void start(text, appointment); return }
     if (!taps) { setNotice(t.sayIt(text)); return }
     void room.localParticipant.publishData(new TextEncoder().encode(text), {reliable: true, topic: 'vocura.ask'})
       .then(() => { if (current.current === room) setHistory(old => [...old, {id: crypto.randomUUID(), who: 'you', text}]) })
@@ -465,7 +487,10 @@ export default function Patient() {
           {[['en-IN', 'English'], ['hi-IN', 'हिन्दी']].map(([value, label]) =>
             <label key={value} className={language === value ? 'on' : ''} lang={value === 'hi-IN' ? 'hi' : 'en'}>
               <input type="radio" name="lang" value={value} checked={language === value} disabled={active}
-                onChange={() => { setLanguage(value); setCaption(null) }}/>{label}</label>)}
+                onChange={() => {
+                  setLanguage(value); setCaption(null)
+                  try { localStorage.setItem('vocura.language', value) } catch { /* use this page only */ }
+                }}/>{label}</label>)}
         </div>
       </div>
     </header>
@@ -522,7 +547,7 @@ export default function Patient() {
             <button id="start-voice" className="btn call-start" onClick={() => void start()}><span className="call-icon"><Icon name="phone"/></span>{ended ? t.again : t.start}</button>
             <div className="pre-notes"><p>{t.disclosure}</p><p>{t.consent}</p></div>
             {(ended || (hospital?.connected && savedDeviceId())) &&
-              <button type="button" className="new-call" onClick={newCall}>{t.fresh}</button>}
+              <button type="button" className="new-call" onClick={newCall}>{signedIn ? t.signOutFresh : t.fresh}</button>}
           </div>
           <Scene/>
         </div>
@@ -530,7 +555,7 @@ export default function Patient() {
       <div className="pt-home">
         {/* Without a hospital system, callers identify themselves on this page. With one, they do it by voice. */}
         {hospital?.connected === false && <Identify callAccess={access} voiceMode={identityMode} hindi={lang === 'hi'}/>}
-        <Account lang={lang} onAsk={ask} header={accountPlace}/>
+        <Account lang={lang} onAsk={ask} header={accountPlace} reception={reception} onSignedIn={setSignedIn}/>
         <Welcome lang={lang} guide={guide} onAsk={ask}/>
         <InstallGuide lang={lang}/>
       </div>

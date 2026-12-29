@@ -54,3 +54,17 @@ class ActiveCallTests(ReceptionApiCase):
     def test_returning_workflow_requires_current_verification(self):
         self.turn("What is my bill status?")
         self.assertEqual(self.snapshot()[0]["stage"], "Caller verification")
+
+    def test_handoff_keeps_the_request_without_private_registration_answers(self):
+        self.turn("Speak to staff")
+        self.db.execute("""INSERT INTO hospital_sessions(call_id,stage,purpose,phone,born)
+                         VALUES (%s,'confirm_name','book','9876543210','1991-11-12')""", (self.call,))
+        self.db.execute("""UPDATE calls SET preferred_date='2026-12-24',wanted_time='after 16:00'
+                           WHERE id=%s""", (self.call,))
+        brief = self.snapshot()[0]["brief"]
+        self.assertEqual(brief["context"], ["Patient check unfinished", "Looking for · Thu 24 Dec, after 04:00 PM"])
+        self.assertNotIn("9876543210", str(brief))
+        self.assertNotIn("1991", str(brief))
+        self.db.execute("UPDATE calls SET identity_disputed=true WHERE id=%s", (self.call,))
+        self.assertEqual(self.snapshot()[0]["brief"]["context"],
+                         ["Confirm the patient's identity with staff before continuing."])

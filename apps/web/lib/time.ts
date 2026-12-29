@@ -22,9 +22,9 @@ export function slotTime(value: string, lang: 'en' | 'hi' = 'en') {
   return date.toLocaleTimeString('en-IN', {timeZone: 'UTC', hour: 'numeric', minute: '2-digit'})
 }
 // A time as the caller would say it to the receptionist.
-export function slotSaid(value: string, lang: 'en' | 'hi' = 'en') {
+export function slotSaid(value: string, lang: 'en' | 'hi' = 'en', weekday = true) {
   const {date, hh, mm} = wall(value)
-  const day = date.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-GB', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'}).replace(',', '')
+  const day = date.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-GB', {timeZone: 'UTC', weekday: weekday ? 'long' : undefined, day: 'numeric', month: 'long'}).replace(',', '')
   const at = (hh % 12 || 12) + ':' + String(mm).padStart(2, '0')
   return lang === 'hi' ? `${day} को ${slotTime(value, 'hi').split(' ')[0]} ${at} बजे` : `${day} at ${at} ${hh < 12 ? 'AM' : 'PM'}`
 }

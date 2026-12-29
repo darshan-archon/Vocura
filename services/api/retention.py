@@ -44,7 +44,7 @@ def sweep(db, keep_days=None):
         AND h.resolved_at IS NULL AND h.confirmed_at IS NULL) AND s.phone IS NOT NULL"""
     db.execute(f"""DELETE FROM hospital_sessions s USING calls c WHERE s.call_id=c.id
         AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours' AND NOT ({waiting})""")
-    db.execute("""UPDATE hospital_sessions s SET candidates=NULL, name=NULL, born=NULL, born_part=NULL, last_phone=NULL, intro=NULL, code_digest=NULL, request=NULL, move_reference=NULL
+    db.execute("""UPDATE hospital_sessions s SET candidates=NULL, name=NULL, born=NULL, born_part=NULL, last_phone=NULL, intro=NULL, code_digest=NULL, recognition=NULL, draft_kind=NULL, request=NULL, move_reference=NULL
         FROM calls c WHERE s.call_id=c.id AND coalesce(c.closed_at,c.opened_at) < now()-interval '2 hours'""")
     db.execute("""UPDATE calls SET admission_digest=NULL,admission_body=NULL,browser_seen=NULL
         WHERE admission_digest IS NOT NULL AND closed_at<now()-interval '2 hours'""")
@@ -63,6 +63,7 @@ def sweep(db, keep_days=None):
     db.execute("DELETE FROM call_memory WHERE updated_at < now() - make_interval(days => %s)", (keep_days,))
     control_stream.forget(db)
     db.execute("DELETE FROM account_checks WHERE until<now()")
+    db.execute("DELETE FROM call_accounts WHERE expires_at<=now()")
     db.execute("""WITH over AS (DELETE FROM account_sessions WHERE expires_at<now() RETURNING subject)
         DELETE FROM account_patients p USING over WHERE p.subject=over.subject""")
     # Someone who is still to be reminded of a check-up months ahead stays known until then.
